@@ -213,7 +213,7 @@ const MFX = {
         void main(){
           vec4 tx = texture2D(uMap, vUv);
           float a = tx.a * vB.w; if (a < 0.003) discard;
-          float k = clamp(vB.y + (0.5 - tx.r) * 0.5, 0.0, 1.0);
+          float k = clamp(vB.y + (0.5 - tx.r) * (vC.w > 7.5 ? 0.26 : 0.5), 0.0, 1.0); // flame tongues: less mottled (no white-hot patches)
           bool tinted = mod(vC.w, 8.0) >= 3.5;
           vec3 col = (tinted ? tintRamp(k, vC.rgb) : fireRamp(k)) * vB.z * (0.6 + 0.8 * tx.r);
           float em = smoothstep(0.05, 0.6, tx.a) * vB.w; // the dense cores burn, the thin fringes are soot
@@ -940,13 +940,13 @@ const MFX = {
           h.acc += h.rate * k * lod * dt;
           while (h.acc >= 1) { h.acc -= 1; if (!room) continue; const a = rnd() * TAU, r = rnd() * 0.5 * s; smokeP(h.x + Math.cos(a) * r, h.y + rnd() * 0.5 * s, h.z + Math.sin(a) * r, (rnd() - 0.5) * 0.8, (2.0 + rnd() * 1.2) * ss, (rnd() - 0.5) * 0.8, (5 + rnd() * 2.5) * (0.8 + 0.2 * ss), (1.8 + rnd() * 0.6) * s / Math.sqrt(lod), (5 + rnd() * 2) * s / Math.sqrt(lod), h.tone || (rnd() < 0.35 ? SOOT : DARK), 0, 0.72 * Math.min(1, k), 0.22, 0.35); }
         } else {
-          const tint = h.tint; h.acc += 42 * ss * k * lod * dt; h.acc2 += 3 * k * lod * dt; h.acc3 += 4 * k * lod * dt;
+          const tint = h.tint; h.acc += 50 * ss * k * lod * dt; h.acc2 += 4.5 * k * lod * dt; h.acc3 += 4 * k * lod * dt;
           while (h.acc >= 1) { // flames: upright tongues, wide and yellow at the base, tapering to orange-red points (they shrink away, they do not fade)
-            h.acc -= 1; const a = rnd() * TAU, r = Math.sqrt(rnd()) * 0.5 * s, s0 = (0.8 + rnd() * 0.4) * s, edge = r > 0.3 * s;
+            h.acc -= 1; const a = rnd() * TAU, r = Math.sqrt(rnd()) * 0.5 * s, s0 = (0.85 + rnd() * 0.45) * s, edge = r > 0.3 * s;
             fireP(h.x + Math.cos(a) * r, h.y + 0.3 * s0, h.z + Math.sin(a) * r, (rnd() - 0.5) * 0.7 + wind.x * 0.4 - Math.cos(a) * r * 0.8, (edge ? 2.2 + rnd() * 1.6 : 3.6 + rnd() * 2.6) * ss, (rnd() - 0.5) * 0.7 + wind.z * 0.4 - Math.sin(a) * r * 0.8,
               0.5 + rnd() * 0.45, s0, s0 * (0.12 + rnd() * 0.16), 0.72 + rnd() * 0.2, (edge ? 0.36 : 0.2) + rnd() * 0.1, 0.58 + rnd() * 0.1, Math.min(1, k), 0.5, 2.6, tint, true);
           }
-          while (h.acc2 >= 1) { h.acc2 -= 1; if (h.smoke && room) smokeP(h.x + (rnd() - 0.5) * 0.6 * s, h.y + 1.3 * s, h.z + (rnd() - 0.5) * 0.6 * s, (rnd() - 0.5) * 0.6 + wind.x * 0.4, (2.4 + rnd()) * ss, (rnd() - 0.5) * 0.6 + wind.z * 0.4, 3.5 + rnd() * 2, 1.5 * s, 4.2 * s, rnd() < 0.5 ? SOOT : DARK, 0.5, 0.55 * Math.min(1, k), 0.25, 0.4); }
+          while (h.acc2 >= 1) { h.acc2 -= 1; if (h.smoke && room) smokeP(h.x + (rnd() - 0.5) * 0.6 * s, h.y + 1.3 * s, h.z + (rnd() - 0.5) * 0.6 * s, (rnd() - 0.5) * 0.6 + wind.x * 0.4, (2.4 + rnd()) * ss, (rnd() - 0.5) * 0.6 + wind.z * 0.4, 3.5 + rnd() * 2, 1.8 * s, 4.4 * s, rnd() < 0.5 ? SOOT : DARK, 0.5, 0.44 * Math.min(1, k), 0.25, 0.4); }
           while (h.acc3 >= 1) { h.acc3 -= 1; glow(h.x + (rnd() - 0.5) * 0.8 * s, h.y + 0.6 * s, h.z + (rnd() - 0.5) * 0.8 * s, (rnd() - 0.5) * 1.5 + wind.x, (2 + rnd() * 2.5) * ss, (rnd() - 0.5) * 1.5 + wind.z, 1 + rnd() * 1.2, 0.09 + rnd() * 0.07, 0.03, tint || EMBER, 3, 4, 0.5, -0.6); }
           spr(h.x, h.y + 0.7 * s, h.z, s * 5.5 * (0.9 + 0.15 * Math.sin(time * 17 + h.seed) + 0.08 * Math.sin(time * 31 + h.seed * 2)), tint || FIRE_C, 0.2 * Math.min(1, k), 0); // its light
         }
