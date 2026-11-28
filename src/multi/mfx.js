@@ -271,8 +271,8 @@ const MFX = {
     /* segs: camera-facing ribbons from P0 to P1, rebuilt every frame. style 0 bolt (bright head at P1, fading tail),
        1 beam (flowing energy + white-hot core), 2 lightning, 3 soft trail / halo */
     const mSeg = shader(Object.assign({ fog: true, side: T.DoubleSide, uniforms: Object.assign({ uNoise: { value: noiseTex }, uTime: U.time, uGain: U.gain, uPx: U.px }, fogU()),
-      vertexShader: `attribute vec4 iP0; attribute vec4 iP1; attribute vec4 iC; attribute vec4 iD; uniform float uPx;
-        varying vec2 vUv; varying vec4 vC; varying vec4 vD; varying vec3 vW; varying float vFogD;
+      vertexShader: `attribute vec4 iP0; attribute vec4 iP1; attribute vec4 iC; attribute vec4 iD; attribute vec3 iT0; attribute vec3 iT1; uniform float uPx;
+        varying vec2 vUv; varying vec4 vC; varying vec4 vD; varying vec3 vW; varying float vFogD; varying float vCh;
         void main(){
           vW = mix(iP0.xyz, iP1.xyz, position.y + 0.5);
           vec3 a = (modelViewMatrix * vec4(iP0.xyz, 1.0)).xyz, b = (modelViewMatrix * vec4(iP1.xyz, 1.0)).xyz;
@@ -280,20 +280,24 @@ const MFX = {
           float tt = position.y + 0.5;
           vec3 c = mix(a, b, tt);
           float w = max(mix(iP0.w, iP1.w, tt), -c.z * uPx);
-          vec3 side = cross(dn, normalize(c)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
-          c += side * (position.x * w) + dn * (position.y * w * step(iC.w, 3.5)); // half a width past each end: soft caps, and chains cross-fade (smoke ribbons butt-join instead)
+          // chains (trails) give the tangent at each end: neighbours share it, so their quads meet exactly at the joints
+          float chain = iD.w; vec3 tv = dn;
+          if (chain > 0.5) { vec3 tw = (modelViewMatrix * vec4(tt < 0.5 ? iT0 : iT1, 0.0)).xyz; float tl = length(tw); if (tl > 1e-4) tv = tw / tl; }
+          vec3 side = cross(tv, normalize(c)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
+          c += side * (position.x * w) + dn * (position.y * w * (1.0 - chain)); // single segments reach half a width past each end: soft caps
+          vCh = chain;
           gl_Position = projectionMatrix * vec4(c, 1.0);
           vUv = vec2(position.x * 2.0, tt); vC = iC;
           vD = vec4(mix(iD.x, iD.y, tt), iD.z, (tt * L + position.y * w) / w, L / w); vFogD = -c.z;
         }`,
-      fragmentShader: `uniform sampler2D uNoise; uniform float uTime; uniform float uGain; varying vec2 vUv; varying vec4 vC; varying vec4 vD; varying vec3 vW; varying float vFogD; ${FOG}
+      fragmentShader: `uniform sampler2D uNoise; uniform float uTime; uniform float uGain; varying vec2 vUv; varying vec4 vC; varying vec4 vD; varying vec3 vW; varying float vFogD; varying float vCh; ${FOG}
         void main(){
           float u = vUv.x, st = vC.a, s = vD.z, Lw = vD.w, fg = 1.0 - fogK(vFogD);
-          float cap = clamp(s + 0.5, 0.0, 1.0) * clamp(Lw - s + 0.5, 0.0, 1.0);
+          float cap = mix(clamp(s + 0.5, 0.0, 1.0) * clamp(Lw - s + 0.5, 0.0, 1.0), 1.0, vCh);
           if (st > 3.5) { // smoke ribbon (missile trails): noise anchored in the world so it does not slide
-            float n = texture2D(uNoise, vW.xz * 0.11 + vW.y * 0.07).r, n2 = texture2D(uNoise, vW.zx * 0.31 + vW.y * 0.23 + vD.y).g;
-            float al = clamp((1.0 - u * u) * (0.5 + 1.5 * n * n2) - 0.08, 0.0, 1.0) * vD.x * fg;
-            gl_FragColor = vec4(mix(vC.rgb * (0.65 + 0.6 * n2), fogColor, (1.0 - fg) * 0.8) * al, al);${OUT}
+            float n = texture2D(uNoise, vW.xz * 0.11 + vW.y * 0.07 + vec2(u * 0.05, u * 0.04)).r, n2 = texture2D(uNoise, vW.zx * 0.31 + vW.y * 0.23 + vD.y + vec2(u * 0.17, -u * 0.13)).g; // u: variation across the ribbon too
+            float al = clamp((1.0 - u * u) * (0.55 + 1.5 * n * n2) - 0.06, 0.0, 1.0) * vD.x * fg;
+            gl_FragColor = vec4(mix(vC.rgb * (0.42 + 1.0 * n2), fogColor, (1.0 - fg) * 0.8) * al, al);${OUT}
             return;
           }
           float g1 = max(0.0, exp(-u * u * 3.6) - 0.0273), mx = max(vC.r, max(vC.g, vC.b));
@@ -308,12 +312,16 @@ const MFX = {
           col *= cap * vD.x * fg;
           gl_FragColor = vec4(col * uGain, clamp((max(col.r, max(col.g, col.b)) - 0.9) * 0.6, 0.0, 0.9));${OUT}
         }` }, PRE));
-    const SG = makeSys(CAP.seg, 16, [['iP0', 4], ['iP1', 4], ['iC', 4], ['iD', 4]], mSeg, 11);
+    const SG = makeSys(CAP.seg, 22, [['iP0', 4], ['iP1', 4], ['iC', 4], ['iD', 4], ['iT0', 3], ['iT1', 3]], mSeg, 11);
     const seg = (x0, y0, z0, w0, x1, y1, z1, w1, c, gain, style, a0, a1, seed) => {
-      if (SG.w >= SG.N) return; const o = SG.w++ * 16, D = SG.data;
+      if (SG.w >= SG.N) return -1; const o = SG.w++ * 22, D = SG.data;
       D[o] = x0; D[o + 1] = y0; D[o + 2] = z0; D[o + 3] = w0; D[o + 4] = x1; D[o + 5] = y1; D[o + 6] = z1; D[o + 7] = w1;
       D[o + 8] = c[0] * gain; D[o + 9] = c[1] * gain; D[o + 10] = c[2] * gain; D[o + 11] = style; D[o + 12] = a0; D[o + 13] = a1; D[o + 14] = seed || 0; D[o + 15] = 0;
+      return o;
     };
+    // one link of a chain: T0 / T1 = the trail's tangent at each end (shared with the neighbouring links)
+    const TG = new Float32Array(6);
+    const link = (x0, y0, z0, w0, x1, y1, z1, w1, c, gain, style, a0, a1, seed) => { const o = seg(x0, y0, z0, w0, x1, y1, z1, w1, c, gain, style, a0, a1, seed); if (o < 0) return; const D = SG.data; D[o + 15] = 1; D[o + 16] = TG[0]; D[o + 17] = TG[1]; D[o + 18] = TG[2]; D[o + 19] = TG[3]; D[o + 20] = TG[4]; D[o + 21] = TG[5]; };
 
     /* ground: terrain-hugging polar discs in ONE mesh. mode 1 telegraph, 2 shock ring, 3 scorch, 4 glow pool, 5 marker ring */
     const ND = CAP.disc, DR = [0.3, 0.58, 0.82, 1], DSEG = QN === 'low' ? 28 : 40, DV = 1 + DR.length * DSEG;
@@ -477,7 +485,7 @@ const MFX = {
       if (amb) { A.x += amb.color.r * amb.intensity; A.y += amb.color.g * amb.intensity; A.z += amb.color.b * amb.intensity; }
       if (!hemi && !amb) A.set(0.55, 0.58, 0.62);
       const al = (A.x + A.y + A.z) / 3; A.set(al + (A.x - al) * 0.35, al + (A.y - al) * 0.35, al + (A.z - al) * 0.35);
-      smokeLit[0] = 0.56 * (A.x + S.x * 0.6); smokeLit[1] = 0.56 * (A.y + S.y * 0.6); smokeLit[2] = 0.57 * (A.z + S.z * 0.6);
+      smokeLit[0] = 0.7 * (A.x + S.x * 0.6); smokeLit[1] = 0.7 * (A.y + S.y * 0.6); smokeLit[2] = 0.71 * (A.z + S.z * 0.6);
     };
 
     /* ---------- sound (distance + pan from the camera; missing chapter-4 names fall back to stock ones) ---------- */
@@ -928,7 +936,15 @@ const MFX = {
         if (!h.alive && !h.n) { trails.splice(i, 1); continue; }
         let px = ok ? x : P[0], py = ok ? y : P[1], pz = ok ? z : P[2], acc = 0, pa = 1;
         const sm = h.smoke, col = sm ? smokeLit : h.col, st = sm ? 4 : 3, w = h.width, wa = sm ? -1.5 : 0.75, wb = sm ? 2.5 : 0.25; // smoke widens as it ages, energy thins out
-        for (let k = 0; k < h.n; k++) { const q = k * 4, d = hyp(P[q] - px, P[q + 1] - py, P[q + 2] - pz); acc += d; if (acc > h.len) { h.n = k; break; } const a = Math.max(0, 1 - P[q + 3] / h.life) * (1 - acc / h.len); if (d > 0.01) seg(P[q], P[q + 1], P[q + 2], w * (wb + wa * a), px, py, pz, w * (wb + wa * pa), col, h.gain, st, sm ? a * 0.8 : a, sm ? (k ? pa * 0.8 : 0) : pa, h.seed); px = P[q]; py = P[q + 1]; pz = P[q + 2]; pa = a; }
+        if (h.n) { const l = hyp(px - P[0], py - P[1], pz - P[2]) || 1; TG[3] = (px - P[0]) / l; TG[4] = (py - P[1]) / l; TG[5] = (pz - P[2]) / l; } // tangent at the head
+        for (let k = 0; k < h.n; k++) {
+          const q = k * 4, d = hyp(P[q] - px, P[q + 1] - py, P[q + 2] - pz); acc += d; if (acc > h.len) { h.n = k; break; }
+          const a = Math.max(0, 1 - P[q + 3] / h.life) * (1 - acc / h.len), q2 = k + 1 < h.n ? q + 4 : q; // tangent at this point: from the next older point to the newer one
+          let tx = px - P[q2], ty = py - P[q2 + 1], tz = pz - P[q2 + 2]; const tl = hyp(tx, ty, tz); if (tl > 1e-5) { tx /= tl; ty /= tl; tz /= tl; } else { tx = TG[3]; ty = TG[4]; tz = TG[5]; }
+          TG[0] = tx; TG[1] = ty; TG[2] = tz;
+          if (d > 0.01) link(P[q], P[q + 1], P[q + 2], w * (wb + wa * a), px, py, pz, w * (wb + wa * pa), col, h.gain, st, a, sm && !k ? 0 : pa, h.seed);
+          px = P[q]; py = P[q + 1]; pz = P[q + 2]; pa = a; TG[3] = tx; TG[4] = ty; TG[5] = tz;
+        }
       }
     };
     const stepEmitters = (dt) => {
