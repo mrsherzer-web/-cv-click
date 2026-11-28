@@ -13,7 +13,7 @@ const Heist = {
     this.opts = opts || {}; this.active = true; this.state = 'loading'; this.paused = false;
     this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null;
     const stage = this.stage = document.getElementById('stage');
-    HHud.init(stage); HHud.loading(true, this.opts.story === 'crew' ? 'THE CREW' : 'THE BIG SCORE', t('h_loading'), t(Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05);
+    HHud.init(stage); HHud.loading(true, this.opts.story === 'crew' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05);
     document.getElementById('game').style.visibility = 'hidden';
     if (typeof AudioSys !== 'undefined') { AudioSys.stopMusic(); }
     try {
@@ -44,6 +44,7 @@ const Heist = {
     if (window.HCrew && HCrew.stop) { try { HCrew.stop(); } catch (e) { console.error(e); } }
     if (window.HShop && HShop.close) { try { HShop.close(true); } catch (e) { console.error(e); } }
     if (window.HCrewStory && HCrewStory.stop) { try { HCrewStory.stop(); } catch (e) { console.error(e); } }
+    for (const k of ['HMultiStory', 'MTunnel', 'MRoad', 'MAllies', 'MHud', 'MHero', 'MSwarm', 'MFX', 'MKatzir', 'MCore']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 4 modules
     if (window.HCrewVault && HCrewVault.active && HCrewVault.close) { try { HCrewVault.close(); } catch (e) { console.error(e); } }
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }
     HMission.cancel(); // invalidate the mission's pending timers and cut callbacks before endCut() can run one
@@ -337,7 +338,7 @@ const Heist = {
   bindInput() {
     const cv = this.canvas, m = this.mouse;
     this._onMove = e => { if (!this.active) return; if (document.pointerLockElement === cv) { m.dx += e.movementX || 0; m.dy += e.movementY || 0; } else if (m.drag) { m.dx += e.clientX - m.lx; m.dy += e.clientY - m.ly; m.lx = e.clientX; m.ly = e.clientY; } };
-    this._onDown = e => { if (!this.active || e.pointerType === 'touch') return; m.drag = true; m.lx = e.clientX; m.ly = e.clientY; if (this.state === 'play' && !this.paused && cv.requestPointerLock && !Input.touchMode) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {} } };
+    this._onDown = e => { if (!this.active || e.pointerType === 'touch') return; m.drag = true; m.lx = e.clientX; m.ly = e.clientY; if ((this.state === 'play' || (this.state === 'interior' && this.interior && this.interior.pointerLock)) && !this.paused && cv.requestPointerLock && !Input.touchMode) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {} } };
     this._onUp = () => { m.drag = false; };
     this._onLock = () => { m.locked = document.pointerLockElement === cv; };
     cv.addEventListener('pointerdown', this._onDown); window.addEventListener('pointermove', this._onMove); window.addEventListener('pointerup', this._onUp);
@@ -726,10 +727,10 @@ const Heist = {
       this.mCopy.uniforms.tIn.value = this.rt2.texture; this.pass(this.mCopy, this.rt4); this.blur(this.rt4, this.rt4b, 1);
       this.mCopy.uniforms.tIn.value = this.rt4.texture; this.pass(this.mCopy, this.rt8); this.blur(this.rt8, this.rt8b, 1.2);
       const f = this.mFinal.uniforms; f.tScene.value = this.rtScene.texture; f.tB2.value = this.rt2.texture; f.tB4.value = this.rt4.texture; f.tB8.value = this.rt8.texture;
-      f.uExp.value = pal.exp || 1; f.uTime.value = this.time % 100; f.uGrade.value = HX.clamp(1 - this.tod, 0, 1);
+      f.uExp.value = (this.state === 'interior' && this.interior && this.interior.exposure) || pal.exp || 1; f.uTime.value = this.time % 100; f.uGrade.value = HX.clamp(1 - this.tod, 0, 1);
       f.uBloom.value = indoor ? 0.75 : 0.75 - 0.4 * dayK;
       if (this.state === 'interior' && this.interior) f.uGrade.value = this.interior.grade !== undefined ? this.interior.grade : 0.3;
-      f.uDesat.value = HX.clamp(this.desat || 0, 0, 1); const ti = this.desatTint || [1, 1, 1]; f.uTint.value.set(ti[0], ti[1], ti[2]);
+      f.uDesat.value = HX.clamp(this.desat || 0, 0, 1); const ti = this.desatTint || this._tint1 || (this._tint1 = [1, 1, 1]); f.uTint.value.set(ti[0], ti[1], ti[2]);
       const v = this.player && this.player.inCar; f.uCA.value = v ? HX.clamp((Math.abs(v.vF) - 30) / 30, 0, 1) * 0.012 : 0;
       const fl = this.flash || (this.flash = { a: 0, r: 1, g: 1, b: 1 }); fl.a = Math.max(0, fl.a - real * 2.5); f.uFlash.value.set(fl.r, fl.g, fl.b, fl.a);
       this.pass(this.mFinal, null);

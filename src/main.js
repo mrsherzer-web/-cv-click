@@ -78,6 +78,7 @@
   $('btnStart').addEventListener('click', startGame);
   $('btnHeist').addEventListener('click', () => startHeist());
   $('btnCrew').addEventListener('click', () => startHeist('crew'));
+  $('btnMulti').addEventListener('click', () => startHeist('multi'));
   function startHeist(story) {
     AudioSys.init(); AudioSys.resume(); AudioSys.sfx('select');
     show(null); $('hud').hidden = true; G.state = 'heist'; G.player = null;
@@ -88,6 +89,7 @@
     });
   }
   function heistStats() {
+    if (window.HMission && HMission.story === 'multi' && window.HMultiStory && HMultiStory.pauseStats) return HMultiStory.pauseStats(); // chapter 4 has its own numbers
     const m = window.HMission || {}, s = m.stats || { t0: 0, maxWanted: 0 };
     const rows = [[t('h_s_take'), '$' + (m.money || 0).toLocaleString('en-US')], [t('s_time'), fmtTime(Math.max(0, (Heist.time || 0) - (s.t0 || 0)))], [t('h_s_stars'), '★'.repeat(Math.max(HAI.wanted, s.maxWanted || 0)) || '—']];
     return rows.map(r => `<div><span>${r[0]}</span><b dir="ltr">${r[1]}</b></div>`).join('');
