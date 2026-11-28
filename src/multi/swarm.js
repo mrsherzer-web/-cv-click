@@ -128,7 +128,7 @@ const MSwarm = {
     const mHull = mat(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.8, roughness: 0.34, envMap: env, envMapIntensity: 1 }));
     const mGlow = mat(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     const mAdd = mat(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
-    const mPlate = mat(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.88, side: T.DoubleSide }));
+    const mPlate = mat(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide }));
     const mRock = mat(new T.MeshStandardMaterial({ color: new T.Color(0x8a7a62).convertSRGBToLinear(), roughness: 0.95, metalness: 0, flatShading: true }));
     const mFar = mat(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.42, envMap: env, fog: false }));
     const mFarGlow = mat(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
@@ -195,6 +195,7 @@ const MSwarm = {
       tele(x, z, r, dur, color) { const f = ctx.fx; return f && f.telegraph ? f.telegraph(x, z, r, dur, color === undefined ? HOT : color) : null; },
       ring(x, y, z, radius, color, dur) { const f = ctx.fx; if (f && f.ring) f.ring(x, y, z, { radius, color, dur: dur || 0.6 }); },
       shake(a) { const f = ctx.fx; if (f && f.shake) f.shake(a); },
+      dust(x, y, z, size, n) { const f = ctx.fx; if (f && f.dust) f.dust(x, y, z, { size, n: n || 8 }); else if (ctx.world && ctx.world.dust) ctx.world.dust(x, y, z, size * 2, n || 6); },
       flash(color, a) { const f = ctx.fx; if (f && f.flash) f.flash(color, a); },
       bolt(x0, y0, z0, x1, y1, z1, color, dur) { const f = ctx.fx; if (f && f.lightning) { f.lightning(x0, y0, z0, x1, y1, z1, { color, dur }); return true; } return false; },
     };
@@ -281,7 +282,7 @@ const MSwarm = {
       const li = Geo(); around(8, 2.12, 0.03, (x, y, z, a) => li.add(new T.BoxGeometry(0.22, 0.1, 0.14), LIME, TR(x, y, z, 0, a), hdr(3.4)));
       li.add(new T.TorusGeometry(0.85, 0.035, 5, 20), LIME, TR(0, 0.41, 0, PI / 2), hdr(2.4)).add(new T.CircleGeometry(0.5, 14), LIME, TR(0, -0.405, 0, PI / 2), hdr(3.2)).add(new T.TorusGeometry(0.93, 0.03, 5, 20), LIME, TR(0, -0.47, 0, PI / 2), hdr(2));
       const chg = Geo().add(new T.SphereGeometry(0.2, 8, 6), HOT, null, hdr(7)).add(new T.SphereGeometry(0.09, 6, 5), HOT, TR(0.36, 0, 0), hdr(6)).add(new T.SphereGeometry(0.09, 6, 5), HOT, TR(-0.36, 0, 0), hdr(6)).build();
-      const cone = Geo().add(new T.CylinderGeometry(0.5, 1.7, 3.2, 14, 1, true), LIME, TR(0, -2.02, 0), hdr(0.55), v => Math.pow(clamp((v.y + 3.62) / 3.2, 0, 1), 2)).build();
+      const cone = Geo().add(new T.CylinderGeometry(0.5, 1.7, 3.2, 14, 1, true), LIME, TR(0, -2.02, 0), hdr(0.2), v => Math.pow(clamp((v.y + 3.62) / 3.2, 0, 1), 2)).build();
       return { hull, lights: li.build(), chg, cone, chgPos: [0, -0.19, 2.16] };
     })();
     // --- the bomber: a heavy disc with a hazard band, three engine nacelles and a belly cannon
@@ -456,7 +457,7 @@ const MSwarm = {
         if (!e.marked && tg && s < 25) {
           e.marked = true; e.mt = 0; e.exposed = 1.5;
           const lead = tg.kind === 'hero' ? 0.55 : 0, cx = tx + heroVX * lead, cz = tz + heroVZ * lead, town = tg.team === 'town';
-          for (let i = 0; i < 3; i++) { const o = (i - 1) * 6.5, j = rnd(-1.6, 1.6); addStrike(e, cx + e.rdx * o - e.rdz * j, cz + e.rdz * o + e.rdx * j, 1.45 + i * 0.28, 4.6, 20, town ? 12 : 8); }
+          for (let i = 0; i < 3; i++) { const o = (i - 1) * 6.5, j = rnd(-1.6, 1.6); addStrike(e, cx + e.rdx * o - e.rdz * j, cz + e.rdz * o + e.rdx * j, 1.45 + i * 0.28, 4.6, 20, 8); }
           snd('beamCharge', e.x, e.y, e.z, 0.9, 0.8);
         }
         if (e.marked) { e.mt += dt; e.charge = Math.min(1, e.mt / 1.45); if (e.mt > 2.3) { e.exposed = 0; e.charge = Math.max(0, 1 - (e.mt - 2.3) * 3); } }
@@ -470,7 +471,7 @@ const MSwarm = {
       // the belly cannon heats from lime to white-hot while the strikes charge
       const k = e.charge, hk = hdr(2.6 + k * 6), fl = 1 + Math.sin(time * 50) * 0.12 * k;
       e.bmat.color.setRGB((0.36 + k * 0.64) * hk * fl, (1 - k * 0.55) * hk * fl, (0.05 + k * 0.25) * hk * fl);
-      e.cmat.color.setRGB(0.3 + k * 1.2, 0.55 - k * 0.2, 0.1); e.chg.scale.setScalar(0.01 + k * (0.75 + Math.sin(time * 38) * 0.12));
+      e.cmat.color.setRGB(0.1 + k * 0.75, 0.2 - k * 0.06, 0.04); e.chg.scale.setScalar(0.01 + k * (0.75 + Math.sin(time * 38) * 0.12));
     }
     function updStrikes(dt) {
       for (let i = strikes.length - 1; i >= 0; i--) {
@@ -556,7 +557,7 @@ const MSwarm = {
       return ownDrops;
     }
     const _free = { x: 0, z: 0, hit: false };
-    function freeSpot(x, z, r) { const w = ctx.world; if (w && w.solid) return w.solid(x, z, r); _free.x = x; _free.z = z; return _free; }
+    function freeSpot(x, z, r, feetY) { const w = ctx.world; if (w && w.solid) return w.solid(x, z, r, feetY); _free.x = x; _free.z = z; _free.hit = false; return _free; }
     function spawnWalker(o) {
       o = o || {}; let x = o.x, z = o.z;
       if (x === undefined) {
@@ -590,7 +591,7 @@ const MSwarm = {
         e.smT -= dt; if (e.smT <= 0) { e.smT = 0.03; puff(e.x, e.y + 3, e.z, rnd(-1, 1), 6, rnd(-1, 1), 1.6, 4, 0.9, 2, 0.7); }
         if (e.y <= gy + 2.3) {
           e.y = gy + 1.3; e.bh = 1.3; e.invuln = false; endH(e.tele); e.tele = null; e.obj.visible = true; plantFeet(e); setState(e, 'unfold');
-          F.explode(e.x, gy + 0.8, e.z, 1.1, DUST); burst(e.x, gy + 0.4, e.z, 9, 3, 1, 6, 0.6); blast(e.x, gy + 1, e.z, 3.6, 12, 0, 'pod', e);
+          F.explode(e.x, gy + 0.8, e.z, 0.9, 0xff9a40, { debris: 'stone' }); F.dust(e.x, gy + 0.3, e.z, 2.6, 12); burst(e.x, gy + 0.4, e.z, 9, 3, 1, 6, 0.6); blast(e.x, gy + 1, e.z, 3.6, 12, 0, 'pod', e);
           snd('saucerDown', e.x, e.y, e.z, 0.8, 0.9, 0.7); quake(e.x, e.z, 0.7, 45);
           e.pod.position.y = gy + 0.5; e.podT = 0;
         } else return;
@@ -612,7 +613,7 @@ const MSwarm = {
             else {
               let mx = dx / d, mz = dz / d;
               if (e.avoidT > 0) { e.avoidT -= dt; const a = e.avoidS * 1.15, ca = Math.cos(a), sa = Math.sin(a), nx = mx * ca - mz * sa; mz = mx * sa + mz * ca; mx = nx; }
-              const sp = 3.5 * (e.hp < e.maxHp * 0.35 ? 0.7 : 1), s = freeSpot(e.x + mx * sp * dt, e.z + mz * sp * dt, 1.9);
+              const sp = 3.5 * (e.hp < e.maxHp * 0.35 ? 0.7 : 1), s = freeSpot(e.x + mx * sp * dt, e.z + mz * sp * dt, 1.9, gy + 2.3); // a tripod steps over walls, cars and rocks
               if (s.hit && e.avoidT <= 0) e.avoidT = 1.3;
               e.vx = (s.x - e.x) / dt; e.vz = (s.z - e.z) / dt; e.x = s.x; e.z = s.z; moving = true; yawT = Math.atan2(mx, mz);
               // boxed in? try the other side, then give up on this target
@@ -626,7 +627,7 @@ const MSwarm = {
             else if (e.st >= 0.85) {
               const ex = e.x + Math.sin(e.h) * 1.6, ey = e.y + 0.1, ez = e.z + Math.cos(e.h) * 1.6;
               if (!F.bolt(ex, ey, ez, e.lx, e.ly, e.lz, HOT, 0.22)) tbeam(null, ex, ey, ez, e.lx, e.ly, e.lz, 0.16, HOT, 0.35);
-              blast(e.lx, e.ly, e.lz, 0.9, 10, 7, 'zap', e); F.spark(e.lx, e.ly, e.lz, 10, HOT);
+              blast(e.lx, e.ly, e.lz, 0.9, 10, 3, 'zap', e); F.spark(e.lx, e.ly, e.lz, 10, HOT);
               snd('alienZap', ex, ey, ez, 0.9, 0.9, 0.7); e.cd = 1.25; setState(e, 'cool');
             }
           } else if (e.state === 'cool') { e.charge = Math.max(0, e.charge - dt * 5); yawT = Math.atan2(dx, dz); if (e.st > 0.35) setState(e, 'walk'); }
@@ -721,8 +722,9 @@ const MSwarm = {
       const cone = Geo().add(new T.CylinderGeometry(1.1, 4.6, 12, 18, 1, true), 0xffffff, TR(0, -11, 0), 1, v => Math.pow(clamp((v.y + 17) / 12, 0, 1), 1.6)).build();
       const chg = Geo().add(new T.SphereGeometry(0.42, 10, 8), CRIM, null, hdr(7)).build();
       // a shield plate: a hexagonal slab, bright rim, darker heart
-      const pl = Geo().add(new T.CylinderGeometry(1.9, 1.9, 0.16, 6), CRIM, TR(0, 0, 0, PI / 2), hdr(1.1), v => (Math.hypot(v.x, v.y) > 1.2 ? 2.6 : 0.5))
-        .add(new T.TorusGeometry(1.86, 0.1, 4, 6), CRIM, TR(0, 0, 0, 0, 0, PI / 6), hdr(4)).build();
+      const pl = Geo().add(new T.CylinderGeometry(1.56, 1.56, 0.06, 6), CRIM, TR(0, 0, 0, PI / 2), 0.2)
+        .add(new T.RingGeometry(1.5, 1.9, 6, 1, PI / 6), CRIM, null, hdr(2.2)).add(new T.RingGeometry(0.66, 0.8, 6, 1, PI / 6), CRIM, TR(0, 0, 0.05), hdr(1.5)).add(new T.RingGeometry(0.66, 0.8, 6, 1, PI / 6), CRIM, TR(0, 0, -0.05), hdr(1.5))
+        .add(new T.TorusGeometry(1.86, 0.09, 4, 6), CRIM, TR(0, 0, 0, 0, 0, PI / 6), hdr(4)).build();
       return (gEliteC = { hull: hull.build(), lights: li.build(), fixed, iris, cone, chg, pl, chgPos: [0, -0.7, 5.9] });
     }
     const ELR = 6.6, ELY = -3.3; // plate orbit radius and height under the hull centre
@@ -731,7 +733,7 @@ const MSwarm = {
       Object.assign(e, mkSaucer(G)); e.cd = 3.5;
       e.fixed = new T.Mesh(G.fixed, mGlow); e.obj.add(e.fixed);
       e.imat = new T.MeshBasicMaterial({ toneMapped: false }); e.imat.userData.lin = true; e.iris = new T.Mesh(G.iris, e.imat); e.iris.position.y = -4.75; e.obj.add(e.iris);
-      e.cmat = mAdd.clone(); e.cmat.color.setRGB(1.2, 0.3, 0.4); e.cone = new T.Mesh(G.cone, e.cmat); e.cone.renderOrder = 3; e.cone.visible = false; e.obj.add(e.cone);
+      e.cmat = mAdd.clone(); e.cmat.color.setRGB(0.4, 0.09, 0.14); e.cone = new T.Mesh(G.cone, e.cmat); e.cone.renderOrder = 3; e.cone.visible = false; e.obj.add(e.cone);
       e.mats = [e.imat, e.cmat]; applyTarget(e, o);
       for (let i = 0; i < e.plateN; i++) addPlate(e, i);
       const c = homeP(); e.orbA = Math.atan2(e.z - c.z, e.x - c.x); e.h = Math.atan2(c.x - e.x, c.z - e.z); setState(e, 'enter'); e.obj.position.set(e.x, e.y, e.z);
@@ -837,7 +839,7 @@ const MSwarm = {
       const k = e.eyeOpen, hk = hdr(0.5 + k * 5.5) * (e.eyeFlash > 0 ? 3 : 1) * (1 + Math.sin(time * 30) * 0.1 * k);
       e.imat.color.setRGB(hk, (0.12 + k * 0.25) * hk, (0.18 + k * 0.1) * hk); e.iris.scale.setScalar(0.5 + k * 0.55);
       if (e.eye) { e.eye.x = e.x; e.eye.y = e.y - 4.9; e.eye.z = e.z; }
-      e.cmat.color.setRGB(1.3 + Math.sin(time * 20) * 0.2, 0.3, 0.45);
+      e.cmat.color.setRGB(0.42 + Math.sin(time * 20) * 0.07, 0.09, 0.15);
       for (let i = 0; i < e.held.length; i++) e.held[i].a += dt * 2.4; // held rocks circle under the eye
     }
     function updRocks(dt) {
@@ -851,7 +853,7 @@ const MSwarm = {
         } else { // thrown: an arc onto its marker
           const k = Math.min(1, r.t / r.dur); r.x = r.sx + (r.tx - r.sx) * k; r.z = r.sz + (r.tz - r.sz) * k; r.y = r.sy + (r.ty - r.sy) * k + Math.sin(k * PI) * 3.2;
           if (k >= 1) {
-            blast(r.tx, r.ty + 0.4, r.tz, 3.2, 16, 14, 'rock', e); F.explode(r.tx, r.ty + 0.4, r.tz, 0.9, DUST); burst(r.tx, r.ty + 0.3, r.tz, 7, 2.2, 1, 5, 0.6);
+            blast(r.tx, r.ty + 0.4, r.tz, 3.2, 16, 14, 'rock', e); F.explode(r.tx, r.ty + 0.4, r.tz, 0.6, 0xff9a40, { debris: 'stone', scorch: false }); F.dust(r.tx, r.ty + 0.3, r.tz, 2, 10); burst(r.tx, r.ty + 0.3, r.tz, 7, 2.2, 1, 5, 0.6);
             snd('saucerDown', r.tx, r.ty, r.tz, 0.6, 0.6, 1.3); quake(r.tx, r.tz, 0.5, 30); freeRock(r); continue;
           }
         }
@@ -969,7 +971,7 @@ const MSwarm = {
       b.charge = Math.max(0, b.charge - 0.12);
     }
     function updPods(b, dt) {
-      const n0 = b.podsAll.length, alive = b.pods.length;
+      const n0 = b.podsAll.length, alive = b.pods.length; let winding = 0; for (let i = 0; i < alive; i++) if (b.pods[i].wind > 0) winding++;
       for (let i = 0; i < b.pods.length; i++) {
         const p = b.pods[i]; if (p.hitT > 0) p.hitT -= dt;
         const f = p.hitT > 0 ? p.hitT / 0.14 : 0; if (f > 0 || p.flashed) { p.mat.emissive.setRGB(f * 0.8, f * 0.8, f * 0.8); p.flashed = f > 0; }
@@ -986,8 +988,9 @@ const MSwarm = {
           }
         } else {
           p.cd -= dt;
-          if (p.cd <= 0) {
-            const h = heroEnt(); let t = h; const r = Math.random();
+          if (p.cd <= 0 && winding >= 2) p.cd = 0.4;
+          else if (p.cd <= 0) {
+            winding++; const h = heroEnt(); let t = h; const r = Math.random();
             if (!h || r < 0.3) { const a = ctx.nearest('good', p.x, p.y, p.z, 400, notHero); if (a) t = a; }
             if (r > 0.86 || !t) t = pickHouse(p.x, p.z) || t;
             if (t) { p.aim = t; p.ax = t.x; p.ay = t.y; p.az = t.z; p.wind = 1.15; snd('beamCharge', p.x, p.y, p.z, 0.8, 0.6, 0.9); } else p.cd = 1;
