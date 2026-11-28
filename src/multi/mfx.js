@@ -281,7 +281,7 @@ const MFX = {
           vec3 c = mix(a, b, tt);
           float w = max(mix(iP0.w, iP1.w, tt), -c.z * uPx);
           vec3 side = cross(dn, normalize(c)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
-          c += side * (position.x * w) + dn * (position.y * w); // half a width past each end: soft caps, and chains cross-fade
+          c += side * (position.x * w) + dn * (position.y * w * step(iC.w, 3.5)); // half a width past each end: soft caps, and chains cross-fade (smoke ribbons butt-join instead)
           gl_Position = projectionMatrix * vec4(c, 1.0);
           vUv = vec2(position.x * 2.0, tt); vC = iC;
           vD = vec4(mix(iD.x, iD.y, tt), iD.z, (tt * L + position.y * w) / w, L / w); vFogD = -c.z;
@@ -292,7 +292,7 @@ const MFX = {
           float cap = clamp(s + 0.5, 0.0, 1.0) * clamp(Lw - s + 0.5, 0.0, 1.0);
           if (st > 3.5) { // smoke ribbon (missile trails): noise anchored in the world so it does not slide
             float n = texture2D(uNoise, vW.xz * 0.11 + vW.y * 0.07).r, n2 = texture2D(uNoise, vW.zx * 0.31 + vW.y * 0.23 + vD.y).g;
-            float al = clamp((1.0 - u * u) * (0.25 + 2.3 * n * n2) - 0.12, 0.0, 1.0) * cap * vD.x * fg;
+            float al = clamp((1.0 - u * u) * (0.5 + 1.5 * n * n2) - 0.08, 0.0, 1.0) * vD.x * fg;
             gl_FragColor = vec4(mix(vC.rgb * (0.65 + 0.6 * n2), fogColor, (1.0 - fg) * 0.8) * al, al);${OUT}
             return;
           }
@@ -1062,9 +1062,8 @@ const MFX = {
       }`;
     const JET_FS = `uniform float uGain; uniform float uPow; uniform vec3 uCol; varying float vT; varying float vF;
       void main(){
-        float core = vF * vF, fade = pow(1.0 - vT, 1.4);
-        vec3 col = uCol * (0.9 + 1.5 * core) + vec3(1.0) * (pow(core, 3.0) * pow(1.0 - vT, 3.0) * 2.0);
-        col *= (0.25 + 0.75 * core) * fade * (0.45 + 0.55 * uPow);
+        float core = vF * vF, fade = pow(1.0 - vT, 1.3);
+        vec3 col = (uCol * (0.35 + 1.1 * core) + vec3(1.0) * (pow(core, 4.0) * pow(1.0 - vT, 4.0) * 0.9)) * (core * fade * (0.45 + 0.55 * uPow)); // white-hot root, coloured body, soft edges
         gl_FragColor = vec4(col * uGain, clamp((max(col.r, max(col.g, col.b)) - 0.7) * 0.6, 0.0, 0.85));${OUT}
       }`;
     const stepJets = (dt) => {
