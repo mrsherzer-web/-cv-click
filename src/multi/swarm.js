@@ -426,7 +426,7 @@ const MSwarm = {
       }
       fly(e, px, py, pz, sp, acc, dt);
       poseSaucer(e, dt, yaw, pitch);
-      e.chg.scale.setScalar(0.4 + e.charge * (1.7 + Math.sin(time * 45) * 0.2));
+      e.chg.visible = e.charge > 0.02; e.chg.scale.setScalar(0.4 + e.charge * (1.7 + Math.sin(time * 45) * 0.2));
     }
 
     /* ---------------- bomber ---------------- */
@@ -471,7 +471,7 @@ const MSwarm = {
       // the belly cannon heats from lime to white-hot while the strikes charge
       const k = e.charge, hk = hdr(2.6 + k * 6), fl = 1 + Math.sin(time * 50) * 0.12 * k;
       e.bmat.color.setRGB((0.36 + k * 0.64) * hk * fl, (1 - k * 0.55) * hk * fl, (0.05 + k * 0.25) * hk * fl);
-      e.cmat.color.setRGB(0.1 + k * 0.75, 0.2 - k * 0.06, 0.04); e.chg.scale.setScalar(0.01 + k * (0.75 + Math.sin(time * 38) * 0.12));
+      e.cmat.color.setRGB(0.1 + k * 0.75, 0.2 - k * 0.06, 0.04); e.chg.visible = k > 0.02; e.chg.scale.setScalar(0.01 + k * (0.75 + Math.sin(time * 38) * 0.12));
     }
     function updStrikes(dt) {
       for (let i = strikes.length - 1; i >= 0; i--) {
@@ -638,7 +638,7 @@ const MSwarm = {
       e.bh = damp(e.bh, bhT, e.state === 'unfold' ? 4 : 6, dt);
       walkerBody(e, dt, moving);
       const f = e.hitT > 0 ? e.hitT / 0.14 : 0; if (f > 0 || e.flashed) { e.mat.emissive.setRGB(f * 0.8, f * 0.8, f * 0.8); e.flashed = f > 0; }
-      e.chg.scale.setScalar(0.5 + e.charge * (2.2 + Math.sin(time * 45) * 0.3));
+      e.chg.visible = e.charge > 0.02; e.chg.scale.setScalar(0.5 + e.charge * (2.2 + Math.sin(time * 45) * 0.3));
       if (e.hp < e.maxHp * 0.4) { e.smT -= dt; if (e.smT <= 0) { e.smT = 0.16; puff(e.x, e.y + 0.6, e.z, rnd(-0.5, 0.5), rnd(1, 2.5), rnd(-0.5, 0.5), 0.7, 1.9, 1.2, Math.random() < 0.3 ? 2 : 0, 0.55); } }
     }
     // the gait: a foot steps when it has fallen behind its home spot and no other foot is in the air
@@ -829,7 +829,7 @@ const MSwarm = {
       fly(e, px, py, pz, sp, acc, dt);
       if (e.state === 'stagger') e.lat = Math.sin(time * 11) * 12;
       poseSaucer(e, dt, yaw, 0);
-      e.chg.scale.setScalar(0.5 + e.charge * (2.4 + Math.sin(time * 40) * 0.3));
+      e.chg.visible = e.charge > 0.02; e.chg.scale.setScalar(0.5 + e.charge * (2.4 + Math.sin(time * 40) * 0.3));
       // plates
       e.plateA += dt * e.plateW * (e.state === 'stagger' ? 0.12 : 1); e.spreadK = damp(e.spreadK, spread, 5, dt);
       for (let i = 0; i < e.plates.length; i++) placePlate(e, e.plates[i], e.spreadK, dt);
@@ -921,7 +921,7 @@ const MSwarm = {
       const shmat = mShadow.clone(); shmat.opacity = 0.42; const shadow = new T.Mesh(sg, shmat); shadow.frustumCulled = false; shadow.renderOrder = 1; root.add(shadow); G.own.push(sg);
       const b = swarm.boss = {
         ent: null, pods: [], core: null, phase: -1, open: false, charge: 0, chargeRate: 1 / 45, autoDoom: true, autoOpen: true, rainOnDeath: true, escorts: { every: 11, n: 2, max: 5 }, onPhase: null, onDeath: null,
-        x: px, y: py, z: pz, R, group: g, park: { x: px, y: py, z: pz }, away: { x: ax, z: az }, t: 0, pt: 0, arr: 0, arrDur: o.arriveTime || 9, doom: null, openK: 0, shK: 1, hitAge: 1, escT: 6, dt: 0, exT: 0, vy: 0, vh: 0, broke: false, rained: false, shX: 1e9, shZ: 0, flareT: 5, coreFlash: 0, sockT: 0, smT: 0, tilt: 0.3, killInfo: null, sx: 0, sy: 0, sz: 0,
+        x: px, y: py, z: pz, R, group: g, park: { x: px, y: py, z: pz }, away: { x: ax, z: az }, t: 0, pt: 0, arr: 0, arrDur: o.arriveTime || 9, doom: null, column: null, openK: 0, shK: 1, hitAge: 1, escT: 6, dt: 0, exT: 0, vy: 0, vh: 0, broke: false, rained: false, shX: 1e9, shZ: 0, flareT: 5, coreFlash: 0, sockT: 0, smT: 0, tilt: 0.3, killInfo: null, sx: 0, sy: 0, sz: 0,
         G, hmat, cmat, omat, smat, lmat, shmat, hull, lights, rim, claws, coreM: core, gyros: gy, shield, lamps, orb, shadow, podsAll: [],
         openCore() { if (this.open || this.phase >= 3 || !this.core) return; this.open = true; this.core.shielded = false; this.hitAge = 0; smat.uniforms.uHit.value.set(0, -1, 0, 0); F.ring(this.x, this.y - 0.2 * R, this.z, 0.3 * R, CRIM, 0.9); snd('shieldBreak', this.x, this.y, this.z, 1.4, 1, 0.5); ctx.emit('bossOpen', this); },
         fireDoom(d) { return fireDoom(this, d); },
@@ -939,7 +939,7 @@ const MSwarm = {
       for (let i = 0; i < nPods; i++) {
         const a = i / nPods * TAU, lx = Math.sin(a) * 0.62 * R, ly = -0.185 * R, lz = Math.cos(a) * 0.62 * R;
         const p = newEnt('pod', { x: px + lx, y: py + ly, z: pz + lz, hp: o.podHp }, { parent: b.ent, r: 4.6 * PS, lx, ly, lz, idx: i, cd: 3 + i * 0.9 + rnd(0, 1), wind: 0, aim: null, ax: 0, ay: 0, az: 0, onKill(info) { podDie(b, p, info); } });
-        p.mat = mHull.clone(); p.obj = new T.Group(); p.obj.position.set(lx, ly, lz); p.obj.scale.setScalar(PS); p.obj.add(new T.Mesh(PG.hull, p.mat), new T.Mesh(PG.lights, mGlow)); p.chg = new T.Mesh(PG.chg, mGlow); p.chg.position.z = 7.5; p.chg.scale.setScalar(0.01); p.obj.add(p.chg);
+        p.mat = mHull.clone(); p.obj = new T.Group(); p.obj.position.set(lx, ly, lz); p.obj.scale.setScalar(PS); p.obj.add(new T.Mesh(PG.hull, p.mat), new T.Mesh(PG.lights, mGlow)); p.chg = new T.Mesh(PG.chg, mGlow); p.chg.position.z = 7.5; p.chg.visible = false; p.obj.add(p.chg);
         g.add(p.obj); b.pods.push(p); b.podsAll.push(p);
       }
       b.ent.maxHp = b.core.maxHp + b.pods.reduce((s, p) => s + p.maxHp, 0); b.ent.hp = b.ent.maxHp;
@@ -977,14 +977,14 @@ const MSwarm = {
         const f = p.hitT > 0 ? p.hitT / 0.14 : 0; if (f > 0 || p.flashed) { p.mat.emissive.setRGB(f * 0.8, f * 0.8, f * 0.8); p.flashed = f > 0; }
         if (b.phase !== 1 && b.phase !== 2) continue;
         if (p.wind > 0) { // charging a heavy bolt: the muzzle swells, then it fires at where the target stands
-          p.wind -= dt; const k = 1 - Math.max(0, p.wind) / 1.15, t = p.aim; p.chg.scale.setScalar(0.2 + k * (1.6 + Math.sin(time * 40) * 0.15));
+          p.wind -= dt; const k = 1 - Math.max(0, p.wind) / 1.15, t = p.aim; p.chg.visible = true; p.chg.scale.setScalar(0.2 + k * (1.6 + Math.sin(time * 40) * 0.15));
           if (t && t.alive && p.wind > 0.3) { const hk = t.kind === 'hero' ? 0.6 : 0; p.ax = t.x + heroVX * hk; p.ay = t.y; p.az = t.z + heroVZ * hk; }
           p.obj.lookAt(p.ax, p.ay, p.az);
           if (p.wind <= 0) {
             p.obj.updateWorldMatrix(true, false); _v.set(0, 0, 7.6).applyMatrix4(p.obj.matrixWorld);
             const town = !!t && t.team === 'town', mx = _v.x, my = _v.y, mz = _v.z;
             bolt(p, mx, my, mz, p.ax, p.ay, p.az, 58, town ? townDmg(t, 9) / tune.dmg : 14, 1.15, { r: 0.9, life: 8, kind: 'orb', onHit(ent, x, y, z) { F.explode(x, y, z, 1.3, 0xff7a3a); blast(x, y, z, 4, 6, 4, 'pod', p, ent); } });
-            snd('beamFire', mx, my, mz, 1.3, 0.9, 0.6); p.chg.scale.setScalar(0.01); p.cd = rnd(4.2, 6.5) * (0.55 + 0.45 * alive / n0) / tune.aggro;
+            snd('beamFire', mx, my, mz, 1.3, 0.9, 0.6); p.chg.visible = false; p.cd = rnd(4.2, 6.5) * (0.55 + 0.45 * alive / n0) / tune.aggro;
           }
         } else {
           p.cd -= dt;
@@ -1021,14 +1021,14 @@ const MSwarm = {
       if (!d.fired) {
         if (d.aim && d.aim.set) d.aim.set(ox, oy, oz, d.x, d.y, d.z);
         if (d.t >= d.windup) {
-          d.fired = true; endH(d.aim); d.aim = null; endH(d.tele); d.tele = null; d.beam = F.beam(0xff7a3a, 6);
+          d.fired = true; endH(d.aim); d.aim = null; endH(d.tele); d.tele = null; d.beam = F.beam(0xff7a3a, 10);
           F.flash(0xffc9a0, 0.5); F.shake(1.3); snd('doomFire', d.x, d.y, d.z, 2, 1); ctx.emit('doom', 'fire', d.x, d.z);
         }
       } else {
         const k = (d.t - d.windup) / d.hold;
-        if (d.beam && d.beam.set) { d.beam.width = 6 * (0.75 + Math.sin(time * 37) * 0.12) * (k > 0.85 ? Math.max(0.05, (1 - k) / 0.15) : 1); d.beam.set(ox, oy, oz, d.x, d.y, d.z); }
+        if (d.beam && d.beam.set) { d.beam.width = 10 * (0.75 + Math.sin(time * 37) * 0.12) * (k > 0.85 ? Math.max(0.05, (1 - k) / 0.15) : 1); d.beam.set(ox, oy, oz, d.x, d.y, d.z); }
         d.tick -= dt; if (d.tick <= 0) { d.tick = 0.2; const n = d.hold / 0.2; blast(d.x, d.y + 2, d.z, d.R, d.heroDmg / n, d.dmg / n, 'doom', b.ent); }
-        d.exT -= dt; if (d.exT <= 0) { d.exT = 0.22; const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * d.R * 0.8, ex = d.x + Math.cos(a) * r, ez = d.z + Math.sin(a) * r, ey = gY(ex, ez) + 1; F.explode(ex, ey, ez, rnd(1.4, 2.6), 0xff8a3a); burst(ex, ey, ez, 3, 6, Math.random() < 0.5 ? 2 : 0, 6, 0.7); F.shake(0.5); }
+        d.exT -= dt; if (d.exT <= 0) { d.exT = 0.22; const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * d.R * 0.8, ex = d.x + Math.cos(a) * r, ez = d.z + Math.sin(a) * r, ey = gY(ex, ez) + 1; F.explode(ex, ey, ez, rnd(1.4, 2.6), 0xff8a3a); burst(ex, ey, ez, 3, 6, Math.random() < 0.5 ? 2 : 0, 6, 0.7); F.shake(0.5); if ((d.rn = (d.rn || 0) + 1) % 2 === 0) F.ring(d.x, d.y + 0.4, d.z, d.R * 1.25, 0xff7a3a, 0.7); }
         if (k >= 1) { endH(d.beam); F.explode(d.x, d.y + 2, d.z, 4, 0xffa050); burst(d.x, d.y + 2, d.z, 10, 9, 0, 7, 0.75); b.doom = null; b.charge = 0; ctx.emit('doom', 'end', d.x, d.z); }
       }
     }
@@ -1100,14 +1100,16 @@ const MSwarm = {
         if (b.y - 0.13 * R <= gy || b.dt > 30) {
           b.y = gy + 0.1 * R; g.position.y = b.y; bossPhase(b, 4);
           for (let i = 0; i < 7; i++) { const a = rnd(0, TAU), r = rnd(0, 0.9) * R, ex = b.x + Math.cos(a) * r, ez = b.z + Math.sin(a) * r, ey = gY(ex, ez) + 2; F.explode(ex, ey, ez, 4, 0xffb060); burst(ex, ey, ez, 5, 18, i & 1 ? 1 : 0, 12, 0.7); }
-          F.flash(0xffe8c8, 0.6); F.shake(2); snd('doomFire', b.x, b.y, b.z, 2, 1, 0.5); if (b.onDeath) b.onDeath();
+          F.flash(0xffe8c8, 0.6); F.shake(2); snd('doomFire', b.x, b.y, b.z, 2, 1, 0.5);
+          const wd = ctx.world; if (wd && wd.column) { try { b.column = wd.column(b.x, b.y + 0.08 * R, b.z, { size: 16, fire: true }); if (b.column && b.column.set) b.column.set(1); } catch (err) { b.column = null; } }
+          if (b.onDeath) b.onDeath();
         }
       } else if (b.phase === 4) { // the hulk burns on the far fields
         b.smT -= dt; if (b.smT <= 0) { b.smT = 0.2; const a = rnd(0, TAU), r = rnd(0, 0.7) * R; puff(b.x + Math.cos(a) * r, b.y + 0.05 * R, b.z + Math.sin(a) * r, rnd(-1, 1), rnd(5, 9), rnd(-1, 1), 10, 28, rnd(3, 5), Math.random() < 0.2 ? 2 : 0, 0.7); }
       }
     }
     function removeBoss() {
-      const b = swarm.boss; if (!b) return; cancelDoom(b);
+      const b = swarm.boss; if (!b) return; cancelDoom(b); endH(b.column); b.column = null;
       for (const p of b.podsAll) { if (p.alive) { ctx.remove(p); gone(p); } if (p.obj && p.obj.parent === b.group) drop(p.obj, [p.mat]); }
       if (b.core) { ctx.remove(b.core); gone(b.core); } if (b.ent) { ctx.remove(b.ent); gone(b.ent); }
       drop(b.group, [b.hmat, b.cmat, b.omat, b.smat, b.lmat]); drop(b.shadow, [b.shmat]); for (const g of b.G.own) g.dispose();
