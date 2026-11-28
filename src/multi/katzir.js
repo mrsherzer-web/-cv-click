@@ -198,6 +198,9 @@ const MKatzir = (() => {
     const along = (id, s) => { const sm = B.road(id).sm, i = cl(Math.round(s), 0, sm.length - 2), a = sm[i], b = sm[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: a.x, z: a.z, y: a.y, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l }; };
     const side = (id, s, off) => { const p = along(id, s); return { x: p.x - p.dz * off, z: p.z + p.dx * off, dx: p.dx, dz: p.dz, h: Math.atan2(p.dx, p.dz) }; }; // off > 0 = right of travel
 
+    // --- the bus stop and the entrance sign (first: cars keep clear of them) ---
+    { const s = side('approach', B.road('approach').len - 14, -5.6); P.bus = { x: s.x, z: s.z, rot: s.h + PI / 2 }; col.box(s.x, s.z, 1.9, 0.85, P.bus.rot, hAt(s.x, s.z) + 2.6, 'bus'); keep.push({ x: s.x, z: s.z, r: 4.6 }); }
+    { const s = side('approach', 126, 6.2); P.sign = { x: s.x, z: s.z, rot: s.h + PI }; col.box(s.x, s.z, 2.1, 0.45, P.sign.rot, hAt(s.x, s.z) + 1.9, 'sign'); keep.push({ x: s.x, z: s.z, r: 4 }); }
     // --- houses (colliders up to the eaves; the roof slopes above) ---
     for (const h of houses) {
       h.wallH = h.floors * 2.85 + 0.25; h.roofH = h.roofI ? 2.3 : 2.0; h.top = h.base + h.wallH + h.roofH;
@@ -208,14 +211,12 @@ const MKatzir = (() => {
       // garden wall along one side of the plot (plastered, with the street end open)
       if (h.sideWall) { const lx = h.sideWall * (h.w / 2 + 3.2), a = fw(lx, -h.d / 2 - 1.5), b = fw(lx, h.d / 2 + 3.5); P.walls.push({ pts: [a, b], h: 0.95, t: 0.3, kind: 'plaster' }); col.seg(a[0], a[1], b[0], b[1], 0.28, hAt(h.x, h.z) + 1.0, 'wall'); }
       // a car in the drive of every third house
-      if (h.id % 3 === 1) { const c = fw(-h.sideWall * (h.w / 2 - 1.6) || h.w / 2 - 1.6, h.d / 2 + 4.2); if (B.rdAt(c[0], c[1]) > 1.3) { h.car = 1; P.cars.push({ x: c[0], z: c[1], rot: h.rot + (hr() - 0.5) * 0.2, tint: h.id }); col.box(c[0], c[1], 0.95, 2.1, h.rot, hAt(c[0], c[1]) + 1.5, 'car'); keep.push({ x: c[0], z: c[1], r: 2.6 }); } }
+      if (h.id % 3 === 1) { const c = fw(-h.sideWall * (h.w / 2 - 1.6) || h.w / 2 - 1.6, h.d / 2 + 4.2); if (B.rdAt(c[0], c[1]) > 1.3 && Math.hypot(c[0] - P.bus.x, c[1] - P.bus.z) > 7.5) { h.car = 1; P.cars.push({ x: c[0], z: c[1], rot: h.rot + (hr() - 0.5) * 0.2, tint: h.id }); col.box(c[0], c[1], 0.95, 2.1, h.rot, hAt(c[0], c[1]) + 1.5, 'car'); keep.push({ x: c[0], z: c[1], r: 2.6 }); } }
     }
     // --- the plaza: olive tree on the roundabout, benches, bus stop ---
     P.plaza = { x: PLAZA.x, z: PLAZA.z, y: B.plazaY };
     col.circle(PLAZA.x, PLAZA.z, 0.8, B.plazaY + 5, 'tree'); keep.push({ x: PLAZA.x, z: PLAZA.z, r: PLAZA.r + PLAZA.w / 2 + 3.5 });
     for (const a of [0.62, 2.45, 3.9]) { const x = PLAZA.x + Math.sin(a) * 12.4, z = PLAZA.z + Math.cos(a) * 12.4; if (B.rdAt(x, z) < 1.2) continue; P.benches.push({ x, z, rot: a + PI }); col.box(x, z, 0.85, 0.3, a + PI, hAt(x, z) + 0.9, 'bench'); keep.push({ x, z, r: 1.6 }); }
-    { const s = side('approach', B.road('approach').len - 14, -5.6); P.bus = { x: s.x, z: s.z, rot: s.h + PI / 2 }; col.box(s.x, s.z, 1.9, 0.85, P.bus.rot, hAt(s.x, s.z) + 2.6, 'bus'); keep.push({ x: s.x, z: s.z, r: 3.2 }); }
-    { const s = side('approach', 126, 6.2); P.sign = { x: s.x, z: s.z, rot: s.h + PI }; col.box(s.x, s.z, 2.1, 0.45, P.sign.rot, hAt(s.x, s.z) + 1.9, 'sign'); keep.push({ x: s.x, z: s.z, r: 4 }); }
     // --- playground with a shade sail, water tower ---
     P.play = { x: 10.6, z: -82.4, w: 11, d: 8.6, rot: 0.03 }; keep.push({ x: P.play.x, z: P.play.z, r: 8.2 });
     for (const [lx, lz] of [[-5, -3.8], [5, -3.8], [-5, 3.8], [5, 3.8]]) col.circle(P.play.x + lx, P.play.z + lz, 0.16, 1e9, 'post');
@@ -284,10 +285,10 @@ const MKatzir = (() => {
     for (const [hid, sd, n] of [[4, 1, 5], [5, -1, 3], [1, -1, 3], [9, 1, 4], [12, 1, 3], [7, -1, 2], [14, 1, 3], [0, -1, 2]]) { const h = houses[hid]; for (let i = 0; i < n; i++) { const p = h.fw(sd * (h.w / 2 + 4.6 + (i % 2) * 0.5), -h.d / 2 + 1 + i * 2.5 - n); cyp(p[0], p[1], 0.82 + R() * 0.45); } }
     for (const [x, z] of [[P.sign.x - 3.4, P.sign.z - 1.6], [P.sign.x - 4.6, P.sign.z + 1.2], [P.tower.x + 4.5, P.tower.z + 2], [P.tower.x + 5.5, P.tower.z - 1.4], [P.tower.x - 4.4, P.tower.z - 3], [-70, -92], [-73, -89.5], [76, -24], [78.5, -22], [-6, -118], [-3, -119.5], [30, -112], [-47, -33], [-49, -30.5], [-88, -30], [112, -54]]) cyp(x, z, 0.85 + R() * 0.5);
     // --- wild scatter: bushes, rocks, dry grass ---
-    const nB = Math.round(230 * dens), nR = Math.round(190 * dens), nG = Math.round((q === 'low' ? 420 : q === 'med' ? 900 : 1500));
+    const nB = Math.round(230 * dens), nR = Math.round(190 * dens), nG = Math.round((q === 'low' ? 700 : q === 'med' ? 1500 : 2600));
     for (let k = 0, n = 0; k < nB * 12 && n < nB; k++) { const x = (R() * 2 - 1) * (HALF - 4), z = (R() * 2 - 1) * (HALF - 4), pq = plateauQ(x, z), sl = B.slopeAt(x, z), w = fbm(x * 0.05 + 9, z * 0.05 + 2, 2); if (pq < 1.02 || B.rdAt(x, z) < 2.6 || nearHouse(x, z, 2.5) || kept(x, z, 1.2)) continue; if (R() > 0.12 + sl * 1.5 + (w > 0.56 ? 0.5 : 0) + (pq < 1.5 ? 0.35 : 0)) continue; const s = 0.6 + R() * 1.1; P.bushes.push({ x, z, y: hAt(x, z) - 0.15, s, rot: R() * TAU, tint: R(), v: R() < 0.3 ? 1 : 0 }); n++; }
     for (let k = 0, n = 0; k < nR * 14 && n < nR; k++) { const x = (R() * 2 - 1) * (HALF - 4), z = (R() * 2 - 1) * (HALF - 4), pq = plateauQ(x, z), sl = B.slopeAt(x, z); if (B.rdAt(x, z) < 1.2 || nearHouse(x, z, 2) || kept(x, z, 0.8)) continue; if (R() > 0.05 + sl * 1.3 + (pq > 0.82 && pq < 1.6 ? 0.42 : 0) + (pq < 0.82 ? 0.05 : 0)) continue; const s = pq < 0.9 ? 0.16 + R() * 0.3 : 0.25 + R() * R() * 1.5; const o = { x, z, y: hAt(x, z), s, rot: R() * TAU, sq: 0.5 + R() * 0.4, tint: R() }; P.rocks.push(o); if (s > 0.85 && inMap(x, z)) col.circle(x, z, s * 0.8, o.y + s * o.sq, 'rock'); n++; }
-    for (let k = 0, n = 0; k < nG * 10 && n < nG; k++) { const near = R() < 0.62, x = near ? (R() * 2 - 1) * 62 : (R() * 2 - 1) * (SIZE + 10), z = near ? 62 + (R() * 2 - 1) * 56 : (R() * 2 - 1) * (SIZE + 10), pq = plateauQ(x, z), rd = B.rdAt(x, z); if (rd < 0.5 || nearHouse(x, z, 0.8)) continue; const w = fbm(x * 0.08 + 1, z * 0.08 + 6, 2); if (R() > (pq < 0.8 ? 0.16 + (w > 0.55 ? 0.3 : 0) : pq < 1.5 ? 0.85 : 0.3 + (rd < 4 ? 0.5 : 0) + (w > 0.5 ? 0.3 : 0))) continue; P.grass.push({ x, z, y: hAt(x, z) - 0.03, s: 0.7 + R() * 0.9, rot: R() * TAU, tint: R() }); n++; }
+    for (let k = 0, n = 0; k < nG * 10 && n < nG; k++) { const near = R() < 0.62, x = near ? (R() * 2 - 1) * 62 : (R() * 2 - 1) * (SIZE + 10), z = near ? 62 + (R() * 2 - 1) * 56 : (R() * 2 - 1) * (SIZE + 10), pq = plateauQ(x, z), rd = B.rdAt(x, z); if (rd < 0.5 || nearHouse(x, z, 0.8)) continue; const w = fbm(x * 0.08 + 1, z * 0.08 + 6, 2); if (R() > (pq < 0.8 ? 0.34 + (w > 0.5 ? 0.4 : 0) : pq < 1.5 ? 0.85 : 0.3 + (rd < 4 ? 0.5 : 0) + (w > 0.5 ? 0.3 : 0))) continue; P.grass.push({ x, z, y: hAt(x, z) - 0.03, s: 0.7 + R() * 0.9, rot: R() * TAU, tint: R() }); n++; }
 
     // --- make every point stand on free ground ---
     const o = { x: 0, z: 0 }, fix = (p, r) => { o.x = p.x; o.z = p.z; for (let i = 0; i < 4 && col.resolve(o, r); i++) { o.x += 0.01; } p.x = o.x; p.z = o.z; return p; };
@@ -500,7 +501,7 @@ const MKatzir = (() => {
     // the playground: rubber surface, a sand pit
     { const p = D.play; x.save(); x.translate(X(p.x), X(p.z)); x.rotate(-p.rot); x.scale(px, px); x.fillStyle = 'rgb(186,104,78)'; x.beginPath(); const w = p.w / 2, dd = p.d / 2, rr = 1.4; x.moveTo(-w + rr, -dd); x.arcTo(w, -dd, w, dd, rr); x.arcTo(w, dd, -w, dd, rr); x.arcTo(-w, dd, -w, -dd, rr); x.arcTo(-w, -dd, w, -dd, rr); x.closePath(); x.fill();
       x.fillStyle = 'rgb(104,150,110)'; x.beginPath(); x.arc(3.3, 1.4, 2.5, 0, TAU); x.fill(); x.fillStyle = 'rgb(222,204,160)'; x.beginPath(); x.ellipse(-2.6, 1.8, 2.2, 1.6, 0, 0, TAU); x.fill(); x.fillStyle = 'rgb(232,206,120)'; x.beginPath(); x.arc(0.4, -2.3, 0.9, 0, TAU); x.fill(); x.restore(); }
-    { const b = D.bus; x.save(); x.translate(X(b.x), X(b.z)); x.rotate(-b.rot); x.scale(px, px); x.fillStyle = 'rgb(200,188,170)'; x.fillRect(-3, -1.6, 6, 4.6); x.restore(); }
+    { const b = D.bus; x.save(); x.translate(X(b.x), X(b.z)); x.rotate(-b.rot); x.scale(px, px); x.fillStyle = 'rgb(200,188,170)'; x.fillRect(-3, -3.0, 6, 4.6); x.restore(); }
     toAlbedo(x, TS, TS);
     const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.generateMipmaps = true; return t;
   }
@@ -663,7 +664,7 @@ const MKatzir = (() => {
   }
   function grassGeo(T) { // a tuft of dry blades; normals point up so it takes the light like the ground it stands on
     const R = rng(4), p = [], n = [], c = [], base = A(0xa8935c), tip = A(0xdcc888);
-    for (let i = 0; i < 9; i++) { const a = R() * TAU, r = R() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r, hh = 0.2 + R() * 0.3, w = 0.022 + R() * 0.02, bx = Math.sin(a) * (0.08 + R() * 0.16), bz = Math.cos(a) * (0.08 + R() * 0.16), px = Math.cos(a) * w, pz = -Math.sin(a) * w;
+    for (let i = 0; i < 7; i++) { const a = R() * TAU, r = R() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r, hh = 0.2 + R() * 0.3, w = 0.022 + R() * 0.02, bx = Math.sin(a) * (0.08 + R() * 0.16), bz = Math.cos(a) * (0.08 + R() * 0.16), px = Math.cos(a) * w, pz = -Math.sin(a) * w;
       const V = [[x - px, 0, z - pz], [x + px, 0, z + pz], [x + bx, hh, z + bz]]; for (const o of [[0, 1, 2], [0, 2, 1]]) for (const j of o) { p.push(V[j][0], V[j][1], V[j][2]); n.push(0, 1, 0); const cc = j === 2 ? tip : base; c.push(cc[0], cc[1], cc[2]); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
   }
@@ -917,7 +918,8 @@ const MKatzir = (() => {
     const houses = B.houses.map(h => {
       const own = { uScorch: { value: 0 }, uBurn: { value: 0 } }, mat = matK(own), mesh = new T.Mesh(houseGeo(T, h), mat), gy = h.base - 0.12;
       mesh.position.set(h.x, gy, h.z); mesh.rotation.y = h.rot; still(mesh);
-      const eaves = gy + 0.35 + h.wallH, cy = gy + 0.35 + h.wallH * 0.55, r = Math.max(h.w, h.d) * 0.56, door = h.fw(h.porch * h.w * 0.2, h.d / 2 + 2.2);
+      const eaves = gy + 0.35 + h.wallH, cy = gy + 0.35 + h.wallH * 0.5, r = Math.hypot(h.w / 2, h.d / 2, h.wallH / 2 + 0.2) + 0.2, // the hit sphere holds the whole box: a shot that reaches a wall has entered the sphere first
+         door = h.fw(h.porch * h.w * 0.2, h.d / 2 + 2.2);
       const rec = { id: h.id, x: h.x, y: cy, z: h.z, r, maxHp: HP, state: 'ok', w: h.w, d: h.d, rot: h.rot, floors: h.floors, base: gy, top: h.top, door: { x: door[0], z: door[1] }, ent: null, mesh, ruin: null, own, fx: null, burn: 0, fall: 0, rise: 0, ruinT: 0,
         b1: addBlock(h.x, h.z, h.w / 2, h.d / 2, h.rot, gy - 1.5, eaves), b2: addBlock(h.x, h.z, h.roofI ? h.w / 2 : h.w / 2 - h.d * 0.25, h.d * 0.27, h.rot, eaves - 0.1, eaves + h.roofH * 0.8), src: h,
         // k = the share of full health to give back (default: all of it); a ruin is rebuilt
@@ -1009,6 +1011,8 @@ const MKatzir = (() => {
       housesLeft() { let n = 0; for (let i = 0; i < houses.length; i++) if (houses[i].state !== 'ruined') n++; return n; },
       nearestHouse(x, z, standing) { let best = null, bd = 1e18; for (let i = 0; i < houses.length; i++) { const h = houses[i]; if (standing !== false && h.state === 'ruined') continue; const d = (h.x - x) * (h.x - x) + (h.z - z) * (h.z - z); if (d < bd) { bd = d; best = h; } } return best; },
       repairAll(k) { for (const h of houses) h.repair(k); },
+      // the house whose footprint (grown by pad) holds the point, or null: tells which house a 'ground' hit of ctx.ray landed on
+      houseAt(x, z, pad) { pad = pad === undefined ? 0.8 : pad; for (let i = 0; i < houses.length; i++) { const h = houses[i], dx = x - h.x, dz = z - h.z; if (dx * dx + dz * dz > 110) continue; const c = h.src.cos, sn = h.src.sin, lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (lx > -h.w / 2 - pad && lx < h.w / 2 + pad && lz > -h.d / 2 - pad && lz < h.d / 2 + pad) return h; } return null; },
       // 'golden' | 'noon' | 'battle' | 'dusk'. k (0..1, optional) blends from the look that was current when this preset was first asked for.
       setTime(name, k) { const to = RES[name]; if (!to) return; if (name !== preset || fade) { mixState(cur, cur, 0, from); preset = name; fade = null; } if (k === undefined || k >= 1) { mixState(to, to, 0, cur); mixState(to, to, 0, from); } else mixState(from, to, cl(k, 0, 1), cur); apply(); },
       // blend to a preset over `dur` seconds (driven by world.update)
