@@ -23,7 +23,13 @@
                part (sub-entity), parent, boss (the mothership's hull), wave, state, tgt }
    Events (ctx.emit): 'bossPhase' (n), 'bossOpen' (boss), 'doom' (stage 'windup' | 'fire' | 'end', x, z), 'elite' (what 'half' |
                'stagger', ent), 'swarmSpawn' (ent). Kills go through the kernel ('kill' (ent, info); info.kind 'rain' = the finale,
-               info.crit = a weak-spot hit). */
+               info.crit = a weak-spot hit).
+   Reading the enemy: scout 'aim' 0.6 s (gun glows) -> 3 bolts, or 'swoop' (a strafing run along a locked line); bomber marks three
+               telegraphed circles 1.45 s ahead (takes x1.5 while charging; killing it cancels the strikes); walker 'aim' 0.85 s, the
+               point locks 0.5 s before the zap and cover stops it; elite: plates block, the eye (open during the tractor attack)
+               takes x2.5 and 60 eye damage staggers it; mothership: pods -> core, the lamps under the hull show the doom charge.
+   HUD hints: skip e.boss (the invulnerable hull) and kind 'eye' (hp 1e9, forwards its damage) for bars; e.part marks sub-targets.
+   Full report: scratchpad p4/swarm/REPORT.md. */
 (function addSwarmStrings() {
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, { ms_swarm: 'הנחיל', ms_scout: 'רחפן', ms_bomber: 'מפציץ', ms_walker: 'תלת־רגל', ms_elite: 'המשגיח', ms_plate: 'לוח מגן', ms_eye: 'העין', ms_mothership: 'ספינת האם', ms_pod: 'תותח', ms_core: 'הליבה' });
