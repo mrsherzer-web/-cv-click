@@ -477,7 +477,7 @@ const MFX = {
       if (amb) { A.x += amb.color.r * amb.intensity; A.y += amb.color.g * amb.intensity; A.z += amb.color.b * amb.intensity; }
       if (!hemi && !amb) A.set(0.55, 0.58, 0.62);
       const al = (A.x + A.y + A.z) / 3; A.set(al + (A.x - al) * 0.35, al + (A.y - al) * 0.35, al + (A.z - al) * 0.35);
-      smokeLit[0] = PALE[0] * (A.x + S.x * 0.6); smokeLit[1] = PALE[1] * (A.y + S.y * 0.6); smokeLit[2] = PALE[2] * (A.z + S.z * 0.6);
+      smokeLit[0] = 0.56 * (A.x + S.x * 0.6); smokeLit[1] = 0.56 * (A.y + S.y * 0.6); smokeLit[2] = 0.57 * (A.z + S.z * 0.6);
     };
 
     /* ---------- sound (distance + pan from the camera; missing chapter-4 names fall back to stock ones) ---------- */
@@ -548,7 +548,7 @@ const MFX = {
         p.col = lin(p.color);
         while (projs.length >= CAP.proj) { const old = projs.shift(); old.alive = false; if (old.trail) { old.trail.end(); old.trail = null; } }
         projs.push(p);
-        if (kind === 'missile' && o.trail !== false) p.trail = fx.trail(p, { smoke: true, width: p.size * 2.2, len: 30, life: 1.1 });
+        if (kind === 'missile' && o.trail !== false) p.trail = fx.trail(p, { smoke: true, width: p.size * 3, len: 32, life: 1.2 });
         if (o.muzzle !== false && dCamOf(p.x, p.y, p.z) < 140) glow(p.x, p.y, p.z, 0, 0, 0, 0.07, 1.5 * Math.sqrt(p.size / 0.18), 0.5, p.col, 4, 3);
         return p;
       },
@@ -656,7 +656,7 @@ const MFX = {
         const mesh = new T.Mesh(portalGeo, mat); mesh.renderOrder = 8; mesh.visible = false; mesh.frustumCulled = false; grp.add(mesh);
         const h = handle({ group: grp, mesh, mat, radius: R, color: o.color === undefined ? 0x8a6bff : o.color, col: c1, col2: c2, k: 0, dir: 1, dur: 0.6, st: 0, at: 0, glowDisc: null, quiet: !!o.quiet,
           open(dur) {
-            this.dir = 1; this.dur = Math.max(0.01, dur === undefined ? 0.6 : dur); if (!this.alive) { this.alive = true; g.add(grp); } if (portals.indexOf(this) < 0) portals.push(this);
+            this.dir = 1; this.dur = Math.max(0.01, dur === undefined ? 0.6 : dur); if (!this.alive) { this.alive = true; g.add(grp); own(mat); } if (portals.indexOf(this) < 0) portals.push(this); // a closed portal can be opened again
             if (!this.quiet && this.k < 0.5) { const p = grp.position; snd('portalOpen', 'riser', p.x, p.y, p.z, 0.7, 0.7, 0.2); } return this;
           },
           close(dur) { if (this.dir < 0 || !this.alive) return this; this.dir = -1; this.dur = Math.max(0.01, dur === undefined ? 0.4 : dur); if (!this.quiet) { const p = grp.position; snd('portalClose', 'whoosh', p.x, p.y, p.z, 0.7, 0.7, 0.2); } return this; },
@@ -852,7 +852,7 @@ const MFX = {
         qt.setFromUnitVectors(UP, v3.set(ux, uy, uz)); body(BODY.missile, p.x, p.y, p.z, s, 1, 1, 1);
         const tx = p.x - ux * s * 1.5, ty = p.y - uy * s * 1.5, tz = p.z - uz * s * 1.5, fl = 0.8 + rnd() * 0.4;
         spr(tx, ty, tz, s * 4.2 * fl, c, 3.2, 0); seg(tx - ux * s * 5 * fl, ty - uy * s * 5 * fl, tz - uz * s * 5 * fl, s * 0.5, tx, ty, tz, s * 1.6, c, 3, 0, 1, 1);
-        if ((p.et -= dt) <= 0 && K.n < K.N * 0.85) { p.et = (QN === 'low' ? 0.16 : 0.09); smokeP(tx, ty, tz, -ux * 2 + (rnd() - 0.5), -uy * 2 + 0.3 + (rnd() - 0.5), -uz * 2 + (rnd() - 0.5), 1.1 + rnd() * 0.6, s * 2, s * 7, PALE, 0.9, 0.4, 1.2, 0.3); }
+        if ((p.et -= dt) <= 0 && K.n < K.N * 0.85) { p.et = (QN === 'low' ? 0.2 : 0.1) * (0.6 + rnd() * 0.9); smokeP(tx, ty, tz, -ux * 2 + (rnd() - 0.5), -uy * 2 + 0.3 + (rnd() - 0.5), -uz * 2 + (rnd() - 0.5), 1.2 + rnd() * 0.7, s * 3, s * 9, PALE, 0.9, 0.2, 1.2, 0.3); } // a few soft puffs give the ribbon volume
       } else if (k === 'ball') {
         v3.set(uz, 0, -ux); if (v3.lengthSq() < 1e-6) v3.set(1, 0, 0); qt.setFromAxisAngle(v3.normalize(), p.t * 22); body(BODY.ball, p.x, p.y, p.z, s, 1, 1, 1);
         const len = clamp(p.speed * 0.05, 0.5, 2.2); seg(p.x - ux * len, p.y - uy * len, p.z - uz * len, s * 0.5, p.x, p.y, p.z, s * 2.1, c, 0.9, 3, 0, 0.9);
@@ -1033,7 +1033,7 @@ const MFX = {
         float sweep = pow(0.5 + 0.5 * sin(n.y * 5.0 - uTime * 2.6), 4.0);
         float rip = 0.0, heat = 0.0;
         for (int i = 0; i < 4; i++) { vec4 h = uHit[i]; if (h.w >= 0.0) { float d = acos(clamp(dot(n, h.xyz), -1.0, 1.0)), life = max(0.0, 1.0 - h.w / 0.75); rip += exp(-pow((d - h.w * 3.4) * 7.0, 2.0)) * life; rip += exp(-pow((d - h.w * 2.0) * 9.0, 2.0)) * life * 0.4; heat += exp(-d * d * 4.5) * life * life; } }
-        float a = fres * 1.1 + lines * (0.1 + 0.3 * fres + 0.4 * sweep + 1.6 * heat) + rip * 1.2 + heat * 0.12 + 0.025;
+        float a = fres * 1.1 + lines * (0.1 + 0.3 * fres + 0.4 * sweep + 1.2 * heat) + rip * 0.9 + heat * 0.08 + 0.025;
         vec3 col = uCol * a * 1.7 + vec3(1.0) * (rip * 0.3 + heat * lines * 0.6 + pow(fres, 3.0) * 0.4);
         if (!gl_FrontFacing) col *= 0.4;
         float f = (1.0 - fogK(vFogD)) * uOn;
