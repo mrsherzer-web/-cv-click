@@ -380,7 +380,7 @@ const Heist = {
         this.q = this.q === 'high' ? 'med' : 'low';
         if (this.q === 'low') {
           this.bloom = false; this.reflect = false; this.renderer.toneMapping = this.T.ACESFilmicToneMapping;
-          this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData && m.userData.patched) { m.onBeforeCompile = () => {}; } m.needsUpdate = true; }); });
+          for (const sc of [this.scene].concat(this.extraScenes || [])) sc.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData && m.userData.patched) { m.onBeforeCompile = () => {}; } m.needsUpdate = true; }); }); // interior scenes too: their materials must pick up the tone-mapping switch
           for (const k of ['rtScene', 'rt2', 'rt2b', 'rt4', 'rt4b', 'rt8', 'rt8b', 'reflRT']) if (this[k]) { this[k].dispose(); this[k] = null; } // free the post targets on a struggling device
         }
         this.W = 0; this.resize();
@@ -735,7 +735,7 @@ const Heist = {
       const fl = this.flash || (this.flash = { a: 0, r: 1, g: 1, b: 1 }); fl.a = Math.max(0, fl.a - real * 2.5); f.uFlash.value.set(fl.r, fl.g, fl.b, fl.a);
       this.pass(this.mFinal, null);
     } else {
-      r.toneMappingExposure = pal.exp || 1;
+      r.toneMappingExposure = (this.state === 'interior' && this.interior && this.interior.exposure) || pal.exp || 1;
       r.setRenderTarget(null); r.render(sc, this.camera);
     }
   },
