@@ -390,7 +390,7 @@ const MKatzir = (() => {
     let px = -10; while (px < W) { const w = 50 + R() * 60; x.fillStyle = cols[(R() * cols.length) | 0]; x.fillRect(px, 2, w - 3, 26); x.fillStyle = 'rgba(255,250,235,0.18)'; x.fillRect(px, 2, w - 3, 8); px += w; }
     for (let k = 0; k < 900; k++) { x.fillStyle = R() < 0.5 ? 'rgba(60,50,30,0.12)' : 'rgba(255,255,240,0.1)'; x.fillRect(R() * W, R() * Hh, 1 + R() * 3, 1 + R() * 2); }
     for (let k = 0; k < 26; k++) { x.fillStyle = `rgba(${150 + R() * 40},${130 + R() * 30},${50 + R() * 30},0.16)`; x.beginPath(); x.ellipse(R() * W, R() * Hh, 6 + R() * 16, 4 + R() * 9, R() * 3, 0, TAU); x.fill(); } // lichen
-    const t = new T.CanvasTexture(cv); t.wrapS = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+    toAlbedo(x, W, Hh); const t = new T.CanvasTexture(cv); t.wrapS = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
   }
   function texFar(T) { // the far hillsides: dry ground dotted with olive canopies (tiling; one tile = 128 m)
     const N = 512, [cv, x] = canvas(N), R = rng(77); x.fillStyle = '#a18d68'; x.fillRect(0, 0, N, N);
@@ -400,7 +400,7 @@ const MKatzir = (() => {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (R() < 0.13) continue; const px = (i + 0.5 + (j & 1) * 0.5) * sp + (R() - 0.5) * 9, py = (j + 0.5) * sp + (R() - 0.5) * 9, r = 7 + R() * 4.5, g0 = 96 + R() * 26;
       wrap((ox, oy) => { const X = px + ox, Y = py + oy; x.fillStyle = 'rgba(40,36,24,0.3)'; x.beginPath(); x.ellipse(X + r * 0.45, Y + r * 0.5, r * 1.05, r * 0.85, 0.6, 0, TAU); x.fill();
         const g = x.createRadialGradient(X - r * 0.3, Y - r * 0.3, r * 0.1, X, Y, r); g.addColorStop(0, `rgb(${g0 + 30},${g0 + 42},${g0 - 4})`); g.addColorStop(0.7, `rgb(${g0 - 4},${g0 + 10},${g0 - 30})`); g.addColorStop(1, `rgb(${g0 - 30},${g0 - 16},${g0 - 46})`); x.fillStyle = g; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.fill(); }); }
-    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+    toAlbedo(x, N, N); const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
   }
   function texAtlas(T) { // 1024 x 512: the entrance sign (0..1024, 0..256), bus-stop sign (0..128, 256..512), bus ad (128..384, 256..512), plate (384..640, 256..384)
     const [cv, x] = canvas(1024, 512), R = rng(8); x.fillStyle = '#e9e0c8'; x.fillRect(0, 0, 1024, 512);
@@ -421,7 +421,7 @@ const MKatzir = (() => {
     for (let i = 0; i < 5; i++) { x.fillStyle = '#5d7338'; x.beginPath(); x.ellipse(232 + i * 12, 350 + Math.sin(i * 2) * 14, 13, 5, i % 2 ? 0.8 : -0.8, 0, TAU); x.fill(); }
     // street-name plate (blue enamel, like every Israeli street corner)
     x.fillStyle = '#1e4f9c'; x.fillRect(384, 256, 256, 128); x.strokeStyle = '#fff'; x.lineWidth = 5; x.strokeRect(392, 264, 240, 112); x.fillStyle = '#fff'; x.font = '900 50px Rubik, Arial, sans-serif'; x.fillText('רחוב הזית', 512, 310); x.font = '700 22px Rubik, Arial, sans-serif'; x.fillText('HaZayit St.', 512, 354);
-    const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+    toAlbedo(x, 1024, 512); const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
   }
 
   /* ---------- colour authoring ----------
@@ -465,6 +465,7 @@ const MKatzir = (() => {
       const hr = rng(h.seed + 5), lawn = hr() < 0.7; x.save(); x.translate(X(h.x), X(h.z)); x.rotate(-h.rot); x.scale(px, px);
       if (lawn) { x.fillStyle = `rgba(${104 + hr() * 14},${134 + hr() * 12},${70 + hr() * 10},0.86)`; const w = h.w + 5.5, dd = h.d + 6.5; x.beginPath(); x.ellipse(0, -1.2, w / 2 + 0.6, dd / 2 + 0.4, 0, 0, TAU); x.fill(); }
       x.fillStyle = 'rgba(204,190,168,0.95)'; x.fillRect(-h.w / 2 - 0.9, -h.d / 2 - 0.9, h.w + 1.8, h.d + 1.8 + 1.8);
+      x.shadowColor = 'rgba(26,20,10,0.62)'; x.shadowBlur = 2.1 * px; x.shadowOffsetX = -0.9 * px; x.shadowOffsetY = -1.2 * px; x.fillStyle = 'rgb(150,140,124)'; x.fillRect(-h.w / 2, -h.d / 2, h.w, h.d); x.shadowColor = 'transparent'; x.shadowBlur = 0; x.shadowOffsetX = x.shadowOffsetY = 0;
       x.restore();
       const fd = h.fw(h.porch ? h.porch * h.w * 0.18 : 0, h.d / 2 + 0.5); stroke([{ x: fd[0], z: fd[1] }, { x: h.gx, z: h.gz }], 1.5, 'rgb(204,190,168)');
       if (h.car) { const c = D.cars.find(c => c.tint === h.id); if (c) stroke([{ x: c.x - Math.sin(c.rot) * 2.5, z: c.z - Math.cos(c.rot) * 2.5 }, { x: c.x + Math.sin(c.rot) * 2.4, z: c.z + Math.cos(c.rot) * 2.4 }, { x: h.gx, z: h.gz }], 2.9, 'rgb(196,186,170)'); }
@@ -683,7 +684,367 @@ const MKatzir = (() => {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere(); return g;
   }
 
-  const API = { SIZE, HALF, CS, HILL, PLAZA, ROADS, HOUSES, macro, bake, plan, Colliders, spline, _t: { ss, fbm, rng } };
+  /* ---------- props: everything small and static, one vertex-coloured mesh ---------- */
+  function propsGeo(T, B, PL) {
+    const g = new GB(), D = PL.P, hAt = B.hAt, lamps = [];
+    const wood = A(0x7b644a), steel = A(0x8f9498), dark = A(0x50555a), white = A(0xf0ece2), conc = A(0xd6cfbf), glassC = A(0x4a5c70), pane = A(0x9db3c2);
+    // wooden utility poles (the wires are a separate line mesh)
+    for (const p of D.poles) { g.at(p.x, hAt(p.x, p.z), p.z, p.h); g.cyl(0, -0.4, 0, 0.15, 0.1, 8.6, 6, wood, { ao: 0.7 }); g.box(0, 7.6, 0, 1.9, 0.11, 0.12, mulC(wood, 0.85)); for (const s of [-0.8, 0, 0.8]) g.box(s, 7.74, 0, 0.07, 0.18, 0.07, A(0xd8d4c8)); g.box(0.2, 6.7, 0, 0.3, 0.45, 0.26, steel); }
+    // street lamps: the arm reaches over the road, the lens (surface type 3) glows at dusk
+    for (const p of D.lamps) { const y = hAt(p.x, p.z), a = p.rot + PI; g.at(p.x, y, p.z, a); g.cyl(0, -0.3, 0, 0.09, 0.06, 6.2, 6, steel, { ao: 0.8 }); g.box(0, 5.86, 0.6, 0.07, 0.07, 1.3, steel); g.box(0, 5.82, 1.3, 0.34, 0.12, 0.62, dark); g.box(0, 5.745, 1.3, 0.26, 0.03, 0.5, [1, 1, 1], { k: [3, 0] }); lamps.push({ x: p.x + Math.sin(a) * 1.3, y: y + 5.74, z: p.z + Math.cos(a) * 1.3, tag: p.tag }); }
+    // parked cars
+    const CARC = [0xe8e8e2, 0xb6bbc0, 0x2f5f9a, 0xa53c31, 0x3d4146];
+    for (const c of D.cars) { g.at(c.x, hAt(c.x, c.z), c.z, c.rot); const col = A(CARC[c.tint % 5]);
+      g.box(0, 0.62, 0, 1.76, 0.6, 4.2, col, { ao: 0.75 }); g.box(0, 1.17, -0.2, 1.58, 0.52, 2.15, glassC, { k: [2, 0.15], nb: 1 }); g.box(0, 1.46, -0.2, 1.62, 0.08, 1.95, col);
+      for (const sx of [-0.8, 0.8]) { for (const sz of [-1.25, 0.85]) g.box(sx, 1.17, sz, 0.07, 0.52, 0.09, col, { nb: 1 }); for (const sz of [-1.35, 1.35]) g.box(sx * 1.06, 0.32, sz, 0.24, 0.64, 0.64, A(0x24262a)); }
+      g.box(0, 0.66, 2.1, 1.5, 0.15, 0.06, A(0xf4f0e0)); g.box(0, 0.66, -2.1, 1.5, 0.14, 0.06, A(0x9a2a22)); }
+    for (const b of D.benches) { g.at(b.x, hAt(b.x, b.z), b.z, b.rot); g.box(0, 0.46, 0, 1.6, 0.07, 0.46, wood); g.box(0, 0.82, -0.21, 1.6, 0.36, 0.06, wood); for (const sx of [-0.65, 0.65]) g.box(sx, 0.22, 0, 0.07, 0.44, 0.42, dark, { nb: 1 }); }
+    // the bus stop (open toward the road = local -z)
+    { const b = D.bus, y = hAt(b.x, b.z); g.at(b.x, y, b.z, b.rot);
+      for (const sx of [-1.75, 1.75]) for (const sz of [-0.62, 0.62]) g.box(sx, 1.22, sz, 0.08, 2.44, 0.08, dark, { nb: 1 });
+      g.box(0, 2.48, -0.12, 3.9, 0.1, 1.9, A(0xa8402f), { top: A(0xb44a38) }); g.box(0, 1.36, 0.64, 3.4, 1.75, 0.04, pane, { k: [2, 0.15] }); g.box(-1.76, 1.36, 0, 0.04, 1.75, 1.2, pane, { k: [2, 0.15] });
+      g.box(0, 0.47, 0.3, 2.7, 0.07, 0.42, wood); for (const sx of [-1.1, 1.1]) g.box(sx, 0.23, 0.3, 0.07, 0.46, 0.36, dark, { nb: 1 }); g.cyl(2.7, -0.2, -0.7, 0.05, 0.05, 3.3, 5, steel); }
+    // the entrance sign: a limestone base, the plaque is a textured quad (signsGeo)
+    { const s = D.sign, y = hAt(s.x, s.z), st = [A(0xd8ccb0), A(0xcdbf9f), A(0xe2d8bf), A(0xbfb295)]; g.at(s.x, y, s.z, s.rot);
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) g.box(-1.68 + i * 0.84 + ((r & 1) ? 0.2 : 0), 0.06 + r * 0.38, 0, 0.81, 0.37, 0.8 - r * 0.05, st[(i * 3 + r * 5) % 4], { ao: 0.8 });
+      g.box(0, 1.2, 0, 4.3, 0.1, 0.82, st[2]); g.box(0, 1.78, 0, 3.9, 1.06, 0.2, A(0xe9e0c8)); g.box(0, 2.36, 0, 4.1, 0.1, 0.3, st[1]); }
+    // the playground: shade sail on four posts, slide, swings, a spring rider
+    { const p = D.play, y = hAt(p.x, p.z); g.at(p.x, y, p.z, p.rot);
+      const c = [[-5, 4.2, -3.8], [5, 3.4, -3.8], [5, 3.2, 3.8], [-5, 4.4, 3.8]], sail = A(0xe8dcc0), sail2 = A(0xd98a4a);
+      for (const q of c) g.cyl(q[0], -0.2, q[2], 0.1, 0.08, q[1] + 0.25, 6, steel);
+      g.tri(c[0], c[2], c[1], sail); g.tri(c[0], c[1], c[2], mulC(sail, 0.62)); g.tri(c[0], c[3], c[2], sail2); g.tri(c[0], c[2], c[3], mulC(sail2, 0.62));
+      const red = A(0xc8432f), yel = A(0xe9b93a), blue = A(0x3f78b4);
+      g.box(-2.6, 1.5, -2.6, 1.1, 0.1, 1.0, blue); for (const sx of [-0.5, 0.5]) for (const sz of [-0.45, 0.45]) g.box(-2.6 + sx, 0.75, -2.6 + sz, 0.08, 1.5, 0.08, steel, { nb: 1 });
+      g.quad([-2.95, 1.5, -2.1], [-2.25, 1.5, -2.1], [-2.25, 0.18, 0.7], [-2.95, 0.18, 0.7], yel); g.quad([-2.95, 1.5, -2.1], [-2.95, 0.18, 0.7], [-2.25, 0.18, 0.7], [-2.25, 1.5, -2.1], mulC(yel, 0.6));
+      for (const sx of [-2.98, -2.22]) g.quad([sx, 1.72, -2.1], [sx, 1.5, -2.1], [sx, 0.18, 0.7], [sx, 0.4, 0.7], red), g.quad([sx, 1.72, -2.1], [sx, 0.4, 0.7], [sx, 0.18, 0.7], [sx, 1.5, -2.1], red);
+      for (let i = 0; i < 5; i++) g.box(-2.6, 0.25 + i * 0.28, -3.15, 0.6, 0.05, 0.08, red);
+      for (const sx of [2.2, 4.4]) g.cyl(sx, -0.2, 1.4, 0.07, 0.07, 2.55, 6, red); g.box(3.3, 2.32, 1.4, 2.4, 0.09, 0.09, red);
+      for (const sx of [2.85, 3.75]) { g.box(sx - 0.18, 1.4, 1.4, 0.02, 1.8, 0.02, dark, { nb: 1 }); g.box(sx + 0.18, 1.4, 1.4, 0.02, 1.8, 0.02, dark, { nb: 1 }); g.box(sx, 0.5, 1.4, 0.46, 0.05, 0.2, blue); }
+      g.cyl(0.4, 0, -2.3, 0.06, 0.06, 0.45, 5, dark); g.box(0.4, 0.62, -2.3, 0.28, 0.36, 0.8, yel); g.box(0.4, 0.92, -2.02, 0.5, 0.05, 0.05, red); }
+    // the water tower: the landmark of every moshav and kibbutz
+    { const t = D.tower, y = hAt(t.x, t.z); g.at(t.x, y, t.z, 0.4); g.cyl(0, -0.6, 0, 1.55, 1.3, 13.7, 12, conc, { ao: 0.76, open: 1 }); g.cyl(0, 13.1, 0, 1.3, 3.3, 2.2, 12, mulC(conc, 0.9), { open: 1 }); g.cyl(0, 15.3, 0, 3.3, 3.3, 3.5, 14, white, { open: 1 });
+      g.cyl(0, 16.3, 0, 3.34, 3.34, 0.6, 14, A(0x3f6fa8), { open: 1 }); g.cyl(0, 18.8, 0, 3.3, 0.5, 0.95, 14, mulC(conc, 0.96)); g.box(0, 6.6, 1.5, 0.5, 13, 0.07, dark, { nb: 1 }); g.box(0, 20.5, 0, 0.06, 1.7, 0.06, dark); }
+    // the old carob on the hilltop
+    { const c = D.carob, y = hAt(c.x, c.z), lite = A(0x7f9656), dk = A(0x43593a), leaf = (x, yy, z, nx, ny) => mixC(dk, lite, cl(0.5 + ny * 0.6 + (hash2((x * 5) | 0, (z * 5) | 0) - 0.5) * 0.3, 0, 1)); g.at(c.x, y, c.z, 0);
+      g.cyl(0, -0.3, 0, 0.5, 0.32, 2.9, 7, A(0x6a5846), { ao: 0.7, open: 1 }); g.geo(place(lump(T, 2, 4.3, 2.5, 4.1, 0.5, 21), 0, 4.6, 0), leaf); g.geo(place(lump(T, 1, 2.6, 1.7, 2.5, 0.4, 23), 2.6, 3.9, 1.2), leaf); g.geo(place(lump(T, 1, 2.4, 1.6, 2.6, 0.4, 25), -2.2, 4.2, -1.6), leaf); }
+    // plastered garden walls
+    for (const w of D.walls) { if (w.kind !== 'plaster') continue; const a = w.pts[0], b = w.pts[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 2.2)), ry = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, mx = lerp(a[0], b[0], t), mz = lerp(a[1], b[1], t); g.at(mx, hAt(mx, mz), mz, ry); g.box(0, w.h / 2 - 0.3, 0, w.t, w.h + 0.6, L / n + 0.03, white, { ao: 0.78, nb: 1, top: A(0xd9cfba) }); } }
+    return { geo: g.build(T, true), lamps };
+  }
+  // textured quads from the sign atlas: the entrance plaque, the bus-stop flag and poster, street-name plates
+  function signsGeo(T, B, PL) {
+    const p = [], n = [], uv = [], D = PL.P, hAt = B.hAt;
+    const q = (ox, oy, oz, ry, lx, ly, lz, w, h, u0, v0, u1, v1, flip) => { const c = Math.cos(ry), s = Math.sin(ry), f = flip ? -1 : 1, V = [[-w / 2 * f, -h / 2, u0, v0], [w / 2 * f, -h / 2, u1, v0], [w / 2 * f, h / 2, u1, v1], [-w / 2 * f, h / 2, u0, v1]];
+      for (const i of [0, 1, 2, 0, 2, 3]) { const X = lx + V[i][0], Y = ly + V[i][1]; p.push(ox + X * c + lz * s, oy + Y, oz - X * s + lz * c); n.push(s * f, 0, c * f); uv.push(V[i][2], V[i][3]); } };
+    { const s = D.sign, y = hAt(s.x, s.z); q(s.x, y, s.z, s.rot, 0, 1.78, 0.105, 3.7, 0.925, 0, 0.5, 1, 1, false); q(s.x, y, s.z, s.rot, 0, 1.78, -0.105, 3.7, 0.925, 0, 0.5, 1, 1, true); }
+    { const b = D.bus, y = hAt(b.x, b.z); q(b.x, y, b.z, b.rot, 2.98, 2.62, -0.7, 0.46, 0.92, 0, 0, 0.125, 0.5, false); q(b.x, y, b.z, b.rot, 2.98, 2.62, -0.705, 0.46, 0.92, 0, 0, 0.125, 0.5, true); q(b.x, y, b.z, b.rot, -0.85, 1.42, 0.6, 1.3, 1.3, 0.125, 0, 0.375, 0.5, true); }
+    for (const l of D.lamps) if (l.tag === 'link' || l.tag === 'portal') { const y = hAt(l.x, l.z); q(l.x, y, l.z, l.rot, 0, 2.7, 0.1, 0.72, 0.36, 0.375, 0.25, 0.625, 0.5, false); q(l.x, y, l.z, l.rot, 0, 2.7, -0.1, 0.72, 0.36, 0.375, 0.25, 0.625, 0.5, true); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); return g;
+  }
+  function wiresGeo(T, B, PL) {
+    const p = [], hAt = B.hAt;
+    for (const line of PL.P.wires) for (let i = 0; i < line.length - 1; i++) { const a = line[i], b = line[i + 1], ya = hAt(a.x, a.z) + 7.85, yb = hAt(b.x, b.z) + 7.85, L = Math.hypot(b.x - a.x, b.z - a.z), sag = 0.3 + L * 0.016;
+      for (const s of [-0.8, 0, 0.8]) { const ax = a.x + Math.cos(a.h) * s, az = a.z - Math.sin(a.h) * s, bx = b.x + Math.cos(b.h) * s, bz = b.z - Math.sin(b.h) * s; let px = ax, py = ya, pz = az;
+        for (let k = 1; k <= 8; k++) { const t = k / 8, x = lerp(ax, bx, t), z = lerp(az, bz, t), y = lerp(ya, yb, t) - sag * 4 * t * (1 - t); p.push(px, py, pz, x, y, z); px = x; py = y; pz = z; } } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); return g;
+  }
+  /* ---------- terrain meshes ---------- */
+  function terrainGeo(T, B) { // the same triangulation as hAt(): height() and the mesh agree exactly
+    const pos = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2), idx = new Uint16Array(NC * NC * 6);
+    for (let iz = 0, o = 0, u = 0; iz < NV; iz++) for (let ix = 0; ix < NV; ix++) { pos[o++] = ix * CS - HALF; pos[o++] = B.Hh[iz * NV + ix]; pos[o++] = iz * CS - HALF; uv[u++] = ix / NC; uv[u++] = 1 - iz / NC; }
+    for (let iz = 0, o = 0; iz < NC; iz++) for (let ix = 0; ix < NC; ix++) { const a = iz * NV + ix, b = a + 1, c = a + NV, d = c + 1; idx[o++] = a; idx[o++] = c; idx[o++] = b; idx[o++] = d; idx[o++] = b; idx[o++] = c; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  }
+  function farGeo(T, B) { // square rings from the edge of the baked land out to the horizon (the inner ring shares the border vertices)
+    const NS = NC / 2, per = NS * 4, radii = [HALF, 186, 200, 220, 250, 295, 360, 450, 580, 760, 1000, 1350, 1850], pos = [], col = [], uv = [], idx = [];
+    for (let k = 0; k < radii.length; k++) for (let i = 0; i < per; i++) {
+      const r = radii[k], side = (i / NS) | 0, t = (i % NS) / NS * 2 - 1; let x, z; if (side === 0) { x = t * r; z = -r; } else if (side === 1) { x = r; z = t * r; } else if (side === 2) { x = -t * r; z = r; } else { x = -r; z = -t * r; }
+      const y = k === 0 ? B.Hh[cl(Math.round((z + HALF) * INV), 0, NC) * NV + cl(Math.round((x + HALF) * INV), 0, NC)] : macro(x, z);
+      const n = k === 0 ? 0.5 : fbm(x * 0.0045 + 3, z * 0.0045 + 1, 3), m = k === 0 ? 1 : 0.84 + 0.36 * n, gk = k === 0 ? 0 : ss(0.42, 0.7, fbm(x * 0.002 + 9, z * 0.002 + 4, 2));
+      pos.push(x, y, z); uv.push(x / 128, z / 128); col.push(m * (1 - 0.1 * gk), m * (1 + 0.04 * gk), m * (1 - 0.14 * gk));
+    }
+    for (let k = 0; k < radii.length - 1; k++) for (let i = 0; i < per; i++) { const a = k * per + i, b = k * per + (i + 1) % per, c = a + per, d = b + per; idx.push(a, b, c, b, d, c); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  }
+  /* ---------- smoke / fire / dust: one instanced draw call (see PUFF_VS) ---------- */
+  function Puffs(T, N, U) {
+    const base = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.setIndex(base.index); g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
+    const mk = (n) => { const a = new T.InstancedBufferAttribute(new Float32Array(N * n), n); a.setUsage(T.DynamicDrawUsage); return a; }, aOrg = mk(3), aA = mk(4), aB = mk(4);
+    for (let i = 0; i < N; i++) aA.array[i * 4 + 3] = 1;
+    g.setAttribute('aOrg', aOrg); g.setAttribute('aA', aA); g.setAttribute('aB', aB); g.instanceCount = N;
+    const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: PUFF_VS, fragmentShader: PUFF_FS, transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
+    const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = -5; mesh.matrixAutoUpdate = false;
+    const free = []; for (let i = N - 1; i >= 0; i--) free.push(i);
+    return { mesh, N, free,
+      alloc(n) { const s = []; while (s.length < n && free.length) s.push(free.pop()); return s; },
+      release(s) { for (let i = 0; i < s.length; i++) { aB.array[s[i] * 4 + 2] = 0; free.push(s[i]); } s.length = 0; aB.needsUpdate = true; },
+      // origin · a0 = phase 0..1 (dust: start time) · seed · size · life · rise · typ 0 smoke / 1 flame / 2 dust · k · spread
+      put(i, x, y, z, a0, seed, size, life, rise, typ, k, spread) { const o = aOrg.array, a = aA.array, b = aB.array; o[i * 3] = x; o[i * 3 + 1] = y; o[i * 3 + 2] = z; a[i * 4] = a0; a[i * 4 + 1] = seed; a[i * 4 + 2] = size; a[i * 4 + 3] = life; b[i * 4] = rise; b[i * 4 + 1] = typ; b[i * 4 + 2] = k; b[i * 4 + 3] = spread; aOrg.needsUpdate = aA.needsUpdate = aB.needsUpdate = true; },
+      setK(s, k) { for (let i = 0; i < s.length; i++) aB.array[s[i] * 4 + 2] = k; aB.needsUpdate = true; },
+    };
+  }
+
+  /* ================= time of day ================= */
+  // colours as they should look on screen; az: where the sun stands (0 = south, 90 = east, -90 = west), el: its elevation (deg)
+  const PRESETS = {
+    noon:   { az: 30, el: 62, sun: 0xfff3dc, sunI: 1.62, hs: 0xd4e4ff, hg: 0xb6a07c, hI: 0.86, fog: 0xc6d8e8, fogD: 0.00125, zen: 0x3a78cc, hor: 0xb4d2ec, horPow: 2.4, glow: 0xfff0d0, glowI: 1.1, disc: 30, cl: 0xe9e9e6, cd: 0xa2b0c2, cloudK: 0.4, ridge: 0x6f8f92, smoke: 0, lamp: 0, win: 0, plume: 0 },
+    battle: { az: 50, el: 50, sun: 0xffebc8, sunI: 1.52, hs: 0xcbd8ea, hg: 0xab9470, hI: 0.84, fog: 0xc8cfd0, fogD: 0.0017, zen: 0x4a7fc2, hor: 0xc0d0d8, horPow: 2.0, glow: 0xffe6b8, glowI: 1.3, disc: 26, cl: 0xe4e0d6, cd: 0x868a92, cloudK: 0.5, ridge: 0x7c8c88, smoke: 0.5, lamp: 0, win: 0, plume: 1 },
+    golden: { az: -114, el: 12, sun: 0xffb261, sunI: 2.05, hs: 0xa6bbe4, hg: 0xb88454, hI: 0.6, fog: 0xe9c392, fogD: 0.0021, zen: 0x587cbc, hor: 0xf4cd8e, horPow: 1.5, glow: 0xffc070, glowI: 2.4, disc: 22, cl: 0xf2d6a8, cd: 0xb49488, cloudK: 0.36, ridge: 0x9a8c6c, smoke: 0, lamp: 0, win: 0.3, plume: 0 },
+    dusk:   { az: -100, el: 3.5, sun: 0xff8245, sunI: 1.05, hs: 0x7a86c2, hg: 0x74524a, hI: 0.52, fog: 0xcf8f74, fogD: 0.0022, zen: 0x2c3870, hor: 0xff9c58, horPow: 1.3, glow: 0xff8a40, glowI: 2.8, disc: 16, cl: 0xf09a6c, cd: 0x54466a, cloudK: 0.46, ridge: 0x6a5a66, smoke: 0, lamp: 1, win: 1, plume: 0 },
+  };
+  function resolve(p) {
+    const a = p.az * PI / 180, e = p.el * PI / 180;
+    return { dir: [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)], sun: C(p.sun), sunI: p.sunI, hs: C(p.hs), hg: C(p.hg), hI: p.hI, fog: E(p.fog), fogD: p.fogD, zen: E(p.zen), hor: E(p.hor), horPow: p.horPow,
+      glow: C(p.glow, p.glowI), disc: C(p.sun, p.disc), cl: E(p.cl), cd: E(p.cd), cloudK: p.cloudK, ridge: E(p.ridge), smoke: p.smoke, lamp: p.lamp, win: p.win, plume: p.plume };
+  }
+  function mixState(a, b, t, out) { for (const k in a) { const va = a[k], vb = b[k]; if (typeof va === 'number') out[k] = lerp(va, vb, t); else { const o = out[k] || (out[k] = [0, 0, 0]); o[0] = lerp(va[0], vb[0], t); o[1] = lerp(va[1], vb[1], t); o[2] = lerp(va[2], vb[2], t); } } return out; }
+
+  /* ================= build ================= */
+  function build(ctx, opts) {
+    if (API.world) API.world.dispose();
+    opts = opts || {}; const T = ctx.T, H = ctx.H, scene = ctx.scene, q = opts.quality || (H && H.q) || 'high', low = q === 'low';
+    const B = bake(), PL = plan(B, q), D = PL.P, col = PL.col, hAt = B.hAt, pts = PL.pts;
+    const group = new T.Group(); group.name = 'katzir'; scene.add(group);
+    const texs = [], tx = (t) => { texs.push(t); return t; }, v3 = (a) => new T.Vector3(a[0], a[1], a[2]);
+    const still = (m) => { m.matrixAutoUpdate = false; m.updateMatrix(); group.add(m); return m; };
+
+    /* ---- light, fog, sky ---- */
+    const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1), sun = new T.DirectionalLight(0xffffff, 1), fog = new T.FogExp2(0xffffff, 0.001), sunDir = new T.Vector3(0, 1, 0);
+    group.add(hemi); group.add(sun); group.add(sun.target); const prevFog = scene.fog; scene.fog = fog;
+    const SU = { uZen: { value: new T.Vector3() }, uHor: { value: new T.Vector3() }, uHaze: { value: new T.Vector3() }, uSunDir: { value: sunDir }, uSunCol: { value: new T.Vector3() }, uGlow: { value: new T.Vector3() }, uCloudLit: { value: new T.Vector3() }, uCloudDark: { value: new T.Vector3() }, uRidge: { value: new T.Vector3() },
+      uCloudK: { value: 0.4 }, uT: { value: 0 }, uSmoke: { value: 0 }, uHorPow: { value: 2 }, tCloud: { value: tx(texCloud(T)) } };
+    const sky = new T.Mesh(new T.SphereGeometry(1, 24, 12), new T.ShaderMaterial({ uniforms: SU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: T.BackSide, depthWrite: false, depthTest: false, fog: false }));
+    sky.frustumCulled = false; sky.renderOrder = -1000; still(sky);
+
+    /* ---- materials ---- */
+    const U = { uWin: { value: 0 }, uLamp: { value: 0 }, uT: { value: 0 }, uSkyRef: { value: new T.Vector3(0.5, 0.6, 0.8) } };
+    const kHook = function (sh) {
+      Object.assign(sh.uniforms, U, this.userData.own);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aK; varying vec2 vK; varying vec3 vWP; varying vec3 vWN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = aK; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vK; varying vec3 vWP; varying vec3 vWN; uniform float uScorch, uBurn, uWin, uLamp, uT; uniform vec3 uSkyRef;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        { float kt = vK.x, cd = length(vWP - cameraPosition);
+          if (kt > 0.5 && kt < 1.5) {                                   // clay roof tiles: courses down the slope, barrels across
+            float sl = max(length(vWN.xz), 0.2), s = vWP.y / sl * 3.1; vec3 tg = normalize(vec3(vWN.z, 0.0, -vWN.x) + vec3(1e-4, 0.0, 0.0));
+            float u = dot(vWP, tg) * 3.4 + floor(s) * 0.5, cr = fract(s);
+            float sh = (0.8 + 0.2 * sin(fract(u) * 3.14159)) * (0.76 + 0.24 * smoothstep(0.0, 0.3, cr)) * (0.93 + 0.14 * fract(sin(floor(u) * 12.9898 + floor(s) * 78.233) * 43758.5453));
+            diffuseColor.rgb *= mix(0.9, sh, clamp(1.0 - cd / 85.0, 0.0, 1.0));
+          } else if (kt > 1.5 && kt < 2.5) {                            // window glass: a little sky, lamplight at dusk, fire inside when the house burns
+            vec3 rf = reflect(normalize(vWP - cameraPosition), normalize(vWN));
+            diffuseColor.rgb = mix(diffuseColor.rgb, uSkyRef, 0.55 * smoothstep(-0.15, 0.5, rf.y));
+            totalEmissiveRadiance += vec3(1.0, 0.7, 0.36) * (uWin * vK.y * 1.5) + vec3(1.0, 0.36, 0.08) * (uBurn * (2.2 + 1.4 * sin(uT * 11.0 + vWP.x * 3.0 + vWP.y * 5.0)));
+          } else if (kt > 2.5) { totalEmissiveRadiance += vec3(1.0, 0.85, 0.58) * (uLamp * 7.0); diffuseColor.rgb = mix(vec3(0.75), vec3(0.1), uLamp); }
+          if (uScorch > 0.002) {                                        // soot creeping over a damaged house
+            float n1 = 0.5 + 0.5 * sin(vWP.x * 1.3 + vWP.y * 2.1) * sin(vWP.z * 1.7 - vWP.y * 1.1 + 1.3), n2 = 0.5 + 0.5 * sin(vWP.x * 5.1 + vWP.z * 4.3 + vWP.y * 6.7);
+            float th = 1.05 - uScorch * 1.25, m = smoothstep(th, th + 0.3, n1 * 0.75 + n2 * 0.25);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.15 + vec3(0.01), m * 0.93);
+          } }`);
+    };
+    const matK = (own) => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.userData.lin = true; m.userData.own = own || { uScorch: { value: 0 }, uBurn: { value: 0 } }; m.onBeforeCompile = kHook; return m; };
+    // vegetation: vertex colours x instance tint, a light sway in the wind
+    const mVeg = new T.MeshLambertMaterial({ vertexColors: true }); mVeg.userData.lin = true;
+    mVeg.onBeforeCompile = (sh) => { sh.uniforms.uT = U.uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float sw = max(position.y, 0.0) * 0.011, ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17;
+        transformed.x += sin(uT * 1.15 + ph) * sw + sin(uT * 2.7 + ph * 3.0 + position.x) * sw * 0.35; transformed.z += cos(uT * 0.9 + ph * 1.3) * sw;
+      #endif`); };
+    const mRock = new T.MeshLambertMaterial({ vertexColors: true }); mRock.userData.lin = true;
+
+    /* ---- the land ---- */
+    const TS = low ? 1024 : 2048, gtex = tx(texGround(T, B, PL, TS)), det = tx(texDetail(T)), farTex = tx(texFar(T));
+    gtex.anisotropy = low ? 2 : 8;
+    const mLand = new T.MeshLambertMaterial({ map: gtex }); mLand.userData.lin = true;
+    mLand.onBeforeCompile = (sh) => { sh.uniforms.tDet = { value: det }; sh.uniforms.tFar = { value: farTex };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = transformed;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform sampler2D tDet, tFar;').replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 w = vWP.xz; float cd = length(vWP - cameraPosition), nearK = 1.0 - smoothstep(5.0, 38.0, cd);
+          float d1 = texture2D(tDet, w * 0.37).r, d2 = texture2D(tDet, w * 0.047).g, d3 = texture2D(tDet, w * 1.9).r;
+          diffuseColor.rgb *= (0.8 + 0.4 * d1) * (0.84 + 0.32 * d2) * mix(1.0, 0.78 + 0.44 * d3, nearK);
+          float ek = smoothstep(150.0, 174.0, max(abs(w.x), abs(w.y)));
+          if (ek > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, mapTexelToLinear(texture2D(tFar, w / 128.0)).rgb, ek); }`); };
+    const land = still(new T.Mesh(terrainGeo(T, B), mLand));
+    const mFar = new T.MeshLambertMaterial({ map: farTex, vertexColors: true }); mFar.userData.lin = true; still(new T.Mesh(farGeo(T, B), mFar));
+
+    /* ---- walls, props, signs, wires ---- */
+    const stone = tx(texStone(T)), mStone = new T.MeshLambertMaterial({ map: stone }); mStone.userData.lin = true; still(new T.Mesh(wallsGeo(T, D.walls, hAt), mStone));
+    const pg = propsGeo(T, B, PL), mProps = matK(); still(new T.Mesh(pg.geo, mProps));
+    const atlas = tx(texAtlas(T)), mSign = new T.MeshLambertMaterial({ map: atlas }); mSign.userData.lin = true; still(new T.Mesh(signsGeo(T, B, PL), mSign));
+    const mWire = new T.LineBasicMaterial({ color: 0x000000 }); mWire.color.setRGB(0.012, 0.012, 0.014); mWire.userData.lin = true; still(new T.LineSegments(wiresGeo(T, B, PL), mWire));
+
+    /* ---- vegetation and rocks (instanced) ---- */
+    const M4 = new T.Matrix4(), Q = new T.Quaternion(), S3 = new T.Vector3(), P3 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), CC = new T.Color();
+    const inst = (geo, list, mat, fn) => { if (!list.length) { geo.dispose(); return null; } const m = new T.InstancedMesh(geo, mat, list.length); for (let i = 0; i < list.length; i++) { const o = list[i]; S3.set(1, 1, 1); CC.setRGB(1, 1, 1); Q.setFromAxisAngle(UP, o.rot || 0); P3.set(o.x, o.y, o.z); fn(o); M4.compose(P3, Q, S3); m.setMatrixAt(i, M4); m.setColorAt(i, CC); } m.frustumCulled = false; return still(m); };
+    const olives = D.olives.concat([{ x: PLAZA.x, z: PLAZA.z, y: B.plazaY - 0.15, s: 1.5, rot: 1, tint: 0.5, v: 1 }]);
+    const oliveTint = (o) => { S3.setScalar(o.s); CC.setRGB(0.86 + 0.26 * o.tint, 0.9 + 0.18 * o.tint, 0.84 + 0.22 * (1 - o.tint)); };
+    for (let v = 0; v < 3; v++) inst(oliveGeo(T, v, false), olives.filter(o => o.v === v), mVeg, oliveTint);
+    inst(oliveGeo(T, 0, true), D.oliveFar, mVeg, oliveTint);
+    inst(cypressGeo(T), D.cypress, mVeg, (o) => { S3.set(o.s, o.s * (0.9 + o.tint * 0.25), o.s); CC.setRGB(0.88 + 0.2 * o.tint, 0.9 + 0.16 * o.tint, 0.9); });
+    inst(bushGeo(T), D.bushes, mVeg, (o) => { S3.set(o.s, o.s * (0.8 + o.tint * 0.4), o.s); if (o.v) CC.setRGB(1.12, 0.98, 0.7); else CC.setRGB(0.85 + 0.25 * o.tint, 0.9 + 0.15 * o.tint, 0.85); });
+    inst(grassGeo(T), D.grass, mVeg, (o) => { S3.setScalar(o.s); CC.setRGB(0.9 + 0.2 * o.tint, 0.9 + 0.16 * o.tint, 0.86 + 0.1 * o.tint); });
+    const rocks = D.rocks.map(o => ({ x: o.x, y: o.y - 0.05 * o.s, z: o.z, rot: o.rot, sx: o.s, sy: o.s * o.sq / 0.62, tint: o.tint })).concat(D.boulders.map(b => ({ x: b.x, y: b.y + 0.15 * b.r, z: b.z, rot: b.rot, sx: b.r * 1.06, sy: b.r * (2.0 * b.sq - 0.24), tint: 0.6 })));
+    inst(rockGeo(T), rocks, mRock, (o) => { S3.set(o.sx, o.sy, o.sx * 0.94); const t = 0.9 + 0.18 * o.tint; CC.setRGB(t, t * 0.99, t * 0.96); });
+
+    /* ---- smoke, fire, dust ---- */
+    const NP = low ? 190 : q === 'med' ? 300 : 400, nSm = low ? 6 : 9, nFl = low ? 4 : 7;
+    const PU = { uT: U.uT, uWind: { value: new T.Vector3(0.55, 0, 0.22) }, tPuff: { value: tx(texPuff(T)) }, uLit: { value: new T.Vector3() }, uDark: { value: new T.Vector3() }, uFire: { value: new T.Vector3(2.7, 1.9, 1.0) }, uFogC: { value: new T.Vector3() }, uDust: { value: new T.Vector3() }, uFogD: { value: 0.001 } };
+    const puffs = Puffs(T, NP, PU); group.add(puffs.mesh);
+    const PR = rng(4242), dustSlots = puffs.alloc(low ? 20 : 36); let dustI = 0, time = 0;
+    const dust = (x, y, z, size, n) => { n = n || 6; size = size || 3; for (let i = 0; i < n && dustSlots.length; i++) { const s = dustSlots[dustI++ % dustSlots.length], a = PR() * TAU, d = PR() * size * 0.5; puffs.put(s, x + Math.sin(a) * d, y + PR() * 0.4, z + Math.cos(a) * d, time + PR() * 0.12, PR(), size * (0.8 + PR() * 0.7), 1.6 + PR() * 1.5, size * (0.5 + PR() * 0.6), 2, 0.75, size * 0.35); } };
+    // a standing smoke column (and optional flames at its foot): handle { set(k 0..1), move(x, y, z), end() }
+    const column = (x, y, z, o) => {
+      o = o || {}; const size = o.size || 6, rise = o.rise || size * 4.6, life = o.life || 5.5 + size * 0.45, sm = puffs.alloc(o.n || nSm), fl = o.fire ? puffs.alloc(o.nf || nFl) : [], seeds = sm.map(() => PR()), fs = fl.map(() => [PR(), PR(), PR(), PR()]); let k = -1;
+      const place = () => { sm.forEach((s, i) => puffs.put(s, x, y, z, i / sm.length + seeds[i] * 0.05, seeds[i], size * (0.85 + seeds[i] * 0.4), life * (0.9 + seeds[i] * 0.2), rise * (0.85 + seeds[i] * 0.3), 0, Math.max(k, 0), size * 0.2));
+        fl.forEach((s, i) => { const f = fs[i], w = (o.w || size) * 0.8, d = (o.d || size) * 0.6, lx = (f[0] - 0.5) * w, lz = (f[1] - 0.5) * d, c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0); puffs.put(s, x + lx * c + lz * sn, y - (o.drop || 0) * f[2], z - lx * sn + lz * c, f[3], f[2], (o.fsize || size * 0.42) * (0.75 + f[3] * 0.6), 0.5 + f[2] * 0.45, (o.fsize || size * 0.42) * (0.7 + f[0] * 0.5), 1, Math.max(k, 0) * (o.fk || 1), 0.12); }); };
+      const hnd = { alive: true, k: 0, set(v) { v = cl(v, 0, 1); if (!this.alive || Math.abs(v - k) < 0.012) return; k = v; this.k = v; puffs.setK(sm, v); puffs.setK(fl, v * (o.fk || 1)); },
+        move(nx, ny, nz, no) { x = nx; y = ny; z = nz; if (no) Object.assign(o, no); if (this.alive) place(); }, end() { if (!this.alive) return; this.alive = false; puffs.release(sm); puffs.release(fl); } };
+      k = 0; place(); return hnd;
+    };
+    // the fires of the battle beyond the village (only in the 'battle' set)
+    const plumes = [[-128, -152, 9], [152, -116, 8], [58, -170, 10], [-166, -38, 8], [215, -255, 16], [-265, -335, 18], [20, -420, 22]].slice(0, low ? 5 : 7).map(p => column(p[0], height0(p[0], p[1]) + 2, p[1], { size: p[2], rise: p[2] * 5.2, life: 9 + p[2] * 0.3, n: low ? 6 : 8, fire: p[2] < 11, nf: 3, fsize: 3.2 }));
+    function height0(x, z) { return hAt(x, z); }
+
+    /* ---- houses: 'town' entities that scorch, burn and collapse ---- */
+    const HP = opts.houseHp || 100, blockers = [];
+    const addBlock = (x, z, hx, hz, rot, y0, y1) => { const b = { x, z, hx, hz, c: Math.cos(rot), s: Math.sin(rot), y0, y1, rr: Math.hypot(hx, hz), on: true }; blockers.push(b); return b; };
+    const sfx = (name, fallback, o) => { const A2 = window.HAudio; if (!A2 || !A2.sfx) return; const ns = A2.sfxNames || []; A2.sfx(ns.indexOf(name) >= 0 ? name : fallback, o); };
+    const houses = B.houses.map(h => {
+      const own = { uScorch: { value: 0 }, uBurn: { value: 0 } }, mat = matK(own), mesh = new T.Mesh(houseGeo(T, h), mat), gy = h.base - 0.12;
+      mesh.position.set(h.x, gy, h.z); mesh.rotation.y = h.rot; still(mesh);
+      const eaves = gy + 0.35 + h.wallH, cy = gy + 0.35 + h.wallH * 0.55, r = Math.max(h.w, h.d) * 0.56, door = h.fw(h.porch * h.w * 0.2, h.d / 2 + 2.2);
+      const rec = { id: h.id, x: h.x, y: cy, z: h.z, r, maxHp: HP, state: 'ok', w: h.w, d: h.d, rot: h.rot, floors: h.floors, base: gy, top: h.top, door: { x: door[0], z: door[1] }, ent: null, mesh, ruin: null, own, fx: null, burn: 0, fall: 0, rise: 0, ruinT: 0,
+        b1: addBlock(h.x, h.z, h.w / 2, h.d / 2, h.rot, gy - 1.5, eaves), b2: addBlock(h.x, h.z, h.roofI ? h.w / 2 : h.w / 2 - h.d * 0.25, h.d * 0.27, h.rot, eaves - 0.1, eaves + h.roofH * 0.8), src: h,
+        // k = the share of full health to give back (default: all of it); a ruin is rebuilt
+        repair(k) { const e = this.ent; e.hp = Math.min(this.maxHp, Math.max(0, e.hp) + this.maxHp * (k === undefined ? 1 : k)); if (!e.alive && e.hp > 0) { e.alive = true; if (ctx.ents.indexOf(e) < 0) ctx.ents.push(e); } sync(this, true); return this; } };
+      Object.defineProperty(rec, 'hp', { get() { return this.ent.hp; }, set(v) { this.ent.hp = v; }, enumerable: true });
+      rec.ent = ctx.add({ team: 'town', kind: 'house', keep: true, x: h.x, y: cy, z: h.z, r, hp: HP, maxHp: HP, house: rec });
+      return rec;
+    });
+    const mRuin = matK({ uScorch: { value: 0.3 }, uBurn: { value: 0 } });
+    const fireAt = (h) => { const s = h.src, ruined = h.state === 'ruined'; return [h.x, ruined ? h.base + 1.6 : h.base + 0.35 + s.wallH + s.roofH * 0.55, h.z, { size: ruined ? 5.2 : 6.4, rise: ruined ? 22 : 30, fire: true, w: s.w, d: s.d * (ruined ? 1 : 0.7), rot: s.rot, drop: ruined ? 0.8 : s.roofH * 0.5 + s.wallH * 0.5, fsize: ruined ? 2.2 : 3.0, fk: 1 }]; };
+    function setState(h, st, quiet) {
+      const was = h.state; if (was === st) return; h.state = st; const s = h.src;
+      if (st === 'ok') { if (h.fx) { h.fx.end(); h.fx = null; } }
+      else if (!h.fx) { const a = fireAt(h); h.fx = column(a[0], a[1], a[2], a[3]); } else { const a = fireAt(h); h.fx.move(a[0], a[1], a[2], a[3]); }
+      if (st === 'ruined') {
+        if (!h.ruin) { h.ruin = new T.Mesh(ruinGeo(T, s), mRuin); h.ruin.position.set(h.x, h.base, h.z); h.ruin.rotation.y = h.rot; h.ruin.matrixAutoUpdate = false; group.add(h.ruin); }
+        h.ruin.visible = true; h.fall = quiet ? 9 : 0.0001; h.rise = 0; h.ruinT = 0; s.col.top = h.base + 2.1; h.b1.y1 = h.base + 1.7; h.b2.on = false;
+        if (!quiet) { dust(h.x, h.base + 1, h.z, Math.max(s.w, s.d) * 0.9, low ? 7 : 12); if (ctx.fx) { if (ctx.fx.explode) ctx.fx.explode(h.x, h.base + 2.5, h.z, { power: 2.4, smoke: true, shock: true }); if (ctx.fx.shake) ctx.fx.shake(0.55); } sfx('houseCollapse', 'crash', { intensity: 1 }); ctx.emit('houseDown', h); }
+      } else if (was === 'ruined') { h.ruin.visible = false; h.mesh.visible = true; h.fall = 0; h.rise = quiet ? 0 : 0.0001; s.col.top = h.top; h.b1.y1 = h.base + 0.35 + s.wallH; h.b2.on = true; h.mesh.position.y = h.base; h.mesh.rotation.set(0, h.rot, 0); h.mesh.scale.set(1, 1, 1); h.mesh.updateMatrix(); if (!quiet) { dust(h.x, h.base + 1, h.z, 5, 6); ctx.emit('houseUp', h); } }
+      if (st === 'burning' && was === 'ok' && !quiet) { sfx('townHit', 'impact', { intensity: 0.6 }); ctx.emit('houseBurning', h); }
+    }
+    function sync(h, quiet) { const e = h.ent, f = e.hp / h.maxHp; setState(h, e.alive && f > 0 ? (f < 0.5 ? 'burning' : 'ok') : 'ruined', quiet); }
+    const onHurt = (e, dmg) => { if (e && e.team === 'town' && e.house) ctx.emit('townHit', e.house, dmg); };
+    ctx.on('hurt', onHurt);
+    // everything else that stops a shot: boulders, walls, cars, the bus stop, the sign, the water tower
+    for (const c of col.list) { if (c.tag === 'house' || c.tag === 'tree' || c.tag === 'pole' || c.tag === 'lamp' || c.tag === 'post' || c.tag === 'bench') continue; const gy = hAt(c.x, c.z);
+      if (c.t === 0) { if (c.r < 0.7) continue; addBlock(c.x, c.z, c.r * 0.8, c.r * 0.8, 0, gy - 1, c.top < 1e8 ? c.top : gy + 19); }
+      else if (c.t === 1) addBlock(c.x, c.z, c.hx, c.hz, Math.atan2(c.s, c.c), gy - 1, c.top);
+      else { const dx = c.x2 - c.x, dz = c.z2 - c.z; addBlock((c.x + c.x2) / 2, (c.z + c.z2) / 2, c.r, Math.hypot(dx, dz) / 2 + c.r * 0.5, Math.atan2(dx, dz), Math.min(gy, hAt(c.x2, c.z2)) - 1, c.top); } }
+
+    /* ---- queries ---- */
+    const so = { x: 0, z: 0, hit: false };
+    function rayGround(ox, oy, oz, dx, dy, dz, maxD) {
+      let lim = maxD, best = -1; const ex = ox + dx * maxD, ez = oz + dz * maxD, x0 = Math.min(ox, ex), x1 = Math.max(ox, ex), z0 = Math.min(oz, ez), z1 = Math.max(oz, ez);
+      for (let i = 0; i < blockers.length; i++) {
+        const b = blockers[i]; if (!b.on || b.x + b.rr < x0 || b.x - b.rr > x1 || b.z + b.rr < z0 || b.z - b.rr > z1) continue;
+        const px = ox - b.x, pz = oz - b.z, lx = px * b.c - pz * b.s, lz = px * b.s + pz * b.c, ldx = dx * b.c - dz * b.s, ldz = dx * b.s + dz * b.c; let t0 = 0, t1 = lim, a, c2;
+        if (ldx > 1e-9 || ldx < -1e-9) { a = (-b.hx - lx) / ldx; c2 = (b.hx - lx) / ldx; if (a > c2) { const w = a; a = c2; c2 = w; } if (a > t0) t0 = a; if (c2 < t1) t1 = c2; if (t0 > t1) continue; } else if (lx > b.hx || lx < -b.hx) continue;
+        if (ldz > 1e-9 || ldz < -1e-9) { a = (-b.hz - lz) / ldz; c2 = (b.hz - lz) / ldz; if (a > c2) { const w = a; a = c2; c2 = w; } if (a > t0) t0 = a; if (c2 < t1) t1 = c2; if (t0 > t1) continue; } else if (lz > b.hz || lz < -b.hz) continue;
+        if (dy > 1e-9 || dy < -1e-9) { a = (b.y0 - oy) / dy; c2 = (b.y1 - oy) / dy; if (a > c2) { const w = a; a = c2; c2 = w; } if (a > t0) t0 = a; if (c2 < t1) t1 = c2; if (t0 > t1) continue; } else if (oy > b.y1 || oy < b.y0) continue;
+        lim = t0; best = t0;
+      }
+      // the land: march with a step that grows with the clearance, then bisect
+      let t = 0, c = oy - hAt(ox, oz); if (c < -0.35) return 0; if (c < 0.02) c = 0.02;
+      while (t < lim) {
+        if (dy > 0 && oy + dy * t > TOPY) break;
+        let nt = t + (c * 0.55 < 0.5 ? 0.5 : c * 0.55 > 14 ? 14 : c * 0.55); if (nt > lim) nt = lim;
+        const nc = oy + dy * nt - hAt(ox + dx * nt, oz + dz * nt);
+        if (nc < 0) { let lo = t, hi = nt; for (let k = 0; k < 6; k++) { const m = (lo + hi) * 0.5; if (oy + dy * m - hAt(ox + dx * m, oz + dz * m) < 0) hi = m; else lo = m; } return hi; }
+        t = nt; c = nc;
+      }
+      return best;
+    }
+    let TOPY = 0; for (let i = 0; i < B.Hh.length; i++) if (B.Hh[i] > TOPY) TOPY = B.Hh[i]; TOPY += 30;
+
+    /* ---- time of day ---- */
+    const RES = {}; for (const k in PRESETS) RES[k] = resolve(PRESETS[k]);
+    const cur = mixState(RES.battle, RES.battle, 0, {}), from = mixState(cur, cur, 0, {}), lowK = 1; let preset = 'battle', fade = null, extraSmoke = 0, smokeNow = 0, lampOver = -1, disposed = false;
+    const set3 = (v, a, m) => v.set(a[0] * m, a[1] * m, a[2] * m);
+    function apply() {
+      const s = cur, l = Math.hypot(s.dir[0], s.dir[1], s.dir[2]) || 1, sm = smokeNow, dim = 1 - 0.2 * sm;
+      sunDir.set(s.dir[0] / l, s.dir[1] / l, s.dir[2] / l); sun.position.copy(sunDir).multiplyScalar(300); sun.color.setRGB(s.sun[0], s.sun[1], s.sun[2]); sun.intensity = s.sunI * dim * lowK;
+      hemi.color.setRGB(s.hs[0], s.hs[1], s.hs[2]); hemi.groundColor.setRGB(s.hg[0], s.hg[1], s.hg[2]); hemi.intensity = s.hI * (1 - 0.08 * sm) * lowK;
+      const fr = lerp(s.fog[0], s.fog[0] * 0.8 + 0.02, sm * 0.5), fg = lerp(s.fog[1], s.fog[1] * 0.76 + 0.02, sm * 0.5), fb = lerp(s.fog[2], s.fog[2] * 0.7 + 0.02, sm * 0.5);
+      fog.color.setRGB(fr, fg, fb); fog.density = s.fogD * (1 + 0.4 * sm); SU.uHaze.value.set(fr, fg, fb); PU.uFogC.value.set(fr, fg, fb); PU.uFogD.value = fog.density;
+      set3(SU.uZen.value, s.zen, 1); set3(SU.uHor.value, s.hor, 1); set3(SU.uSunCol.value, s.disc, dim); set3(SU.uGlow.value, s.glow, dim); set3(SU.uCloudLit.value, s.cl, 1); set3(SU.uCloudDark.value, s.cd, 1); set3(SU.uRidge.value, s.ridge, 1);
+      SU.uCloudK.value = s.cloudK; SU.uHorPow.value = s.horPow; SU.uSmoke.value = sm; U.uWin.value = s.win; U.uLamp.value = lampOver >= 0 ? lampOver : s.lamp;
+      U.uSkyRef.value.set(lerp(s.zen[0], s.hor[0], 0.6) * 0.42, lerp(s.zen[1], s.hor[1], 0.6) * 0.42, lerp(s.zen[2], s.hor[2], 0.6) * 0.42);
+      const lv = (s.sunI * Math.max(0.25, sunDir.y + 0.35) + s.hI) / 2.4;
+      PU.uLit.value.set(0.36 * lv * (0.6 + 0.4 * s.sun[0]), 0.345 * lv * (0.6 + 0.4 * s.sun[1]), 0.33 * lv * (0.6 + 0.4 * s.sun[2])); PU.uDark.value.set(0.035 * lv, 0.033 * lv, 0.032 * lv); PU.uDust.value.set(0.62 * lv * s.sun[0], 0.5 * lv * s.sun[1], 0.36 * lv * s.sun[2]);
+      for (let i = 0; i < plumes.length; i++) plumes[i].set(s.plume * (0.7 + 0.3 * sm));
+      env.preset = preset; env.sunDir.x = sunDir.x; env.sunDir.y = sunDir.y; env.sunDir.z = sunDir.z; env.smoke = sm; env.fogDensity = fog.density;
+    }
+    const env = { preset, sunDir: { x: 0, y: 1, z: 0 }, smoke: 0, fogDensity: 0, exposure: 1, bloomTh: 1.15, grade: 0 };
+
+    const world = ctx.world = API.world = {
+      group, size: SIZE, quality: q, houses, points: pts, env, lamps: pg.lamps, colliders: col, bakeData: B,
+      height: hAt,
+      normal(x, z, out) { const e = 0.6, nx = hAt(x - e, z) - hAt(x + e, z), nz = hAt(x, z - e) - hAt(x, z + e), l = Math.hypot(nx, 2 * e, nz); out = out || { x: 0, y: 1, z: 0 }; out.x = nx / l; out.y = 2 * e / l; out.z = nz / l; return out; },
+      slope: B.slopeAt,
+      // circle (x, z, r) vs houses / walls / trunks / rocks / props / the map bounds. y (optional): feet height, things lower than it are ignored.
+      // Returns a SHARED object { x, z, hit }: copy what you keep.
+      solid(x, z, r, y) { so.x = x; so.z = z; so.hit = col.resolve(so, r === undefined ? 0.4 : r, y); return so; },
+      inside(x, z, m) { m = m || 0; return x > -SIZE + m && x < SIZE - m && z > -SIZE + m && z < SIZE - m; },
+      rayGround,
+      rayBlock(ox, oy, oz, tx2, ty2, tz2) { const dx = tx2 - ox, dy = ty2 - oy, dz = tz2 - oz, d = Math.hypot(dx, dy, dz); if (d < 0.7) return false; return rayGround(ox, oy, oz, dx / d, dy / d, dz / d, d - 0.35) >= 0; },
+      townHp() { let a = 0, b = 0; for (let i = 0; i < houses.length; i++) { const h = houses[i]; a += h.ent.hp > 0 ? h.ent.hp : 0; b += h.maxHp; } return b ? a / b : 1; },
+      housesLeft() { let n = 0; for (let i = 0; i < houses.length; i++) if (houses[i].state !== 'ruined') n++; return n; },
+      nearestHouse(x, z, standing) { let best = null, bd = 1e18; for (let i = 0; i < houses.length; i++) { const h = houses[i]; if (standing !== false && h.state === 'ruined') continue; const d = (h.x - x) * (h.x - x) + (h.z - z) * (h.z - z); if (d < bd) { bd = d; best = h; } } return best; },
+      repairAll(k) { for (const h of houses) h.repair(k); },
+      // 'golden' | 'noon' | 'battle' | 'dusk'. k (0..1, optional) blends from the look that was current when this preset was first asked for.
+      setTime(name, k) { const to = RES[name]; if (!to) return; if (name !== preset || fade) { mixState(cur, cur, 0, from); preset = name; fade = null; } if (k === undefined || k >= 1) { mixState(to, to, 0, cur); mixState(to, to, 0, from); } else mixState(from, to, cl(k, 0, 1), cur); apply(); },
+      // blend to a preset over `dur` seconds (driven by world.update)
+      fadeTime(name, dur) { const to = RES[name]; if (!to) return; mixState(cur, cur, 0, from); preset = name; fade = { to, t: 0, dur: Math.max(0.01, dur || 2) }; },
+      setSmoke(k) { extraSmoke = cl(k || 0, -1, 1); },
+      setLamps(k) { lampOver = k === undefined || k === null ? -1 : cl(k, 0, 2); },
+      dust, column,
+      update(dt) {
+        if (disposed) return; time += dt; U.uT.value = time; SU.uT.value = time;
+        if (fade) { fade.t += dt; const k = Math.min(1, fade.t / fade.dur); mixState(from, fade.to, k * k * (3 - 2 * k), cur); if (k >= 1) { mixState(fade.to, fade.to, 0, from); fade = null; } }
+        let hp = 0;
+        for (let i = 0; i < houses.length; i++) {
+          const h = houses[i], e = h.ent, f = e.hp > 0 ? e.hp / h.maxHp : 0, want = e.alive && f > 0 ? (f < 0.5 ? 'burning' : 'ok') : 'ruined'; hp += f;
+          if (want !== h.state) setState(h, want);
+          const st = h.state, sc = st === 'ruined' ? 1 : cl((1 - f) * 1.3, 0, 1); h.own.uScorch.value += (sc - h.own.uScorch.value) * Math.min(1, dt * 2.5);
+          if (st === 'ruined') h.ruinT += dt;
+          const burn = st === 'burning' ? cl(0.4 + (0.5 - f) * 1.5, 0.4, 1) : st === 'ruined' ? Math.max(0.3, 0.85 - h.ruinT * 0.03) : 0; h.burn += (burn - h.burn) * Math.min(1, dt * 1.6); h.own.uBurn.value = st === 'burning' ? h.burn : 0;
+          if (h.fx) h.fx.set(h.burn);
+          if (h.fall > 0 && h.fall < 9) { // the collapse: the house drops into its own dust while the rubble piles up
+            h.fall += dt; const k = Math.min(1, h.fall / 1.25), e2 = k * k, m = h.mesh; m.position.y = h.base - e2 * (h.src.wallH + 0.6); m.rotation.z = Math.sin(h.id * 1.7) * 0.07 * e2; m.rotation.x = Math.cos(h.id * 2.3) * 0.06 * e2; m.scale.y = 1 - 0.45 * e2; m.updateMatrix();
+            h.ruin.scale.y = 0.25 + 0.75 * Math.min(1, k * 1.4); h.ruin.updateMatrix(); if (k >= 1) { h.fall = 9; m.visible = false; }
+          } else if (h.fall >= 9 && h.mesh.visible) { h.mesh.visible = false; h.ruin.scale.y = 1; h.ruin.updateMatrix(); }
+          if (h.rise > 0) { h.rise += dt; const k = Math.min(1, h.rise / 0.7), e2 = 1 - (1 - k) * (1 - k); h.mesh.scale.set(1, 0.3 + 0.7 * e2, 1); h.mesh.updateMatrix(); if (k >= 1) h.rise = 0; }
+        }
+        const target = cl(cur.smoke + extraSmoke + 0.45 * (1 - hp / houses.length), 0, 1); smokeNow += (target - smokeNow) * Math.min(1, dt * 0.8);
+        apply();
+      },
+      dispose() {
+        if (disposed) return; disposed = true; ctx.off('hurt', onHurt);
+        for (const h of houses) { ctx.remove(h.ent); if (h.fx) h.fx.end(); }
+        if (scene.fog === fog) scene.fog = prevFog || null; if (group.parent) group.parent.remove(group);
+        group.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) m.dispose(); });
+        mRuin.dispose(); for (const t of texs) t.dispose();
+        if (ctx.world === world) ctx.world = null; if (API.world === world) API.world = null;
+      },
+    };
+    smokeNow = cl(cur.smoke, 0, 1);
+    world.setTime(PRESETS[opts.set] ? opts.set : 'battle');
+    return world;
+  }
+
+  const API = { SIZE, HALF, CS, HILL, PLAZA, ROADS, HOUSES, PRESETS, world: null, macro, bake, plan, Colliders, spline, build, stop() { if (this.world) this.world.dispose(); }, _t: { ss, fbm, rng } };
   return API;
 })();
 window.MKatzir = MKatzir;
