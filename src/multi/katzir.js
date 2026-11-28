@@ -264,7 +264,7 @@ const MKatzir = (() => {
 
     // --- olive groves: orchard rows on the slopes and in the wadis ---
     const groves = [[-18, -5, 64, 31, 0.16, 7.2], [-104, 12, 44, 78, -0.3, 7.6], [104, 30, 42, 74, 0.34, 7.7], [-12, -141, 118, 27, 0.07, 7.8], [-74, 86, 31, 58, 0.5, 7.5], [108, -102, 40, 42, -0.2, 7.6], [60, 118, 34, 30, 0.2, 7.8], [8, 20, 30, 12, -0.1, 7.0]];
-    const oliveOK = (x, z) => plateauQ(x, z) > 1.1 && B.rdAt(x, z) > 3.4 && !nearHouse(x, z, 3.6) && !kept(x, z, 2.4) && B.slopeAt(x, z) < 0.66 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 3;
+    const oliveOK = (x, z) => plateauQ(x, z) > 1.22 && hAt(x, z) < HILL.y - (z < HILL.z ? 6.5 : 3) && B.rdAt(x, z) > 3.4 && !nearHouse(x, z, 3.6) && !kept(x, z, 2.4) && B.slopeAt(x, z) < 0.66 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 3;
     for (const [cx, cz, rx, rz, ang, sp0] of groves) {
       const sp = sp0 / Math.sqrt(dens), ca = Math.cos(ang), sa = Math.sin(ang), m = Math.ceil(Math.max(rx, rz) / sp) + 1;
       for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) {
@@ -364,7 +364,7 @@ const MKatzir = (() => {
   }
   function texPuff(T) {
     const [cv, x] = canvas(128), R = rng(11); x.clearRect(0, 0, 128, 128);
-    for (let k = 0; k < 16; k++) { const a = R() * TAU, d = R() * 26, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, r = 20 + R() * 20, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,0.34)'); g.addColorStop(0.55, 'rgba(255,255,255,0.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    for (let k = 0; k < 26; k++) { const a = R() * TAU, d = Math.sqrt(R()) * 25, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, r = 20 + R() * 18, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,0.42)'); g.addColorStop(0.6, 'rgba(255,255,255,0.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
     const t = new T.CanvasTexture(cv); return t;
   }
   function texBlob(T) { const [cv, x] = canvas(64), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(cv); }
@@ -442,7 +442,7 @@ const MKatzir = (() => {
   function texGround(T, B, PL, TS) {
     const [cv, x] = canvas(TS), px = TS / (HALF * 2), X = (w) => (w + HALF) * px, D = PL.P, R = rng(303);
     const LR = HALF * 2, [lc, lx] = canvas(LR), im = lx.createImageData(LR, LR), d = im.data;
-    const dirt = [168, 134, 97], dirt2 = [150, 117, 83], straw = [192, 172, 118], soil = [170, 147, 109], green = [122, 134, 80], rock = [198, 190, 170], dust = [180, 167, 143], lush = [124, 140, 84];
+    const dirt = [190, 158, 116], dirt2 = [172, 140, 101], straw = [192, 172, 118], soil = [170, 147, 109], green = [122, 134, 80], rock = [198, 190, 170], dust = [180, 167, 143], lush = [124, 140, 84];
     for (let j = 0; j < LR; j++) for (let i = 0; i < LR; i++) {
       const wx = i + 0.5 - HALF, wz = j + 0.5 - HALF, pq = plateauQ(wx, wz), rd = B.rdAt(wx, wz), sl = B.slopeAt(wx, wz), h = B.hAt(wx, wz);
       const n1 = fbm(wx * 0.028 + 2, wz * 0.028 + 7, 3), n2 = fbm(wx * 0.09 + 11, wz * 0.09 + 4, 2), vill = Math.exp(-(wx * wx) / 8100 - (wz + 70) * (wz + 70) / 2500);
@@ -561,7 +561,7 @@ const MKatzir = (() => {
     void main(){
       float a = texture2D(tPuff, vUv).a, age = vP.x, typ = vP.y; vec3 rgb; float al;
       float fog = 1.0 - exp(-uFogD * uFogD * vFogD * vFogD);
-      if (typ > 0.5 && typ < 1.5) { float core = smoothstep(0.2, 0.75, a); rgb = (mix(uFire * vec3(1.0, 0.36, 0.08), uFire, core) * (1.0 - age * 0.6)) * a * vP.z * 2.2 * (1.0 - fog); al = a * vP.z * 0.25 * core; }
+      if (typ > 0.5 && typ < 1.5) { float core = smoothstep(0.2, 0.75, a); rgb = (mix(uFire * vec3(1.0, 0.36, 0.08), uFire, core) * (1.0 - age * 0.6)) * a * vP.z * 1.45 * (1.0 - fog); al = a * vP.z * 0.3 * core; }
       else { vec3 base = typ > 1.5 ? uDust : mix(uDark, uLit, clamp(age * 1.25 + (vUv.y - 0.5) * 0.5, 0.0, 1.0)); base += uFire * vec3(1.0, 0.33, 0.06) * 0.2 * (1.0 - smoothstep(0.0, 0.22, age)) * step(typ, 0.5);
         al = clamp(a * 1.5, 0.0, 1.0) * vP.z * (typ > 1.5 ? 0.6 : 0.82); rgb = mix(base, uFogC, fog * 0.92) * al; }
       gl_FragColor = vec4(rgb, al);
@@ -633,16 +633,16 @@ const MKatzir = (() => {
   }
   const place = (g, x, y, z) => { g.translate(x, y, z); return g; };
   function oliveGeo(T, v, far) {
-    const g = new GB(), R = rng(900 + v * 13), bark = A(0x7d6d5b), lite = A(0xa3ad82), dark = A(0x5b6947);
-    const leaf = (x, y, z, nx, ny) => mixC(dark, lite, cl(0.5 + ny * 0.62 + (hash2((x * 9) | 0, (z * 9) | 0) - 0.5) * 0.3, 0, 1));
+    const g = new GB(), R = rng(900 + v * 13), bark = A(0x7d6d5b), lite = A(0xb7c096), dark = A(0x66744f);
+    const leaf = (x, y, z, nx, ny) => mixC(dark, lite, cl(0.56 + ny * 0.5 + (hash2((x * 9) | 0, (z * 9) | 0) - 0.5) * 0.42, 0, 1));
     if (far) { g.geo(place(lump(T, 1, 2.5, 1.7, 2.4, 0.5, 3), 0, 3.0, 0), leaf); g.box(0, 0.9, 0, 0.4, 2.2, 0.4, bark, { nb: 1 }); return g.build(T, false); }
     // a short gnarled trunk that forks
     let x = 0, z = 0, y = -0.35; const lean = [(R() - 0.5) * 0.5, (R() - 0.5) * 0.5];
-    for (let i = 0; i < 3; i++) { const r0 = 0.3 - i * 0.055, r1 = r0 - 0.05, hh = i ? 0.62 : 0.95, c = new T.CylinderGeometry(r1, r0, hh, 6, 1, true); c.translate(0, hh / 2, 0); c.rotateZ(-lean[0] * i * 0.5); c.rotateX(lean[1] * i * 0.5); c.translate(x, y, z); g.geo(c, (px, py) => mulC(bark, 0.8 + 0.25 * cl(py / 2, 0, 1)), [0, 0]); c.dispose(); y += hh * 0.94; x += lean[0] * i * 0.3; z += lean[1] * i * 0.3; }
-    for (let i = 0; i < 2; i++) { const a = R() * TAU, c = new T.CylinderGeometry(0.07, 0.13, 1.25, 5, 1, true); c.translate(0, 0.62, 0); c.rotateZ(0.75); c.rotateY(a + i * PI); c.translate(x, y - 0.25, z); g.geo(c, bark); c.dispose(); }
+    for (let i = 0; i < 3; i++) { const r0 = 0.3 - i * 0.055, r1 = r0 - 0.05, hh = i ? 0.62 : 0.95, c = new T.CylinderGeometry(r1, r0, hh, 5, 1, true); c.translate(0, hh / 2, 0); c.rotateZ(-lean[0] * i * 0.5); c.rotateX(lean[1] * i * 0.5); c.translate(x, y, z); g.geo(c, (px, py) => mulC(bark, 0.8 + 0.25 * cl(py / 2, 0, 1)), [0, 0]); c.dispose(); y += hh * 0.94; x += lean[0] * i * 0.3; z += lean[1] * i * 0.3; }
+    for (let i = 0; i < 2; i++) { const a = R() * TAU, c = new T.CylinderGeometry(0.07, 0.13, 1.25, 4, 1, true); c.translate(0, 0.62, 0); c.rotateZ(0.75); c.rotateY(a + i * PI); c.translate(x, y - 0.25, z); g.geo(c, bark); c.dispose(); }
     // the canopy: one big billow and two smaller ones, silver-green above, dark below
-    const cy = y + 1.15; g.geo(place(lump(T, 1, 2.15 + R() * 0.3, 1.45, 2.05 + R() * 0.3, 0.55, v * 5 + 1), x + (R() - 0.5) * 0.5, cy, z + (R() - 0.5) * 0.5), leaf);
-    for (let i = 0; i < 2; i++) { const a = R() * TAU, d = 1.25 + R() * 0.55; g.geo(place(lump(T, 0, 1.35 + R() * 0.35, 1.0 + R() * 0.2, 1.3 + R() * 0.3, 0.3, v * 3 + i + 7), x + Math.sin(a) * d, cy - 0.25 + R() * 0.75, z + Math.cos(a) * d), leaf); }
+    const cy = y + 1.2; g.geo(place(lump(T, 1, 1.85 + R() * 0.3, 1.25, 1.75 + R() * 0.3, 0.7, v * 5 + 1), x + (R() - 0.5) * 0.4, cy, z + (R() - 0.5) * 0.4), leaf);
+    for (let i = 0; i < 4; i++) { const a = i * 1.6 + R() * 1.1, d = 1.15 + R() * 0.75, rr = 0.95 + R() * 0.5; g.geo(place(lump(T, 0, rr * 1.15, rr * 0.8, rr * 1.1, 0.4, v * 3 + i + 7), x + Math.sin(a) * d, cy - 0.45 + R() * 1.0, z + Math.cos(a) * d), leaf); }
     return g.build(T, false);
   }
   function cypressGeo(T) {
@@ -788,10 +788,10 @@ const MKatzir = (() => {
   /* ================= time of day ================= */
   // colours as they should look on screen; az: where the sun stands (0 = south, 90 = east, -90 = west), el: its elevation (deg)
   const PRESETS = {
-    noon:   { az: 30, el: 62, sun: 0xfff3dc, sunI: 1.62, hs: 0xd4e4ff, hg: 0xb6a07c, hI: 0.86, fog: 0xc6d8e8, fogD: 0.00125, zen: 0x3a78cc, hor: 0xb4d2ec, horPow: 2.4, glow: 0xfff0d0, glowI: 1.1, disc: 30, cl: 0xe9e9e6, cd: 0xa2b0c2, cloudK: 0.4, ridge: 0x6f8f92, smoke: 0, lamp: 0, win: 0, plume: 0 },
-    battle: { az: 50, el: 50, sun: 0xffebc8, sunI: 1.52, hs: 0xcbd8ea, hg: 0xab9470, hI: 0.84, fog: 0xc8cfd0, fogD: 0.0017, zen: 0x4a7fc2, hor: 0xc0d0d8, horPow: 2.0, glow: 0xffe6b8, glowI: 1.3, disc: 26, cl: 0xe4e0d6, cd: 0x868a92, cloudK: 0.5, ridge: 0x7c8c88, smoke: 0.5, lamp: 0, win: 0, plume: 1 },
-    golden: { az: -114, el: 12, sun: 0xffb261, sunI: 2.05, hs: 0xa6bbe4, hg: 0xb88454, hI: 0.6, fog: 0xe9c392, fogD: 0.0021, zen: 0x587cbc, hor: 0xf4cd8e, horPow: 1.5, glow: 0xffc070, glowI: 2.4, disc: 22, cl: 0xf2d6a8, cd: 0xb49488, cloudK: 0.36, ridge: 0x9a8c6c, smoke: 0, lamp: 0, win: 0.3, plume: 0 },
-    dusk:   { az: -100, el: 3.5, sun: 0xff8245, sunI: 1.05, hs: 0x7a86c2, hg: 0x74524a, hI: 0.52, fog: 0xcf8f74, fogD: 0.0022, zen: 0x2c3870, hor: 0xff9c58, horPow: 1.3, glow: 0xff8a40, glowI: 2.8, disc: 16, cl: 0xf09a6c, cd: 0x54466a, cloudK: 0.46, ridge: 0x6a5a66, smoke: 0, lamp: 1, win: 1, plume: 0 },
+    noon:   { az: 30, el: 62, sun: 0xfff3dc, sunI: 2.0, hs: 0xd4e4ff, hg: 0xb6a07c, hI: 0.92, fog: 0xc6d8e8, fogD: 0.00125, zen: 0x3a78cc, hor: 0xb4d2ec, horPow: 2.4, glow: 0xfff0d0, glowI: 1.1, disc: 30, cl: 0xe9e9e6, cd: 0xa2b0c2, cloudK: 0.4, ridge: 0x6f8f92, smoke: 0, lamp: 0, win: 0, plume: 0 },
+    battle: { az: 50, el: 50, sun: 0xffebc8, sunI: 2.05, hs: 0xcbd8ea, hg: 0xab9470, hI: 0.95, fog: 0xc8cfd0, fogD: 0.0017, zen: 0x4a7fc2, hor: 0xc0d0d8, horPow: 2.0, glow: 0xffe6b8, glowI: 1.3, disc: 26, cl: 0xe4e0d6, cd: 0x868a92, cloudK: 0.5, ridge: 0x7c8c88, smoke: 0.5, lamp: 0, win: 0, plume: 1 },
+    golden: { az: -116, el: 19, sun: 0xffc27a, sunI: 2.25, hs: 0xe4d8c2, hg: 0xc49a66, hI: 0.9, fog: 0xf0dab4, fogD: 0.0016, zen: 0x7098c8, hor: 0xf7dfb2, horPow: 1.5, glow: 0xffcf8a, glowI: 2.2, disc: 24, cl: 0xf3e0bc, cd: 0xbda892, cloudK: 0.34, ridge: 0x9c9a78, smoke: 0, lamp: 0, win: 0.3, plume: 0 },
+    dusk:   { az: -100, el: 4, sun: 0xff9050, sunI: 1.15, hs: 0x8a8cc0, hg: 0x7c5a50, hI: 0.74, fog: 0xd9a07c, fogD: 0.002, zen: 0x3a4a86, hor: 0xffa868, horPow: 1.3, glow: 0xff9a50, glowI: 2.3, disc: 16, cl: 0xf6a878, cd: 0x5c4c70, cloudK: 0.46, ridge: 0x6a5a66, smoke: 0, lamp: 1, win: 1, plume: 0 },
   };
   function resolve(p) {
     const a = p.az * PI / 180, e = p.el * PI / 180;
@@ -839,7 +839,7 @@ const MKatzir = (() => {
           if (uScorch > 0.002) {                                        // soot creeping over a damaged house
             float n1 = 0.5 + 0.5 * sin(vWP.x * 1.3 + vWP.y * 2.1) * sin(vWP.z * 1.7 - vWP.y * 1.1 + 1.3), n2 = 0.5 + 0.5 * sin(vWP.x * 5.1 + vWP.z * 4.3 + vWP.y * 6.7);
             float th = 1.05 - uScorch * 1.25, m = smoothstep(th, th + 0.3, n1 * 0.75 + n2 * 0.25);
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.15 + vec3(0.01), m * 0.93);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.1 + vec3(0.013, 0.012, 0.011), m * 0.92);
           } }`);
     };
     const matK = (own) => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.userData.lin = true; m.userData.own = own || { uScorch: { value: 0 }, uBurn: { value: 0 } }; m.onBeforeCompile = kHook; return m; };
@@ -887,8 +887,8 @@ const MKatzir = (() => {
     inst(rockGeo(T), rocks, mRock, (o) => { S3.set(o.sx, o.sy, o.sx * 0.94); const t = 0.9 + 0.18 * o.tint; CC.setRGB(t, t * 0.99, t * 0.96); });
 
     /* ---- smoke, fire, dust ---- */
-    const NP = low ? 190 : q === 'med' ? 300 : 400, nSm = low ? 6 : 9, nFl = low ? 4 : 7;
-    const PU = { uT: U.uT, uWind: { value: new T.Vector3(0.55, 0, 0.22) }, tPuff: { value: tx(texPuff(T)) }, uLit: { value: new T.Vector3() }, uDark: { value: new T.Vector3() }, uFire: { value: new T.Vector3(2.7, 1.9, 1.0) }, uFogC: { value: new T.Vector3() }, uDust: { value: new T.Vector3() }, uFogD: { value: 0.001 } };
+    const NP = low ? 200 : q === 'med' ? 330 : 430, nSm = low ? 7 : q === 'med' ? 10 : 12, nFl = low ? 4 : 7;
+    const PU = { uT: U.uT, uWind: { value: new T.Vector3(0.55, 0, 0.22) }, tPuff: { value: tx(texPuff(T)) }, uLit: { value: new T.Vector3() }, uDark: { value: new T.Vector3() }, uFire: { value: new T.Vector3(2.3, 1.2, 0.4) }, uFogC: { value: new T.Vector3() }, uDust: { value: new T.Vector3() }, uFogD: { value: 0.001 } };
     const puffs = Puffs(T, NP, PU); group.add(puffs.mesh);
     const PR = rng(4242), dustSlots = puffs.alloc(low ? 20 : 36); let dustI = 0, time = 0;
     const dust = (x, y, z, size, n) => { n = n || 6; size = size || 3; for (let i = 0; i < n && dustSlots.length; i++) { const s = dustSlots[dustI++ % dustSlots.length], a = PR() * TAU, d = PR() * size * 0.5; puffs.put(s, x + Math.sin(a) * d, y + PR() * 0.4, z + Math.cos(a) * d, time + PR() * 0.12, PR(), size * (0.8 + PR() * 0.7), 1.6 + PR() * 1.5, size * (0.5 + PR() * 0.6), 2, 0.75, size * 0.35); } };
@@ -896,13 +896,16 @@ const MKatzir = (() => {
     const column = (x, y, z, o) => {
       o = o || {}; const size = o.size || 6, rise = o.rise || size * 4.6, life = o.life || 5.5 + size * 0.45, sm = puffs.alloc(o.n || nSm), fl = o.fire ? puffs.alloc(o.nf || nFl) : [], seeds = sm.map(() => PR()), fs = fl.map(() => [PR(), PR(), PR(), PR()]); let k = -1;
       const place = () => { sm.forEach((s, i) => puffs.put(s, x, y, z, i / sm.length + seeds[i] * 0.05, seeds[i], size * (0.85 + seeds[i] * 0.4), life * (0.9 + seeds[i] * 0.2), rise * (0.85 + seeds[i] * 0.3), 0, Math.max(k, 0), size * 0.2));
-        fl.forEach((s, i) => { const f = fs[i], w = (o.w || size) * 0.8, d = (o.d || size) * 0.6, lx = (f[0] - 0.5) * w, lz = (f[1] - 0.5) * d, c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0); puffs.put(s, x + lx * c + lz * sn, y - (o.drop || 0) * f[2], z - lx * sn + lz * c, f[3], f[2], (o.fsize || size * 0.42) * (0.75 + f[3] * 0.6), 0.5 + f[2] * 0.45, (o.fsize || size * 0.42) * (0.7 + f[0] * 0.5), 1, Math.max(k, 0) * (o.fk || 1), 0.12); }); };
+        fl.forEach((s, i) => { const f = fs[i], w = o.w || size, d = o.d || size, c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0); let lx = (f[0] - 0.5) * w * 0.84, lz, yy;
+          if (o.roofH) { const zone = i % 3, sd = f[1] < 0.5 ? -1 : 1; if (zone === 0) { lz = (f[1] - 0.5) * 1.2; yy = y + o.roofH * 0.42; } else if (zone === 1) { lz = sd * d * 0.3; yy = y + 0.25; } else { lz = sd * (d * 0.5 + 0.35); yy = y - o.roofH * 0.5 - o.wallH * (0.2 + 0.5 * f[2]); } }
+          else { lz = (f[1] - 0.5) * d * 0.7; yy = y - (o.drop || 0) * f[2]; }
+          puffs.put(s, x + lx * c + lz * sn, yy, z - lx * sn + lz * c, f[3], f[2], (o.fsize || size * 0.42) * (0.75 + f[3] * 0.6), 0.5 + f[2] * 0.45, (o.fsize || size * 0.42) * (0.7 + f[0] * 0.5), 1, Math.max(k, 0) * (o.fk || 1), 0.12); }); };
       const hnd = { alive: true, k: 0, set(v) { v = cl(v, 0, 1); if (!this.alive || Math.abs(v - k) < 0.012) return; k = v; this.k = v; puffs.setK(sm, v); puffs.setK(fl, v * (o.fk || 1)); },
         move(nx, ny, nz, no) { x = nx; y = ny; z = nz; if (no) Object.assign(o, no); if (this.alive) place(); }, end() { if (!this.alive) return; this.alive = false; puffs.release(sm); puffs.release(fl); } };
       k = 0; place(); return hnd;
     };
     // the fires of the battle beyond the village (only in the 'battle' set)
-    const plumes = [[-128, -152, 9], [152, -116, 8], [58, -170, 10], [-166, -38, 8], [215, -255, 16], [-265, -335, 18], [20, -420, 22]].slice(0, low ? 5 : 7).map(p => column(p[0], height0(p[0], p[1]) + 2, p[1], { size: p[2], rise: p[2] * 5.2, life: 9 + p[2] * 0.3, n: low ? 6 : 8, fire: p[2] < 11, nf: 3, fsize: 3.2 }));
+    const plumes = [[-122, -150, 13], [150, -112, 12], [52, -168, 15], [-162, -34, 12], [205, -250, 22], [-250, -320, 24], [30, -400, 30]].slice(0, low ? 5 : 7).map(p => column(p[0], height0(p[0], p[1]) + 2, p[1], { size: p[2], rise: p[2] * 4.2, life: 10 + p[2] * 0.3, n: low ? 7 : 10, fire: p[2] < 16, nf: 3, fsize: 4 }));
     function height0(x, z) { return hAt(x, z); }
 
     /* ---- houses: 'town' entities that scorch, burn and collapse ---- */
@@ -916,13 +919,13 @@ const MKatzir = (() => {
       const rec = { id: h.id, x: h.x, y: cy, z: h.z, r, maxHp: HP, state: 'ok', w: h.w, d: h.d, rot: h.rot, floors: h.floors, base: gy, top: h.top, door: { x: door[0], z: door[1] }, ent: null, mesh, ruin: null, own, fx: null, burn: 0, fall: 0, rise: 0, ruinT: 0,
         b1: addBlock(h.x, h.z, h.w / 2, h.d / 2, h.rot, gy - 1.5, eaves), b2: addBlock(h.x, h.z, h.roofI ? h.w / 2 : h.w / 2 - h.d * 0.25, h.d * 0.27, h.rot, eaves - 0.1, eaves + h.roofH * 0.8), src: h,
         // k = the share of full health to give back (default: all of it); a ruin is rebuilt
-        repair(k) { const e = this.ent; e.hp = Math.min(this.maxHp, Math.max(0, e.hp) + this.maxHp * (k === undefined ? 1 : k)); if (!e.alive && e.hp > 0) { e.alive = true; if (ctx.ents.indexOf(e) < 0) ctx.ents.push(e); } sync(this, true); return this; } };
+        repair(k) { const e = this.ent; e.hp = Math.min(this.maxHp, Math.max(0, e.hp) + this.maxHp * (k === undefined ? 1 : k)); if (!e.alive && e.hp > 0) { e.alive = true; if (ctx.ents.indexOf(e) < 0) ctx.ents.push(e); } sync(this); return this; } };
       Object.defineProperty(rec, 'hp', { get() { return this.ent.hp; }, set(v) { this.ent.hp = v; }, enumerable: true });
       rec.ent = ctx.add({ team: 'town', kind: 'house', keep: true, x: h.x, y: cy, z: h.z, r, hp: HP, maxHp: HP, house: rec });
       return rec;
     });
-    const mRuin = matK({ uScorch: { value: 0.3 }, uBurn: { value: 0 } });
-    const fireAt = (h) => { const s = h.src, ruined = h.state === 'ruined'; return [h.x, ruined ? h.base + 1.6 : h.base + 0.35 + s.wallH + s.roofH * 0.55, h.z, { size: ruined ? 5.2 : 6.4, rise: ruined ? 22 : 30, fire: true, w: s.w, d: s.d * (ruined ? 1 : 0.7), rot: s.rot, drop: ruined ? 0.8 : s.roofH * 0.5 + s.wallH * 0.5, fsize: ruined ? 2.2 : 3.0, fk: 1 }]; };
+    const mRuin = matK({ uScorch: { value: 0.52 }, uBurn: { value: 0 } });
+    const fireAt = (h) => { const s = h.src, ruined = h.state === 'ruined'; return [h.x, ruined ? h.base + 1.6 : h.base + 0.35 + s.wallH + s.roofH * 0.5, h.z, { size: ruined ? 5.6 : 6.6, rise: ruined ? 24 : 32, fire: true, w: s.w, d: s.d, rot: s.rot, drop: 0.8, roofH: ruined ? 0 : s.roofH, wallH: s.wallH, fsize: ruined ? 2.3 : 3.0, fk: 1 }]; };
     function setState(h, st, quiet) {
       const was = h.state; if (was === st) return; h.state = st; const s = h.src;
       if (st === 'ok') { if (h.fx) { h.fx.end(); h.fx = null; } }
@@ -1017,7 +1020,7 @@ const MKatzir = (() => {
         for (let i = 0; i < houses.length; i++) {
           const h = houses[i], e = h.ent, f = e.hp > 0 ? e.hp / h.maxHp : 0, want = e.alive && f > 0 ? (f < 0.5 ? 'burning' : 'ok') : 'ruined'; hp += f;
           if (want !== h.state) setState(h, want);
-          const st = h.state, sc = st === 'ruined' ? 1 : cl((1 - f) * 1.3, 0, 1); h.own.uScorch.value += (sc - h.own.uScorch.value) * Math.min(1, dt * 2.5);
+          const st = h.state, sc = st === 'ruined' ? 1 : cl((1 - f) * 0.92 + (st === 'burning' ? 0.06 : 0), 0, 1); h.own.uScorch.value += (sc - h.own.uScorch.value) * Math.min(1, dt * 2.5);
           if (st === 'ruined') h.ruinT += dt;
           const burn = st === 'burning' ? cl(0.4 + (0.5 - f) * 1.5, 0.4, 1) : st === 'ruined' ? Math.max(0.3, 0.85 - h.ruinT * 0.03) : 0; h.burn += (burn - h.burn) * Math.min(1, dt * 1.6); h.own.uBurn.value = st === 'burning' ? h.burn : 0;
           if (h.fx) h.fx.set(h.burn);
@@ -1036,7 +1039,7 @@ const MKatzir = (() => {
         if (scene.fog === fog) scene.fog = prevFog || null; if (group.parent) group.parent.remove(group);
         group.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) m.dispose(); });
         mRuin.dispose(); for (const t of texs) t.dispose();
-        if (ctx.world === world) ctx.world = null; if (API.world === world) API.world = null;
+        if (API.world === world) API.world = null;      // ctx.world keeps pointing here: update() is a no-op now, the queries still answer
       },
     };
     smokeNow = cl(cur.smoke, 0, 1);
