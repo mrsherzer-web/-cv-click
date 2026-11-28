@@ -381,7 +381,7 @@ const MSwarm = {
       if (e.state === 'enter' || e.state === 'orbit') {
         const R = e.orbR + (town ? (tg.r || 5) : 0);
         e.orbA += e.orbDir * dt * (12 / R);
-        px = tx + Math.cos(e.orbA) * R; pz = tz + Math.sin(e.orbA) * R; py = Math.max(gy, gY(px, pz)) + e.orbH + Math.sin(time * 1.3 + e.seed) * 1.3; sp = 15;
+        px = tx + Math.cos(e.orbA) * R; pz = tz + Math.sin(e.orbA) * R; py = Math.max(gy, gY(px, pz)) + e.orbH + (town ? 5 : 0) + Math.sin(time * 1.3 + e.seed) * 1.3; sp = 15; // clear of the roofs
         if (e.state === 'enter') { sp = 32; if ((px - e.x) * (px - e.x) + (py - e.y) * (py - e.y) + (pz - e.z) * (pz - e.z) < 200) setState(e, 'orbit'); }
         else {
           e.cd -= dt;
@@ -407,7 +407,7 @@ const MSwarm = {
       } else if (e.state === 'burst') {
         yaw = Math.atan2(e.ax - e.x, e.az - e.z); pitch = clamp(Math.atan2(e.y - e.ay, Math.hypot(e.ax - e.x, e.az - e.z)), -0.2, 0.7);
         e.shotT -= dt;
-        if (e.shotT <= 0 && e.shots > 0) { e.shots--; e.shotT = 0.14; const m = muzzle(e, 2.2, 0.19), sx = town ? 1.6 : 0.5; bolt(e, m.x, m.y, m.z, e.ax + rnd(-sx, sx), e.ay + rnd(-0.3, 0.3), e.az + rnd(-sx, sx), 42, town && tg ? townDmg(tg, 3) / tune.dmg : 5); snd('alienZap', m.x, m.y, m.z, 0.55, 0.6, rnd(0.92, 1.1)); e.vx -= Math.sin(e.h) * 1.5; e.vz -= Math.cos(e.h) * 1.5; }
+        if (e.shotT <= 0 && e.shots > 0) { e.shots--; e.shotT = 0.14; const m = muzzle(e, 2.2, 0.19), sx = town ? 1.6 : 0.5; bolt(e, m.x, m.y, m.z, e.ax + rnd(-sx, sx), e.ay + rnd(-0.3, 0.3), e.az + rnd(-sx, sx), 42, town && tg ? townDmg(tg, 1.2) / tune.dmg : 4); snd('alienZap', m.x, m.y, m.z, 0.55, 0.6, rnd(0.92, 1.1)); e.vx -= Math.sin(e.h) * 1.5; e.vz -= Math.cos(e.h) * 1.5; }
         e.charge = e.shots / 3;
         if (e.shots <= 0 && e.st > 0.55) { e.atk = false; e.cd = rnd(2.4, 4.2) / tune.aggro; setState(e, 'orbit'); }
       } else if (e.state === 'swoop') { // a strafing run along a locked line: a row of impacts walks towards the hero
@@ -419,7 +419,7 @@ const MSwarm = {
           py = Math.max(gY(e.x, e.z), gY(e.x + e.sdx * 9, e.z + e.sdz * 9)) + (s < 5 ? 5.6 : 5.6 + (s - 5) * 0.55);
           if (s > -22 && s < 3) {
             e.charge = 1; e.shotT -= dt;
-            if (e.shotT <= 0) { e.shotT = 0.1; const gx = e.x + e.sdx * 8.5, gz = e.z + e.sdz * 8.5, m = muzzle(e, 2.2, 0.19); bolt(e, m.x, m.y, m.z, gx + rnd(-0.35, 0.35), gY(gx, gz) + 0.7, gz + rnd(-0.35, 0.35), 72, 4, 0.2); snd('alienZap', m.x, m.y, m.z, 0.4, 0.5, 1.25); }
+            if (e.shotT <= 0) { e.shotT = 0.1; const gx = e.x + e.sdx * 8.5, gz = e.z + e.sdz * 8.5, m = muzzle(e, 2.2, 0.19); bolt(e, m.x, m.y, m.z, gx + rnd(-0.35, 0.35), gY(gx, gz) + 0.7, gz + rnd(-0.35, 0.35), 72, 3, 0.2); snd('alienZap', m.x, m.y, m.z, 0.4, 0.5, 1.25); }
           } else e.charge = 0.15;
           if (s > 24 || e.st > 6) { e.atk = false; e.charge = 0; e.cd = rnd(3, 5) / tune.aggro; e.orbA = Math.atan2(e.z - tz, e.x - tx); setState(e, 'orbit'); }
         }
@@ -619,15 +619,18 @@ const MSwarm = {
               // boxed in? try the other side, then give up on this target
               e.stuckT += dt; if (e.stuckT > 2.5) { if (Math.hypot(e.x - e.sx0, e.z - e.sz0) < 1.6) { e.avoidS = -e.avoidS; e.avoidT = 2.2; if (++e.flips > 2) { e.flips = 0; e.pref = e.pref === 'town' ? 'hero' : 'town'; e.tgt = null; } } e.stuckT = 0; e.sx0 = e.x; e.sz0 = e.z; }
             }
-          } else if (e.state === 'aim') { // plants its legs, the visor charges; the aim point locks 0.45 s before the zap
+          } else if (e.state === 'aim') { // plants its legs, the visor charges; the aim point locks 0.5 s before the zap
             yawT = Math.atan2(dx, dz); e.charge = Math.min(1, e.st / 0.85);
             if (Math.random() < dt * 14) F.spark(e.x + Math.sin(e.h) * 1.6, e.y + 0.1, e.z + Math.cos(e.h) * 1.6, 2, HOT);
-            if (!e.locked && e.st >= 0.4) { e.locked = true; e.lx = tg.x; e.ly = tg.y; e.lz = tg.z; }
+            if (!e.locked && e.st >= 0.35) { e.locked = true; e.lx = tg.x; e.ly = tg.y; e.lz = tg.z; }
             if (d > stop + 5 && !e.locked) setState(e, 'walk');
             else if (e.st >= 0.85) {
               const ex = e.x + Math.sin(e.h) * 1.6, ey = e.y + 0.1, ez = e.z + Math.cos(e.h) * 1.6;
-              if (!F.bolt(ex, ey, ez, e.lx, e.ly, e.lz, HOT, 0.22)) tbeam(null, ex, ey, ez, e.lx, e.ly, e.lz, 0.16, HOT, 0.35);
-              blast(e.lx, e.ly, e.lz, 0.9, 10, 3, 'zap', e); F.spark(e.lx, e.ly, e.lz, 10, HOT);
+              // the zap stops at whatever stands in the way (a boulder, a wall): cover works
+              let zx = e.lx, zy = e.ly, zz = e.lz; const wd = ctx.world;
+              if (wd && wd.rayGround) { const ux = zx - ex, uy = zy - ey, uz = zz - ez, L = Math.hypot(ux, uy, uz) || 1, th = wd.rayGround(ex, ey, ez, ux / L, uy / L, uz / L, L); if (th >= 0 && th < L - 0.5) { zx = ex + ux / L * th; zy = ey + uy / L * th; zz = ez + uz / L * th; } }
+              if (!F.bolt(ex, ey, ez, zx, zy, zz, HOT, 0.22)) tbeam(null, ex, ey, ez, zx, zy, zz, 0.16, HOT, 0.35);
+              blast(zx, zy, zz, 0.9, 10, 3, 'zap', e); F.spark(zx, zy, zz, 10, HOT);
               snd('alienZap', ex, ey, ez, 0.9, 0.9, 0.7); e.cd = 1.25; setState(e, 'cool');
             }
           } else if (e.state === 'cool') { e.charge = Math.max(0, e.charge - dt * 5); yawT = Math.atan2(dx, dz); if (e.st > 0.35) setState(e, 'walk'); }
