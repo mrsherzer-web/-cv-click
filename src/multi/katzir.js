@@ -9,7 +9,18 @@
      - the HILL ROAD winds from the roundabout up the north-east spur to the plateau (the intro walk)
      - wadis east and west, layered far hills, haze, a sky dome with sun and clouds
    Everything static is merged per material or instanced; the heightfield is baked on a 2 m grid, so height()
-   is a few array reads and matches the mesh exactly (same triangulation). */
+   is a few array reads and matches the mesh exactly (same triangulation).
+
+   world = { group, size (150: the playable half-extent), quality, points, houses[], env, lamps[],
+     height(x, z), normal(x, z, out?), slope(x, z), inside(x, z, margin?),
+     solid(x, z, r, feetY?) -> SHARED { x, z, hit },            rayGround(ox, oy, oz, dx, dy, dz, maxD) -> t | -1 (unit dir),
+     rayBlock(ox, oy, oz, tx, ty, tz) -> bool,                   houseAt(x, z, pad?) / nearestHouse(x, z, standing?) -> house | null,
+     townHp() -> 0..1, housesLeft(), repairAll(k?),              setTime('golden' | 'noon' | 'battle' | 'dusk', k?), fadeTime(name, seconds),
+     setSmoke(k), setLamps(k | null),                            dust(x, y, z, size, n), column(x, y, z, { size, fire }) -> { set(k), move(), end() },
+     update(dt), dispose() }
+   house = { id, x, y, z, r (the hit sphere), hp, maxHp, state: 'ok' | 'burning' | 'ruined', ent (team 'town', kind 'house', keep),
+     w, d, rot, floors, base, top, door { x, z }, repair(k?) }
+   Events on ctx: 'townHit' (house, dmg), 'houseBurning' (house), 'houseDown' (house), 'houseUp' (house). */
 const MKatzir = (() => {
   'use strict';
   const PI = Math.PI, TAU = PI * 2;
@@ -663,7 +674,7 @@ const MKatzir = (() => {
     src.dispose(); return g.build(T, false);
   }
   function grassGeo(T) { // a tuft of dry blades; normals point up so it takes the light like the ground it stands on
-    const R = rng(4), p = [], n = [], c = [], base = A(0xa8935c), tip = A(0xdcc888);
+    const R = rng(4), p = [], n = [], c = [], base = A(0x9d8a58), tip = A(0xcfbb80);
     for (let i = 0; i < 7; i++) { const a = R() * TAU, r = R() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r, hh = 0.2 + R() * 0.3, w = 0.022 + R() * 0.02, bx = Math.sin(a) * (0.08 + R() * 0.16), bz = Math.cos(a) * (0.08 + R() * 0.16), px = Math.cos(a) * w, pz = -Math.sin(a) * w;
       const V = [[x - px, 0, z - pz], [x + px, 0, z + pz], [x + bx, hh, z + bz]]; for (const o of [[0, 1, 2], [0, 2, 1]]) for (const j of o) { p.push(V[j][0], V[j][1], V[j][2]); n.push(0, 1, 0); const cc = j === 2 ? tip : base; c.push(cc[0], cc[1], cc[2]); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
