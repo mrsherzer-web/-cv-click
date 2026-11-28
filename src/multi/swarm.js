@@ -12,7 +12,8 @@
    swarm.alive(kind?)        living main enemies (or living entities of one kind, parts included: 'pod', 'plate', ...)
    swarm.list                living main enemies            swarm.parts   living sub-entities (plates, eyes, pods, the core)
    swarm.boss                null | { ent, pods[], core, phase 0..4, open, charge 0..1, chargeRate, autoDoom, autoOpen, escorts,
-                             rainOnDeath, openCore(), fireDoom(o), hpK(), onPhase(n), onDeath(), x, y, z, R, group }
+                             rainOnDeath, openCore(), fireDoom(o), cancelDoom(), hpK(), onPhase(n), onDeath(), x, y, z, R, group }
+                             phases: 0 arriving, 1 pods (core shielded), 2 pods gone (core opens), 3 dying, 4 crashed
    swarm.backdrop(n)         the distant fleet (instanced, non-interactive); backdrop(0) removes it
    swarm.rain()              every living enemy loses power and crashes (the finale); the backdrop fleet falls out of the sky
    swarm.clear(all)          removes enemies, wrecks, strikes, the boss (all = true: the backdrop too). No events, no onClear.
@@ -53,7 +54,8 @@ const MSwarm = {
     const PI = Math.PI, TAU = PI * 2;
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
     const wrap = a => { a = (a + PI) % TAU; if (a < 0) a += TAU; return a - PI; }, ease = k => k * k * (3 - 2 * k);
-    const gY = (x, z) => ctx.groundY(x, z), hdr = k => BLOOM ? k : Math.min(k, 1);
+    const gY = (x, z) => ctx.groundY(x, z), hdr = k => BLOOM ? k : Math.min(k, 1), hdl = k => bloomNow ? k : Math.min(k, 1);
+    let bloomNow = BLOOM, glowK = 1; // the engine's adaptive quality can drop the bloom pass in mid-battle: HDR colours are scaled back then
     const LIME = 0xa4ff3c, HOT = 0xff4a26, CRIM = 0xff2a4c, DUST = 0xc9b087;
     const root = new T.Group(); root.name = 'swarm'; ctx.scene.add(root);
     const res = [], keep = x => { res.push(x); return x; }, unkeep = x => { const i = res.indexOf(x); if (i >= 0) res.splice(i, 1); return x; };
@@ -167,7 +169,7 @@ const MSwarm = {
       for (let i = 0; i < n; i++) { const a = rnd(0, TAU), u = rnd(0.2, 1) * speed; puff(x + rnd(-1, 1) * size * 0.3, y + rnd(0, 1) * size * 0.3, z + rnd(-1, 1) * size * 0.3, Math.cos(a) * u, rnd(0.5, 2.5) * speed * 0.4, Math.sin(a) * u, size * rnd(0.5, 0.9), size * rnd(1.6, 2.6), rnd(1.4, 2.8), kind, alpha); }
     }
     function updSmoke(dt) {
-      let on = 0; const hot = hdr(4);
+      let on = 0; const hot = hdl(4);
       for (let i = 0; i < SMN; i++) {
         if (sm.max[i] <= 0) continue;
         const j = i * 3, t = sm.life[i] += dt, k = t / sm.max[i];
@@ -282,7 +284,7 @@ const MSwarm = {
       const li = Geo(); around(8, 2.12, 0.03, (x, y, z, a) => li.add(new T.BoxGeometry(0.22, 0.1, 0.14), LIME, TR(x, y, z, 0, a), hdr(3.4)));
       li.add(new T.TorusGeometry(0.85, 0.035, 5, 20), LIME, TR(0, 0.41, 0, PI / 2), hdr(2.4)).add(new T.CircleGeometry(0.5, 14), LIME, TR(0, -0.405, 0, PI / 2), hdr(3.2)).add(new T.TorusGeometry(0.93, 0.03, 5, 20), LIME, TR(0, -0.47, 0, PI / 2), hdr(2));
       const chg = Geo().add(new T.SphereGeometry(0.2, 8, 6), HOT, null, hdr(7)).add(new T.SphereGeometry(0.09, 6, 5), HOT, TR(0.36, 0, 0), hdr(6)).add(new T.SphereGeometry(0.09, 6, 5), HOT, TR(-0.36, 0, 0), hdr(6)).build();
-      const cone = Geo().add(new T.CylinderGeometry(0.5, 1.7, 3.2, 14, 1, true), LIME, TR(0, -2.02, 0), hdr(0.2), v => Math.pow(clamp((v.y + 3.62) / 3.2, 0, 1), 2)).build();
+      const cone = Geo().add(new T.CylinderGeometry(0.5, 1.7, 3.2, 14, 1, true), LIME, TR(0, -2.02, 0), hdr(0.13), v => Math.pow(clamp((v.y + 3.62) / 3.2, 0, 1), 2)).build();
       return { hull, lights: li.build(), chg, cone, chgPos: [0, -0.19, 2.16] };
     })();
     // --- the bomber: a heavy disc with a hazard band, three engine nacelles and a belly cannon
@@ -469,9 +471,9 @@ const MSwarm = {
       fly(e, px, py, pz, sp, acc, dt);
       poseSaucer(e, dt, velYaw(e), 0);
       // the belly cannon heats from lime to white-hot while the strikes charge
-      const k = e.charge, hk = hdr(2.6 + k * 6), fl = 1 + Math.sin(time * 50) * 0.12 * k;
+      const k = e.charge, hk = hdl(2.6 + k * 6), fl = 1 + Math.sin(time * 50) * 0.12 * k;
       e.bmat.color.setRGB((0.36 + k * 0.64) * hk * fl, (1 - k * 0.55) * hk * fl, (0.05 + k * 0.25) * hk * fl);
-      e.cmat.color.setRGB(0.1 + k * 0.75, 0.2 - k * 0.06, 0.04); e.chg.visible = k > 0.02; e.chg.scale.setScalar(0.01 + k * (0.75 + Math.sin(time * 38) * 0.12));
+      e.cmat.color.setRGB(0.07 + k * 0.75, 0.14 - k * 0.03, 0.03); e.chg.visible = k > 0.02; e.chg.scale.setScalar(0.01 + k * (0.75 + Math.sin(time * 38) * 0.12));
     }
     function updStrikes(dt) {
       for (let i = strikes.length - 1; i >= 0; i--) {
@@ -752,7 +754,7 @@ const MSwarm = {
       p.x = e.x + ca * R; p.z = e.z + sa * R; p.y = e.y + ELY - spread * 1.2;
       const grow = Math.min(1, (time - p.born) / 0.5), f = p.hitT > 0 ? p.hitT / 0.14 : 0;
       p.obj.position.set(p.x, p.y, p.z); p.obj.rotation.set(0.45, Math.atan2(ca, sa), 0, 'YXZ'); p.obj.scale.setScalar(Math.max(0.01, grow) * (1 + f * 0.12));
-      p.mat.color.setRGB(1 + f * 3, 1 + f * 3, 1 + f * 3);
+      p.mat.color.setScalar((1 + f * 3) * glowK);
       if (p.hitT > 0) p.hitT -= dt;
     }
     function openEye(e) {
@@ -839,7 +841,7 @@ const MSwarm = {
       if (e.plates.length < e.plateN && e.state !== 'stagger') { e.regenT -= dt; if (e.regenT <= 0) { e.regenT = 12; for (let s = 0; s < e.plateN; s++) { let used = false; for (const p of e.plates) if (p.slot === s) used = true; if (!used) { addPlate(e, s); F.ring(e.x, e.y + ELY, e.z, ELR, CRIM, 0.5); break; } } } }
       // the eye
       e.eyeOpen = damp(e.eyeOpen, eyeT, 7, dt); if (e.eyeFlash > 0) e.eyeFlash -= dt;
-      const k = e.eyeOpen, hk = hdr(0.5 + k * 5.5) * (e.eyeFlash > 0 ? 3 : 1) * (1 + Math.sin(time * 30) * 0.1 * k);
+      const k = e.eyeOpen, hk = hdl(0.5 + k * 5.5) * (e.eyeFlash > 0 ? 3 : 1) * (1 + Math.sin(time * 30) * 0.1 * k);
       e.imat.color.setRGB(hk, (0.12 + k * 0.25) * hk, (0.18 + k * 0.1) * hk); e.iris.scale.setScalar(0.5 + k * 0.55);
       if (e.eye) { e.eye.x = e.x; e.eye.y = e.y - 4.9; e.eye.z = e.z; }
       e.cmat.color.setRGB(0.42 + Math.sin(time * 20) * 0.07, 0.09, 0.15);
@@ -908,7 +910,7 @@ const MSwarm = {
       const px = o.x !== undefined ? o.x : mp.x, py = o.y !== undefined ? o.y : mp.y, pz = o.z !== undefined ? o.z : mp.z;
       let ax = px - hill.x, az = pz - hill.z; const al = Math.hypot(ax, az); if (al < 1) { ax = 0; az = -1; } else { ax /= al; az /= al; }
       const hmat = mHull.clone(), cmat = new T.MeshBasicMaterial({ toneMapped: false }), omat = new T.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.95 }), smat = mShield.clone(), lmat = new T.MeshBasicMaterial({ toneMapped: false });
-      for (const m of [cmat, omat, lmat]) m.userData.lin = true; smat.uniforms.uCol.value.setRGB(hdr(1.6), hdr(0.22), hdr(0.3));
+      for (const m of [cmat, omat, lmat]) m.userData.lin = true; smat.uniforms.uCol.value.setRGB(hdl(1.6), hdl(0.22), hdl(0.3));
       const hull = new T.Mesh(G.hull, hmat), lights = new T.Mesh(G.lights, mGlow), rim = new T.Mesh(G.rim, mGlow), claws = new T.Mesh(G.claws, hmat);
       const core = new T.Mesh(G.core, cmat); core.position.y = -0.2 * R;
       const gy = []; for (let i = 0; i < 3; i++) { const m = new T.Mesh(G.gyro, hmat); m.position.y = -0.2 * R; m.rotation.set(i * 1.1, i * 0.7, 0); gy.push(m); g.add(m); }
@@ -928,6 +930,7 @@ const MSwarm = {
         G, hmat, cmat, omat, smat, lmat, shmat, hull, lights, rim, claws, coreM: core, gyros: gy, shield, lamps, orb, shadow, podsAll: [],
         openCore() { if (this.open || this.phase >= 3 || !this.core) return; this.open = true; this.core.shielded = false; this.hitAge = 0; smat.uniforms.uHit.value.set(0, -1, 0, 0); F.ring(this.x, this.y - 0.2 * R, this.z, 0.3 * R, CRIM, 0.9); snd('shieldBreak', this.x, this.y, this.z, 1.4, 1, 0.5); ctx.emit('bossOpen', this); },
         fireDoom(d) { return fireDoom(this, d); },
+        cancelDoom() { cancelDoom(this); },
         hpK() { const e = this.ent; return e && this.phase < 3 ? clamp(e.hp / e.maxHp, 0, 1) : 0; },
       };
       b.ent = newEnt('mothership', { x: px, y: py + 0.07 * R, z: pz }, { boss: true, invuln: true, r: 0.26 * R, onKill() { gone(b.ent); } });
@@ -1054,7 +1057,7 @@ const MSwarm = {
       // the core: a caged star; the cage spins up when the bubble drops
       const sw = b.open ? 2.6 : 0.5; b.gyros[0].rotation.x += dt * sw; b.gyros[1].rotation.z += dt * sw * 0.8; b.gyros[2].rotation.y += dt * sw * 1.3; b.gyros[2].rotation.x += dt * sw * 0.4;
       if (b.coreFlash > 0) b.coreFlash -= dt;
-      const pulse = 1 + Math.sin(b.t * (b.open ? 9 : 3)) * (b.open ? 0.22 : 0.1), ck = hdr((b.open ? 4.2 : 2.2) * pulse) * (b.coreFlash > 0 ? 2.2 : 1);
+      const pulse = 1 + Math.sin(b.t * (b.open ? 9 : 3)) * (b.open ? 0.22 : 0.1), ck = hdl((b.open ? 4.2 : 2.2) * pulse) * (bloomNow && b.coreFlash > 0 ? 2.2 : 1);
       b.cmat.color.setRGB(ck, (0.3 + b.charge * 0.25) * ck, 0.12 * ck); b.coreM.scale.setScalar(1 + Math.sin(b.t * 5) * 0.02);
       b.openK = damp(b.openK, b.open ? 1 : 0, 2.5, dt); b.claws.scale.set(1 + b.openK * 0.42, 1 - b.openK * 0.12, 1 + b.openK * 0.42); b.claws.position.y = b.openK * 0.035 * R;
       b.shK = damp(b.shK, b.open ? 0 : 1, 3, dt); b.hitAge = Math.min(1, b.hitAge + dt * 1.6);
@@ -1062,10 +1065,10 @@ const MSwarm = {
       // doom charge: the ring of lamps under the hull fills like a clock, the orb under the core swells
       if ((b.phase === 1 || b.phase === 2) && !b.doom) { b.charge = Math.min(1, b.charge + b.chargeRate * (b.phase === 2 ? 1.5 : 1) * dt); if (b.charge >= 1 && b.autoDoom) fireDoom(b); }
       if (b.phase < 3) {
-        const lit = b.charge * 12, lk = hdr(5), hotRing = b.charge > 0.75 || !!b.doom;
+        const lit = b.charge * 12, lk = hdl(5), hotRing = b.charge > 0.75 || !!b.doom;
         for (let i = 0; i < 12; i++) { const k = clamp(lit - i, 0, 1), fl = hotRing && k >= 1 ? 0.7 + Math.sin(time * 16 + i) * 0.3 : 1; b.lamps.setColorAt(i, _c.setRGB(0.05 + k * lk * fl, 0.05 + k * lk * 0.28 * fl, 0.05 + k * lk * 0.06 * fl)); }
         b.lamps.instanceColor.needsUpdate = true;
-        const firing = !!b.doom && b.doom.fired, os = firing ? 0.1 * R : (0.012 + b.charge * 0.05 + (b.doom ? 0.03 * Math.min(1, b.doom.t / b.doom.windup) : 0)) * R, ok = hdr(firing ? 9 : 3 + b.charge * 4);
+        const firing = !!b.doom && b.doom.fired, os = firing ? 0.1 * R : (0.012 + b.charge * 0.05 + (b.doom ? 0.03 * Math.min(1, b.doom.t / b.doom.windup) : 0)) * R, ok = hdl(firing ? 9 : 3 + b.charge * 4);
         b.orb.scale.setScalar(os * (1 + Math.sin(time * 31) * 0.07 * b.charge)); b.orb.visible = b.charge > 0.02 || !!b.doom; b.omat.color.setRGB(ok, (0.35 + b.charge * 0.4) * ok, (0.1 + b.charge * 0.25) * ok);
         if (b.charge > 0.5 && !LOW && Math.random() < dt * 14 * b.charge) { const a = rnd(0, TAU), r = 0.3 * R; puff(b.x + Math.cos(a) * r, b.y - 0.16 * R, b.z + Math.sin(a) * r, -Math.cos(a) * r * 0.9, -0.2 * R * 0.9, -Math.sin(a) * r * 0.9, 1.6, 0.4, 1, 2, 0.8); }
       }
@@ -1277,6 +1280,11 @@ const MSwarm = {
       update(dt) {
         if (disposed || !(dt > 0)) return; time += dt;
         if (!warmed) prewarm();
+        if (!!H.bloom !== bloomNow) { // quality switched while we were running
+          bloomNow = !!H.bloom; glowK = bloomNow || !BLOOM ? 1 : 0.3;
+          mGlow.color.setScalar(glowK); mFarGlow.color.setScalar(glowK); mAdd.color.setScalar(glowK); mFire.color.setRGB(hdl(5), hdl(1.7), hdl(0.3));
+          if (this.boss) this.boss.smat.uniforms.uCol.value.setRGB(hdl(1.6), hdl(0.22), hdl(0.3));
+        }
         const h = ctx.hero;
         if (h) { if (heroPX !== null) { const ix = (h.x - heroPX) / dt, iz = (h.z - heroPZ) / dt; if (Math.abs(ix) < 40 && Math.abs(iz) < 40) { heroVX = damp(heroVX, ix, 8, dt); heroVZ = damp(heroVZ, iz, 8, dt); } } heroPX = h.x; heroPZ = h.z; }
         updWaves(dt);
