@@ -559,14 +559,16 @@ const MKatzir = (() => {
     }`;
   const PUFF_FS = `uniform sampler2D tPuff; uniform vec3 uLit, uDark, uFire, uFogC, uDust; uniform float uFogD; varying vec2 vUv; varying vec4 vP; varying float vFogD;
     void main(){
-      float a = texture2D(tPuff, vUv).a, age = vP.x, typ = vP.y; vec3 rgb; float al;
+      float a = texture2D(tPuff, vUv).a, age = vP.x, typ = vP.y; vec3 c; float k, al;
       float fog = 1.0 - exp(-uFogD * uFogD * vFogD * vFogD);
-      if (typ > 0.5 && typ < 1.5) { float core = smoothstep(0.3, 0.85, a) * (1.0 - vUv.y * 0.7); rgb = (mix(uFire * vec3(1.0, 0.28, 0.04), uFire * vec3(1.2, 1.05, 0.75), core) * (1.0 - age * 0.5)) * a * vP.z * 1.5 * (1.0 - fog); al = a * vP.z * 0.4 * core; }
+      if (typ > 0.5 && typ < 1.5) { float core = smoothstep(0.3, 0.85, a) * (1.0 - vUv.y * 0.7); c = mix(uFire * vec3(1.0, 0.28, 0.04), uFire * vec3(1.2, 1.05, 0.75), core) * ((1.0 - age * 0.5) * 1.5 * (1.0 - fog)); k = a * vP.z; al = a * vP.z * 0.4 * core; }
       else { vec3 base = typ > 1.5 ? uDust : mix(uDark, uLit, clamp(age * 1.25 + (vUv.y - 0.5) * 0.5, 0.0, 1.0)); base += uFire * vec3(1.0, 0.3, 0.05) * 0.07 * (1.0 - smoothstep(0.0, 0.14, age)) * step(typ, 0.5);
-        al = clamp(a * 1.5, 0.0, 1.0) * vP.z * (typ > 1.5 ? 0.6 : 0.96); rgb = mix(base, uFogC, fog * 0.92) * al; }
-      gl_FragColor = vec4(rgb, al);
+        al = clamp(a * 1.5, 0.0, 1.0) * vP.z * (typ > 1.5 ? 0.6 : 0.96); c = mix(base, uFogC, fog * 0.92); k = al; }
+      // the colour is tone-mapped / encoded BEFORE it is premultiplied, so the blend is also right when the engine renders straight to the screen
+      gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
+      gl_FragColor = vec4(gl_FragColor.rgb * k, al);
     }`;
 
   /* ---------- models ---------- */
@@ -661,7 +663,7 @@ const MKatzir = (() => {
   }
   function grassGeo(T) { // a tuft of dry blades; normals point up so it takes the light like the ground it stands on
     const R = rng(4), p = [], n = [], c = [], base = A(0xa8935c), tip = A(0xdcc888);
-    for (let i = 0; i < 6; i++) { const a = R() * TAU, r = R() * 0.16, x = Math.sin(a) * r, z = Math.cos(a) * r, hh = 0.32 + R() * 0.4, w = 0.035 + R() * 0.03, bx = Math.sin(a) * (0.1 + R() * 0.18), bz = Math.cos(a) * (0.1 + R() * 0.18), px = Math.cos(a) * w, pz = -Math.sin(a) * w;
+    for (let i = 0; i < 9; i++) { const a = R() * TAU, r = R() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r, hh = 0.2 + R() * 0.3, w = 0.022 + R() * 0.02, bx = Math.sin(a) * (0.08 + R() * 0.16), bz = Math.cos(a) * (0.08 + R() * 0.16), px = Math.cos(a) * w, pz = -Math.sin(a) * w;
       const V = [[x - px, 0, z - pz], [x + px, 0, z + pz], [x + bx, hh, z + bz]]; for (const o of [[0, 1, 2], [0, 2, 1]]) for (const j of o) { p.push(V[j][0], V[j][1], V[j][2]); n.push(0, 1, 0); const cc = j === 2 ? tip : base; c.push(cc[0], cc[1], cc[2]); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return g;
   }
@@ -974,13 +976,14 @@ const MKatzir = (() => {
     /* ---- time of day ---- */
     const RES = {}; for (const k in PRESETS) RES[k] = resolve(PRESETS[k]);
     const cur = mixState(RES.battle, RES.battle, 0, {}), from = mixState(cur, cur, 0, {}), lowK = 1; let preset = 'battle', fade = null, extraSmoke = 0, smokeNow = 0, lampOver = -1, disposed = false;
-    const set3 = (v, a, m) => v.set(a[0] * m, a[1] * m, a[2] * m);
+    const set3 = (v, a, m) => v.set(a[0] * m, a[1] * m, a[2] * m), acesF = (x) => cl((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0, 1); let hdr = !!H.bloom;
     function apply() {
       const s = cur, l = Math.hypot(s.dir[0], s.dir[1], s.dir[2]) || 1, sm = smokeNow, dim = 1 - 0.2 * sm;
       sunDir.set(s.dir[0] / l, s.dir[1] / l, s.dir[2] / l); sun.position.copy(sunDir).multiplyScalar(300); sun.color.setRGB(s.sun[0], s.sun[1], s.sun[2]); sun.intensity = s.sunI * dim * lowK;
       hemi.color.setRGB(s.hs[0], s.hs[1], s.hs[2]); hemi.groundColor.setRGB(s.hg[0], s.hg[1], s.hg[2]); hemi.intensity = s.hI * (1 - 0.08 * sm) * lowK;
       const fr = lerp(s.fog[0], s.fog[0] * 0.8 + 0.02, sm * 0.5), fg = lerp(s.fog[1], s.fog[1] * 0.76 + 0.02, sm * 0.5), fb = lerp(s.fog[2], s.fog[2] * 0.7 + 0.02, sm * 0.5);
-      fog.color.setRGB(fr, fg, fb); fog.density = s.fogD * (1 + 0.4 * sm); SU.uHaze.value.set(fr, fg, fb); PU.uFogC.value.set(fr, fg, fb); PU.uFogD.value = fog.density;
+      if (hdr) fog.color.setRGB(fr, fg, fb); else fog.color.setRGB(l2s(acesF(fr)), l2s(acesF(fg)), l2s(acesF(fb))); // straight-to-screen path: three mixes the fog after tone mapping and encoding
+      fog.density = s.fogD * (1 + 0.4 * sm); SU.uHaze.value.set(fr, fg, fb); PU.uFogC.value.set(fr, fg, fb); PU.uFogD.value = fog.density;
       set3(SU.uZen.value, s.zen, 1); set3(SU.uHor.value, s.hor, 1); set3(SU.uSunCol.value, s.disc, dim); set3(SU.uGlow.value, s.glow, dim); set3(SU.uCloudLit.value, s.cl, 1); set3(SU.uCloudDark.value, s.cd, 1); set3(SU.uRidge.value, s.ridge, 1);
       SU.uCloudK.value = s.cloudK; SU.uHorPow.value = s.horPow; SU.uSmoke.value = sm; U.uWin.value = s.win; U.uLamp.value = lampOver >= 0 ? lampOver : s.lamp;
       U.uSkyRef.value.set(lerp(s.zen[0], s.hor[0], 0.6) * 0.42, lerp(s.zen[1], s.hor[1], 0.6) * 0.42, lerp(s.zen[2], s.hor[2], 0.6) * 0.42);
@@ -1015,6 +1018,7 @@ const MKatzir = (() => {
       dust, column,
       update(dt) {
         if (disposed) return; time += dt; U.uT.value = time; SU.uT.value = time;
+        if (!!H.bloom !== hdr) { hdr = !!H.bloom; scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m) m.needsUpdate = true; }); } // the engine dropped to 'low' mid-game: tone mapping moved into the materials
         if (fade) { fade.t += dt; const k = Math.min(1, fade.t / fade.dur); mixState(from, fade.to, k * k * (3 - 2 * k), cur); if (k >= 1) { mixState(fade.to, fade.to, 0, from); fade = null; } }
         let hp = 0;
         for (let i = 0; i < houses.length; i++) {
