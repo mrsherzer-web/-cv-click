@@ -430,8 +430,8 @@ const MKatzir = (() => {
      E(hex) = the radiance (sky, fog, smoke, glows) that ends up as that colour. toAlbedo() does the same to a canvas. */
   const LREF = 2.3, l2s = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
   const acesInv = (y) => { y = Math.min(y, 0.97); const a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y, c = -0.14 * y; return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a); };
-  const E = (hex, m) => { const c = C(hex); m = m === undefined ? 1 : m; return [acesInv(c[0]) * m, acesInv(c[1]) * m, acesInv(c[2]) * m]; };
-  const A = (hex, m) => { const c = E(hex, (m === undefined ? 1 : m) / LREF); return [Math.min(c[0], 0.8), Math.min(c[1], 0.8), Math.min(c[2], 0.8)]; };
+  const E = (hex, m) => { const c = C(hex); m = m === undefined ? 1 : m; return [acesInv(Math.min(c[0], 0.82)) * m, acesInv(Math.min(c[1], 0.82)) * m, acesInv(Math.min(c[2], 0.82)) * m]; };
+  const A = (hex, m) => { const c = C(hex), k = (m === undefined ? 1 : m) / LREF; return [Math.min(acesInv(c[0]) * k, 0.8), Math.min(acesInv(c[1]) * k, 0.8), Math.min(acesInv(c[2]) * k, 0.8)]; };
   let LUT = null;
   function toAlbedo(x, w, h) {
     if (!LUT) { LUT = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) LUT[i] = l2s(Math.min(0.8, acesInv(s2l(i / 255)) / LREF)) * 255; }
@@ -550,10 +550,10 @@ const MKatzir = (() => {
         p.y += aB.x * age; p.xz += vec2(sin(seed * 31.0 + uT * 3.0), cos(seed * 17.0 + uT * 2.3)) * aB.w * (0.4 + age);
         sz *= 1.0 - 0.7 * age;
       }
-      float fade = typ > 1.5 ? (1.0 - age) * step(0.0005, age) * smoothstep(0.0, 0.08, age) : smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(0.55, 1.0, age));
+      float fade = typ > 1.5 ? (1.0 - age) * step(0.0005, age) * smoothstep(0.0, 0.08, age) : smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(0.62, 1.0, age));
       vP = vec4(age, typ, k * fade, seed); vUv = uv;
-      float rot = seed * 6.283 + (typ < 0.5 || typ > 1.5 ? age * (seed - 0.5) * 3.0 : 0.0), c = cos(rot), s = sin(rot);
-      vec2 q = (uv - 0.5) * sz; q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+      bool flame = typ > 0.5 && typ < 1.5; float rot = flame ? (seed - 0.5) * 0.7 + sin(uT * 7.0 + seed * 50.0) * 0.12 : seed * 6.283 + age * (seed - 0.5) * 3.0, c = cos(rot), s = sin(rot);
+      vec2 q = (uv - 0.5) * sz; if (flame) q *= vec2(0.72, 1.7); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
       vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += q; vFogD = -mv.z;
       gl_Position = projectionMatrix * mv; if (k * fade < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     }`;
@@ -561,9 +561,9 @@ const MKatzir = (() => {
     void main(){
       float a = texture2D(tPuff, vUv).a, age = vP.x, typ = vP.y; vec3 rgb; float al;
       float fog = 1.0 - exp(-uFogD * uFogD * vFogD * vFogD);
-      if (typ > 0.5 && typ < 1.5) { float core = smoothstep(0.2, 0.75, a); rgb = (mix(uFire * vec3(1.0, 0.36, 0.08), uFire, core) * (1.0 - age * 0.6)) * a * vP.z * 1.45 * (1.0 - fog); al = a * vP.z * 0.3 * core; }
-      else { vec3 base = typ > 1.5 ? uDust : mix(uDark, uLit, clamp(age * 1.25 + (vUv.y - 0.5) * 0.5, 0.0, 1.0)); base += uFire * vec3(1.0, 0.33, 0.06) * 0.2 * (1.0 - smoothstep(0.0, 0.22, age)) * step(typ, 0.5);
-        al = clamp(a * 1.5, 0.0, 1.0) * vP.z * (typ > 1.5 ? 0.6 : 0.82); rgb = mix(base, uFogC, fog * 0.92) * al; }
+      if (typ > 0.5 && typ < 1.5) { float core = smoothstep(0.3, 0.85, a) * (1.0 - vUv.y * 0.7); rgb = (mix(uFire * vec3(1.0, 0.28, 0.04), uFire * vec3(1.2, 1.05, 0.75), core) * (1.0 - age * 0.5)) * a * vP.z * 1.5 * (1.0 - fog); al = a * vP.z * 0.4 * core; }
+      else { vec3 base = typ > 1.5 ? uDust : mix(uDark, uLit, clamp(age * 1.25 + (vUv.y - 0.5) * 0.5, 0.0, 1.0)); base += uFire * vec3(1.0, 0.3, 0.05) * 0.07 * (1.0 - smoothstep(0.0, 0.14, age)) * step(typ, 0.5);
+        al = clamp(a * 1.5, 0.0, 1.0) * vP.z * (typ > 1.5 ? 0.6 : 0.96); rgb = mix(base, uFogC, fog * 0.92) * al; }
       gl_FragColor = vec4(rgb, al);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -823,7 +823,7 @@ const MKatzir = (() => {
       Object.assign(sh.uniforms, U, this.userData.own);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aK; varying vec2 vK; varying vec3 vWP; varying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = aK; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vK; varying vec3 vWP; varying vec3 vWN; uniform float uScorch, uBurn, uWin, uLamp, uT; uniform vec3 uSkyRef;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vK; varying vec3 vWP; varying vec3 vWN; uniform float uScorch, uBurn, uWin, uLamp, uT; uniform vec3 uSkyRef;\nfloat kH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat kN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(kH(i), kH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(kH(i + vec3(0.0, 1.0, 0.0)), kH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y), mix(mix(kH(i + vec3(0.0, 0.0, 1.0)), kH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(kH(i + vec3(0.0, 1.0, 1.0)), kH(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }')
         .replace('#include <color_fragment>', `#include <color_fragment>
         { float kt = vK.x, cd = length(vWP - cameraPosition);
           if (kt > 0.5 && kt < 1.5) {                                   // clay roof tiles: courses down the slope, barrels across
@@ -837,9 +837,9 @@ const MKatzir = (() => {
             totalEmissiveRadiance += vec3(1.0, 0.7, 0.36) * (uWin * vK.y * 1.5) + vec3(1.0, 0.36, 0.08) * (uBurn * (2.2 + 1.4 * sin(uT * 11.0 + vWP.x * 3.0 + vWP.y * 5.0)));
           } else if (kt > 2.5) { totalEmissiveRadiance += vec3(1.0, 0.85, 0.58) * (uLamp * 7.0); diffuseColor.rgb = mix(vec3(0.75), vec3(0.1), uLamp); }
           if (uScorch > 0.002) {                                        // soot creeping over a damaged house
-            float n1 = 0.5 + 0.5 * sin(vWP.x * 1.3 + vWP.y * 2.1) * sin(vWP.z * 1.7 - vWP.y * 1.1 + 1.3), n2 = 0.5 + 0.5 * sin(vWP.x * 5.1 + vWP.z * 4.3 + vWP.y * 6.7);
-            float th = 1.05 - uScorch * 1.25, m = smoothstep(th, th + 0.3, n1 * 0.75 + n2 * 0.25);
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.1 + vec3(0.013, 0.012, 0.011), m * 0.92);
+            float n1 = kN(vWP * vec3(0.5, 0.36, 0.5)), n2 = kN(vWP * 2.3 + 7.0);
+            float th = 1.02 - uScorch * 0.85, m = smoothstep(th, th + 0.2, n1 * 0.72 + n2 * 0.28);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.06 + vec3(0.02, 0.018, 0.016), m * 0.94);
           } }`);
     };
     const matK = (own) => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.userData.lin = true; m.userData.own = own || { uScorch: { value: 0 }, uBurn: { value: 0 } }; m.onBeforeCompile = kHook; return m; };
@@ -887,8 +887,8 @@ const MKatzir = (() => {
     inst(rockGeo(T), rocks, mRock, (o) => { S3.set(o.sx, o.sy, o.sx * 0.94); const t = 0.9 + 0.18 * o.tint; CC.setRGB(t, t * 0.99, t * 0.96); });
 
     /* ---- smoke, fire, dust ---- */
-    const NP = low ? 200 : q === 'med' ? 330 : 430, nSm = low ? 7 : q === 'med' ? 10 : 12, nFl = low ? 4 : 7;
-    const PU = { uT: U.uT, uWind: { value: new T.Vector3(0.55, 0, 0.22) }, tPuff: { value: tx(texPuff(T)) }, uLit: { value: new T.Vector3() }, uDark: { value: new T.Vector3() }, uFire: { value: new T.Vector3(2.3, 1.2, 0.4) }, uFogC: { value: new T.Vector3() }, uDust: { value: new T.Vector3() }, uFogD: { value: 0.001 } };
+    const NP = low ? 200 : q === 'med' ? 330 : 430, nSm = low ? 7 : q === 'med' ? 10 : 12, nFl = low ? 5 : 9;
+    const PU = { uT: U.uT, uWind: { value: new T.Vector3(0.55, 0, 0.22) }, tPuff: { value: tx(texPuff(T)) }, uLit: { value: new T.Vector3() }, uDark: { value: new T.Vector3() }, uFire: { value: new T.Vector3(2.0, 1.0, 0.3) }, uFogC: { value: new T.Vector3() }, uDust: { value: new T.Vector3() }, uFogD: { value: 0.001 } };
     const puffs = Puffs(T, NP, PU); group.add(puffs.mesh);
     const PR = rng(4242), dustSlots = puffs.alloc(low ? 20 : 36); let dustI = 0, time = 0;
     const dust = (x, y, z, size, n) => { n = n || 6; size = size || 3; for (let i = 0; i < n && dustSlots.length; i++) { const s = dustSlots[dustI++ % dustSlots.length], a = PR() * TAU, d = PR() * size * 0.5; puffs.put(s, x + Math.sin(a) * d, y + PR() * 0.4, z + Math.cos(a) * d, time + PR() * 0.12, PR(), size * (0.8 + PR() * 0.7), 1.6 + PR() * 1.5, size * (0.5 + PR() * 0.6), 2, 0.75, size * 0.35); } };
@@ -900,7 +900,7 @@ const MKatzir = (() => {
           if (o.roofH) { const zone = i % 3, sd = f[1] < 0.5 ? -1 : 1; if (zone === 0) { lz = (f[1] - 0.5) * 1.2; yy = y + o.roofH * 0.42; } else if (zone === 1) { lz = sd * d * 0.3; yy = y + 0.25; } else { lz = sd * (d * 0.5 + 0.35); yy = y - o.roofH * 0.5 - o.wallH * (0.2 + 0.5 * f[2]); } }
           else { lz = (f[1] - 0.5) * d * 0.7; yy = y - (o.drop || 0) * f[2]; }
           puffs.put(s, x + lx * c + lz * sn, yy, z - lx * sn + lz * c, f[3], f[2], (o.fsize || size * 0.42) * (0.75 + f[3] * 0.6), 0.5 + f[2] * 0.45, (o.fsize || size * 0.42) * (0.7 + f[0] * 0.5), 1, Math.max(k, 0) * (o.fk || 1), 0.12); }); };
-      const hnd = { alive: true, k: 0, set(v) { v = cl(v, 0, 1); if (!this.alive || Math.abs(v - k) < 0.012) return; k = v; this.k = v; puffs.setK(sm, v); puffs.setK(fl, v * (o.fk || 1)); },
+      const hnd = { alive: true, k: 0, set(v) { v = cl(v, 0, 1); if (!this.alive || Math.abs(v - k) < 0.012) return; k = v; this.k = v; puffs.setK(sm, v); puffs.setK(fl, v > 0 ? (0.45 + 0.55 * v) * (o.fk || 1) : 0); },
         move(nx, ny, nz, no) { x = nx; y = ny; z = nz; if (no) Object.assign(o, no); if (this.alive) place(); }, end() { if (!this.alive) return; this.alive = false; puffs.release(sm); puffs.release(fl); } };
       k = 0; place(); return hnd;
     };
@@ -925,7 +925,7 @@ const MKatzir = (() => {
       return rec;
     });
     const mRuin = matK({ uScorch: { value: 0.52 }, uBurn: { value: 0 } });
-    const fireAt = (h) => { const s = h.src, ruined = h.state === 'ruined'; return [h.x, ruined ? h.base + 1.6 : h.base + 0.35 + s.wallH + s.roofH * 0.5, h.z, { size: ruined ? 5.6 : 6.6, rise: ruined ? 24 : 32, fire: true, w: s.w, d: s.d, rot: s.rot, drop: 0.8, roofH: ruined ? 0 : s.roofH, wallH: s.wallH, fsize: ruined ? 2.3 : 3.0, fk: 1 }]; };
+    const fireAt = (h) => { const s = h.src, ruined = h.state === 'ruined'; return [h.x, ruined ? h.base + 1.6 : h.base + 0.35 + s.wallH + s.roofH * 0.5, h.z, { size: ruined ? 6.2 : 7.6, rise: ruined ? 24 : 32, fire: true, w: s.w, d: s.d, rot: s.rot, drop: 0.8, roofH: ruined ? 0 : s.roofH, wallH: s.wallH, fsize: ruined ? 1.9 : 2.3, fk: 1 }]; };
     function setState(h, st, quiet) {
       const was = h.state; if (was === st) return; h.state = st; const s = h.src;
       if (st === 'ok') { if (h.fx) { h.fx.end(); h.fx = null; } }
@@ -985,7 +985,7 @@ const MKatzir = (() => {
       SU.uCloudK.value = s.cloudK; SU.uHorPow.value = s.horPow; SU.uSmoke.value = sm; U.uWin.value = s.win; U.uLamp.value = lampOver >= 0 ? lampOver : s.lamp;
       U.uSkyRef.value.set(lerp(s.zen[0], s.hor[0], 0.6) * 0.42, lerp(s.zen[1], s.hor[1], 0.6) * 0.42, lerp(s.zen[2], s.hor[2], 0.6) * 0.42);
       const lv = (s.sunI * Math.max(0.25, sunDir.y + 0.35) + s.hI) / 2.4;
-      PU.uLit.value.set(0.36 * lv * (0.6 + 0.4 * s.sun[0]), 0.345 * lv * (0.6 + 0.4 * s.sun[1]), 0.33 * lv * (0.6 + 0.4 * s.sun[2])); PU.uDark.value.set(0.035 * lv, 0.033 * lv, 0.032 * lv); PU.uDust.value.set(0.62 * lv * s.sun[0], 0.5 * lv * s.sun[1], 0.36 * lv * s.sun[2]);
+      PU.uLit.value.set(0.2 * lv * (0.6 + 0.4 * s.sun[0]), 0.19 * lv * (0.6 + 0.4 * s.sun[1]), 0.185 * lv * (0.6 + 0.4 * s.sun[2])); PU.uDark.value.set(0.02 * lv, 0.019 * lv, 0.018 * lv); PU.uDust.value.set(0.62 * lv * s.sun[0], 0.5 * lv * s.sun[1], 0.36 * lv * s.sun[2]);
       for (let i = 0; i < plumes.length; i++) plumes[i].set(s.plume * (0.7 + 0.3 * sm));
       env.preset = preset; env.sunDir.x = sunDir.x; env.sunDir.y = sunDir.y; env.sunDir.z = sunDir.z; env.smoke = sm; env.fogDensity = fog.density;
     }
