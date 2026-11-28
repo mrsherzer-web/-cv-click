@@ -79,12 +79,16 @@ const MFX = {
 
     /* ---------- colours: sRGB in, linear triples out (cached) ---------- */
     const colCache = new Map(), tmpC = new T.Color();
+    const linRaw = (c, def) => { if (c === undefined || c === null) c = def; if (c && c.isColor) c = c.getHex(); if (Array.isArray(c)) return c; tmpC.set(c).convertSRGBToLinear(); return [tmpC.r, tmpC.g, tmpC.b]; };
+    // energy colours: linear + a saturation boost (ACES and a bright sky wash pastel hues out to white otherwise)
     const lin = (c, def) => {
       if (c === undefined || c === null) c = def; if (c && c.isColor) c = c.getHex(); if (Array.isArray(c)) return c;
-      let a = colCache.get(c); if (!a) { if (colCache.size > 400) colCache.clear(); tmpC.set(c).convertSRGBToLinear(); a = [tmpC.r, tmpC.g, tmpC.b]; colCache.set(c, a); } return a;
+      let a = colCache.get(c);
+      if (!a) { if (colCache.size > 400) colCache.clear(); tmpC.set(c).convertSRGBToLinear(); const m = Math.max(tmpC.r, tmpC.g, tmpC.b, 1e-4), k = 0.7; a = [tmpC.r * (1 - k + k * tmpC.r / m), tmpC.g * (1 - k + k * tmpC.g / m), tmpC.b * (1 - k + k * tmpC.b / m)]; colCache.set(c, a); }
+      return a;
     };
     const WHITE = [1, 1, 1], FIRE_C = lin(0xffa040), HOT_C = [1, 0.62, 0.22], EMBER = [1, 0.38, 0.08];
-    const SOOT = [0.035, 0.033, 0.034], DARK = [0.1, 0.095, 0.09], GREY = [0.3, 0.29, 0.28], DUST = [0.5, 0.41, 0.29], PALE = [0.72, 0.72, 0.72];
+    const SOOT = [0.036, 0.033, 0.031], DARK = [0.105, 0.095, 0.085], GREY = [0.3, 0.29, 0.28], DUST = [0.5, 0.41, 0.29], PALE = [0.72, 0.72, 0.72];
     const fireLike = (c) => c[0] >= c[1] && c[1] >= c[2] * 0.9 && c[0] > c[2] * 1.6; // orange / yellow / red family -> real fire
 
     /* ---------- shared uniforms, textures, shader chunks ---------- */
@@ -146,7 +150,7 @@ const MFX = {
           else if (sh < 3.5) { vec2 q = abs(p); a = (exp(-r2 * 9.0) + (exp(-q.x * 15.0) * (1.0 - q.y) + exp(-q.y * 15.0) * (1.0 - q.x)) * 0.5) * (1.0 - smoothstep(0.55, 1.0, max(q.x, q.y))); }
           else { a = 1.0 - smoothstep(0.0, 1.0, r2); a *= a * a; }
           float e = a * (1.0 - fogK(vFogD));
-          gl_FragColor = vec4(vC.rgb * (e * uGain), clamp((e * max(vC.r, max(vC.g, vC.b)) - 0.45) * 0.3, 0.0, 0.8));${OUT}
+          gl_FragColor = vec4(vC.rgb * (e * uGain), clamp((e * max(vC.r, max(vC.g, vC.b)) - 0.9) * 0.6, 0.0, 0.9));${OUT}
         }` }, PRE));
     const G = fields(makeSys(CAP.glow, 12, [['iA', 4], ['iC', 4], ['iV', 4]], mGlow, 12), ['px', 'py', 'pz', 'vx', 'vy', 'vz', 't', 'life', 's0', 's1', 'cr', 'cg', 'cb', 'drag', 'grav', 'shape', 'str', 'floor']);
     // a simulated glow particle. c = linear rgb triple, gain = HDR multiplier
@@ -181,6 +185,7 @@ const MFX = {
       void main(){
         vec4 mv = modelViewMatrix * vec4(iA.xyz, 1.0);
         float c = cos(iB.x), s = sin(iB.x); vec2 q = vec2(c * position.x - s * position.y, s * position.x + c * position.y);
+        q.y *= 1.0 + 0.9 * step(7.5, iC.w); // flame tongues: upright and tall
         mv.xy += q * iA.w; mv.z += iA.w * uPull; // pulled toward the camera: big puffs cut less into the ground
         gl_Position = projectionMatrix * mv;
         float fr = mod(iC.w, 4.0);
@@ -209,7 +214,7 @@ const MFX = {
           vec4 tx = texture2D(uMap, vUv);
           float a = tx.a * vB.w; if (a < 0.003) discard;
           float k = clamp(vB.y + (0.5 - tx.r) * 0.5, 0.0, 1.0);
-          bool tinted = vC.w >= 3.5;
+          bool tinted = mod(vC.w, 8.0) >= 3.5;
           vec3 col = (tinted ? tintRamp(k, vC.rgb) : fireRamp(k)) * vB.z * (0.6 + 0.8 * tx.r);
           float em = smoothstep(0.05, 0.6, tx.a) * vB.w; // the dense cores burn, the thin fringes are soot
           float op = tinted ? mix(0.5, 0.8, smoothstep(0.2, 0.8, k)) : mix(0.5, 0.9, smoothstep(0.1, 0.65, k));
@@ -230,15 +235,15 @@ const MFX = {
     const PK = ['px', 'py', 'pz', 'vx', 'vy', 'vz', 't', 'life', 's0', 's1', 'p1', 'p2', 'k1', 'am', 'drag', 'buoy', 'rot', 'rv', 'fr', 'cr', 'cg', 'cb', 'gy'];
     const K = fields(makeSys(CAP.smoke, 12, [['iA', 4], ['iB', 4], ['iC', 4]], mSmoke, 6), PK);
     const F = fields(makeSys(CAP.fire, 12, [['iA', 4], ['iB', 4], ['iC', 4]], mFire, 7), PK);
-    const puff = (S, x, y, z, vx, vy, vz, life, s0, s1, p1, p2, k1, am, drag, buoy, c, tinted) => {
+    const puff = (S, x, y, z, vx, vy, vz, life, s0, s1, p1, p2, k1, am, drag, buoy, c, tinted, tall) => {
       if (S.n >= S.N) return -1; const i = S.n++;
       S.px[i] = x; S.py[i] = y; S.pz[i] = z; S.vx[i] = vx; S.vy[i] = vy; S.vz[i] = vz; S.t[i] = 0; S.life[i] = life; S.s0[i] = s0; S.s1[i] = s1;
-      S.p1[i] = p1; S.p2[i] = p2; S.k1[i] = k1; S.am[i] = am; S.drag[i] = drag; S.buoy[i] = buoy; S.rot[i] = rnd() * TAU; S.rv[i] = (rnd() - 0.5) * 1.4; S.fr[i] = ((rnd() * 4) | 0) + (tinted ? 4 : 0);
+      S.p1[i] = p1; S.p2[i] = p2; S.k1[i] = k1; S.am[i] = am; S.drag[i] = drag; S.buoy[i] = buoy; S.rot[i] = tall ? (rnd() - 0.5) * 0.7 : rnd() * TAU; S.rv[i] = (rnd() - 0.5) * (tall ? 0.8 : 1.4); S.fr[i] = ((rnd() * 4) | 0) + (tinted ? 4 : 0) + (tall ? 8 : 0);
       S.cr[i] = c[0]; S.cg[i] = c[1]; S.cb[i] = c[2]; S.gy[i] = ctx.groundY(x, z);
       return i;
     };
     // fire: bright = brightness, t0 -> t1 = temperature over its life (0 white-hot .. 1 soot), tint = linear rgb for energy fire
-    const fireP = (x, y, z, vx, vy, vz, life, s0, s1, bright, t0, t1, am, drag, buoy, tint) => puff(F, x, y, z, vx, vy, vz, life, s0, s1, bright, t0, t1, am, drag, buoy, tint || WHITE, !!tint);
+    const fireP = (x, y, z, vx, vy, vz, life, s0, s1, bright, t0, t1, am, drag, buoy, tint, tall) => puff(F, x, y, z, vx, vy, vz, life, s0, s1, bright, t0, t1, am, drag, buoy, tint || WHITE, !!tint, tall);
     // smoke: tone = albedo triple, glw = early glow from the fire below
     const smokeP = (x, y, z, vx, vy, vz, life, s0, s1, tone, glw, am, drag, buoy) => puff(K, x, y, z, vx, vy, vz, life, s0, s1, 0, glw, 0, am, drag, buoy, tone, false);
     const wind = { x: 0.9, z: 0.35 };
@@ -292,16 +297,16 @@ const MFX = {
             return;
           }
           float g1 = max(0.0, exp(-u * u * 3.6) - 0.0273), mx = max(vC.r, max(vC.g, vC.b));
-          vec3 hot = mix(vC.rgb, vec3(mx), 0.62) * 1.35, col;
-          if (st < 0.5) { float t = clamp(s / max(Lw, 0.001), 0.0, 1.0), k = t * t; col = vC.rgb * g1 * k + hot * exp(-u * u * 30.0) * k * k; }
+          vec3 hot = mix(vC.rgb, vec3(mx), 0.55) * 1.3, col;
+          if (st < 0.5) { float t = clamp(s / max(Lw, 0.001), 0.0, 1.0), k = t * t; col = vC.rgb * g1 * k + hot * exp(-u * u * 48.0) * k * k; }
           else if (st < 1.5) {
             float n = texture2D(uNoise, vec2(s * 0.12 - uTime * 2.5, vD.y)).r, n2 = texture2D(uNoise, vec2(s * 0.31 - uTime * 5.0, vD.y + 0.37)).g, wv = 1.0 + (n - 0.5) * 0.7;
-            col = vC.rgb * max(0.0, exp(-u * u * 3.6 / (wv * wv)) - 0.0273) * (0.7 + 0.6 * n2) + hot * exp(-u * u * (22.0 + 26.0 * n)) * 1.6;
+            col = vC.rgb * max(0.0, exp(-u * u * 3.6 / (wv * wv)) - 0.0273) * (0.75 + 0.6 * n2) + hot * exp(-u * u * (60.0 + 50.0 * n)) * 1.5;
           }
           else if (st < 2.5) col = vC.rgb * g1 * 0.8 + hot * exp(-u * u * 40.0) * 1.7;
           else col = vC.rgb * (g1 + exp(-u * u * 24.0) * 0.6);
           col *= cap * vD.x * fg;
-          gl_FragColor = vec4(col * uGain, clamp((max(col.r, max(col.g, col.b)) - 0.45) * 0.3, 0.0, 0.8));${OUT}
+          gl_FragColor = vec4(col * uGain, clamp((max(col.r, max(col.g, col.b)) - 0.9) * 0.6, 0.0, 0.9));${OUT}
         }` }, PRE));
     const SG = makeSys(CAP.seg, 16, [['iP0', 4], ['iP1', 4], ['iC', 4], ['iD', 4]], mSeg, 11);
     const seg = (x0, y0, z0, w0, x1, y1, z1, w1, c, gain, style, a0, a1, seed) => {
@@ -471,6 +476,7 @@ const MFX = {
       A.set(0, 0, 0); if (hemi) A.set((hemi.color.r + hemi.groundColor.r) * 0.5, (hemi.color.g + hemi.groundColor.g) * 0.5, (hemi.color.b + hemi.groundColor.b) * 0.5).multiplyScalar(hemi.intensity);
       if (amb) { A.x += amb.color.r * amb.intensity; A.y += amb.color.g * amb.intensity; A.z += amb.color.b * amb.intensity; }
       if (!hemi && !amb) A.set(0.55, 0.58, 0.62);
+      const al = (A.x + A.y + A.z) / 3; A.set(al + (A.x - al) * 0.35, al + (A.y - al) * 0.35, al + (A.z - al) * 0.35);
       smokeLit[0] = PALE[0] * (A.x + S.x * 0.6); smokeLit[1] = PALE[1] * (A.y + S.y * 0.6); smokeLit[2] = PALE[2] * (A.z + S.z * 0.6);
     };
 
@@ -513,7 +519,7 @@ const MFX = {
     };
     // ground dust: a ring of low puffs racing outward (landings, shock fronts) or a loose cloud
     const dust = (x, y, z, o) => {
-      o = o || {}; const s = o.size || 1, n = Math.max(2, Math.round((o.n || 8) * QK)), tone = o.color !== undefined ? lin(o.color) : DUST, ring = o.ring !== false, gy = ctx.groundY(x, z), sp = (o.speed || 6) * Math.sqrt(s);
+      o = o || {}; const s = o.size || 1, n = Math.max(2, Math.round((o.n || 8) * QK)), tone = o.color !== undefined ? linRaw(o.color) : DUST, ring = o.ring !== false, gy = ctx.groundY(x, z), sp = (o.speed || 6) * Math.sqrt(s);
       for (let k = 0; k < n; k++) {
         const a = (k / n) * TAU + rnd() * 0.6, v = ring ? sp * (0.7 + rnd() * 0.6) : sp * rnd() * 0.5, r0 = ring ? 0.4 * s : rnd() * 0.6 * s;
         smokeP(x + Math.cos(a) * r0, (ring ? gy : y) + 0.35 * s, z + Math.sin(a) * r0, Math.cos(a) * v, 0.3 + rnd() * (ring ? 0.8 : 1.6), Math.sin(a) * v, (1.2 + rnd() * 0.9) * (0.7 + 0.3 * s), 0.8 * s, (2.6 + rnd() * 1.4) * s, tone, 0, o.alpha || 0.5, 2.4, 0.25);
@@ -629,7 +635,7 @@ const MFX = {
       /* ---------- emitters ---------- */
       smokeColumn(x, y, z, o) {
         o = o || {};
-        const h = handle({ x, y, z, size: o.size || 1, k: 1, acc: rnd(), fireOn: false, tone: o.color !== undefined ? lin(o.color) : null, rate: o.rate || 5,
+        const h = handle({ x, y, z, size: o.size || 1, k: 1, acc: rnd(), fireOn: false, tone: o.color !== undefined ? linRaw(o.color) : null, rate: o.rate || 5,
           set(k) { this.k = Math.max(0, k === undefined ? 1 : +k); }, move(x, y, z) { this.x = x; this.y = y; this.z = z; }, end() { this.alive = false; } });
         emitters.push(h); return h;
       },
@@ -721,7 +727,7 @@ const MFX = {
       },
 
       flash(color, a) {
-        const c = lin(color, 0xffffff); a = a === undefined ? 0.3 : a;
+        const c = linRaw(color, 0xffffff); a = a === undefined ? 0.3 : a;
         if (H.bloom && H.doFlash) { if (!H.flash || !(H.flash.a > a)) H.doFlash(c[0], c[1], c[2], a); }
         else { tmpC.setRGB(c[0], c[1], c[2]).convertLinearToSRGB(); const u = mFlash.uniforms.uC.value; if (a > u.w) u.set(tmpC.r, tmpC.g, tmpC.b, a); }
       },
@@ -854,7 +860,7 @@ const MFX = {
         spr(p.x, p.y, p.z, s * 5.5, FIRE_C, 1.5, 0);
         if ((p.et -= dt) <= 0) {
           p.et = 0.022 / QK; const tint = fireLike(c) ? null : c;
-          fireP(p.x + (rnd() - 0.5) * s * 0.4, p.y + (rnd() - 0.5) * s * 0.4, p.z + (rnd() - 0.5) * s * 0.4, ux * p.speed * 0.3 + (rnd() - 0.5) * 1.5, uy * p.speed * 0.3 + 0.6, uz * p.speed * 0.3 + (rnd() - 0.5) * 1.5, 0.32 + rnd() * 0.2, s * 1.5, s * 3.0, 1, 0.03, 0.82, 0.9, 2.5, 1.5, tint);
+          fireP(p.x + (rnd() - 0.5) * s * 0.4, p.y + (rnd() - 0.5) * s * 0.4, p.z + (rnd() - 0.5) * s * 0.4, ux * p.speed * 0.3 + (rnd() - 0.5) * 1.5, uy * p.speed * 0.3 + 0.6, uz * p.speed * 0.3 + (rnd() - 0.5) * 1.5, 0.32 + rnd() * 0.2, s * 1.5, s * 3.0, 1, 0.14, 0.82, 0.9, 2.5, 1.5, tint);
           if (rnd() < 0.5) glow(p.x, p.y, p.z, (rnd() - 0.5) * 3, 1 + rnd() * 2, (rnd() - 0.5) * 3, 0.5 + rnd() * 0.5, 0.1, 0.03, EMBER, 3, 4, 1, 3);
         }
       } else { // shard
@@ -870,7 +876,7 @@ const MFX = {
         const c = lin(b.color), w = b.width, dx = b.x1 - b.x0, dy = b.y1 - b.y0, dz = b.z1 - b.z0, L = hyp(dx, dy, dz) || 1, fl = 0.85 + rnd() * 0.3;
         const fw = 0.3 + 0.75 * Math.sqrt(w), big = w > 0.8;
         seg(b.x0, b.y0, b.z0, w * 6.5, b.x1, b.y1, b.z1, w * 6.5, c, 0.4 * a, 3, 1, 1);                              // wide halo
-        seg(b.x0, b.y0, b.z0, w * 2.4, b.x1, b.y1, b.z1, w * 2.4 * (0.9 + 0.2 * fl), c, (b.soft ? 1.3 : 2.4) * a, b.soft ? 3 : 1, 1, 1, b.seed); // the beam
+        seg(b.x0, b.y0, b.z0, w * 2.4, b.x1, b.y1, b.z1, w * 2.4 * (0.9 + 0.2 * fl), c, (b.soft ? 1.3 : 1.9) * a, b.soft ? 3 : 1, 1, 1, b.seed); // the beam
         spr(b.x0, b.y0, b.z0, fw * 3.4 * fl, c, 2.2 * a, 3); spr(b.x0, b.y0, b.z0, fw * 1.1, WHITE, 1.3 * a, 0);     // muzzle
         if (big && b.alive && dt > 0) { // a heavy beam crackles: arcs wrap around it, motes stream along it
           if ((b.ct = (b.ct || 0) - dt) <= 0) { b.ct = 0.05 / QK; const t0 = rnd() * 0.8, t1 = t0 + 0.08 + rnd() * 0.14, o0 = w * 1.6, R3 = () => (rnd() - 0.5) * 2 * o0; fx.lightning(b.x0 + dx * t0 + R3(), b.y0 + dy * t0 + R3(), b.z0 + dz * t0 + R3(), b.x0 + dx * t1 + R3(), b.y0 + dy * t1 + R3(), b.z0 + dz * t1 + R3(), { color: b.color, dur: 0.12, width: 0.09 * w, jag: 1.6, branches: 0, flare: false, gain: 2 * a }); }
@@ -932,16 +938,17 @@ const MFX = {
         const s = h.size, ss = Math.sqrt(s), d = dCamOf(h.x, h.y, h.z), lod = (d > 220 ? 0.5 : d > 110 ? 0.75 : 1) * (0.55 + 0.45 * QK), k = Math.min(1.5, h.k);
         if (!h.fireOn) { // a rising, billowing column
           h.acc += h.rate * k * lod * dt;
-          while (h.acc >= 1) { h.acc -= 1; if (!room) continue; const a = rnd() * TAU, r = rnd() * 0.5 * s; smokeP(h.x + Math.cos(a) * r, h.y + rnd() * 0.5 * s, h.z + Math.sin(a) * r, (rnd() - 0.5) * 0.8, (2.0 + rnd() * 1.2) * ss, (rnd() - 0.5) * 0.8, (5 + rnd() * 2.5) * (0.8 + 0.2 * ss), (1.3 + rnd() * 0.5) * s / Math.sqrt(lod), (4.6 + rnd() * 2) * s / Math.sqrt(lod), h.tone || (rnd() < 0.35 ? SOOT : DARK), 0, 0.72 * Math.min(1, k), 0.22, 0.35); }
+          while (h.acc >= 1) { h.acc -= 1; if (!room) continue; const a = rnd() * TAU, r = rnd() * 0.5 * s; smokeP(h.x + Math.cos(a) * r, h.y + rnd() * 0.5 * s, h.z + Math.sin(a) * r, (rnd() - 0.5) * 0.8, (2.0 + rnd() * 1.2) * ss, (rnd() - 0.5) * 0.8, (5 + rnd() * 2.5) * (0.8 + 0.2 * ss), (1.8 + rnd() * 0.6) * s / Math.sqrt(lod), (5 + rnd() * 2) * s / Math.sqrt(lod), h.tone || (rnd() < 0.35 ? SOOT : DARK), 0, 0.72 * Math.min(1, k), 0.22, 0.35); }
         } else {
-          const tint = h.tint; h.acc += 20 * ss * k * lod * dt; h.acc2 += 2.2 * k * lod * dt; h.acc3 += 4 * k * lod * dt;
-          while (h.acc >= 1) { // flames: wide hot puffs at the base that taper and redden as they climb
-            h.acc -= 1; const a = rnd() * TAU, r = rnd() * 0.5 * s, s0 = (0.85 + rnd() * 0.45) * s, lick = rnd() < 0.3;
-            fireP(h.x + Math.cos(a) * r, h.y + 0.3 * s, h.z + Math.sin(a) * r, (rnd() - 0.5) * 0.9 + wind.x * 0.35, (lick ? 3.4 + rnd() * 1.6 : 1.8 + rnd() * 1.6) * ss, (rnd() - 0.5) * 0.9 + wind.z * 0.35, (lick ? 0.6 : 0.5) + rnd() * 0.4, lick ? s0 * 0.7 : s0, s0 * (lick ? 0.35 : 0.55 + rnd() * 0.6), 0.9 + rnd() * 0.25, lick ? 0.16 + rnd() * 0.1 : 0.07 + rnd() * 0.1, lick ? 0.72 : 0.85, 0.95 * Math.min(1, k), 0.8, 3.2, tint);
+          const tint = h.tint; h.acc += 42 * ss * k * lod * dt; h.acc2 += 3 * k * lod * dt; h.acc3 += 4 * k * lod * dt;
+          while (h.acc >= 1) { // flames: upright tongues, wide and yellow at the base, tapering to orange-red points (they shrink away, they do not fade)
+            h.acc -= 1; const a = rnd() * TAU, r = Math.sqrt(rnd()) * 0.5 * s, s0 = (0.8 + rnd() * 0.4) * s, edge = r > 0.3 * s;
+            fireP(h.x + Math.cos(a) * r, h.y + 0.3 * s0, h.z + Math.sin(a) * r, (rnd() - 0.5) * 0.7 + wind.x * 0.4 - Math.cos(a) * r * 0.8, (edge ? 2.2 + rnd() * 1.6 : 3.6 + rnd() * 2.6) * ss, (rnd() - 0.5) * 0.7 + wind.z * 0.4 - Math.sin(a) * r * 0.8,
+              0.5 + rnd() * 0.45, s0, s0 * (0.12 + rnd() * 0.16), 0.72 + rnd() * 0.2, (edge ? 0.36 : 0.2) + rnd() * 0.1, 0.58 + rnd() * 0.1, Math.min(1, k), 0.5, 2.6, tint, true);
           }
-          while (h.acc2 >= 1) { h.acc2 -= 1; if (h.smoke && room) smokeP(h.x + (rnd() - 0.5) * 0.6 * s, h.y + 1.3 * s, h.z + (rnd() - 0.5) * 0.6 * s, (rnd() - 0.5) * 0.6, (2.2 + rnd()) * ss, (rnd() - 0.5) * 0.6, 3.5 + rnd() * 2, 1.0 * s, 3.6 * s, rnd() < 0.5 ? SOOT : DARK, 0.9, 0.6 * Math.min(1, k), 0.25, 0.4); }
+          while (h.acc2 >= 1) { h.acc2 -= 1; if (h.smoke && room) smokeP(h.x + (rnd() - 0.5) * 0.6 * s, h.y + 1.3 * s, h.z + (rnd() - 0.5) * 0.6 * s, (rnd() - 0.5) * 0.6 + wind.x * 0.4, (2.4 + rnd()) * ss, (rnd() - 0.5) * 0.6 + wind.z * 0.4, 3.5 + rnd() * 2, 1.5 * s, 4.2 * s, rnd() < 0.5 ? SOOT : DARK, 0.5, 0.55 * Math.min(1, k), 0.25, 0.4); }
           while (h.acc3 >= 1) { h.acc3 -= 1; glow(h.x + (rnd() - 0.5) * 0.8 * s, h.y + 0.6 * s, h.z + (rnd() - 0.5) * 0.8 * s, (rnd() - 0.5) * 1.5 + wind.x, (2 + rnd() * 2.5) * ss, (rnd() - 0.5) * 1.5 + wind.z, 1 + rnd() * 1.2, 0.09 + rnd() * 0.07, 0.03, tint || EMBER, 3, 4, 0.5, -0.6); }
-          spr(h.x, h.y + 0.7 * s, h.z, s * 5.5 * (0.9 + 0.15 * Math.sin(time * 17 + h.seed) + 0.08 * Math.sin(time * 31 + h.seed * 2)), tint || FIRE_C, 0.55 * Math.min(1, k), 0); // its light
+          spr(h.x, h.y + 0.7 * s, h.z, s * 5.5 * (0.9 + 0.15 * Math.sin(time * 17 + h.seed) + 0.08 * Math.sin(time * 31 + h.seed * 2)), tint || FIRE_C, 0.2 * Math.min(1, k), 0); // its light
         }
       }
     };
@@ -959,7 +966,7 @@ const MFX = {
         // electric rim: a white-hot hairline, a tight glow, a wide halo, all flickering along the arc
         float fl = 0.6 + 0.8 * texture2D(uNoise, vec2(an * 11.0 + t * 0.6, t * 1.3)).g;
         float line = exp(-ad * ad * 3600.0) * 1.5 + exp(-ad * ad * 380.0) * 0.8;
-        float halo = exp(-ad * 7.5) * 0.5 + exp(-ad * 2.7) * 0.14;
+        float halo = exp(-ad * 7.5) * 0.5 + exp(-ad * 2.7) * 0.2;
         // stray filaments peeling off the rim
         float fr1 = 1.0 + (texture2D(uNoise, vec2(an * 5.0 + t * 0.23, uSeed + 0.31 + t * 0.5)).r - 0.5) * 0.3;
         float fr2 = 1.0 + (texture2D(uNoise, vec2(an * 4.0 - t * 0.17, uSeed + 0.67 - t * 0.4)).r - 0.5) * 0.42;
@@ -1058,7 +1065,7 @@ const MFX = {
         float core = vF * vF, fade = pow(1.0 - vT, 1.4);
         vec3 col = uCol * (0.9 + 1.5 * core) + vec3(1.0) * (pow(core, 3.0) * pow(1.0 - vT, 3.0) * 2.0);
         col *= (0.25 + 0.75 * core) * fade * (0.45 + 0.55 * uPow);
-        gl_FragColor = vec4(col * uGain, clamp((max(col.r, max(col.g, col.b)) - 0.4) * 0.3, 0.0, 0.7));${OUT}
+        gl_FragColor = vec4(col * uGain, clamp((max(col.r, max(col.g, col.b)) - 0.7) * 0.6, 0.0, 0.85));${OUT}
       }`;
     const stepJets = (dt) => {
       for (let i = jets.length - 1; i >= 0; i--) {
@@ -1160,7 +1167,7 @@ const MFX = {
         if (at(t, dt, 1.3)) { const p = P(0, 6, 0.6); fx.explode(p[0], p[1], p[2], { power: 4 }); }
         if (at(t, dt, 2.9)) { let p = P(-9, 2, 11); fx.explode(p[0], p[1], p[2], { power: 1.4, color: 0x9b6bff }); p = P(9, 4, 10); fx.explode(p[0], p[1], p[2], { power: 1, color: 0x5cf2a8 }); p = P(0, 0, 13); fx.explode(p[0], p[1], p[2], { power: 1.2, debris: 'metal' }); }
       } },
-      { name: 'fire', dur: 6, view: [0, -18, 4, 0, 0, 4.5, 55], go() {
+      { name: 'fire', dur: 6, view: [3, -13, 3, 3.5, 0, 3.6, 55], go() {
         let p = P(-6, 0, 0.2); own(fx.fire(p[0], p[1], p[2], { size: 1.3 })); p = P(-1, -2, 0.2); own(fx.fire(p[0], p[1], p[2], { size: 0.6 }));
         p = P(7, 2, 0.5); own(fx.smokeColumn(p[0], p[1], p[2], { size: 1.6 })); p = P(13, 0, 0); own(fx.fire(p[0], p[1], p[2], { size: 1, color: 0x8a6bff, smoke: false }));
       } },
