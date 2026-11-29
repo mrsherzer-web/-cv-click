@@ -305,7 +305,7 @@ const MTunnel = {
         part(new T.TorusGeometry(0.16, 0.07, 4, 8, Math.PI * 1.4), '#b8c2cc', 1, M(0, -0.74, 0, 0, 0, Math.PI * 0.8))]), false],
       banner: [merge([part(new T.CylinderGeometry(0.05, 0.05, 3.2, 5), '#5a4a30', 1, M(0, 0.4, 0)), part(new T.BoxGeometry(1.1, 2.0, 0.04), ['#2a3ea8', '#b81c2a'], 1, M(0.58, 0.6, 0), (f) => (f < 8 ? 0 : 1)),
         part(new T.BoxGeometry(1.2, 0.08, 0.06), '#ffd23f', 1, M(0.58, 1.62, 0)), part(new T.SphereGeometry(0.1, 6, 4), '#ffd23f', 1, M(0, 2.05, 0))]), false],
-      flood: [merge([part(new T.BoxGeometry(2.0, 1.2, 0.2), '#fffbe8', 5, M(0, 0, 0), true), part(new T.BoxGeometry(2.2, 0.1, 0.25), '#606870', 0.3, M(0, -0.65, 0))]), true],
+      flood: [merge([part(new T.BoxGeometry(2.0, 1.2, 0.2), '#fffbe8', 3.2, M(0, 0, 0), true), part(new T.BoxGeometry(2.2, 0.1, 0.25), '#606870', 0.3, M(0, -0.65, 0))]), true],
       rock: [merge([part(new T.DodecahedronGeometry(0.9, 0), ['#2a1a14', '#ff5a12'], 1, null, (f) => (f % 5 === 0 ? 1 : 0))]), false],
       token: [merge([part(new T.OctahedronGeometry(0.36, 0), '#ffffff', 3, null, true), part(new T.TorusGeometry(0.42, 0.04, 4, 20), '#ffffff', 4)]), true],
     };
@@ -400,10 +400,10 @@ const MTunnel = {
   },
   commitZone() { const U = this.tubeU; U.uA0.value.copy(U.uA1.value); U.uB0.value.copy(U.uB1.value); U.uC0.value.copy(U.uC1.value); U.uP0.value = U.uP1.value; U.uGz.value = -1e5; this.curZ = this.nextZ; },
   setZoneLook(zi, k) {
-    const Z = this.ZONES[zi], c = this._c2, w = this.lin('#ffffff');
-    this.hemi.color.lerp(c.copy(this.lin(Z.hemi[0])), k); this.hemi.groundColor.lerp(c.copy(this.lin(Z.hemi[1])), k);
-    this.key.color.lerp(c.copy(this.lin(Z.hemi[0])).lerp(w, 0.6), k);
-    this.strU.uC2.value.lerp(c.copy(this.lin(Z.B)).lerp(w, 0.3), k); this.strU.uC3.value.lerp(c.copy(this.lin(Z.C)), k);
+    const Z = this.ZONES[zi], c = this._c2, w = this.lc('#ffffff'), lc = this.lc;
+    this.hemi.color.lerp(c.copy(lc(Z.hemi[0])), k); this.hemi.groundColor.lerp(c.copy(lc(Z.hemi[1])), k);
+    this.key.color.lerp(c.copy(lc(Z.hemi[0])).lerp(w, 0.6), k);
+    this.strU.uC2.value.lerp(c.copy(lc(Z.B)).lerp(w, 0.3), k); this.strU.uC3.value.lerp(c.copy(lc(Z.C)), k);
   },
 
   /* ======================================================================= frame */
@@ -425,7 +425,7 @@ const MTunnel = {
       if (g.z >= 0 && !g.crossed) {
         g.crossed = true; this.inv = Math.max(this.inv, 0.4);
         this.flashT = 1; this.sfx('riftWhoosh', { vol: 0.8 }, 'whoosh'); this.burst(this.px, this.py, -2, 26, this.ZONES[g.zi].C, 9, 0.7);
-        if (this.H.doFlash) { const c = this.lin(this.ZONES[g.zi].B); this.H.doFlash(Math.min(1, c.r + 0.4), Math.min(1, c.g + 0.4), Math.min(1, c.b + 0.4), 0.45); }
+        if (this.H.doFlash) { const c = this.lc(this.ZONES[g.zi].B); this.H.doFlash(Math.min(1, c.r + 0.4), Math.min(1, c.g + 0.4), Math.min(1, c.b + 0.4), 0.45); }
         this.lookK = 0;
         if (g.zi <= 5) this.startZone(g.zi - 1); else this.startOutro();
         if (!this.active) return;
