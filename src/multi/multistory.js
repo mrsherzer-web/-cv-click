@@ -82,6 +82,7 @@
     mx_b_d1: 'קום, עידו! אני בדרך!', mx_b_d2: 'נפלת? גם אני נופל. קום.', mx_b_d3: 'אני מחייה אותך. אל תלך לאור.',
     mx_b_h1: 'איבדנו בית! תשמור על השאר!', mx_b_h2: 'עוד בית נפל! לכפר!', mx_b_cell: 'קח תא. תודה אחר כך.', mx_b_last: 'אני על האחרון.',
     mx_b_retry: 'עוד פעם, מההתחלה של הגל. הפעם בלי לשבור בתים.', mx_b_doom: 'הקרן נורתה על הכפר!',
+    mx_c_bomber: 'מפציץ בדרך! תפיל אותו לפני שהוא מסמן!', mx_c_walker: 'הולכים נוחתים ליד הבתים!', mx_c_scout: 'סיירים עולים מהכפר!', mx_c_elite: 'המשגיח פותח את העין!',
   });
   Object.assign(I18N.en, {
     mx_sub: 'CHAPTER 4 · IDO HAYEDNA',
@@ -129,6 +130,7 @@
     mx_b_d1: "Get up, Ido! I'm coming!", mx_b_d2: 'You fell? I fall too. Get up.', mx_b_d3: "I'm reviving you. Don't go into the light.",
     mx_b_h1: 'We lost a house! Protect the rest!', mx_b_h2: 'Another house down! To the village!', mx_b_cell: 'Grab a cell. Thank me later.', mx_b_last: "I've got the last one.",
     mx_b_retry: 'Again, from the top of the wave. This time, no breaking houses.', mx_b_doom: 'The beam hit the village!',
+    mx_c_bomber: 'Bomber inbound! Drop it before it marks!', mx_c_walker: 'Walkers dropping by the houses!', mx_c_scout: 'Scouts coming up from the village!', mx_c_elite: 'The Overseer is opening its eye!',
   });
 })();
 
@@ -181,7 +183,7 @@ const HMultiStory = {
     this.mod = { update: dt => this.tick(dt) }; (H.mods || (H.mods = [])).push(this.mod);
     this.ui();
     if (this.lab) { this.beginLab(H); return; }
-    this.st = { score: 0, kills: 0, saucers: 0, downs: 0, retries: 0, tokens: 0, town: 1, time: 0 };
+    this.st = { score: 0, kills: 0, downs: 0, retries: 0, tokens: 0, town: 1, time: 0, done: false };
     this.t0 = H.time; this.tokens = []; this.cnt = {};
     H.state = 'cut'; H.tod = 2; H.todTarget = null; if (H.applyTod) H.applyTod();
     this.step = 'intro'; HHud.fade(1, 0);
@@ -207,7 +209,7 @@ const HMultiStory = {
   fail(kind) { if (kind === 'town') this.failTown(); },
   pauseStats() {
     const H = this.H, s = this.st, row = (k, v) => `<div><span>${k}</span><b dir="ltr">${v}</b></div>`;
-    const sec = Math.max(0, (H ? H.time : 0) - this.t0), tm = Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
+    const sec = this.st ? this.st.time : Math.max(0, (H ? H.time : 0) - this.t0), tm = Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
     if (this.lab || !s) return row(t('s_time'), tm);
     let out = row(t('s_time'), tm);
     if (this.step === 'road' || this.step === 'intro') return out + row(t('ch4'), t('mx_ps_road'));
@@ -240,7 +242,8 @@ const HMultiStory = {
   /* ======================================================================= helpers */
   tick(dt) {
     if (!this.active || !this.H) return;
-    const H = this.H; this.clock += H.realDt || dt;
+    const H = this.H, rd = H.realDt || dt; this.clock += rd;
+    if (this.st && !this.st.done && this.step !== 'intro' && this.step !== 'lab') this.st.time += rd; // the chapter's clock: frozen in cuts and pauses
     if (this.jobs.length) {
       const js = this.jobs; this.jobs = [];
       for (const j of js) { if (j.run !== this.run) continue; if (j.t <= this.clock) { try { j.fn(); } catch (e) { console.error(e); } } else this.jobs.push(j); }
@@ -356,7 +359,7 @@ const HMultiStory = {
     const hero = MHero.spawn(ctx, { x: hp.x, z: hp.z, h: hp.h, gadgets: [] });
     MAllies.init(ctx);
     this.bt0 = H.time; this.cells = []; this.ghosts = null; this.townOn = false; this.townQ = -1; this.bossBar = null; this.waveN = 0;
-    this._alT = 0; this._barkT = 0; this._hoverT = 0; this._lowT = 0; this._stuckT = 0; this.cp = null;
+    this._alT = 0; this._barkT = 0; this._callT = 0; this._hoverT = 0; this._lowT = 0; this._stuckT = 0; this.cp = null;
     const cnt = this.cnt = {};
     for (const ev of ['gadget', 'jet', 'parry', 'block', 'missiles', 'ult', 'ultNotReady', 'heroUp', 'bossOpen', 'doom', 'lock'])
       ctx.on(ev, () => { cnt[ev] = (cnt[ev] || 0) + 1; });
@@ -365,6 +368,13 @@ const HMultiStory = {
     ctx.on('houseDown', () => { cnt.houseDown = (cnt.houseDown || 0) + 1; if (this.fight) this.bark('titan', Math.random() < 0.5 ? 'mx_b_h1' : 'mx_b_h2', 9); });
     ctx.on('bossPhase', n => { cnt['phase' + n] = 1; });
     ctx.on('elite', (what) => { if (what === 'half' && this.fight) this.bark('titan', 'mx_l_4b', 5); });
+    ctx.on('doom', (stage) => { if (stage === 'fire' && this.fight) this.bark('titan', 'mx_b_doom', 3); });
+    // the stand-in Titan calls the targets (the real one barks by itself)
+    ctx.on('swarmSpawn', (e) => {
+      if (!this.fight || !e || (this.ti && this.ti.real) || this.clock < this._callT) return;
+      const k = e.kind === 'bomber' ? 'mx_c_bomber' : e.kind === 'walker' && (this.step === 'w2' || this.step === 'w3') ? 'mx_c_walker' : null;
+      if (k && this.clock > this._barkT) { this._callT = this.clock + 14; this.bark('titan', k, 4); }
+    });
     hero.enable(false); hero.invuln = true;
     ctx.hud.show(false); ctx.hud.town(false); ctx.hud.score(0);
     ctx.swarm.backdrop(44);
@@ -417,7 +427,6 @@ const HMultiStory = {
     // the allies strip on the HUD
     this._alT -= rd;
     if (this._alT <= 0) { this._alT = 0.4; hud.allies(this.allyList()); }
-    if (c.hero.alive && this.fight) this.st.time = this.H.time - this.bt0;
   },
   onKill(e, info) {
     if (!e || e.team !== 'bad' || !this.st) return;
@@ -634,10 +643,10 @@ const HMultiStory = {
   /* ======================================================================= the beats */
   wakeStage() {
     const c = this.ctx, p = c.world.points, hp = p.hilltop, L = p.titanLand, hero = c.hero;
-    const hT = Math.atan2(L.x - hp.x, L.z - hp.z);
+    const hT = Math.atan2(L.x - hp.x, L.z - hp.z), tx = hp.x + Math.sin(hT) * 2.3, tz = hp.z + Math.cos(hT) * 2.3;
     hero.teleport(hp.x, hp.z, hT); hero.enable(false); hero.invuln = true;
-    this.ti.place(L.x, L.z, hT + Math.PI); this.ti.visor(true); this.ti.mode('script');
-    const mx = (hp.x + L.x) / 2, mz = (hp.z + L.z) / 2, gy = c.groundY(mx, mz);
+    this.ti.place(tx, tz, hT + Math.PI); this.ti.visor(true); this.ti.mode('script');
+    const mx = (hp.x + tx) / 2, mz = (hp.z + tz) / 2, gy = c.groundY(mx, mz);
     this.shot({ from: { x: mx + 1.6, y: gy + 2.0, z: mz + 7.2 }, to: { x: mx + 0.5, y: gy + 1.75, z: mz + 5.2 }, look: { x: mx, y: gy + 1.45, z: mz }, fov: 44, dur: 10 });
   },
   b_wake() {
@@ -758,9 +767,9 @@ const HMultiStory = {
     const c = this.ctx, sw = c.swarm, B = sw.boss, hero = c.hero, ti = this.ti; if (!B) { this.next(); return; }
     this.fight = false; this.step = 'titanFall'; hero.invuln = true; hero.enable(false); if (hero.state === 'down') hero.revive(1);
     if (B.doom) B.cancelDoom(); B.autoDoom = false; Object.assign(sw.tune, { aggro: 0.15, dmg: 0, town: 0 });
-    B.fireDoom({ target: { x: hero.x, z: hero.z }, dmg: 0, heroDmg: 0, radius: 6, windup: 2.0, hold: 2.4 });
-    this.say('titan', 'mx_l_f1'); ti.mode('script'); ti.shield(4.4);
     const hx = hero.x, hz = hero.z, gy = c.groundY(hx, hz), bx = B.x, bz = B.z, a = Math.atan2(bx - hx, bz - hz);
+    B.fireDoom({ target: { x: hx + Math.sin(a) * 2.2, z: hz + Math.cos(a) * 2.2 }, dmg: 0, heroDmg: 0, radius: 5, windup: 2.0, hold: 2.4 });
+    this.say('titan', 'mx_l_f1'); ti.mode('script'); ti.shield(4.4);
     this.shot({ from: { x: hx - Math.sin(a) * 6 + Math.cos(a) * 4, y: gy + 1.4, z: hz - Math.cos(a) * 6 - Math.sin(a) * 4 }, to: { x: hx - Math.sin(a) * 5 + Math.cos(a) * 3, y: gy + 1.1, z: hz - Math.cos(a) * 5 - Math.sin(a) * 3 },
       look: { x: hx, y: gy + 2.5, z: hz }, look2: { x: hx + Math.sin(a) * 20, y: gy + 16, z: hz + Math.cos(a) * 20 }, fov: 58, dur: 5 });
     let gone = false;
@@ -769,7 +778,8 @@ const HMultiStory = {
     this.at(2.1, () => { if (c.fx.flash) c.fx.flash(0xffffff, 0.35); if (c.fx.shake) c.fx.shake(1.1); });
     this.at(4.6, () => {
       ti.down(); this.sfx('heroDown', 'crash', { vol: 0.7 });
-      const hT = this.ti; this.shot({ from: { x: hx + 3.5, y: gy + 1.6, z: hz + 3.5 }, look: () => ({ x: (hT.x + hero.x) / 2, y: gy + 0.9, z: (hT.z + hero.z) / 2 }), fov: 46, dur: 6 });
+      const hT = this.ti, px = Math.cos(a), pz = -Math.sin(a);
+      this.shot({ from: { x: hx - Math.sin(a) * 5 + px * 5, y: gy + 3.2, z: hz - Math.cos(a) * 5 + pz * 5 }, to: { x: hx - Math.sin(a) * 4 + px * 4, y: gy + 2.6, z: hz - Math.cos(a) * 4 + pz * 4 }, look: () => ({ x: (hT.x + hero.x) / 2, y: gy + 0.8, z: (hT.z + hero.z) / 2 }), fov: 50, dur: 8 });
       this.talk([['ido', 'mx_l_f2'], ['titan', 'mx_l_f3'], ['titan', 'mx_l_f4'], this.tokens.length ? ['ido', 'mx_l_f5'] : ['titan', 'mx_l_f6']], go);
     });
   },
@@ -779,10 +789,14 @@ const HMultiStory = {
     let gone = false;
     const go = () => { if (gone) return; gone = true; this.sceneDone(); if (!A.assemble && !(this.ghosts && this.ghosts.length)) ids.forEach((id, i) => this.ghostOpen(id, i)); this.cut('team', () => this.afterTeam()); };
     this.scene(go);
-    if (c.fx.flash) c.fx.flash(0xb48cff, 0.35); this.sfx('variantJoin', 'star', { vol: 0.8 });
-    hero.setPose('cast');
-    const ap = P.alliesPortals, cx = ap.reduce((s, p) => s + p.x, 0) / ap.length, cz = ap.reduce((s, p) => s + p.z, 0) / ap.length, gy = c.groundY(cx, cz);
-    this.shot({ from: { x: hero.x + 2, y: c.groundY(hero.x, hero.z) + 2.4, z: hero.z - 6 }, to: { x: hero.x + 1, y: c.groundY(hero.x, hero.z) + 2.2, z: hero.z - 7.5 }, look: { x: cx, y: gy + 2, z: cz }, fov: 52, dur: 16 });
+    if (c.fx.flash) c.fx.flash(0xb48cff, 0.6); this.sfx('variantJoin', 'star', { vol: 0.8 });
+    // staged on the hilltop, Ido facing the portals' arc (hidden by the flash), Titan down beside him
+    const ap = P.alliesPortals, cx = ap.reduce((s, p) => s + p.x, 0) / ap.length, cz = ap.reduce((s, p) => s + p.z, 0) / ap.length, gy = c.groundY(cx, cz), hp = P.hilltop;
+    const a = Math.atan2(cx - hp.x, cz - hp.z), dx = Math.sin(a), dz = Math.cos(a), px = dz, pz = -dx;
+    hero.teleport(hp.x, hp.z, a); hero.enable(false); hero.setPose('cast');
+    this.ti.place(hp.x - px * 2.2 - dx * 0.6, hp.z - pz * 2.2 - dz * 0.6, a + 0.6);
+    const hy = c.groundY(hp.x, hp.z);
+    this.shot({ from: { x: hp.x - dx * 4.5 + px * 3.6, y: hy + 2.1, z: hp.z - dz * 4.5 + pz * 3.6 }, to: { x: hp.x - dx * 5.5 + px * 3.0, y: hy + 2.4, z: hp.z - dz * 5.5 + pz * 3.0 }, look: { x: hp.x + dx * 9, y: gy + 2.2, z: hp.z + dz * 9 }, fov: 54, dur: 16 });
     if (A && typeof A.assemble === 'function') {
       this.alliesCall('assemble', ids, (id) => { if (!gone) this.say(id, 'mx_j_' + id); }, () => this.at(1.2, go));
       this.at(ids.length * 3.4 + 6, go);
@@ -850,10 +864,10 @@ const HMultiStory = {
   victory() {
     if (this.step === 'victory' || this.step === 'outro' || this.step === 'home' || this.step === 'results') return;
     const c = this.ctx, H = this.H; this.step = 'victory'; this.fight = false; this.waveLive = false; H.timeScale = 1;
-    this.st.town = c.world.townHp(); this.st.time = H.time - this.bt0;
+    this.st.town = c.world.townHp(); this.st.done = true;
     c.hud.wave(null); c.hud.boss(null); this.bossBar = null; this.obj(''); this.townOn = false; c.hud.town(false);
     c.hero.invuln = true; this.waveN = 5;
-    HHud.banner(t('mx_saved'), t('mx_savedSub'), '', 4); this.music('triumph', 'free', 2); this.sfx('victory', 'missionComplete');
+    HHud.banner(t('mx_saved'), t('mx_savedSub'), '', 3.4); this.music('triumph', 'free', 2); this.sfx('victory', 'missionComplete');
     this.at(4.6, () => this.outro());
   },
   outro() {
@@ -882,7 +896,7 @@ const HMultiStory = {
     if (c.allies && Array.isArray(c.allies.list)) for (const a of c.allies.list) if (a && a.rig && a.rig.group) a.rig.group.visible = false;
     w.repairAll(1); w.setTime('dusk'); if (w.setSmoke) w.setSmoke(-1); if (c.fx.relight) c.fx.relight();
     for (const g of ['boots', 'shield', 'missiles', 'beam']) hero.take(g);
-    hero.revive(1); hero.setPose(null); hero.invuln = true;
+    if (hero.state === 'down' || !hero.alive) hero.revive(1); else hero.heal(hero.maxHp); hero.setPose(null); hero.invuln = true;
     const rp = P.roadPath, a = rp[rp.length - 1], b = rp[Math.max(0, rp.length - 6)];
     hero.teleport(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z)); hero.enable(true);
     this.obj('mx_o_home');

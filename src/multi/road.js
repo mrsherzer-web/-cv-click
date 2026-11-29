@@ -45,7 +45,8 @@ const MRoad = {
     const hero = MHero.spawn(ctx, { x: s.x, z: s.z, h: h0, gadgets: [] });
     hero.look(h0, 0.05); ctx.hud.show(false); ctx.hud.town(false);
     this.buildProps();
-    H.interior = { scene, pointerLock: true, exposure: (w.env && w.env.exposure) || 1, grade: 0, bloomTh: (w.env && w.env.bloomTh) || 1.15, touchButtons: () => [],
+    // golden hour: a higher bloom threshold keeps the sunlit white tee from glowing
+    H.interior = { scene, pointerLock: true, exposure: (w.env && w.env.exposure) || 1, grade: 0, bloomTh: Math.max(1.5, (w.env && w.env.bloomTh) || 1.15), touchButtons: () => [],
       update: dt => this.update(dt), camera: (dt, cam, m) => { if (this.ctx) this.ctx.hero.camera(dt, cam, m); } };
     H.state = 'interior'; H.desat = 0;
     if (window.HAudio && HAudio.ambience) HAudio.ambience(0.55, { rain: 0, wind: 0.35, birds: 1 });
@@ -123,7 +124,7 @@ const MRoad = {
   update(dt) {
     const c = this.ctx; if (!c || !this.active) return;
     c.step(dt); c.world.update(dt);
-    this.logic(dt);
+    this.logic(dt); if (!this.active || this.ctx !== c) return; // he went through: the road is closed
     c.hero.update(dt); c.swarm.update(dt); c.fx.update(dt); c.hud.update(dt);
   },
   logic(dt) {
