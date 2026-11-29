@@ -70,7 +70,7 @@ const HBoom = {
     this.H = H; this.T = H.T; this.scene = H.scene; this.ready = true;
     this.clock = 0; this.jobs = []; this.live = []; this.flying = []; this.burning = []; this.cyls = []; this.trap = null;
     this.slow = { on: false }; this.wantTs = 1; this.cine = null; this._lastCine = -99; this._dropCd = 0; this._toastT = {};
-    this._fov = 0; this._nitroIdle = 0; this._tapBomb = false; this._holdNos = false; this._tsW = null; this._dsW = null; this._filterSet = false;
+    this._fov = 0; this._nitroIdle = 0; this._tapBomb = false; this._holdNos = false; this._tsW = null; this._dsW = null; this._filterW = null;
     this.stats = { bombs: 0, explosions: 0, cops: 0 };
     this.mod = this.mod || { preUpdate: (dt) => { try { this._pre(dt); } catch (e) { console.error(e); } }, update: (dt) => { try { this._update(dt); } catch (e) { console.error(e); } } };
     this._camFn = this._camFn || ((dt, camera) => this._cineCam(dt, camera));
@@ -111,7 +111,7 @@ const HBoom = {
     if (this.ready) { try { this.reset(); } catch (e) { console.error(e); } }
     const H = this.H; if (H && H.mods) { const i = H.mods.indexOf(this.mod); if (i >= 0) H.mods.splice(i, 1); }
     for (const k of ['gadEl', 'promptEl', 'tbBomb', 'tbNos']) { if (this[k]) this[k].remove(); this[k] = null; }
-    this.ready = false; this.H = null; this.T = null; this.scene = null; this.trap = null; this.cine = null;
+    this.ready = false; this.H = null; this.T = null; this.scene = null; this.trap = null; this.cine = null; this._carBuf = null;
     this.fire = this.smoke = this.debris = this.light = this.pool = this.flame = null; this.rings = this.airRings = this.decals = this.bombPool = null; this.M = this.G = null;
   },
   // end slow motion and the takedown camera now (restores only what this module set)
@@ -853,13 +853,14 @@ const HBoom = {
     if (!this._ensure()) return;
     const H = this.H, s = this.slow;
     if (!s.on && window.HAudio) HAudio.sfx('slowIn');
+    s.k0 = s.on && this.wantTs < 1 ? this.wantTs : 1; // a restart eases from the scale already in effect, not from 1
     s.on = true; s.t = 0; s.dur = Math.max(0.4, dur || 1.5); s.k = HX.clamp(scale || 0.3, 0.05, 1); s.outSfx = false;
   },
   _slowTick(rdt) {
     const s = this.slow, H = this.H; if (!s.on) return;
     s.t += rdt;
     const inT = 0.14, outT = 0.5; let k;
-    if (s.t < inT) k = HX.lerp(1, s.k, s.t / inT);
+    if (s.t < inT) k = HX.lerp(s.k0 !== undefined ? s.k0 : 1, s.k, s.t / inT);
     else if (s.t < s.dur - outT) k = s.k;
     else if (s.t < s.dur) { const u = (s.t - (s.dur - outT)) / outT; k = HX.lerp(s.k, 1, u * u * (3 - 2 * u)); if (!s.outSfx) { s.outSfx = true; if (window.HAudio) HAudio.sfx('slowOut'); } }
     else { this._slowEnd(); return; }
@@ -867,18 +868,22 @@ const HBoom = {
     this.wantTs = k;
     H.timeScale = this._tsW = Math.min(k, this._crewTs());
     const ds = (1 - k) / (1 - s.k + 1e-6) * 0.28; // a warm, slightly drained grade while time drags
-    if (H.bloom) { if (this._dsW === null ? !(H.desat > 0) : H.desat === this._dsW) { H.desat = this._dsW = ds; H.desatTint = [1.12, 0.96, 0.82]; } }
-    else if (H.canvas) { H.canvas.style.filter = 'saturate(' + (1 - ds * 1.2).toFixed(2) + ')'; this._filterSet = true; }
+    if (H.bloom) { if (this._dsW === null ? !(H.desat > 0) : H.desat === this._dsW) { H.desat = this._dsW = ds; H.desatTint = this.TINT_SLOW; } }
+    else if (H.canvas) { // the CSS fallback: like Heist.desat, only written while free or still ours (HCrew's grade may own it)
+      const cv = H.canvas.style.filter;
+      if (!cv || cv === this._filterW) { H.canvas.style.filter = 'saturate(' + (1 - ds * 1.2).toFixed(2) + ')'; this._filterW = H.canvas.style.filter; }
+    }
   },
+  TINT_SLOW: [1.12, 0.96, 0.82],
   _crewTs() { return window.HCrew && HCrew.active && HCrew.wantTs < 1 ? HCrew.wantTs : 1; },
   _slowEnd() {
     const s = this.slow, H = this.H; s.on = false; this.wantTs = 1;
     if (H) {
       if (this._tsW !== null) H.timeScale = this._crewTs(); // back to what the crew wants (1 without Focus / the wheel)
       if (this._dsW !== null && H.desat === this._dsW) { H.desat = 0; H.desatTint = [1, 1, 1]; }
-      if (this._filterSet && H.canvas) H.canvas.style.filter = '';
+      if (this._filterW && H.canvas && H.canvas.style.filter === this._filterW) H.canvas.style.filter = '';
     }
-    this._tsW = null; this._dsW = null; this._filterSet = false;
+    this._tsW = null; this._dsW = null; this._filterW = null;
   },
   // the trap is ready: look back at the junction (the cruisers rolling onto the cylinders) until G or dur seconds (real)
   lookBack(dur) { const tr = this.trap; if (!tr || !tr.armed) return false; return this._startCine(tr.cx, tr.cz, dur || 2.2, 'look'); },

@@ -229,8 +229,11 @@ const HHud = {
     if (v.getAttribute('src') !== want) { v.src = want; try { v.load(); } catch (e) {} }
     $.cut.hidden = false; $.cutC.classList.remove('show'); $.cutSkip.textContent = t('skip');
     v.muted = !(typeof AudioSys !== 'undefined' && AudioSys.enabled);
-    const go = () => { try { v.currentTime = start; } catch (e) {} this._cutGo = true; const p = v.play(); if (p && p.catch) p.catch(err => { if (err && err.name === 'AbortError') return; v.muted = true; v.play().catch(() => this.endCut(true)); }); };
-    if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
+    // a token per cut: a start still waiting for the metadata when the cut ends (skipped) or is replaced never plays it
+    const tok = this._cutTok = (this._cutTok || 0) + 1, live = () => tok === this._cutTok && !$.cut.hidden;
+    if (this._cutPend) { v.removeEventListener('loadedmetadata', this._cutPend); this._cutPend = null; }
+    const go = () => { this._cutPend = null; if (!live()) return; try { v.currentTime = start; } catch (e) {} this._cutGo = true; const p = v.play(); if (p && p.catch) p.catch(err => { if (err && err.name === 'AbortError') return; if (!live()) return; v.muted = true; v.play().catch(() => { if (live()) this.endCut(true); }); }); };
+    if (v.readyState >= 1) go(); else { this._cutPend = go; v.addEventListener('loadedmetadata', go, { once: true }); }
     if (!this._cutBound) {
       this._cutBound = true;
       v.addEventListener('timeupdate', () => {
@@ -251,6 +254,7 @@ const HHud = {
   endCut(skipped) {
     if (this.$.cut.hidden) return;
     clearTimeout(this._cutTO); this._cutGo = false; const v = this.$.cutV; if (!v.paused) v.pause();
+    this._cutTok = (this._cutTok || 0) + 1; if (this._cutPend) { v.removeEventListener('loadedmetadata', this._cutPend); this._cutPend = null; }
     this.$.cut.hidden = true; this.$.cutC.classList.remove('show');
     const d = this._cutDone; this._cutDone = null; if (d) d(skipped);
   },

@@ -2,7 +2,8 @@
    Contract: CREW_SPEC.md section E1.
 
    API
-   HCrewVault.open(H, { members: [{ id, rig, x?, z?, h? }], active, timer = 45, value = 5000, stackValue = 50000,
+   HCrewVault.open(H, { members: [{ id, rig, x?, z?, h? }], active, timer = 45, value = 5000 (per bundle of 420; med / low
+                        quality have 300 / 200 bundles worth 420/N times that: the same total), stackValue = 50000,
                         onBlown(), onAlarm(), onExit(result), onCash(total, delta) })  -> true
        Builds the interior (a cool blue-white antechamber with a marble floor and recessed lights, the big round steel
        door, the vault behind it with deposit-box walls, cash carts and pallets), takes over Heist.interior (state
@@ -89,7 +90,7 @@ const HCrewVault = {
   PIL: [[-2.9, 4.8], [2.9, 4.8]], PHW: 0.42,
   CH: { x: 1.05, y: 0.76, z: 0.17 }, KNEEL: { x: 1.05, z: 0.76 }, EXIT: { x: 0, z: 12.1 },
   DOOR: { y: 1.5, z: -0.26, R: 1.96, D: 0.75 }, DOOR_REST: { x: 0.25, z: 6.7, ry: 0.32, t: 0.85 },
-  CELL: 0.25, FUSE: 4, VALUE: 5000, STACK: 50000, BS: 1.8,
+  CELL: 0.25, FUSE: 4, VALUE: 5000, STACK: 50000, BS: 1.8, TINT_SLOW: [0.9, 0.97, 1.12],
 
   get cash() { return this.V ? this.result().cash : 0; },
   get bundles() { return this.V ? this.result().bundles : 0; },
@@ -113,6 +114,7 @@ const HCrewVault = {
       shot: null, flick: 0, fxI: 0, shake: 0, shockT: 0, accT: 0, base, objKey: '', hk: {}, lang: '', N: q === 'high' ? 420 : q === 'med' ? 300 : 200,
       fov: 0, exitSent: false, inCover: false, ms: 0,
     };
+    this.value = Math.round(this.value * 420 / this.V.N / 100) * 100; // value = per bundle at the full 420 (high); med / low: same total
     this.build(T);
     this.setupMembers(o);
     const self = this;
@@ -154,6 +156,7 @@ const HCrewVault = {
     if (H.extraScenes) { const i = H.extraScenes.indexOf(this.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     if (this.charge && this.charge.dispose) { try { this.charge.dispose(); } catch (e) {} }
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
+    if (this.bm) { try { this.bm.dispose(); } catch (e) {} } // (three frees an InstancedMesh's instance buffers only on its own 'dispose')
     this._own = [];
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this.scene = null; this.members = []; this._int = null; this.charge = null; this.bm = null; this.B = null; this.door = null;
@@ -1146,7 +1149,8 @@ const HCrewVault = {
   resume() {
     if (!this.active) return; const V = this.V, H = this.H;
     if (V.phase !== 'blown' && V.phase !== 'blast') return;
-    if (V.phase === 'blast') { V.blownSent = true; if (!V.doorLanded) { V.doorT = this.DOOR_REST.t; this.doorStep(0); } }
+    if (V.phase === 'blast') V.blownSent = true;
+    if (!V.doorLanded && V.doorT >= 0) { V.doorT = this.DOOR_REST.t; this.doorStep(0); } // (it flies on game time, the blast on real time)
     V.phase = 'burst'; this.phase = 'burst'; V.burstT = 0; V.autoT = -1;
     this.burstStart();
     // slow motion (real time): ease in, hold ~1.2 s, ease out
@@ -1169,7 +1173,7 @@ const HCrewVault = {
     let k = s.t < inT ? s.t / inT : s.t < inT + s.hold ? 1 : 1 - (s.t - inT - s.hold) / outT;
     k = HX.clamp(k, 0, 1); k = k * k * (3 - 2 * k);
     if (!s.outSnd && s.t >= inT + s.hold) { s.outSnd = true; this.snd('slowOut', {}, null); }
-    H.timeScale = 1 - (1 - s.to) * k; H.desat = (this.V.prevDesat || 0) + 0.22 * k; H.desatTint = [0.9, 0.97, 1.12];
+    H.timeScale = 1 - (1 - s.to) * k; H.desat = (this.V.prevDesat || 0) + 0.22 * k; H.desatTint = this.TINT_SLOW;
     if (s.t >= inT + s.hold + outT) { H.timeScale = 1; H.desat = this.V.prevDesat || 0; H.desatTint = this.V.prevTint || null; this.slow = null; this.V.slowOwned = false; }
   },
   startLoot() {

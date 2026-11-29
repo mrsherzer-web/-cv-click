@@ -165,6 +165,7 @@ const HCrewStory = {
     (H.mods || (H.mods = [])).unshift(this.mod); // first: a staged shot swallows the input before HCrew / HBoom read it
     if (window.HBoom) { HBoom.init(H); HBoom.reset(); HBoom.keys = true; HBoom.cinematic = true; } // init now: it adds a light (no shader hitch later)
     this.ui(); this._bindAway();
+    const pz = document.getElementById('pause'); if (pz) pz.style.zIndex = 8; // above #hfade (7), below #hload / #hcut / the results
     HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
     if (free) { this.startFree(true); return; }
     HAI.maxTraffic = 12; HAI.patrols = 0;
@@ -191,6 +192,7 @@ const HCrewStory = {
       if (H.mods) H.mods = H.mods.filter(m => m !== this.mod);
     }
     this._unbindAway(); this._reflOff = false;
+    const pz = document.getElementById('pause'); if (pz) pz.style.zIndex = '';
     this.shotS = null; this.cash = []; this.mod = null;
     if (typeof HAI !== 'undefined') HAI.POLICE_BY_STARS = this.POLICE0.slice(); // chapter 2 keeps its police numbers
     if (HHud.el) HHud.el.classList.remove('cs-cine', 'cs-ch3');
@@ -221,13 +223,16 @@ const HCrewStory = {
   // pause requests the engine can't take (window blur / a hidden tab / Esc / the pause button during a crew switch or
   // a video cut) are kept and honoured as soon as the game can pause
   _canPause() { const H = this.H; return !!H && (H.state === 'play' || H.state === 'vault' || H.state === 'fail' || H.state === 'interior') && !HHud.cutActive() && !document.getElementById('hresults'); },
+  // the finale's push-in and high five run in state 'done', which the engine won't pause: the story holds them itself
+  _inFinale() { const H = this.H; return !!H && H.state === 'done' && this.step === 'finale' && !HHud.cutActive() && !document.getElementById('hresults'); },
+  _pauseNow() { const H = this.H; if (H.state !== 'done') { H.pause(); return; } H.state = 'play'; try { H.pause(); } finally { H.state = 'done'; } }, // (the state is only read inside pause())
   _bindAway() {
     this._unbindAway();
     const want = () => { if (this.active && this.H && this.H.active && !this.H.paused && !this._canPause()) this._pauseWanted = true; };
     const a = this._aw = {
       blur: want,
       vis: () => { if (document.hidden) want(); },
-      key: e => { if ((e.code === 'Escape' || e.code === 'KeyP') && this.H && this.H.state === 'switch' && !(window.HCrew && HCrew.wheel.open)) want(); },
+      key: e => { if ((e.code === 'Escape' || e.code === 'KeyP') && this.H && (this.H.state === 'switch' || HHud.cutActive() || this._inFinale()) && !(window.HCrew && HCrew.wheel.open)) want(); },
       btn: e => { if (e.target && e.target.closest && e.target.closest('.hh-pause')) want(); },
     };
     window.addEventListener('blur', a.blur); document.addEventListener('visibilitychange', a.vis);
@@ -271,7 +276,7 @@ const HCrewStory = {
   checkpoint(name, quiet) {
     this.cp = name;
     const bombs = this.flags.bombsLive ? (window.HBoom ? HBoom.bombs : 0) : this.gear.bombs;
-    this.snap = { money: HMission.money, take: this.take, bombs, copsDown: this.copsDown };
+    this.snap = { money: HMission.money, take: this.take, bombs, copsDown: this.copsDown, statCops: window.HBoom && HBoom.stats ? HBoom.stats.cops : 0 };
     if (!quiet) { HHud.toast(t('h_checkpoint'), '#ffd23f'); this.sfx('checkpoint'); }
   },
   setGear(r) {
@@ -351,6 +356,7 @@ const HCrewStory = {
     const H = this.H, r = this.run, [a, b] = this.CUTS[name];
     const caps = (this.CAPS[LANG] || this.CAPS.he)[name] || [];
     if (window.HBoom && HBoom.calm) HBoom.calm();
+    if (window.HCrew && HCrew.active && HCrew.calm) HCrew.calm();
     if (window.HAudio) HAudio.duck(true);
     if (H.state === 'loading') H.state = 'cut';
     HHud.prompt(); this.subClear();
@@ -444,7 +450,7 @@ const HCrewStory = {
       else p.rig.setPose('idle', H.time, 1);
     }
     if (this.freeze && H.state === 'play') HHud.prompt();
-    if (this._pauseWanted && !H.paused && this._canPause()) { this._pauseWanted = false; H.pause(); return; }
+    if (this._pauseWanted && !H.paused && (this._canPause() || this._inFinale())) { this._pauseWanted = false; this._pauseNow(); return; }
     // low staged shots at golden hour: the wet-road reflection shows jagged neon streaks under the car, so it's off while one runs
     if (this.shotS && H.reflK) { H.reflK.value = 0; this._reflOff = true; }
     if (this.step === 'finale' && this.fin) this.finaleTick(rdt);
@@ -985,7 +991,7 @@ const HCrewStory = {
     HHud.prompt(); HHud.help(''); this._objSig = ''; this._mk = '';
     this.flags = { trapDone: !!this.flags.trapDone, missed: !!this.flags.missed };
     HAI.reset(); HAI.maxTraffic = 12; HAI.patrols = 0;
-    if (window.HBoom) HBoom.reset(true);
+    if (window.HBoom) { HBoom.reset(true); if (HBoom.stats) HBoom.stats.cops = s.statCops || 0; } // (the results count only the attempt that passed)
     HMission.money = s.money || 0; HHud.resetMoney(HMission.money); this.take = s.take || 0; this.copsDown = s.copsDown || 0;
     if (window.HAudio) HAudio.sfx('alarmStop');
     H.todTarget = null;
@@ -1003,6 +1009,7 @@ const HCrewStory = {
       this.setupDrive(W.gunStore.park); H.tod = 1.35; H.applyTod(); H.state = 'play'; this.setStep('toBank');
     } else if (cp === 'bank') {
       this.setupDrive(W.bank.park); H.tod = 1.35; H.applyTod(); H.state = 'play'; this.suitUp();
+      if (window.HAudio) { HAudio.music('free'); HAudio.musicIntensity(1); } // as on the way in (setStep('toBank'))
     } else if (cp === 'pickup') { // at the back door with the crew aboard and 3 stars
       const b = W.bank.back; this.setupDrive({ x: b.x, z: b.z, h: b.h }, { masked: true, lock: 'cs_lock_job' }); H.tod = 1.35; H.applyTod(); H.state = 'play';
       HAI.maxTraffic = 14; HAI.lockWanted = 3; HAI.setWanted(3, 'retry');

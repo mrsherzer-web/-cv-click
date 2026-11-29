@@ -195,8 +195,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   var OS_CAP = 72;
   function room(prio) { return S.on < (prio ? OS_CAP : OS_CAP * 0.55); }
   var shotName = '';       // test hook: which sfx the one-shots being created belong to (_test.attr)
+  var costK = 1;           // budget weight of the one-shots being created (1 = a node each; see SFX.explosion)
   function finish(src, nodes) {
-    var st = S, n = nodes.length, by = st.byName, nm = shotName; st.on += n; if (by) by[nm] = (by[nm] || 0) + n;
+    var st = S, n = costK < 1 ? Math.max(1, Math.round(nodes.length * costK)) : nodes.length, by = st.byName, nm = shotName; st.on += n; if (by) by[nm] = (by[nm] || 0) + n;
     src.onended = function () { st.on -= n; if (by) by[nm] -= n; for (var i = 0; i < nodes.length; i++) { try { nodes[i].disconnect(); } catch (e) {} } };
   }
   function route(out, o, nodes) {
@@ -933,7 +934,11 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   TRIM.explosion = 0.8; TRIM.bombDrop = 1.3; TRIM.bombBeep = 2.6; TRIM.thermalBeep = 3.2; TRIM.slowIn = 0.85; TRIM.slowOut = 2.2;
   TRIM.switchUp = 3.5; TRIM.switchDown = 0.7; TRIM.purchase = 0.9; TRIM.moneyBurst = 1.6;
   // o.far (0..1, distance: duller + wetter), o.mega (the gas trap: a second, deeper fireball), o.pitch (beeps), o.duration (whooshes), o.stamp (purchase)
-  SFX.explosion = function (t, o, I, p, vol) {
+  // ~20 layers (70 nodes for the trap's mega blast, OS_CAP is 72): they count at 40% so one blast can't starve the
+  // crashes, the slow-motion whoosh and the chain blasts right after it (a blast's nodes live 1-3 s; the real count tops
+  // out a few dozen nodes above the cap for that long)
+  SFX.explosion = function (t, o, I, p, vol) { costK = 0.4; try { explosionLayers(t, o, I, p, vol); } finally { costK = 1; } };
+  function explosionLayers(t, o, I, p, vol) {
     var far = clamp(o.far != null ? o.far : 0, 0, 1), v = (0.5 + 0.5 * I) * vol, nf = 1 - far * 0.8, big = !!o.mega;
     // 1. the pressure crack (bright, a few ms) - distance eats it first
     noise({ t: t, d: 0.05 + 0.05 * I, a: 0.0008, v: 1.0 * v * nf, flt: { type: 'highpass', f: 700 }, flt2: { type: 'lowpass', f: 9000 - far * 7000 }, pan: p });

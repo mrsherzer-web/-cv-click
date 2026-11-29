@@ -52,7 +52,7 @@
     cr_st_drive: 'נוהג', cr_st_car: 'ברכב', cr_st_ride: 'נוסע', cr_st_foot: 'ברגל',
     cr_loc_here: 'ממש לידך', cr_loc_downtown: 'במרכז העיר', cr_loc_city: 'בעיר', cr_loc_beach: 'בחוף', cr_loc_bridge: 'על הגשר', cr_loc_island: 'באי',
     cr_m: '{n} מ׳', cr_km: '{n} ק״מ',
-    cr_r_wanted: 'אי אפשר להחליף כשהמשטרה על הזנב!', cr_r_locked: 'ההחלפה נעולה כרגע', cr_r_unavail: 'לא זמין כרגע',
+    cr_r_wanted: 'אי אפשר להחליף כשהמשטרה על הזנב!', cr_r_locked: 'ההחלפה נעולה כרגע', cr_r_unavail: 'לא זמין כרגע', cr_r_fire: 'אי אפשר להחליף מתוך רכב בוער!',
     cr_r_riding: 'נוסע עם {name}', cr_r_same: 'אתם באותו רכב',
     cr_hint_keys: 'שחררו Tab כדי להחליף · Esc לביטול', cr_hint_click: 'לחצו על דמות או Enter · Esc לביטול', cr_hint_touch: 'געו בדמות כדי להחליף',
     cr_focus: 'פוקוס', cr_focusIdo: 'פוקוס זה הקטע של עידו', cr_focusCar: 'פוקוס עובד רק בנהיגה', cr_focusEmpty: 'הפוקוס עוד נטען…',
@@ -71,7 +71,7 @@
     cr_st_drive: 'Driving', cr_st_car: 'In the car', cr_st_ride: 'Riding', cr_st_foot: 'On foot',
     cr_loc_here: 'right here', cr_loc_downtown: 'downtown', cr_loc_city: 'across town', cr_loc_beach: 'at the beach', cr_loc_bridge: 'on the causeway', cr_loc_island: 'on Key Island',
     cr_m: '{n} m', cr_km: '{n} km',
-    cr_r_wanted: "Can't switch with the cops on your tail!", cr_r_locked: 'Switching is locked right now', cr_r_unavail: 'Unavailable right now',
+    cr_r_wanted: "Can't switch with the cops on your tail!", cr_r_locked: 'Switching is locked right now', cr_r_unavail: 'Unavailable right now', cr_r_fire: "Can't switch out of a burning car!",
     cr_r_riding: 'Riding with {name}', cr_r_same: "You're in the same car",
     cr_hint_keys: 'Release Tab to switch · Esc to cancel', cr_hint_click: 'Click a character or press Enter · Esc to cancel', cr_hint_touch: 'Tap a character to switch',
     cr_focus: 'FOCUS', cr_focusIdo: "Focus is Ido's thing", cr_focusCar: 'Focus only works while driving', cr_focusEmpty: 'Focus is recharging…',
@@ -89,7 +89,7 @@ const HCrew = {
   SFX_NEW: true,
   focus: { on: false, charge: 1, drain: 6, recharge: 25, k: 0 },
   wheel: { open: false, mode: null, sel: null, vx: 0, vy: 0, k: 0 },
-  _tr: null, _allowed: null, _lock: null, _ts: null, _dsOwn: null, _filter: '', _stash: null, $: null, wantTs: 1, // wantTs: the time scale the wheel / Focus want (1 = none)
+  _tr: null, _allowed: null, _lock: null, _ts: null, _dsOwn: null, _filter: '', _filterW: '', _stash: null, $: null, wantTs: 1, // wantTs: the time scale the wheel / Focus want (1 = none)
   COOL: [0.84, 0.97, 1.16], WARM: [1.16, 0.97, 0.76],
   SLOT_A: [205, 270, 335], // wheel portraits: screen angles (degrees, y down) of the left / top / right slots
 
@@ -97,9 +97,12 @@ const HCrew = {
   setup(H, opts) {
     opts = opts || {};
     if (this.active) this._teardown();
+    // cars the old cast held that HCrew didn't make (a stolen car): they stay in the world as ordinary parked cars
+    const orphans = [];
+    for (const m of this.members) for (const v of [m.car, m.seatCar]) if (v && orphans.indexOf(v) < 0) orphans.push(v);
     this.H = H; this.active = true;
     this.curId = null; // a re-setup while someone else was active: nobody is the player until the new cast takes over
-    this._allowed = null; this._lock = null; this._tr = null; this._ts = null; this._dsOwn = null; this._filter = ''; this.wantTs = 1;
+    this._allowed = null; this._lock = null; this._tr = null; this._ts = null; this._dsOwn = null; this._filter = ''; this._filterW = ''; this.wantTs = 1;
     Object.assign(this.focus, { on: false, charge: 1, k: 0 });
     Object.assign(this.wheel, { open: false, mode: null, sel: null, vx: 0, vy: 0, k: 0 });
     this._scratch();
@@ -120,6 +123,11 @@ const HCrew = {
       if (H.parked) H.parked = H.parked.filter(o => o !== v);
       HVehicle.remove(v);
     }
+    for (const v of orphans) {
+      if (keep.has(v) || v === H.car || v.ai || !v.rig || !v.rig.group.parent || (this._prevMade && this._prevMade.indexOf(v) >= 0)) continue;
+      if (HAI.traffic.indexOf(v) >= 0 || HAI.police.indexOf(v) >= 0 || (H.parked && H.parked.indexOf(v) >= 0)) continue;
+      if (H.parkOld) H.parkOld(v); else HVehicle.remove(v);
+    }
     this._prevMade = null;
     // the active member takes over Heist.player / Heist.car
     const A = this.member(opts.active) || this.members[0];
@@ -135,12 +143,13 @@ const HCrew = {
     H.mods.push(this._mod);
     this._camFn = (dt, c) => this._camApply(c);
     this._bind();
+    this._aiHook();
     this._buildUI();
     return this;
   },
   stop() {
     if (!this.active && !this.members.length && !this.$) return;
-    this._teardown();
+    this._teardown(); this._aiUnhook();
     this.active = false; this.H = null; this.members = []; this.curId = null; this.onSwitch = null; this.canSwitch = null; this._prevMade = null;
   },
   _teardown() {
@@ -157,8 +166,9 @@ const HCrew = {
       for (const m of this.members) { for (const k in m.rigs) this._dropRig(m.rigs[k]); m.rigs = {}; }
       this._prevMade = H.active && H.scene ? this._made : null; // a re-setup in the same session removes or reuses them
     }
-    this._tr = null; this._ts = null; this._dsOwn = null; this._filter = ''; this.wantTs = 1;
-    this.focus.on = false; this.wheel.open = false; this.wheel.mode = null;
+    this._tr = null; this._ts = null; this._dsOwn = null; this._filter = ''; this._filterW = ''; this.wantTs = 1;
+    this.focus.on = false; this.wheel.open = false; this.wheel.mode = null; this._freeSticks();
+    if (this._cars) this._cars.length = 0; this._aiSrc = null; if (this._aiBuf) this._aiBuf.length = 0; // (no cars of an old scene kept alive)
     this._unbind();
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this._made = [];
@@ -356,7 +366,7 @@ const HCrew = {
   },
   _release(m) { // m stops being the player: the rig stays in the world, a car brakes to a stop
     const H = this.H, p = m.p;
-    m.car = H.car || m.car;
+    if (H.player === p) m.car = H.car || m.car;
     if (p.inCar) { m.seat = 'driver'; m.seatCar = p.inCar; p.inCar.inp.throttle = 0; p.inCar.inp.steer = 0; }
     else { p.vx = p.vz = p.vy = 0; p.y = 0; p.anim = 'idle'; }
     if (this.focus.on) this.setFocus(false);
@@ -383,6 +393,8 @@ const HCrew = {
     if (H.camOverride && H.camOverride !== this._camFn) return this.BUSY;
     if (this._lock) return this._text(this._lock);
     if (H.state === 'play' && HAI.wanted > 0) return t('cr_r_wanted');
+    // a burning car: only the player's car burns down (Heist.driveCar), so nobody is left sitting in a frozen fuse
+    const pv = H.player && H.player.inCar; if (pv && pv.wrecked && !pv.exploded) return t('cr_r_fire');
     return null;
   },
   // why this member can't be picked (null = fine; the current member is never blocked)
@@ -402,9 +414,13 @@ const HCrew = {
   _pickable(m) { return !!m && m.id !== this.curId && !this._why(m); },
   switchTo(id, o) {
     o = o || {};
-    const H = this.H, D = this.member(id), F = this.cur();
+    const H = this.H, D = this.member(id); let F = this.cur();
     if (!this.active || !H || !D || D === F) return false;
-    if (this._tr) { if (!o.force) return false; this._finish(); }
+    if (this._tr) {
+      if (!o.force) return false;
+      this._finish(); F = this.cur(); // the cut-short transition already swapped: switch from whoever is active now
+      if (D === F) { if (o.onDone) o.onDone(); return true; }
+    }
     if (this.wheel.open) this._hideWheel();
     if (!o.force) {
       const why = this._globalBlock() || this._why(D);
@@ -595,6 +611,14 @@ const HCrew = {
     return F.on;
   },
   toggleFocus() { return this.setFocus(!this.focus.on); },
+  // a video cut starts: the wheel and Focus end now, and so do their grade and time scale (the mods don't run during a
+  // cut, so the eased fade-out of _fx would only start after it, and whatever reads Heist.desat / timeScale meanwhile
+  // would take the wheel's 60% grey or 0.2x for the scene's own)
+  calm() {
+    if (!this.active || !this.H) return;
+    this.closeWheel(false); if (this.focus.on) this.setFocus(false);
+    this.wheel.k = 0; this.focus.k = 0; this._fx(0);
+  },
   _abilities(dt, rdt) {
     const H = this.H, A = this.cur(), p = H.player, F = this.focus;
     if (F.on) { F.charge = Math.max(0, F.charge - rdt / F.drain); if (F.charge <= 0 || !A || A.id !== 'ido' || !p || !p.inCar || H.state !== 'play') this.setFocus(false); }
@@ -806,10 +830,14 @@ const HCrew = {
   _wheelInput(rdt) {
     const H = this.H, W = this.wheel, P = Input.pressed;
     if (this._softBlock()) { this.closeWheel(false); return; }
-    if (W.mode === 'hold' && !Input.keys.has('Tab')) { this.closeWheel(true); return; }
-    if (W.mode === 'sticky' && (P.has('Tab') || P.has('Enter') || P.has('KeyE') || P.has('Space'))) { this.closeWheel(true); return; }
+    if (W.mode === 'hold' && !Input.keys.has('Tab')) { this._eatInput(); this.closeWheel(true); return; }
+    if (W.mode === 'sticky' && (P.has('Tab') || P.has('Enter') || P.has('KeyE') || P.has('Space'))) {
+      const sm = !P.has('Tab') && W.sel && W.sel !== this.curId ? this.member(W.sel) : null, why = sm ? this._why(sm) : null;
+      if (why) this._deny(why); // a locked pick: say why and keep the wheel up (as a tap on its slot does)
+      else { this._eatInput(); this.closeWheel(true); return; }
+    }
     // a click while the pointer is locked (the virtual cursor already picked a slot) confirms too
-    const md = !!H.mouse.drag; if (W.mode === 'sticky' && md && !W.md && document.pointerLockElement) { W.md = md; this.closeWheel(true); return; } W.md = md;
+    const md = !!H.mouse.drag; if (W.mode === 'sticky' && md && !W.md && document.pointerLockElement) { W.md = md; this._eatInput(); this.closeWheel(true); return; } W.md = md;
     // keys: A/W/D (and the arrows) pick the left/top/right slot, S/down = stay; 1/2/3 pick by number
     const slot = this._slotIds();
     let pick;
@@ -821,7 +849,7 @@ const HCrew = {
       pick = this.IDS[k];
       if (W.mode === 'sticky') { // the wheel opened by itself / by a tap: 1-2-3 switch straight away, as they do without it
         const m = this.member(pick);
-        if (m && m.id !== this.curId) { const why = this._why(m); if (why) this._deny(why); else { this._wheelSel(pick); this.closeWheel(true); return; } }
+        if (m && m.id !== this.curId) { const why = this._why(m); if (why) this._deny(why); else { this._wheelSel(pick); this._eatInput(); this.closeWheel(true); return; } }
       }
     }
     if (pick !== undefined) { W.vx = W.vy = 0; this._wheelSel(pick && this.member(pick) ? pick : null); }
@@ -834,6 +862,41 @@ const HCrew = {
     H.mouse.dx = 0; H.mouse.dy = 0; // the camera doesn't turn while the wheel is up
     P.clear();          // nothing else reacts to keys while choosing...
     this._stashKeys();  // ...and nobody walks or drives off with the movement keys (restored after the frame's update)
+    this._holdSticks(); // ...or with the touch sticks
+  },
+  // the frame the wheel closes on: the key that closed it (Enter / E / Space / a digit / a click) is not also a gameplay key
+  _eatInput() { const H = this.H; Input.pressed.clear(); H.mouse.dx = 0; H.mouse.dy = 0; if (!this._stash) this._stashKeys(); },
+  // touch: while the wheel is up each stick's centre follows its thumb (no input); the centres come back when it closes
+  _holdSticks() {
+    const S = Input.sticks; if (!S) return; const h = this._sh || (this._sh = {});
+    for (const k of ['move', 'aim']) {
+      const st = S[k]; if (!st) { delete h[k]; continue; }
+      if (!h[k] || h[k].st !== st) h[k] = { st, ox: st.ox, oy: st.oy };
+      st.ox = st.x; st.oy = st.y;
+    }
+  },
+  _freeSticks() {
+    const h = this._sh; this._sh = null; if (!h || typeof Input === 'undefined' || !Input.sticks) return;
+    for (const k in h) { const e = h[k]; if (Input.sticks[k] === e.st) { e.st.ox = e.ox; e.st.oy = e.oy; } }
+  },
+  // the traffic AI brakes for the cars and people in its obstacle list: the inactive members' cars are never Heist.parked
+  // or the player's car, so they (and the members standing about on foot) join that list. Only that list: the collisions
+  // stay with _carsStep / _pushFromCars. The hook passes straight through while HCrew isn't set up.
+  _aiHook() {
+    if (this._aiOrig || typeof HAI === 'undefined' || typeof HAI.driveTraffic !== 'function') return;
+    const self = this, orig = this._aiOrig = HAI.driveTraffic;
+    HAI.driveTraffic = function (v, dt, ctx, all) { return orig.call(this, v, dt, ctx, self.active && all ? self._aiSeen(all) : all); };
+  },
+  _aiUnhook() { if (this._aiOrig) { if (HAI.driveTraffic !== this._aiOrig) HAI.driveTraffic = this._aiOrig; this._aiOrig = null; } this._aiSrc = null; this._aiBuf = null; },
+  _aiSeen(all) {
+    if (all === this._aiBuf || all === this._aiSrc) return this._aiBuf || all; // (driveTraffic calls itself at a junction)
+    const H = this.H, out = this._aiBuf || (this._aiBuf = []); out.length = 0; this._aiSrc = all;
+    for (const o of all) out.push(o);
+    if (!H) return out;
+    const pc = H.player && H.player.inCar;
+    for (const v of this._cars) if (v !== H.car && v !== pc && v.rig && v.rig.group.parent && out.indexOf(v) < 0) out.push(v);
+    for (const m of this.members) { const p = m.p; if (p !== H.player && !m.hidden && !m.seat && !p.inCar && p.rig.group.parent) out.push(p); }
+    return out;
   },
   _softBlock() { const H = this.H; return !H.active || H.paused || HHud.cutActive() || (H.state !== 'play' && H.state !== 'interior') || !!this._lock || (H.state === 'play' && HAI.wanted > 0) || !!(H.camOverride && H.camOverride !== this._camFn); },
   _slotIds() { return LANG === 'he' ? ['ido', 'hadar', 'yoav'] : ['yoav', 'hadar', 'ido']; }, // 1-2-3 in reading order
@@ -872,7 +935,7 @@ const HCrew = {
     if (confirm && sel && sel !== this.curId) this.switchTo(sel);
   },
   _hideWheel() {
-    const W = this.wheel; W.open = false; W.mode = null;
+    const W = this.wheel; W.open = false; W.mode = null; this._freeSticks();
     if (this.$ && this.$.wheel) { const el = this.$.wheel; el.classList.remove('cr-open'); clearTimeout(this._whT); this._whT = setTimeout(() => { if (!this.wheel.open && this.$ && this.$.wheel === el) el.hidden = true; }, 180); }
   },
   _bind() {
@@ -920,16 +983,18 @@ const HCrew = {
     if (d > 0.004) {
       if (H.bloom) {
         if (this._dsOwn === null || H.desat === this._dsOwn) { H.desat = d; H.desatTint = tint; this._dsOwn = d; }
-        if (this._filter) { H.canvas.style.filter = ''; this._filter = ''; }
+        if (this._filter) this._dropFilter();
       } else if (H.canvas) {
         const q = Math.round(d * 50) / 50, f = `grayscale(${q})` + (tint === this.WARM ? ` sepia(${(q * 0.55).toFixed(2)})` : ` brightness(${(1 - q * 0.15).toFixed(2)}) contrast(1.05)`);
-        if (f !== this._filter) { H.canvas.style.filter = f; this._filter = f; }
+        const cv = H.canvas.style.filter, mine = !cv || cv === this._filterW; // free, or still what we wrote (HBoom's slow motion may own it)
+        if (mine && (f !== this._filter || !cv)) { H.canvas.style.filter = f; this._filter = f; this._filterW = H.canvas.style.filter; }
       }
     } else {
       if (this._dsOwn !== null) { if (H.desat === this._dsOwn) { H.desat = 0; H.desatTint = [1, 1, 1]; } this._dsOwn = null; }
-      if (this._filter) { if (H.canvas) H.canvas.style.filter = ''; this._filter = ''; }
+      if (this._filter) this._dropFilter();
     }
   },
+  _dropFilter() { const c = this.H && this.H.canvas; if (c && c.style.filter && c.style.filter === this._filterW) c.style.filter = ''; this._filter = ''; this._filterW = ''; },
   _flash(a, col) { this._fl = Math.max(this._fl || 0, a); this._flCol = col || '#fff'; },
 
   /* ================================================================ HUD: crew strip, wheel, sky card, focus */
