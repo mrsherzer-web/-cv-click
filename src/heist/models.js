@@ -2680,12 +2680,12 @@
         [bx - 0.06, 0.03, 0.215], [bx + 0.06, 0.03, 0.215], [bx + 0.052, 0.09, 0.195], [bx - 0.052, 0.09, 0.195]], c.suit2, 'b'), SH), LF);
       P(sbox(bx, 0.017, 0.052, 0.144, 0.034, 0.34, c.dark, SH), LD);
     });
-    const gl = lk(headPatch((u, v) => [lerp(-HS.A - 0.02, HS.A + 0.02, u), lerp(HS.top - 0.02, HS.jaw + 0.02, v), HS.s - 0.012], 12, 7, c.glass, null), [0.6, 0.67]);
+    const gl = lk(headPatch((u, v) => [lerp(-HS.A - 0.02, HS.A + 0.02, u), lerp(HS.top - 0.02, HS.jaw + 0.02, v), HS.s - 0.012], 12, 7, c.glass, null), [0.08, 0.68]);
     gl.translate(0, -1.63, 0); gl.computeBoundingSphere();
     return { o: o, geo: multiSphere(merge(out), 1.0, 1.5), glass: gl, setup: astroSetup };
   }
   function astroSetup(rig, def, x) {
-    const gm = multiMaterial(false, x.u); gm.transparent = true; gm.opacity = 0.36; gm.depthWrite = false; x.own.push(gm);
+    const gm = multiMaterial(false, x.u); gm.transparent = true; gm.opacity = 0.26; gm.depthWrite = false; x.own.push(gm);
     const glass = new T.Mesh(def.glass, gm); glass.name = 'astro-visor'; glass.position.set(0, 1.63 - BIND.head, 0); glass.renderOrder = 2; x.bones[BN.head].add(glass);
     rig.visor = glass;
     rig.jets.backL = x.anchor(BN.spine, 0.09, 1.04, -0.21); rig.jets.backR = x.anchor(BN.spine, -0.09, 1.04, -0.21);
