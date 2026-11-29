@@ -276,7 +276,9 @@ const MKatzir = (() => {
 
     // --- olive groves: orchard rows on the slopes and in the wadis ---
     const groves = [[-18, -5, 64, 31, 0.16, 7.2], [-104, 12, 44, 78, -0.3, 7.6], [104, 30, 42, 74, 0.34, 7.7], [-12, -141, 118, 27, 0.07, 7.8], [-74, 86, 31, 58, 0.5, 7.5], [108, -102, 40, 42, -0.2, 7.6], [60, 118, 34, 30, 0.2, 7.8], [8, 20, 30, 12, -0.1, 7.0]];
-    const oliveOK = (x, z) => plateauQ(x, z) > 1.22 && hAt(x, z) < HILL.y - (z < HILL.z ? 6.5 : 3) && B.rdAt(x, z) > 3.4 && !nearHouse(x, z, 3.6) && !kept(x, z, 2.4) && B.slopeAt(x, z) < 0.66 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 3;
+    // a lane down the slope from the hilltop to the village stays clear of olives (the fights there are not filmed through a canopy)
+    const lane = (x, z) => z > -46 && z < 30 && Math.abs(x - (0.4 + (30 - z) * 0.012)) < 8.5 + (z < -30 ? 3 : 0);
+    const oliveOK = (x, z) => !lane(x, z) && plateauQ(x, z) > 1.22 && hAt(x, z) < HILL.y - (z < HILL.z ? 6.5 : 3) && B.rdAt(x, z) > 3.4 && !nearHouse(x, z, 3.6) && !kept(x, z, 2.4) && B.slopeAt(x, z) < 0.66 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 3;
     for (const [cx, cz, rx, rz, ang, sp0] of groves) {
       const sp = sp0 / Math.sqrt(dens), ca = Math.cos(ang), sa = Math.sin(ang), m = Math.ceil(Math.max(rx, rz) / sp) + 1;
       for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) {
@@ -963,6 +965,7 @@ const MKatzir = (() => {
 
     /* ---- queries ---- */
     const so = { x: 0, z: 0, hit: false };
+    const canopies = D.olives.map(o => ({ x: o.x, y: o.y + 3.0 * o.s, z: o.z, r: 2.5 * o.s, ry: 1.35 * o.s }));
     function rayGround(ox, oy, oz, dx, dy, dz, maxD) {
       let lim = maxD, best = -1; const ex = ox + dx * maxD, ez = oz + dz * maxD, x0 = Math.min(ox, ex), x1 = Math.max(ox, ex), z0 = Math.min(oz, ez), z1 = Math.max(oz, ez);
       for (let i = 0; i < blockers.length; i++) {
@@ -1017,6 +1020,18 @@ const MKatzir = (() => {
       solid(x, z, r, y) { so.x = x; so.z = z; so.hit = col.resolve(so, r === undefined ? 0.4 : r, y); return so; },
       inside(x, z, m) { m = m || 0; return x > -SIZE + m && x < SIZE - m && z > -SIZE + m && z < SIZE - m; },
       rayGround,
+      // the first olive canopy (an ellipsoid per tree) a ray enters within maxD, or -1; a canopy holding the origin is ignored
+      rayCanopy(ox, oy, oz, dx, dy, dz, maxD) {
+        let best = -1, lim = maxD; const ex = ox + dx * maxD, ez = oz + dz * maxD, x0 = Math.min(ox, ex) - 3.4, x1 = Math.max(ox, ex) + 3.4, z0 = Math.min(oz, ez) - 3.4, z1 = Math.max(oz, ez) + 3.4;
+        for (let i = 0; i < canopies.length; i++) {
+          const c = canopies[i]; if (c.x < x0 || c.x > x1 || c.z < z0 || c.z > z1) continue;
+          const px = (ox - c.x) / c.r, py = (oy - c.y) / c.ry, pz = (oz - c.z) / c.r, qx = dx / c.r, qy = dy / c.ry, qz = dz / c.r;
+          const A = qx * qx + qy * qy + qz * qz, Bq = px * qx + py * qy + pz * qz, C = px * px + py * py + pz * pz - 1;
+          if (C <= 0) continue; const D = Bq * Bq - A * C; if (D <= 0) continue;
+          const t = (-Bq - Math.sqrt(D)) / A; if (t >= 0 && t < lim) { lim = t; best = t; }
+        }
+        return best;
+      },
       rayBlock(ox, oy, oz, tx2, ty2, tz2) { const dx = tx2 - ox, dy = ty2 - oy, dz = tz2 - oz, d = Math.hypot(dx, dy, dz); if (d < 0.7) return false; return rayGround(ox, oy, oz, dx / d, dy / d, dz / d, d - 0.35) >= 0; },
       townHp() { let a = 0, b = 0; for (let i = 0; i < houses.length; i++) { const h = houses[i]; a += h.ent.hp > 0 ? h.ent.hp : 0; b += h.maxHp; } return b ? a / b : 1; },
       housesLeft() { let n = 0; for (let i = 0; i < houses.length; i++) if (houses[i].state !== 'ruined') n++; return n; },

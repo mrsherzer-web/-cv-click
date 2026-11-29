@@ -698,7 +698,7 @@ const Heist = {
       }
     }
     // touch controls overlay
-    if (Input.touchMode && this.state === 'interior') HHud.drawTouch(true, Input.sticks, (this.interior && this.interior.touchButtons) ? this.interior.touchButtons() : []);
+    if (Input.touchMode && this.state === 'interior' && !(this.interior && this.interior.noSticks && this.interior.noSticks())) HHud.drawTouch(true, Input.sticks, (this.interior && this.interior.touchButtons) ? this.interior.touchButtons() : []);
     else if (Input.touchMode && (this.state === 'play' || this.state === 'vault') && !this.camOverride) {
       const B = Input.BTN;
       HHud.drawTouch(true, Input.sticks, this.state === 'vault'

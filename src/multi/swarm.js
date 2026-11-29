@@ -12,7 +12,7 @@
    swarm.alive(kind?)        living main enemies (or living entities of one kind, parts included: 'pod', 'plate', ...)
    swarm.list                living main enemies            swarm.parts   living sub-entities (plates, eyes, pods, the core)
    swarm.boss                null | { ent, pods[], core, phase 0..4, open, charge 0..1, chargeRate, autoDoom, autoOpen, escorts,
-                             rainOnDeath, openCore(), fireDoom(o), cancelDoom(), hpK(), onPhase(n), onDeath(), x, y, z, R, group }
+                             rainOnDeath, openCore(), fireDoom(o: { target, dmg, heroDmg, radius, windup, hold, quiet, width }), cancelDoom(), hpK(), onPhase(n), onDeath(), x, y, z, R, group }
                              phases: 0 arriving, 1 pods (core shielded), 2 pods gone (core opens), 3 dying, 4 crashed
    swarm.backdrop(n)         the distant fleet (instanced, non-interactive); backdrop(0) removes it
    swarm.rain()              every living enemy loses power and crashes (the finale); the backdrop fleet falls out of the sky
@@ -32,7 +32,7 @@
    Full report: scratchpad p4/swarm/REPORT.md. */
 (function addSwarmStrings() {
   if (typeof I18N === 'undefined') return;
-  Object.assign(I18N.he, { ms_swarm: 'הנחיל', ms_scout: 'רחפן', ms_bomber: 'מפציץ', ms_walker: 'תלת־רגל', ms_elite: 'המשגיח', ms_plate: 'לוח מגן', ms_eye: 'העין', ms_mothership: 'ספינת האם', ms_pod: 'תותח', ms_core: 'הליבה' });
+  Object.assign(I18N.he, { ms_swarm: 'הנחיל', ms_scout: 'רחפן', ms_bomber: 'מפציץ', ms_walker: 'הולך', ms_elite: 'המשגיח', ms_plate: 'לוח מגן', ms_eye: 'העין', ms_mothership: 'ספינת האם', ms_pod: 'תותח', ms_core: 'הליבה' });
   Object.assign(I18N.en, { ms_swarm: 'The Swarm', ms_scout: 'Scout', ms_bomber: 'Bomber', ms_walker: 'Tripod', ms_elite: 'The Overseer', ms_plate: 'Shield plate', ms_eye: 'The Eye', ms_mothership: 'The Mothership', ms_pod: 'Cannon pod', ms_core: 'The Core' });
 })();
 
@@ -253,7 +253,7 @@ const MSwarm = {
       if (!e.tgt || !e.tgt.alive || e.retT <= 0) { const keepT = e.tgt && e.tgt.alive && e.tgt.team === 'town' && e.pref === 'town' && !(e.aggroT > 0); if (!keepT) acquire(e); e.retT = rnd(3, 5.5); }
       return e.tgt;
     }
-    const maxAtk = () => Math.max(1, Math.round((2 + (list.length > 9 ? 1 : 0)) * tune.aggro));
+    const maxAtk = () => Math.max(1, Math.round((3 + (list.length > 9 ? 1 : 0)) * tune.aggro));
     const setState = (e, s) => { e.state = s; e.st = 0; };
 
     /* ---------------- entities ---------------- */
@@ -378,7 +378,7 @@ const MSwarm = {
     /* ---------------- scout ---------------- */
     function spawnScout(o) {
       const e = newEnt('scout', o, { minAlt: 3.2, spin: rnd(2.4, 3.6) * (Math.random() < 0.5 ? -1 : 1), orbR: rnd(15, 25), orbH: rnd(7, 11.5), orbDir: Math.random() < 0.5 ? -1 : 1, orbA: 0, dodgeCd: rnd(1, 3), canAggro: 0.6, shots: 0, shotT: 0, phase: 0, sdx: 0, sdz: 1, spx: 0, spz: 0, ax: 0, ay: 0, az: 0, onKill: killFlyer });
-      Object.assign(e, mkSaucer(gScout)); e.cd = rnd(1.2, 3.2); applyTarget(e, o);
+      Object.assign(e, mkSaucer(gScout)); e.cd = o.cd !== undefined ? o.cd : rnd(1.2, 3.2); applyTarget(e, o);
       const c = homeP(); e.orbA = Math.atan2(e.z - c.z, e.x - c.x); setState(e, 'enter'); e.h = Math.atan2(c.x - e.x, c.z - e.z);
       e.obj.position.set(e.x, e.y, e.z); return e;
     }
@@ -1024,7 +1024,7 @@ const MSwarm = {
         const v = pts().village || { x: b.park.x, z: b.park.z }; x = best ? best.x : v.x; z = best ? best.z : v.z;
       }
       const R = o.radius || 20, y = gY(x, z), wu = o.windup || 1.8;
-      b.doom = { t: 0, windup: wu, hold: o.hold || 2.6, x, y, z, R, dmg: o.dmg === undefined ? 80 : o.dmg, heroDmg: o.heroDmg === undefined ? 45 : o.heroDmg, tele: F.tele(x, z, R, wu, HOT), aim: F.beam(HOT, 0.3), beam: null, tick: 0, exT: 0, fired: false };
+      b.doom = { t: 0, windup: wu, hold: o.hold || 2.6, x, y, z, R, dmg: o.dmg === undefined ? 80 : o.dmg, heroDmg: o.heroDmg === undefined ? 45 : o.heroDmg, tele: F.tele(x, z, R, wu, HOT), aim: F.beam(HOT, 0.3), beam: null, tick: 0, exT: 0, fired: false, quiet: !!o.quiet, width: o.width || 10 };
       b.charge = 1; snd('doomCharge', b.x, b.y, b.z, 1.6, 1); ctx.emit('doom', 'windup', x, z); return true;
     }
     function cancelDoom(b) { const d = b.doom; if (!d) return; endH(d.tele); endH(d.aim); endH(d.beam); b.doom = null; b.charge = 0; ctx.emit('doom', 'end', d.x, d.z); }
@@ -1033,15 +1033,15 @@ const MSwarm = {
       if (!d.fired) {
         if (d.aim && d.aim.set) d.aim.set(ox, oy, oz, d.x, d.y, d.z);
         if (d.t >= d.windup) {
-          d.fired = true; endH(d.aim); d.aim = null; endH(d.tele); d.tele = null; d.beam = F.beam(0xff7a3a, 10);
+          d.fired = true; endH(d.aim); d.aim = null; endH(d.tele); d.tele = null; d.beam = F.beam(0xff7a3a, d.width);
           F.flash(0xffc9a0, 0.5); F.shake(1.3); snd('doomFire', d.x, d.y, d.z, 2, 1); ctx.emit('doom', 'fire', d.x, d.z);
         }
       } else {
         const k = (d.t - d.windup) / d.hold;
-        if (d.beam && d.beam.set) { d.beam.width = 10 * (0.75 + Math.sin(time * 37) * 0.12) * (k > 0.85 ? Math.max(0.05, (1 - k) / 0.15) : 1); d.beam.set(ox, oy, oz, d.x, d.y, d.z); }
+        if (d.beam && d.beam.set) { d.beam.width = d.width * (0.75 + Math.sin(time * 37) * 0.12) * (k > 0.85 ? Math.max(0.05, (1 - k) / 0.15) : 1); d.beam.set(ox, oy, oz, d.x, d.y, d.z); }
         d.tick -= dt; if (d.tick <= 0) { d.tick = 0.2; const n = d.hold / 0.2; blast(d.x, d.y + 2, d.z, d.R, d.heroDmg / n, d.dmg / n, 'doom', b.ent); }
-        d.exT -= dt; if (d.exT <= 0) { d.exT = 0.22; const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * d.R * 0.8, ex = d.x + Math.cos(a) * r, ez = d.z + Math.sin(a) * r, ey = gY(ex, ez) + 1; F.explode(ex, ey, ez, rnd(1.4, 2.6), 0xff8a3a); burst(ex, ey, ez, 3, 6, Math.random() < 0.5 ? 2 : 0, 6, 0.7); F.shake(0.5); if ((d.rn = (d.rn || 0) + 1) % 2 === 0) F.ring(d.x, d.y + 0.4, d.z, d.R * 1.25, 0xff7a3a, 0.7); }
-        if (k >= 1) { endH(d.beam); F.explode(d.x, d.y + 2, d.z, 4, 0xffa050); burst(d.x, d.y + 2, d.z, 10, 9, 0, 7, 0.75); b.doom = null; b.charge = 0; ctx.emit('doom', 'end', d.x, d.z); }
+        d.exT -= dt; if (!d.quiet && d.exT <= 0) { d.exT = 0.22; const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * d.R * 0.8, ex = d.x + Math.cos(a) * r, ez = d.z + Math.sin(a) * r, ey = gY(ex, ez) + 1; F.explode(ex, ey, ez, rnd(1.4, 2.6), 0xff8a3a); burst(ex, ey, ez, 3, 6, Math.random() < 0.5 ? 2 : 0, 6, 0.7); F.shake(0.5); if ((d.rn = (d.rn || 0) + 1) % 2 === 0) F.ring(d.x, d.y + 0.4, d.z, d.R * 1.25, 0xff7a3a, 0.7); }
+        if (k >= 1) { endH(d.beam); if (!d.quiet) { F.explode(d.x, d.y + 2, d.z, 4, 0xffa050); burst(d.x, d.y + 2, d.z, 10, 9, 0, 7, 0.75); } b.doom = null; b.charge = 0; ctx.emit('doom', 'end', d.x, d.z); }
       }
     }
     function bossDie(b, info) {
@@ -1218,7 +1218,7 @@ const MSwarm = {
       const tm = u.target === 'mix' ? ((u.k & 1) ? 'town' : 'hero') : (u.target || (u.kind === 'walker' || u.kind === 'bomber' ? 'town' : 'hero')); let e;
       if (u.kind === 'walker') e = spawnWalker({ from: u.from, target: tm, hp: u.hp });
       else if (u.kind === 'mothership') e = spawnBoss(u.opts || {});
-      else { const p = spawnPos(u.kind, u.from, tm, u.k, u.n); e = SPAWN[u.kind]({ x: p.x, y: p.y, z: p.z, target: tm, hp: u.hp }); }
+      else { const p = spawnPos(u.kind, u.from, tm, u.k, u.n); e = SPAWN[u.kind](Object.assign({ x: p.x, y: p.y, z: p.z, target: tm, hp: u.hp }, u.opts)); }
       if (e) { e.wave = w; w.alive++; if (u.kind !== 'mothership') ctx.emit('swarmSpawn', e); }
     }
     function updWaves(dt) {
