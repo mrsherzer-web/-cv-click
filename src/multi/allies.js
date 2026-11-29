@@ -179,7 +179,7 @@
       return !!subEl && subEl.classList.contains('show') && time > myBarkEnd + 0.15;   // somebody else's line is up: never talk over the story
     }
     function bark(a, type, force) {
-      if (!allies.barks || !ctx.hud || !ctx.hud.say || disposed) return false;
+      if (!allies.barks || !ctx.hud || !ctx.hud.say || disposed || ctx.hud.visible === false) return false;   // no barks in the director's cutscenes
       const keys = family(a.who, type); if (!keys.length) return false;
       if (!force && (time - barkT < TUNE.barkGap || time - a.barkT < TUNE.barkSelf)) return false;
       if (subBusy()) return false;
@@ -538,9 +538,9 @@
       let sx = e.x + Math.cos(a.orbA) * R, sz = e.z + Math.sin(a.orbA) * R;
       const bossPart = e.kind === 'pod' || e.kind === 'core';
       if (!(bossPart && a.K.fly)) { const lx = sx - ax, lz = sz - az, ld = hyp2(lx, lz); if (ld > leash) { sx = ax + lx / ld * leash; sz = az + lz / ld * leash; } }
-      a.wx = sx; a.wz = sz; const d = hyp2(sx - a.x, sz - a.z); a.wspeed = d > 6 ? (a.fly ? a.K.flySpeed : a.K.run) : a.K.speed * 1.2; a.warrive = 1.4;
+      a.wx = sx; a.wz = sz; const d = hyp2(sx - a.x, sz - a.z); a.wspeed = d > 6 ? (a.fly ? a.K.flySpeed * (d > 40 ? 1.8 : 1) : a.K.run) : a.K.speed * 1.2; a.warrive = 1.4;
       const ge = gy(e.x, e.z), air = e.y - ge > 3.5;
-      if (a.K.fly) { a.wfly = air || a.kind === 'captain' || a.kind === 'titan' && a.data.air; a.wy = air ? clamp(e.y - (bossPart ? 18 : 1.5), gy(sx, sz) + 2, e.y + 3) : NaN; a.walt = a.kind === 'blaze' ? 2.2 : undefined; }
+      if (a.K.fly) { a.wfly = air || a.kind === 'captain' || a.kind === 'titan' && a.data.air; a.wy = air ? clamp(e.y - (bossPart ? (a.kind === 'blaze' ? 4 : 10) : 1.5), gy(sx, sz) + 2, e.y + 3) : NaN; a.walt = a.kind === 'blaze' ? 2.2 : undefined; }
       else a.wfly = false;
       if (hyp2(e.x - a.x, e.z - a.z) < R * 2.4 + 12) a.wface = Math.atan2(e.x - a.x, e.z - a.z);
     }
@@ -582,7 +582,7 @@
     ATK.king = (a, e) => {
       const d = hyp2(e.x - a.x, e.z - a.z), air = e.y - gy(e.x, e.z) > 4;
       if (!air && d < 17) startAct(a, { pose: 'slash', dur: 0.8, rel: 0.44, stop: true, cd: 2.1, e, fire: FIRE.kingWave });
-      else if (d < 42) startAct(a, { pose: 'slash', dur: 0.7, rel: 0.4, stop: true, cd: 1.7, e, fire: FIRE.kingCrescent });
+      else if (d < (e.kind === 'pod' || e.kind === 'core' ? 320 : 42)) startAct(a, { pose: 'slash', dur: 0.7, rel: 0.4, stop: true, cd: 1.7, e, fire: FIRE.kingCrescent });
       if (a.act && Math.random() < 0.25) bark(a, 'atk');
     };
     FIRE.kingWave = (a, act) => {
@@ -593,7 +593,7 @@
     };
     FIRE.kingCrescent = (a, act) => {
       const e = act.e, m = muzzle(a, 'handR'), L = lead(e, m.x, m.y, m.z, 48);
-      F('shoot', { x: m.x, y: m.y + 0.3, z: m.z, tx: L.x, ty: L.y, tz: L.z, speed: 48, team: 'good', dmg: 13 * dmgK(a), kind: 'shard', color: 0xffd23f, size: 0.42, homing: e, turn: 1.6, life: 2.5, owner: a.ent });
+      F('shoot', { x: m.x, y: m.y + 0.3, z: m.z, tx: L.x, ty: L.y, tz: L.z, speed: 48, team: 'good', dmg: 13 * dmgK(a), kind: 'shard', color: 0xffd23f, size: 0.42, homing: e, turn: 1.6, life: e.kind === 'pod' || e.kind === 'core' ? 8 : 2.5, owner: a.ent });
       snd('swordSwing', 'whoosh', a.x, a.y, a.z, 0.5, 1.15);
     };
     // STRIKER — explosive footballs that bend into the saucers
@@ -1153,7 +1153,7 @@
         a.poseNow = ap[0]; a.poseK = ap[1] < 0 ? u : smooth(Math.min(1, u * 1.6)) * ap[1]; a.poseT = st;
         if (a.kind === 'blaze' && !ar.fx) { ar.fx = true; F('explode', a.x, a.y + 1, a.z, { power: 0.5, color: 0xff9a3c, smoke: false, scorch: false, debris: false, quiet: true }); }
         if (giant && !ar.fx && u > 0.55) { ar.fx = true; F('ring', a.x, a.y + 0.1, a.z, { radius: 9, color: 0x9fe8ff, dur: 0.6 }); F('dust', a.x, a.y + 0.1, a.z, { size: 1.3, n: 7 }); F('shake', 0.5); snd('stomp', 'land', a.x, a.y, a.z, 1, 0.5); }
-        if (!ar.said && u > 0.15) { ar.said = true; if (time - barkT > 2.3) bark(a, 'hi', true); }
+        if (!ar.said && u > 0.15) { ar.said = true; if (!ar.quiet && time - barkT > 2.3) bark(a, 'hi', true); }
       }
       if (!ar.closed && st >= T2 + 0.3) { ar.closed = true; const p = a.data.portal; if (p) p.close(0.5); }
       a.vx = a.vy = a.vz = 0; a.fly = false; a.onGround = true;
@@ -1297,6 +1297,7 @@
           if (pts.length) { let cx = 0, cz = 0; for (const q of pts) { cx += q.x; cz += q.z; } cx /= pts.length; cz /= pts.length; const hx = h ? h.x : 0, hz = h ? h.z : 0, d = hyp2(cx - hx, cz - hz) || 1; p = { x: cx + (cx - hx) / d * 6, z: cz + (cz - hz) / d * 6, h: Math.atan2(hx - cx, hz - cz) }; }
         } else p = pts.length ? pts[slot++ % pts.length] : null;
         const al = summon(id, p ? { x: p.x, z: p.z, h: p.h } : null, (a2) => fin1(id, a2));
+        if (al && al.data.arrive && onEach) al.data.arrive.quiet = true;   // the caller voices the arrivals
         if (!al) fin1(id, null);
       }));
     }
@@ -1329,7 +1330,8 @@
         endTask(a); a.queue.length = 0; a.act = null; a.setMode('script'); a.setPose(null);
         const done = () => { a.faceTo = { x: a.x + Math.sin(hh) * 30, z: a.z + Math.cos(hh) * 30 }; a.wface = hh; a.h = Number.isFinite(hh) ? hh : a.h; if (pose) a.setPose(pose[0], pose[1]); st.pending--; };
         st.members.push({ a, x, z, h: hh, done }); st.pending++;
-        if (o.instant || a.state === 'arrive') { teleport(a, x, z, hh, gy(x, z)); if (a.state === 'arrive') { a.state = 'act'; a.ent.alive = true; a.hidden = false; a.scale = 1; } done(); }
+        // far away (or still arriving): straight to the spot; near: walk there
+        if (o.instant || a.state === 'arrive' || hyp2(x - a.x, z - a.z) > (o.walk || 18)) { teleport(a, x, z, hh, gy(x, z)); if (a.state === 'arrive') { const pt = a.data.portal; if (pt) pt.close(0.3); a.data.portal = null; a.state = 'act'; a.ent.alive = true; a.hidden = false; a.scale = 1; } done(); }
         else a.goTo(x, z, { fly: false, speed: a.K.run, arrive: 0.3, h: hh, onArrive: done });
       };
       for (let i = 0; i < N; i++) {
