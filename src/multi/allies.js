@@ -488,7 +488,8 @@
       for (let i = 0; i < ents.length; i++) {
         const e = ents[i]; if (!targetable(e)) continue;
         const dx = e.x - ax, dz = e.z - az, dh = hyp2(dx, dz), bossPart = e.kind === 'pod' || e.kind === 'core';
-        if (dh > (bossPart ? 330 : maxR)) continue;
+        const townThreat = e.kind === 'walker' && e.tgt && e.tgt.team === 'town' || e.kind === 'bomber' && e.state === 'run';
+        if (dh > (bossPart ? 330 : titan && townThreat ? 150 : maxR)) continue;   // Titan flies out to save the houses
         let s = bossPart ? 34 + dh * 0.12 : dh + hyp2(e.x - a.x, e.z - a.z) * 0.25, pr = '';
         s += pref[e.kind] || 0;
         if (h && e.tgt === h) s -= 6;
@@ -555,7 +556,7 @@
       const e = a.target;
       if (!e) { slotAround(a, anc, dt); return; }
       const R = a.rangeFor ? a.rangeFor(a, e) : a.K.range || 10;
-      engage(a, e, anc.x, anc.z, guard ? 9 : TUNE.leash, R, dt);
+      engage(a, e, anc.x, anc.z, guard ? 9 : a.kind === 'titan' && (a.prio === 'walker' || a.prio === 'bomber') ? 160 : TUNE.leash, R, dt);
     }
     function brainFollow(a, dt) {
       const h = hero(); if (!h) { a.wx = a.x; a.wz = a.z; a.wspeed = 0; return; }
@@ -746,7 +747,7 @@
       if (d.modeT <= 0) { d.air = !d.air; d.modeT = d.air ? rnd(5, 8) : rnd(4, 7); }
       brainFight(a, dt);
       const e = a.target;
-      if (e && (e.kind === 'pod' || e.kind === 'core' || e.y - gy(e.x, e.z) > 30)) { d.air = true; a.wfly = true; }
+      if (e && (e.kind === 'pod' || e.kind === 'core' || e.y - gy(e.x, e.z) > 30 || h && hyp2(e.x - h.x, e.z - h.z) > 40)) { d.air = true; a.wfly = true; }
       if (e && !d.air && h && h.alive && a.mode === 'fight') {   // ground: at the hero's side, between him and the threat
         const th = Math.atan2(e.x - h.x, e.z - h.z), side = wrap(th - (h.h || 0)) > 0 ? 1 : -1, ang = th + side * 1.15;
         a.wx = h.x + Math.sin(ang) * 4.6; a.wz = h.z + Math.cos(ang) * 4.6; a.wfly = false; a.wy = NaN;
