@@ -26,7 +26,7 @@ const MTunnel = {
     { id: 'captain', A: '#1c0640', B: '#8a3cff', C: '#ff5a6e', P: 0, hemi: ['#c69cff', '#280a40'], pose: 'fly', pk: 1 },
     { id: 'blaze', A: '#3a0800', B: '#ff6a12', C: '#ffd27a', P: 2, hemi: ['#ffb070', '#401000'], pose: 'fly', pk: 0.55 },
     { id: 'astro', A: '#5a86b8', B: '#dfe9f5', C: '#ffffff', P: 3, hemi: ['#ffffff', '#6080a8'], pose: 'float', pk: 1.1 },
-    { id: 'gold', A: '#4a2a00', B: '#ffc04a', C: '#fff4c8', P: 0, hemi: ['#ffe0a0', '#402000'] },
+    { id: 'gold', A: '#3a1c00', B: '#ff9418', C: '#ffe08a', P: 0, hemi: ['#ffe0a0', '#402000'] },
   ],
   KIND: {
     crystal: { r: 0.75, glow: '#c07bff', gs: 2.2, spin: 2 }, arrow: { r: 0.4, glow: '#ffd23f', gs: 1.2, spin: 0, vz: 16 },
@@ -368,12 +368,12 @@ const MTunnel = {
     // the set piece: the other Ido
     this.at(5.2, () => this.variantIn(Z.id));
     this.at(5.9, () => { this.shotTo = 1; this.cine(true); });
-    this.at(6.4, () => this.say(Z.id, 'mt_' + c + '1', 2.5));
-    this.at(9.0, () => this.say('ido', 'mt_' + c + '2', 1.5));
-    this.at(10.3, () => { this.shotTo = 0; this.cine(false); });
-    this.at(10.45, () => { this.say(Z.id, 'mt_' + c + '3', 1.7); this.vrTo('toss'); });
-    this.at(11.5, () => this.sparkLine(1.0, true));
-    this.at(12.1, () => this.vrTo('exit'));
+    this.at(6.35, () => this.say(Z.id, 'mt_' + c + '1', 2.45));
+    this.at(8.75, () => this.say('ido', 'mt_' + c + '2', 1.35));
+    this.at(9.9, () => { this.shotTo = 0; this.cine(false); });
+    this.at(10.05, () => { this.say(Z.id, 'mt_' + c + '3', 1.7); this.vrTo('toss'); });
+    this.at(11.1, () => this.sparkLine(0.9, true));
+    this.at(11.7, () => this.vrTo('exit'));
     this.at(K.zone - 2, () => this.openGate(i + 2));
   },
   startOutro() {
@@ -452,7 +452,7 @@ const MTunnel = {
     if (this.bot) { const b = this.botSteer(); ix = b.x; iy = b.y; }
     else {
       const mv = H.moveInput ? H.moveInput() : { x: 0, y: 0, mag: 0 }; ix = mv.x; iy = -mv.y;
-      if (!mv.mag && window.Input && Input.touchMode && Input.stickVec) { const s = Input.stickVec('aim'); if (s && s.mag) { ix = s.x; iy = -s.y; } }
+      if (!mv.mag && typeof Input !== 'undefined' && Input.touchMode && Input.stickVec) { const s = Input.stickVec('aim'); if (s && s.mag) { ix = s.x; iy = -s.y; } }
     }
     const tx = ix * K.maxV * ctl, ty = iy * K.maxV * ctl, a = Math.min(1, dt * K.accel);
     this.vx += (tx - this.vx) * a; this.vy += (ty - this.vy) * a;
@@ -638,13 +638,13 @@ const MTunnel = {
       k.x = k.x0 + (k.tx - k.x0) * e; k.y = k.y0 + (k.ty - k.y0) * e + Math.sin(e * Math.PI) * 1.6; k.z = k.z0 + (-16 - k.z0) * e;
       if (k.k >= 1) k.st = 'come';
     } else if (k.st === 'come') {
-      const z0 = k.z; k.z += 6.4 * dt; k.x = k.tx + Math.sin(k.ph * 2.1) * 0.15; k.y = k.ty + Math.cos(k.ph * 1.7) * 0.15;
+      const z0 = k.z; k.z += 8 * dt; k.x = k.tx + Math.sin(k.ph * 2.1) * 0.15; k.y = k.ty + Math.cos(k.ph * 1.7) * 0.15;
       if (z0 < 0 && k.z >= 0) {
         const cy = Math.max(this.py - 0.8, Math.min(this.py + 0.6, k.y)), d = Math.hypot(k.x - this.px, k.y - cy), sl = this.$ ? this.$.tokSlot[this.order(k.id)] : null;
         if (d < this.TUNE.catchR) {
           k.st = 'got'; k.k = 0; this.tokens.push(k.id);
-          this.sfx('tokenGet', { vol: 1 }, 'star'); this.burst(k.x, k.y, 0, 40, this.ACC[k.id], 8, 0.9); this.burst(k.x, k.y, 0, 20, '#ffffff', 5, 0.5);
-          if (this.H.doFlash) this.H.doFlash(1, 0.95, 0.8, 0.3);
+          this.sfx('tokenGet', { vol: 1 }, 'star'); this.burst(k.x, k.y, -0.5, 30, this.ACC[k.id], 8, 0.8); this.burst(k.x, k.y, -0.5, 10, '#ffffff', 5, 0.4);
+          if (this.H.doFlash) this.H.doFlash(1, 0.95, 0.8, 0.16);
           if (sl) { sl.classList.remove('next'); sl.classList.add('got'); }
           this.pop('mt_tok', this.ACC[k.id], { n: this.vname(k.id) }, true);
           this.say('ido', 'mt_got', 1.2);
@@ -673,8 +673,8 @@ const MTunnel = {
     if (r.rig) r.rig.group.visible = !blink && this.dissolve < 0.98;
     if (this.dissolve > 0) {
       this.dissolve = Math.min(1, this.dissolve + dt / 2.0);
-      const d = this.dissolve, n = Math.round((this.q === 'low' ? 30 : 60) * dt * 60 * (0.3 + d) / 4);
-      for (let i = 0; i < n; i++) { const h = (Math.random() - 0.35) * 1.9; this.emit(this.px + (Math.random() - 0.5) * 0.7, this.py + h * 0.9, -h * 0.45 + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 3, (Math.random() - 0.2) * 3, 4 + Math.random() * 10, Math.random() < 0.7 ? '#ffd27a' : '#ffffff', 0.12 + Math.random() * 0.2, 1.1, Math.random() < 0.3 ? 1 : 0, false, false, 2.6); }
+      const d = this.dissolve, n = Math.round((this.q === 'low' ? 5 : 9) * dt * 60 * (0.3 + d));
+      for (let i = 0; i < n; i++) { const h = (Math.random() - 0.35) * 1.9; this.emit(this.px + (Math.random() - 0.5) * 0.7, this.py + h * 0.9, -h * 0.45 + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 3, (Math.random() - 0.2) * 3, 4 + Math.random() * 10, Math.random() < 0.85 ? '#ffb83a' : '#fff0c0', 0.06 + Math.random() * 0.12, 1.1, Math.random() < 0.4 ? 1 : 0, false, false, 3.2); }
       if (r.rig) r.rig.group.scale.setScalar(1 - d * 0.25);
       this.white = Math.max(0, (d - 0.2) / 0.8); this.dom = Math.max(0, (d - 0.72) / 0.28);
     }
@@ -701,7 +701,7 @@ const MTunnel = {
       const f = this.capU.uCf.value, bb = this.capU.uCb.value, fb = gz ? B1 : B, fc = gz ? C1 : Cc;
       f.setRGB(fb.r * 1.6 + fc.r * 0.4, fb.g * 1.6 + fc.g * 0.4, fb.b * 1.6 + fc.b * 0.4); bb.setRGB(A.r * 0.8 + B.r * 0.35, A.g * 0.8 + B.g * 0.35, A.b * 0.8 + B.b * 0.35); }
     this.hitT = Math.max(0, this.hitT - dt * 2.5); U.uHit.value = this.hitT;
-    this.flashT = Math.max(0, this.flashT - dt * 2.2); U.uGate.value = this.flashT * 0.5 + this.white * this.white * 1.2;
+    this.flashT = Math.max(0, this.flashT - dt * 2.2); U.uGate.value = this.flashT * 0.5 + this.white * this.white * this.white * 0.8;
     this.strU.uW.value = this.dist; this.strU.uSpeed.value = v; this.strU.uK.value = 1 + this.white;
     // the gate ring
     const g = this.gate;
@@ -873,7 +873,7 @@ const MTunnel = {
     $.who.textContent = this.vname(who); $.sub.style.setProperty('--c', this.ACC[who] || '#fff'); $.line.textContent = t(key);
     $.sub.classList.add('on'); this.subT = dur || 2;
   },
-  help(on) { const $ = this.$; if (!$) return; if (on) $.help.textContent = t(window.Input && Input.touchMode ? 'mt_help_t' : 'mt_help'); $.help.classList.toggle('on', !!on); },
+  help(on) { const $ = this.$; if (!$) return; if (on) $.help.textContent = t(typeof Input !== 'undefined' && Input.touchMode ? 'mt_help_t' : 'mt_help'); $.help.classList.toggle('on', !!on); },
   cine(on) { if (this.$) this.$.cine.classList.toggle('on', !!on); },
   zoneCard(i) {
     const $ = this.$, Z = this.ZONES[i + 1]; if (!$) return;
