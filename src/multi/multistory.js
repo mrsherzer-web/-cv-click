@@ -169,8 +169,8 @@ const HMultiStory = {
     pulse: { hp: 0.6, dmg: 0.35, town: 0.3, aggro: 0.5 }, boots: { hp: 1, dmg: 0.5, town: 0.5, aggro: 0.6 },
     w1: { hp: 0.9, dmg: 0.7, town: 0.6, aggro: 0.9 }, shield: { hp: 0.8, dmg: 0.35, town: 0.3, aggro: 1.4 },
     w2: { hp: 1, dmg: 0.8, town: 0.8, aggro: 1 }, missiles: { hp: 0.8, dmg: 0.5, town: 0.5, aggro: 0.8 },
-    w3: { hp: 1, dmg: 0.9, town: 0.85, aggro: 1.05 }, beam: { hp: 1, dmg: 0.5, town: 0.5, aggro: 0.8 },
-    w4: { hp: 1.15, dmg: 0.9, town: 0.85, aggro: 1.1 }, boss: { hp: 1.3, dmg: 0.9, town: 0.85, aggro: 1.1 }, boss2: { hp: 1.3, dmg: 1, town: 0.9, aggro: 1.15 },
+    w3: { hp: 1, dmg: 1, town: 0.85, aggro: 1.2 }, beam: { hp: 1, dmg: 0.5, town: 0.5, aggro: 0.8 },
+    w4: { hp: 1.15, dmg: 1, town: 0.85, aggro: 1.25 }, boss: { hp: 1.3, dmg: 1, town: 0.85, aggro: 1.25 }, boss2: { hp: 1.3, dmg: 1.1, town: 0.9, aggro: 1.3 },
     finale: { hp: 1, dmg: 0, town: 0, aggro: 0.2 },
   },
 
