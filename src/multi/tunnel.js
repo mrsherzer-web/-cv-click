@@ -24,15 +24,15 @@ const MTunnel = {
     { id: 'king', A: '#06103a', B: '#2a5cff', C: '#ffd23f', P: 0, hemi: ['#8fb0ff', '#0a1030'], pose: 'float', pk: 0.7 },
     { id: 'striker', A: '#167a30', B: '#0a2a14', C: '#d8ffe0', P: 1, hemi: ['#d8ffe0', '#10401a'], pose: 'fallfree', pk: 0.45 },
     { id: 'captain', A: '#1c0640', B: '#8a3cff', C: '#ff5a6e', P: 0, hemi: ['#c69cff', '#280a40'], pose: 'fly', pk: 1 },
-    { id: 'blaze', A: '#3a0800', B: '#ff6a12', C: '#ffd27a', P: 2, hemi: ['#ffb070', '#401000'], pose: 'fly', pk: 0.55 },
-    { id: 'astro', A: '#5a86b8', B: '#dfe9f5', C: '#ffffff', P: 3, hemi: ['#ffffff', '#6080a8'], pose: 'float', pk: 1.1 },
+    { id: 'blaze', A: '#260400', B: '#d4480a', C: '#ffc46a', P: 2, hemi: ['#ffb070', '#401000'], pose: 'fly', pk: 0.55 },
+    { id: 'astro', A: '#2f5f9c', B: '#9fc0e4', C: '#ffffff', P: 3, hemi: ['#ffffff', '#5070a0'], pose: 'float', pk: 1.1 },
     { id: 'gold', A: '#3a1c00', B: '#ff9418', C: '#ffe08a', P: 0, hemi: ['#ffe0a0', '#402000'] },
   ],
   KIND: {
-    crystal: { r: 0.75, glow: '#c07bff', gs: 2.2, spin: 2 }, arrow: { r: 0.4, glow: '#ffd23f', gs: 1.2, spin: 0, vz: 16 },
-    shield: { r: 0.9, glow: '#ffe27a', gs: 1.8, spin: 3 }, ball: { r: 0.62, glow: '#c8ffe4', gs: 1.6, spin: 7 },
-    ring: { r: 1.7, glow: '#ff5a6e', gs: 0, spin: 0.8 }, fireball: { r: 0.8, glow: '#ff9a3c', gs: 3.6, spin: 2 },
-    sat: { r: 1.05, glow: '#cfe6ff', gs: 1.5, spin: 1.1 }, wrench: { r: 0.72, glow: '#e8f4ff', gs: 1.1, spin: 6 },
+    crystal: { r: 0.85, glow: '#c07bff', gs: 2.2, spin: 2 }, arrow: { r: 0.45, glow: '#ffd23f', gs: 1.0, spin: 0, vz: 16 },
+    shield: { r: 1.0, glow: '#ffe27a', gs: 1.8, spin: 3 }, ball: { r: 0.72, glow: '#c8ffe4', gs: 1.6, spin: 7 },
+    ring: { r: 1.7, glow: '#ff5a6e', gs: 0, spin: 0.8 }, fireball: { r: 0.9, glow: '#ff9a3c', gs: 3.6, spin: 2 },
+    sat: { r: 1.2, glow: '#cfe6ff', gs: 1.5, spin: 1.1 }, wrench: { r: 0.85, glow: '#e8f4ff', gs: 1.1, spin: 6 },
     banner: { r: 1, spin: 0.4 }, flood: { r: 1, spin: 0 }, rock: { r: 1, spin: 1.2 }, token: { r: 0.4, spin: 3 },
   },
   ICON: { king: '👑', striker: '⚽', captain: '⚡', blaze: '🔥', astro: '🚀' },
@@ -189,11 +189,11 @@ const MTunnel = {
             float L = 360.0, s = fract(aSeed.z + uW / L * (0.75 + 0.5 * aSeed.w));
             float z = -L + s * (L + 14.0), len = (3.0 + uSpeed * 0.16) * (0.5 + aSeed.w);
             vec2 dir = vec2(cos(aSeed.x), sin(aSeed.x)), tg = vec2(-dir.y, dir.x);
-            vec3 p = vec3(dir * aSeed.y + tg * aCor.x * (0.04 + 0.06 * aSeed.w), z - aCor.y * len);
+            vec3 p = vec3(dir * aSeed.y + tg * aCor.x * (0.03 + 0.045 * aSeed.w), z - aCor.y * len);
             vA = smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.9, 1.0, s)); vC = aCor; vK = aSeed.w;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(bend(p), 1.0); }`,
         fragmentShader: `uniform vec3 uC2, uC3; uniform float uK; varying float vA; varying vec2 vC; varying float vK;
-          void main(){ vec3 c = mix(uC2, uC3, step(0.62, vK)) * (0.7 + 1.5 * vK) * uK; float a = vA * (1.0 - abs(vC.x)) * (1.0 - vC.y * 0.85);
+          void main(){ vec3 c = mix(uC2, uC3, step(0.62, vK)) * (0.45 + 1.1 * vK) * uK; float a = vA * (1.0 - abs(vC.x)) * (1.0 - vC.y * 0.85);
             gl_FragColor = vec4(c * a, 1.0);` + OUT + '}' }, ADD));
       const m = this.streaks = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
     }
@@ -292,13 +292,13 @@ const MTunnel = {
     const P2 = Math.PI / 2, s = lo ? 1 : 2;
     const G = {
       crystal: [merge([part(new T.OctahedronGeometry(0.72, 0), '#b87bff', 2.2, new T.Matrix4().makeScale(0.75, 1.5, 0.75), true)]), true],
-      arrow: [merge([part(new T.CylinderGeometry(0.035, 0.035, 2.0, 5), '#ffcf4a', 1.8, M(0, 0, 0, P2)), part(new T.ConeGeometry(0.12, 0.4, 6), '#e8f4ff', 4, M(0, 0, 1.15, P2)),
+      arrow: [merge([part(new T.CylinderGeometry(0.06, 0.06, 2.0, 5), '#ffcf4a', 2.6, M(0, 0, 0, P2)), part(new T.ConeGeometry(0.16, 0.45, 6), '#ffffff', 5, M(0, 0, 1.18, P2)),
         part(new T.BoxGeometry(0.02, 0.22, 0.4), '#ff4a5a', 2, M(0, 0, -0.85)), part(new T.BoxGeometry(0.22, 0.02, 0.4), '#ff4a5a', 2, M(0, 0, -0.85))]), true],
       shield: [merge([part(new T.CylinderGeometry(0.86, 0.86, 0.12, 10 * s), '#34508f', 1, M(0, 0, 0, P2)), part(new T.TorusGeometry(0.86, 0.075, 4, 10 * s), '#ffd23f', 1, M(0, 0, 0)),
         part(new T.BoxGeometry(0.16, 1.1, 0.04), '#c8202a', 1, M(0, 0, 0.07)), part(new T.BoxGeometry(1.1, 0.16, 0.04), '#c8202a', 1, M(0, 0, 0.07)), part(new T.SphereGeometry(0.17, 8, 6), '#ffd23f', 1, M(0, 0, 0.1))]), false],
       ball: [merge([part(new T.IcosahedronGeometry(0.6, 1), ['#f4f4f4', '#141414'], 1, null, (f) => (f % 4 === 0 ? 1 : 0))]), false],
       ring: [merge([part(new T.TorusGeometry(1.7, 0.13, 6, 16 * s), '#ff3a5e', 2.6), part(new T.TorusGeometry(1.7, 0.045, 4, 16 * s), '#ffe0e8', 4.5, M(0, 0, 0.06))]), true],
-      fireball: [merge([part(new T.IcosahedronGeometry(0.75, 1), ['#ff6a12', '#ffd23f', '#fff0b0'], 3.2, null, () => (Math.random() < 0.5 ? 0 : Math.random() < 0.7 ? 1 : 2))]), true],
+      fireball: [merge([part(new T.IcosahedronGeometry(0.75, 1), ['#ff8a22', '#ffe04f', '#fff6d0'], 4.2, null, () => (Math.random() < 0.5 ? 0 : Math.random() < 0.7 ? 1 : 2))]), true],
       sat: [merge([part(new T.BoxGeometry(0.7, 0.7, 0.9), '#d4a440', 1), part(new T.BoxGeometry(1.7, 0.04, 0.7), '#1a3f9a', 1, M(1.2, 0, 0)), part(new T.BoxGeometry(1.7, 0.04, 0.7), '#1a3f9a', 1, M(-1.2, 0, 0)),
         part(new T.ConeGeometry(0.32, 0.3, 8, 1, true), '#e8e8e8', 1, M(0, 0.5, 0)), part(new T.CylinderGeometry(0.02, 0.02, 0.5, 4), '#cccccc', 1, M(0, 0.6, 0))]), false],
       wrench: [merge([part(new T.BoxGeometry(0.16, 1.3, 0.08), '#b8c2cc', 1), part(new T.TorusGeometry(0.22, 0.08, 4, 8, Math.PI * 1.5), '#b8c2cc', 1, M(0, 0.78, 0, 0, 0, -Math.PI * 0.25)),
@@ -485,7 +485,7 @@ const MTunnel = {
     const D = this.KIND[kind], z0 = -(v + (D.vz || 0)) * K.lead;
     const add = (x, y, o) => {
       const r = Math.hypot(x, y), lim = K.disc + 0.4; if (r > lim) { x *= lim / r; y *= lim / r; }
-      const ob = Object.assign({ k: kind, x, y, z: z0, vx: 0, vy: 0, vz: D.vz || 0, r: D.r, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, sx: (Math.random() - 0.5) * D.spin * 2, sy: (Math.random() - 0.5) * D.spin * 2, sz: (Math.random() - 0.5) * D.spin, sc: 1, tint: null, zi }, o || {});
+      const ob = Object.assign({ k: kind, x, y, z: z0, vx: 0, vy: 0, vz: D.vz || 0, r: D.r, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, sx: (Math.random() - 0.5) * D.spin * 2, sy: (Math.random() - 0.5) * D.spin * 2, sz: (Math.random() - 0.5) * D.spin, sc: kind === 'ring' ? 1 : kind === 'arrow' ? 1.6 : 1.4, tint: null, zi }, o || {});
       this.obs.push(ob); list.push(ob); return ob;
     };
     const j = () => (Math.random() - 0.5) * 0.8;
@@ -722,7 +722,13 @@ const MTunnel = {
       if (far < 1) C.multiplyScalar(far);
       kd.im.setColorAt(kd.n, C); kd.n++;
       const D = this.KIND[o.k];
-      if (D.gs && !o.deco) { const gc = this.lc(o.tint || D.glow), pul = 0.75 + 0.25 * Math.sin(c * 9 + o.rx); pts.push(o.x, o.y, o.z, gc.r * pul, gc.g * pul, gc.b * pul, 0.55 * far, D.gs * o.sc, 0); }
+      if (!o.deco && !o.done) {
+        // on a collision course: a pulsing red warning glow (it turns back to normal once Ido is out of the way)
+        let dang = false;
+        if (o.z > -v * 2.1 && o.z < -2) { const d = Math.hypot(o.x - this.px, o.y - Math.max(this.py - 0.8, Math.min(this.py + 0.6, o.y))); dang = o.ring ? Math.abs(Math.hypot(this.px - o.x, this.py - o.y) - 1.7) < 0.55 : d < o.r * 0.78 + this.TUNE.hitR + 0.3; }
+        if (dang) { const pul = 0.6 + 0.4 * Math.sin(c * 22); pts.push(o.x, o.y, o.z, 3 * pul, 0.35 * pul, 0.25 * pul, 0.85, (o.ring ? 4.2 : Math.max(1.6, D.gs * 1.25)) * o.sc, 0); }
+        else if (D.gs) { const gc = this.lc(o.tint || D.glow), pul = 0.75 + 0.25 * Math.sin(c * 9 + o.rx); pts.push(o.x, o.y, o.z, gc.r * pul, gc.g * pul, gc.b * pul, 0.55 * far, D.gs * o.sc, 0); }
+      }
     }
     const tk = this.tok;
     if (tk && tk.st !== 'miss') {
@@ -763,11 +769,11 @@ const MTunnel = {
     const px = this.px, py = this.py, s = this.shot, e = s * s * (3 - 2 * s), side = this.vr ? this.vr.side : 1;
     this.shake = Math.max(0, this.shake - dt * 1.8);
     // behind (+z) -> an orbit round the side -> in front (-z) looking back at his face
-    const ang = e * Math.PI, rad = 4.3 + (2.75 - 4.3) * e, hy = 1.0 + (0.5 - 1.0) * e;
+    const ang = e * Math.PI, rad = 4.5 + (2.75 - 4.5) * e, hy = 1.65 + (0.5 - 1.65) * e;
     const ox = -side * Math.sin(ang) * rad * 0.55, oz = Math.cos(ang) * rad;
     const gx = px * 0.62, gy = py * 0.62;
     const cx = gx + (px - gx) * e + ox, cy = gy + (py - gy) * e + hy, cz = oz;
-    const lx = px * 0.78 + (px - side * 0.15 - px * 0.78) * e, ly = py * 0.78 + 0.1 + (py + 0.45 - py * 0.78 - 0.1) * e, lz = -14 + (0.4 + 14) * e;
+    const lx = px * 0.78 + (px - side * 0.15 - px * 0.78) * e, ly = py * 0.78 + 0.25 + (py + 0.45 - py * 0.78 - 0.25) * e, lz = -18 + (0.4 + 18) * e;
     const sh = this.shake * this.shake * 0.35, j = this.phase === 'outro' ? 0.03 : 0.012 * Math.min(1, this.speed / 60);
     cam.position.set(cx + (Math.random() - 0.5) * (sh + j), cy + (Math.random() - 0.5) * (sh + j), cz);
     cam.up.set(0, 1, 0); cam.lookAt(lx, ly, lz);
