@@ -92,7 +92,11 @@
       ma_big_down1: "Down. Takes a while to get up when you're this big.", ma_big_up1: 'Standing!', ma_big_bye1: "Size isn't everything. But it helps.",
     },
   };
-  if (typeof I18N !== 'undefined') { Object.assign(I18N.he, STR.he); Object.assign(I18N.en, STR.en); }
+  if (typeof I18N !== 'undefined') {
+    Object.assign(I18N.he, STR.he); Object.assign(I18N.en, STR.en);
+    // the HUD names the Big One 'big'; callers that use the ally id 'giant' (hud.say / hud.allies) get the same name
+    if (!I18N.he.mh_n_giant) I18N.he.mh_n_giant = 'הגדול'; if (!I18N.en.mh_n_giant) I18N.en.mh_n_giant = 'The Big One';
+  }
   const tr = (k) => (typeof t === 'function' ? t(k) : (STR.he[k] || k));
   // the keys of one line family: ma_<who>_<type>1..n
   const FAM = {};
@@ -829,7 +833,7 @@
         a.h = a.h + wrap(tk.h - a.h) * damp(14, dt);
         r.group.rotation.x = 0.6 * (1 - smooth(u * 2));
         if (u < 0.55) { a.poseNow = 'hover'; a.poseK = 1; a.poseT = tk.t; } else { a.poseNow = 'land3'; a.poseK = 0; a.poseT = 0; }
-        a.jetK = 1.8 * (1 - u);
+        a.jetK = 1.3 * (1 - u);
         if (u >= 1) { tk.ph = 2; tk.t2 = 0; impactFx(a, tk); }
       } else if (tk.ph === 2) {   // the crouch: fist on the ground, the dust settles
         tk.t2 += dt; a.poseNow = 'land3'; a.poseK = 0; a.poseT = 0; a.jetK = 0; r.group.rotation.x = 0;
@@ -843,11 +847,10 @@
     }
     function impactFx(a, tk) {
       const x = tk.x, z = tk.z, g = tk.g; a.y = g; a.vy = 0; a.vx = a.vz = 0; a.fly = false; a.onGround = true;
-      F('dust', x, g + 0.1, z, { size: 1.5, n: 9, ring: true, speed: 8, alpha: 0.45 });
+      F('dust', x, g + 0.1, z, { size: 1.1, n: 6, ring: true, speed: 8, alpha: 0.35 });   // light: the crouch must stay readable
       F('ring', x, g + 0.1, z, { radius: 8.5, color: TITAN_COL, dur: 0.65 });
       F('impact', x, g + 0.3, z, { color: TITAN_COL, size: 2.6, ground: true });
       if (tk.dmg > 0) { const near = ctx.inSphere('bad', x, g + 1, z, 6); for (let i = 0; i < near.length; i++) ctx.hurt(near[i], tk.dmg, { kind: 'land', src: a.ent, x, y: g + 0.5, z }); }
-      const w = ctx.world; if (w && w.dust) { try { w.dust(x, g, z, 2.2, 5); } catch (err) { /* optional */ } }
       F('spark', x, g + 0.3, z, 14, TITAN_COL); F('shake', 0.75); F('flash', 0xd9ccff, 0.1);
       snd('titanLand', 'land', x, g, z, 1, 0.75); snd('impact', 'impact', x, g, z, 0.7, 0.6);
       ctx.emit('ally', 'titan', 'land', a);
