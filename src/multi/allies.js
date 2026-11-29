@@ -6,7 +6,7 @@
    An ally object `a` = { id, kind, rig, ent, x, y (FEET height), z, h, mode, state, hp/maxHp/alive (getters over ent),
      setMode(m), goTo(x, z, { fly, speed, y, alt, onArrive }), stop(), face(x, z) | face(null), setPose(name | null, k), say(key) }.
    ent = the kernel entity { team 'good', kind = id, keep true, x, y, z (hit-sphere centre), r, hp, maxHp, ally: a }.
-   Titan adds: power, landAt, setVisor, give, dropCell, shieldHero, revive, down, up, channel (see the API block at the end).
+   Titan adds: power, landAt, setVisor, give, dropCell, shieldHero, revive, down, up, channel (the API block at the end of the file).
    Allies never die: at 0 hp they are down for ~8 s and get back up. Battle barks only (rate limited); story lines are the director's. */
 (function () {
   'use strict';
@@ -1563,3 +1563,15 @@
   };
   window.MAllies = MAllies;
 })();
+/* API (exact; details and tests in the allies REPORT):
+   allies = MAllies.init(ctx)            list, titan, mode ('fight' = default for arrivals), barks, hudSync (false), autoRevive (false), tune
+     spawnTitan({ x, z, h, mode = 'idle', hidden, visor })                  -> titan (re-places the existing one)
+     summon(id, { x, z, h, mode }, onArrive(ally))                          -> ally   id: king striker captain blaze astro ceo giant ('big')
+     assemble(ids, onEach(id, ally), onDone(list), { gap })                 staggered at world.points.alliesPortals; onEach = caller voices them
+     get(id) · setMode(m, { titan: false }) · channel(on, target, { dps, delay }) · lineup(onDone, { hero, instant, walk, timeout })
+     dismiss(onDone, { titan, ids, gap, to }) · remove(id) · clear(withTitan) · hudList() · update(dt) · dispose()
+   ally: id kind rig ent x y(feet) z h fly mode state target hp maxHp alive · setMode goTo(x, z, { fly, speed, y, alt, arrive, h, onArrive })
+     stop face(x, z)|face(null) setPose(name|null, k) teleport(x, z, h, y) guard(x, z) say(type) channel(on, target, o) down(onDone) up()
+   titan: + power, landAt(x, z, onDone, { h, from, time, hold, rise, dmg, onImpact }), setVisor(open), give(id, onCaught), dropCell('hp'|'energy'),
+     shieldHero(dur, { invuln }), revive(onDone, { hp })
+   events: ctx.emit('ally', id, 'arrive'|'leave'|'down'|'up'|'land'|'caught'|'cell'|'revive'|'repair', x) */
