@@ -1971,6 +1971,34 @@
   // a skinned standard material whose look comes from a per-vertex `look` attribute, so one draw call can mix cloth,
   // polished metal and glowing seams. Rigid extras (Titan's cannon and face plate, the king's sword, the ball) are small
   // separate meshes on the bones; the gadget accessories are extra SkinnedMeshes that share the rig's skeleton.
+  //
+  // API REFERENCE (rig space: feet at the origin, +z = facing, +x = the rig's LEFT, metres, radians)
+  //   person('ido', { outfit: 'white' }) the video's Ido (white tee, jeans, sneakers; chapter-3 MAT.person body)
+  //   person('titan' | 'king' | 'striker' | 'captain' | 'blaze' | 'astro' | 'ceo')   heights 2.03 / 1.87 / 1.82 / 1.84 / 1.84 / 1.85 / 1.82 m
+  //   Every chapter-4 rig = a chapter-3 rig shape (group mesh bones height outfit shadow pose accent ...) plus:
+  //     rig.multi (kind), rig.aimPitch (rad, + up; read by aim / aim2 / cast), rig.setPose(name, t, k), rig.blendPose(name, t, k, w, mask),
+  //     rig.update(t)  absolute clock in s: flicker, flames, cloak sway (call every frame for blaze),
+  //     rig.glow(k)    emissive scale: 0 off .. 1 normal .. 1.5 overcharged,   rig.dispose() frees its materials (geometry is cached),
+  //     rig.jets { handL, handR, footL, footR } (+ backL, backR on titan and astro): their -y points out of the fist / sole (fx.jet),
+  //     rig.anchors { head, chest, back, handL, handR, footL, footR } + per kind extras.
+  //   Titan: setVisor(open: bool | 0..1) shows Ido's face; aimCannon(yaw, pitch) in rig space (yaw + = left, pitch + = up), held
+  //     whatever the body does while rig.cannonAim.stabilize (default true); deployCannon(k) 1 up .. 0 folded behind the back;
+  //     rig.cannon (gun, fires along its +z), rig.anchors.cannon = rig.cannonMuzzle; the cannon rises behind the LEFT shoulder (the video).
+  //   White Ido: rig.glove / boots / pack / shoulder (SkinnedMeshes, hidden; toggle .visible or rig.setGadgets('glove', ... | 'all')),
+  //     rig.anchors.glove (under the right fist), .shoulder (beam lens, looks along +z), .pack (between the pods).
+  //   king: rig.sword (holder in the right fist, blade along its +y), rig.anchors.sword (tip). striker: rig.ball (child of rig.group,
+  //     reparent to detach), rig.ballRadius 0.11. astro: rig.visor (glass). ceo: rig.phone (left hand).
+  //   Poses (every rig): name: k meaning [t]
+  //     aim: 0 ready .. 1 on target (right arm along +z, side-on)   aim2: strain (both hands forward, braced)   block: 0 .. 1 left forearm up
+  //     jump: 1 up .. 0 down [t = s in the air: with k 1 it turns from up to down by itself, t 0.26 .. 0.66]   hover: amount [drift]
+  //     fly: 0 upright .. 1 level (right arm leading)   land3: 0 three-point landing .. 1 standing   dash: amount   hurt: 0 .. 1.2 (decay it)
+  //     down: 0 face down along +z .. 1 hands and knees   throw / kick / slash: progress 0 .. 1 (release / contact / hit at ~0.6 / 0.55 / 0.55)
+  //     cast: 0 drawn back .. 1 palms thrust   float: wander 0 .. 1.5   victory: amount   salute: 0 .. 1   fallfree: panic 0 .. 1.5 (feet first;
+  //     pitch rig.group for belly-down)   phone: gesture amount (the CEO cameo)
+  //   blendPose(name, t, k, w = 1, mask): pose `name` over the current one; w = slerp weight; mask 'upper' (spine, head, arms; IK arms are
+  //     re-solved from the current hips: setPose('run') then blendPose('aim', 0, 1, 1, 'upper')), 'lower' (root, hips, legs), none = all.
+  //   HModels.MULTI { ido, titan, king, ... } = { name: { he, en }, accent, css }; MULTI_KINDS; POSES; blendPose(rig, ...).
+  //   The metal reflects an analytic sky from the scene's HemisphereLight (+ ambient): no envMap needed; emissive 1.5 .. 3 blooms.
   const MULTI_KINDS = ['titan', 'king', 'striker', 'captain', 'blaze', 'astro', 'ceo'];
   const MULTI = {
     ido: { name: { he: 'עידו', en: 'Ido' }, accent: 0x4da3ff, css: '#4da3ff' },
