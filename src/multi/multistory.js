@@ -167,11 +167,23 @@ const HMultiStory = {
   // swarm.tune per beat (hp is read when a unit spawns; dmg / town / aggro are live)
   TUNE: {
     pulse: { hp: 0.6, dmg: 0.35, town: 0.3, aggro: 0.5 }, boots: { hp: 1, dmg: 0.5, town: 0.5, aggro: 0.6 },
-    w1: { hp: 0.9, dmg: 0.6, town: 0.6, aggro: 0.8 }, shield: { hp: 0.8, dmg: 0.35, town: 0.3, aggro: 1.4 },
-    w2: { hp: 1, dmg: 0.7, town: 0.75, aggro: 0.9 }, missiles: { hp: 0.8, dmg: 0.5, town: 0.5, aggro: 0.8 },
-    w3: { hp: 1, dmg: 0.8, town: 0.8, aggro: 1 }, beam: { hp: 1, dmg: 0.5, town: 0.5, aggro: 0.8 },
-    w4: { hp: 0.9, dmg: 0.8, town: 0.8, aggro: 1 }, boss: { hp: 1, dmg: 0.8, town: 0.8, aggro: 1 }, boss2: { hp: 1, dmg: 0.8, town: 0.85, aggro: 1.05 },
+    w1: { hp: 0.9, dmg: 0.7, town: 0.6, aggro: 0.9 }, shield: { hp: 0.8, dmg: 0.35, town: 0.3, aggro: 1.4 },
+    w2: { hp: 1, dmg: 0.8, town: 0.8, aggro: 1 }, missiles: { hp: 0.8, dmg: 0.5, town: 0.5, aggro: 0.8 },
+    w3: { hp: 1, dmg: 0.9, town: 0.85, aggro: 1.05 }, beam: { hp: 1, dmg: 0.5, town: 0.5, aggro: 0.8 },
+    w4: { hp: 1.15, dmg: 0.9, town: 0.85, aggro: 1.1 }, boss: { hp: 1.3, dmg: 0.9, town: 0.85, aggro: 1.1 }, boss2: { hp: 1.3, dmg: 1, town: 0.9, aggro: 1.15 },
     finale: { hp: 1, dmg: 0, town: 0, aggro: 0.2 },
+  },
+
+  // the waves: the swarm's tested presets, each with a little more on top (the stakes rise)
+  WAVES: {
+    w1: ['scouts', []],
+    w2: ['landing', [{ kind: 'scout', n: 2, delay: 26, target: 'hero', from: 'village' }]],
+    w3: ['bombers', [{ kind: 'scout', n: 3, delay: 24, target: 'mix' }]],
+    w4: ['elite', [{ kind: 'walker', n: 3, delay: 6, target: 'town' }]],
+  },
+  waveDef(id) {
+    const w = this.WAVES[id], P = window.MSwarm && MSwarm.PRESETS && MSwarm.PRESETS[w[0]];
+    return P ? { name: P.name || w[0], groups: P.groups.concat(w[1]) } : w[0];
   },
 
   /* ======================================================================= lifecycle */
@@ -298,7 +310,8 @@ const HMultiStory = {
     cam.up.set(0, 1, 0); cam.lookAt(la.x + (lb.x - la.x) * e, la.y + (lb.y - la.y) * e, la.z + (lb.z - la.z) * e);
   },
   /* ---------- skippable in-engine scenes ---------- */
-  scene(end) { this.sceneEnd = end; if (this.$) this.$.skip.hidden = false; },
+  scene(end) { this.sceneEnd = end; if (this.$) this.$.skip.hidden = false; this.barks(false); },
+  barks(on) { const A = this.ctx && this.ctx.allies; if (A && 'barks' in A) A.barks = !!on; }, // the allies' battle barks stay quiet while the story talks
   sceneDone() { this.sceneEnd = null; if (this.$) this.$.skip.hidden = true; },
   skipScene() {
     const end = this.sceneEnd; if (!end) return; this.sceneDone();
@@ -473,7 +486,7 @@ const HMultiStory = {
   setTune(name) { const sw = this.ctx.swarm, k = this.TUNE[name]; if (sw && sw.tune && k) Object.assign(sw.tune, k); },
   fightOn(on) {
     const c = this.ctx; this.fight = !!on;
-    if (on) { c.hero.enable(true); c.hero.invuln = false; c.hero.setPose(null); this.endShot(); c.hud.show(true); }
+    if (on) { c.hero.enable(true); c.hero.invuln = false; c.hero.setPose(null); this.endShot(); c.hud.show(true); this.barks(true); }
   },
   // a wave with the run token; next() when it is cleared
   runWave(def, next) {
@@ -690,7 +703,7 @@ const HMultiStory = {
     const c = this.ctx; this.fightOn(true); this.waveN = 1; c.hud.wave(1, t('mx_wn1')); this.obj('mx_o_w1');
     this.music('battle', 'drive', 1);
     if (retry) this.say('titan', 'mx_b_retry'); else this.talk([['titan', 'mx_l_1a'], ['ido', 'mx_l_1b']]);
-    this.runWave('scouts', () => { this.cleared(); this.talk([['titan', 'mx_l_1c']], () => this.breather(() => this.next(), 1.5)); });
+    this.runWave(this.waveDef('w1'), () => { this.cleared(); this.talk([['titan', 'mx_l_1c']], () => this.breather(() => this.next(), 1.5)); });
   },
   // a lesson drill: keeps a few practice enemies on the field until done() says so
   drill(def, until, then, timeout) {
@@ -714,7 +727,7 @@ const HMultiStory = {
     const c = this.ctx; this.fightOn(true); this.waveN = 2; c.hud.wave(2, t('mx_wn2')); this.obj('mx_o_w2', 'mx_o_townS');
     this.townOn = true; this.townQ = -1; this.music('battle', 'drive', 2);
     if (retry) this.say('titan', 'mx_b_retry'); else this.talk([['titan', 'mx_l_2a'], ['ido', 'mx_l_2b']]);
-    this.runWave('landing', () => { this.cleared(); this.talk([['titan', 'mx_l_2c']], () => this.breather(() => this.next(), 1.5)); });
+    this.runWave(this.waveDef('w2'), () => { this.cleared(); this.talk([['titan', 'mx_l_2c']], () => this.breather(() => this.next(), 1.5)); });
   },
   b_missiles(retry) {
     const c = this.ctx; this.fightOn(true); c.hud.wave(t('mx_train'));
@@ -732,7 +745,7 @@ const HMultiStory = {
     const c = this.ctx; this.fightOn(true); this.waveN = 3; c.hud.wave(3, t('mx_wn3')); this.obj('mx_o_w3', 'mx_o_w3S'); this.townOn = true;
     this.music('battle', 'drive', 2);
     if (retry) this.say('titan', 'mx_b_retry'); else this.say('titan', 'mx_l_3a');
-    this.runWave('bombers', () => { this.cleared(); this.talk([['ido', 'mx_l_3b'], ['titan', 'mx_l_3c']], () => this.breather(() => this.next(), 1.5)); });
+    this.runWave(this.waveDef('w3'), () => { this.cleared(); this.talk([['ido', 'mx_l_3b'], ['titan', 'mx_l_3c']], () => this.breather(() => this.next(), 1.5)); });
   },
   b_beam(retry) {
     const c = this.ctx, hero = c.hero; this.fightOn(true); c.hud.wave(t('mx_train')); this.townOn = true;
@@ -750,7 +763,7 @@ const HMultiStory = {
     const c = this.ctx; this.fightOn(true); this.waveN = 4; c.hud.wave(4, t('mx_wn4')); this.obj('mx_o_w4', 'mx_o_w4S'); this.townOn = true;
     this.music('battle', 'drive', 2);
     if (retry) this.say('titan', 'mx_b_retry'); else this.say('titan', 'mx_l_4a');
-    this.runWave('elite', () => { this.bossBar = null; c.hud.boss(null); this.cleared(); this.talk([['titan', 'mx_l_4c'], ['ido', 'mx_l_4d']], () => this.breather(() => this.next(), 2)); });
+    this.runWave(this.waveDef('w4'), () => { this.bossBar = null; c.hud.boss(null); this.cleared(); this.talk([['titan', 'mx_l_4c'], ['ido', 'mx_l_4d']], () => this.breather(() => this.next(), 2)); });
     this.at(0.5, () => { this.bossBar = 'elite'; });
   },
   b_boss(retry) {
@@ -803,12 +816,18 @@ const HMultiStory = {
     const hy = c.groundY(hp.x, hp.z);
     this.shot({ from: { x: hp.x - dx * 4.5 + px * 3.6, y: hy + 2.1, z: hp.z - dz * 4.5 + pz * 3.6 }, to: { x: hp.x - dx * 5.5 + px * 3.0, y: hy + 2.4, z: hp.z - dz * 5.5 + pz * 3.0 }, look: { x: hp.x + dx * 9, y: gy + 2.2, z: hp.z + dz * 9 }, fov: 54, dur: 16 });
     if (A && typeof A.assemble === 'function') {
-      this.alliesCall('assemble', ids, (id) => { if (!gone) this.say(id, 'mx_j_' + id); }, () => this.at(1.2, go));
+      this.alliesCall('assemble', ids, (id, a) => { if (gone) return; this.say(id, 'mx_j_' + id); if (a) this.tokenBolt(a.x, (a.y || 0) + 1.2, a.z, this.ACC[id]); }, () => this.at(1.2, go));
       this.at(ids.length * 3.4 + 6, go);
     } else {
-      ids.forEach((id, i) => this.at(0.5 + i * 2.1, () => { this.ghostOpen(id, i); this.say(id, 'mx_j_' + id); }));
+      ids.forEach((id, i) => this.at(0.5 + i * 2.1, () => { this.ghostOpen(id, i); this.say(id, 'mx_j_' + id); const g = this.ghosts[this.ghosts.length - 1]; if (g) this.tokenBolt(g.x, g.y, g.z, this.ACC[id]); }));
       this.at(0.5 + ids.length * 2.1 + 1.2, go);
     }
+  },
+  // a token leaves Ido's hand for every Ido that comes through
+  tokenBolt(x, y, z, col) {
+    const c = this.ctx, h = c.hero; if (!c.fx.lightning || !Number.isFinite(x)) return;
+    const m = h.muzzle({}); c.fx.lightning(m.x, m.y + 0.3, m.z, x, y, z, { color: col || 0xffd23f, dur: 0.5 });
+    if (c.fx.spark) c.fx.spark(m.x, m.y + 0.3, m.z, 10, col || 0xffd23f); this.sfx('tokenGet', 'coin', { vol: 0.5 });
   },
   afterTeam() {
     const c = this.ctx; this.assembled = true;
@@ -853,7 +872,7 @@ const HMultiStory = {
     this.say('ido', 'mx_l_x2');
     this.ti.channel(true); this.alliesCall('channel', true); this.ghostsChannel(true);
     if (hero.state === 'beam') { /* the player's own R already fired it */ }
-    else if (!hero.megaBeam({ target: core, power: 4, dur: 5, color: 0xffffff })) { hero.revive(1); this.at(0.4, () => { this._firing = false; this.fireFinal(); }); return; }
+    else if (!hero.megaBeam({ target: core, power: 1.6, dur: 5, color: 0xffffff })) { hero.revive(1); this.at(0.4, () => { this._firing = false; this.fireFinal(); }); return; }
     this.when(() => !B.core || !core.alive || B.phase >= 3, () => this.coreBlown(), 6.5);
     this.at(6.6, () => { if (core.alive) { if (B.openCore && !B.open) B.openCore(); c.hurt(core, core.hp + 1, { src: hero, kind: 'beam', x: core.x, y: core.y, z: core.z }); } });
   },
