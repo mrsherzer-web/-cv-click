@@ -58,7 +58,7 @@ const MTunnel = {
       if (H.extraScenes) { const i = H.extraScenes.indexOf(this.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     }
     if (window.HAudio) { try { if (HAudio.ambience) HAudio.ambience(0); } catch (e) {} }
-    for (const r of this.rigs || []) { try { if (r.pivot && r.pivot.parent) r.pivot.parent.remove(r.pivot); if (r.given) { if (r.rig && r.rig.group.parent === r.pivot) r.pivot.remove(r.rig.group); } else if (r.rig) { r.rig.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); }); if (r.rig.dispose) r.rig.dispose(); } } catch (e) { console.error(e); } }
+    for (const r of this.rigs || []) { try { if (r.pivot && r.pivot.parent) r.pivot.parent.remove(r.pivot); if (r.given) { const g = r.rig.group, s0 = r.saved; if (g.parent === r.pivot) r.pivot.remove(g); g.position.copy(s0.pos); g.rotation.copy(s0.rot); g.scale.setScalar(s0.sc); if (s0.parent) s0.parent.add(g); g.visible = s0.vis; if (r.rig.shadow) r.rig.shadow.visible = s0.sh; } else if (r.rig) { r.rig.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); }); if (r.rig.dispose) r.rig.dispose(); } } catch (e) { console.error(e); } }
     for (const d of this.own || []) { try { d.dispose(); } catch (e) {} }
     if (this.$ && this.$.root) this.$.root.remove();
     const st = document.getElementById('mt-style'); if (st) st.remove();
@@ -329,6 +329,7 @@ const MTunnel = {
     }
     const r = { kind, pivot, rig, h: 1.8 };
     if (rig) {
+      if (given) r.saved = { parent: rig.group.parent, pos: rig.group.position.clone(), rot: rig.group.rotation.clone(), sc: rig.group.scale.x, vis: rig.group.visible, sh: !!(rig.shadow && rig.shadow.visible) }; // a caller's rig is handed back as it came
       if (rig.shadow) rig.shadow.visible = false;
       r.h = rig.height || 1.8; rig.group.position.y = -r.h * 0.64; pivot.add(rig.group);
     }
