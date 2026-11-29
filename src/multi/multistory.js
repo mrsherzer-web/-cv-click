@@ -891,6 +891,8 @@ const HMultiStory = {
     this.st.town = c.world.townHp(); this.st.done = true;
     c.hud.wave(null); c.hud.boss(null); this.bossBar = null; this.obj(''); this.townOn = false; c.hud.town(false);
     c.hero.invuln = true; this.waveN = 5;
+    // the sky clears
+    if (c.world.fadeTime) c.world.fadeTime('noon', 7); if (c.world.setSmoke) c.world.setSmoke(-0.4);
     HHud.banner(t('mx_saved'), t('mx_savedSub'), '', 3.4); this.music('triumph', 'free', 2); this.sfx('victory', 'missionComplete');
     this.at(4.6, () => this.outro());
   },
