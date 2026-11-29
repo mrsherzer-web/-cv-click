@@ -2178,7 +2178,7 @@
   // ---- TITAN, the armoured Ido (the video's suit): glossy black-gunmetal plates over a dark under-suit, champagne-silver
   // trim, violet glowing seams, a helmet with a retractable face plate and a cannon on a two-part arm over the left shoulder
   const TITAN = { plate: 0x454a59, plate2: 0x333744, under: 0x0e0f13, trim: 0xd3cebd, seam: 0xa860ff, lamp: 0xbfe2ff, visor: 0x1c1830, liner: 0x08080b };
-  const LK = { plate: [1, 0.46], plate2: [1, 0.38], under: [0.2, 0.24], trim: [0.9, 0.28], seam: [0, 0.3, 2.7], seamDim: [0, 0.3, 1.7], lamp: [0, 0.3, 2.4], visor: [0.85, 0.6], liner: [0, 0] };
+  const LK = { plate: [1, 0.4], plate2: [1, 0.34], under: [0.2, 0.24], trim: [0.9, 0.28], seam: [0, 0.3, 2.7], seamDim: [0, 0.3, 1.7], lamp: [0, 0.3, 2.4], visor: [0.85, 0.6], liner: [0, 0] };
   const TITAN_UN = { e: 0.8, rows: [[0.99, 0.150, 0.105, 0.100], [1.08, 0.146, 0.108, 0.102], [1.19, 0.170, 0.126, 0.112], [1.30, 0.190, 0.140, 0.120]] };
   const TITAN_CU = { e: 0.78, rows: [[1.185, 0.184, 0.141, 0.123], [1.26, 0.214, 0.160, 0.132], [1.345, 0.228, 0.170, 0.142], [1.42, 0.216, 0.152, 0.134], [1.47, 0.152, 0.110, 0.108], [1.505, 0.094, 0.082, 0.086]] };
   const TITAN_HIP = { e: 0.8, rows: [[0.84, 0.125, 0.088, 0.098], [0.90, 0.170, 0.106, 0.116], [0.96, 0.180, 0.114, 0.120], [1.03, 0.160, 0.110, 0.106]] };
