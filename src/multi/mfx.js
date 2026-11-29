@@ -631,7 +631,7 @@ const MFX = {
         if (light) { lightT = 0; lightP = (1.4 + 1.3 * P) * (dC < 160 ? 1 : 0); lightDur = 0.5 + 0.3 * P; light.color.setRGB(fc[0], fc[1], fc[2]); light.position.set(x, y + 2 + pw, z); light.distance = 22 + 12 * P; }
         fx.shakeAmt = Math.max(fx.shakeAmt, clamp(0.55 * sq * (1 - dC / (45 + 40 * P)), 0, 1.5));
         if (dC < 26 + 22 * P && o.flash !== false) fx.flash(tint ? o.color : 0xffd9a0, clamp(0.09 * P * (1 - dC / (26 + 22 * P)), 0, 0.26));
-        if (!o.quiet) snd('explosion', 'explosion', x, y, z, 0.75, clamp(P / 2.6, 0.25, 1), 0.06);
+        if (!o.quiet) snd('blast', 'explosion', x, y, z, 0.75, clamp(P / 2.6, 0.25, 1), 0.06);
         // 7. radial damage
         if (o.dmg && o.team) return blast(x, y, z, o.radius || 3 + P * 2, o.dmg, o.team, o.owner);
         return 0;

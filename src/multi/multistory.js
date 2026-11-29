@@ -700,7 +700,7 @@ const HMultiStory = {
     if (hero.hp < hero.maxHp) hero.heal(hero.maxHp);
   },
   b_w1(retry) {
-    const c = this.ctx; this.fightOn(true); this.waveN = 1; c.hud.wave(1, t('mx_wn1')); this.obj('mx_o_w1');
+    const c = this.ctx; this.fightOn(true); this.waveN = 1; c.hud.wave(1, t('mx_wn1')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.obj('mx_o_w1');
     this.music('battle', 'drive', 1);
     if (retry) this.say('titan', 'mx_b_retry'); else this.talk([['titan', 'mx_l_1a'], ['ido', 'mx_l_1b']]);
     this.runWave(this.waveDef('w1'), () => { this.cleared(); this.talk([['titan', 'mx_l_1c']], () => this.breather(() => this.next(), 1.5)); });
@@ -724,7 +724,7 @@ const HMultiStory = {
     else { this.say('titan', 'mx_l_s1'); this.at(0.5, () => this.ti.give('shield', lesson)); }
   },
   b_w2(retry) {
-    const c = this.ctx; this.fightOn(true); this.waveN = 2; c.hud.wave(2, t('mx_wn2')); this.obj('mx_o_w2', 'mx_o_townS');
+    const c = this.ctx; this.fightOn(true); this.waveN = 2; c.hud.wave(2, t('mx_wn2')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.obj('mx_o_w2', 'mx_o_townS');
     this.townOn = true; this.townQ = -1; this.music('battle', 'drive', 2);
     if (retry) this.say('titan', 'mx_b_retry'); else this.talk([['titan', 'mx_l_2a'], ['ido', 'mx_l_2b']]);
     this.runWave(this.waveDef('w2'), () => { this.cleared(); this.talk([['titan', 'mx_l_2c']], () => this.breather(() => this.next(), 1.5)); });
@@ -742,7 +742,7 @@ const HMultiStory = {
     else { this.say('titan', 'mx_l_m1'); this.at(0.5, () => this.ti.give('missiles', lesson)); }
   },
   b_w3(retry) {
-    const c = this.ctx; this.fightOn(true); this.waveN = 3; c.hud.wave(3, t('mx_wn3')); this.obj('mx_o_w3', 'mx_o_w3S'); this.townOn = true;
+    const c = this.ctx; this.fightOn(true); this.waveN = 3; c.hud.wave(3, t('mx_wn3')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.obj('mx_o_w3', 'mx_o_w3S'); this.townOn = true;
     this.music('battle', 'drive', 2);
     if (retry) this.say('titan', 'mx_b_retry'); else this.say('titan', 'mx_l_3a');
     this.runWave(this.waveDef('w3'), () => { this.cleared(); this.talk([['ido', 'mx_l_3b'], ['titan', 'mx_l_3c']], () => this.breather(() => this.next(), 1.5)); });
@@ -760,14 +760,14 @@ const HMultiStory = {
     else { this.say('titan', 'mx_l_r1'); this.at(0.5, () => this.ti.give('beam', lesson)); }
   },
   b_w4(retry) {
-    const c = this.ctx; this.fightOn(true); this.waveN = 4; c.hud.wave(4, t('mx_wn4')); this.obj('mx_o_w4', 'mx_o_w4S'); this.townOn = true;
+    const c = this.ctx; this.fightOn(true); this.waveN = 4; c.hud.wave(4, t('mx_wn4')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.obj('mx_o_w4', 'mx_o_w4S'); this.townOn = true;
     this.music('battle', 'drive', 2);
     if (retry) this.say('titan', 'mx_b_retry'); else this.say('titan', 'mx_l_4a');
     this.runWave(this.waveDef('w4'), () => { this.bossBar = null; c.hud.boss(null); this.cleared(); this.talk([['titan', 'mx_l_4c'], ['ido', 'mx_l_4d']], () => this.breather(() => this.next(), 2)); });
     this.at(0.5, () => { this.bossBar = 'elite'; });
   },
   b_boss(retry) {
-    const c = this.ctx, sw = c.swarm; this.fightOn(true); this.waveN = 5; c.hud.wave(5, t('mx_wn5')); this.townOn = true;
+    const c = this.ctx, sw = c.swarm; this.fightOn(true); this.waveN = 5; c.hud.wave(5, t('mx_wn5')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.townOn = true;
     this.obj('mx_o_boss', 'mx_o_bossS'); this.music('battle', 'drive', 3); this.assembled = false;
     if (sw.boss) sw.clear();
     sw.spawn('mothership', { arrive: !retry, pods: 6 }); const B = sw.boss;
@@ -837,7 +837,7 @@ const HMultiStory = {
     this.say('titan', 'mx_l_t1');
   },
   b_boss2(retry) {
-    const c = this.ctx, sw = c.swarm; this.fightOn(true); this.waveN = 5; c.hud.wave(5, t('mx_wn5')); this.townOn = true; this.bossBar = 'mother';
+    const c = this.ctx, sw = c.swarm; this.fightOn(true); this.waveN = 5; c.hud.wave(5, t('mx_wn5')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.townOn = true; this.bossBar = 'mother';
     if (retry || !sw.boss) {
       if (sw.boss) sw.clear();
       sw.spawn('mothership', { arrive: false, pods: Math.max(1, this.cp ? this.cp.pods : 4) });

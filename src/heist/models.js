@@ -2923,7 +2923,7 @@
       handL: rig.jets.handL, handR: rig.jets.handR, footL: rig.jets.footL, footR: rig.jets.footR };
     rig.glow = (k) => { u.uGlow.value = k === undefined ? 1 : k; return rig; };
     rig.update = (t) => { rig._clock = true; u.uTime.value = t || 0; if (rig._tick) rig._tick(t || 0); return rig; };
-    rig.dispose = () => { own.forEach((m) => m.dispose()); };
+    rig.dispose = () => { own.forEach((m) => m.dispose()); rig.group.traverse((o) => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); }); }; // + the skeleton's bone texture
     rig.blendPose = (name, t, k, w, mask) => blendPose(rig, name, t, k, w, mask);
     rig._post = multiPost;
     if (def.setup) def.setup(rig, def, { bones: bones, u: u, own: own, anchor: anchor, mesh: mesh, opts: opts });

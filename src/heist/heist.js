@@ -675,7 +675,7 @@ const Heist = {
     HAudio.siren(lvl * lvl, pan, pitch);
     // night city bed: rain at night, dry at dawn/day (only re-sent when it changes)
     const amb = this.state === 'play' ? 0.55 : this.state === 'vault' || this.state === 'interior' ? 0 : 0.3, rain = HX.clamp(1 - this.tod * 1.6, 0, 1), key = amb.toFixed(2) + '|' + rain.toFixed(1);
-    if (key !== this._ambKey) { this._ambKey = key; HAudio.ambience(amb, { rain, wind: 0.5, club: this.state === 'play' && this.tod < 0.5 ? 0.25 : 0 }); }
+    if (key !== this._ambKey && this.opts.story !== 'multi') { this._ambKey = key; HAudio.ambience(amb, { rain, wind: 0.5, club: this.state === 'play' && this.tod < 0.5 ? 0.25 : 0 }); }
   },
 
   /* ---------- HUD ---------- */
