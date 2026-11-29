@@ -1638,7 +1638,7 @@
     }
     if (o.tee) { // ribbed crew neck, untucked hem
       const neck = new T.TorusGeometry(0.06, 0.011, 5, 14); neck.rotateX(Math.PI / 2); neck.scale(1.02, 1, 0.9); neck.translate(0, 1.478, -0.006);
-      out.push(skinned(prep(neck, 0x939e8c), S));
+      out.push(skinned(prep(neck, o.neckCol || 0x939e8c), S));
       out.push(trunk([[0.935, 0.166, 0.106, 0.102], [1.035, 0.16, 0.104, 0.098]], o.top, HP));
     }
     if (o.emblem) { // small black round emblem on the left chest with a light cross mark
@@ -1771,6 +1771,7 @@
   function person(kind, opts) {
     if (!T) throw new Error('HModels.init(THREE) first');
     opts = opts || {};
+    if (MULTI_BUILD[kind] && (kind !== 'ido' || opts.outfit === 'white')) return multiPerson(kind, opts); // chapter 4
     kind = ['hero', 'hacker', 'civ', 'cop', 'yoav', 'hadar', 'ido'].indexOf(kind) >= 0 ? kind : 'civ';
     const crew = CREW_KINDS.indexOf(kind) >= 0, masked = crew && opts.masked === true;
     const seed = crew ? 0 : opts.seed !== undefined ? opts.seed : personSeed++;
@@ -1910,7 +1911,7 @@
       for (let sd = -1; sd <= 1; sd += 2) { R(sd > 0 ? BN.thighL : BN.thighR).set(-0.91, 0, sd * 0.12); R(sd > 0 ? BN.shinL : BN.shinR).set(2.76, 0, 0); }
       R(BN.spine).x = 0.95 + sh; R(BN.head).x = 0.42;
       armIK(B, 1, 0.075, 0.17, -0.02, 0.6, 0.0, 1, 2); armIK(B, -1, -0.075, 0.18, -0.025, -0.6, 0.0, 1, 2);
-    }
+    } else if (POSE4[name]) POSE4[name](rig, B, t, k, breath); // chapter-4 poses (all rigs)
     if (rig.laptop && name !== 'type' && name !== 'fall' && name !== 'cheer') { // the hacker cradles the open laptop
       R(BN.uArmL).x = -0.42 + (name === 'run' ? 0.08 * Math.sin(t * 9) : 0); R(BN.uArmL).z = 0.1; R(BN.fArmL).x = -1.15; R(BN.fArmL).y = 0;
     }
@@ -1921,6 +1922,7 @@
       rig.bag.rotation.set(-pitch * (sitting ? 1 : 0.92), -R(BN.spine).y, -roll * 0.95);
       if (fall) rig.bag.rotation.x += Math.PI / 2 * clamp(k, 0, 1);
     }
+    if (rig._post) rig._post(rig, name, t, k); // chapter-4 rigs
     rig.shadow.visible = (name !== 'fall' || k < 0.5) && !seated;
   }
   // seated poses: hips height and seat surface (pre-scale; rig.seatHeight = SEAT_SURF * height); the steering wheel the
@@ -1962,6 +1964,1228 @@
     IK.r.makeBasis(IK.x.crossVectors(y, z), y, z);
     B[U].rotation.setFromRotationMatrix(IK.r, 'XYZ');
     B[F].rotation.set(-beta, 0, 0);
+  }
+
+  // ================================================================= chapter 4: the multiverse (Titan, the other Idos, gadgets)
+  // The chapter-4 rigs keep the 12-bone skeleton and the one-SkinnedMesh rule, but use their own material (multiMaterial):
+  // a skinned standard material whose look comes from a per-vertex `look` attribute, so one draw call can mix cloth,
+  // polished metal and glowing seams. Rigid extras (Titan's cannon and face plate, the king's sword, the ball) are small
+  // separate meshes on the bones; the gadget accessories are extra SkinnedMeshes that share the rig's skeleton.
+  //
+  // API REFERENCE (rig space: feet at the origin, +z = facing, +x = the rig's LEFT, metres, radians)
+  //   person('ido', { outfit: 'white' }) the video's Ido (white tee, jeans, sneakers; chapter-3 MAT.person body)
+  //   person('titan' | 'king' | 'striker' | 'captain' | 'blaze' | 'astro' | 'ceo')   heights 2.03 / 1.87 / 1.82 / 1.84 / 1.84 / 1.85 / 1.82 m
+  //   Every chapter-4 rig = a chapter-3 rig shape (group mesh bones height outfit shadow pose accent ...) plus:
+  //     rig.multi (kind), rig.aimPitch (rad, + up; read by aim / aim2 / cast), rig.setPose(name, t, k), rig.blendPose(name, t, k, w, mask),
+  //     rig.update(t)  absolute clock in s: flicker, flames, cloak sway (call every frame for blaze),
+  //     rig.glow(k)    emissive scale: 0 off .. 1 normal .. 1.5 overcharged,   rig.dispose() frees its materials (geometry is cached),
+  //     rig.jets { handL, handR, footL, footR } (+ backL, backR on titan and astro): their -y points out of the fist / sole (fx.jet),
+  //     rig.anchors { head, chest, back, handL, handR, footL, footR } + per kind extras.
+  //   Titan: setVisor(open: bool | 0..1) shows Ido's face; aimCannon(yaw, pitch) in rig space (yaw + = left, pitch + = up), held
+  //     whatever the body does while rig.cannonAim.stabilize (default true); deployCannon(k) 1 up .. 0 folded behind the back;
+  //     rig.cannon (gun, fires along its +z), rig.anchors.cannon = rig.cannonMuzzle; the cannon rises behind the LEFT shoulder (the video).
+  //   White Ido: rig.glove / boots / pack / shoulder (SkinnedMeshes, hidden; toggle .visible or rig.setGadgets('glove', ... | 'all')),
+  //     rig.anchors.glove (under the right fist), .shoulder (beam lens, looks along +z), .pack (between the pods).
+  //   king: rig.sword (holder in the right fist, blade along its +y), rig.anchors.sword (tip). striker: rig.ball (child of rig.group,
+  //     reparent to detach), rig.ballRadius 0.11. astro: rig.visor (glass). ceo: rig.phone (left hand).
+  //   Poses (every rig): name: k meaning [t]
+  //     aim: 0 ready .. 1 on target (right arm along +z, side-on)   aim2: strain (both hands forward, braced)   block: 0 .. 1 left forearm up
+  //     jump: 1 up .. 0 down [t = s in the air: with k 1 it turns from up to down by itself, t 0.26 .. 0.66]   hover: amount [drift]
+  //     fly: 0 upright .. 1 level (right arm leading)   land3: 0 three-point landing .. 1 standing   dash: amount   hurt: 0 .. 1.2 (decay it)
+  //     down: 0 face down along +z .. 1 hands and knees   throw / kick / slash: progress 0 .. 1 (release / contact / hit at ~0.6 / 0.55 / 0.55)
+  //     cast: 0 drawn back .. 1 palms thrust   float: wander 0 .. 1.5   victory: amount   salute: 0 .. 1   fallfree: panic 0 .. 1.5 (feet first;
+  //     pitch rig.group for belly-down)   phone: gesture amount (the CEO cameo)
+  //   blendPose(name, t, k, w = 1, mask): pose `name` over the current one; w = slerp weight; mask 'upper' (spine, head, arms; IK arms are
+  //     re-solved from the current hips: setPose('run') then blendPose('aim', 0, 1, 1, 'upper')), 'lower' (root, hips, legs), none = all.
+  //   HModels.MULTI { ido, titan, king, ... } = { name: { he, en }, accent, css }; MULTI_KINDS; POSES; blendPose(rig, ...).
+  //   The metal reflects an analytic sky from the scene's HemisphereLight (+ ambient): no envMap needed; emissive 1.5 .. 3 blooms.
+  const MULTI_KINDS = ['titan', 'king', 'striker', 'captain', 'blaze', 'astro', 'ceo'];
+  const MULTI = {
+    ido: { name: { he: 'עידו', en: 'Ido' }, accent: 0x4da3ff, css: '#4da3ff' },
+    titan: { name: { he: 'טיטאן', en: 'Titan' }, accent: 0xb48cff, css: '#b48cff' },
+    king: { name: { he: 'המלך עידו', en: 'King Ido' }, accent: 0xffd23f, css: '#ffd23f' },
+    striker: { name: { he: 'עידו החלוץ', en: 'Striker Ido' }, accent: 0x5cf2a8, css: '#5cf2a8' },
+    captain: { name: { he: 'קפטן עידו', en: 'Captain Ido' }, accent: 0xff5a6e, css: '#ff5a6e' },
+    blaze: { name: { he: 'עידו להבה', en: 'Blaze Ido' }, accent: 0xff9a3c, css: '#ff9a3c' },
+    astro: { name: { he: 'עידו האסטרונאוט', en: 'Astro Ido' }, accent: 0xe8f4ff, css: '#e8f4ff' },
+    ceo: { name: { he: 'עידו המנכ״ל', en: 'CEO Ido' }, accent: 0xc9b89a, css: '#c9b89a' },
+  };
+  // per-vertex look: [metalness, gloss (roughness = 0.72 - gloss), glow (emissive = vertex colour * glow * rig.glow), wobble (m;
+  // > 0 flame flicker, < 0 cloth sway, driven by rig.update(t))]. Parts without the attribute read as matte cloth/skin.
+  function lk(g, L) {
+    const n = g.attributes.position.count, a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { a[i * 4] = L[0]; a[i * 4 + 1] = L[1]; a[i * 4 + 2] = L[2] || 0; a[i * 4 + 3] = L[3] || 0; }
+    g.setAttribute('look', new T.BufferAttribute(a, 4));
+    return g;
+  }
+  // every part without an explicit look takes the look registered for its vertex colour: map = [[hex, look], ...]
+  function lookByColor(list, map) {
+    const keys = map.map((m) => { const c = C(m[0]); return [c.r, c.g, c.b, m[1]]; });
+    list.forEach((g) => {
+      if (g.attributes.look || !g.attributes.color) return;
+      const col = g.attributes.color.array, n = g.attributes.position.count; let a = null;
+      for (let i = 0; i < n; i++) {
+        const r = col[i * 3], gg = col[i * 3 + 1], b = col[i * 3 + 2];
+        for (let k = 0; k < keys.length; k++) {
+          const K = keys[k];
+          if (Math.abs(K[0] - r) + Math.abs(K[1] - gg) + Math.abs(K[2] - b) < 1e-4) {
+            if (!a) a = new Float32Array(n * 4);
+            const L = K[3]; a[i * 4] = L[0]; a[i * 4 + 1] = L[1]; a[i * 4 + 2] = L[2] || 0; a[i * 4 + 3] = L[3] || 0; break;
+          }
+        }
+      }
+      if (a) g.setAttribute('look', new T.BufferAttribute(a, 4));
+    });
+    return list;
+  }
+  // per-vertex edits: colours from fn(x, y, z) -> hex, the wobble channel from fn(x, y, z) -> metres, glow from fn -> strength
+  function tint(g, fn) { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const k = C(fn(p.getX(i), p.getY(i), p.getZ(i))); c.setXYZ(i, k.r, k.g, k.b); } return g; }
+  function wob(g, fn) { const p = g.attributes.position, a = g.attributes.look; for (let i = 0; i < p.count; i++) a.setW(i, fn(p.getX(i), p.getY(i), p.getZ(i))); return g; }
+  function glo(g, fn) { const p = g.attributes.position, a = g.attributes.look; for (let i = 0; i < p.count; i++) a.setZ(i, fn(p.getX(i), p.getY(i), p.getZ(i))); return g; }
+  const sk = (g, bone) => (bone === null || bone === undefined ? g : skinned(g, bone));
+  // a lathed sleeve from a to b: prof = [[t 0..1, radius, depthSquash?], ...]. theta 0 = front (+z), +pi/2 = the rig's left (+x).
+  // o: { th0, th1 (partial shell), sq (front/back squash), cap: 'a' | 'b' | 'ab' (flat end caps) }. bone null -> rigid part.
+  function tubeProf(a, b, prof, seg, color, bone, o) {
+    o = o || {};
+    const full = o.th0 === undefined, th0 = full ? 0 : o.th0, th1 = full ? Math.PI * 2 : o.th1;
+    const A = new T.Vector3(a[0], a[1], a[2]), D = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = D.length() || 1e-6; D.multiplyScalar(1 / len);
+    const F = new T.Vector3(0, 0, 1); F.addScaledVector(D, -F.dot(D)); if (F.lengthSq() < 1e-6) F.set(0, 1, 0); F.normalize();
+    const S = new T.Vector3().crossVectors(F, D), n = full ? seg : seg + 1, pos = [], idx = [];
+    const ring = (i, j, out) => { const t = prof[i][0], r = prof[i][1], sq = prof[i][2] === undefined ? (o.sq || 1) : prof[i][2], th = th0 + (th1 - th0) * j / seg, sx = Math.sin(th) * r, fz = Math.cos(th) * r * sq, l = len * t;
+      out.push(A.x + D.x * l + S.x * sx + F.x * fz, A.y + D.y * l + S.y * sx + F.y * fz, A.z + D.z * l + S.z * sx + F.z * fz); };
+    for (let i = 0; i < prof.length; i++) for (let j = 0; j < n; j++) ring(i, j, pos);
+    for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < seg; j++) {
+      const j1 = full ? (j + 1) % seg : j + 1, p = i * n + j, q2 = i * n + j1, r2 = (i + 1) * n + j1, s2 = (i + 1) * n + j;
+      idx.push(p, s2, r2, p, r2, q2);
+    }
+    if (o.cap) [['a', 0], ['b', prof.length - 1]].forEach((c) => { // flat caps with their own vertices (hard edge)
+      if (o.cap.indexOf(c[0]) < 0) return;
+      const base = pos.length / 3, l = len * prof[c[1]][0];
+      for (let j = 0; j < n; j++) ring(c[1], j, pos);
+      const ci = pos.length / 3; pos.push(A.x + D.x * l, A.y + D.y * l, A.z + D.z * l);
+      for (let j = 0; j < seg; j++) { const j1 = full ? (j + 1) % seg : j + 1; if (c[0] === 'b') idx.push(ci, base + j1, base + j); else idx.push(ci, base + j, base + j1); }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals();
+    return sk(prep(g, color), bone);
+  }
+  // smooth torso shapes. TS = { rows: [[y, halfWidth, front, back], ...] bottom -> top, e: superellipse exponent (1 = ellipse, lower = boxier) }
+  function tsRow(TS, y) {
+    const R = TS.rows; if (y <= R[0][0]) return R[0];
+    for (let i = 1; i < R.length; i++) if (y <= R[i][0]) { const a = R[i - 1], b = R[i], t = (y - a[0]) / (b[0] - a[0]); return [y, lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)]; }
+    return R[R.length - 1];
+  }
+  // a point on the torso at height y and angle a (0 = front centre, pi/2 = the left side, pi = back centre; negative = right), pushed out by lift
+  function tsPoint(TS, y, a, lift) {
+    const r = tsRow(TS, y), e = TS.e || 0.8, s = Math.sin(a), c = Math.cos(a), d = c >= 0 ? r[2] : r[3];
+    const x = r[1] * Math.sign(s) * Math.pow(Math.abs(s), e), z = d * Math.sign(c) * Math.pow(Math.abs(c), e);
+    if (!lift) return [x, y, z];
+    const p = 2 / e, nx = Math.sign(s) * Math.pow(Math.abs(x / r[1]), p - 1) / r[1], nz = Math.sign(c) * Math.pow(Math.abs(z / d), p - 1) / d, l = Math.hypot(nx, nz) || 1;
+    return [x + nx / l * lift, y, z + nz / l * lift];
+  }
+  function torsoLoft(TS, color, bone, n, y0, y1) {
+    n = n || 9; const col = C(color);
+    const rows = TS.rows.filter((r) => (y0 === undefined || r[0] >= y0 - 1e-6) && (y1 === undefined || r[0] <= y1 + 1e-6)).map((r) => {
+      const out = []; for (let j = 0; j < n; j++) { const p = tsPoint(TS, r[0], j / (n - 1) * Math.PI, 0); out.push([j === 0 || j === n - 1 ? 0 : p[0], p[1], p[2], col]); } return out; });
+    return sk(loft(rows, 0, rows.length - 1, 0, n - 1), bone);
+  }
+  // grid surface from fn(u, v) -> [x, y, z]; us/vs = sample lists; faces away from `centre` (or toward it with inward = true)
+  function gridSurf(fn, us, vs, centre, color, bone, inward) {
+    const pos = [], idx = [], nu = us.length, nv = vs.length;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = fn(us[i], vs[j]); pos.push(p[0], p[1], p[2]); }
+    for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) { const p = j * nu + i, q2 = p + nu; idx.push(p, p + 1, q2, p + 1, q2 + 1, q2); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals();
+    const nrm = g.attributes.normal, mid = Math.floor(nv / 2) * nu + Math.floor(nu / 2);
+    const d = nrm.getX(mid) * (pos[mid * 3] - centre[0]) + nrm.getY(mid) * (pos[mid * 3 + 1] - centre[1]) + nrm.getZ(mid) * (pos[mid * 3 + 2] - centre[2]);
+    if ((d < 0) !== !!inward) { const ix = g.index.array; for (let k = 0; k < ix.length; k += 3) { const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; } g.computeVertexNormals(); }
+    return sk(prep(g, color), bone);
+  }
+  function lin01(n) { const a = []; for (let i = 0; i <= n; i++) a.push(i / n); return a; }
+  // sample list with a narrow border step (for bevelled plates): 0, bw, ..., 1 - bw, 1
+  function bev01(n, bw) { const a = [0]; for (let i = 0; i <= n; i++) a.push(bw + (1 - 2 * bw) * i / n); a.push(1); return a; }
+  // a plate lying on a torso: quad corners c00, c10, c11, c01 = [y, angle] (u runs c00 -> c10, v runs c00 -> c01); raised by
+  // lift in the middle and bevelled down to edge at the border (edge undefined -> a flat strip)
+  function tsPlate(TS, c00, c10, c11, c01, nu, nv, lift, color, bone, edge) {
+    const us = edge === undefined ? lin01(nu) : bev01(nu, 0.14), vs = edge === undefined ? lin01(nv) : bev01(nv, 0.14);
+    return gridSurf((u, v) => {
+      const y = lerp(lerp(c00[0], c10[0], u), lerp(c01[0], c11[0], u), v), a = lerp(lerp(c00[1], c10[1], u), lerp(c01[1], c11[1], u), v);
+      const rim = edge !== undefined && (u < 1e-6 || u > 1 - 1e-6 || v < 1e-6 || v > 1 - 1e-6);
+      return tsPoint(TS, y, a, rim ? edge : lift);
+    }, us, vs, [0, (c00[0] + c11[0]) / 2, 0], color, bone);
+  }
+  // a shell on the head: fn(u, v) -> [azimuth, polar, scale] (see headPoint); rigid when bone is null
+  function headPatch(fn, nu, nv, color, bone, inward) {
+    return gridSurf((u, v) => { const q = fn(u, v); return headPoint(q[0], q[1], q[2]); }, lin01(nu), lin01(nv), [0, 1.615, 0.012], color, bone, inward);
+  }
+  // part of a sphere: centre c, radius r, phi (around y: pi/2 = front, pi = left) and theta (0 = top) ranges, then scale, euler, translate
+  function dome(c, r, ws, hs, phi0, phiLen, th0, thLen, scale, rot, color, bone) {
+    const g = new T.SphereGeometry(r, ws, hs, phi0, phiLen, th0, thLen);
+    if (scale) g.scale(scale[0], scale[1], scale[2]);
+    if (rot) g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rot[0] || 0, rot[1] || 0, rot[2] || 0)));
+    g.translate(c[0], c[1], c[2]);
+    return sk(prep(g, color), bone);
+  }
+  function torus(c, R0, r, rs, ts, arc, scale, rot, color, bone) {
+    const g = new T.TorusGeometry(R0, r, rs, ts, arc === undefined ? Math.PI * 2 : arc);
+    if (scale) g.scale(scale[0], scale[1], scale[2]);
+    if (rot) g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rot[0] || 0, rot[1] || 0, rot[2] || 0)));
+    g.translate(c[0], c[1], c[2]);
+    return sk(prep(g, color), bone);
+  }
+  function xbox(cx, cy, cz, sx, sy, sz, color, bone, rot) { // a box, optionally rotated about its centre
+    const g = box(0, 0, 0, sx, sy, sz, color); if (rot) g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rot[0] || 0, rot[1] || 0, rot[2] || 0)));
+    g.translate(cx, cy, cz); return sk(g, bone);
+  }
+  // the skinned (or rigid) material of the chapter-4 rigs: metalness / roughness / emissive from `look`, plus an analytic sky
+  // reflection built from the scene's hemisphere + ambient light (the heist env map is a night city, wrong for Katzir at noon).
+  // u = { uGlow, uTime }: uniform objects shared by all materials of one rig (rig.glow(k), rig.update(t)).
+  const MULTI_SH = {
+    vp: 'attribute vec4 look;\nvarying vec4 vLook;\nuniform float uTime;',
+    vs: ['vLook = look;',
+      'if (look.w > 0.0) {',
+      '  float mPh = position.x * 37.0 + position.z * 29.0;',
+      '  transformed.x += look.w * 0.55 * sin(uTime * 11.0 + mPh + position.y * 31.0);',
+      '  transformed.z += look.w * 0.55 * cos(uTime * 9.3 + mPh * 1.3 + position.y * 27.0);',
+      '  transformed.y += look.w * (0.5 + 0.7 * sin(uTime * 13.7 + mPh * 0.7));',
+      '} else if (look.w < 0.0) {',
+      '  transformed.z += look.w * sin(uTime * 2.3 + position.y * 5.0 + position.x * 3.0);',
+      '  transformed.x += look.w * 0.35 * sin(uTime * 1.7 + position.y * 4.0);',
+      '}'].join('\n'),
+    fp: 'varying vec4 vLook;\nuniform float uGlow;',
+    look: ['roughnessFactor = clamp(0.72 - vLook.y, 0.045, 1.0);',
+      'metalnessFactor = clamp(vLook.x, 0.0, 1.0);',
+      'diffuseColor.rgb *= 1.0 - 0.8 * clamp(vLook.z, 0.0, 1.0);'].join('\n'),
+    glow: '#ifdef USE_COLOR\n  totalEmissiveRadiance += vColor.rgb * vLook.z * uGlow;\n#endif',
+    env: ['{',
+      '  vec3 mR = inverseTransformDirection(reflect(-geometry.viewDir, geometry.normal), viewMatrix);',
+      '  vec3 mSky = ambientLightColor, mGnd = ambientLightColor * 0.4;',
+      '  #if NUM_HEMI_LIGHTS > 0',
+      '    mSky += hemisphereLights[0].skyColor; mGnd += hemisphereLights[0].groundColor * 0.7;',
+      '  #endif',
+      '  float mRo = material.specularRoughness, mW = 0.05 + mRo * 0.9;',
+      '  vec3 mEnv = mix(mGnd, mSky, smoothstep(-mW, mW, mR.y));',
+      '  mEnv += mSky * (1.0 - mRo) * (0.8 * exp(-pow((mR.y - 0.1) / 0.13, 2.0)) + 0.6 * smoothstep(0.72, 0.97, mR.y));',
+      '  reflectedLight.indirectSpecular += mEnv * BRDF_Specular_GGX_Environment(geometry.viewDir, geometry.normal, material.specularColor, mRo);',
+      '}'].join('\n'),
+  };
+  function multiMaterial(skin, u) {
+    u = u || { uGlow: { value: 1 }, uTime: { value: 0 } };
+    const m = new T.MeshStandardMaterial({ vertexColors: true, skinning: !!skin, roughness: 0.72, metalness: 0.0 });
+    m.userData.lin = true; m.userData.u = u; // lin: already linear (Heist.linearize must leave it alone)
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uGlow = u.uGlow; sh.uniforms.uTime = u.uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MULTI_SH.vp).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + MULTI_SH.vs);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + MULTI_SH.fp)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + MULTI_SH.look)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + MULTI_SH.glow)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + MULTI_SH.env);
+    };
+    m.customProgramCacheKey = () => 'hm-multi-1';
+    return m;
+  }
+  // rigid chapter-4 props without per-rig uniforms (the ball) share one material per renderer
+  function multiRigidMat() {
+    if (!MAT.multiRigid || MAT.multiRigid.userData.gen !== GEN) { MAT.multiRigid = multiMaterial(false); MAT.multiRigid.userData.gen = GEN; }
+    return MAT.multiRigid;
+  }
+  // Ido's face and haircut (shared by every Ido)
+  const IDO_FACE = { skin: 0xe8c2a1, hair: 0x2b1d13, hairStyle: 'fade', brows: 0x2b1d13, crew: 'ido', fem: false };
+  function profR(prof, t) {
+    if (t <= prof[0][0]) return prof[0][1];
+    for (let i = 1; i < prof.length; i++) if (t <= prof[i][0]) { const a = prof[i - 1], b = prof[i]; return lerp(a[1], b[1], (t - a[0]) / (b[0] - a[0])); }
+    return prof[prof.length - 1][1];
+  }
+  // a strip or band hugging a tubeProf sleeve between t0 and t1 (the sleeve's own parameter), lifted off its surface
+  function overlay(a, b, prof, t0, t1, lift, seg, color, bone, o, n) {
+    n = n || 3; const pr = [];
+    for (let i = 0; i <= n; i++) pr.push([i / n, profR(prof, lerp(t0, t1, i / n)) + lift]);
+    return tubeProf(L3(a, b, t0), L3(a, b, t1), pr, seg, color, bone, o);
+  }
+
+  // ---- TITAN, the armoured Ido (the video's suit): glossy black-gunmetal plates over a dark under-suit, champagne-silver
+  // trim, violet glowing seams, a helmet with a retractable face plate and a cannon on a two-part arm over the left shoulder
+  const TITAN = { plate: 0x454a59, plate2: 0x333744, under: 0x0e0f13, trim: 0xd3cebd, seam: 0xa860ff, lamp: 0xbfe2ff, visor: 0x1c1830, liner: 0x08080b };
+  const LK = { plate: [1, 0.4], plate2: [1, 0.34], under: [0.2, 0.24], trim: [0.9, 0.28], seam: [0, 0.3, 2.7], seamDim: [0, 0.3, 1.7], lamp: [0, 0.3, 2.4], visor: [0.85, 0.6], liner: [0, 0] };
+  const TITAN_UN = { e: 0.8, rows: [[0.99, 0.150, 0.105, 0.100], [1.08, 0.146, 0.108, 0.102], [1.19, 0.170, 0.126, 0.112], [1.30, 0.190, 0.140, 0.120]] };
+  const TITAN_CU = { e: 0.78, rows: [[1.185, 0.184, 0.141, 0.123], [1.26, 0.214, 0.160, 0.132], [1.345, 0.228, 0.170, 0.142], [1.42, 0.216, 0.152, 0.134], [1.47, 0.152, 0.110, 0.108], [1.505, 0.094, 0.082, 0.086]] };
+  const TITAN_HIP = { e: 0.8, rows: [[0.84, 0.125, 0.088, 0.098], [0.90, 0.170, 0.106, 0.116], [0.96, 0.180, 0.114, 0.120], [1.03, 0.160, 0.110, 0.106]] };
+  const TH = { A: Math.PI * 0.34, top: Math.PI * 0.30, hc: [0, 1.615, 0.012] };
+  // helmet scale: a little wider toward the jaw than a bare head
+  function titanS(th) { return 1.3 + 0.13 * smooth01((th / Math.PI - 0.5) / 0.32); }
+  // lower edge of the face opening over azimuth: the chin in the middle, rising into cheek guards at the sides
+  function titanJaw(a) { return Math.PI * (0.83 - 0.30 * smooth01((Math.abs(a) / Math.PI - 0.15) / 0.19)); }
+  function titanHelmet(out) {
+    const HD = BN.head, c = TITAN, PI = Math.PI, A = TH.A, top = TH.top;
+    const P = (g, L) => { out.push(lk(g, L)); return g; };
+    const P2 = (g, L) => { lk(g, L); out.push(g, mirrorX(g)); };
+    // shell: back + sides, brow, chin + cheek guards
+    P(headPatch((u, v) => { const th = lerp(0.002, PI * 0.9, v); return [lerp(A, PI * 2 - A, u), th, titanS(th)]; }, 22, 10, c.plate, HD), LK.plate);
+    P(headPatch((u, v) => { const th = lerp(0.002, top, v); return [lerp(-A, A, u), th, titanS(th)]; }, 8, 4, c.plate, HD), LK.plate);
+    P(headPatch((u, v) => { const a = lerp(-A, A, u), th = lerp(titanJaw(a), PI * 0.9, v); return [a, th, titanS(th)]; }, 14, 4, c.plate, HD), LK.plate);
+    // the padded lip of the face opening (so the helmet reads as thick and is never see-through)
+    const loop = [], N = 10;
+    for (let i = 0; i < N; i++) loop.push([lerp(-A, A, i / N), top]);
+    for (let i = 0; i < 4; i++) loop.push([A, lerp(top, titanJaw(A), i / 4)]);
+    for (let i = 0; i < N; i++) { const a = lerp(A, -A, i / N); loop.push([a, titanJaw(a)]); }
+    for (let i = 0; i <= 4; i++) loop.push([-A, lerp(titanJaw(A), top, i / 4)]);
+    const us = loop.map((p, i) => i / (loop.length - 1));
+    P(gridSurf((u, v) => { const q2 = loop[Math.round(u * (loop.length - 1))]; return headPoint(q2[0], q2[1], lerp(titanS(q2[1]), 1.03, v)); }, us, [0, 1], headPoint(0, PI * 0.56, 0.6), c.liner, HD, true), LK.liner);
+    // raised centre ridge from the brow over the crown to the nape (constant width)
+    const cs = 1.34, rx = 0.092 * cs, ry = 0.112 * cs, rz = 0.1 * cs, cw = 0.031;
+    P(gridSurf((u, v) => { const ph = lerp(-PI * 0.375, PI * 0.6, v), x = lerp(-cw, cw, u), k = Math.sqrt(1 - (x / rx) * (x / rx)) + (Math.abs(x) > cw * 0.9 ? -0.03 : 0);
+      return [x, 1.615 + ry * Math.cos(ph) * k, 0.012 - (ph < 0 ? rz : rz * 0.92) * Math.sin(ph) * k]; }, [0, 0.12, 0.5, 0.88, 1], lin01(12), TH.hc, c.plate2, HD), LK.plate);
+    // cheek plates, their silver leading edge, the violet jaw seam and the ear hub
+    P2(headPatch((u, v) => { const th = lerp(PI * 0.5, PI * 0.88, v); return [lerp(PI * 0.365, PI * 0.63, u), th, titanS(th) + 0.035]; }, 4, 5, c.plate2, HD), LK.plate2);
+    P2(headPatch((u, v) => { const th = lerp(PI * 0.5, PI * 0.86, v); return [lerp(PI * 0.335, PI * 0.368, u), th, titanS(th) + 0.04]; }, 1, 5, c.trim, HD), LK.trim);
+    P2(headPatch((u, v) => { const th = lerp(PI * 0.725, PI * 0.755, v); return [lerp(PI * 0.4, PI * 0.62, u), th, titanS(th) + 0.047]; }, 5, 1, c.seam, HD), LK.seam);
+    [1, -1].forEach((sd) => {
+      const e = headPoint(sd * PI / 2, PI * 0.5, titanS(PI * 0.5) + 0.01);
+      P(sk(cyl(0.031, 0.034, 0.02, 10, 'x', e[0] + sd * 0.004, e[1], e[2] - 0.004, c.under), HD), LK.plate2);
+      P(sk(cyl(0.014, 0.016, 0.008, 8, 'x', e[0] + sd * 0.016, e[1], e[2] - 0.004, c.seam), HD), LK.seamDim);
+    });
+    // neck seal
+    P(tubeProf([0, 1.425, -0.006], [0, 1.548, -0.002], [[0, 0.076], [0.4, 0.066], [1, 0.064]], 10, c.under, HD), LK.under);
+  }
+  // the face plate: a rigid part on the head bone (rig.setVisor), modelled in rig space around the helmet
+  function titanFaceGeo() {
+    const c = TITAN, PI = Math.PI, A = TH.A, p = [];
+    const P = (g, L) => { p.push(lk(g, L)); return g; };
+    const P2 = (g, L) => { lk(g, L); p.push(g, mirrorX(g)); };
+    const sF = (th) => titanS(th) + 0.03;
+    P(headPatch((u, v) => { const a = lerp(-A - 0.03, A + 0.03, u), th = lerp(TH.top - PI * 0.035, titanJaw(a) + PI * 0.04, v); return [a, th, sF(th)]; }, 16, 9, c.plate, null), LK.plate);
+    // dark visor band with two slanted violet eye slits
+    P(headPatch((u, v) => { const th = lerp(PI * 0.385, PI * 0.478, v); return [lerp(-PI * 0.285, PI * 0.285, u), th, sF(th) + 0.012]; }, 12, 2, c.visor, null), LK.visor);
+    P2(headPatch((u, v) => { const a = lerp(PI * 0.055, PI * 0.225, u), th = lerp(PI * 0.432, PI * 0.412, u) + lerp(-PI * 0.011, PI * 0.011, v); return [a, th, sF(th) + 0.02]; }, 4, 1, c.seam, null), [0, 0.3, 2.6]);
+    // silver bands: from the crown down the edge of the plate and in along the jaw to the chin
+    P2(headPatch((u, v) => { const a = lerp(PI * 0.045, PI * 0.31, v) + lerp(-1, 1, u) * PI * lerp(0.02, 0.03, v), th = lerp(PI * 0.275, PI * 0.5, v); return [a, th, sF(th) + 0.013]; }, 1, 6, c.trim, null), LK.trim);
+    P2(headPatch((u, v) => { const a = lerp(PI * 0.31, PI * 0.085, v) + lerp(-1, 1, u) * PI * lerp(0.03, 0.022, v), th = lerp(PI * 0.5, PI * 0.82, v); return [a, th, sF(th) + 0.013]; }, 1, 6, c.trim, null), LK.trim);
+    // breather slots
+    [0.655, 0.7].forEach((t) => P2(headPatch((u, v) => { const th = PI * (t + 0.014 * v); return [lerp(PI * 0.04, PI * 0.13, u), th, sF(th) + 0.008]; }, 2, 1, c.liner, null), LK.liner));
+    const g = merge(p); g.translate(0, -1.63, 0); g.computeBoundingSphere();
+    return g;
+  }
+  function titanParts(o, out) {
+    const S = BN.spine, HP = BN.hips, c = TITAN, PI = Math.PI, UN = TITAN_UN, CU = TITAN_CU, HT = TITAN_HIP;
+    const P = (g, L) => { out.push(lk(g, L)); return g; };
+    const P2 = (g, L) => { lk(g, L); out.push(g, mirrorX(g)); };
+    headParts(o, out); // Ido's face and hair inside the helmet
+    titanHelmet(out);
+    // ---- torso: under-suit, cuirass, plates and seams
+    P(torsoLoft(UN, c.under, S, 9), LK.under);
+    P(torsoLoft(CU, c.plate, S, 10), LK.plate);
+    P(tubeProf([0, 1.488, -0.002], [0, 1.55, 0.0], [[0, 0.1], [0.5, 0.096], [1, 0.083]], 12, c.plate, S), LK.plate); // gorget
+    P(torus([0, 1.55, 0], 0.081, 0.0065, 4, 14, undefined, null, [PI / 2, 0, 0], c.trim, S), LK.trim);
+    P2(tsPlate(CU, [1.268, 0.11], [1.30, 1.16], [1.432, 1.02], [1.418, 0.13], 5, 4, 0.016, c.plate, S, 0.002), LK.plate);       // pectoral plates
+    P2(tsPlate(CU, [1.31, 0.0], [1.374, 0.44], [1.396, 0.42], [1.34, 0.0], 4, 1, 0.0215, c.seam, S), LK.seam);                 // the violet chevron
+    P2(tsPlate(CU, [1.437, 0.16], [1.418, 1.0], [1.441, 0.98], [1.459, 0.18], 4, 1, 0.021, c.trim, S), LK.trim);                // collar-bone trim
+    P2(tsPlate(CU, [1.236, 0.12], [1.268, 1.12], [1.289, 1.12], [1.257, 0.12], 4, 1, 0.02, c.trim, S), LK.trim);                // under-pec trim
+    P2(tsPlate(CU, [1.33, 1.2], [1.347, 1.38], [1.364, 1.38], [1.347, 1.2], 1, 1, 0.012, c.seam, S), LK.seam);                   // seam by the armpit
+    for (let i = 0; i < 3; i++) { // abdominal plates and the dashes between them
+      const yc = 1.148 - i * 0.056;
+      P2(tsPlate(UN, [yc - 0.024, 0.05], [yc - 0.002, 0.88], [yc + 0.042, 0.88], [yc + 0.02, 0.05], 4, 2, 0.013, c.plate2, S, 0.002), LK.plate2);
+      if (i < 2) P2(tsPlate(UN, [yc - 0.034, 0.24], [yc - 0.027, 0.5], [yc - 0.019, 0.5], [yc - 0.026, 0.24], 1, 1, 0.009, c.seam, S), LK.seamDim);
+    }
+    P2(tsPlate(UN, [1.02, 0.98], [1.03, 1.52], [1.155, 1.48], [1.165, 1.0], 3, 3, 0.013, c.trim, S, 0.002), LK.trim);          // flank plates
+    P2(tsPlate(CU, [1.25, 2.0], [1.25, 3.0], [1.44, 3.0], [1.43, 2.12], 4, 4, 0.014, c.plate, S, 0.002), LK.plate);             // back plates
+    P2(tsPlate(UN, [1.02, 2.15], [1.02, 2.98], [1.17, 2.98], [1.17, 2.15], 3, 3, 0.012, c.plate2, S, 0.002), LK.plate2);
+    P2(tsPlate(CU, [1.225, 2.7], [1.225, 2.78], [1.42, 2.82], [1.42, 2.74], 1, 3, 0.018, c.seam, S), LK.seamDim);
+    [1.05, 1.11, 1.17, 1.25, 1.33, 1.41].forEach((y) => P(xbox(0, y, tsPoint(y < 1.19 ? UN : CU, y, PI, 0)[2] - 0.012, 0.05, 0.048, 0.03, c.plate2, S), LK.plate2)); // spine
+    [1, -1].forEach((sd) => { // back thrusters
+      const a = [sd * 0.105, 1.365, -0.148], b = [sd * 0.105, 1.275, -0.186];
+      P(tubeProf(a, b, [[0, 0.03], [0.25, 0.043], [1, 0.037]], 8, c.plate2, S), LK.plate2);
+      P(tubeProf(L3(a, b, 0.9), L3(a, b, 0.93), [[0, 0.031], [1, 0.031]], 8, c.seam, S, { cap: 'b' }), LK.seamDim);
+    });
+    P(xbox(0.165, 1.41, -0.152, 0.09, 0.105, 0.07, c.plate2, S), LK.plate2); // cannon mount
+    P(xbox(0.165, 1.468, -0.152, 0.07, 0.012, 0.055, c.trim, S), LK.trim);
+    // ---- pelvis
+    P(torsoLoft(HT, c.under, HP, 9), LK.under);
+    P(sbox(0, 0.86, 0.0, 0.11, 0.07, 0.13, c.under, HP), LK.under);
+    P(tsPlate(HT, [0.984, -PI], [0.984, PI], [1.03, PI], [1.03, -PI], 24, 1, 0.012, c.plate, HP), LK.plate);                       // belt
+    P(tsPlate(HT, [0.998, -0.2], [0.998, 0.2], [1.016, 0.2], [1.016, -0.2], 2, 1, 0.02, c.seam, HP), LK.seam);                  // belt light
+    P(tsPlate(HT, [0.86, -0.42], [0.86, 0.42], [0.98, 0.5], [0.98, -0.5], 4, 3, 0.016, c.plate2, HP, 0.002), LK.plate2);            // front plate
+    P2(tsPlate(HT, [0.862, 0.78], [0.872, 1.75], [0.983, 1.7], [0.983, 0.72], 4, 3, 0.022, c.trim, HP, 0.003), LK.trim);          // hip plates
+    P2(tsPlate(HT, [0.922, 1.1], [0.922, 1.22], [0.944, 1.22], [0.944, 1.1], 1, 1, 0.029, c.lamp, HP), LK.lamp);
+    P2(tsPlate(HT, [0.87, 2.0], [0.87, PI], [0.983, PI], [0.983, 2.0], 4, 3, 0.016, c.plate2, HP, 0.002), LK.plate2);
+    // ---- arms and legs
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, F = sd > 0 ? BN.fArmL : BN.fArmR, TG = sd > 0 ? BN.thighL : BN.thighR, SH = sd > 0 ? BN.shinL : BN.shinR;
+      const arc = (t0, t1) => (sd > 0 ? { th0: t0, th1: t1 } : { th0: -t1, th1: -t0 });
+      // pauldron (on the torso, so a raised arm slides out from under it), its trim ring and under-cap
+      const pc = [sd * 0.25, 1.432, -0.004], pr = 0.128, prot = new T.Matrix4().makeRotationZ(-sd * 0.45), psc = [1.0, 0.84, 1.14];
+      P(dome(pc, pr, 14, 7, 0, PI * 2, 0, PI * 0.6, psc, [0, 0, -sd * 0.45], c.plate, S), LK.plate);
+      const pph = sd > 0 ? PI - 0.62 : -0.62; // a raised outer lame with a silver edge
+      P(dome(pc, pr * 1.035, 6, 6, pph, 1.24, PI * 0.06, PI * 0.47, psc, [0, 0, -sd * 0.45], c.plate2, S), LK.plate2);
+      P(dome(pc, pr * 1.045, 6, 1, pph, 1.24, PI * 0.5, PI * 0.045, psc, [0, 0, -sd * 0.45], c.trim, S), LK.trim);
+      P(dome(pc, pr * 1.03, 8, 1, pph - 0.3, 1.84, PI * 0.555, PI * 0.022, psc, [0, 0, -sd * 0.45], c.seam, S), LK.seam); // violet seam under the lame
+      const rim = new T.TorusGeometry(pr * Math.sin(PI * 0.6), 0.0085, 5, 18); rim.rotateX(PI / 2); rim.translate(0, pr * Math.cos(PI * 0.6), 0); rim.scale(psc[0], psc[1], psc[2]); rim.applyMatrix4(prot); rim.translate(pc[0], pc[1], pc[2]);
+      P(skinned(prep(rim, c.trim), S), LK.trim);
+      const und = new T.CircleGeometry(pr * Math.sin(PI * 0.6), 14); und.rotateX(PI / 2); und.translate(0, pr * Math.cos(PI * 0.6) + 0.004, 0); und.scale(psc[0], psc[1], psc[2]); und.applyMatrix4(prot); und.translate(pc[0], pc[1], pc[2]);
+      P(skinned(prep(und, c.liner), S), LK.liner);
+      P(tsPlate(CU, [1.41, sd * 0.99], [1.372, sd * 1.17], [1.39, sd * 1.19], [1.428, sd * 1.01], 1, 1, 0.026, c.seam, S), LK.seam); // the seam where pauldron meets chest
+      // upper arm
+      const s0 = [sd * 0.222, 1.405, 0], e0 = [sd * 0.248, 1.125, -0.005], w0 = [sd * 0.26, 0.875, 0.01];
+      P(ball(s0, 0.08, c.under, U, 1, 1, 1, 8, 6), LK.under);
+      P(dome([s0[0] + sd * 0.018, s0[1] - 0.045, 0], 0.098, 8, 4, sd > 0 ? PI - 1.35 : -1.35, 2.7, PI * 0.22, PI * 0.4, [1, 1.1, 1.08], null, c.plate2, U), LK.plate2); // second lame, moves with the arm
+      P(tubeProf(s0, e0, [[0, 0.074], [0.5, 0.07], [1, 0.06]], 9, c.under, U), LK.under);
+      const up = [[0, 0.079], [0.14, 0.089], [0.7, 0.084], [1, 0.071]], ua = L3(s0, e0, 0.2), ub = L3(s0, e0, 0.9);
+      P(tubeProf(ua, ub, up, 10, c.plate, U), LK.plate);
+      P(overlay(ua, ub, up, 0.22, 0.8, 0.005, 4, c.trim, U, arc(1.05, 2.1)), LK.trim);
+      P(torus(L3(s0, e0, 0.945), 0.066, 0.0065, 4, 12, undefined, null, [PI / 2, 0, 0], c.seam, U), LK.seam);
+      // elbow, gauntlet, glove
+      P(ball(e0, 0.064, c.under, F, 1, 1, 1, 7, 5), LK.under);
+      P(ball([e0[0] + sd * 0.012, e0[1] - 0.004, e0[2] - 0.026], 0.058, c.plate, F, 1, 1.1, 1, 7, 5), LK.plate);
+      const gp = [[0, 0.068], [0.1, 0.085], [0.45, 0.081], [0.86, 0.066], [1, 0.07]], ga = L3(e0, w0, 0.05), gb = L3(e0, w0, 1.03);
+      P(tubeProf(ga, gb, gp, 10, c.plate, F), LK.plate);
+      P(overlay(ga, gb, gp, 0.82, 0.99, 0.004, 10, c.trim, F), LK.trim);
+      P(overlay(ga, gb, gp, 0.26, 0.66, 0.004, 1, c.seam, F, arc(1.5, 1.64)), LK.seam);
+      P(overlay(ga, gb, gp, 0.08, 0.103, 0.004, 7, c.seam, F, arc(0.45, 2.7)), LK.seamDim);
+      const hx = w0[0], wy = BIND.wristY;
+      P(skinned(hexa([[hx - 0.021, wy - 0.112, -0.036], [hx + 0.021, wy - 0.112, -0.036], [hx + 0.03, wy - 0.002, -0.05], [hx - 0.03, wy - 0.002, -0.05],
+        [hx - 0.019, wy - 0.107, 0.054], [hx + 0.019, wy - 0.107, 0.054], [hx + 0.03, wy - 0.002, 0.062], [hx - 0.03, wy - 0.002, 0.062]], c.plate2), F), LK.plate2);
+      P(xbox(hx + sd * 0.03, wy - 0.05, 0.006, 0.012, 0.062, 0.084, c.trim, F), LK.trim); // back-of-hand guard
+      // thigh
+      const h0 = [sd * 0.104, 0.965, 0], k0 = [sd * 0.098, 0.505, 0.01], a0 = [sd * 0.094, 0.085, -0.008];
+      P(tubeProf(h0, k0, [[0, 0.1], [0.5, 0.09], [1, 0.07]], 10, c.under, TG), LK.under);
+      const tp = [[0, 0.104], [0.14, 0.118], [0.6, 0.106], [1, 0.086]], ta = L3(h0, k0, 0.06), tb = L3(h0, k0, 0.86);
+      P(tubeProf(ta, tb, tp, 10, c.plate, TG), LK.plate);
+      P(overlay(ta, tb, tp, 0.2, 0.8, 0.005, 4, c.trim, TG, arc(0.5, 1.3)), LK.trim);
+      P(overlay(ta, tb, tp, 0.36, 0.64, 0.0045, 1, c.seam, TG, { th0: -0.035, th1: 0.035 }), LK.seam);
+      // knee and greave
+      P(ball(k0, 0.068, c.under, SH, 1, 1, 1, 7, 5), LK.under);
+      P(dome([k0[0], k0[1] - 0.004, k0[2] + 0.03], 0.081, 8, 6, 0, PI, PI * 0.1, PI * 0.78, [0.95, 1.2, 0.85], null, c.plate, SH), LK.plate);
+      P(xbox(k0[0], k0[1] - 0.085, k0[2] + 0.088, 0.075, 0.014, 0.012, c.trim, SH), LK.trim);
+      const sp = [[0, 0.072], [0.1, 0.09], [0.42, 0.088], [0.78, 0.072], [1, 0.085]], sa = [k0[0], 0.5, 0.008];
+      P(tubeProf(sa, a0, sp, 10, c.plate, SH), LK.plate);
+      P(overlay(sa, a0, sp, 0.56, 0.84, 0.004, 1, c.seam, SH, arc(1.5, 1.64)), LK.seam);
+      P(overlay(sa, a0, sp, 0.9, 1.0, 0.004, 10, c.trim, SH), LK.trim);
+      // boot
+      const bx = a0[0];
+      P(skinned(hexa([[bx - 0.064, 0.03, -0.105], [bx + 0.064, 0.03, -0.105], [bx + 0.06, 0.13, -0.092], [bx - 0.06, 0.13, -0.092],
+        [bx - 0.054, 0.03, 0.218], [bx + 0.054, 0.03, 0.218], [bx + 0.046, 0.082, 0.2], [bx - 0.046, 0.082, 0.2]], c.plate, 'b'), SH), LK.plate);
+      P(sbox(bx, 0.016, 0.058, 0.134, 0.032, 0.335, c.under, SH), LK.under);
+      P(xbox(bx, 0.05, 0.208, 0.1, 0.05, 0.03, c.trim, SH), LK.trim);
+      P(xbox(bx, 0.075, -0.108, 0.09, 0.08, 0.026, c.plate2, SH), LK.plate2);
+    });
+  }
+  // the cannon: three rigid parts (lower strut, upper strut, gun), each modelled around its own pivot
+  function titanCannonGeo() {
+    const c = TITAN, PI = Math.PI;
+    const mk = (fn) => { const p = []; fn((g, L) => { p.push(lk(g, L)); return g; }); const g = merge(p); g.computeBoundingSphere(); return g; };
+    const B1 = [0.03, 0.3, -0.03], C2 = [0.0, 0.1, 0.11], bp = [[0, 0.031], [0.1, 0.035], [0.9, 0.031], [1, 0.028]];
+    const strut1 = mk((P) => {
+      P(tubeProf([0, 0, 0], B1, bp, 6, c.plate2, null, { sq: 1.5 }), LK.plate2);
+      P(overlay([0, 0, 0], B1, bp, 0.2, 0.8, 0.003, 2, c.seam, null, { th0: 1.3, th1: 1.84 }), LK.seamDim);
+      P(cyl(0.042, 0.042, 0.074, 10, 'x', 0, 0, 0, c.under), LK.plate2);
+      P(cyl(0.02, 0.02, 0.082, 8, 'x', 0, 0, 0, c.trim), LK.trim);
+      P(tube([0.0, 0.035, -0.056], [0.024, 0.18, -0.07], 0.015, c.under, 6), LK.plate2);   // hydraulic ram
+      P(tube([0.024, 0.18, -0.07], [0.03, 0.275, -0.056], 0.008, c.trim, 6), LK.trim);
+      P(cyl(0.036, 0.036, 0.064, 10, 'x', B1[0], B1[1], B1[2], c.plate), LK.plate);
+      P(cyl(0.017, 0.017, 0.072, 8, 'x', B1[0], B1[1], B1[2], c.trim), LK.trim);
+    });
+    const strut2 = mk((P) => {
+      P(tubeProf([0, 0, 0], C2, [[0, 0.025], [1, 0.021]], 6, c.plate2, null, { sq: 1.35 }), LK.plate2);
+      P(cyl(0.032, 0.036, 0.03, 10, 'y', C2[0], C2[1] - 0.004, C2[2], c.trim), LK.trim);
+    });
+    const gun = mk((P) => {
+      P(hexa([[-0.062, -0.05, -0.15], [0.062, -0.05, -0.15], [0.062, 0.056, -0.15], [-0.062, 0.056, -0.15], [-0.054, -0.044, 0.11], [0.054, -0.044, 0.11], [0.054, 0.05, 0.11], [-0.054, 0.05, 0.11]], c.plate2), LK.plate2);
+      P(box(0, 0.074, -0.035, 0.058, 0.04, 0.16, c.under), LK.under);                   // sensor housing
+      P(box(0, 0.074, 0.047, 0.038, 0.022, 0.006, c.lamp), LK.lamp);
+      P(box(0, 0.097, -0.035, 0.02, 0.008, 0.13, c.trim), LK.trim);
+      [1, -1].forEach((sd) => {
+        P(box(sd * 0.064, 0.0, -0.02, 0.008, 0.07, 0.16, c.trim), LK.trim);
+        P(box(sd * 0.0695, 0.012, -0.02, 0.003, 0.011, 0.13, c.seam), LK.seam);
+      });
+      P(cyl(0.046, 0.05, 0.12, 12, 'z', 0, 0.002, 0.165, c.plate2), LK.plate2);          // round barrel shroud
+      [0.138, 0.172].forEach((z) => P(torus([0, 0.002, z], 0.049, 0.0042, 4, 14, undefined, null, null, c.seam, null), LK.seamDim)); // cooling rings
+      P(cyl(0.056, 0.056, 0.026, 12, 'z', 0, 0.002, 0.236, c.plate), LK.plate);           // muzzle collar
+      P(torus([0, 0.002, 0.249], 0.043, 0.0075, 5, 14, undefined, null, null, c.trim, null), LK.trim); // silver lip
+      P(cyl(0.036, 0.036, 0.003, 12, 'z', 0, 0.002, 0.2495, c.liner), LK.liner);          // the dark bore
+      P(cyl(0.015, 0.015, 0.003, 10, 'z', 0, 0.002, 0.2505, c.seam), LK.seam);            // and the charge glowing in it
+      P(cyl(0.037, 0.037, 0.07, 10, 'z', 0, 0.002, -0.18, c.trim), LK.trim);              // power cell
+      P(torus([0, 0.002, -0.165], 0.038, 0.005, 4, 12, undefined, null, null, c.seam, null), LK.seam);
+      P(box(0, -0.066, -0.02, 0.05, 0.034, 0.09, c.under), LK.plate2);                   // yoke
+      P(cyl(0.03, 0.03, 0.022, 10, 'y', 0, -0.092, -0.02, c.trim), LK.trim);
+    });
+    return { strut1: strut1, strut2: strut2, gun: gun, B1: B1, C2: C2, gunY: 0.105, muzzle: [0, 0.002, 0.252] };
+  }
+  // ---- shared pieces of the gadgets and the other Idos
+  // the joints of the standard skeleton in rig space (sd +1 = the rig's left); ao / lo push the arms / legs outward
+  const LP = (sd, ao, lo) => ({ s0: [sd * (0.195 + (ao || 0)), 1.41, 0], e0: [sd * (0.22 + (ao || 0)), 1.125, -0.005], w0: [sd * (0.23 + (ao || 0)), 0.875, 0.01],
+    h0: [sd * (0.095 + (lo || 0)), 0.96, 0], k0: [sd * (0.09 + (lo || 0)), 0.505, 0.01], a0: [sd * (0.085 + (lo || 0)), 0.09, -0.008] });
+  // an arc on the outer side of a limb (see tubeProf: theta +pi/2 = the rig's left)
+  const arcS = (sd, t0, t1) => (sd > 0 ? { th0: t0, th1: t1 } : { th0: -t1, th1: -t0 });
+  const BODY_TS = { e: 0.8, rows: [[1.0, 0.152, 0.097, 0.092], [1.12, 0.15, 0.102, 0.094], [1.28, 0.186, 0.12, 0.106], [1.39, 0.205, 0.102, 0.094], [1.445, 0.16, 0.072, 0.072], [1.485, 0.07, 0.05, 0.05]] };
+  const BODY_HIP = { e: 0.8, rows: [[0.865, 0.158, 0.092, 0.104], [0.95, 0.168, 0.1, 0.112], [1.035, 0.156, 0.099, 0.096]] };
+  const BODY_PROF = { up: [[0, 0.06], [0.5, 0.056], [1, 0.047]], fp: [[0, 0.047], [0.3, 0.047], [1, 0.036]], tp: [[0, 0.097], [0.45, 0.083], [1, 0.063]], sp: [[0, 0.062], [0.4, 0.059], [1, 0.043]] };
+  function dense(prof, n) { const a = []; for (let i = 0; i <= n; i++) a.push([i / n, profR(prof, i / n)]); return a; }
+  function denseTS(TS, n) { const R = TS.rows, y0 = R[0][0], y1 = R[R.length - 1][0], rows = []; for (let i = 0; i <= n; i++) rows.push(tsRow(TS, lerp(y0, y1, i / n)).slice()); return { e: TS.e, rows: rows }; }
+  // merge a few parts modelled around the origin, place them (position, euler) and skin them to one bone
+  function grp(list, pos, rot, bone) { return sk(xf(merge(list), pos, rot), bone); }
+  function mitt(x, color, bone, s) {
+    const wy = BIND.wristY; s = s || 1;
+    return skinned(hexa([[x - 0.016 * s, wy - 0.088 * s, -0.028 * s], [x + 0.016 * s, wy - 0.088 * s, -0.028 * s], [x + 0.022 * s, wy - 0.005, -0.038 * s], [x - 0.022 * s, wy - 0.005, -0.038 * s],
+      [x - 0.014 * s, wy - 0.085 * s, 0.042 * s], [x + 0.014 * s, wy - 0.085 * s, 0.042 * s], [x + 0.022 * s, wy - 0.005, 0.048 * s], [x - 0.022 * s, wy - 0.005, 0.048 * s]], color), bone);
+  }
+  // per-vertex paint: fn(x, y, z) -> [linear Color, glow?, wobble?] (the geometry needs colour + look attributes)
+  function paint(g, fn) {
+    const p = g.attributes.position, c = g.attributes.color, a = g.attributes.look;
+    for (let i = 0; i < p.count; i++) { const r = fn(p.getX(i), p.getY(i), p.getZ(i)); c.setXYZ(i, r[0].r, r[0].g, r[0].b); if (r[1] !== undefined) a.setZ(i, r[1]); if (r[2] !== undefined) a.setW(i, r[2]); }
+    return g;
+  }
+  // a smooth body on the standard skeleton: lofted torso and pelvis, lathed limbs, mitten hands, shoes.
+  // d = { c: colours { top, sleeve, shoulder?, fore, hand, pants, thigh?, knee?, shin, shoe (null = none), sole }, L: looks by the same keys,
+  //       TS?, HIP?, prof? { up, fp, tp, sp }, armOut?, legOut?, hand? (scale), rings? (rows per limb) }. Returns the limb profiles for overlays.
+  function suitBody(d, out) {
+    const c = d.c, L = d.L || {}, S = BN.spine, HP = BN.hips, pr = Object.assign({}, BODY_PROF, d.prof), TS = d.TS || BODY_TS, HT = d.HIP || BODY_HIP;
+    if (d.rings) ['up', 'fp', 'tp', 'sp'].forEach((k) => { pr[k] = dense(pr[k], d.rings); });
+    const P = (g, look) => { out.push(look ? lk(g, look) : g); return g; };
+    P(torsoLoft(TS, c.top, S, 10), L.top);
+    P(torsoLoft(HT, c.pants, HP, 9), L.pants);
+    P(sbox(0, HT.rows[0][0] + 0.005, 0, 0.1, 0.05, 0.12, c.pants, HP), L.pants);
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, F = sd > 0 ? BN.fArmL : BN.fArmR, TG = sd > 0 ? BN.thighL : BN.thighR, SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd, d.armOut, d.legOut);
+      P(ball([q.s0[0] - sd * 0.002, q.s0[1] - 0.022, 0], pr.up[0][1] * 0.96, c.shoulder || c.sleeve, U, 1, 0.95, 0.95, 8, 6), L.shoulder || L.sleeve);
+      P(tubeProf(q.s0, q.e0, pr.up, 9, c.sleeve, U, { sq: 0.95 }), L.sleeve);
+      P(ball(q.e0, pr.fp[0][1], c.fore, F, 1, 1, 1, 7, 5), L.fore);
+      P(tubeProf(q.e0, q.w0, pr.fp, 9, c.fore, F, { sq: 0.93 }), L.fore);
+      P(mitt(q.w0[0], c.hand, F, d.hand), L.hand);
+      P(tubeProf(q.h0, q.k0, pr.tp, 10, c.thigh || c.pants, TG), L.thigh || L.pants);
+      P(ball([q.k0[0], q.k0[1], q.k0[2] + 0.002], pr.sp[0][1], c.knee || c.shin, SH, 1, 1, 1, 7, 5), L.knee || L.shin);
+      P(tubeProf(q.k0, q.a0, pr.sp, 9, c.shin, SH), L.shin);
+      if (c.shoe !== null && c.shoe !== undefined) shoe(q.a0[0], c.shoe, c.sole, SH).forEach((g) => P(g, L.shoe));
+    });
+    return pr;
+  }
+  const multiSphere = (geo, y, r) => { geo.boundingSphere = new T.Sphere(new T.Vector3(0, y || 0.95, 0), r || 1.4); return geo; };
+
+  // ---- the white-tee Ido of the video (plain white tee, blue jeans, white sneakers) and the gadgets Titan hands him.
+  // The gadgets are four extra SkinnedMeshes on the same skeleton (hidden until given): rig.glove / boots / pack / shoulder.
+  const GAD = { plate: 0x3d4250, plate2: 0x2a2d38, trim: 0xcfd3da, glow: 0x4da3ff, jet: 0x8fd4ff, hot: 0xffb060, beam: 0x9aa8ff, liner: 0x0a0a0d, strap: 0x1c1e24 };
+  function gloveGeo() { // pulse glove: a gauntlet on the right forearm, an energy cell on top, the emitter under the fist
+    const p = [], c = GAD, F = BN.fArmR, q = LP(-1), wy = BIND.wristY, hx = q.w0[0];
+    const P = (g, L) => { p.push(lk(g, L)); return g; };
+    const gp = [[0, 0.05], [0.1, 0.06], [0.55, 0.057], [0.9, 0.048], [1, 0.052]], ga = L3(q.e0, q.w0, 0.34), gb = L3(q.e0, q.w0, 1.02), m = L3(q.e0, q.w0, 0.6);
+    P(tubeProf(ga, gb, gp, 10, c.plate, F, { cap: 'a' }), LK.plate);
+    P(overlay(ga, gb, gp, 0.0, 0.1, 0.005, 10, c.trim, F), LK.trim);
+    P(overlay(ga, gb, gp, 0.88, 1.0, 0.004, 10, c.trim, F), LK.trim);
+    P(overlay(ga, gb, gp, 0.2, 0.78, 0.004, 1, c.glow, F, arcS(-1, 1.45, 1.69)), [0, 0.3, 2.4]);
+    P(overlay(ga, gb, gp, 0.135, 0.165, 0.004, 6, c.glow, F, arcS(-1, 0.5, 2.6)), [0, 0.3, 1.7]);
+    P(xbox(m[0], m[1], m[2] + 0.054, 0.052, 0.1, 0.024, c.plate2, F), LK.plate2);
+    P(xbox(m[0], m[1], m[2] + 0.0665, 0.024, 0.072, 0.004, c.glow, F), [0, 0.3, 2.3]);
+    P(skinned(hexa([[hx - 0.022, wy - 0.094, -0.034], [hx + 0.022, wy - 0.094, -0.034], [hx + 0.028, wy - 0.002, -0.044], [hx - 0.028, wy - 0.002, -0.044],
+      [hx - 0.02, wy - 0.091, 0.05], [hx + 0.02, wy - 0.091, 0.05], [hx + 0.028, wy - 0.002, 0.056], [hx - 0.028, wy - 0.002, 0.056]], c.plate2), F), LK.plate2);
+    P(xbox(hx - 0.03, wy - 0.045, 0.006, 0.01, 0.062, 0.082, c.trim, F), LK.trim);
+    P(skinned(cyl(0.018, 0.018, 0.005, 10, 'x', hx - 0.0365, wy - 0.045, 0.006, c.glow), F), [0, 0.3, 2.6]);
+    P(skinned(cyl(0.031, 0.027, 0.02, 10, 'y', hx, wy - 0.102, 0.008, c.plate), F), LK.plate);
+    P(skinned(cyl(0.021, 0.021, 0.004, 10, 'y', hx, wy - 0.1135, 0.008, c.glow), F), [0, 0.3, 3.0]);
+    return multiSphere(merge(p), 0.9, 1.25);
+  }
+  function bootsGeo() { // jet boots: armoured shells over the sneakers, thruster pods at the ankle and heel, nozzles under the sole
+    const p = [], c = GAD, P = (g, L) => { p.push(lk(g, L)); return g; };
+    [1, -1].forEach((sd) => {
+      const SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd), x = q.a0[0];
+      const bp = [[0, 0.064], [0.12, 0.074], [0.7, 0.066], [1, 0.07]], a = L3(q.k0, q.a0, 0.42), b = L3(q.k0, q.a0, 0.98);
+      P(tubeProf(a, b, bp, 10, c.plate, SH, { cap: 'a' }), LK.plate);
+      P(overlay(a, b, bp, 0, 0.1, 0.005, 10, c.trim, SH), LK.trim);
+      P(overlay(a, b, bp, 0.24, 0.82, 0.004, 1, c.jet, SH, arcS(sd, 1.45, 1.69)), [0, 0.3, 2.3]);
+      P(overlay(a, b, bp, 0.24, 0.82, 0.004, 1, c.jet, SH, { th0: -0.1, th1: 0.1 }), [0, 0.3, 1.6]);
+      P(skinned(hexa([[x - 0.06, 0.028, -0.098], [x + 0.06, 0.028, -0.098], [x + 0.056, 0.125, -0.086], [x - 0.056, 0.125, -0.086],
+        [x - 0.052, 0.028, 0.205], [x + 0.052, 0.028, 0.205], [x + 0.044, 0.074, 0.19], [x - 0.044, 0.074, 0.19]], c.plate, 'b'), SH), LK.plate);
+      P(sbox(x, 0.015, 0.053, 0.128, 0.03, 0.316, c.plate2, SH), LK.plate2);
+      P(xbox(x, 0.05, 0.196, 0.096, 0.046, 0.028, c.trim, SH), LK.trim);
+      P(sbox(x, 0.032, 0.05, 0.133, 0.008, 0.21, c.jet, SH), [0, 0.3, 1.9]);
+      P(skinned(cyl(0.024, 0.031, 0.08, 8, 'y', x + sd * 0.074, 0.11, -0.03, c.plate2), SH), LK.plate2);
+      P(skinned(cyl(0.022, 0.022, 0.004, 8, 'y', x + sd * 0.074, 0.068, -0.03, c.jet), SH), [0, 0.3, 2.8]);
+      P(skinned(cyl(0.024, 0.031, 0.08, 8, 'y', x, 0.115, -0.115, c.plate2), SH), LK.plate2);
+      P(skinned(cyl(0.022, 0.022, 0.004, 8, 'y', x, 0.073, -0.115, c.jet), SH), [0, 0.3, 2.8]);
+      [-0.03, 0.11].forEach((z) => P(skinned(cyl(0.028, 0.028, 0.004, 10, 'y', x, -0.001, z, c.jet), SH), [0, 0.3, 2.8]));
+    });
+    return multiSphere(merge(p), 0.9, 1.25);
+  }
+  function packGeo() { // missile pack: a frame on the back, two launcher pods of three missiles, straps over the shoulders
+    const p = [], c = GAD, S = BN.spine, P = (g, L) => { p.push(lk(g, L)); return g; };
+    P(xbox(0, 1.275, -0.137, 0.2, 0.25, 0.07, c.plate, S), LK.plate);
+    P(xbox(0, 1.275, -0.175, 0.09, 0.2, 0.012, c.plate2, S), LK.plate2);
+    P(xbox(0, 1.3, -0.1825, 0.02, 0.12, 0.004, c.glow, S), [0, 0.3, 2.0]);
+    P(xbox(0, 1.165, -0.14, 0.15, 0.03, 0.06, c.trim, S), LK.trim);
+    [1, -1].forEach((sd) => {
+      const pod = [lk(box(0, 0, 0, 0.086, 0.26, 0.076, c.plate2), LK.plate2), lk(box(0, 0.128, 0, 0.094, 0.014, 0.084, c.trim), LK.trim),
+        lk(box(sd * 0.0445, -0.02, 0, 0.003, 0.15, 0.022, c.glow), [0, 0.3, 1.9]), lk(box(0, -0.133, 0, 0.06, 0.01, 0.05, c.liner), LK.liner)];
+      [[-0.021, -0.017], [0.021, -0.017], [0, 0.019]].forEach((t) => {
+        pod.push(lk(cyl(0.016, 0.016, 0.012, 8, 'y', t[0], 0.138, t[1], c.liner), LK.liner));
+        pod.push(lk(cyl(0.002, 0.0135, 0.04, 8, 'y', t[0], 0.158, t[1], c.hot), [0.2, 0.4, 1.5]));
+      });
+      p.push(grp(pod, [sd * 0.122, 1.335, -0.168], [-0.2, 0, -sd * 0.2], S));
+      const x = sd * 0.105, pts = [[x, 1.15, 0.111], [x, 1.3, 0.125], [x, 1.41, 0.106], [x * 0.95, 1.468, 0.05], [x * 0.95, 1.47, -0.06], [x, 1.39, -0.115]];
+      for (let i = 0; i < pts.length - 1; i++) P(limb(pts[i], pts[i + 1], 0.017, 0.017, 6, c.strap, S, 0.32), [0, 0.12]);
+    });
+    P(limb([-0.105, 1.3, 0.126], [0.105, 1.3, 0.126], 0.014, 0.014, 6, c.strap, S, 0.32), [0, 0.12]);
+    P(xbox(0, 1.3, 0.132, 0.036, 0.03, 0.01, c.trim, S), LK.trim);
+    return multiSphere(merge(p), 0.9, 1.25);
+  }
+  function shoulderGeo() { // beam emitter: a small barrel on a pad over the left shoulder
+    const p = [], c = GAD, S = BN.spine, PI = Math.PI, P = (g, L) => { p.push(lk(g, L)); return g; };
+    P(dome([0.148, 1.45, -0.012], 0.062, 8, 4, 0, PI * 2, 0, PI * 0.5, [1.15, 0.5, 1.3], [0, 0, -0.22], c.plate, S), LK.plate);
+    P(skinned(cyl(0.015, 0.02, 0.06, 8, 'y', 0.152, 1.497, -0.016, c.plate2), S), LK.plate2);
+    const g = [lk(box(0, 0, 0, 0.056, 0.05, 0.13, c.plate), LK.plate), lk(box(0, 0.03, -0.012, 0.03, 0.012, 0.085, c.plate2), LK.plate2),
+      lk(cyl(0.026, 0.026, 0.014, 10, 'z', 0, 0, 0.066, c.trim), LK.trim), lk(cyl(0.019, 0.019, 0.004, 10, 'z', 0, 0, 0.0745, c.beam), [0, 0.3, 3.0]),
+      lk(cyl(0.02, 0.016, 0.022, 8, 'z', 0, 0, -0.074, c.trim), LK.trim)];
+    [1, -1].forEach((sd) => g.push(lk(box(sd * 0.0285, 0, -0.005, 0.003, 0.012, 0.09, c.beam), [0, 0.3, 1.9])));
+    p.push(grp(g, [0.152, 1.545, 0.0], [0, 0, 0], S));
+    return multiSphere(merge(p), 0.9, 1.25);
+  }
+  function idoWhiteBuild() {
+    const o = crewOutfit('ido', false), W = 0xf3f1eb, J = 0x3f5c92, parts = [], HP = BN.hips;
+    Object.assign(o, { top: W, sleeve: W, pants: J, thighLow: J, shin: J, shoes: 0xf1f0ec, sole: 0xdedcd5, emblem: null, emblemMark: null, watch: null, neckCol: 0xe4e1d9, white: true });
+    headParts(o, parts); bodyParts(o, parts);
+    [1, -1].forEach((sd) => { // jeans: back pockets and a turned-up hem; sneakers: laces and a grey heel tab
+      const SH = sd > 0 ? BN.shinL : BN.shinR, x = sd * (BIND.hipX - 0.01);
+      parts.push(sbox(sd * 0.075, 0.9, -0.108, 0.075, 0.075, 0.008, 0x38538a, HP));
+      parts.push(limb([x, 0.128, -0.009], [x, 0.094, -0.008], 0.046, 0.045, 8, 0x4b6aa5, SH));
+      parts.push(xbox(x, 0.066, 0.07, 0.05, 0.01, 0.09, 0xd6d4cd, SH, [0.15, 0, 0]));
+      parts.push(sbox(x, 0.058, -0.0765, 0.07, 0.05, 0.006, 0xb4b8bf, SH));
+    });
+    return { o: o, geo: multiSphere(merge(parts), 0.9, 1.25), plain: true, setup: idoSetup, acc: { glove: gloveGeo(), boots: bootsGeo(), pack: packGeo(), shoulder: shoulderGeo() } };
+  }
+  function idoSetup(rig, def, x) {
+    const am = multiMaterial(true, x.u); x.own.push(am);
+    const mk = (name) => { const m = new T.SkinnedMesh(def.acc[name], am); m.name = 'ido-' + name; m.castShadow = false; m.visible = false; x.mesh.add(m); m.bind(x.mesh.skeleton, x.mesh.bindMatrix); return m; };
+    rig.glove = mk('glove'); rig.boots = mk('boots'); rig.pack = mk('pack'); rig.shoulder = mk('shoulder');
+    rig.gadgets = { glove: rig.glove, boots: rig.boots, pack: rig.pack, shoulder: rig.shoulder };
+    // rig.setGadgets('glove', 'boots') shows exactly those; rig.setGadgets() hides all
+    rig.setGadgets = function () { const on = Array.prototype.slice.call(arguments); for (const k in rig.gadgets) rig.gadgets[k].visible = on.indexOf(k) >= 0 || on.indexOf('all') >= 0; return rig; };
+    rig.anchors.glove = x.anchor(BN.fArmR, -0.23, 0.759, 0.008);      // the emitter under the right fist (fires along the arm)
+    rig.anchors.shoulder = x.anchor(BN.spine, 0.152, 1.545, 0.078);    // the lens of the beam emitter
+    rig.anchors.pack = x.anchor(BN.spine, 0, 1.49, -0.19);             // between the launcher pods
+  }
+
+  // ---- CAPTAIN IDO, the flying one: a charcoal flight suit with glowing red lines, red gloves and boots
+  const CAPT = { suit: 0x1e212b, panel: 0x2e3342, red: 0xff3046, boot: 0x9a1a2b, sole: 0x121317 };
+  function captainBuild() {
+    const c = CAPT, PI = Math.PI, S = BN.spine, HP = BN.hips, TS = BODY_TS, out = [];
+    const o = Object.assign({}, IDO_FACE, { build: 1.03, height: 1.02 });
+    const LS = [0.2, 0.3], LP2 = [0.45, 0.42], LR = [0, 0.3, 2.1], LR2 = [0, 0.3, 1.4], LB = [0.25, 0.44];
+    const P = (g, L) => { out.push(lk(g, L)); return g; }, P2 = (g, L) => { lk(g, L); out.push(g, mirrorX(g)); };
+    headParts(o, out);
+    const pr = suitBody({ c: { top: c.suit, sleeve: c.suit, fore: c.suit, hand: c.boot, pants: c.suit, shin: c.suit, shoe: c.boot, sole: c.sole }, L: { top: LS, sleeve: LS, fore: LS, hand: LB, pants: LS, shin: LS, shoe: LB } }, out);
+    P(tubeProf([0, 1.452, -0.004], [0, 1.514, -0.002], [[0, 0.075], [1, 0.064]], 10, c.panel, S), LP2);                      // collar
+    P2(tsPlate(TS, [1.39, 0.22], [1.375, 1.3], [1.446, 1.25], [1.45, 0.3], 4, 2, 0.006, c.panel, S, 0.001), LP2);           // shoulder yoke
+    P2(tsPlate(TS, [1.352, 0.0], [1.288, 0.68], [1.312, 0.7], [1.38, 0.0], 4, 1, 0.0075, c.red, S), LR);                     // the chest mark: a rising chevron
+    P2(tsPlate(TS, [1.298, 0.0], [1.246, 0.52], [1.259, 0.53], [1.313, 0.0], 3, 1, 0.0075, c.red, S), LR2);
+    P2(tsPlate(TS, [1.03, 1.02], [1.03, 1.16], [1.345, 1.3], [1.345, 1.16], 1, 5, 0.006, c.red, S), LR);                     // flank lines
+    P2(tsPlate(TS, [1.03, 0.5], [1.03, 0.96], [1.21, 1.1], [1.19, 0.66], 2, 3, 0.005, c.panel, S, 0.001), LP2);             // rib panels
+    P2(tsPlate(TS, [1.41, 2.4], [1.1, PI], [1.135, PI], [1.44, 2.43], 5, 1, 0.006, c.red, S), LR);                           // the V on the back
+    P(tsPlate(BODY_HIP, [1.0, -PI], [1.0, PI], [1.036, PI], [1.036, -PI], 20, 1, 0.006, c.panel, HP), LP2);                 // belt
+    P(tsPlate(BODY_HIP, [1.006, -0.17], [1.006, 0.17], [1.03, 0.17], [1.03, -0.17], 2, 1, 0.011, c.red, HP), LR);
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, F = sd > 0 ? BN.fArmL : BN.fArmR, TG = sd > 0 ? BN.thighL : BN.thighR, SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd);
+      P(overlay(q.s0, q.e0, pr.up, 0.1, 0.96, 0.004, 1, c.red, U, arcS(sd, 1.44, 1.7)), LR);
+      P(overlay(q.e0, q.w0, pr.fp, 0.05, 0.5, 0.004, 1, c.red, F, arcS(sd, 1.44, 1.7)), LR);
+      P(overlay(q.e0, q.w0, pr.fp, 0.52, 1.02, 0.006, 9, c.boot, F), LB);
+      P(overlay(q.e0, q.w0, pr.fp, 0.47, 0.54, 0.011, 9, c.red, F), LR2);
+      P(overlay(q.h0, q.k0, pr.tp, 0.12, 0.95, 0.004, 1, c.red, TG, arcS(sd, 1.44, 1.7)), LR);
+      P(overlay(q.k0, q.a0, pr.sp, 0.4, 1.0, 0.007, 9, c.boot, SH), LB);
+      P(overlay(q.k0, q.a0, pr.sp, 0.35, 0.42, 0.012, 9, c.red, SH), LR2);
+      P(dome([q.k0[0], q.k0[1], q.k0[2] + 0.02], 0.064, 7, 4, 0, PI, PI * 0.15, PI * 0.7, [0.95, 1.15, 0.8], null, c.panel, SH), LP2);
+    });
+    return { o: o, geo: multiSphere(merge(out)) };
+  }
+
+  // ---- BLAZE IDO: a body of ember and flame. Molten veins over glowing embers, tongues of fire for hair and on the
+  // shoulders, back, arms and calves (they flicker with rig.update(t))
+  const BLZ = { core: 0xfff3b0, hot: 0xffb428, mid: 0xff6a12, ember: 0xa81f08, face: 0xffa436 };
+  function flame(base, dir, len, r, bone, seed) {
+    const g = new T.ConeGeometry(r, len, 6, 4); g.translate(0, len / 2, 0);
+    const ps = g.attributes.position;
+    for (let i = 0; i < ps.count; i++) { const h = ps.getY(i) / len; ps.setX(i, ps.getX(i) + Math.sin(h * 3.4 + seed) * r * 0.6 * h); ps.setZ(i, ps.getZ(i) + Math.cos(h * 2.6 + seed * 1.7) * r * 0.5 * h); }
+    g.computeVertexNormals();
+    const d = new T.Vector3(dir[0], dir[1], dir[2]).normalize();
+    g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d)));
+    g.translate(base[0], base[1], base[2]);
+    const gg = lk(prep(g, BLZ.hot), [0, 0.2, 1.8]), K0 = C(BLZ.core), K1 = C(BLZ.hot), K2 = C(BLZ.mid), K3 = C(BLZ.ember);
+    paint(gg, (x, y, z) => {
+      const h = clamp(((x - base[0]) * d.x + (y - base[1]) * d.y + (z - base[2]) * d.z) / len, 0, 1);
+      const col = h < 0.35 ? K0.clone().lerp(K1, h / 0.35) : h < 0.75 ? K1.clone().lerp(K2, (h - 0.35) / 0.4) : K2.clone().lerp(K3, (h - 0.75) / 0.25);
+      return [col, lerp(2.3, 1.2, h), 0.16 * len * Math.pow(h, 1.4) + 0.003];
+    });
+    return sk(gg, bone);
+  }
+  function blazeBuild() {
+    const c = BLZ, PI = Math.PI, S = BN.spine, HD = BN.head, out = [], body = [];
+    const o = Object.assign({}, IDO_FACE, { skin: c.face, hairStyle: 'bald', brows: 0x5a1a06, build: 1.0, height: 1.02 });
+    headParts(o, out);
+    lookByColor(out, [[c.face, [0, 0.2, 0.62]]]);
+    suitBody({ TS: denseTS(BODY_TS, 12), HIP: denseTS(BODY_HIP, 4), rings: 7, c: { top: c.mid, sleeve: c.mid, fore: c.mid, hand: c.hot, pants: c.mid, shin: c.mid, shoe: c.ember, sole: c.ember },
+      L: { top: [0, 0.2, 1], sleeve: [0, 0.2, 1], fore: [0, 0.2, 1], hand: [0, 0.2, 1.6], pants: [0, 0.2, 1], shin: [0, 0.2, 1], shoe: [0, 0.2, 0.5] } }, body);
+    const K0 = C(c.ember), K1 = C(c.mid), K2 = C(c.hot), K3 = C(c.core);
+    const molten = (x, y, z) => { // bright veins over embers, hotter toward the hands and the head
+      const f = Math.sin(x * 33 + Math.sin(y * 17 + z * 6) * 1.9) * Math.sin(y * 24 + z * 28 + Math.sin(x * 14) * 1.3);
+      const v = 1 - smooth01(Math.abs(f) / 0.4), dk = smooth01((Math.sin(x * 12 + y * 8) * Math.sin(z * 14 - y * 10) - 0.25) / 0.45);
+      const heat = clamp(0.42 + 0.58 * v - 0.4 * dk + 0.12 * smooth01((y - 1.0) / 0.5), 0, 1);
+      const col = heat < 0.5 ? K0.clone().lerp(K1, heat * 2) : heat < 0.85 ? K1.clone().lerp(K2, (heat - 0.5) / 0.35) : K2.clone().lerp(K3, (heat - 0.85) / 0.15);
+      return [col, 0.3 + 1.75 * heat * heat];
+    };
+    body.forEach((g) => { if (g.attributes.position.count > 36 || g.attributes.look.getZ(0) < 1.5) paint(g, molten); out.push(g); });
+    const F = (b, d, len, r, bone, i) => out.push(flame(b, d, len, r, bone, i * 1.9 + 0.7));
+    [[0, 0.03, 0.27, 0.05], [0.95, 0.17, 0.18, 0.042], [-0.95, 0.17, 0.18, 0.042], [2.25, 0.2, 0.17, 0.042], [-2.25, 0.2, 0.17, 0.042], [PI, 0.25, 0.2, 0.044], [0, 0.17, 0.14, 0.036],
+      [1.6, 0.31, 0.12, 0.034], [-1.6, 0.31, 0.12, 0.034], [PI * 0.72, 0.36, 0.14, 0.036], [-PI * 0.72, 0.36, 0.14, 0.036], [PI, 0.42, 0.13, 0.036]].forEach((f, i) => {
+      const b = headPoint(f[0], f[1] * PI, 0.94), nx = b[0], nz = b[2] - 0.012;
+      F(b, [nx * 4, 1, nz * 4 - 0.35], f[2], f[3], HD, i);
+    });
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, FA = sd > 0 ? BN.fArmL : BN.fArmR, SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd);
+      F([sd * 0.185, 1.45, -0.02], [sd * 0.3, 1, -0.3], 0.19, 0.045, S, 20 + sd);
+      F([sd * 0.235, 1.4, 0.0], [sd * 0.8, 0.9, -0.2], 0.13, 0.038, U, 23 + sd);
+      F([sd * 0.09, 1.36, -0.1], [sd * 0.15, 0.8, -0.6], 0.2, 0.045, S, 26 + sd);
+      F([q.e0[0] + sd * 0.02, q.e0[1] + 0.02, -0.04], [sd * 0.4, 0.75, -0.7], 0.14, 0.036, U, 29 + sd);
+      F([q.w0[0] + sd * 0.01, 0.99, -0.03], [sd * 0.3, 0.85, -0.5], 0.13, 0.034, FA, 32 + sd);
+      F([q.w0[0], 0.84, -0.01], [sd * 0.2, 1, -0.35], 0.1, 0.034, FA, 35 + sd);
+      F([q.k0[0], 0.36, -0.05], [sd * 0.1, 0.7, -0.75], 0.14, 0.036, SH, 38 + sd);
+      F([q.a0[0], 0.12, -0.06], [0, 0.6, -0.8], 0.1, 0.032, SH, 41 + sd);
+    });
+    F([0, 1.2, -0.1], [0, 0.7, -0.7], 0.17, 0.042, S, 50);
+    return { o: o, geo: multiSphere(merge(out), 1.0, 1.5), setup: blazeSetup };
+  }
+  function blazeSetup(rig, def, x) { // the whole body breathes like a fire
+    rig.glowK = 1;
+    rig.glow = (k) => { rig.glowK = k === undefined ? 1 : k; x.u.uGlow.value = rig.glowK; return rig; };
+    rig._tick = (t) => { x.u.uGlow.value = rig.glowK * (0.9 + 0.1 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.04 * Math.sin(t * 23)); };
+  }
+
+  // ---- ASTRO IDO: a white EVA suit, a bubble helmet with a clear visor (Ido's face inside), life-support backpack
+  const AST = { suit: 0xe9ecef, suit2: 0xc9d0d8, grey: 0x8d96a1, dark: 0x2b2f38, red: 0xd63a30, blue: 0x2f6fd6, gold: 0xe0aa3e, glass: 0xa9cbec, lamp: 0xbfe2ff };
+  const ASTRO_H = { s: 1.72, A: Math.PI * 0.36, top: Math.PI * 0.27, jaw: Math.PI * 0.7 };
+  function astroBuild() {
+    const c = AST, PI = Math.PI, S = BN.spine, HP = BN.hips, HD = BN.head, HS = ASTRO_H, out = [];
+    const o = Object.assign({}, IDO_FACE, { build: 1.04, height: 1.03, stance: { arm: 0.07, leg: 0.025 }, shadow: 1.2, handX: 0.25, footX: 0.093 });
+    const TS = { e: 0.82, rows: [[0.99, 0.176, 0.124, 0.114], [1.12, 0.18, 0.132, 0.118], [1.28, 0.212, 0.146, 0.126], [1.39, 0.226, 0.132, 0.12], [1.45, 0.172, 0.102, 0.1], [1.492, 0.118, 0.09, 0.092]] };
+    const HT = { e: 0.82, rows: [[0.85, 0.166, 0.106, 0.114], [0.95, 0.188, 0.12, 0.126], [1.03, 0.178, 0.126, 0.118]] };
+    const prof = { up: [[0, 0.076], [0.5, 0.074], [1, 0.068]], fp: [[0, 0.068], [0.5, 0.066], [1, 0.058]], tp: [[0, 0.11], [0.5, 0.1], [1, 0.086]], sp: [[0, 0.086], [0.5, 0.082], [1, 0.074]] };
+    const LF = [0, 0.1], LG = [0.75, 0.36], LD = [0.3, 0.3], LL = [0, 0.3, 2.2];
+    const P = (g, L) => { out.push(lk(g, L)); return g; }, P2 = (g, L) => { lk(g, L); out.push(g, mirrorX(g)); };
+    headParts(o, out);
+    const pr = suitBody({ TS: TS, HIP: HT, prof: prof, armOut: 0.02, legOut: 0.008, hand: 1.3, c: { top: c.suit, sleeve: c.suit, fore: c.suit, hand: c.grey, pants: c.suit, shin: c.suit, shoe: null },
+      L: { top: LF, sleeve: LF, fore: LF, hand: LD, pants: LF, shin: LF } }, out);
+    // helmet: shell (back, brow, chin), its inside, the rim of the opening, lamps at the ears, the neck ring
+    P(headPatch((u, v) => [lerp(HS.A, PI * 2 - HS.A, u), lerp(0.002, PI * 0.93, v), HS.s], 20, 10, c.suit, HD), [0.1, 0.42]);
+    P(headPatch((u, v) => [lerp(-HS.A, HS.A, u), lerp(0.002, HS.top, v), HS.s], 8, 4, c.suit, HD), [0.1, 0.42]);
+    P(headPatch((u, v) => [lerp(-HS.A, HS.A, u), lerp(HS.jaw, PI * 0.93, v), HS.s], 8, 3, c.suit, HD), [0.1, 0.42]);
+    P(headPatch((u, v) => [lerp(HS.A * 0.6, PI * 2 - HS.A * 0.6, u), lerp(0.05, PI * 0.9, v), HS.s - 0.035], 16, 8, c.dark, HD, true), [0, 0]);
+    P(headPatch((u, v) => [lerp(-HS.A - 0.05, HS.A + 0.05, u), lerp(HS.top - 0.11, HS.top + 0.02, v), HS.s + 0.03], 8, 1, c.grey, HD), LG);
+    P(headPatch((u, v) => [lerp(-HS.A - 0.05, HS.A + 0.05, u), lerp(HS.jaw - 0.02, HS.jaw + 0.11, v), HS.s + 0.03], 8, 1, c.grey, HD), LG);
+    P2(headPatch((u, v) => [lerp(HS.A - 0.03, HS.A + 0.1, u), lerp(HS.top - 0.11, HS.jaw + 0.11, v), HS.s + 0.03], 1, 6, c.grey, HD), LG);
+    [1, -1].forEach((sd) => { const e = headPoint(sd * PI * 0.5, PI * 0.47, HS.s + 0.04);
+      P(xbox(e[0], e[1], e[2], 0.03, 0.06, 0.06, c.suit2, HD), LG); P(xbox(e[0] * 0.98, e[1], e[2] + 0.032, 0.022, 0.032, 0.006, c.lamp, HD), LL); });
+    P(torus([0, 1.5, 0.0], 0.122, 0.017, 5, 18, undefined, null, [PI / 2, 0, 0], c.grey, S), LG);
+    // chest unit, backpack
+    const cz = tsPoint(TS, 1.275, 0, 0)[2];
+    P(xbox(0, 1.275, cz + 0.016, 0.17, 0.115, 0.05, c.suit2, S), LF);
+    P(xbox(0, 1.31, cz + 0.043, 0.13, 0.022, 0.004, c.dark, S), LD);
+    [[-0.045, c.red], [-0.015, c.gold], [0.015, c.blue]].forEach((b) => P(xbox(b[0], 1.262, cz + 0.044, 0.018, 0.018, 0.008, b[1], S), [0, 0.3, 0.5]));
+    P(xbox(0.05, 1.258, cz + 0.044, 0.026, 0.026, 0.006, c.lamp, S), LL);
+    P(xbox(0, 1.295, -0.2, 0.31, 0.42, 0.15, c.suit, S), LF);
+    P(xbox(0, 1.515, -0.2, 0.25, 0.03, 0.12, c.grey, S), LG);
+    P(xbox(0, 1.3, -0.278, 0.2, 0.3, 0.012, c.suit2, S), LF);
+    P(xbox(0.09, 1.46, -0.279, 0.03, 0.03, 0.01, c.red, S), [0, 0.3, 1.8]);
+    [1, -1].forEach((sd) => {
+      P(skinned(cyl(0.04, 0.04, 0.34, 8, 'y', sd * 0.175, 1.3, -0.2, c.grey), S), LG);
+      P(skinned(cyl(0.026, 0.034, 0.05, 8, 'y', sd * 0.09, 1.065, -0.21, c.dark), S), LD);
+      P(skinned(tube([sd * 0.07, 1.25, cz + 0.02], [sd * 0.19, 1.2, 0.02], 0.012, c.grey, 6), S), LD);
+    });
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, F = sd > 0 ? BN.fArmL : BN.fArmR, TG = sd > 0 ? BN.thighL : BN.thighR, SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd, 0.02, 0.008), bx = q.a0[0];
+      P(overlay(q.s0, q.e0, pr.up, 0.4, 0.54, 0.003, 9, c.red, U), LF);
+      P(overlay(q.s0, q.e0, pr.up, 0.88, 1.0, 0.006, 9, c.grey, U), LG);
+      if (sd > 0) P(overlay(q.s0, q.e0, pr.up, 0.12, 0.3, 0.004, 2, c.blue, U, arcS(sd, 1.05, 2.05)), LF);
+      P(overlay(q.e0, q.w0, pr.fp, 0.8, 0.94, 0.007, 9, c.grey, F), LG);
+      P(overlay(q.e0, q.w0, pr.fp, 0.94, 1.05, 0.003, 9, c.dark, F), LD);
+      P(overlay(q.h0, q.k0, pr.tp, 0.46, 0.57, 0.003, 10, c.red, TG), LF);
+      P(overlay(q.h0, q.k0, pr.tp, 0.88, 1.0, 0.006, 10, c.grey, TG), LG);
+      P(xbox(q.h0[0] + sd * 0.1, 0.74, 0.01, 0.03, 0.1, 0.09, c.suit2, TG), LF);
+      P(overlay(q.k0, q.a0, pr.sp, 0.74, 0.86, 0.006, 9, c.grey, SH), LG);
+      P(skinned(hexa([[bx - 0.068, 0.03, -0.112], [bx + 0.068, 0.03, -0.112], [bx + 0.066, 0.135, -0.1], [bx - 0.066, 0.135, -0.1],
+        [bx - 0.06, 0.03, 0.215], [bx + 0.06, 0.03, 0.215], [bx + 0.052, 0.09, 0.195], [bx - 0.052, 0.09, 0.195]], c.suit2, 'b'), SH), LF);
+      P(sbox(bx, 0.017, 0.052, 0.144, 0.034, 0.34, c.dark, SH), LD);
+    });
+    const gl = lk(headPatch((u, v) => [lerp(-HS.A - 0.02, HS.A + 0.02, u), lerp(HS.top - 0.02, HS.jaw + 0.02, v), HS.s - 0.012], 12, 7, c.glass, null), [0.08, 0.68]);
+    gl.translate(0, -1.63, 0); gl.computeBoundingSphere();
+    return { o: o, geo: multiSphere(merge(out), 1.0, 1.5), glass: gl, setup: astroSetup };
+  }
+  function astroSetup(rig, def, x) {
+    const gm = multiMaterial(false, x.u); gm.transparent = true; gm.opacity = 0.26; gm.depthWrite = false; x.own.push(gm);
+    const glass = new T.Mesh(def.glass, gm); glass.name = 'astro-visor'; glass.position.set(0, 1.63 - BIND.head, 0); glass.renderOrder = 2; x.bones[BN.head].add(glass);
+    rig.visor = glass;
+    rig.jets.backL = x.anchor(BN.spine, 0.09, 1.04, -0.21); rig.jets.backR = x.anchor(BN.spine, -0.09, 1.04, -0.21);
+  }
+
+  // ---- KING IDO: crowned and bearded, dark plate armour with gold trim, a red cloak with an ermine collar, a big sword
+  const KNG = { steel: 0x4a4f5c, steel2: 0x353944, mail: 0x1c1d23, gold: 0xe0ae3a, red: 0x9a1727, red2: 0x5e0d18, fur: 0xf0ece0, fleck: 0x1d1a17, gem: 0x3fa9ff, ruby: 0xff3050, leather: 0x3b2618, beard: 0x35261b, blade: 0xcdd2dc };
+  function kingBuild() {
+    const c = KNG, PI = Math.PI, S = BN.spine, HP = BN.hips, HD = BN.head, out = [];
+    const o = Object.assign({}, IDO_FACE, { beard: c.beard, build: 1.07, height: 1.04, stance: { arm: 0.1, leg: 0.03 }, shadow: 1.25, handX: 0.242 });
+    const TS = { e: 0.8, rows: [[0.99, 0.162, 0.108, 0.1], [1.1, 0.16, 0.114, 0.102], [1.27, 0.2, 0.138, 0.116], [1.39, 0.214, 0.118, 0.106], [1.45, 0.165, 0.084, 0.082], [1.49, 0.085, 0.064, 0.064]] };
+    const prof = { up: [[0, 0.066], [0.5, 0.062], [1, 0.053]], fp: [[0, 0.054], [0.3, 0.056], [1, 0.044]], tp: [[0, 0.1], [0.45, 0.088], [1, 0.07]], sp: [[0, 0.07], [0.4, 0.067], [1, 0.052]] };
+    const LS = [1, 0.4], LS2 = [1, 0.3], LM = [0.7, 0.16], LG = [1, 0.46], LC = [0, 0.04], LL = [0, 0.12];
+    const P = (g, L) => { out.push(lk(g, L)); return g; }, P2 = (g, L) => { lk(g, L); out.push(g, mirrorX(g)); };
+    headParts(o, out);
+    const pr = suitBody({ TS: TS, prof: prof, armOut: 0.012, c: { top: c.steel, sleeve: c.mail, fore: c.steel, hand: c.leather, pants: c.mail, shin: c.steel, shoe: c.steel2, sole: 0x17181c },
+      L: { top: LS, sleeve: LM, fore: LS, hand: LL, pants: LM, shin: LS, shoe: LS2 } }, out);
+    P(tubeProf([0, 1.455, -0.004], [0, 1.515, -0.002], [[0, 0.083], [1, 0.07]], 10, c.gold, S), LG);                           // gorget
+    P(tsPlate(TS, [1.06, -0.05], [1.06, 0.05], [1.42, 0.07], [1.42, -0.07], 1, 5, 0.006, c.gold, S), LG);                     // breastplate ridge
+    P2(tsPlate(TS, [1.248, 0.08], [1.285, 1.12], [1.306, 1.12], [1.27, 0.08], 4, 1, 0.006, c.gold, S), LG);
+    P2(tsPlate(TS, [1.0, 0.08], [1.0, 1.5], [1.075, 1.5], [1.075, 0.08], 5, 2, 0.008, c.steel2, S, 0.001), LS2);              // fauld
+    P2(tsPlate(TS, [1.08, 0.08], [1.08, 1.5], [1.15, 1.5], [1.15, 0.08], 5, 2, 0.007, c.steel2, S, 0.001), LS2);
+    P(tsPlate(BODY_HIP, [0.99, -PI], [0.99, PI], [1.04, PI], [1.04, -PI], 20, 1, 0.014, c.leather, HP), LL);                  // belt, buckle
+    P(tsPlate(BODY_HIP, [0.994, -0.2], [0.994, 0.2], [1.036, 0.2], [1.036, -0.2], 2, 1, 0.021, c.gold, HP), LG);
+    P2(tsPlate(BODY_HIP, [0.865, 0.22], [0.855, 1.5], [0.99, 1.45], [0.99, 0.18], 4, 3, 0.02, c.steel, HP, 0.004), LS);       // tassets with a gold edge
+    P2(tsPlate(BODY_HIP, [0.857, 0.22], [0.847, 1.5], [0.873, 1.5], [0.883, 0.22], 4, 1, 0.024, c.gold, HP), LG);
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, F = sd > 0 ? BN.fArmL : BN.fArmR, TG = sd > 0 ? BN.thighL : BN.thighR, SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd, 0.012, 0);
+      P(overlay(q.s0, q.e0, pr.up, 0.3, 0.86, 0.008, 9, c.steel, U), LS);
+      P(overlay(q.s0, q.e0, pr.up, 0.27, 0.34, 0.012, 9, c.gold, U), LG);
+      P(ball([q.e0[0] + sd * 0.012, q.e0[1], q.e0[2] - 0.02], 0.05, c.gold, F, 1, 1.1, 1, 7, 5), LG);
+      P(overlay(q.e0, q.w0, pr.fp, 0.03, 0.13, 0.009, 9, c.gold, F), LG);
+      P(overlay(q.e0, q.w0, pr.fp, 0.86, 1.01, 0.006, 9, c.gold, F), LG);
+      P(overlay(q.h0, q.k0, pr.tp, 0.3, 0.9, 0.008, 10, c.steel2, TG), LS2);
+      P(dome([q.k0[0], q.k0[1], q.k0[2] + 0.024], 0.072, 7, 4, 0, PI, PI * 0.12, PI * 0.72, [0.95, 1.15, 0.85], null, c.gold, SH), LG);
+      P(overlay(q.k0, q.a0, pr.sp, 0.88, 1.0, 0.006, 9, c.gold, SH), LG);
+    });
+    // the cloak (both faces; the hem sways) and its ermine collar
+    const cape = (off) => (u, v) => { const s = u * 2 - 1; return [s * lerp(0.2, 0.37, v), lerp(1.44, 0.3, v), -0.118 - 0.17 * v - 0.06 * v * (1 - s * s) + 0.085 * s * s * (1 - v) * (1 - v) + off]; };
+    const sway = (x, y) => -0.034 * smooth01((1.35 - y) / 0.9);
+    out.push(wob(lk(gridSurf(cape(0), lin01(8), lin01(9), [0, 0.9, 0.4], c.red, S), LC), sway));
+    out.push(wob(lk(gridSurf(cape(0.005), lin01(8), lin01(9), [0, 0.9, 0.4], c.red2, S, true), LC), sway));
+    P(torus([0, 1.447, -0.014], 0.165, 0.062, 6, 16, undefined, [1.3, 0.8, 0.72], [PI / 2, 0, 0], c.fur, S), [0, 0]);
+    for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * PI * 2, r = 0.165 + 0.062 * 0.72;
+      P(xbox(1.3 * r * Math.sin(a), 1.447 + 0.062 * 0.72 * 0.72, -0.014 + 0.8 * r * Math.cos(a), 0.014, 0.012, 0.024, c.fleck, S, [0, a, 0]), [0, 0]); }
+    // the crown
+    P(tubeProf([0, 1.672, 0.008], [0, 1.718, 0.008], [[0, 0.094], [1, 0.099]], 12, c.gold, HD, { sq: 1.07 }), LG);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, h = i === 0 ? 0.062 : i % 2 ? 0.036 : 0.05;
+      P(skinned(cyl(0.001, 0.017, h, 4, 'y', Math.sin(a) * 0.097, 1.718 + h / 2, 0.008 + Math.cos(a) * 0.097 * 1.07, c.gold), HD), LG); }
+    [[0, c.ruby], [PI / 2, c.gem], [-PI / 2, c.gem], [PI, c.ruby]].forEach((g) => P(xbox(Math.sin(g[0]) * 0.099, 1.695, 0.008 + Math.cos(g[0]) * 0.099 * 1.07, 0.016, 0.016, 0.01, g[1], HD, [0, g[0], 0]), [0, 0.5, 0.9]));
+    return { o: o, geo: multiSphere(merge(out), 0.95, 1.6), sword: swordGeo(), setup: kingSetup };
+  }
+  function swordGeo() { // grip at the origin, blade along +y
+    const c = KNG, p = [], LG = [1, 0.46], P = (g, L) => { p.push(lk(g, L)); return g; };
+    P(cyl(0.015, 0.017, 0.15, 8, 'y', 0, 0, 0, c.leather), [0, 0.12]);
+    const pm = new T.SphereGeometry(0.027, 8, 6); pm.translate(0, -0.095, 0); P(prep(pm, c.gold), LG);
+    P(box(0, 0.088, 0, 0.25, 0.028, 0.04, c.gold), LG);
+    [1, -1].forEach((sd) => { P(box(sd * 0.13, 0.088, 0, 0.022, 0.046, 0.046, c.gold), LG); P(box(0, 0.088, sd * 0.021, 0.026, 0.026, 0.008, c.gem), [0, 0.5, 1.3]); });
+    P(tubeProf([0, 0.1, 0], [0, 1.02, 0], [[0, 0.038, 0.2], [0.82, 0.031, 0.2], [1, 0.002, 0.2]], 4, c.blade, null), [1, 0.56]);
+    P(box(0, 0.5, 0, 0.011, 0.68, 0.0185, c.gold), [0, 0.3, 1.5]);
+    const g = merge(p); g.computeBoundingSphere(); return g;
+  }
+  function kingSetup(rig, def, x) {
+    const holder = x.anchor(BN.fArmR, -0.242, 0.832, 0.012); holder.name = 'king-sword'; holder.rotation.set(2.2, 0, 0);
+    const sm = new T.Mesh(def.sword, multiMaterial(false, x.u)); x.own.push(sm.material); sm.name = 'sword'; holder.add(sm);
+    const tip = new T.Object3D(); tip.position.set(0, 1.02, 0); holder.add(tip);
+    rig.sword = holder; rig.swordMesh = sm; rig.anchors.sword = tip;
+  }
+
+  // ---- STRIKER IDO: blue-and-white kit, number 9, mint boots and captain's armband, a ball at his feet (rig.ball)
+  const STK = { blue: 0x2a67dc, blue2: 0x1b47a6, white: 0xf4f4f1, boot: 0x5cf2a8, sole: 0x1c1e22, dark: 0x16181c };
+  function strikerBuild() {
+    const c = STK, PI = Math.PI, S = BN.spine, HP = BN.hips, TS = BODY_TS, out = [];
+    const o = Object.assign({}, IDO_FACE, { build: 1.0, height: 1.01 }), sk0 = o.skin;
+    const LJ = [0, 0.14], LB = [0.1, 0.5];
+    const P = (g, L) => { out.push(lk(g, L)); return g; }, P2 = (g, L) => { lk(g, L); out.push(g, mirrorX(g)); };
+    headParts(o, out);
+    const pr = suitBody({ c: { top: c.blue, shoulder: c.blue, sleeve: sk0, fore: sk0, hand: sk0, pants: c.white, thigh: sk0, shin: sk0, shoe: c.boot, sole: c.sole }, L: { top: LJ, shoulder: LJ, shoe: LB } }, out);
+    P2(tsPlate(TS, [1.03, 1.12], [1.03, 1.52], [1.36, 1.48], [1.36, 1.2], 2, 4, 0.005, c.white, S), LJ);                       // side panels
+    P2(tsPlate(TS, [1.38, 0.0], [1.452, 0.62], [1.47, 0.5], [1.41, 0.0], 3, 1, 0.006, c.white, S), LJ);                        // V collar
+    P2(tsPlate(TS, [1.03, 0.3], [1.03, 0.42], [1.4, 0.5], [1.4, 0.36], 1, 5, 0.0045, c.white, S), LJ);                          // chest stripes
+    P(xbox(0.075, 1.33, tsPoint(TS, 1.33, 0.6, 0)[2] + 0.004, 0.034, 0.034, 0.004, c.boot, S, [0, 0.3, PI / 4]), [0, 0.3, 0.25]);  // the club crest: a mint diamond
+    P(tsPlate(BODY_HIP, [0.955, -PI], [0.955, PI], [1.036, PI], [1.036, -PI], 20, 1, 0.007, c.blue, HP), LJ);                  // the shirt's hem over the shorts
+    const bz = (y) => tsPoint(TS, y, PI, 0)[2] - 0.006;                                                                          // number 9 on the back
+    [[0, 1.345, 0.07, 0.016], [0, 1.275, 0.07, 0.016], [0, 1.175, 0.07, 0.016], [0.027, 1.31, 0.016, 0.07], [-0.027, 1.31, 0.016, 0.07], [0.027, 1.225, 0.016, 0.1]].forEach((b) =>
+      P(xbox(-b[0], b[1], bz(b[1]), b[2], b[3], 0.004, c.white, S), LJ));
+    [1, -1].forEach((sd) => {
+      const U = sd > 0 ? BN.uArmL : BN.uArmR, TG = sd > 0 ? BN.thighL : BN.thighR, SH = sd > 0 ? BN.shinL : BN.shinR, q = LP(sd);
+      P(overlay(q.s0, q.e0, pr.up, 0.0, 0.5, 0.008, 9, c.blue, U), LJ);
+      P(overlay(q.s0, q.e0, pr.up, 0.45, 0.52, 0.01, 9, c.white, U), LJ);
+      if (sd > 0) P(overlay(q.s0, q.e0, pr.up, 0.26, 0.38, 0.011, 9, c.boot, U), [0, 0.2, 0.2]);
+      P(overlay(q.h0, q.k0, pr.tp, 0.0, 0.52, 0.009, 10, c.white, TG), LJ);
+      P(overlay(q.h0, q.k0, pr.tp, 0.47, 0.53, 0.011, 10, c.blue, TG), LJ);
+      P(overlay(q.k0, q.a0, pr.sp, 0.1, 1.0, 0.005, 9, c.blue, SH), LJ);
+      P(overlay(q.k0, q.a0, pr.sp, 0.1, 0.2, 0.0075, 9, c.white, SH), LJ);
+      P(xbox(q.a0[0], 0.07, 0.06, 0.03, 0.012, 0.12, c.dark, SH, [0.15, 0, 0]), LB);
+    });
+    return { o: o, geo: multiSphere(merge(out)), ball: ballGeo(), setup: strikerSetup };
+  }
+  function ballGeo() { // white with dark patches around the twelve corners of an icosahedron
+    const g = prep(new T.IcosahedronGeometry(0.11, 2), STK.white), p = g.attributes.position, col = g.attributes.color, f = (1 + Math.sqrt(5)) / 2, V = [], dk = C(0x17181c);
+    [[0, 1, f], [0, 1, -f], [0, -1, f], [0, -1, -f]].forEach((v) => { for (let k = 0; k < 3; k++) V.push(new T.Vector3(v[k % 3], v[(k + 1) % 3], v[(k + 2) % 3]).normalize()); });
+    const cn = new T.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      cn.set(p.getX(i) + p.getX(i + 1) + p.getX(i + 2), p.getY(i) + p.getY(i + 1) + p.getY(i + 2), p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)).normalize();
+      let best = 0; V.forEach((v) => { best = Math.max(best, v.dot(cn)); });
+      if (best > 0.935) for (let j = 0; j < 3; j++) col.setXYZ(i + j, dk.r, dk.g, dk.b);
+    }
+    lk(g, [0, 0.36]); g.computeBoundingSphere(); return g;
+  }
+  function strikerSetup(rig, def) {
+    const ball = new T.Mesh(def.ball, multiRigidMat()); ball.name = 'ball'; ball.position.set(-0.2, 0.11, 0.34); rig.group.add(ball);
+    rig.ball = ball; rig.ballRadius = 0.11;
+  }
+
+  // ---- CEO IDO (a cameo): navy suit, burgundy tie, gold watch, a phone in the left hand (rig.phone; pose 'phone')
+  function ceoBuild() {
+    const N = 0x24345e, o = Object.assign({}, IDO_FACE, { top: N, sleeve: N, fore: N, pants: 0x1e2c50, thighLow: 0x1e2c50, shin: 0x1e2c50, shoes: 0x3a2416, sole: 0x120c08, suit: true, watch: 0xcaa646, build: 1.02, height: 1.01 });
+    const parts = [], S = BN.spine;
+    headParts(o, parts); bodyParts(o, parts);
+    [[1.4, 0.105, 0.03, 0.05], [1.335, 0.117, 0.034, 0.085], [1.255, 0.119, 0.036, 0.085], [1.19, 0.113, 0.03, 0.05]].forEach((b) => parts.push(sbox(0, b[0], b[1], b[2], b[3], 0.006, 0x8a2030, S)));
+    parts.push(sbox(0, 1.43, 0.088, 0.034, 0.03, 0.02, 0x7a1b2a, S));
+    const ph = merge([lk(box(0, 0, 0, 0.009, 0.14, 0.07, 0x101114), [0.5, 0.5]), lk(box(-0.0048, 0.004, 0, 0.001, 0.12, 0.06, 0xbfe2ff), [0, 0.3, 0.9])]); ph.computeBoundingSphere();
+    return { o: o, geo: multiSphere(merge(parts), 0.9, 1.25), plain: true, phone: ph, setup: ceoSetup };
+  }
+  function ceoSetup(rig, def, x) {
+    const holder = x.anchor(BN.fArmL, 0.203, 0.84, 0.012), m = new T.Mesh(def.phone, multiRigidMat()); m.name = 'phone'; holder.add(m);
+    rig.phone = holder;
+  }
+  // absolute bind positions of the 12 bones (rig space, before the mesh scale)
+  const BONE_BIND = [[0, 0, 0], [0, 0.95, 0], [0, 1.02, 0], [0, 1.47, 0], [0.195, 1.41, 0], [0.22, 1.125, -0.005], [-0.195, 1.41, 0], [-0.22, 1.125, -0.005],
+    [0.095, 0.93, 0], [0.095, 0.505, 0], [-0.095, 0.93, 0], [-0.095, 0.505, 0]];
+  function titanBuild() {
+    const o = Object.assign({}, IDO_FACE, { build: 1.06, height: 1.13, stance: { arm: 0.11, leg: 0.03 }, shadow: 1.35 });
+    const parts = []; titanParts(o, parts);
+    const geo = merge(parts); geo.boundingSphere = new T.Sphere(new T.Vector3(0, 0.95, 0), 1.8);
+    return { o: o, geo: geo, face: titanFaceGeo(), cannon: titanCannonGeo(), setup: titanSetup };
+  }
+  const CQ = {};
+  // aim the cannon: yaw/pitch are in the rig's own space (yaw 0 = the way the rig faces, + = to its left; pitch + = up) and,
+  // while rig.cannonAim.stabilize is on, hold that direction whatever the body does (it is re-solved after every setPose)
+  function cannonSolve(rig) {
+    if (!CQ.q) { CQ.q = new T.Quaternion(); CQ.v = new T.Vector3(); }
+    const B = rig.bones, a = rig.cannonAim, e = smooth01(rig.cannonK);
+    rig.cannonArm.rotation.set(-2.5 * (1 - e), 0, 0); rig.cannonElbow.rotation.set(2.3 * (1 - e), 0, 0);
+    let ly = a.yaw, lp = a.pitch;
+    if (a.stabilize) {
+      const q = CQ.q.copy(B[BN.root].quaternion).multiply(B[BN.hips].quaternion).multiply(B[BN.spine].quaternion).multiply(rig.cannonArm.quaternion).multiply(rig.cannonElbow.quaternion).invert();
+      const cp = Math.cos(a.pitch), v = CQ.v.set(Math.sin(a.yaw) * cp, Math.sin(a.pitch), Math.cos(a.yaw) * cp).applyQuaternion(q);
+      ly = Math.atan2(v.x, v.z); lp = Math.asin(clamp(v.y, -1, 1));
+    }
+    rig.cannonYaw.rotation.y = ly * e; rig.cannon.rotation.x = -lp * e;
+  }
+  function titanSetup(rig, def, x) {
+    const rm = multiMaterial(false, x.u), C3 = def.cannon; x.own.push(rm);
+    // face plate (closed by default)
+    const fp = new T.Object3D(); fp.name = 'titan-visor'; fp.position.set(0, 1.63 - BIND.head, 0); x.bones[BN.head].add(fp);
+    const face = new T.Mesh(def.face, rm); face.name = 'titan-face'; fp.add(face);
+    rig.visor = fp; rig.visorOpen = 0;
+    rig.setVisor = (open) => {
+      const k = open === true ? 1 : !open ? 0 : clamp(+open, 0, 1); rig.visorOpen = k;
+      fp.rotation.x = -0.9 * k; fp.position.set(0, 1.63 - BIND.head + 0.03 * k, -0.02 * k); fp.visible = k < 0.98; return rig;
+    };
+    // cannon: mount (spine) -> lower strut -> elbow -> upper strut -> yaw -> gun (pitch)
+    const arm = new T.Object3D(); arm.name = 'titan-cannon-arm'; arm.position.set(0.168, 1.455 - BIND.spine, -0.172); x.bones[BN.spine].add(arm);
+    arm.add(new T.Mesh(C3.strut1, rm));
+    const elbow = new T.Object3D(); elbow.position.set(C3.B1[0], C3.B1[1], C3.B1[2]); arm.add(elbow); elbow.add(new T.Mesh(C3.strut2, rm));
+    const yaw = new T.Object3D(); yaw.position.set(C3.C2[0], C3.C2[1] + C3.gunY, C3.C2[2]); elbow.add(yaw);
+    const gun = new T.Object3D(); gun.name = 'titan-cannon'; yaw.add(gun); const gm = new T.Mesh(C3.gun, rm); gm.name = 'titan-gun'; gun.add(gm);
+    const muzzle = new T.Object3D(); muzzle.position.set(C3.muzzle[0], C3.muzzle[1], C3.muzzle[2]); gun.add(muzzle);
+    rig.cannonArm = arm; rig.cannonElbow = elbow; rig.cannonYaw = yaw; rig.cannon = gun; rig.cannonMuzzle = muzzle;
+    rig.cannonAim = { yaw: 0, pitch: 0, stabilize: true }; rig.cannonK = 1;
+    rig.aimCannon = (yw, pt) => { rig.cannonAim.yaw = yw || 0; rig.cannonAim.pitch = pt || 0; cannonSolve(rig); return rig; };
+    rig.deployCannon = (k) => { rig.cannonK = clamp(k === undefined ? 1 : k, 0, 1); cannonSolve(rig); return rig; };
+    rig.jets.backL = x.anchor(BN.spine, 0.105, 1.27, -0.19); rig.jets.backR = x.anchor(BN.spine, -0.105, 1.27, -0.19);
+    rig.jets.backL.rotation.x = rig.jets.backR.rotation.x = 0.4;
+    rig.anchors.cannon = muzzle;
+    rig._props = () => cannonSolve(rig);
+  }
+  const MULTI_BUILD = { titan: titanBuild, ido: idoWhiteBuild, king: kingBuild, striker: strikerBuild, captain: captainBuild, blaze: blazeBuild, astro: astroBuild, ceo: ceoBuild };
+  // after-pose hook of the chapter-4 rigs: a wider stance for the bulky ones, the flicker clock, per-kind props
+  function multiPost(rig, name, t, k) {
+    const st = rig.outfit.stance, B = rig.bones;
+    if (st && (name === 'idle' || name === 'walk' || name === 'run')) { B[BN.uArmL].rotation.z += st.arm; B[BN.uArmR].rotation.z -= st.arm; B[BN.thighL].rotation.z += st.leg; B[BN.thighR].rotation.z -= st.leg; }
+    if (!rig._clock) rig.u.uTime.value = t;
+    if (rig._props) rig._props(name, t, k);
+  }
+  function multiPerson(kind, opts) {
+    const key = 'multi_' + kind;
+    if (!GEO[key]) GEO[key] = MULTI_BUILD[kind]();
+    const def = GEO[key], o = def.o, bones = buildBones(), u = { uGlow: { value: 1 }, uTime: { value: 0 } }, own = [];
+    const mat = def.plain ? MAT.person : multiMaterial(true, u); if (!def.plain) own.push(mat);
+    const mesh = new T.SkinnedMesh(def.geo, mat);
+    mesh.name = 'person-' + kind; mesh.castShadow = false;
+    mesh.add(bones[0]);
+    mesh.scale.set(o.build * o.height, o.height, o.build * o.height);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new T.Skeleton(bones));
+    const group = new T.Group(); group.name = 'person-' + kind; group.add(mesh);
+    const sh = o.shadow || 1, shadow = blobShadow(0.75 * sh, 0.75 * sh, 0.7); shadow.scale.z = sh; group.add(shadow);
+    const anchor = (bone, x, y, z) => { const a = new T.Object3D(), bp = BONE_BIND[bone]; a.position.set(x - bp[0], y - bp[1], z - bp[2]); bones[bone].add(a); return a; };
+    const rig = { kind: kind, group: group, mesh: mesh, bones: bones, height: 1.8 * o.height, outfit: o, shadow: shadow, bag: null, laptop: null, seatHeight: SEAT_SURF * o.height, pose: 'idle',
+      crew: kind === 'ido' ? 'ido' : null, masked: false, accent: MULTI[kind].accent, steer: 0, multi: kind, aimPitch: 0, u: u };
+    const hx = o.handX || 0.23, fx = o.footX || 0.085;
+    rig.jets = { handL: anchor(BN.fArmL, hx, 0.8, 0.01), handR: anchor(BN.fArmR, -hx, 0.8, 0.01), footL: anchor(BN.shinL, fx, 0.0, 0.04), footR: anchor(BN.shinR, -fx, 0.0, 0.04) };
+    rig.anchors = { head: anchor(BN.head, 0, 1.62, 0.01), chest: anchor(BN.spine, 0, 1.3, 0.13), back: anchor(BN.spine, 0, 1.3, -0.14),
+      handL: rig.jets.handL, handR: rig.jets.handR, footL: rig.jets.footL, footR: rig.jets.footR };
+    rig.glow = (k) => { u.uGlow.value = k === undefined ? 1 : k; return rig; };
+    rig.update = (t) => { rig._clock = true; u.uTime.value = t || 0; if (rig._tick) rig._tick(t || 0); return rig; };
+    rig.dispose = () => { own.forEach((m) => m.dispose()); };
+    rig.blendPose = (name, t, k, w, mask) => blendPose(rig, name, t, k, w, mask);
+    rig._post = multiPost;
+    if (def.setup) def.setup(rig, def, { bones: bones, u: u, own: own, anchor: anchor, mesh: mesh, opts: opts });
+    rig.setPose = (name, t, k) => { applyPose(rig, name || 'idle', t || 0, k === undefined ? 1 : k); return rig; };
+    rig.setPose('idle', 0, 1);
+    return rig;
+  }
+  // ---- chapter-4 poses (every rig has them; see the header for what k means in each). rig.aimPitch (rad, + = up)
+  // tilts 'aim', 'aim2' and 'cast'. IK poses keep their arm solve in POSE4[name].arms so blendPose can re-aim them
+  // on top of another pose's legs.
+  const POSE4 = Object.create(null), PV = {};
+  function pv() {
+    if (!PV.m) { PV.m = new T.Matrix4(); PV.a = new T.Vector3(); PV.b = new T.Vector3(); PV.t = new T.Quaternion(); PV.q = []; for (let i = 0; i < 12; i++) PV.q.push(new T.Quaternion()); PV.p0 = new T.Vector3(); PV.p1 = new T.Vector3(); }
+    return PV;
+  }
+  // a shoulder joint in rig space for the current root / hips / spine pose
+  function shoulder(B, side, out) {
+    const V = pv(); B[BN.root].updateMatrix(); B[BN.hips].updateMatrix(); B[BN.spine].updateMatrix();
+    V.m.multiplyMatrices(B[BN.root].matrix, B[BN.hips].matrix).multiply(B[BN.spine].matrix);
+    return out.copy(B[side > 0 ? BN.uArmL : BN.uArmR].position).applyMatrix4(V.m);
+  }
+  // reach an arm along a direction in rig space: yaw (+ = the rig's left), pitch (+ = up), reach (m from the shoulder)
+  function armAim(B, side, yaw, pitch, reach, px, py, pz) {
+    const s = shoulder(B, side, pv().a), cp = Math.cos(pitch);
+    armIK(B, side, s.x + Math.sin(yaw) * cp * reach, s.y + Math.sin(pitch) * reach, s.z + Math.cos(yaw) * cp * reach, px, py, pz);
+  }
+  // blend the current pose toward standing at rest (Euler lerp: fine for the mostly sagittal poses that use it)
+  function settle(B, e) {
+    const f = 1 - e;
+    for (let i = 0; i < 12; i++) { const r = B[i].rotation; r.set(r.x * f, r.y * f, r.z * f); }
+    B[BN.uArmL].rotation.z += 0.07 * e; B[BN.uArmR].rotation.z -= 0.07 * e; B[BN.fArmL].rotation.x -= 0.12 * e; B[BN.fArmR].rotation.x -= 0.12 * e;
+    const h = B[BN.hips].position; h.set(h.x * f, lerp(h.y, BIND.hips, e), h.z * f); B[BN.root].position.multiplyScalar(f);
+  }
+  const aimP = (rig, lo, hi) => clamp(rig.aimPitch || 0, lo, hi);
+  // aim: the right arm straight at the target, body side-on behind it (k: 0 = low ready .. 1 = on target)
+  POSE4.aim = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, w = clamp(k, 0, 1), p = aimP(rig, -1.1, 1.25);
+    B[BN.hips].position.y = BIND.hips - 0.035 * w;
+    R(BN.hips).y = 0.36 * w; R(BN.spine).y = 0.4 * w; R(BN.spine).x = (0.04 - p * 0.14) * w + 0.01 * breath;
+    R(BN.head).y = -0.72 * w; R(BN.head).x = -p * 0.42 * w + 0.03;
+    R(BN.thighR).set(-0.16 * w, 0, -0.07 * w); R(BN.shinR).x = 0.22 * w; R(BN.thighL).set(0.12 * w, 0, 0.09 * w); R(BN.shinL).x = 0.2 * w;
+    R(BN.uArmL).set(0.22 * w, 0, 0.07 + 0.1 * w); R(BN.fArmL).x = -0.12 - 0.85 * w;
+    POSE4.aim.arms(rig, B, t, k);
+  };
+  POSE4.aim.arms = (rig, B, t, k) => { const w = clamp(k, 0, 1); armAim(B, -1, 0, aimP(rig, -1.1, 1.25) - (1 - w) * 0.75, 0.57, -0.5, -0.8, -0.3); };
+  // aim2: both hands forward, braced against the mega beam (k = strain: a little lean back and tremble)
+  POSE4.aim2 = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, st = clamp(k, 0, 1), p = aimP(rig, -0.9, 1.2), sh = Math.sin(t * 37) * 0.006 * st;
+    B[BN.hips].position.set(0, BIND.hips - 0.1, -0.02);
+    legIK(B, 1, BIND.hips - 0.12, 0, 0.3, 0.06); legIK(B, -1, BIND.hips - 0.12, 0, -0.32, -0.1);
+    R(BN.spine).x = 0.2 - p * 0.22 - 0.05 * st + sh + 0.008 * breath; R(BN.head).x = -0.16 - p * 0.35;
+    POSE4.aim2.arms(rig, B, t, k);
+  };
+  POSE4.aim2.arms = (rig, B, t, k) => {
+    const V = pv(), p = aimP(rig, -0.9, 1.2), sL = shoulder(B, 1, V.a), sR = shoulder(B, -1, V.b), r = 0.5, sh = Math.sin(t * 41) * 0.004 * clamp(k, 0, 1);
+    const x = (sL.x + sR.x) / 2, y = (sL.y + sR.y) / 2 - 0.06 + Math.sin(p) * r + sh, z = (sL.z + sR.z) / 2 + Math.cos(p) * r;
+    armIK(B, 1, x + 0.055, y, z, 0.7, -0.7, -0.1); armIK(B, -1, x - 0.055, y, z, -0.7, -0.7, -0.1);
+  };
+  // block: the left forearm raised in front of the face, right fist cocked (k: 0 = down .. 1 = up)
+  POSE4.block = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, w = clamp(k, 0, 1);
+    B[BN.hips].position.y = BIND.hips - 0.07 * w;
+    R(BN.hips).y = -0.18 * w; R(BN.spine).y = -0.3 * w; R(BN.spine).x = 0.12 * w + 0.01 * breath; R(BN.head).y = 0.42 * w; R(BN.head).x = 0.06 * w;
+    R(BN.thighL).set(-0.3 * w, 0, 0.06 * w); R(BN.shinL).x = 0.42 * w; R(BN.thighR).set(0.14 * w, 0, -0.1 * w); R(BN.shinR).x = 0.3 * w;
+    R(BN.uArmR).set(0.5 * w, 0, -0.07 - 0.2 * w); R(BN.fArmR).x = -0.12 - 1.4 * w;
+    POSE4.block.arms(rig, B, t, k);
+  };
+  POSE4.block.arms = (rig, B, t, k) => {
+    const w = smooth01(k), s = shoulder(B, 1, pv().a);
+    armIK(B, 1, lerp(0.26, s.x - 0.17, w), lerp(0.86, s.y + 0.1, w), lerp(0.03, s.z + 0.34, w), 0.7, -0.8, 0.15);
+  };
+  // jump: k 1 = going up (knee driven up, arm reaching) .. 0 = coming down (arms out, legs reaching for the ground).
+  // With t = seconds in the air and k left at 1 it goes from one to the other by itself (the apex of a normal jump is at
+  // about 0.4 s); pass t = 0 to hold exactly what k says.
+  POSE4.jump = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, u = clamp(k, 0, 1) * (1 - smooth01((t - 0.26) / 0.4)), d = 1 - u;
+    R(BN.spine).x = -0.06 * u + 0.12 * d; R(BN.head).x = -0.12 * u + 0.14 * d;
+    R(BN.thighL).set(-1.05 * u - 0.35 * d, 0, 0.04); R(BN.shinL).x = 1.35 * u + 0.6 * d;
+    R(BN.thighR).set(0.22 * u - 0.12 * d, 0, -0.04); R(BN.shinR).x = 0.3 * u + 0.38 * d;
+    R(BN.uArmL).set(-0.5 * u + 0.15 * d, 0, 0.45 * u + 0.85 * d); R(BN.fArmL).x = -0.7 * u - 0.3 * d;
+    R(BN.uArmR).set(-1.5 * u + 0.15 * d, 0, -0.3 * u - 0.85 * d); R(BN.fArmR).x = -0.5 * u - 0.3 * d;
+  };
+  // hover: upright on the jets, arms a little out, legs trailing and drifting (k = how much of the pose, 1 = all of it;
+  // lean the whole rig with rig.group.rotation for speed)
+  POSE4.hover = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1), s1 = Math.sin(t * 2.1), s2 = Math.sin(t * 1.3 + 1);
+    R(BN.root).x = 0.07 * a; B[BN.root].position.y = 0.035 * s1 * a;
+    R(BN.spine).x = (-0.1 + 0.015 * s2) * a; R(BN.head).x = -0.05 * a;
+    R(BN.thighL).set((0.2 + 0.04 * s2) * a, 0, 0.05); R(BN.shinL).x = (0.34 - 0.05 * s2) * a;
+    R(BN.thighR).set((0.04 - 0.04 * s2) * a, 0, -0.05); R(BN.shinR).x = (0.56 + 0.05 * s2) * a;
+    R(BN.uArmL).set(0.12 * a, 0, 0.07 + (0.43 + 0.05 * s1) * a); R(BN.fArmL).x = -0.12 - (0.18 + 0.05 * s2) * a;
+    R(BN.uArmR).set(0.12 * a, 0, -0.07 - (0.43 + 0.05 * s1) * a); R(BN.fArmR).x = -0.12 - (0.18 - 0.05 * s2) * a;
+  };
+  // fly: horizontal, right arm leading (k: 0 = upright .. 1 = level; the hips stay where they are when standing)
+  POSE4.fly = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1), th = 1.42 * a, s1 = Math.sin(t * 2.6);
+    R(BN.root).x = th; B[BN.root].position.set(0, BIND.hips * (1 - Math.cos(th)), -BIND.hips * Math.sin(th));
+    R(BN.spine).x = -0.14 * a; R(BN.head).x = -0.85 * a;
+    R(BN.uArmR).set(-2.9 * a, 0, -0.07 - 0.08 * a); R(BN.fArmR).x = -0.12 - 0.06 * a;
+    R(BN.uArmL).set(0.3 * a, 0, 0.07 + 0.1 * a); R(BN.fArmL).x = -0.12 - 0.15 * a;
+    R(BN.thighL).set(0.1 * a + 0.03 * s1, 0, 0.03); R(BN.shinL).x = 0.12 * a;
+    R(BN.thighR).set(0.16 * a - 0.03 * s1, 0, -0.03); R(BN.shinR).x = 0.2 * a;
+  };
+  // land3: three-point landing - right knee and right fist down, left foot planted, left arm swept back (k 0 -> 1 rises to standing)
+  POSE4.land3 = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, e = smooth01(k);
+    B[BN.hips].position.set(0, 0.37, 0.04);
+    R(BN.spine).x = 0.98; R(BN.spine).y = -0.12; R(BN.head).x = lerp(0.25, -0.78, smooth01(k * 3.5));
+    legIK(B, 1, 0.35, 0.0, 0.3, 0.32);
+    R(BN.thighR).set(-0.8, 0, -0.1); R(BN.shinR).x = 2.25;
+    armIK(B, -1, -0.2, 0.05, 0.5, -0.7, 0.3, -0.5);
+    R(BN.uArmL).set(1.0, 0, 0.8); R(BN.fArmL).x = -0.4;
+    if (e > 0) settle(B, e);
+  };
+  // dash: a burst forward - leaning in, arms swept back, one knee driving (k = amount)
+  POSE4.dash = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1);
+    R(BN.root).x = 0.5 * a; B[BN.root].position.y = -0.05 * a;
+    R(BN.spine).x = 0.18 * a; R(BN.head).x = -0.5 * a;
+    R(BN.thighL).set(-1.15 * a, 0, 0.03); R(BN.shinL).x = 1.5 * a; R(BN.thighR).set(0.5 * a, 0, -0.03); R(BN.shinR).x = 0.3 * a;
+    R(BN.uArmL).set(1.0 * a, 0, 0.07 + 0.25 * a); R(BN.fArmL).x = -0.12 - 0.25 * a;
+    R(BN.uArmR).set(1.15 * a, 0, -0.07 - 0.3 * a); R(BN.fArmR).x = -0.12 - 0.2 * a;
+  };
+  // hurt: knocked back, arms thrown out (k = strength, let it decay; t adds the shake)
+  POSE4.hurt = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1.2), sh = Math.sin(t * 43) * 0.02 * a;
+    R(BN.root).x = -0.1 * a; B[BN.hips].position.y = BIND.hips - 0.04 * a;
+    R(BN.spine).set(-0.26 * a + sh, 0.3 * a, -0.08 * a); R(BN.head).set(-0.3 * a, -0.25 * a, 0.12 * a);
+    R(BN.uArmL).set(-0.35 * a, 0, 0.07 + 0.75 * a); R(BN.fArmL).x = -0.12 - 0.8 * a;
+    R(BN.uArmR).set(0.3 * a, 0, -0.07 - 0.55 * a); R(BN.fArmR).x = -0.12 - 0.6 * a;
+    R(BN.thighL).set(0.22 * a, 0, 0.05 * a); R(BN.shinL).x = 0.35 * a; R(BN.thighR).set(-0.18 * a, 0, -0.06 * a); R(BN.shinR).x = 0.3 * a;
+  };
+  // down: face down on the ground along +z (hips ~0.36 m ahead of the origin); k 0 -> 1 pushes up onto hands and knees
+  POSE4.down = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, e = smooth01(k), th = lerp(Math.PI / 2, 1.33, e), hy = lerp(0.108, 0.5, e), hz = lerp(0.36, -0.04, e);
+    R(BN.root).x = th; B[BN.root].position.set(0, hy - BIND.hips * Math.cos(th), hz - BIND.hips * Math.sin(th));
+    R(BN.spine).x = lerp(-0.06, 0.0, e) + 0.008 * breath; R(BN.head).x = lerp(0.1, -0.55, smooth01(k * 1.6)); R(BN.head).y = lerp(0.55, 0, smooth01(k * 2.5));
+    R(BN.thighL).set(lerp(0.04, -th, e), 0, 0.04 + 0.07 * (1 - e)); R(BN.shinL).x = lerp(0.06, Math.PI / 2 + 0.03, e);
+    R(BN.thighR).set(lerp(0.02, -th + 0.05, e), 0, -0.04 - 0.09 * (1 - e)); R(BN.shinR).x = lerp(0.1, Math.PI / 2, e);
+    const hx = lerp(0.3, 0.2, e), z = lerp(0.66, 0.5, e);
+    armIK(B, 1, hx, 0.05, z, lerp(1, 0.35, e), lerp(0.7, 0.2, e), lerp(-0.3, -1, e)); armIK(B, -1, -hx, 0.05, z + 0.03, -lerp(1, 0.35, e), lerp(0.7, 0.2, e), lerp(-0.3, -1, e));
+  };
+  // a hand path through key points: rest -> a1 (wind-up, w) -> a2 (f, with an arc) -> a3 (g)
+  function handPath(B, side, a1, a2, a3, w, f, g, arcY, arcZ, px, py, pz) {
+    const x0 = side * 0.26, bump = Math.sin(Math.PI * f) * (1 - g);
+    let x = lerp(x0, a1[0], w), y = lerp(0.86, a1[1], w), z = lerp(0.03, a1[2], w);
+    x = lerp(x, a2[0], f); y = lerp(y, a2[1], f) + arcY * bump; z = lerp(z, a2[2], f) + arcZ * bump;
+    x = lerp(x, a3[0], g); y = lerp(y, a3[1], g); z = lerp(z, a3[2], g);
+    armIK(B, side, x, y, z, px, py, pz);
+  }
+  // throw: overarm toss with the right hand (k = progress 0..1; the hand lets go at k ~ 0.6)
+  POSE4.throw = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, p = clamp(k, 0, 1), w = smooth01(p / 0.45), f = smooth01((p - 0.42) / 0.24), g = smooth01((p - 0.68) / 0.32);
+    const tw = -0.55 * w + 1.1 * f - 0.15 * g;
+    R(BN.hips).y = tw * 0.4; R(BN.spine).y = tw * 0.6; R(BN.spine).x = -0.1 * w + 0.32 * f + 0.05 * g; R(BN.head).y = -tw * 0.7; R(BN.head).x = -0.05;
+    B[BN.hips].position.y = BIND.hips - 0.03 * w - 0.03 * f;
+    R(BN.thighL).set(-0.1 * w - 0.35 * f, 0, 0.05); R(BN.shinL).x = 0.15 * w + 0.4 * f; R(BN.thighR).set(0.1 * w + 0.35 * f, 0, -0.06); R(BN.shinR).x = 0.25 * w + 0.35 * f;
+    R(BN.uArmL).set(-1.1 * w + 1.3 * f, 0, 0.25 + 0.2 * w - 0.2 * f); R(BN.fArmL).x = -0.3 - 0.6 * f;
+    handPath(B, -1, [-0.42, 1.6, -0.28], [-0.12, 1.76, 0.42], [0.1, 1.02, 0.46], w, f, g, 0.14, 0, -0.9, -0.1, -0.5);
+  };
+  // kick: a full swing of the right leg (k = progress; the foot meets the ball at k ~ 0.55)
+  POSE4.kick = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, p = clamp(k, 0, 1), w = smooth01(p / 0.4), f = smooth01((p - 0.38) / 0.24), g = smooth01((p - 0.66) / 0.34);
+    R(BN.thighR).set(0.75 * w - 2.05 * f + 0.75 * g, 0, -0.05); R(BN.shinR).x = 1.25 * w - 1.15 * f + 0.5 * g;
+    R(BN.thighL).set(0.08 * f, 0, 0.06); R(BN.shinL).x = 0.12 + 0.1 * w;
+    B[BN.hips].position.y = BIND.hips - 0.02 - 0.02 * w + 0.03 * f;
+    R(BN.root).x = 0.06 * w - 0.2 * f + 0.08 * g;
+    R(BN.spine).x = 0.12 * w + 0.1 * f; R(BN.spine).y = -0.25 * w + 0.5 * f - 0.1 * g; R(BN.head).x = 0.12; R(BN.head).y = -R(BN.spine).y * 0.6;
+    R(BN.uArmL).set(0.5 * w - 1.3 * f + 0.4 * g, 0, 0.45 + 0.2 * w); R(BN.fArmL).x = -0.4;
+    R(BN.uArmR).set(-0.4 * w + 0.9 * f - 0.2 * g, 0, -0.55); R(BN.fArmR).x = -0.5;
+  };
+  // slash: a diagonal cut with the right hand, from over the right shoulder down to the left hip (k = progress; it lands at k ~ 0.55)
+  POSE4.slash = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, p = clamp(k, 0, 1), w = smooth01(p / 0.42), f = smooth01((p - 0.4) / 0.22), g = smooth01((p - 0.66) / 0.34);
+    const tw = -0.5 * w + 1.15 * f - 0.2 * g;
+    R(BN.hips).y = tw * 0.35; R(BN.spine).set(-0.08 * w + 0.3 * f - 0.08 * g, tw * 0.65, 0.1 * f); R(BN.head).y = -tw * 0.75; R(BN.head).x = 0.02;
+    B[BN.hips].position.y = BIND.hips - 0.03 * w - 0.07 * f + 0.03 * g;
+    R(BN.thighL).set(-0.12 * w - 0.4 * f + 0.1 * g, 0, 0.07); R(BN.shinL).x = 0.2 * w + 0.5 * f - 0.15 * g;
+    R(BN.thighR).set(0.12 * w + 0.25 * f, 0, -0.08); R(BN.shinR).x = 0.22 * w + 0.3 * f;
+    R(BN.uArmL).set(-0.6 * w + 0.9 * f, 0, 0.3); R(BN.fArmL).x = -0.5 - 0.3 * f;
+    handPath(B, -1, [-0.38, 1.76, -0.12], [0.2, 0.98, 0.5], [0.12, 1.0, 0.42], w, f, g, 0.05, 0.2, -0.9, -0.2, -0.4);
+  };
+  // cast: both palms pushed forward (k: 0 = drawn back at the chest .. 1 = thrust out)
+  POSE4.cast = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, e = smooth01(k);
+    B[BN.hips].position.y = BIND.hips - 0.07 * e;
+    legIK(B, 1, BIND.hips - 0.02 - 0.07 * e, 0, 0.24 * e, 0.05); legIK(B, -1, BIND.hips - 0.02 - 0.07 * e, 0, -0.2 * e, -0.06);
+    R(BN.spine).x = 0.04 + 0.14 * e - aimP(rig, -0.9, 1.1) * 0.15 + 0.01 * breath; R(BN.head).x = -0.1 * e - aimP(rig, -0.9, 1.1) * 0.3;
+    POSE4.cast.arms(rig, B, t, k);
+  };
+  POSE4.cast.arms = (rig, B, t, k) => {
+    const V = pv(), e = smooth01(k), p = aimP(rig, -0.9, 1.1), sL = shoulder(B, 1, V.a), sR = shoulder(B, -1, V.b), j = Math.sin(t * 23) * 0.006 * e;
+    const cx = (sL.x + sR.x) / 2, cy = (sL.y + sR.y) / 2, cz = (sL.z + sR.z) / 2;
+    const y = lerp(cy - 0.14, cy - 0.03 + Math.sin(p) * 0.52, e) + j, z = lerp(cz + 0.2, cz + Math.cos(p) * 0.52, e), dx = lerp(0.11, 0.085, e);
+    armIK(B, 1, cx + dx, y, z, 0.8, -0.6, -0.2); armIK(B, -1, cx - dx, y, z, -0.8, -0.6, -0.2);
+  };
+  // float: weightless drift (k = how much the limbs wander)
+  POSE4.float = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1.5), s = (f, ph) => Math.sin(t * f + ph) * a;
+    R(BN.root).set(0.12 + 0.1 * s(0.23, 0), 0, 0.07 * s(0.31, 1)); B[BN.root].position.y = 0.04 * s(0.7, 0);
+    R(BN.spine).x = 0.1 + 0.05 * s(0.5, 2); R(BN.head).x = -0.1 + 0.08 * s(0.41, 0.5); R(BN.head).y = 0.2 * s(0.33, 1.2);
+    R(BN.uArmL).set(-0.4 + 0.14 * s(0.45, 1), 0, 0.6 + 0.12 * s(0.6, 0)); R(BN.fArmL).x = -0.65 + 0.18 * s(0.52, 2);
+    R(BN.uArmR).set(-0.25 + 0.14 * s(0.4, 3), 0, -0.5 - 0.12 * s(0.55, 1.5)); R(BN.fArmR).x = -0.8 + 0.18 * s(0.47, 0.3);
+    R(BN.thighL).set(-0.3 + 0.12 * s(0.38, 0.7), 0, 0.1); R(BN.shinL).x = 0.55 + 0.16 * s(0.44, 2.2);
+    R(BN.thighR).set(0.02 + 0.12 * s(0.36, 2.9), 0, -0.08); R(BN.shinR).x = 0.4 + 0.16 * s(0.5, 0.9);
+  };
+  // victory: right fist pumping overhead, left fist on the hip, a small bounce (k = amount)
+  POSE4.victory = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1), pump = Math.sin(t * 7.5), hop = Math.max(0, pump) * 0.05 * a;
+    B[BN.root].position.y = hop; R(BN.spine).x = -0.1 * a + 0.01 * breath; R(BN.spine).z = -0.04 * a; R(BN.head).x = -0.22 * a; R(BN.head).y = 0.08 * Math.sin(t * 1.3);
+    R(BN.thighL).set(-hop * 1.5, 0, 0.06 * a); R(BN.thighR).set(-hop * 1.5, 0, -0.06 * a); R(BN.shinL).x = R(BN.shinR).x = hop * 3;
+    armIK(B, -1, lerp(-0.26, -0.27, a), lerp(0.86, 1.96 + 0.05 * pump, a), lerp(0.03, 0.08, a), -1, -0.3, -0.3);
+    armIK(B, 1, lerp(0.26, 0.2, a), lerp(0.86, 1.03, a), lerp(0.03, 0.07, a), 1, -0.1, -0.7);
+  };
+  // salute: right hand to the brow (k: 0 = at rest .. 1 = up)
+  POSE4.salute = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, a = smooth01(k);
+    R(BN.spine).x = -0.03 * a + 0.008 * breath; R(BN.head).x = -0.04 * a; R(BN.thighL).z = -0.01; R(BN.thighR).z = 0.01;
+    armIK(B, -1, lerp(-0.26, -0.118, a), lerp(0.86, 1.672, a), lerp(0.03, 0.105, a), -1, lerp(-0.4, 0.12, a), lerp(-0.6, -0.15, a));
+    R(BN.uArmL).set(0, 0, 0.05); R(BN.fArmL).x = -0.06;
+  };
+  // fallfree: free fall, limbs flailing (k = panic). The rig stays upright (feet first); pitch rig.group by +pi/2 for a
+  // belly-down skydiver - the same pose reads right both ways
+  POSE4.fallfree = (rig, B, t, k) => {
+    const R = (i) => B[i].rotation, V = pv(), a = clamp(k, 0, 1.5), s = (f, ph) => Math.sin(t * f + ph) * a;
+    R(BN.root).set(0.08 + 0.06 * s(0.9, 0), 0, 0.07 * s(1.3, 1));
+    R(BN.spine).x = -0.14 + 0.05 * s(2.1, 0); R(BN.spine).y = 0.1 * s(1.7, 2); R(BN.head).x = -0.22 + 0.08 * s(1.9, 1); R(BN.head).y = 0.25 * s(1.1, 0.4);
+    R(BN.thighL).set(-0.3 + 0.3 * s(4.7, 0), 0, 0.24 + 0.06 * s(3.1, 1)); R(BN.shinL).x = Math.max(0.1, 0.95 + 0.4 * s(5.3, 2));
+    R(BN.thighR).set(-0.12 + 0.3 * s(4.1, 3), 0, -0.24 - 0.06 * s(3.4, 2)); R(BN.shinR).x = Math.max(0.1, 0.8 + 0.4 * s(4.9, 0.5));
+    const sL = shoulder(B, 1, V.a); armIK(B, 1, sL.x + 0.34 + 0.07 * s(5.1, 0), sL.y + 0.2 + 0.13 * s(4.3, 1), sL.z + 0.12 + 0.14 * s(3.7, 2), 1, -0.45, -0.25);
+    const sR = shoulder(B, -1, V.a); armIK(B, -1, sR.x - 0.34 - 0.07 * s(4.6, 2), sR.y + 0.2 + 0.13 * s(5.4, 0.3), sR.z + 0.12 + 0.14 * s(3.3, 4), -1, -0.45, -0.25);
+  };
+  // phone: on a call - left hand at the ear, the right hand talking along (a cameo pose for the CEO)
+  POSE4.phone = (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, g = Math.sin(t * 2.3) * clamp(k, 0, 1);
+    R(BN.spine).x = 0.02 + 0.01 * breath; R(BN.hips).z = 0.03; R(BN.head).set(0.03, 0.15 + 0.1 * Math.sin(t * 0.7), 0.1);
+    armIK(B, 1, 0.118, 0.158, 0.035, 0.6, -1, 0.35, 2);
+    R(BN.uArmR).set(-0.35 + 0.12 * g, 0, -0.25); R(BN.fArmR).set(-1.15 + 0.2 * Math.sin(t * 3.1) * clamp(k, 0, 1), 0.3, 0);
+  };
+  const POSE4_NAMES = Object.keys(POSE4);
+  // rig.blendPose(name, t, k, w, mask): pose `name` blended over whatever the rig shows now. w 0..1 = weight;
+  // mask 'upper' (spine, head, arms - e.g. 'aim' over a 'run'), 'lower' (root, hips, legs) or undefined (everything).
+  function blendPose(rig, name, t, k, w, mask) {
+    const V = pv(), B = rig.bones, base = rig.pose, vis = rig.group.visible;
+    name = name || 'idle'; t = t || 0; k = k === undefined ? 1 : k; w = clamp(w === undefined ? 1 : w, 0, 1);
+    for (let i = 0; i < 12; i++) V.q[i].copy(B[i].quaternion);
+    V.p0.copy(B[BN.root].position); V.p1.copy(B[BN.hips].position);
+    applyPose(rig, name, t, k);
+    const up = mask === 'upper', lo = mask === 'lower';
+    if (up) { // keep the legs of the current pose and re-aim the arms from those hips
+      for (let i = 0; i < 12; i++) if (i < BN.spine || i > BN.fArmR) B[i].quaternion.copy(V.q[i]);
+      B[BN.root].position.copy(V.p0); B[BN.hips].position.copy(V.p1);
+      if (POSE4[name] && POSE4[name].arms) POSE4[name].arms(rig, B, t, k);
+    } else { B[BN.root].position.lerpVectors(V.p0, B[BN.root].position, w); B[BN.hips].position.lerpVectors(V.p1, B[BN.hips].position, w); }
+    for (let i = 0; i < 12; i++) {
+      const inMask = up ? (i >= BN.spine && i <= BN.fArmR) : lo ? (i < BN.spine || i > BN.fArmR) : true;
+      if (!inMask) B[i].quaternion.copy(V.q[i]);
+      else if (w < 1) { V.t.copy(B[i].quaternion); B[i].quaternion.copy(V.q[i]).slerp(V.t, w); }
+    }
+    if (mask) { rig.pose = base; rig.group.visible = vis; }
+    if (rig._post) rig._post(rig, name, t, k);
+    return rig;
   }
 
   // ================================================================= cash
@@ -2239,6 +3463,8 @@
     bomb: bomb, thermalCharge: thermalCharge, gasCylinders: gasCylinders, billBundle: billBundle,
     CREW: CREW_KINDS.slice(), ACCENT: CREW_ACCENT, BONES: BN, SEAT_SURF: SEAT_SURF,
     CHANNELS: CH,
+    MULTI: MULTI, MULTI_KINDS: MULTI_KINDS.slice(), POSES: ['idle', 'walk', 'run', 'carry', 'type', 'sit', 'drive', 'cheer', 'fall', 'kneel', 'point', 'lean', 'highfive', 'cover', 'hidden'].concat(POSE4_NAMES),
+    blendPose: blendPose,
   };
   window.HModels = HModels;
 })();
