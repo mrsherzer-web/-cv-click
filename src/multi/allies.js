@@ -608,11 +608,11 @@
       if (Math.random() < 0.2) bark(a, 'atk');
     };
     FIRE.ball = (a, act) => {
-      const e = act.e, side = Math.random() < 0.5 ? -1 : 1, x = a.x + Math.sin(a.h) * 0.45, z = a.z + Math.cos(a.h) * 0.45, y = a.y + 0.3;
+      const e = act.e, side = Math.random() < 0.5 ? -1 : 1, x = a.x + Math.sin(a.h) * 0.45, z = a.z + Math.cos(a.h) * 0.45, y = a.y + 0.55;
       let dx = e.x - x, dy = e.y - y, dz = e.z - z; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d;
       const rx = dz, rz = -dx;   // horizontal right of the shot: the ball leaves wide and bends back in
-      const far = d > 70;
-      F('shoot', { x, y, z, dx: dx + rx * side * 0.55, dy: dy + 0.22, dz: dz + rz * side * 0.55, speed: far ? 46 : 32, kind: 'ball', homing: e, turn: far ? 1.6 : 2.6, arm: 0.12, team: 'good', dmg: 22 * dmgK(a), splash: 3.2, life: far ? 9 : 5, owner: a.ent, color: 0xffffff });
+      const far = d > 70, ground = e.y - gy(e.x, e.z) < 5, bend = ground ? 0.2 : 0.55;   // a walker: a low drive with a little lift
+      F('shoot', { x, y, z, dx: dx + rx * side * bend, dy: dy + (ground ? 0.3 : 0.22), dz: dz + rz * side * bend, speed: far ? 46 : 32, kind: 'ball', homing: e, turn: far ? 1.6 : ground ? 5 : 2.6, arm: ground ? 0.1 : 0.12, team: 'good', dmg: 22 * dmgK(a), splash: 3.2, life: far ? 9 : 5, owner: a.ent, color: 0xffffff });
       if (a.rig.ball) { a.rig.ball.visible = false; a.data.ballT = 0.7; }
       snd('kick', 'pop', a.x, a.y, a.z, 0.7, 0.8); F('dust', x, gy(x, z) + 0.05, z, { size: 0.5, n: 3, ring: false });
     };
