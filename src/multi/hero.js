@@ -31,7 +31,7 @@ const MHero = (() => {
     // mega beam
     beamWind: 0.5, beamDur: 3, beamDps: 260, beamRadius: 1.2, beamRange: 340, beamArmor: 0.4, ultPerKill: 0.07, ultAlly: 0.35, ultParry: 0.05,
     // damage
-    hp: 100, regenDelay: 5, regenRate: 6, regenCap: 0.6, hitIframes: 0.22, bigHit: 12, reviveInvuln: 2.5, knock: 0.22,
+    touchSprint: true, hp: 100, regenDelay: 5, regenRate: 6, regenCap: 0.6, hitIframes: 0.22, bigHit: 12, reviveInvuln: 2.5, knock: 0.22,
     // camera + aim
     sens: 0.0024, sensY: 0.0021, stickYaw: 2.9, stickPitch: 1.7, pitchMin: -1.15, pitchMax: 1.2, dist: 4.7, distAim: 4.0, distBeam: 5.4,
     shoulder: 0.62, headY: 1.55, boomUp: 0.3, fov: 62, fovSprint: 67, fovDash: 73, fovBeam: 55, camPad: 0.35,
@@ -158,6 +158,7 @@ const MHero = (() => {
         beamO = opt || {}; beamT = 0; beamFired = false; this.state = 'beam'; dropShield(); this.locks.length = 0; this.painting = false; dashT = 0;
         sfx('beamCharge', 'riser', { vol: 0.7 }); return true;
       },
+      endBeam() { endBeam(false); return this; },   // stops a running mega beam at once (no onDone)
       onHit(dmg, inf) { return takeHit(dmg, inf || {}); },
       onKill() { goDown(); },
       update(dt) { if (!disposed && dt > 0) step(dt); },
@@ -305,7 +306,7 @@ const MHero = (() => {
         ctx.emit('dash', me);
       }
       me.dashing = dashT > 0; sprinting = en && kDash && !me.dashing && wm > 0.5 && !me.shieldOn && !beam;
-      if (isTouch && en && wm > 0.97 && !me.shieldOn && !beam && !me.dashing) sprinting = true;
+      if (isTouch && K.touchSprint && en && wm > 0.97 && !me.shieldOn && !beam && !me.dashing) sprinting = true;
       me.sprinting = sprinting;
 
       // ---- horizontal velocity
@@ -496,6 +497,7 @@ const MHero = (() => {
       const ox = px + rx * sh, oy = py, oz = pz + rz * sh;
       let d = wantD;
       if (w && w.rayGround) { const t = w.rayGround(ox, oy, oz, -Bx, -By, -Bz, wantD + K.camPad); if (t >= 0) d = Math.max(0.35, t - K.camPad); }
+      if (w && w.rayCanopy) { const t = w.rayCanopy(ox, oy, oz, -Bx, -By, -Bz, d + K.camPad); if (t >= 0) d = Math.max(0.9, t - K.camPad); }   // never film through an olive's canopy
       camDist = d < camDist ? d : camDist + (d - camDist) * damp(4.5, dt);
       const cx = ox - Bx * camDist, cz = oz - Bz * camDist; let cyy = oy - By * camDist;
       const gy = groundAt(cx, cz) + 0.28; if (cyy < gy) cyy = gy;
@@ -525,6 +527,7 @@ const MHero = (() => {
         const hit = live ? ctx.ray(cx + Fx * s0, cyy + Fy * s0, cz + Fz * s0, Fx, Fy, Fz, 420, 'bad', me) : null;
         if (hit) { ax = hit.x; ay = hit.y; az = hit.z; } else { ax = cx + Fx * (s0 + 300); ay = cyy + Fy * (s0 + 300); az = cz + Fz * (s0 + 300); }
       }
+      if (beam && beamO && beamO.target && Number.isFinite(beamO.target.x + beamO.target.z)) { const tg = beamO.target; ax = tg.x; ay = tg.y || 0; az = tg.z; if (tg.team) best = tg; }   // a directed beam stays on its target (an escort near the reticle never steals it)
       a.x = ax; a.y = ay; a.z = az; a.target = best; a.ang = bang;
       const dx = ax - me.x, dy = ay - (me.feet + 1.4), dz = az - me.z, l = Math.hypot(dx, dy, dz);
       if (l > 1.2) { a.dx = dx / l; a.dy = dy / l; a.dz = dz / l; } else { a.dx = Fx; a.dy = Fy; a.dz = Fz; }

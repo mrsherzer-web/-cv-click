@@ -141,7 +141,7 @@ const MHud = (() => {
   .mh-pop.show { animation:mhpop .9s ease-out forwards; }
   @keyframes mhpop { 0% { opacity:0; transform:translateX(-50%) scale(1.7); } 14% { opacity:1; transform:translateX(-50%) scale(1); } 70% { opacity:1; } 100% { opacity:0; transform:translateX(-50%) translateY(-10px); } }
 
-  .mh-sub { position:absolute; left:50%; bottom:116px; transform:translateX(-50%) translateY(8px); max-width:820px; width:max-content; padding:9px 22px 11px; text-align:center; opacity:0; transition:opacity .22s, transform .22s; background:linear-gradient(90deg, rgba(6,8,18,0), rgba(6,8,18,.78) 14%, rgba(6,8,18,.78) 86%, rgba(6,8,18,0)); }
+  .mh-sub { position:absolute; left:50%; bottom:212px; transform:translateX(-50%) translateY(8px); max-width:700px; width:max-content; padding:9px 22px 11px; text-align:center; opacity:0; transition:opacity .22s, transform .22s; background:linear-gradient(90deg, rgba(6,8,18,0), rgba(6,8,18,.6) 14%, rgba(6,8,18,.6) 86%, rgba(6,8,18,0)); }
   .mh-sub.show { opacity:1; transform:translateX(-50%); }
   .mh-sub b { display:block; font:400 21px/1 'Bebas Neue', 'Secular One', sans-serif; letter-spacing:2px; color:var(--c, #fff); text-shadow:0 0 12px var(--c), 0 2px 2px #000; margin-bottom:3px; }
   .mh-sub span { font-size:25px; font-weight:600; line-height:1.3; text-shadow:0 2px 4px #000, 0 0 2px #000; }
@@ -171,7 +171,7 @@ const MHud = (() => {
   .mh-tb b { position:absolute; right:16%; bottom:10%; font:400 20px/1 'Bebas Neue', sans-serif; color:#fff; text-shadow:0 1px 2px #000; pointer-events:none; }
   #hhud.touch .mh-vitals h5 { margin-bottom:3px; font-size:18px; } #hhud.touch .mh-vitals h5 b { font-size:24px; } #hhud.touch .mh-row { margin-top:4px; } #hhud.touch .mh-hp { height:13px; } #hhud.touch .mh-row .mh-bar { height:6px; }
   #hhud.touch .mh-vitals { left:50%; bottom:6px; width:290px; padding:5px 13px 7px; transform:translateX(-50%) scale(min(var(--u, 1), 1.2)); transform-origin:bottom center; clip-path:none; }
-  #hhud.touch .mh-sub { bottom:calc(20px + 96px * min(var(--u, 1), 1.2)); max-width:560px; } #hhud.touch .mh-sub span { font-size:calc(22px * var(--mhu)); } #hhud.touch .mh-sub b { font-size:calc(19px * var(--mhu)); }
+  #hhud.touch .mh-sub { bottom:calc(30% + 8px); max-width:480px; } #hhud.touch .mh-sub span { font-size:calc(22px * var(--mhu)); } #hhud.touch .mh-sub b { font-size:calc(19px * var(--mhu)); }
   #hhud.touch .mh-card { top:calc(64px * var(--mhu) + 20px); transform-origin:top center; } #hhud.touch .mh-card p { font-size:22px; } #hhud.touch .mh-card { width:680px; }
   #hhud.touch .mh-score { display:none; }
   #hhud.touch .mh-top { width:340px; } #hhud.touch .mh-obj { max-width:270px; padding:6px 13px 8px; } #hhud.touch .mh-obj p { font-size:17px; }
@@ -426,10 +426,11 @@ const MHud = (() => {
         E.sub.style.setProperty('--c', col); E.sub.firstChild.textContent = nm; E.sub.firstChild.style.display = nm ? '' : 'none'; E.sub.lastChild.textContent = text; E.sub.classList.add('show');
         subT = dur || clamp(1.5 + text.length * 0.06, 2.2, 7); return subT;
       },
+      subLeft() { return subT > 0 ? subT : 0; },   // seconds the current subtitle still has
       gadgetGet(id) { if (GADGETS.indexOf(id) < 0) return; if (cardT > 0 || cardOut > 0) cardQ.push(id); else showCard(id); },
       allies(list) {
         list = list || []; const key = list.map((a) => a.id).join(',');
-        set('alK', key, () => { E.allies.innerHTML = ''; for (const a of list) { const d = document.createElement('div'); d.className = 'mh-ally'; d.innerHTML = '<i></i><span></span><s></s>'; E.allies.appendChild(d); } });
+        set('alK', key, () => { for (const k in memo) if (/^al\d/.test(k)) delete memo[k]; E.allies.innerHTML = ''; for (const a of list) { const d = document.createElement('div'); d.className = 'mh-ally'; d.innerHTML = '<i></i><span></span><s></s>'; E.allies.appendChild(d); } });
         for (let i = 0; i < list.length; i++) {
           const a = list[i], d = E.allies.children[i], M = window.HModels && HModels.MULTI && HModels.MULTI[a.id];
           const nm = a.name || (M && M.name ? (M.name[lang()] || M.name.he) : tr('mh_n_' + a.id)), col = a.color || ACCENT[a.id] || '#fff', k = a.hp === undefined ? 1 : clamp(a.hp, 0, 1);

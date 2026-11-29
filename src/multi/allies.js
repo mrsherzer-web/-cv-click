@@ -24,18 +24,18 @@
   /* ---------------- strings (he first) ---------------- */
   const STR = {
     he: {
-      ma_titan_walker1: 'הליכון ליד הבתים — אני עליו!', ma_titan_walker2: 'חצובה בכפר! מכסה אתכם.',
-      ma_titan_bomber1: 'מפציץ בריצה — תורידו אותו!', ma_titan_bomber2: 'מפציץ מעל הבתים! עכשיו!',
-      ma_titan_back1: 'מאחוריכם!', ma_titan_back2: 'השש שלכם — טיפלתי.',
-      ma_titan_elite1: 'זה עם המגנים — חכו שהעין תיפתח!', ma_titan_pods1: 'הפודים! כולם על הפודים!',
-      ma_titan_cellhp1: 'תפסו — תא תיקון!', ma_titan_cellhp2: 'נראים רע. קחו תיקון.', ma_titan_cellen1: 'תפסו — אנרגיה!',
-      ma_titan_cover1: 'מאחוריי! אני סופג.', ma_titan_cover2: 'תישארו מאחוריי!',
+      ma_titan_walker1: 'הולך ליד הבתים — אני עליו!', ma_titan_walker2: 'הולך בכפר! מכסה אותך.',
+      ma_titan_bomber1: 'מפציץ בדרך לבתים — תוריד אותו!', ma_titan_bomber2: 'מפציץ מעל הבתים! עכשיו!',
+      ma_titan_back1: 'מאחוריך!', ma_titan_back2: 'מאחוריך — טיפלתי.',
+      ma_titan_elite1: 'זה עם המגנים — חכה שהעין תיפתח!', ma_titan_pods1: 'התותחים! כולם על התותחים!',
+      ma_titan_cellhp1: 'תפוס — תא תיקון!', ma_titan_cellhp2: 'אתה נראה רע. קח תיקון.', ma_titan_cellen1: 'תפוס — אנרגיה!',
+      ma_titan_cover1: 'מאחוריי! אני סופג.', ma_titan_cover2: 'תישאר מאחוריי!',
       ma_titan_down1: 'המערכות... רגע... מאתחל.', ma_titan_up1: 'חזרתי. איפה היינו?', ma_titan_up2: 'אתחול הושלם. ממשיכים.',
-      ma_titan_revive1: 'קומו! עוד לא סיימנו.', ma_titan_revive2: 'אני לא נותן לעצמי ליפול. קומו.',
+      ma_titan_revive1: 'קום! עוד לא סיימנו.', ma_titan_revive2: 'אני לא נותן לעצמי ליפול. קום.',
       ma_titan_kill1: 'אחד פחות.', ma_titan_kill2: 'בדיוק כמו באימונים.', ma_titan_kill3: 'נקי.',
-      ma_titan_catch1: 'תפסו!', ma_titan_catch2: 'זה בשבילכם — תפסו!',
+      ma_titan_catch1: 'תפוס!', ma_titan_catch2: 'זה בשבילך — תפוס!',
       ma_king_hi1: 'המלך הגיע! מי הזמין חייזרים?', ma_king_hi2: 'קציר? ממלכה קטנה, אבל שלנו.',
-      ma_king_atk1: 'לממלכה!', ma_king_atk2: 'תתכופפו!', ma_king_kill1: 'עוד חצובה לאוסף.', ma_king_kill2: 'כך נופלים אויבי הכתר.',
+      ma_king_atk1: 'לממלכה!', ma_king_atk2: 'תתכופפו!', ma_king_kill1: 'עוד הולך לאוסף.', ma_king_kill2: 'כך נופלים אויבי הכתר.',
       ma_king_down1: 'המלך... רק נח רגע.', ma_king_up1: 'הממלכה קמה!', ma_king_bye1: 'שמרו לי על הכתר מבריק.',
       ma_striker_hi1: 'שמעתי שיש פה משחק.', ma_striker_hi2: 'מי שם את השער כל כך גבוה?',
       ma_striker_atk1: 'מסירה!', ma_striker_atk2: 'כדור מסובב!', ma_striker_kill1: 'גוווווול!', ma_striker_kill2: 'ישר לחיבורים!',
@@ -45,7 +45,7 @@
       ma_captain_down1: 'נפגעתי... קם עוד שנייה.', ma_captain_up1: 'חזרה לאוויר!', ma_captain_bye1: 'השמיים נקיים. תשמרו עליהם.',
       ma_blaze_hi1: 'מישהו הזמין חימום?', ma_blaze_hi2: 'הבאתי את המנגל.',
       ma_blaze_atk1: 'חם פה, אה?', ma_blaze_atk2: 'על האש!', ma_blaze_kill1: 'עשוי היטב.', ma_blaze_kill2: 'צלוי ומוגש.',
-      ma_blaze_down1: 'מישהו כיבה אותי!', ma_blaze_up1: 'ניצתתי מחדש!', ma_blaze_bye1: 'אל תשכחו לכבות את הגז.',
+      ma_blaze_down1: 'מישהו כיבה אותי!', ma_blaze_up1: 'נדלקתי מחדש!', ma_blaze_bye1: 'אל תשכחו לכבות את הגז.',
       ma_astro_hi1: 'נחיתה רכה... יחסית.', ma_astro_hi2: 'הכבידה פה כבדה, אה?',
       ma_astro_atk1: 'אפס כבידה, אפס בעיות.', ma_astro_lift1: 'תרחף לך קצת.', ma_astro_lift2: 'למעלה אתה!',
       ma_astro_fix1: 'מתקן את הגג, רגע.', ma_astro_kill1: 'הכבידה תמיד מנצחת.',
@@ -58,10 +58,10 @@
       ma_big_down1: 'נפלתי. לוקח זמן לקום כשאתה כזה גדול.', ma_big_up1: 'עומד!', ma_big_bye1: 'גודל זה לא הכול. אבל זה עוזר.',
     },
     en: {
-      ma_titan_walker1: "Walker at the houses — I'm on it!", ma_titan_walker2: "Tripod in the village! I've got you covered.",
+      ma_titan_walker1: "Walker at the houses — I'm on it!", ma_titan_walker2: "Walker in the village! I've got you covered.",
       ma_titan_bomber1: 'Bomber on a run — take it down!', ma_titan_bomber2: 'Bomber over the houses! Now!',
       ma_titan_back1: 'Behind you!', ma_titan_back2: 'Your six — handled.',
-      ma_titan_elite1: 'The one with the plates — wait for the eye to open!', ma_titan_pods1: 'The pods! Everyone on the pods!',
+      ma_titan_elite1: 'The one with the plates — wait for the eye to open!', ma_titan_pods1: 'The cannons! Everyone on the cannons!',
       ma_titan_cellhp1: 'Catch — repair cell!', ma_titan_cellhp2: 'You look rough. Take a repair.', ma_titan_cellen1: 'Catch — energy!',
       ma_titan_cover1: "Get behind me! I'll soak it.", ma_titan_cover2: 'Stay behind me!',
       ma_titan_down1: 'Systems... hold on... rebooting.', ma_titan_up1: "I'm back. Where were we?", ma_titan_up2: 'Reboot complete. Moving on.',
@@ -110,7 +110,7 @@
   // hp: max hp; armor: damage taken multiplier; speed / run (m/s on foot); fly: can fly (flySpeed m/s, alt cruise m);
   // range: preferred attack distance; who: the HUD speaker id; color: accent (sRGB hex)
   const KIND = {
-    titan: { hp: 520, armor: 0.45, speed: 3.2, run: 7.5, fly: true, flySpeed: 19, alt: 7, range: 34, r: 0.95, cy: 1.1, who: 'titan', color: 0xb48cff, jet: 0xc2a3ff },
+    titan: { scale: 1.15, hp: 520, armor: 0.45, speed: 3.2, run: 7.5, fly: true, flySpeed: 19, alt: 7, range: 34, r: 0.95, cy: 1.1, who: 'titan', color: 0xb48cff, jet: 0xc2a3ff },
     king: { hp: 300, armor: 0.55, speed: 3, run: 6.6, fly: false, range: 11, r: 0.85, cy: 1.0, who: 'king', color: 0xffd23f },
     striker: { hp: 230, armor: 0.6, speed: 3.4, run: 8, fly: false, range: 26, r: 0.8, cy: 1.0, who: 'striker', color: 0x5cf2a8 },
     captain: { hp: 250, armor: 0.55, speed: 3.2, run: 7, fly: true, flySpeed: 23, alt: 9, range: 26, r: 0.85, cy: 1.0, who: 'captain', color: 0xff5a6e },
@@ -576,6 +576,7 @@
         return;
       }
       a.atkT -= dt * TUNE.fire;
+      if (a.hold) return;   // the director keeps him quiet (a lesson: the hero's targets)
       const e = a.target; if (a.atkT > 0 || !validTarget(e) || !ATK[a.kind]) return;
       ATK[a.kind](a, e);
     }
@@ -804,7 +805,7 @@
       else { c.ty = 0; c.tp = 0.12; }
       c.yaw += (c.ty - c.yaw) * damp(7, dt); c.pitch += (c.tp - c.pitch) * damp(7, dt);
       d.canT = (d.canT === undefined ? 2 : d.canT) - dt * TUNE.fire;
-      if (e && d.canT <= 0 && Math.abs(c.ty - c.yaw) < 0.12 && Math.abs(c.tp - c.pitch) < 0.12) {
+      if (e && !a.hold && d.canT <= 0 && Math.abs(c.ty - c.yaw) < 0.12 && Math.abs(c.tp - c.pitch) < 0.12) {
         const m = muzzle(a, 'cannon', V3), dist = Math.hypot(e.x - m.x, e.y - m.y, e.z - m.z);
         if (dist < (e.kind === 'pod' || e.kind === 'core' ? 170 : 85) && clearShot(a, e, m)) {
           const L = lead(e, m.x, m.y, m.z, 62);
@@ -1316,7 +1317,7 @@
       return allies;
     }
     // the line-up of team.jpg: everybody on world.points.heroLine.spots facing the camera
-    const LINE_ORDER = ['astro', 'blaze', 'hero', 'titan', 'king', 'striker', 'captain'];
+    const LINE_ORDER = ['astro', 'blaze', 'king', 'hero', 'titan', 'striker', 'captain'];   // Ido and Titan in the middle
     const LINE_POSE = { titan: ['idle', 1], king: ['victory', 0.3], striker: ['idle', 1], captain: ['idle', 1], blaze: ['idle', 1], astro: ['idle', 1], ceo: ['phone', 1], giant: ['idle', 1] };
     function lineup(onDone, o) {
       o = o || {}; const w = ctx.world, HL = w && w.points && w.points.heroLine, h = hero(), withHero = o.hero !== false && !!h;
@@ -1344,7 +1345,7 @@
         put(get(nm), sp.x, sp.z, hh, LINE_POSE[nm] || ['idle', 1]);
       }
       const last = spots[first + N - 1] || spots[spots.length - 1], prev = spots[first + N - 2] || spots[0];
-      const g = get('giant'); if (g) { const l0 = spots[first] || spots[0]; const gx = lerp(l0.x, cx, 0.35) + bx * 5.5, gz = lerp(l0.z, cz, 0.35) + bz * 5.5; put(g, gx, gz, cam ? Math.atan2(cam.x - gx, cam.z - gz) : 0, LINE_POSE.giant); }
+      const g = get('giant'); if (g) { const ih = names.indexOf('hero'), it = names.indexOf('titan'), sa = spots[first + (ih >= 0 ? ih : 0)] || spots[0], sb = spots[first + (it >= 0 ? it : ih >= 0 ? ih : 0)] || sa; const gx = (sa.x + sb.x) / 2 + bx * 5.2, gz = (sa.z + sb.z) / 2 + bz * 5.2; put(g, gx, gz, cam ? Math.atan2(cam.x - gx, cam.z - gz) : 0, LINE_POSE.giant); }
       const c = get('ceo'); if (c) { const ex = last.x + (last.x - prev.x) * 1.1 - bx * 0.6, ez = last.z + (last.z - prev.z) * 1.1 - bz * 0.6; put(c, ex, ez, cam ? Math.atan2(cam.x - ex, cam.z - ez) : 0, LINE_POSE.ceo); }
       if (!st.pending) { lineState = null; if (onDone) later(0, () => onDone(list)); }
       return allies;

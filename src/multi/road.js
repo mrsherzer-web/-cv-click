@@ -40,7 +40,7 @@ const MRoad = {
     const P = w.points, path = P.roadPath, s = P.roadStart;
     this.cum = [0]; for (let i = 1; i < path.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
     this.len = this.cum[this.cum.length - 1] || 1;
-    const K = MHero.TUNE; this.tune0 = { run: K.run, sprint: K.sprint }; K.run = 3.4; K.sprint = 5.8;
+    const K = MHero.TUNE; this.tune0 = { run: K.run, sprint: K.sprint, touchSprint: K.touchSprint }; K.run = 3.4; K.sprint = 5.8; K.touchSprint = false; this._sayEnd = 0;
     const h0 = path.length > 1 ? Math.atan2(path[1].x - s.x, path[1].z - s.z) : s.h;
     const hero = MHero.spawn(ctx, { x: s.x, z: s.z, h: h0, gadgets: [] });
     hero.look(h0, 0.05); ctx.hud.show(false); ctx.hud.town(false);
@@ -84,7 +84,14 @@ const MRoad = {
 
   /* ---------- helpers ---------- */
   at(sec, fn) { this.jobs.push({ t: this.t + sec, fn, run: this.run }); },
-  say(key) { const c = this.ctx; return c && c.hud && c.hud.say ? c.hud.say('ido', t(key)) || 3 : 3; },
+  // Ido's monologue: a line never cuts the one before it short (it waits its turn)
+  say(key) {
+    const c = this.ctx; if (!c || !c.hud || !c.hud.say) return 3;
+    const txt = t(key), d = Math.max(2.2, Math.min(7, 1.5 + txt.length * 0.06)), wait = Math.max(0, (this._sayEnd || 0) - this.t - 0.2);
+    this._sayEnd = this.t + wait + d;
+    if (wait < 0.05) c.hud.say('ido', txt, d); else this.at(wait, () => { if (this.ctx && this.ctx.hud) this.ctx.hud.say('ido', txt, d); });
+    return wait + d;
+  },
   sfx(name, fb, o) { if (!window.HAudio) return; const n = HAudio.sfxNames && HAudio.sfxNames.indexOf(name) >= 0 ? name : fb; if (n) HAudio.sfx(n, o || {}); },
   pt(k) { // the road point at fraction k of its length (+ its unit direction)
     const P = this.ctx.world.points.roadPath, d = Math.max(0, Math.min(1, k)) * this.len; let i = 1; while (i < P.length - 1 && this.cum[i] < d) i++;
