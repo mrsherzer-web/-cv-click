@@ -701,8 +701,8 @@ const MTunnel = {
       const f = this.capU.uCf.value, bb = this.capU.uCb.value, fb = gz ? B1 : B, fc = gz ? C1 : Cc;
       f.setRGB(fb.r * 1.6 + fc.r * 0.4, fb.g * 1.6 + fc.g * 0.4, fb.b * 1.6 + fc.b * 0.4); bb.setRGB(A.r * 0.8 + B.r * 0.35, A.g * 0.8 + B.g * 0.35, A.b * 0.8 + B.b * 0.35); }
     this.hitT = Math.max(0, this.hitT - dt * 2.5); U.uHit.value = this.hitT;
-    this.flashT = Math.max(0, this.flashT - dt * 2.2); U.uGate.value = this.flashT * 0.5 + this.white * this.white * this.white * 0.8;
-    this.strU.uW.value = this.dist; this.strU.uSpeed.value = v; this.strU.uK.value = 1 + this.white;
+    this.flashT = Math.max(0, this.flashT - dt * 2.2); U.uGate.value = this.flashT * 0.5 + this.white * this.white * this.white * 0.6;
+    this.strU.uW.value = this.dist; this.strU.uSpeed.value = v; this.strU.uK.value = 1 + this.white * 0.4;
     // the gate ring
     const g = this.gate;
     if (g && this.gateG.visible) {
