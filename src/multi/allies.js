@@ -529,7 +529,7 @@
       a.wx = anc.x + Math.sin(ang) * R; a.wz = anc.z + Math.cos(ang) * R;
       const d = hyp2(a.wx - a.x, a.wz - a.z); a.wspeed = d > 7 ? a.K.run : a.K.speed; a.warrive = 1.1;
       const h = hero(), heroAir = h && h === anc && Number.isFinite(h.feet) && h.feet > gy(h.x, h.z) + 3;
-      a.wfly = !!a.K.fly && (heroAir || (a.kind === 'blaze' || a.kind === 'astro') && d > 12);
+      a.wfly = !!a.K.fly && (heroAir || d > 14);
       a.wy = heroAir ? h.feet + 1 : NaN; a.walt = a.kind === 'astro' ? 2.5 : a.kind === 'blaze' ? 1.6 : undefined;
       if (d < 2) a.faceTo = { x: anc.x + Math.sin(hh) * 30, z: anc.z + Math.cos(hh) * 30 };
     }
@@ -967,9 +967,9 @@
     }
     // channel: a continuous beam into the hero's mega-beam target (or into the hero / an entity / a point)
     function channelPoint(a, tg, out) {
-      const h = hero();
+      const h = hero(); out.hero = false;
       if (tg && typeof tg === 'object' && Number.isFinite(tg.x) && (tg.alive === undefined || tg.alive)) { out.x = tg.x; out.y = tg.y; out.z = tg.z; return out; }
-      if (h && (tg === 'hero' || !(h.state === 'beam' && h.aim))) { const m = h.muzzle ? h.muzzle(out) : null; if (m && Number.isFinite(m.x)) return out; out.x = h.x; out.y = h.y + 0.3; out.z = h.z; return out; }
+      if (h && (tg === 'hero' || !(h.state === 'beam' && h.aim))) { out.hero = true; const m = h.muzzle ? h.muzzle(out) : null; if (m && Number.isFinite(m.x)) return out; out.x = h.x; out.y = h.y + 0.3; out.z = h.z; return out; }
       if (h && h.aim && Number.isFinite(h.aim.x)) { out.x = h.aim.x; out.y = h.aim.y; out.z = h.aim.z; return out; }
       out.x = a.x + Math.sin(a.h) * 20; out.y = a.y + 6; out.z = a.z + Math.cos(a.h) * 20; return out;
     }
@@ -982,8 +982,9 @@
       let sx, sy, sz;
       if (giant) { const m = muzzle(a, 'chest'); sx = m.x; sy = m.y; sz = m.z; }
       else { const m1 = muzzle(a, 'handL', V1); sx = m1.x; sy = m1.y; sz = m1.z; const m2 = muzzle(a, 'handR', V2); sx = (sx + m2.x) / 2; sy = (sy + m2.y) / 2; sz = (sz + m2.z) / 2; }
-      if (!tk.beam) { tk.beam = F('beam', { color: a.color, width: a.kind === 'titan' ? 0.42 : giant ? 0.5 : 0.3 }); snd('beamFire', 'riser', a.x, a.y, a.z, 0.5, 0.8 + Math.random() * 0.4); }
-      if (tk.t > tk.delay) tk.beam.set(sx, sy, sz, p.x, p.y, p.z, true); else tk.beam.hide();
+      if (!tk.beam) { tk.beam = F('beam', { color: a.color, width: a.kind === 'titan' ? 0.34 : giant ? 0.4 : 0.26 }); snd('beamFire', 'riser', a.x, a.y, a.z, 0.5, 0.8 + Math.random() * 0.4); }
+      const intoHero = !!tk.p.hero;   // pouring into Ido himself: thin streams, no impact flare (seven flares on one man white the screen out)
+      if (tk.t > tk.delay) { tk.beam.set(sx, sy, sz, p.x, p.y, p.z, !intoHero); tk.beam.power = intoHero ? 0.55 : 1; tk.beam.width = (a.kind === 'titan' ? 0.34 : giant ? 0.4 : 0.26) * (intoHero ? 0.55 : 1); } else tk.beam.hide();
       if (tk.dps > 0 && tk.tg && tk.tg.team === 'bad' && tk.tg.alive && tk.t > tk.delay) ctx.hurt(tk.tg, tk.dps * dt, { kind: 'channel', src: a.ent, x: p.x, y: p.y, z: p.z });
       if (a.kind === 'titan' && a.data.cannon) { tk.cannon = tk.cannon || {}; tk.cannon.yaw = clamp(wrap(Math.atan2(p.x - a.x, p.z - a.z) - a.h), -1.4, 1.4); tk.cannon.pitch = clamp(Math.atan2(p.y - a.y - 2.1, hyp2(p.x - a.x, p.z - a.z)), -0.5, 1.2); }
       return false;   // until channel(false)
@@ -1151,7 +1152,7 @@
         a.scale = 1; a.x = ar.x1; a.z = ar.z1; a.y = gy(a.x, a.z);
         a.poseNow = ap[0]; a.poseK = ap[1] < 0 ? u : smooth(Math.min(1, u * 1.6)) * ap[1]; a.poseT = st;
         if (a.kind === 'blaze' && !ar.fx) { ar.fx = true; F('explode', a.x, a.y + 1, a.z, { power: 0.5, color: 0xff9a3c, smoke: false, scorch: false, debris: false, quiet: true }); }
-        if (giant && !ar.fx && u > 0.55) { ar.fx = true; F('ring', a.x, a.y + 0.1, a.z, { radius: 9, color: 0x9fe8ff, dur: 0.6 }); F('dust', a.x, a.y + 0.1, a.z, { size: 2.4, n: 14 }); F('shake', 0.5); snd('stomp', 'land', a.x, a.y, a.z, 1, 0.5); }
+        if (giant && !ar.fx && u > 0.55) { ar.fx = true; F('ring', a.x, a.y + 0.1, a.z, { radius: 9, color: 0x9fe8ff, dur: 0.6 }); F('dust', a.x, a.y + 0.1, a.z, { size: 1.3, n: 7 }); F('shake', 0.5); snd('stomp', 'land', a.x, a.y, a.z, 1, 0.5); }
         if (!ar.said && u > 0.15) { ar.said = true; if (time - barkT > 2.3) bark(a, 'hi', true); }
       }
       if (!ar.closed && st >= T2 + 0.3) { ar.closed = true; const p = a.data.portal; if (p) p.close(0.5); }
@@ -1240,6 +1241,13 @@
         else { brainFight(a, dt); if (a.kind === 'astro') astroCare(a, dt); }
       } else if (a.mode === 'follow') brainFollow(a, dt);
       else { a.wx = a.x; a.wz = a.z; a.wspeed = 0; a.wy = a.fly ? a.y : NaN; a.wfly = a.fly && a.mode === 'script'; if (a.mode === 'idle' && !a.faceTo) { const h = hero(); if (h && hyp2(h.x - a.x, h.z - a.z) < 25) a.wface = Math.atan2(h.x - a.x, h.z - a.z); } }
+      // left far behind (the hero sprinted / flew off): an Ido from another universe just hops through a small rift
+      const hh = hero();
+      if (hh && hh.alive && !a.task && !a.cmd && (a.mode === 'follow' || a.mode === 'fight')) {
+        const far = hyp2(hh.x - a.x, hh.z - a.z) > (a.K.fly ? 60 : 32);
+        a.data.farT = far ? (a.data.farT || 0) + dt : 0;
+        if (a.data.farT > (a.K.fly ? 4 : 2.5)) { a.data.farT = 0; const ang = (hh.h || 0) + PI + rnd(-0.9, 0.9), R = a.kind === 'giant' ? 10 : 6; blink(a, hh.x + Math.sin(ang) * R, hh.z + Math.cos(ang) * R); }
+      }
       if (!a.task && fighting && a.kind !== 'ceo') attack(a, dt);
       else if (a.act && !a.task) { a.act.t += dt; if (a.act.t >= a.act.dur) { if (a.act.beam) a.act.beam.end(); a.act = null; } }
       const landing = a.task && a.task.name === 'land';
@@ -1298,7 +1306,10 @@
       for (const a of list) { if (o && o.titan === false && a.kind === 'titan') continue; if (a.state === 'act' || a.state === 'downed' || a.state === 'rise') a.setMode(m); else a.mode = m; }
       return allies;
     }
-    function channelAll(on, tg, o) { for (const a of list) channelOne(a, on, tg, o); return allies; }
+    function channelAll(on, tg, o) {   // staggered: the streams join one after another
+      let i = 0; for (const a of list) { const d = o && o.delay !== undefined ? o.delay : (a.kind === 'titan' ? 0 : 0.15 + 0.13 * i++); channelOne(a, on, tg, { dps: o && o.dps, delay: d, ceo: o && o.ceo }); }
+      return allies;
+    }
     // the line-up of team.jpg: everybody on world.points.heroLine.spots facing the camera
     const LINE_ORDER = ['astro', 'blaze', 'hero', 'titan', 'king', 'striker', 'captain'];
     const LINE_POSE = { titan: ['idle', 1], king: ['victory', 0.3], striker: ['idle', 1], captain: ['idle', 1], blaze: ['idle', 1], astro: ['idle', 1], ceo: ['phone', 1], giant: ['idle', 1] };
@@ -1349,20 +1360,43 @@
     /* ================================================================ THE BIG ONE (a 4.6 m mech, one more Ido in the cockpit) ================================================================ */
     function makeGiant() {
       const g = new T.Group(); g.name = 'ma-giant'; const own = [];
-      const M = (hex, metal, rough) => { const m = new T.MeshStandardMaterial({ color: hex, metalness: metal, roughness: rough }); own.push(m); return m; };
-      const mHull = M(0x5d6776, 0.72, 0.36), mDark = M(0x252a32, 0.55, 0.5), mTrim = M(0xbac3cd, 0.85, 0.28);
+      // few draw calls: every part of one limb is merged per material (metal plates carry their colour per vertex)
+      const mMetal = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.72, roughness: 0.38 }); mMetal.userData.lin = true; own.push(mMetal);
       const mGlow = new T.MeshBasicMaterial({ color: 0xffffff }); own.push(mGlow);
-      const mGlass = new T.MeshStandardMaterial({ color: 0x8fd0ff, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false }); own.push(mGlass);
+      const mGlass = new T.MeshStandardMaterial({ color: 0x2a4a5c, metalness: 0, roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false }); own.push(mGlass);
+      const mHull = 0x5d6776, mDark = 0x252a32, mTrim = 0xbac3cd;
       const piv = (x, y, z, parent) => { const o = new T.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
-      const box = (w, h, d, mat, x, y, z, parent, rx, ry, rz) => { const geo = new T.BoxGeometry(w, h, d); own.push(geo); const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); parent.add(m); return m; };
-      const cyl = (r0, r1, h, mat, x, y, z, parent, rx, rz) => { const geo = new T.CylinderGeometry(r0, r1, h, 10); own.push(geo); const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, 0, rz || 0); parent.add(m); return m; };
+      const bins = new Map(), MX = new T.Matrix4(), EU = new T.Euler(), CC = new T.Color();
+      const put = (geo, col, x, y, z, parent, rx, ry, rz) => {
+        geo.deleteAttribute('uv');
+        MX.makeRotationFromEuler(EU.set(rx || 0, ry || 0, rz || 0)); MX.setPosition(x, y, z); geo.applyMatrix4(MX);
+        const mat = typeof col === 'number' ? mMetal : col;
+        if (mat === mMetal) { CC.set(col).convertSRGBToLinear(); const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = CC.r; a[i * 3 + 1] = CC.g; a[i * 3 + 2] = CC.b; } geo.setAttribute('color', new T.BufferAttribute(a, 3)); }
+        const key = parent.uuid + mat.uuid; let b = bins.get(key); if (!b) bins.set(key, b = { parent, mat, geos: [] }); b.geos.push(geo);
+      };
+      const box = (w, h, d, col, x, y, z, parent, rx, ry, rz) => put(new T.BoxGeometry(w, h, d), col, x, y, z, parent, rx, ry, rz);
+      const cyl = (r0, r1, h, col, x, y, z, parent, rx, rz) => put(new T.CylinderGeometry(r0, r1, h, 10), col, x, y, z, parent, rx, 0, rz);
+      const merge = (list, colors) => {
+        let nv = 0, ni = 0; for (const q of list) { nv += q.attributes.position.count; ni += q.index ? q.index.count : q.attributes.position.count; }
+        const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = colors ? new Float32Array(nv * 3) : null, idx = new Uint16Array(ni); let vo = 0, io = 0;
+        for (const q of list) {
+          const pa = q.attributes.position, n = pa.count; pos.set(pa.array.subarray(0, n * 3), vo * 3); nor.set(q.attributes.normal.array.subarray(0, n * 3), vo * 3); if (col) col.set(q.attributes.color.array.subarray(0, n * 3), vo * 3);
+          if (q.index) { const ia = q.index.array; for (let i = 0; i < q.index.count; i++) idx[io++] = ia[i] + vo; } else for (let i = 0; i < n; i++) idx[io++] = vo + i;
+          vo += n; q.dispose();
+        }
+        const m = new T.BufferGeometry(); m.setAttribute('position', new T.BufferAttribute(pos, 3)); m.setAttribute('normal', new T.BufferAttribute(nor, 3)); if (col) m.setAttribute('color', new T.BufferAttribute(col, 3));
+        m.setIndex(new T.BufferAttribute(idx, 1)); m.computeBoundingSphere(); return m;
+      };
       const B = {};
       B.hips = piv(0, 2.05, 0, g);
       box(1.5, 0.55, 1.0, mDark, 0, 0, 0, B.hips); box(1.1, 0.35, 0.3, mTrim, 0, -0.05, 0.5, B.hips);
       B.spine = piv(0, 0.25, 0, B.hips);
-      box(2.3, 1.5, 1.55, mHull, 0, 1.0, -0.05, B.spine); box(2.55, 0.5, 1.72, mHull, 0, 1.8, -0.05, B.spine); box(1.7, 0.62, 1.3, mDark, 0, 0.22, 0, B.spine);
-      box(1.2, 1.0, 0.3, mDark, 0, 1.05, 0.62, B.spine); box(1.34, 0.12, 0.34, mTrim, 0, 1.6, 0.66, B.spine); box(1.34, 0.12, 0.34, mTrim, 0, 0.52, 0.66, B.spine);
-      box(1.12, 0.92, 0.05, mGlass, 0, 1.06, 0.83, B.spine);
+      // the torso with a cockpit niche in front: the pilot sits behind the glass
+      box(2.3, 1.5, 1.2, mHull, 0, 1.0, -0.22, B.spine); box(0.58, 1.5, 0.42, mHull, 0.86, 1.0, 0.56, B.spine); box(0.58, 1.5, 0.42, mHull, -0.86, 1.0, 0.56, B.spine);
+      box(2.55, 0.5, 1.72, mHull, 0, 1.8, -0.05, B.spine); box(1.7, 0.62, 1.3, mDark, 0, 0.22, 0, B.spine);
+      box(1.15, 1.0, 0.08, mDark, 0, 1.05, 0.42, B.spine); box(1.34, 0.12, 0.42, mTrim, 0, 1.6, 0.62, B.spine); box(1.34, 0.12, 0.42, mTrim, 0, 0.5, 0.62, B.spine);
+      box(0.9, 0.05, 0.05, mGlow, 0, 0.6, 0.5, B.spine);
+      box(1.12, 0.98, 0.04, mGlass, 0, 1.05, 0.8, B.spine);
       box(0.07, 1.15, 0.06, mGlow, 1.12, 1.0, 0.74, B.spine); box(0.07, 1.15, 0.06, mGlow, -1.12, 1.0, 0.74, B.spine); box(1.9, 0.06, 0.06, mGlow, 0, 2.06, 0.82, B.spine);
       box(0.9, 0.36, 1.0, mDark, 0.98, 2.2, -0.4, B.spine); box(0.9, 0.36, 1.0, mDark, -0.98, 2.2, -0.4, B.spine);
       box(0.7, 0.06, 0.06, mGlow, 0.98, 2.2, 0.11, B.spine); box(0.7, 0.06, 0.06, mGlow, -0.98, 2.2, 0.11, B.spine);
@@ -1382,11 +1416,13 @@
         B[s > 0 ? 'footL' : 'footR'] = piv(0, -1.1, 0.2, kn);
       }
       const anchors = { chest: piv(0, 1.06, 0.95, B.spine), head: piv(0, 0.3, 0.4, B.head), podL: piv(0.98, 2.42, 0.1, B.spine), podR: piv(-0.98, 2.42, 0.1, B.spine), handL: B.handL, handR: B.handR, footL: B.footL, footR: B.footR };
+      for (const b of bins.values()) { const geo = merge(b.geos, b.mat === mMetal); own.push(geo); const mesh = new T.Mesh(geo, b.mat); if (b.mat === mGlass) mesh.renderOrder = 4; b.parent.add(mesh); }
+      bins.clear();
       if (H.linearize) H.linearize(g);
       const glowBase = new T.Color(0x9fe8ff).convertSRGBToLinear(); mGlow.color.copy(glowBase).multiplyScalar(2.6); mGlow.userData.lin = true;
       // the pilot: one more Ido, small, at the controls
       let pilot = null;
-      try { if (window.HModels && HModels.person) { pilot = HModels.person('ido', { outfit: 'white' }); pilot.group.scale.setScalar(0.5); pilot.group.position.set(0, 0.6, 0.42); B.spine.add(pilot.group); if (pilot.shadow) pilot.shadow.visible = false; pilot.setPose('drive', 0, 1); } } catch (err) { pilot = null; }
+      try { if (window.HModels && HModels.person) { pilot = HModels.person('ido', { outfit: 'white' }); pilot.group.scale.setScalar(0.5); pilot.group.position.set(0, 0.58, 0.58); B.spine.add(pilot.group); if (pilot.shadow) pilot.shadow.visible = false; pilot.setPose('drive', 0, 1); } } catch (err) { pilot = null; }
       let shadow = null; try { shadow = H.addBlob(g, 3.4, 3.4); if (shadow && shadow.geometry) own.push(shadow.geometry); } catch (err) { shadow = null; }
       const R = (o, x, y, z) => o.rotation.set(x, y || 0, z || 0);
       const rig = {
