@@ -265,7 +265,7 @@ const HMultiStory = {
   when(cond, fn, timeout) { this.waits.push({ cond, fn, run: this.run, t: timeout ? this.clock + timeout : 0 }); },
   sfx(name, fb, o) { if (!window.HAudio) return; const n = HAudio.sfxNames && HAudio.sfxNames.indexOf(name) >= 0 ? name : fb; if (n) HAudio.sfx(n, o || {}); },
   music(name, fb, inten) { if (!window.HAudio) return; if (!name) { HAudio.music(null); return; } const tr = HAudio.tracks || []; HAudio.music(tr.indexOf(name) >= 0 ? name : fb); if (inten !== undefined && HAudio.musicIntensity) HAudio.musicIntensity(inten); },
-  tk(key) { return Input.touchMode && I18N[LANG] && I18N[LANG][key + 'T'] ? key + 'T' : key; }, // the touch wording of a line when there is one
+  tk(key) { if (!Input.touchMode || !I18N[LANG]) return key; for (const k of [key + 'T', key.replace(/S$/, 'T')]) if (k !== key && I18N[LANG][k]) return k; return key; }, // the touch wording when there is one (mx_o_xS -> mx_o_xT)
   say(who, key, vars) { const c = this.ctx, txt = t(key, vars); if (c && c.hud && c.hud.say) return c.hud.say(who === 'giant' ? 'big' : who, txt) || 3; return 3; },
   // a dialogue: [[who, key], ...] one after the other; done() after the last one
   talk(lines, done) {
@@ -417,7 +417,7 @@ const HMultiStory = {
       if (hero.hovering) this._hoverT += dt;
       // Titan throws a cell when Ido is hurting (not too often)
       this._lowT -= dt;
-      if (hero.alive && hero.hp < hero.maxHp * 0.35 && this._lowT <= 0 && this.ti && !this.ti.downed) { this._lowT = 22; this.dropCell('hp'); this.bark('titan', 'mx_b_cell', 4); }
+      if (hero.alive && hero.hp < hero.maxHp * 0.35 && this._lowT <= 0 && this.ti && !this.ti.downed && !this.ti.real) { /* the real Titan throws his own (MAllies TUNE.autoCells) */ this._lowT = 22; this.dropCell('hp'); this.bark('titan', 'mx_b_cell', 4); }
       // a wave that will not end (a walker stuck between houses): Titan takes the last ones out
       if (this.waveLive && sw.alive() + sw.pending() <= 2 && sw.alive() > 0) {
         this._stuckT += dt;
@@ -466,7 +466,7 @@ const HMultiStory = {
     const out = [], ti = this.ti, A = this.ctx && this.ctx.allies;
     if (ti) { const e = ti.ent; out.push({ id: 'titan', hp: e && e.maxHp ? Math.max(0, e.hp / e.maxHp) : 1, down: !!ti.downed }); }
     if (A && Array.isArray(A.list) && A.list.length) {
-      for (const a of A.list) { if (!a || a.id === 'titan') continue; const e = a.ent || a; out.push({ id: a.id, hp: e.maxHp ? Math.max(0, e.hp / e.maxHp) : 1, down: e.alive === false || a.mode === 'down' }); }
+      for (const a of A.list) { if (!a || a.id === 'titan' || a.kind === 'titan' || a.state === 'gone' || a.state === 'leave') continue; const e = a.ent || a; out.push({ id: a.who || (a.id === 'giant' ? 'big' : a.id), hp: e.maxHp ? Math.max(0, e.hp / e.maxHp) : 1, down: e.alive === false || a.mode === 'down' || a.state === 'downed' }); }
     } else if (this.ghosts) for (const g of this.ghosts) out.push({ id: g.id, hp: 1 });
     return out;
   },
@@ -513,17 +513,22 @@ const HMultiStory = {
   realTitan(R) {
     const me = this, call = (fn, ...a) => { if (typeof R[fn] !== 'function') return undefined; try { return R[fn](...a); } catch (e) { console.error(e); return undefined; } };
     const ti = {
-      real: R, downed: false, get ent() { return R.ent || null; }, get x() { return R.x; }, get z() { return R.z; },
+      real: R, _d: false, get downed() { return this._d || R.state === 'downed'; }, get ent() { return R.ent || null; }, get x() { return R.x; }, get z() { return R.z; },
       mode(m) { call('setMode', m); },
-      place(x, z, h) { if (typeof R.teleport === 'function') call('teleport', x, z, h); else if (typeof R.goTo === 'function') call('goTo', x, z, { fly: true, speed: 30 }); if (h !== undefined) call('face', x + Math.sin(h), z + Math.cos(h)); },
+      // an instant move: MAllies re-spawning an existing Titan teleports him (mode 'down' keeps him kneeling)
+      place(x, z, h) {
+        const A = me.ctx.allies, vis = R.data && R.data.visorT;
+        if (A && typeof A.spawnTitan === 'function') { try { A.spawnTitan({ x, z, h, mode: this.downed ? 'down' : R.mode && R.mode !== 'down' ? R.mode : 'idle', visor: !!vis }); return; } catch (e) { console.error(e); } }
+        if (typeof R.goTo === 'function') call('goTo', x, z, { fly: true, speed: 30 });
+      },
       face(x, z) { call('face', x, z); }, visor(o) { call('setVisor', o); },
       give(id, cb) { let ok = false; const fin = () => { if (ok) return; ok = true; me.ctx.hero.give(id); if (cb) cb(); }; if (typeof R.give === 'function') { call('give', id, fin); me.at(5, fin); } else fin(); },
-      down(cb) { this.downed = true; if (typeof R.down === 'function') call('down', cb); else if (cb) cb(); },
-      up() { this.downed = false; call('up'); },
+      down(cb) { this._d = true; if (typeof R.down === 'function') call('down', cb); else if (cb) cb(); },
+      up() { this._d = false; call('up'); },
       revive(cb) { let ok = false; const fin = () => { if (ok) return; ok = true; const h = me.ctx.hero; if (h.state === 'down') h.revive(0.6); if (cb) cb(); }; if (typeof R.revive === 'function') { call('revive', fin); me.at(5, fin); } else fin(); },
       shield(dur) { if (typeof R.shieldHero === 'function') call('shieldHero', dur); else return me.standInShield(this, dur); },
       channel(on) { call('channel', on); },
-      leave(cb) { cb && cb(); },
+      leave(cb) { if (!me.alliesCall('dismiss', () => { if (cb) cb(); }, { titan: true, ids: ['titan'] }) && cb) cb(); },
       update: null, dispose() { /* MAllies owns it */ },
     };
     return ti;
