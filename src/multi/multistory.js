@@ -842,7 +842,7 @@ const HMultiStory = {
     const c = this.ctx, sw = c.swarm; this.fightOn(true); this.waveN = 5; c.hud.wave(5, t('mx_wn5')); this.sfx('waveStart', 'horn', { vol: 0.8 }); this.townOn = true;
     this.obj('mx_o_boss', 'mx_o_bossS'); this.music('battle', 'drive', 3); this.assembled = false;
     if (sw.boss) sw.clear();
-    sw.spawn('mothership', { arrive: !retry, pods: 6, podHp: 230 }); const B = sw.boss;   // tougher pods: the fight outlasts its scenes
+    sw.spawn('mothership', { arrive: !retry, pods: 6, podHp: 380 }); const B = sw.boss;   // tougher pods: the fight outlasts its scenes
     if (!B) { this.beat(this.BEATS.indexOf('finale')); return; }
     B.autoDoom = true; B.autoOpen = false; B.chargeRate = 1 / 22; B.rainOnDeath = true;   // the beam on the village builds where it can be seen (and heard: mx_l_5b) before Titan falls if (B.escorts) Object.assign(B.escorts, { every: 13, n: 2, max: 4 });
     this.bossBar = 'mother';
@@ -869,7 +869,7 @@ const HMultiStory = {
     this.say('titan', 'mx_l_f1'); ti.shield(3.4);
     // side-on and a little above the pair, from the side that sees both
     const P = { x: mx, y: gy + 1.4, z: mz }, cam = this.clearCam(P, [[px, pz], [-px, -pz], [px - dx * 0.7, pz - dz * 0.7], [-px - dx * 0.7, -pz - dz * 0.7], [-dx, -dz]], 8, 1.3);
-    this.shot({ from: cam, to: { x: cam.x + (mx - cam.x) * 0.12, y: cam.y - 0.2, z: cam.z + (mz - cam.z) * 0.12 }, look: { x: mx, y: gy + 1.5, z: mz }, look2: { x: mx + dx * 2, y: gy + 2.6, z: mz + dz * 2 }, fov: 52, dur: 3.2 });
+    this.shot({ from: cam, to: { x: cam.x + (mx - cam.x) * 0.12, y: cam.y - 0.2, z: cam.z + (mz - cam.z) * 0.12 }, look: { x: mx, y: gy + 1.2, z: mz }, look2: { x: mx + dx * 2, y: gy + 2.2, z: mz + dz * 2 }, fov: 52, dur: 3.2 });
     let gone = false;
     const go = () => { if (gone) return; gone = true; this.sceneDone(); if (!ti.downed) ti.down(); hero.setPose(null); this.assemble(); };
     this.scene(go);
@@ -1112,6 +1112,7 @@ const HMultiStory = {
   .mx-bar { position:absolute; left:0; right:0; height:0; background:#000; transition:height .6s ease; }
   .mx-top { top:0; } .mx-bot { bottom:0; }
   #hhud.mx-cine .mx-bar { height:8.5%; }
+  #hhud.mx-on.mx-cine .mh-sub { bottom:1.5%; }   /* in a scene the lines sit on the letterbox bar, off the actors */
   .mx-skip { position:absolute; bottom:calc(8.5% + 14px); inset-inline-end:26px; pointer-events:auto; font-size:calc(15px * var(--u, 1)); padding:7px 16px; opacity:.8; z-index:3; }
   .mx-skip:hover { opacity:1; }
   #hresults.mx-res { -webkit-backdrop-filter:none; backdrop-filter:none; background:radial-gradient(ellipse 70% 80% at 50% 50%, rgba(18,8,34,.55), rgba(6,3,14,.85)); }
