@@ -2289,6 +2289,7 @@
       const pph = sd > 0 ? PI - 0.62 : -0.62; // a raised outer lame with a silver edge
       P(dome(pc, pr * 1.035, 6, 6, pph, 1.24, PI * 0.06, PI * 0.47, psc, [0, 0, -sd * 0.45], c.plate2, S), LK.plate2);
       P(dome(pc, pr * 1.045, 6, 1, pph, 1.24, PI * 0.5, PI * 0.045, psc, [0, 0, -sd * 0.45], c.trim, S), LK.trim);
+      P(dome(pc, pr * 1.03, 8, 1, pph - 0.3, 1.84, PI * 0.555, PI * 0.022, psc, [0, 0, -sd * 0.45], c.seam, S), LK.seam); // violet seam under the lame
       const rim = new T.TorusGeometry(pr * Math.sin(PI * 0.6), 0.0085, 5, 18); rim.rotateX(PI / 2); rim.translate(0, pr * Math.cos(PI * 0.6), 0); rim.scale(psc[0], psc[1], psc[2]); rim.applyMatrix4(prot); rim.translate(pc[0], pc[1], pc[2]);
       P(skinned(prep(rim, c.trim), S), LK.trim);
       const und = new T.CircleGeometry(pr * Math.sin(PI * 0.6), 14); und.rotateX(PI / 2); und.translate(0, pr * Math.cos(PI * 0.6) + 0.004, 0); und.scale(psc[0], psc[1], psc[2]); und.applyMatrix4(prot); und.translate(pc[0], pc[1], pc[2]);
@@ -2359,24 +2360,26 @@
       P(cyl(0.032, 0.036, 0.03, 10, 'y', C2[0], C2[1] - 0.004, C2[2], c.trim), LK.trim);
     });
     const gun = mk((P) => {
-      P(hexa([[-0.062, -0.05, -0.15], [0.062, -0.05, -0.15], [0.062, 0.056, -0.15], [-0.062, 0.056, -0.15], [-0.054, -0.044, 0.11], [0.054, -0.044, 0.11], [0.054, 0.05, 0.11], [-0.054, 0.05, 0.11]], c.plate), LK.plate);
-      P(box(0, 0.074, -0.035, 0.058, 0.04, 0.16, c.plate2), LK.plate2);                 // sensor housing
+      P(hexa([[-0.062, -0.05, -0.15], [0.062, -0.05, -0.15], [0.062, 0.056, -0.15], [-0.062, 0.056, -0.15], [-0.054, -0.044, 0.11], [0.054, -0.044, 0.11], [0.054, 0.05, 0.11], [-0.054, 0.05, 0.11]], c.plate2), LK.plate2);
+      P(box(0, 0.074, -0.035, 0.058, 0.04, 0.16, c.under), LK.under);                   // sensor housing
       P(box(0, 0.074, 0.047, 0.038, 0.022, 0.006, c.lamp), LK.lamp);
       P(box(0, 0.097, -0.035, 0.02, 0.008, 0.13, c.trim), LK.trim);
       [1, -1].forEach((sd) => {
         P(box(sd * 0.064, 0.0, -0.02, 0.008, 0.07, 0.16, c.trim), LK.trim);
         P(box(sd * 0.0695, 0.012, -0.02, 0.003, 0.011, 0.13, c.seam), LK.seam);
       });
-      P(box(0, 0.002, 0.16, 0.094, 0.08, 0.1, c.plate2), LK.plate2);                     // barrel shroud
-      P(box(0, 0.002, 0.218, 0.106, 0.092, 0.022, c.plate), LK.plate);                   // muzzle brake
-      P(box(0, 0.002, 0.2302, 0.064, 0.036, 0.003, c.seam), LK.seam);                    // the bore
-      [-0.025, 0.025].forEach((x) => P(box(x, 0.045, 0.16, 0.022, 0.008, 0.07, c.liner), LK.liner));
+      P(cyl(0.046, 0.05, 0.12, 12, 'z', 0, 0.002, 0.165, c.plate2), LK.plate2);          // round barrel shroud
+      [0.138, 0.172].forEach((z) => P(torus([0, 0.002, z], 0.049, 0.0042, 4, 14, undefined, null, null, c.seam, null), LK.seamDim)); // cooling rings
+      P(cyl(0.056, 0.056, 0.026, 12, 'z', 0, 0.002, 0.236, c.plate), LK.plate);           // muzzle collar
+      P(torus([0, 0.002, 0.249], 0.043, 0.0075, 5, 14, undefined, null, null, c.trim, null), LK.trim); // silver lip
+      P(cyl(0.036, 0.036, 0.003, 12, 'z', 0, 0.002, 0.2495, c.liner), LK.liner);          // the dark bore
+      P(cyl(0.015, 0.015, 0.003, 10, 'z', 0, 0.002, 0.2505, c.seam), LK.seam);            // and the charge glowing in it
       P(cyl(0.037, 0.037, 0.07, 10, 'z', 0, 0.002, -0.18, c.trim), LK.trim);              // power cell
       P(torus([0, 0.002, -0.165], 0.038, 0.005, 4, 12, undefined, null, null, c.seam, null), LK.seam);
       P(box(0, -0.066, -0.02, 0.05, 0.034, 0.09, c.under), LK.plate2);                   // yoke
       P(cyl(0.03, 0.03, 0.022, 10, 'y', 0, -0.092, -0.02, c.trim), LK.trim);
     });
-    return { strut1: strut1, strut2: strut2, gun: gun, B1: B1, C2: C2, gunY: 0.105, muzzle: [0, 0.002, 0.24] };
+    return { strut1: strut1, strut2: strut2, gun: gun, B1: B1, C2: C2, gunY: 0.105, muzzle: [0, 0.002, 0.252] };
   }
   // ---- shared pieces of the gadgets and the other Idos
   // the joints of the standard skeleton in rig space (sd +1 = the rig's left); ao / lo push the arms / legs outward
@@ -2903,7 +2906,7 @@
   // ---- chapter-4 poses (every rig has them; see the header for what k means in each). rig.aimPitch (rad, + = up)
   // tilts 'aim', 'aim2' and 'cast'. IK poses keep their arm solve in POSE4[name].arms so blendPose can re-aim them
   // on top of another pose's legs.
-  const POSE4 = {}, PV = {};
+  const POSE4 = Object.create(null), PV = {};
   function pv() {
     if (!PV.m) { PV.m = new T.Matrix4(); PV.a = new T.Vector3(); PV.b = new T.Vector3(); PV.t = new T.Quaternion(); PV.q = []; for (let i = 0; i < 12; i++) PV.q.push(new T.Quaternion()); PV.p0 = new T.Vector3(); PV.p1 = new T.Vector3(); }
     return PV;
