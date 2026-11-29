@@ -141,7 +141,7 @@ const MHud = (() => {
   .mh-pop.show { animation:mhpop .9s ease-out forwards; }
   @keyframes mhpop { 0% { opacity:0; transform:translateX(-50%) scale(1.7); } 14% { opacity:1; transform:translateX(-50%) scale(1); } 70% { opacity:1; } 100% { opacity:0; transform:translateX(-50%) translateY(-10px); } }
 
-  .mh-sub { position:absolute; left:50%; bottom:212px; transform:translateX(-50%) translateY(8px); max-width:700px; width:max-content; padding:9px 22px 11px; text-align:center; opacity:0; transition:opacity .22s, transform .22s; background:linear-gradient(90deg, rgba(6,8,18,0), rgba(6,8,18,.6) 14%, rgba(6,8,18,.6) 86%, rgba(6,8,18,0)); }
+  .mh-sub { position:absolute; left:50%; bottom:29%; transform:translateX(-50%) translateY(8px); max-width:700px; width:max-content; padding:9px 22px 11px; text-align:center; opacity:0; transition:opacity .22s, transform .22s; background:linear-gradient(90deg, rgba(6,8,18,0), rgba(6,8,18,.6) 14%, rgba(6,8,18,.6) 86%, rgba(6,8,18,0)); }
   .mh-sub.show { opacity:1; transform:translateX(-50%); }
   .mh-sub b { display:block; font:400 21px/1 'Bebas Neue', 'Secular One', sans-serif; letter-spacing:2px; color:var(--c, #fff); text-shadow:0 0 12px var(--c), 0 2px 2px #000; margin-bottom:3px; }
   .mh-sub span { font-size:25px; font-weight:600; line-height:1.3; text-shadow:0 2px 4px #000, 0 0 2px #000; }
@@ -171,7 +171,7 @@ const MHud = (() => {
   .mh-tb b { position:absolute; right:16%; bottom:10%; font:400 20px/1 'Bebas Neue', sans-serif; color:#fff; text-shadow:0 1px 2px #000; pointer-events:none; }
   #hhud.touch .mh-vitals h5 { margin-bottom:3px; font-size:18px; } #hhud.touch .mh-vitals h5 b { font-size:24px; } #hhud.touch .mh-row { margin-top:4px; } #hhud.touch .mh-hp { height:13px; } #hhud.touch .mh-row .mh-bar { height:6px; }
   #hhud.touch .mh-vitals { left:50%; bottom:6px; width:290px; padding:5px 13px 7px; transform:translateX(-50%) scale(min(var(--u, 1), 1.2)); transform-origin:bottom center; clip-path:none; }
-  #hhud.touch .mh-sub { bottom:calc(30% + 8px); max-width:480px; } #hhud.touch .mh-sub span { font-size:calc(22px * var(--mhu)); } #hhud.touch .mh-sub b { font-size:calc(19px * var(--mhu)); }
+  #hhud.touch .mh-sub { bottom:30%; max-width:480px; } #hhud.touch .mh-sub span { font-size:calc(22px * var(--mhu)); } #hhud.touch .mh-sub b { font-size:calc(19px * var(--mhu)); }
   #hhud.touch .mh-card { top:calc(64px * var(--mhu) + 20px); transform-origin:top center; } #hhud.touch .mh-card p { font-size:22px; } #hhud.touch .mh-card { width:680px; }
   #hhud.touch .mh-score { display:none; }
   #hhud.touch .mh-top { width:340px; } #hhud.touch .mh-obj { max-width:270px; padding:6px 13px 8px; } #hhud.touch .mh-obj p { font-size:17px; }
@@ -219,7 +219,7 @@ const MHud = (() => {
     const restart = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
 
     // ---- state
-    let visible = true, drawn = false, curLang = null, hurtK = 0, hitT = 0, killT = 0, subT = 0, cardT = 0, cardOut = 0, townAuto = true, townK = 1, lastHp = -1, ultWas = false, fuelWas = false;
+    let visible = true, drawn = false, curLang = null, hurtK = 0, hitT = 0, killT = 0, subT = 0, subH = 0.1, subLiftQ = 0, cardT = 0, cardOut = 0, townAuto = true, townK = 1, lastHp = -1, ultWas = false, fuelWas = false;
     let rx = 640, ry = 360, bx = 640, by = 360, bk = 0, recoilK = 0, lastShots = 0, tAnim = 0;
     const cardQ = [], dirs = [], P = { x: 0, y: 0, r: 0, front: false, vx: 0, vy: 0 }, arrows = [null, null, null, null, null], arrowD = [0, 0, 0, 0, 0];
     for (let i = 0; i < 6; i++) dirs.push({ t: 0, x: 0, z: 0, k: 0 });
@@ -282,7 +282,13 @@ const MHud = (() => {
     }
     function draw(cam) {
       drawn = true; g.clearRect(0, 0, 1280, 720);
-      const h = ctx.hero; if (!visible || !h || !cam) return;
+      const h = ctx.hero; if (!visible || !h || !cam) { if (subLiftQ) { subLiftQ = 0; E.sub.style.bottom = ''; } return; }
+      // the line never sits on Ido's head: when the two would meet it moves up above him
+      if (subT > 0) {
+        const base = INP && INP.touchMode ? 0.3 : 0.29, hy = project(cam, h.x, h.feet + 1.8, h.z) ? P.y / 720 : -1;
+        const b = hy > 1 - base - subH - 0.04 && hy < 1 - base + 0.08 ? Math.min(0.62, 1 - hy + 0.06) : 0, q = b ? Math.round(b * 50) * 2 : 0;
+        if (q !== subLiftQ) { subLiftQ = q; E.sub.style.bottom = q ? q + '%' : ''; }
+      }
       const live = h.alive && h.state !== 'down', a = h.aim, K = (window.MHero && MHero.TUNE) || {}, ents = ctx.ents, v = h.view;
       g.lineCap = 'round'; g.lineJoin = 'round';
       // off-screen threats: the five nearest enemies outside the frame
@@ -424,7 +430,7 @@ const MHud = (() => {
         const M = window.HModels && HModels.MULTI && HModels.MULTI[who], nm = M && M.name ? (M.name[lang()] || M.name.he) : (typeof I18N !== 'undefined' && I18N.he['mh_n_' + who] ? tr('mh_n_' + who) : (who || ''));
         const col = ACCENT[who] || (M && M.accent !== undefined ? (typeof M.accent === 'number' ? '#' + ('00000' + M.accent.toString(16)).slice(-6) : M.accent) : '#ffffff');
         E.sub.style.setProperty('--c', col); E.sub.firstChild.textContent = nm; E.sub.firstChild.style.display = nm ? '' : 'none'; E.sub.lastChild.textContent = text; E.sub.classList.add('show');
-        subT = dur || clamp(1.5 + text.length * 0.06, 2.2, 7); return subT;
+        subT = dur || clamp(1.5 + text.length * 0.06, 2.2, 7); subH = clamp(E.sub.offsetHeight / ((root && root.clientHeight) || 720), 0.05, 0.3); return subT;
       },
       subLeft() { return subT > 0 ? subT : 0; },   // seconds the current subtitle still has
       gadgetGet(id) { if (GADGETS.indexOf(id) < 0) return; if (cardT > 0 || cardOut > 0) cardQ.push(id); else showCard(id); },
@@ -438,7 +444,7 @@ const MHud = (() => {
         }
       },
       score(n) { if (n === null || n === false) { E.score.classList.add('mh-hide'); return; } E.score.classList.remove('mh-hide'); set('score', Math.round(n), (o) => { const b = E.score.querySelector('b'); b.textContent = o.toLocaleString('en-US'); restart(b, 'bump'); }); },
-      show(on) { visible = this.visible = !!on; root.classList.toggle('mh-off', !on); if (!on) { g.clearRect(0, 0, 1280, 720); for (const up of tl) up(); } },
+      show(on) { visible = this.visible = !!on; root.classList.toggle('mh-off', !on); if (!on && subLiftQ) { subLiftQ = 0; E.sub.style.bottom = ''; } if (!on) { g.clearRect(0, 0, 1280, 720); for (const up of tl) up(); } },
       pop(text, color) { E.pop.textContent = text; E.pop.style.color = color || '#fff'; restart(E.pop, 'show'); },
       update, draw,
       dispose() {
