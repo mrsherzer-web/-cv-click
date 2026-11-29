@@ -82,7 +82,7 @@ const MTunnel = {
     this.t = 0; this.u = 0; this.clock = 0; this.sparks = 0; this.hits = 0; this.tokens = []; this.total = 0; this.dist = 0;
     this.px = 0; this.py = -0.4; this.vx = 0; this.vy = 0; this.mvx = 0; this.mvy = 0; this.slow = 1; this.inv = 0; this.hurtK = 0; this.shake = 0; this.shot = 0; this.shotTo = 0; this.ctl = 1;
     this.panic = 1.4; this.combo = 0; this.comboT = 0; this.whooshT = 0; this.barkT = 0; this.decoT = 0; this.softT = 0; this.ended = false; this._done = false;
-    this.speed = K.speeds[0]; this.spT = K.speeds[0]; this.white = 0; this.dissolve = 0; this.hitT = 0; this.flashT = 0; this.lookK = 1; this.result = null;
+    this.speed = K.speeds[0]; this.spT = K.speeds[0]; this.white = 0; this.dom = 0; this.dissolve = 0; this.hitT = 0; this.flashT = 0; this.lookK = 1; this.result = null;
     const own = (x) => { this.own.push(x); return x; };
     const scene = this.scene = new T.Scene(); scene.background = new T.Color(0x000000);
     (H.extraScenes || (H.extraScenes = [])).push(scene);
@@ -158,8 +158,8 @@ const MTunnel = {
             if (m > 0.001) c1 = zone(uP1, uA1, uB1, uC1, u, w, vY);
             vec3 col = mix(c0, c1, m), B = mix(uB0, uB1, m), A = mix(uA0, uA1, m), C = mix(uC0, uC1, m);
             col += (B * 2.0 + C) * exp(-abs(vZ - uGz) * 0.12) * step(-9e4, uGz);
-            float far = smoothstep(200.0, 425.0, -vZ); col = mix(col, B * 1.6 + C * 0.4, far * far * 0.9);
-            float back = smoothstep(15.0, 118.0, vZ); col = mix(col, A * 0.8 + B * 0.35, back);
+            float far = smoothstep(200.0, 425.0, -vZ); col = mix(col, B * 1.6 + C * 0.4, far * far);
+            float back = smoothstep(12.0, 80.0, vZ); col = mix(col, A * 0.8 + B * 0.35, back);
             col += vec3(1.0, 0.2, 0.15) * uHit * 0.5 + vec3(1.0) * uGate;
             gl_FragColor = vec4(col, 1.0);` + OUT + '}',
       });
@@ -380,7 +380,7 @@ const MTunnel = {
     this.phase = 'outro'; this.zone = 5; this.u = 0; this.ev = []; this.spT = this.TUNE.speeds[6];
     if (window.HAudio && HAudio.musicIntensity) { try { HAudio.musicIntensity(3); } catch (e) {} }
     this.at(0.2, () => this.say('ido', 'mt_gold', 1.8));
-    this.at(1.3, () => { this.dissolve = 0.001; this.sfx('portalClose', { vol: 0.8 }, 'riser'); });
+    this.at(1.0, () => { this.dissolve = 0.001; this.sfx('portalClose', { vol: 0.8 }, 'riser'); });
     this.at(2.05, () => this.say('ido', 'mt_bye', 1.4));
     this.at(this.TUNE.outro, () => this.done());
   },
@@ -672,11 +672,11 @@ const MTunnel = {
     const blink = this.inv > 0 && this.hurtK > 0 && !this.ended && this.phase !== 'outro' && (this.clock * 14) % 2 < 0.6;
     if (r.rig) r.rig.group.visible = !blink && this.dissolve < 0.98;
     if (this.dissolve > 0) {
-      this.dissolve = Math.min(1, this.dissolve + dt / 1.6);
+      this.dissolve = Math.min(1, this.dissolve + dt / 2.0);
       const d = this.dissolve, n = Math.round((this.q === 'low' ? 30 : 60) * dt * 60 * (0.3 + d) / 4);
       for (let i = 0; i < n; i++) { const h = (Math.random() - 0.35) * 1.9; this.emit(this.px + (Math.random() - 0.5) * 0.7, this.py + h * 0.9, -h * 0.45 + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 3, (Math.random() - 0.2) * 3, 4 + Math.random() * 10, Math.random() < 0.7 ? '#ffd27a' : '#ffffff', 0.12 + Math.random() * 0.2, 1.1, Math.random() < 0.3 ? 1 : 0, false, false, 2.6); }
       if (r.rig) r.rig.group.scale.setScalar(1 - d * 0.25);
-      this.white = Math.max(0, (d - 0.45) / 0.55);
+      this.white = Math.max(0, (d - 0.2) / 0.8); this.dom = Math.max(0, (d - 0.72) / 0.28);
     }
   },
 
@@ -698,9 +698,10 @@ const MTunnel = {
     this.U.uBend.value.set((9 * Math.sin(c * 0.21) + 5 * Math.sin(c * 0.53 + 1)) * bk, (7 * Math.sin(c * 0.29 + 2) + 4 * Math.sin(c * 0.61)) * bk);
     U.uW.value = this.dist; U.uTime.value = c; U.uSpeed.value = v;
     { const A = U.uA0.value, B = U.uB0.value, Cc = U.uC0.value, B1 = U.uB1.value, C1 = U.uC1.value, gz = this.gate ? 1 : 0;
-      this.capU.uCf.value.copy(gz ? B1 : B).multiplyScalar(1.6).addScaledVector(gz ? C1 : Cc, 0.4); this.capU.uCb.value.copy(A).multiplyScalar(0.8).addScaledVector(B, 0.35); }
+      const f = this.capU.uCf.value, bb = this.capU.uCb.value, fb = gz ? B1 : B, fc = gz ? C1 : Cc;
+      f.setRGB(fb.r * 1.6 + fc.r * 0.4, fb.g * 1.6 + fc.g * 0.4, fb.b * 1.6 + fc.b * 0.4); bb.setRGB(A.r * 0.8 + B.r * 0.35, A.g * 0.8 + B.g * 0.35, A.b * 0.8 + B.b * 0.35); }
     this.hitT = Math.max(0, this.hitT - dt * 2.5); U.uHit.value = this.hitT;
-    this.flashT = Math.max(0, this.flashT - dt * 2.2); U.uGate.value = this.flashT * 0.5 + this.white * 1.5;
+    this.flashT = Math.max(0, this.flashT - dt * 2.2); U.uGate.value = this.flashT * 0.5 + this.white * this.white * 1.2;
     this.strU.uW.value = this.dist; this.strU.uSpeed.value = v; this.strU.uK.value = 1 + this.white;
     // the gate ring
     const g = this.gate;
@@ -762,7 +763,7 @@ const MTunnel = {
     const px = this.px, py = this.py, s = this.shot, e = s * s * (3 - 2 * s), side = this.vr ? this.vr.side : 1;
     this.shake = Math.max(0, this.shake - dt * 1.8);
     // behind (+z) -> an orbit round the side -> in front (-z) looking back at his face
-    const ang = e * Math.PI, rad = 4.7 + (2.75 - 4.7) * e, hy = 1.1 + (0.5 - 1.1) * e;
+    const ang = e * Math.PI, rad = 4.3 + (2.75 - 4.3) * e, hy = 1.0 + (0.5 - 1.0) * e;
     const ox = -side * Math.sin(ang) * rad * 0.55, oz = Math.cos(ang) * rad;
     const gx = px * 0.62, gy = py * 0.62;
     const cx = gx + (px - gx) * e + ox, cy = gy + (py - gy) * e + hy, cz = oz;
@@ -865,7 +866,7 @@ const MTunnel = {
     if (this.subT > 0) { this.subT -= dt; if (this.subT <= 0) $.sub.classList.remove('on'); }
     if (this.zoneT > 0) { this.zoneT -= dt; if (this.zoneT <= 0) $.zone.classList.remove('on'); }
     if (this.nameT > 0) { this.nameT -= dt; if (this.nameT <= 0) $.name.classList.remove('on'); }
-    $.white.style.opacity = Math.min(1, this.white).toFixed(3);
+    $.white.style.opacity = Math.min(1, this.ended ? 1 : this.dom || 0).toFixed(3);
   },
   say(who, key, dur) {
     const $ = this.$; if (!$) return;
