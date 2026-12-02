@@ -124,7 +124,7 @@ const HBar = {
     TABLE: { x: 6.5, z: -10.7, w: 1.15, d: 0.62 }, NEH: { x: 7.3, z: -10.7 }, DOL: { x: 5.7, z: -10.7 }, POUF: { x: 6.5, z: -9.62 },
     POOL: { x: 1.4, z: -4.1, w: 2.3, d: 1.3 }, JUKE: { x: 7.6, z: -0.75 }, DJ: { x: 0, z: -11.4 }, WC: { x: -5.6, z: -12.75 }, LAVA: { x: 7.45, z: -3.6 },
     STRANGERS: { x: -2.6, z: -2.9 }, EXIT: { x: 4.5, z: -0.55 },
-    CROWD: { high: 34, med: 25, low: 14 },
+    CROWD: { high: 34, med: 25, low: 13 },
   },
   FACES: { yoav: ['crew_faces', 0, 3], hadar: ['crew_faces', 1, 3], ido: ['crew_faces', 2, 3], nehorai: ['crew2_faces', 0, 2], dolev: ['crew2_faces', 1, 2] },
   ACC: { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', bouncer: '#c9b8ff', bar: '#ffb46a', queue: '#9fb3c8', dj: '#ff4fd8', str: '#ffe08a', toilet: '#9fb3c8' },
@@ -409,7 +409,7 @@ const HBar = {
       facade: S({ map: X.facade, vertexColors: true, roughness: 0.92, metalness: 0 }),
       ceil: S({ vertexColors: true, roughness: 1, metalness: 0 }),
       floor: S({ map: X.floor, roughnessMap: X.floorR, vertexColors: true, roughness: 0.6, metalness: 0.05, envMap: env, envMapIntensity: 0.7 }),
-      tile: S({ map: X.tile, vertexColors: true, roughness: 0.32, metalness: 0, envMap: env, envMapIntensity: 0.45 }),
+      tile: S({ map: X.tile, vertexColors: true, roughness: 0.36, metalness: 0, envMap: env, envMapIntensity: 0.22 }),
       aqua: S({ map: X.aqua, vertexColors: true, roughness: 0.92, metalness: 0 }),
       wood: S({ map: X.wood, vertexColors: true, roughness: 0.42, metalness: 0, envMap: env, envMapIntensity: 0.35 }),
       top: S({ map: X.top, roughnessMap: X.topR, vertexColors: true, roughness: 0.6, metalness: 0.05, envMap: env, envMapIntensity: 1.1 }),
@@ -699,9 +699,9 @@ const HBar = {
       b.bb('vc', ax0, 0, az0, ax1, 0.16, az1, 0x6a4a10);
       const along = backSide === 'x' ? 'z' : 'x', len = along === 'z' ? az1 - az0 : ax1 - ax0, n = Math.max(2, Math.round(len / 0.75));
       for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n;
-        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xffffff); const cz = az0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', ax1 - 0.27, 0.37, cz - cw / 2, ax1 - 0.1, 0.86, cz + cw / 2, 0xf2e2c2); b.sp('velvet', ax1 - 0.27, 0.6, cz, 0.05, 0.22, cw * 0.46, 0xffffff, 0.05); }
-        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xffffff); const cx2 = ax0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', cx2 - cw / 2, 0.37, az0 + 0.1, cx2 + cw / 2, 0.86, az0 + 0.27, 0xf2e2c2); b.sp('velvet', cx2, 0.6, az0 + 0.27, cw * 0.46, 0.22, 0.05, 0xffffff, 0.05); } }
-      if (along === 'z') b.bb('velvet', ax1 - 0.12, 0.16, az0, ax1, 0.82, az1, 0xb89040); else b.bb('velvet', ax0, 0.16, az0, ax1, 0.82, az0 + 0.12, 0xb89040);
+        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xcfc4b0); const cz = az0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', ax1 - 0.27, 0.37, cz - cw / 2, ax1 - 0.1, 0.86, cz + cw / 2, 0xbcae94); b.sp('velvet', ax1 - 0.27, 0.6, cz, 0.05, 0.22, cw * 0.46, 0xcfc4b0, 0.05); }
+        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xcfc4b0); const cx2 = ax0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', cx2 - cw / 2, 0.37, az0 + 0.1, cx2 + cw / 2, 0.86, az0 + 0.27, 0xbcae94); b.sp('velvet', cx2, 0.6, az0 + 0.27, cw * 0.46, 0.22, 0.05, 0xcfc4b0, 0.05); } }
+      if (along === 'z') b.bb('velvet', ax1 - 0.12, 0.16, az0, ax1, 0.82, az1, 0x9a7836); else b.bb('velvet', ax0, 0.16, az0, ax1, 0.82, az0 + 0.12, 0x9a7836);
       // tufting seams on the seat
       for (let i = 0; i < 14; i++) { const u = R(), v = R(); if (along === 'z') b.sp('vc', ax0 + 0.1 + v * (ax1 - ax0 - 0.4), 0.372, az0 + u * len, 0.012, 0.004, 0.012, 0x7a5a10); else b.sp('vc', ax0 + u * len, 0.372, az0 + 0.3 + v * (az1 - az0 - 0.4), 0.012, 0.004, 0.012, 0x7a5a10); }
     };
@@ -897,7 +897,7 @@ const HBar = {
         void main() { float a = texture2D(map, vUv).a * vCol.a * vK; gl_FragColor = vec4(vCol.rgb * a, 1.0); }`,
     }));
     const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 5; this.scene.add(mesh);
-    const haze = []; for (let i = 0; i < NH; i++) { const top = i < NH * 0.55; haze.push({ x: -7.5 + R() * 15.5, y: top ? 2.5 + R() * 0.7 : 1.1 + R() * 1.2, z: -12.6 + R() * 12.2, s: top ? 2.3 + R() * 1.6 : 1.4 + R() * 1.6, r: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, a: top ? 0.085 + R() * 0.065 : 0.035 + R() * 0.035 }); }
+    const haze = []; for (let i = 0; i < NH; i++) { const top = i < NH * 0.55; haze.push({ x: -7.5 + R() * 15.5, y: top ? 2.5 + R() * 0.7 : 1.1 + R() * 1.2, z: -12.6 + R() * 12.2, s: top ? (low ? 1.6 + R() * 1.8 : 2.3 + R() * 1.6) : 1.4 + R() * 1.6, r: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, a: top ? 0.085 + R() * 0.065 : 0.035 + R() * 0.035 }); }
     const smoke = []; for (let i = 0; i < NS; i++) smoke.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1, s0: 0.1, s1: 0.6, r: 0, vr: 0, a: 0.2 });
     this.fx = { mesh, iPos, iCol, iSR, haze, smoke, glows, NH, NS, si: 0, emit: this.emitters(), col: [0, 0, 0], cnt: 0 };
     this.fx.outE = this.fx.emit.filter(e => e.tag === 'out'); this.fx.coalE = this.fx.emit.find(e => e.tag === 'coal') || null; this.fx.spillE = this.fx.emit.find(e => e.tag === 'spill') || null; if (this.fx.spillE) this.fx.spillE.k = 0;
@@ -1678,7 +1678,7 @@ const HBar = {
     this.sc = { i: -1, t: 0, steps: this.script(A), cam: 'wide', camT: 0, spk: null };
     this.layout('talk'); this.H.renderer.shadowMap.needsUpdate = true;
     // the shadow light follows the scene (moving a light never recompiles)
-    const sp = this.L.pool, TB = this.C.TABLE; sp.position.set(TB.x - 0.4, 2.7, TB.z + 0.9); sp.target.position.set(TB.x, 0.3, TB.z); sp.angle = 0.75; sp.intensity = 0.75; sp.color.setHex(0xffc890); this._nookI = this.NOOK_I * 0.85;
+    const sp = this.L.pool, TB = this.C.TABLE; sp.position.set(TB.x - 0.4, 2.7, TB.z + 0.9); sp.target.position.set(TB.x, 0.3, TB.z); sp.angle = 0.75; sp.intensity = 0.55; sp.color.setHex(0xffc08a); this._nookI = this.NOOK_I * 0.85;
     this.sfx('chairScrape', null, { vol: 0.4 });
     this.nextStep();
     return true;
