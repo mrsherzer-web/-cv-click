@@ -179,8 +179,9 @@ const HHouse = {
     if (window.HAudio) { try { HAudio.music(HAudio.tracks && HAudio.tracks.indexOf('creep') >= 0 ? 'creep' : 'stealth'); HAudio.musicIntensity(0); HAudio.ambience(0.5, { rain: 0, wind: 0.25, suburb: 1 }); } catch (e) {} }
     try { if (H.renderer.compile) H.renderer.compile(this.scene, H.camera); } catch (e) {}
     // runs first (steals the switch keys from HCrew) and last (re-places the rigs after every other module)
-    this._mod = { preUpdate: () => { if (this.active) this.grabKeys(); }, update: () => { if (this.active) this.placeRigs(); } };
-    (H.mods || (H.mods = [])).unshift(this._mod);
+    this._mod = { preUpdate: () => { if (this.active) this.grabKeys(); } };
+    this._mod2 = { update: () => { if (this.active) this.placeRigs(); } };
+    (H.mods || (H.mods = [])).unshift(this._mod); H.mods.push(this._mod2);
     this._wd = setInterval(() => { if (this.active && (!this.H.active || this.H.interior !== this._int)) this.close(); }, 400);
     HHud.banner(t('hs_title'), '', '', 2.6);
     this.say('nehorai', 'hs_b_start', 1.0); this.say('yoav', 'hs_b_start2', 5.0); this.say('hadar', 'hs_b_start3', 9.0);
@@ -193,7 +194,7 @@ const HHouse = {
     this.active = false; this.phase = 'off'; this.run++;
     clearInterval(this._wd); this._wd = null;
     this.endMini(false, true);
-    if (H.mods) { const i = H.mods.indexOf(this._mod); if (i >= 0) H.mods.splice(i, 1); }
+    if (H.mods) for (const md of [this._mod, this._mod2]) { const i = H.mods.indexOf(md); if (i >= 0) H.mods.splice(i, 1); }
     if (H.interior === this._int) { H.interior = null; if (H.state === 'interior') H.state = 'play'; }
     if (H.renderer && this._sm) { const sm = H.renderer.shadowMap; sm.enabled = this._sm.on; sm.type = this._sm.type; sm.autoUpdate = this._sm.auto; }
     if (this.S && this.S.alarmOn && window.HAudio) { try { HAudio.sfx('alarmStop'); } catch (e) {} }
