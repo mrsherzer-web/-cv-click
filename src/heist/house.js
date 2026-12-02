@@ -155,7 +155,7 @@ const HHouse = {
     if (this.active) this.close();
     if (!H || !H.T || !H.renderer || !window.HModels) return false;
     o = o || {}; this.H = H; this.o = o; this.run++;
-    const T = H.T; this.q = H.q || 'high'; this._own = []; this.cp = null; this.mg = null; this._cars = [];
+    const T = H.T; this.q = H.q || 'high'; this._own = []; this.cp = null; this.cs = null; this.mg = null; this._cars = [];
     this.buzz = HX.clamp(+o.buzz || 0, 0, 1); this.retries = 0;
     this._v = new T.Vector3(); this._v2 = new T.Vector3();
     this.scene = new T.Scene();
@@ -509,12 +509,12 @@ const HHouse = {
     { const [c, g] = cv(64, 32); const lg = g.createLinearGradient(0, 0, 64, 0); lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.12, 'rgba(255,255,255,.55)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(0, 2, 64, 28);
       g.globalCompositeOperation = 'destination-in'; const vg = g.createLinearGradient(0, 0, 0, 32); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.25, 'rgba(0,0,0,1)'); vg.addColorStop(0.75, 'rgba(0,0,0,1)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = vg; g.fillRect(0, 0, 64, 32); X.leak = tx(c, false); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; g.filter = 'blur(0.6px)';
-      for (let i = 0; i < 34; i++) { const x = R() * 128, y = R() * 128, r = 8 + R() * 14; for (const ox of [0, -128, 128]) for (const oy of [0, -128, 128]) { g.beginPath(); for (let k = 0; k <= 6; k++) { const a = k / 6 * 6.2832, rr = r * (0.75 + 0.35 * Math.sin(a * 3 + i)); const px = x + ox + Math.cos(a) * rr, py = y + oy + Math.sin(a) * rr * 0.8; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); } }
+      for (let i = 0; i < 30; i++) { const x = R() * 128, y = R() * 128, r = 8 + R() * 14; for (const ox of [0, -128, 128]) for (const oy of [0, -128, 128]) { g.beginPath(); for (let k = 0; k <= 20; k++) { const a = k / 20 * 6.2832, rr = r * (0.78 + 0.22 * Math.sin(a * 3 + i) + 0.1 * Math.sin(a * 5 + i * 2)); const px = x + ox + Math.cos(a) * rr, py = y + oy + Math.sin(a) * rr * 0.8; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); } }
       X.caus = tx(c); }
     M.halo = own(new T.SpriteMaterial({ map: X.glow, color: 0xffa24a, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.7 }));
     M.wash = B({ map: X.wash, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.75, polygonOffset: true, polygonOffsetFactor: -2 });
     M.leak = B({ map: X.leak, color: 0x7f9cff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
-    M.caus = B({ map: X.caus, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.5 });
+    M.caus = B({ map: X.caus, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.26 });
     { const [c, g] = cv(128, 64); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64); g.filter = 'blur(5px)'; g.fillStyle = '#fff';
       for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(22 + i * 14 + R() * 8, 32 + (R() - 0.5) * 14, 10 + R() * 12, 7 + R() * 8, R() * 3, 0, 6.2832); g.fill(); } X.pud = tx(c, false); }
     M.pud = S({ color: 0x07090c, roughness: 0.05, metalness: 0.15, envMap: this.envX, envMapIntensity: 1.7, alphaMap: X.pud, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -696,6 +696,7 @@ const HHouse = {
     solid(0, ST.x0 - 0.07, ST.zt, ST.x0 + 0.03, ST.zb - 1.0, 3, false); solid(1, ST.x0 - 0.07, ST.zt, ST.x0 + 0.03, ST.zb, 1, false, true); solid(1, ST.x0, ST.zb - 0.08, ST.x1, ST.zb + 0.02, 1, false, true);
     this.furnish(b, solid, IN);
     this.nightDressing(b, solid);
+    this.clutter(b);
     // ---- doors ----
     const D = (id, L, axis, c, a0, a1, kind, lock) => this.doors.push({ id, L, axis, c, a0, a1, kind, lock: lock || null, locked: !!lock, open: 0, target: 0, box: null, pivot: null });
     D('front', 0, 'x', Z1, -0.5, 0.5, 'hinge', 'key'); D('slider', 0, 'x', Z0, -6.6, -3.4, 'slide'); D('back', 0, 'x', Z0, 6, 7, 'hinge', 'pick'); D('office', 0, 'x', 0.5, 4.2, 5.1, 'hinge', 'pick');
@@ -730,7 +731,7 @@ const HHouse = {
     if (this._moonP) for (const m of this._moonP) m.visible = low;   // med/high: the real moon shadow draws the window patches
   },
   /* ---------------------------------------------------------------- the night: neighbours, standby lights, the interior's glow */
-  HEMI: 0.17, AMB_IN: 0.55, EXP: { out: 1.15, in: 1.5, ov: 1.15 },
+  HEMI: 0.2, AMB_IN: 0.7, EXP: { out: 1.2, in: 1.65, ov: 1.15 },
   hoodWindows(b, hood) {
     const R = HX.rng(321), P = this.P;
     const win = (x, y, z, w, h, ry, r) => {
@@ -759,6 +760,24 @@ const HHouse = {
     for (const [x, z, w, d] of [[-8.2, 14.05, 2.4, 0.7], [-2.6, 13.95, 1.6, 0.55], [5.6, 14.1, 2.8, 0.8], [11.2, 14.0, 1.8, 0.6], [-5.8, 20.95, 2.2, 0.6], [8.4, 21.0, 1.9, 0.55], [-11.0, 12.3, 1.3, 0.7], [-0.2, 12.2, 1.1, 0.5]])
       b.fq('y|pud', x - w / 2, z - d / 2, x + w / 2, z + d / 2, z > 13.5 && z < 21.5 ? -0.055 : 0.065, 0xffffff);
   },
+  // a lived-in mess that tells who lives here: shoes kicked off at the door, cables everywhere, coin charts on the walls
+  clutter(b) {
+    const P = this.P, k0 = b.k; b.k = 0.5;
+    const pair = (lay, x, y, z, ry, c1, c2) => { for (const s of [-1, 1]) { const dx = Math.cos(ry) * s * 0.07, dz = -Math.sin(ry) * s * 0.07; b.bx(lay + '|vc', x + dx, y, z + dz, 0.1, 0.035, 0.28, c1, ry + s * 0.12); b.bx(lay + '|vc', x + dx, y + 0.035, z + dz - Math.cos(ry) * 0.03, 0.09, 0.06, 0.18, c2, ry + s * 0.12); } };
+    pair('g', 0.3, 0, 4.3, 0.5, 0xf2f2f2, 0x1a1a1a); pair('g', 0.62, 0, 4.05, -0.9, 0x2a2a2a, 0xd23a3a); pair('g', -0.62, 0, 4.5, 0.2, 0x1a1a1a, 0x1a1a1a);   // the door: sneakers, a pair of slides
+    const cable = (lay, y, pts, col) => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], l = Math.hypot(x1 - x0, z1 - z0); b.bx(lay + '|vc', (x0 + x1) / 2, y, (z0 + z1) / 2, 0.018, 0.012, l + 0.01, col, Math.atan2(x1 - x0, z1 - z0)); } };
+    cable('g', 0.002, [[-7.45, 2.1], [-7.1, 2.4], [-6.95, 2.9], [-6.7, 3.05]], 0x111111);                                     // the controller, to the bean bag
+    cable('g', 0.002, [[-7.45, 0.3], [-7.0, 0.1], [-6.4, 0.25], [-6.1, 0.9]], 0x1a1a1a);
+    b.bx('g|vc', -6.9, 0, 0.18, 0.32, 0.04, 0.07, 0xe8e8e4, 0.3);                                                             // a power strip
+    cable('u', 3.002, [[3.4, -5.2], [3.7, -4.7], [4.3, -4.8], [5.0, -4.6]], 0x111111); cable('u', 3.002, [[5.2, -5.2], [5.6, -4.9], [6.3, -5.0], [6.9, -5.5]], 0x1a1a1a);
+    cable('u', 3.002, [[6.0, -5.2], [6.2, -4.5], [6.0, -4.0]], 0x2a2a2a);
+    b.k = 0.9;
+    b.qd('u|art', 2.09, 4.45, -2.35, 0.95, 0.75, Math.PI / 2, P.coins); b.bb('u|vc', 2.06, 4.05, -2.85, 2.085, 4.85, -1.85, 0xd8dce0);   // a whiteboard of coin charts
+    b.qd('g|art', 4.75, 1.6, 0.6, 0.62, 0.62, 0, P.coins); b.bb('g|vc', 4.42, 1.27, 0.585, 5.08, 1.93, 0.6, 0x15171c);              // a framed chart in the office
+    for (let i = 0; i < 3; i++) b.cy('g|vcg', 1.42 + i * 0.09, 0.92, -2.78 + (i % 2) * 0.06, 0.033, 0.12, i ? 0x2aa86a : 0xd8d8d8, 8);   // energy drinks on the island
+    b.bx('g|vc', 4.25, 0.92, -5.7, 0.3, 0.24, 0.18, 0xc9b48a, 0.2); b.bx('g|vc', 4.25, 1.16, -5.7, 0.31, 0.02, 0.19, 0xb89f72, 0.2);  // a takeaway bag
+    b.k = k0;
+  },
   // the master bedroom TV left on (crypto news), its light leaking under the door; on low, the moon's window patches
   nightInterior(T) {
     const C = this.C, MO = this.MOON, b = this.builder(); b.k = 1;
@@ -771,7 +790,7 @@ const HHouse = {
     // the pool's caustics dancing on the back wall (either side of the slider)
     this.causM = [];
     for (const [x0, x1] of [[-8.0, -6.7], [-3.3, 0.4]]) {
-      const g = this.own(new T.PlaneGeometry(x1 - x0, 2.6, 1, 2)), col = []; for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) + 1.3, k = y < 0.1 ? 0.35 : y < 1.4 ? 1 : 0; col.push(0.42 * k, 0.9 * k, 1.0 * k); }
+      const g = this.own(new T.PlaneGeometry(x1 - x0, 2.6, 4, 2)), col = []; for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) + 1.3, u = (g.attributes.position.getX(i) + (x1 - x0) / 2) / (x1 - x0), k = (y < 0.1 ? 0.35 : y < 1.4 ? 1 : 0) * Math.min(1, u * 4, (1 - u) * 4); col.push(0.42 * k, 0.9 * k, 1.0 * k); }
       g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
       const uv2 = g.attributes.uv; for (let i = 0; i < uv2.count; i++) uv2.setXY(i, (uv2.getX(i) * (x1 - x0) + x0) * 0.45, uv2.getY(i) * 2.6 * 0.45);
       const m = new T.Mesh(g, this.M.caus); m.rotation.y = Math.PI; m.position.set((x0 + x1) / 2, 1.3, C.HOUSE.z0 - 0.21); m.renderOrder = 2; this.G.y.add(m); this.causM.push(m);
@@ -1066,7 +1085,7 @@ const HHouse = {
   /* ---------------------------------------------------------------- lights (a fixed set: counts never change, so no shader recompiles) */
   /* ~2 a.m.: a low moon behind the house (long shadows toward the street), sodium lamps on the street, the villa dark
      but for its standby + garden lights. MOON = unit vector toward the moon. */
-  MOON: { x: -0.3, y: 0.38, z: -0.875 },
+  MOON: { x: -0.28, y: 0.44, z: -0.853 },
   LAMPS: [[-11.5, 12.8, 1], [13.5, 12.8, 1], [1.5, 22.2, -1]],       // sodium street lamps: x, z, facing (+1 = arm over the road toward +z)
   lights(T) {
     const sc = this.scene, low = this.q === 'low', hi = this.q === 'high', L = this.L = {}; this._lights = [];
@@ -1074,7 +1093,7 @@ const HHouse = {
     const MO = this.MOON;
     // (light colours are not linearised by the engine: these are linear values, kept low for a night)
     L.hemi = add(new T.HemisphereLight(0x2a3f6e, 0x0a0c10, this.HEMI));
-    L.moon = add(new T.DirectionalLight(0x7d98e0, 0.3)); L.moon.target.position.set(0, 0, 1); L.moon.position.set(MO.x * 60, MO.y * 60, 1 + MO.z * 60);
+    L.moon = add(new T.DirectionalLight(0x6a88e0, 0.36)); L.moon.target.position.set(0, 0, 1); L.moon.position.set(MO.x * 60, MO.y * 60, 1 + MO.z * 60);
     if (!low) { // the moon is the outdoor shadow light: static world, refreshed on a cadence (see nightStep)
       const s = L.moon.shadow, n = hi ? 2048 : 1024; L.moon.castShadow = true; s.mapSize.set(n, n); s.bias = -0.0005; s.normalBias = 0.05;
       const c = s.camera; c.left = -31; c.right = 31; c.top = 31; c.bottom = -31; c.near = 2; c.far = 130; c.updateProjectionMatrix();
@@ -1084,15 +1103,15 @@ const HHouse = {
     if (!low) { const s = L.torch.shadow; L.torch.castShadow = true; s.mapSize.set(hi ? 1024 : 512, hi ? 1024 : 512); s.bias = -0.0008; s.normalBias = 0.02; s.camera.near = 0.15; s.camera.far = 18; }
     L.otorch = add(new T.SpotLight(0xfff6e4, 0, 13, 0.42, 0.7, 1.6));
     L.pool = add(new T.PointLight(0x2ad8ff, 1.1, 11, 1.6)); L.pool.position.set(-2.5, 0.25, -12.5);   // the underwater light, bouncing on the patio + the back wall
-    L.street = add(new T.PointLight(0xff9a40, 1.5, 16, 2)); L.street.position.set(-11.5, 4.9, 13.6);
+    L.street = add(new T.PointLight(0xff9a40, 1.5, 14, 2)); L.street.position.set(-11.5, 4.9, 13.6);
     L.motion = add(new T.PointLight(0xfff2d8, 0, 11, 1.4));
     L.house = add(new T.PointLight(0xfff1dc, 0, 14, 1.2)); L.house.position.set(-2, 2.3, 0);       // the lights come on when it goes loud
     if (!low) {
-      L.led = add(new T.PointLight(0x8a4dff, 0.8, 7, 1.6)); L.led.position.set(-7.2, 1.6, 1.3);
+      L.led = add(new T.PointLight(0x8a4dff, 0.65, 7, 1.6)); L.led.position.set(-7.2, 1.6, 1.3);
       L.led2 = add(new T.PointLight(0x29c8ff, 0.8, 6.5, 1.6)); L.led2.position.set(5, 5.2, -3.8);
       L.fridge = add(new T.PointLight(0x7fc8ff, 0.45, 3.8, 1.6)); L.fridge.position.set(6.9, 1.2, -0.9);
       L.house2 = add(new T.PointLight(0xfff1dc, 0, 13, 1.2)); L.house2.position.set(0, 5.3, -1);    // loud: upstairs; otherwise the torch's bounce
-      L.street2 = add(new T.PointLight(0xff9a40, 1.5, 16, 2)); L.street2.position.set(13.5, 4.9, 13.6);
+      L.street2 = add(new T.PointLight(0xff9a40, 1.5, 14, 2)); L.street2.position.set(13.5, 4.9, 13.6);
       L.tv = add(new T.SpotLight(0x7f9cff, 1.1, 7.5, 1.2, 1.0, 1.6)); L.tv.position.set(-1.8, 4.3, -2.5); L.tv.target.position.set(-6.5, 3.3, -2.5);  // Sami fell asleep with the TV on
     }
     // the street lamps (poles, sodium heads, the pools on the asphalt), their halos
@@ -1195,7 +1214,7 @@ const HHouse = {
     this.ownerReset(); this.dogReset(true);
     this.camS.fill = 0; this.camS.cool = 0; this.camS.hits = 0;
     for (const l of this.mls) l.t = 0;
-    this.cp = null; this.fp = null;
+    this.cp = null; this.cs = null; this.fp = null;
     this.cpSave = null; if (this.G) this.ovView(this.cur().role === 'ov');
     this.mg = null;
     if (!first) this.navBuild();
@@ -1226,7 +1245,7 @@ const HHouse = {
     this.painting.position.z = s.painting ? 3.45 : 2.55; this.safeDoor.rotation.y = s.safe ? -1.9 : 0;
     this.ci = cp.ci; this.ownerReset(); this.dogReset(false); if (cp.dog === 'calm') { this.dog.st = 'calm'; this.dog.calmT = 60; }
     this.camS.fill = 0; this.camS.cool = 0;
-    this.lightsLoud(false); this.cp = null; this.fp = null; this.ovView(this.cur().role === 'ov');
+    this.lightsLoud(false); this.cp = null; this.cs = null; this.fp = null; this.ovView(this.cur().role === 'ov');
     this.retries++; this.phase = 'play'; this.navBuild();
     if (window.HAudio) { try { HAudio.musicIntensity(0); } catch (e) {} }
   },
@@ -1391,7 +1410,12 @@ const HHouse = {
     if (dt <= 0) { this.placeRigs(); return; }
     S.t += dt;
     if (this.phase === 'caught') { S.failT -= rdt; if (S.failT <= 0) { HHud.fade(0, 0.6); this.restart(); } this.animate(dt); return; }
-    if (this.phase === 'out') { S.outT -= rdt; if (S.outT <= 0) { this.finish(); return; } this.animate(dt); return; }
+    if (this.phase === 'out') {
+      S.outT -= rdt; if (S.outT <= 0) { this.finish(); return; }
+      const car = this.carRig, e = Math.max(0, 2.6 - S.outT - 0.7); if (car && car.group) car.group.position.x = this.CAR.x + 1.6 * e * e;   // the lux pulls away
+      if (!S.outFade && S.outT < 1.25) { S.outFade = true; HHud.fade(1, 1.15); }
+      this.animate(dt); return;
+    }
     const A = this.cur();
     if (this.mg) this.miniStep(dt, rdt);
     else {
@@ -1530,7 +1554,7 @@ const HHouse = {
     if (a.kind === 'gnome') { this.busy(A, 0.6, 'kneel', () => { S.gnome = true; S.key = true; this.toast(t('hs_keyGot'), '#ffd23f'); this.say('nehorai', 'hs_b_key', 0.3); this.sfx('lootGrab', 'coin'); }); return; }
     if (a.kind === 'paint') { this.busy(A, 0.5, 'point', () => { S.painting = true; this.sfx('chairScrape', 'scrape', { vol: 0.4 }); this.noise(A.x, A.z, 0, 2, 0.02, 'step'); }); return; }
     if (a.kind === 'safe') { this.startMini('safe', null); return; }
-    if (a.kind === 'window') { const tx = a.out ? 7.4 : 8.6; this.busy(A, 0.55, 'kneel', () => { A.x = tx; A.z = 2.9; A.vx = A.vz = 0; this.noise(A.x, A.z, 0, 2.6, 0.04, 'step'); this.sfx('scrape', null, { vol: 0.4 }); this.cp = null; }); return; }
+    if (a.kind === 'window') { const tx = a.out ? 7.4 : 8.6; this.busy(A, 0.55, 'kneel', () => { A.x = tx; A.z = 2.9; A.vx = A.vz = 0; this.noise(A.x, A.z, 0, 2.6, 0.04, 'step'); this.sfx('scrape', null, { vol: 0.4 }); this.cp = null; this.cs = null; }); return; }
     if (a.kind === 'car') { this.leave(); }
   },
   busy(A, t0, pose, fn) { A.busy = t0; A.busyPose = pose; A.after = fn; A.busyT = t0; },
@@ -1805,7 +1829,7 @@ const HHouse = {
     this.M.pwr.color.setScalar(0.04); this.M.pwrG.opacity = 0; this.M.pwrA.color.setScalar(0.04); this.powerLights(false);
     return true;
   },
-  powerLights(on) { const L = this.L; if (L.led) { L.led.intensity = on ? 0.8 : 0; L.led2.intensity = on ? 0.8 : 0; L.fridge.intensity = on ? 0.45 : 0; } },
+  powerLights(on) { const L = this.L; if (L.led) { L.led.intensity = on ? 0.65 : 0; L.led2.intensity = on ? 0.8 : 0; L.fridge.intensity = on ? 0.45 : 0; } },
   timers(dt) {
     const S = this.S;
     if (S.power > 0) { S.power -= dt; if (S.power <= 0) { S.power = 0; this.M.pwr.color.setScalar(1); this.M.pwrG.opacity = 0.55; this.M.pwrA.color.setScalar(1); this.powerLights(true); } }
@@ -1831,10 +1855,11 @@ const HHouse = {
   },
   leave() {
     if (this.phase !== 'play') return;
-    this.phase = 'out'; this.S.outT = 1.4; HHud.prompt();
+    this.phase = 'out'; this.S.outT = 2.6; this.S.outFade = false; HHud.prompt();
+    try { if (this.carRig && this.carRig.setLights) this.carRig.setLights(true); } catch (e) {}
     const r = this.result(), loud = this.S.loud;
     HHud.banner(t(loud ? 'hs_doneLoud' : 'hs_done'), loud ? t('hs_loudSub') : t('hs_doneSub'), loud ? 'red' : '', 2.2);
-    this.sfx('engineStart', 'door', { vol: 0.7 }); HHud.fade(1, 1.2);
+    this.sfx('engineStart', 'door', { vol: 0.7 });
     for (const m of this.members) if (m.role === 'in') m.inCar = true;
   },
   finish() {
@@ -1869,6 +1894,7 @@ const HHouse = {
         const cad = CAD[p] || 0.92; tt = ((m.gp || 0) + Math.PI / 2) / (6.2832 * cad);
         k = GA[p] ? HX.clamp(C.STEP[si] * 2 * cad / GA[p], 0.3, 1.2) : HX.clamp(C.STEP[si] / (p === 'run' ? 1.2 : 0.72), 0.5, 1.1);
       }
+      else if (m === A && m.torch && this.hasPose('flash')) { p = 'flash'; k = 0; }       // standing, the torch held out where they look
       else if (m.stance === 'sneak' || (m !== A && this.owner.st !== 'sleep')) p = this.pose('crouch', 'idle');
       if (m === A && m.torch) { rig.aimYaw = HX.clamp(HX.wrapAngle(cam.yaw - m.h), -1.2, 1.2); rig.aimPitch = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6; }
       try { rig.setPose(p, tt, k); } catch (e) { rig.setPose('idle', m.at, 1); }
@@ -1885,11 +1911,11 @@ const HHouse = {
     // the torch light follows the active member's aim, from the torch in the hand (the hero light; its bounce lights the room softly)
     this.placeRigs();
     const tOn = A && A.role === 'in' && A.torch && !A.inCar;
-    L.torch.intensity = tOn ? 2.2 : 0; this.beam.visible = !!tOn;
+    L.torch.intensity = tOn ? 2.4 : 0; this.beam.visible = !!tOn;
     if (tOn) {
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), py = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6, an = A.rig.flashAnchor, v = this._v;
       let hx = A.x + Math.sin(A.h) * 0.3 + Math.cos(A.h) * 0.16, hz = A.z + Math.cos(A.h) * 0.3 - Math.sin(A.h) * 0.16, hy = A.y + 1.2;
-      if (an && an.getWorldPosition) { an.updateWorldMatrix(true, false); an.getWorldPosition(v); if (Math.abs(v.x - A.x) + Math.abs(v.z - A.z) < 1.2 && Math.abs(v.y - A.y - 1.1) < 0.7) { hx = v.x; hy = v.y; hz = v.z; } }
+      if (an && an.getWorldPosition) { an.updateWorldMatrix(true, false); an.getWorldPosition(v); if (Math.abs(v.x - A.x) + Math.abs(v.z - A.z) < 1.2 && Math.abs(v.y - A.y - 1.1) < 0.7) { hx = v.x + fx * 0.1; hy = v.y + py * 0.1; hz = v.z + fz * 0.1; } }  // just past the lens: the hand never shadows its own beam
       L.torch.position.set(hx, hy, hz); L.torch.target.position.set(hx + fx * 6, hy + py * 6, hz + fz * 6); L.torch.target.updateMatrixWorld();
       this.beam.position.set(hx, hy, hz); this.beam.lookAt(hx + fx, hy + py, hz + fz); if (!this.beamU) this.beam.material.opacity = 0.1;
       if (L.house2 && !S.loud) {
@@ -1948,21 +1974,51 @@ const HHouse = {
     f.x = HX.lerp(f.x0, A.x, e); f.z = HX.lerp(f.z0, A.z, e); f.y = HX.lerp(f.y0, A.y, e);
     const spd = Math.hypot(A.vx, A.vz);
     if (cam.manualT <= 0 && spd > 1 && Input.touchMode) cam.yaw += HX.wrapAngle(A.h - cam.yaw) * (1 - Math.exp(-1.1 * rdt));
-    const inside = this.inHouse(A.x, A.z), crouch = A.stance === 'sneak' && !A.run, ty = f.y + (crouch ? 1.15 : 1.45), dist = inside ? 3.0 : 4.4;
+    if (this.phase === 'out' && this.exitCam(c)) return;
+    // the boom: shorter inside (eased, no pop at the door), lower when crouched, pulled in at once by a wall and let out gently
+    const inside = this.inHouse(A.x, A.z), crouch = A.stance === 'sneak' && !A.run;
+    const cs = this.cs || (this.cs = { d: inside ? 3.0 : 4.4, h: crouch ? 1.15 : 1.45, k: 1 });
+    cs.d += ((inside ? 3.0 : 4.4) - cs.d) * (1 - Math.exp(-3 * rdt)); cs.h += ((crouch ? 1.15 : 1.45) - cs.h) * (1 - Math.exp(-6 * rdt));
+    const ty = f.y + cs.h, dist = cs.d;
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     let cx = f.x - Math.sin(cam.yaw) * cp * dist, cz = f.z - Math.cos(cam.yaw) * cp * dist, cy = ty + sp * dist + 0.2;
-    const L = A.L, hit = this.seg(L, f.x, f.z, cx, cz, 'cam');
-    if (hit < 1) { const k = Math.max(0.1, hit - 0.08); cx = f.x + (cx - f.x) * k; cz = f.z + (cz - f.z) * k; cy = HX.lerp(ty + 0.25, cy, k); }
-    if (this.inHouse(cx, cz, -0.1)) cy = HX.clamp(cy, L * 3 + 0.5, L * 3 + 2.62); else cy = Math.max(cy, 0.4);
+    const L = A.L, hit = this.seg(L, f.x, f.z, cx, cz, 'cam'), hk = hit < 1 ? Math.max(0.1, hit - 0.1) : 1;
+    cs.k = hk < cs.k ? hk : cs.k + (hk - cs.k) * (1 - Math.exp(-3.5 * rdt));
+    cx = f.x + (cx - f.x) * cs.k; cz = f.z + (cz - f.z) * cs.k; cy = HX.lerp(ty + 0.25, cy, cs.k);
+    this.camClear(L, f, cx, cz); cx = this._cc2.x; cz = this._cc2.z;
+    if (this.inStair(A.x, A.z)) cy = HX.clamp(cy, A.y + 0.45, 5.55);        // the stairwell is open: follow the climb, no level pop
+    else if (this.inHouse(cx, cz, -0.1)) cy = HX.clamp(cy, L * 3 + 0.5, L * 3 + 2.62); else cy = Math.max(cy, 0.4);
     if (!this.cp) this.cp = { x: cx, y: cy, z: cz };
     const P = this.cp, k = 1 - Math.exp(-16 * rdt);
     P.x = HX.lerp(P.x, cx, k); P.y = HX.lerp(P.y, cy, k); P.z = HX.lerp(P.z, cz, k);
+    { const h2 = this.seg(L, f.x, f.z, P.x, P.z, 'cam'); if (h2 < 1) { const k2 = Math.max(0.1, h2 - 0.1); P.x = f.x + (P.x - f.x) * k2; P.z = f.z + (P.z - f.z) * k2; } }
     const sw = this.buzz * 0.06, swx = Math.sin(this.S.t * 0.9) * sw, swy = Math.sin(this.S.t * 1.3) * sw * 0.5;
     const sh = (cam.shake || 0); cam.shake = Math.max(0, sh - rdt * 1.5); const s = sh * sh * 0.3;
     c.position.set(P.x + (Math.random() - 0.5) * s, P.y + (Math.random() - 0.5) * s, P.z + (Math.random() - 0.5) * s);
     c.fov = 62; c.updateProjectionMatrix();
     c.lookAt(f.x + swx, ty + 0.05 + swy, f.z);
     cam.x = P.x; cam.y = P.y; cam.z = P.z;
+  },
+
+  // keep the lens ~25 cm off any wall beside the boom (tight rooms: no near-plane peeking through)
+  _cc2: { x: 0, z: 0 },
+  camClear(L, f, cx, cz) {
+    const r = 0.25, cols = this.cols[L];
+    for (let it = 0; it < 2; it++) for (let i = 0; i < cols.length; i++) {
+      const b = cols[i]; if (!b.on || !(b.wall || b.h >= 2)) continue;
+      if (cx < b.x0 - r || cx > b.x1 + r || cz < b.z0 - r || cz > b.z1 + r) continue;
+      const qx = HX.clamp(cx, b.x0, b.x1), qz = HX.clamp(cz, b.z0, b.z1), dx = cx - qx, dz = cz - qz, d = Math.hypot(dx, dz);
+      if (d > 1e-4) { if (d < r) { cx = qx + dx / d * r; cz = qz + dz / d * r; } } else { cx = HX.lerp(cx, f.x, 0.5); cz = HX.lerp(cz, f.z, 0.5); }
+    }
+    this._cc2.x = cx; this._cc2.z = cz;
+  },
+  // leaving: a low shot from the road as the lux pulls away with its lights on, the villa dark behind it
+  exitCam(c) {
+    const car = this.carRig; if (!car || !car.group) return false;
+    const g = car.group.position, CA = this.CAR;
+    c.position.set(CA.x + 9.2, 1.15, CA.z + 3.4); c.fov = 50; c.updateProjectionMatrix(); c.lookAt(g.x + 1.2, 0.9, g.z - 0.4);
+    const cam = this.H.cam; cam.x = c.position.x; cam.y = c.position.y; cam.z = c.position.z;
+    return true;
   },
 
   /* ======================================================================= switching + the overwatch */
@@ -1976,7 +2032,7 @@ const HHouse = {
     this.ovView(D.role === 'ov');
     if (this.fp && D.role === 'in') { this.fp.x0 = this.fp.x; this.fp.y0 = this.fp.y; this.fp.z0 = this.fp.z; this.fp.t = 0; this.fp.d = 0.5; }
     else this.fp = null;
-    this.cp = null; if (D.role === 'in') { this.H.cam.yaw = D.h; this.H.cam.pitch = 0.2; }
+    this.cp = null; this.cs = null; if (D.role === 'in') { this.H.cam.yaw = D.h; this.H.cam.pitch = 0.2; }
     this.H.doFlash && this.H.doFlash(1, 1, 1, 0.35);
     if (!(window.HCrew && HCrew.active)) this.sfx('whoosh', null, { intensity: 0.4, vol: 0.5 });
     HHud.prompt(); this._hk = {};
@@ -2241,6 +2297,6 @@ const HHouse = {
 
   /* ======================================================================= test / story helpers */
   wake(stage) { const O = this.owner, C = this.C; if (stage === 'chase' || stage === 'loud') { this.goLoud('test'); return; } O.sus = { stir: C.STIR + 0.01, sit: C.SIT + 0.01, search: C.UP + 0.05 }[stage] || 0; if (stage === 'search') O.lastN = O.lastN || { x: 0, z: 0, L: 1, t: this.S.t }; },
-  warp(id, x, z, L) { const m = this.member(id) || this.cur(); m.x = x; m.z = z; m.L = L || 0; m.y = this.inStair(x, z) ? this.stairH(z) : m.L * 3; m.vx = m.vz = 0; m.ai.path = null; this.cp = null; this.fp = null; return m; },
+  warp(id, x, z, L) { const m = this.member(id) || this.cur(); m.x = x; m.z = z; m.L = L || 0; m.y = this.inStair(x, z) ? this.stairH(z) : m.L * 3; m.vx = m.vz = 0; m.ai.path = null; this.cp = null; this.cs = null; this.fp = null; return m; },
 };
 window.HHouse = HHouse;
