@@ -1987,6 +1987,9 @@ const HHouse = {
     const L = A.L, hit = this.seg(L, f.x, f.z, cx, cz, 'cam'), hk = hit < 1 ? Math.max(0.1, hit - 0.1) : 1;
     cs.k = hk < cs.k ? hk : cs.k + (hk - cs.k) * (1 - Math.exp(-3.5 * rdt));
     cx = f.x + (cx - f.x) * cs.k; cz = f.z + (cz - f.z) * cs.k; cy = HX.lerp(ty + 0.25, cy, cs.k);
+    // a short boom (tight rooms): slide over the right shoulder, so the room and not the back of the head fills the frame
+    const shT = HX.clamp((2.2 - dist * cs.k) / 1.4, 0, 1) * 0.42; cs.sh = (cs.sh || 0) + (shT - (cs.sh || 0)) * (1 - Math.exp(-5 * rdt));
+    const rgx = -Math.cos(cam.yaw), rgz = Math.sin(cam.yaw); cx += rgx * cs.sh; cz += rgz * cs.sh;
     this.camClear(L, f, cx, cz); cx = this._cc2.x; cz = this._cc2.z;
     if (this.inStair(A.x, A.z)) cy = HX.clamp(cy, A.y + 0.45, 5.55);        // the stairwell is open: follow the climb, no level pop
     else if (this.inHouse(cx, cz, -0.1)) cy = HX.clamp(cy, L * 3 + 0.5, L * 3 + 2.62); else cy = Math.max(cy, 0.4);
@@ -1998,7 +2001,7 @@ const HHouse = {
     const sh = (cam.shake || 0); cam.shake = Math.max(0, sh - rdt * 1.5); const s = sh * sh * 0.3;
     c.position.set(P.x + (Math.random() - 0.5) * s, P.y + (Math.random() - 0.5) * s, P.z + (Math.random() - 0.5) * s);
     c.fov = 62; c.updateProjectionMatrix();
-    c.lookAt(f.x + swx, ty + 0.05 + swy, f.z);
+    c.lookAt(f.x + swx - Math.cos(cam.yaw) * cs.sh * 0.85, ty + 0.05 + swy, f.z + Math.sin(cam.yaw) * cs.sh * 0.85);
     cam.x = P.x; cam.y = P.y; cam.z = P.z;
   },
 
