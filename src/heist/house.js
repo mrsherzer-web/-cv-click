@@ -1310,7 +1310,7 @@ const HHouse = {
       if (!S.gnome) consider(1.4, 5.6, 0, 1.2, { kind: 'gnome' });
       if (!S.painting) consider(3.0, 2.55, 0, 1.3, { kind: 'paint' }); else if (!S.safe) consider(3.3, 2.55, 0, 1.3, { kind: 'safe' });
       consider(8.55, 2.9, 0, 1.2, { kind: 'window', out: true }); consider(7.45, 2.9, 0, 1.0, { kind: 'window', out: false });
-      const cdx = this.CAR.x, cdz = this.CAR.z - 1.15; consider(cdx, cdz, 0, 2.2, { kind: 'car' });
+      if (S.cpIn || S.loud) { const cdx = this.CAR.x, cdz = this.CAR.z - 1.15; consider(cdx, cdz, 0, 2.2, { kind: 'car' }); }
     }
     this.act = best;
     let text = null;
@@ -1963,8 +1963,9 @@ const HHouse = {
       if (feel > 0.5 && !g.inTol) $.svg.style.transform = `translate(${(Math.random() - 0.5) * feel * 3}px,0)`; else $.svg.style.transform = '';
     }
   },
-  hud(rdt) {
+  hud(rdt0) {
     const $ = this.$; if (!$) return;
+    this._hudAcc = (this._hudAcc || 0) + rdt0; if (this._hudAcc < 0.066) return; const rdt = this._hudAcc; this._hudAcc = 0;
     const S = this.S, A = this.cur(), O = this.owner, hk = this._hk || (this._hk = {}), set = (k, v, fn) => { if (hk[k] !== v) { hk[k] = v; fn(v); } };
     // crew strip
     for (const m of this.members) {
