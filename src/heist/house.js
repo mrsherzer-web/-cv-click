@@ -207,7 +207,7 @@ const HHouse = {
       if (m.torchG && m.torchG.parent) m.torchG.parent.remove(m.torchG);
       if (g.parent) g.parent.remove(g);
       g.position.copy(p.pos); g.rotation.set(0, p.rot, 0); g.visible = p.vis;
-      if (rig.mesh) rig.mesh.castShadow = !!p.cast;
+      if (rig.mesh) { rig.mesh.castShadow = !!p.cast; rig.mesh.receiveShadow = !!p.recv; }
       if (rig.torch) rig.torch.visible = false;
       if (rig.bag && p.bagVis !== undefined) rig.bag.visible = p.bagVis;
       try { rig.setPose('idle', 0, 1); } catch (e) {}
@@ -238,13 +238,13 @@ const HHouse = {
     this.members = list.map((mm, k) => {
       const rig = mm.rig, g = rig.group;
       const m = { id: mm.id || ('m' + k), rig, role: mm.role, mine: !!mm.mine, k,
-        prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false, bagVis: rig.bag ? rig.bag.visible : false },
+        prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false, recv: rig.mesh ? rig.mesh.receiveShadow : false, bagVis: rig.bag ? rig.bag.visible : false },
         x: 0, z: 0, y: 0, L: 0, h: 0, vx: 0, vz: 0, at: Math.random() * 3, stance: 'walk', torch: false, stepD: 0, busy: 0, busyPose: 'kneel', spd: 0,
         w: 0, v: 0, items: [], cap: mm.id === 'hadar' ? this.C.BAG_HADAR : this.C.BAG, ai: { mode: 'follow', path: null, pi: 0, loot: null, replan: 0, stuck: 0, gx: 0, gz: 0, gl: 0 },
         acc: this.ACC[mm.id] || '#ffffff', inCar: false };
       if (g.parent) g.parent.remove(g);
       this.scene.add(g); g.visible = true;
-      if (rig.mesh) { rig.mesh.castShadow = this.q !== 'low'; }
+      if (rig.mesh) { rig.mesh.castShadow = this.q !== 'low'; rig.mesh.receiveShadow = this.q !== 'low'; }
       return m;
     });
     const act = this.members.findIndex(m => m.id === o.active && m.role === 'in');
@@ -254,7 +254,7 @@ const HHouse = {
     this.driver = null;
     if (d) {
       const given = typeof d === 'object' && d.rig, rig = given ? d.rig : mk(typeof d === 'object' ? d.id || 'ido' : d, {});
-      this.driver = { id: typeof d === 'object' ? d.id || 'ido' : d, rig, mine: !given, prev: { parent: rig.group.parent, pos: rig.group.position.clone(), rot: rig.group.rotation.y, vis: rig.group.visible, cast: rig.mesh ? rig.mesh.castShadow : false } };
+      this.driver = { id: typeof d === 'object' ? d.id || 'ido' : d, rig, mine: !given, prev: { parent: rig.group.parent, pos: rig.group.position.clone(), rot: rig.group.rotation.y, vis: rig.group.visible, cast: rig.mesh ? rig.mesh.castShadow : false, recv: rig.mesh ? rig.mesh.receiveShadow : false } };
       if (rig.group.parent) rig.group.parent.remove(rig.group);
       this.scene.add(rig.group); rig.group.visible = true;
     }
@@ -322,6 +322,11 @@ const HHouse = {
         const V = [[x0, z1, uv[0], uv[1]], [x1, z1, uv[2], uv[1]], [x1, z0, uv[2], uv[3]], [x0, z0, uv[0], uv[3]]];
         for (const i of TRI) { const q = V[i]; a.p.push(q[0], y, q[1]); a.n.push(0, 1, 0); a.c.push(c.r * kk, c.g * kk, c.b * kk); a.u.push(q[2], q[3]); }
       },
+      // any flat quad (4 points, counter-clockwise seen from its front), UV 0..1 across it
+      q4(key, P4, col) {
+        const a = A(key), c = lin(col === undefined ? 0xffffff : col), kk = this.k, U = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        for (const i of TRI) { const q = P4[i]; a.p.push(q[0], q[1], q[2]); a.n.push(0, 1, 0); a.c.push(c.r * kk, c.g * kk, c.b * kk); a.u.push(U[i][0], U[i][1]); }
+      },
       // -> meshes: into the layer groups (static world) or one Group (props)
       flush(groups) {
         const out = groups ? null : new T.Group();
@@ -331,8 +336,9 @@ const HHouse = {
           g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3));
           g.setAttribute('uv', new T.Float32BufferAttribute(a.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(a.c, 3));
           const m = new T.Mesh(g, mat); m.userData.hs = true; m.name = 'hs-' + key;
-          const soft = ['gl', 'emi', 'artE', 'water', 'glow', 'pwr', 'pwrG', 'pwrA', 'moonP'].indexOf(k[1]) >= 0;
-          m.castShadow = !soft && self.q !== 'low'; m.receiveShadow = !soft && self.q !== 'low'; if (['gl', 'water', 'glow', 'pwrG', 'moonP'].indexOf(k[1]) >= 0) m.renderOrder = 2;
+          const soft = ['gl', 'emi', 'artE', 'water', 'glow', 'pwr', 'pwrG', 'pwrA', 'moonP', 'wash'].indexOf(k[1]) >= 0;
+          m.castShadow = !soft && k[1] !== 'pud' && self.q !== 'low'; m.receiveShadow = !soft && self.q !== 'low'; if (['gl', 'water', 'glow', 'pwrG', 'moonP', 'wash'].indexOf(k[1]) >= 0) m.renderOrder = 2;
+          if (k[1] === 'moonP') self._moonP = (self._moonP || []).concat([m]);
           (groups ? (groups[k[0]] || groups.y) : out).add(m);
           delete acc[key];
         }
@@ -394,24 +400,32 @@ const HHouse = {
     pan('nosig', 512, 800, 256, 160, (w, h) => { g.fillStyle = '#05070c'; g.fillRect(0, 0, w, h); txt('NO SIGNAL', 128, 80, '700 22px Arial, sans-serif', '#2a3b5a'); });
     pan('gg', 768, 800, 256, 224, (w, h) => { g.fillStyle = '#0c0620'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e04dff'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(128 + (i - 4) * 12, 120); g.lineTo(128 + (i - 4) * 60, h); g.stroke(); g.beginPath(); g.moveTo(0, 120 + i * i * 2.2); g.lineTo(w, 120 + i * i * 2.2); g.stroke(); } txt('GG', 128, 66, '900 86px Arial Black, Arial, sans-serif', '#3ff0ff'); });
     pan('sign', 0, 928, 256, 96, (w, h) => { g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#c22'; g.fillRect(0, 0, w, 10); txt('זהירות! כלב מתוק', 128, 40, '900 24px Arial, sans-serif', '#222'); txt('(אבל נובח)', 128, 72, '700 18px Arial, sans-serif', '#555'); });
+    // the neighbours' windows at 2 a.m.: a lamp behind a curtain, light through blinds, a TV in a dark room; a coin-chart print
+    pan('winlit', 768, 0, 128, 128, (w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffd9a0'); gr.addColorStop(1, '#c9712c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(110,52,18,.85)'; for (let i = 0; i < 5; i++) g.fillRect(i * 9, 0, 6, h); g.fillStyle = 'rgba(90,40,12,.6)'; g.fillRect(84, 0, 44, h); g.fillStyle = 'rgba(60,30,10,.9)'; g.fillRect(0, 0, w, 6); g.fillRect(60, 6, 3, h); });
+    pan('winblind', 896, 0, 128, 128, (w, h) => { g.fillStyle = '#2a1a0c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(255,196,120,' + (0.55 + 0.35 * Math.sin(y * 0.05)) + ')'; g.fillRect(0, y, w, 4); } });
+    pan('wintv', 768, 128, 128, 128, (w, h) => { g.fillStyle = '#0a1024'; g.fillRect(0, 0, w, h); const gr = g.createRadialGradient(64, 54, 4, 64, 54, 80); gr.addColorStop(0, '#7f9cff'); gr.addColorStop(1, 'rgba(30,50,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#05070e'; g.beginPath(); g.ellipse(64, 128, 70, 40, 0, Math.PI, 0); g.fill(); g.beginPath(); g.arc(46, 84, 12, 0, 6.2832); g.fill(); });
+    pan('coins', 896, 128, 128, 128, (w, h) => { g.fillStyle = '#0d0f14'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2a2f3a'; g.lineWidth = 1; for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(0, i * 16); g.lineTo(w, i * 16); g.stroke(); }
+      let y = 96; for (let x = 8; x < 120; x += 9) { const up = R() < 0.55, hh = 6 + R() * 18; g.fillStyle = up ? '#2ee07a' : '#ff4a5e'; y += up ? -hh * 0.5 : hh * 0.4; y = HX.clamp(y, 20, 112); g.fillRect(x, y, 6, hh); g.fillRect(x + 2.5, y - 5, 1, hh + 10); } txt('BTC/SAMI', 40, 12, '700 13px Arial, sans-serif', '#d8dce6'); });
     X.atlas = tx(ac, false);
     this.X = X;
-    const env = this.makeEnv(T), S = o => own(new T.MeshStandardMaterial(o)), B = o => own(new T.MeshBasicMaterial(o));
+    const env = this.makeEnv(T), envX = this.envX = this.makeEnvExt(T), S = o => own(new T.MeshStandardMaterial(o)), B = o => own(new T.MeshBasicMaterial(o));
     this.M = {
       stucco: S({ map: X.stucco, vertexColors: true, roughness: 0.95, metalness: 0 }),
-      tile: S({ map: X.tile, vertexColors: true, roughness: 0.2, metalness: 0, envMap: env, envMapIntensity: 0.5 }),
+      tile: S({ map: X.tile, vertexColors: true, roughness: 0.18, metalness: 0, envMap: env, envMapIntensity: 0.55 }),
       wood: S({ map: X.wood, vertexColors: true, roughness: 0.48, metalness: 0, envMap: env, envMapIntensity: 0.22 }),
-      grass: S({ map: X.grass, vertexColors: true, roughness: 1, metalness: 0 }),
-      paver: S({ map: X.paver, vertexColors: true, roughness: 0.9, metalness: 0 }),
+      grass: S({ map: X.grass, vertexColors: true, roughness: 0.78, metalness: 0, envMap: envX, envMapIntensity: 0.18 }),     // dew
+      paver: S({ map: X.paver, vertexColors: true, roughness: 0.46, metalness: 0, envMap: envX, envMapIntensity: 0.5 }),      // damp pavers
       hedge: S({ map: X.hedge, vertexColors: true, roughness: 1, metalness: 0 }),
       rug: S({ map: X.rug, vertexColors: true, roughness: 1, metalness: 0 }),
       vc: S({ vertexColors: true, roughness: 0.85, metalness: 0 }),
       vcg: S({ vertexColors: true, roughness: 0.24, metalness: 0.7, envMap: env, envMapIntensity: 0.9 }),
-      gl: S({ color: 0x0b131d, roughness: 0.04, metalness: 0.9, envMap: env, envMapIntensity: 1.3, transparent: true, opacity: 0.5, depthWrite: false }),
+      gl: S({ color: 0x0b131d, roughness: 0.04, metalness: 0.9, envMap: envX, envMapIntensity: 1.6, transparent: true, opacity: 0.5, depthWrite: false }),
       emi: B({ vertexColors: true }),
       art: S({ map: X.atlas, vertexColors: true, roughness: 0.7, metalness: 0 }),
       artE: B({ map: X.atlas, vertexColors: true }),
-      water: S({ map: X.water, color: 0x2aa6c6, emissive: 0x1a8fb4, emissiveMap: X.water, emissiveIntensity: 1.0, roughness: 0.06, metalness: 0.2, envMap: env, envMapIntensity: 0.8, transparent: true, opacity: 0.88 }),
+      water: S({ map: X.water, color: 0x2aa6c6, emissive: 0x1a9cc4, emissiveMap: X.water, emissiveIntensity: 1.25, roughness: 0.05, metalness: 0.2, envMap: envX, envMapIntensity: 1.0, transparent: true, opacity: 0.88 }),
       glow: B({ map: X.glow, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.5 }),
     };
     X.water.repeat.set(1, 1);
@@ -421,11 +435,43 @@ const HHouse = {
     es.background = new T.Color(0x04060a);
     const add = (w, h, col, x, y, z, rx, ry) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col, side: T.DoubleSide })); p.position.set(x, y, z); p.rotation.set(rx || 0, ry || 0, 0); es.add(p); tmp.push(p); };
     add(30, 30, 0x0a0c12, 0, -2, 0, -Math.PI / 2); add(30, 30, 0x101622, 0, 5, 0, Math.PI / 2);
-    add(5, 3, 0x6f8fd0, 0, 1.5, -9, 0, 0); add(3, 2.4, 0x4a66a8, 9, 1.4, 0, 0, -Math.PI / 2); add(2.2, 1.2, 0x8a5cff, -9, 1.2, 2, 0, Math.PI / 2); add(1.2, 2, 0xffc890, 3, 1.6, 9, 0, Math.PI);
+    add(5, 3, 0x34446e, 0, 1.5, -9, 0, 0); add(3, 2.4, 0x223258, 9, 1.4, 0, 0, -Math.PI / 2); add(2.2, 1.2, 0x5a34b8, -9, 1.2, 2, 0, Math.PI / 2); add(1.2, 2, 0x6a4a30, 3, 1.6, 9, 0, Math.PI);
     const rt = pm.fromScene(es, 0.03); pm.dispose();
     for (const m of tmp) { m.geometry.dispose(); m.material.dispose(); }
     this.own(rt);
     return rt.texture;
+  },
+  // the night outside as a reflection map: a dark dome, the moon, the sodium lamps, the city glow low on the horizon
+  makeEnvExt(T) {
+    const H = this.H, pm = new T.PMREMGenerator(H.renderer), es = new T.Scene(), tmp = [], MO = this.MOON;
+    es.background = new T.Color(0x04060c);
+    const add = (w, h, col, x, y, z) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col, side: T.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); es.add(p); tmp.push(p); };
+    add(40, 40, 0x0e1626, 0, 9, 0); add(40, 40, 0x050608, 0, -6, 0);
+    for (const [x, z] of [[0, -14], [0, 14], [-14, 0], [14, 0]]) add(28, 2.2, 0x2a2026, x, 0.6, z);   // the city's glow at the horizon
+    add(2.2, 2.2, 0xb8c8f0, MO.x * 12, MO.y * 12, MO.z * 12);
+    add(1.4, 0.6, 0xffa040, -7, 4.5, 6); add(1.4, 0.6, 0xff9a3a, 9, 4.5, 6); add(1.0, 0.5, 0xff9a3a, 2, 4.5, -9);
+    const rt = pm.fromScene(es, 0.02); pm.dispose();
+    for (const m of tmp) { m.geometry.dispose(); m.material.dispose(); }
+    this.own(rt);
+    return rt.texture;
+  },
+  // the sky dome (equirect on the sphere's UVs): deep blue overhead, the city's orange glow at the horizon, the moon's halo,
+  // a little cloud lit at the edges near the moon
+  skyTex(T, cv, tx, R) {
+    const W = 1024, Hh = 512, [c, g] = cv(W, Hh), MO = this.MOON;
+    const gr = g.createLinearGradient(0, 0, 0, Hh);
+    gr.addColorStop(0, '#020309'); gr.addColorStop(0.28, '#040812'); gr.addColorStop(0.43, '#0b1326'); gr.addColorStop(0.5, '#1d2034'); gr.addColorStop(0.535, '#12141e'); gr.addColorStop(1, '#06070a');
+    g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
+    const hz = g.createLinearGradient(0, Hh * 0.38, 0, Hh * 0.505); hz.addColorStop(0, 'rgba(120,70,40,0)'); hz.addColorStop(1, 'rgba(128,76,46,0.42)'); g.fillStyle = hz; g.fillRect(0, Hh * 0.38, W, Hh * 0.13);
+    const phi = Math.atan2(MO.z, -MO.x), u = ((phi / 6.2832) % 1 + 1) % 1, v = 1 - Math.acos(MO.y) / Math.PI, mx = u * W, my = (1 - v) * Hh;
+    for (const ox of [0, -W, W]) { const mgl = g.createRadialGradient(mx + ox, my, 4, mx + ox, my, 240); mgl.addColorStop(0, 'rgba(150,175,230,0.4)'); mgl.addColorStop(0.3, 'rgba(70,95,150,0.16)'); mgl.addColorStop(1, 'rgba(30,40,70,0)'); g.fillStyle = mgl; g.fillRect(0, 0, W, Hh); }
+    for (let i = 0; i < 52; i++) {
+      const near = i < 24, cx = near ? mx + (R() - 0.5) * 460 : R() * W, cy = near ? my + (R() - 0.45) * 120 : Hh * (0.18 + R() * 0.3), rw = 34 + R() * 100, rh = 5 + R() * 13;
+      const dm = Math.hypot(Math.min(Math.abs(cx - mx), W - Math.abs(cx - mx)) / W * 3, (cy - my) / Hh * 2), lit = Math.max(0, 1 - dm * 1.5);
+      const col = lit > 0.05 ? `rgba(${95 + 95 * lit | 0},${105 + 100 * lit | 0},${135 + 95 * lit | 0},${0.1 + 0.24 * lit})` : `rgba(${34 + (cy > Hh * 0.4 ? 30 : 0)},${34 + (cy > Hh * 0.4 ? 14 : 0)},44,0.3)`;
+      for (const ox of [0, -W, W]) { const x0 = cx + ox; if (x0 + rw < 0 || x0 - rw > W) continue; const rg = g.createRadialGradient(x0, cy, 0, x0, cy, rw); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(x0, cy); g.scale(1, rh / rw); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rw, 0, 6.2832); g.fill(); g.restore(); }
+    }
+    return tx(c, false);
   },
   // extra textures + materials on top of mats(): Jerusalem stone, the moon-window light pool, the sky
   mats2(T) {
@@ -436,13 +482,13 @@ const HHouse = {
       for (let i = 0; i < 900; i++) { g.globalAlpha = 0.08 + R() * 0.12; g.fillStyle = R() < 0.5 ? '#fff' : '#6a5e48'; g.fillRect(R() * 128, R() * 128, 1 + R() * 2, 1 + R() * 2); } g.globalAlpha = 1; X.stone = tx(c); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,.25)'); g.fillStyle = gr;
       for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) g.fillRect(10 + i * 37, 10 + j * 56, 32, 50); g.filter = 'blur(3px)'; g.drawImage(c, 0, 0); X.win = tx(c, false); }
-    { const [c, g] = cv(32, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#04050b'); gr.addColorStop(0.55, '#0b1226'); gr.addColorStop(0.8, '#1a2440'); gr.addColorStop(1, '#2a2a3a'); g.fillStyle = gr; g.fillRect(0, 0, 32, 256); X.sky = tx(c, false); }
+    X.sky = this.skyTex(T, cv, tx, R);
     { const [c, g] = cv(128, 64); g.fillStyle = '#7d7a74'; g.fillRect(0, 0, 128, 64); for (let i = 0; i < 1600; i++) { g.fillStyle = ['#8c8983', '#6c6964', '#9a968e', '#5d5b57'][(R() * 4) | 0]; g.fillRect(R() * 128, R() * 64, 2, 2); } X.gravel = tx(c); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#2b2d31'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.1 + R() * 0.25; g.fillStyle = R() < 0.5 ? '#45474c' : '#1c1d20'; g.fillRect(R() * 128, R() * 128, 1.5, 1.5); } g.globalAlpha = 1; X.asphalt = tx(c); }
     const S = o => own(new T.MeshStandardMaterial(o)), B = o => own(new T.MeshBasicMaterial(o));
-    M.stone = S({ map: X.stone, vertexColors: true, roughness: 0.9, metalness: 0 });
+    M.stone = S({ map: X.stone, vertexColors: true, roughness: 0.62, metalness: 0, envMap: this.envX, envMapIntensity: 0.3 });
     M.gravel = S({ map: X.gravel, vertexColors: true, roughness: 1, metalness: 0 });
-    M.asphalt = S({ map: X.asphalt, vertexColors: true, roughness: 0.8, metalness: 0, envMap: this._env, envMapIntensity: 0.25 });
+    M.asphalt = S({ map: X.asphalt, vertexColors: true, roughness: 0.4, metalness: 0, envMap: this.envX, envMapIntensity: 0.75 });  // a damp road: the lamps smear on it
     M.moonP = B({ map: X.win, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.32, polygonOffset: true, polygonOffsetFactor: -2 });
     M.glow.polygonOffset = true; M.glow.polygonOffsetFactor = -2;
     this.UVS.stone = 0.9; this.UVS.gravel = 0.6; this.UVS.asphalt = 0.25;
@@ -455,14 +501,31 @@ const HHouse = {
     M.glint = B({ map: X.glint, color: 0xfff3c8, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
     M.zz = B({ map: X.zz, color: 0xbfd8ff, transparent: true, depthWrite: false, opacity: 0.8 });
     M.mark = B({ color: 0xff8a5c, transparent: true, depthWrite: false, opacity: 0.22, side: T.DoubleSide });
+    // night dressing: the moon's face, lamp halos, facade up-light washes, the TV light under Sami's door, pool caustics
+    { const [c, g] = cv(128, 128); const gr = g.createRadialGradient(56, 54, 6, 64, 64, 66); gr.addColorStop(0, '#fffdf2'); gr.addColorStop(0.8, '#ece6d2'); gr.addColorStop(1, '#c9c2ac'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(150,146,130,.45)'; for (const [x, y, r] of [[44, 46, 16], [70, 38, 11], [80, 70, 19], [50, 84, 10], [92, 50, 7]]) { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); } X.moon = tx(c, false); }
+    { const [c, g] = cv(64, 128); for (let y = 0; y < 128; y++) { const t = 1 - y / 128, hw = 3 + 29 * Math.pow(t, 0.8), a = Math.pow(1 - t, 1.5) * 0.95 + 0.04; const lg = g.createLinearGradient(32 - hw, 0, 32 + hw, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(32 - hw, y, hw * 2, 1); }
+      X.wash = tx(c, false); }
+    { const [c, g] = cv(64, 32); const lg = g.createLinearGradient(0, 0, 64, 0); lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.12, 'rgba(255,255,255,.55)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(0, 2, 64, 28);
+      g.globalCompositeOperation = 'destination-in'; const vg = g.createLinearGradient(0, 0, 0, 32); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.25, 'rgba(0,0,0,1)'); vg.addColorStop(0.75, 'rgba(0,0,0,1)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = vg; g.fillRect(0, 0, 64, 32); X.leak = tx(c, false); }
+    { const [c, g] = cv(128, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; g.filter = 'blur(0.6px)';
+      for (let i = 0; i < 34; i++) { const x = R() * 128, y = R() * 128, r = 8 + R() * 14; for (const ox of [0, -128, 128]) for (const oy of [0, -128, 128]) { g.beginPath(); for (let k = 0; k <= 6; k++) { const a = k / 6 * 6.2832, rr = r * (0.75 + 0.35 * Math.sin(a * 3 + i)); const px = x + ox + Math.cos(a) * rr, py = y + oy + Math.sin(a) * rr * 0.8; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); } }
+      X.caus = tx(c); }
+    M.halo = own(new T.SpriteMaterial({ map: X.glow, color: 0xffa24a, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.7 }));
+    M.wash = B({ map: X.wash, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.75, polygonOffset: true, polygonOffsetFactor: -2 });
+    M.leak = B({ map: X.leak, color: 0x7f9cff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
+    M.caus = B({ map: X.caus, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.5 });
+    { const [c, g] = cv(128, 64); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 64); g.filter = 'blur(5px)'; g.fillStyle = '#fff';
+      for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(22 + i * 14 + R() * 8, 32 + (R() - 0.5) * 14, 10 + R() * 12, 7 + R() * 8, R() * 3, 0, 6.2832); g.fill(); } X.pud = tx(c, false); }
+    M.pud = S({ color: 0x07090c, roughness: 0.05, metalness: 0.15, envMap: this.envX, envMapIntensity: 1.7, alphaMap: X.pud, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   },
 
   /* ======================================================================= the level */
   build(T) {
     const H = this.H, C = this.C, sc = this.scene, low = this.q === 'low';
-    this._env = null;
+    this._env = null; this._wins = []; this._moonP = [];
     this.mats(T); this._env = this.M.tile.envMap; this.mats2(T);
-    sc.fog = new T.FogExp2(0x070a14, 0.02);
+    sc.fog = new T.FogExp2(0x080c18, 0.017);
     const G = { y: new T.Group(), g: new T.Group(), u: new T.Group(), r: new T.Group() }; this.G = G;
     for (const k in G) sc.add(G[k]);
     this.cols = [[], []]; this.doors = []; this.acts = []; this.creakZ = [];
@@ -482,7 +545,7 @@ const HHouse = {
         box(s, hl[0], y0, y1); coll(s, hl[0]);
         const kind = hl[2], sill = hl[3] !== undefined ? hl[3] : 0.9, head = hl[4] !== undefined ? hl[4] : (kind === 'win' ? 2.2 : kind === 'arch' ? 2.45 : 2.15);
         if (kind === 'win') {
-          box(hl[0], hl[1], y0, y0 + sill); coll(hl[0], hl[1], true);
+          box(hl[0], hl[1], y0, y0 + sill); coll(hl[0], hl[1], true); if (o.ext && o.out) this._wins.push([L, axis, c, hl[0], hl[1], sill, head, o.out]);
           const mid = (hl[0] + hl[1]) / 2, w = hl[1] - hl[0], hh = head - sill;
           b.k = 1;
           if (axis === 'x') { b.bx(lay + '|gl', mid, y0 + sill, c, w, hh, 0.03, 0xffffff); b.bx(lay + '|vcg', mid, y0 + sill - 0.03, c, w + 0.06, 0.05, th + 0.1, 0x3a3d42); b.bx(lay + '|vcg', mid, y0 + head, c, w, 0.05, th + 0.02, 0x3a3d42); b.bx(lay + '|vcg', mid, y0 + sill, c, 0.05, hh, th + 0.02, 0x3a3d42); }
@@ -518,7 +581,7 @@ const HHouse = {
     const hood = [[-30, 24.5, -16, 34, 6.4], [-14, 24.5, -2, 33, 7], [0.5, 24.5, 13, 33, 6.2], [15, 24.5, 30, 34, 6.8], [-30, -16, -16, 9, 6.6], [16, -18, 30, 9, 7], [-30, -32, 30, -20, 6.5]];
     for (const hh of hood) { b.bb('y|stucco', hh[0], 0, hh[1] + 1.6, hh[2], hh[4], hh[3], 0x9aa0a8); b.bb('y|vc', hh[0] - 0.2, hh[4], hh[1] + 1.4, hh[2] + 0.2, hh[4] + 0.25, hh[3] + 0.2, 0x5d5f63); }
     for (const hh of hood.slice(0, 4)) { b.bb('y|stone', hh[0], 0, hh[1], hh[2], 1.5, hh[1] + 0.3, 0xffffff); b.bb('y|hedge', hh[0] + 0.3, 1.5, hh[1] + 0.05, hh[2] - 0.3, 1.95, hh[1] + 0.45, 0xffffff); }
-    b.bb('y|emi', -9, 2.0, 26.08, -7.6, 3.0, 26.11, 0xffc27a); b.bb('y|emi', 18, 3.8, 26.08, 19, 4.6, 26.11, 0x8fb4ff); b.bb('y|emi', -25, 1.2, 9.02, -23.8, 2.1, 9.05, 0xffb066);
+    this.hoodWindows(b, hood);
     b.bx('y|wood', this.YOAV.x, 0.4, this.YOAV.z + 0.1, 1.8, 0.06, 0.45, 0xffffff); for (const dx of [-0.75, 0.75]) b.bx('y|vcg', this.YOAV.x + dx, 0, this.YOAV.z + 0.1, 0.06, 0.4, 0.4, 0x3a3d42); b.bx('y|wood', this.YOAV.x, 0.5, this.YOAV.z + 0.36, 1.8, 0.4, 0.05, 0xffffff);
     // neighbour walls (tall, plastered, a hedge on top) around the lot
     b.k = 0.9;
@@ -632,6 +695,7 @@ const HHouse = {
     b.bb('u|gl', ST.x0 - 0.02, 3.0, ST.zb - 0.05, ST.x1, 4.0, ST.zb - 0.02, 0xffffff); b.bb('u|vcg', ST.x0 - 0.04, 3.95, ST.zb - 0.07, ST.x1, 4.0, ST.zb, 0x8c9096);
     solid(0, ST.x0 - 0.07, ST.zt, ST.x0 + 0.03, ST.zb - 1.0, 3, false); solid(1, ST.x0 - 0.07, ST.zt, ST.x0 + 0.03, ST.zb, 1, false, true); solid(1, ST.x0, ST.zb - 0.08, ST.x1, ST.zb + 0.02, 1, false, true);
     this.furnish(b, solid, IN);
+    this.nightDressing(b, solid);
     // ---- doors ----
     const D = (id, L, axis, c, a0, a1, kind, lock) => this.doors.push({ id, L, axis, c, a0, a1, kind, lock: lock || null, locked: !!lock, open: 0, target: 0, box: null, pivot: null });
     D('front', 0, 'x', Z1, -0.5, 0.5, 'hinge', 'key'); D('slider', 0, 'x', Z0, -6.6, -3.4, 'slide'); D('back', 0, 'x', Z0, 6, 7, 'hinge', 'pick'); D('office', 0, 'x', 0.5, 4.2, 5.1, 'hinge', 'pick');
@@ -642,12 +706,12 @@ const HHouse = {
     // static meshes out of the builder
     b.flush(G);
     // ---- sky: gradient dome, the moon, stars ----
-    const sky = new T.Mesh(this.own(new T.SphereGeometry(180, 16, 10)), this.own(new T.MeshBasicMaterial({ map: this.X.sky, side: T.BackSide, fog: false, depthWrite: false })));
+    const sky = new T.Mesh(this.own(new T.SphereGeometry(180, 24, 12)), this.own(new T.MeshBasicMaterial({ map: this.X.sky, side: T.BackSide, fog: false, depthWrite: false })));
     sky.renderOrder = -10; sc.add(sky);
-    const moon = new T.Mesh(this.own(new T.CircleGeometry(5, 20)), this.own(new T.MeshBasicMaterial({ color: 0xf4f0dc, fog: false })));
-    moon.position.set(-70, 80, 110); moon.lookAt(0, 0, 0); sc.add(moon);
-    const mg = new T.Mesh(this.own(new T.PlaneGeometry(40, 40)), this.own(new T.MeshBasicMaterial({ map: this.X.glow, color: 0x6f86c8, transparent: true, opacity: 0.5, fog: false, depthWrite: false, blending: T.AdditiveBlending })));
-    mg.position.copy(moon.position).multiplyScalar(0.99); mg.lookAt(0, 0, 0); sc.add(mg);
+    const MO = this.MOON, moon = new T.Mesh(this.own(new T.CircleGeometry(3.4, 28)), this.own(new T.MeshBasicMaterial({ map: this.X.moon, color: 0xfff8e6, fog: false, depthWrite: false })));
+    moon.position.set(MO.x * 165, MO.y * 165, MO.z * 165); moon.lookAt(0, 0, 0); moon.renderOrder = -8; sc.add(moon);
+    const mg = new T.Mesh(this.own(new T.PlaneGeometry(56, 56)), this.own(new T.MeshBasicMaterial({ map: this.X.glow, color: 0x5d76b4, transparent: true, opacity: 0.42, fog: false, depthWrite: false, blending: T.AdditiveBlending })));
+    mg.position.copy(moon.position).multiplyScalar(0.99); mg.lookAt(0, 0, 0); mg.renderOrder = -9; sc.add(mg);
     { const R = HX.rng(55), p = []; for (let i = 0; i < 420; i++) { const a = R() * 6.283, e = 0.15 + R() * 1.3; p.push(Math.cos(a) * Math.cos(e) * 170, Math.sin(e) * 170, Math.sin(a) * Math.cos(e) * 170); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); this.own(g);
       sc.add(new T.Points(g, this.own(new T.PointsMaterial({ color: 0xcfd8ff, size: 0.9, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 })))); }
@@ -658,7 +722,117 @@ const HHouse = {
     const sami = HModels.car('sports', { color: 0xe9e6df }); sami.group.position.set(6.5, 0, 8.2); sami.group.rotation.y = Math.PI; sc.add(sami.group); this._cars.push(sami);
     solid(0, 5.45, 5.9, 7.55, 10.5, 1.3, false);
     { const cx = this.CAR.x, cz = this.CAR.z; solid(0, cx - 2.5, cz - 0.95, cx + 2.5, cz + 0.95, 1.4, false); }
+    this.nightInterior(T);
     H.linearize(sc);
+    // the interior is darker than the night outside: the hemisphere (and, on low, the moon) are scaled down inside the walls
+    this.nightU = { box: { value: new T.Vector4(C.HOUSE.x0 + 0.06, C.HOUSE.z0 + 0.06, C.HOUSE.x1 - 0.06, C.HOUSE.z1 - 0.06) }, k: { value: new T.Vector3(low ? 0 : 1, this.AMB_IN, 0) } };
+    for (const k in G) G[k].traverse(o => { if (o.isMesh) this.nightPatch(o.material); });
+    if (this._moonP) for (const m of this._moonP) m.visible = low;   // med/high: the real moon shadow draws the window patches
+  },
+  /* ---------------------------------------------------------------- the night: neighbours, standby lights, the interior's glow */
+  HEMI: 0.17, AMB_IN: 0.55, EXP: { out: 1.15, in: 1.5, ov: 1.15 },
+  hoodWindows(b, hood) {
+    const R = HX.rng(321), P = this.P;
+    const win = (x, y, z, w, h, ry, r) => {
+      if (r < 0.1) b.qd('y|artE', x, y, z, w, h, ry, P.winlit, 0xffffff);
+      else if (r < 0.15) b.qd('y|artE', x, y, z, w, h, ry, P.winblind, 0xd8d8d8);
+      else if (r < 0.19) b.qd('y|artE', x, y, z, w, h, ry, P.wintv, 0xffffff);
+      else b.qd('y|vcg', x, y, z, w, h, ry, null, 0x141a26);
+    };
+    for (const hh of hood.slice(0, 4)) { const zf = hh[1] + 1.6 - 0.03; for (let fl = 0; fl < 2; fl++) for (let x = hh[0] + 1.8; x < hh[2] - 1.0; x += 2.8) win(x, 1.6 + fl * 3, zf, 1.3, 1.25, Math.PI, R()); }
+    for (let z = -13; z < 8; z += 3.2) { win(-16 + 0.03, 4.6, z, 1.2, 1.2, Math.PI / 2, R()); win(16 - 0.03, 4.6, z, 1.2, 1.2, -Math.PI / 2, R()); }  // only the upper floors show over the walls
+    for (let x = -27; x < 28; x += 3.4) win(x, 4.5, -20 + 0.03, 1.3, 1.2, 0, R());
+  },
+  nightDressing(b, solid) {
+    const C = this.C, Z1 = C.HOUSE.z1, Z0 = C.HOUSE.z0, FZ = C.LOT.z1; b.k = 1;
+    // facade up-lights on a timer: a recessed fixture, a warm wash up the stone
+    for (const [x, z, ry] of [[-7.7, Z1 + 0.2, 0], [-2.0, Z1 + 0.2, 0], [2.0, Z1 + 0.2, 0], [7.7, Z1 + 0.2, 0], [-7.6, Z0 - 0.2, Math.PI], [4.75, Z0 - 0.2, Math.PI], [7.62, Z0 - 0.2, Math.PI]]) {
+      const s = ry ? -1 : 1;
+      b.cy('y|vcg', x, -0.02, z + s * 0.3, 0.09, 0.08, 0x22252a, 10); b.cy('y|emi', x, 0.06, z + s * 0.3, 0.06, 0.006, 0xfff0d0, 10);
+      b.qd('y|wash', x, 1.75, z, 1.5, 3.5, ry, [0, 0, 1, 1], 0xffc88a);
+      b.fq('y|glow', x - 0.5, z + s * 0.3 - 0.5, x + 0.5, z + s * 0.3 + 0.5, 0.012, 0x5a4020);
+    }
+    // the driveway bollards, lanterns on the gate pillars
+    for (const z of [6.4, 8.4, 10.3]) { b.cy('y|vcg', 3.75, 0, z, 0.07, 0.62, 0x26282c, 10); b.cy('y|emi', 3.75, 0.5, z, 0.072, 0.08, 0xfff1d6, 10); b.fq('y|glow', 3.75 - 0.8, z - 0.8, 3.75 + 0.8, z + 0.8, 0.012, 0x6a5a40); solid(0, 3.65, z - 0.1, 3.85, z + 0.1, 0.62, false); }
+    for (const x of [-0.85, 0.85]) { b.bx('y|vcg', x, 1.35, FZ - 0.05, 0.22, 0.04, 0.22, 0x26282c); b.bx('y|emi', x, 1.39, FZ - 0.05, 0.16, 0.18, 0.16, 0xffd9a0); b.bx('y|vcg', x, 1.57, FZ - 0.05, 0.24, 0.04, 0.24, 0x26282c); b.fq('y|glow', x - 1.1, FZ - 1.2, x + 1.1, FZ + 1.0, 0.014, 0x6a4a24); }
+    // damp patches by the curb (the sprinklers ran at midnight): the lamps and the moon smear in them
+    for (const [x, z, w, d] of [[-8.2, 14.05, 2.4, 0.7], [-2.6, 13.95, 1.6, 0.55], [5.6, 14.1, 2.8, 0.8], [11.2, 14.0, 1.8, 0.6], [-5.8, 20.95, 2.2, 0.6], [8.4, 21.0, 1.9, 0.55], [-11.0, 12.3, 1.3, 0.7], [-0.2, 12.2, 1.1, 0.5]])
+      b.fq('y|pud', x - w / 2, z - d / 2, x + w / 2, z + d / 2, z > 13.5 && z < 21.5 ? -0.055 : 0.065, 0xffffff);
+  },
+  // the master bedroom TV left on (crypto news), its light leaking under the door; on low, the moon's window patches
+  nightInterior(T) {
+    const C = this.C, MO = this.MOON, b = this.builder(); b.k = 1;
+    const scr = new T.Mesh(this.own(new T.PlaneGeometry(1.3, 0.72)), this.own(new T.MeshBasicMaterial({ map: this.X.atlas, color: 0xffffff })));
+    const ch = this.P.chart, uv = scr.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) > 0.5 ? ch[2] : ch[0], uv.getY(i) > 0.5 ? ch[3] : ch[1]);
+    scr.rotation.y = -Math.PI / 2; scr.position.set(-1.645, 4.325, -2.5); this.G.u.add(scr); this.tvScr = scr;
+    b.fq('u|pwrG', -4.4, -3.5, -1.7, -1.5, 3.012, 0x1a2660);
+    const lk = new T.Mesh(this.own(new T.PlaneGeometry(0.85, 0.95)), this.M.leak); lk.rotation.x = -Math.PI / 2; lk.position.set(-1.075, 3.016, -0.85); lk.renderOrder = 3; this.G.u.add(lk); this.leak = lk;
+    this._mdoor = this.doors.find(d => d.id === 'master');
+    // the pool's caustics dancing on the back wall (either side of the slider)
+    this.causM = [];
+    for (const [x0, x1] of [[-8.0, -6.7], [-3.3, 0.4]]) {
+      const g = this.own(new T.PlaneGeometry(x1 - x0, 2.6, 1, 2)), col = []; for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) + 1.3, k = y < 0.1 ? 0.35 : y < 1.4 ? 1 : 0; col.push(0.42 * k, 0.9 * k, 1.0 * k); }
+      g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      const uv2 = g.attributes.uv; for (let i = 0; i < uv2.count; i++) uv2.setXY(i, (uv2.getX(i) * (x1 - x0) + x0) * 0.45, uv2.getY(i) * 2.6 * 0.45);
+      const m = new T.Mesh(g, this.M.caus); m.rotation.y = Math.PI; m.position.set((x0 + x1) / 2, 1.3, C.HOUSE.z0 - 0.21); m.renderOrder = 2; this.G.y.add(m); this.causM.push(m);
+    }
+    // the moon through the windows (low quality draws them; med/high get them from the moon's shadow map)
+    const wins = (this._wins || []).concat([[0, 'x', C.HOUSE.z0, -6.6, -3.4, 0.05, 2.15, -1]]);
+    for (const [L, axis, c, a0, a1, sill, head, out] of wins) {
+      if (axis === 'x' ? out * MO.z <= 0 : out * MO.x <= 0) continue;
+      const f = L * C.FH, P4 = [[a0, sill], [a1, sill], [a1, head], [a0, head]].map(([a, h]) => { const s = h / MO.y; return axis === 'x' ? [a - MO.x * s, f + 0.013, c - MO.z * s] : [c - MO.x * s, f + 0.013, a - MO.z * s]; });
+      const e1x = P4[1][0] - P4[0][0], e1z = P4[1][2] - P4[0][2], e2x = P4[2][0] - P4[0][0], e2z = P4[2][2] - P4[0][2];
+      if (e1z * e2x - e1x * e2z < 0) P4.reverse();
+      b.q4((L ? 'u' : 'g') + '|moonP', P4, 0x9fb4ff);
+    }
+    b.flush(this.G);
+  },
+  // scale the hemisphere (and, on low, the moon) down inside the house: a shader patch on the house's own materials
+  nightPatch(mat) {
+    if (!mat || !mat.isMeshStandardMaterial || mat.userData.hsN) return;
+    const T = this.H.T, U = this.nightU, lfb = T.ShaderChunk && T.ShaderChunk.lights_fragment_begin;
+    const dl = 'getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );', hl = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );';
+    if (!lfb || lfb.indexOf(dl) < 0 || lfb.indexOf(hl) < 0) return;      // a different three.js: leave the material alone
+    mat.userData.hsN = true; this._patched = (this._patched || 0) + 1;
+    const chunk = lfb.replace(dl, dl + ' directLight.color *= hsMoonK;').replace(hl, 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry ) * hsAmbK;');
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.hsBox = U.box; sh.uniforms.hsK = U.k;
+      sh.vertexShader = 'varying vec3 vHsW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvHsW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vHsW;\nuniform vec4 hsBox;\nuniform vec3 hsK;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>',
+        'float hsIn = step(hsBox.x, vHsW.x) * step(vHsW.x, hsBox.z) * step(hsBox.y, vHsW.z) * step(vHsW.z, hsBox.w) * step(vHsW.y, 5.9);\n\tfloat hsMoonK = mix(1.0, hsK.x, hsIn), hsAmbK = mix(1.0, hsK.y, hsIn);\n' + chunk);
+    };
+    mat.customProgramCacheKey = () => 'hsNight1';
+    mat.needsUpdate = true;
+  },
+  // the torch's dusty beam (med/high): brighter along the axis, motes drifting through it
+  beamMat(T) {
+    const U = this.beamU = { uTime: { value: 0 }, uK: { value: 1 }, uCol: { value: new T.Color(0xffe8cc).convertSRGBToLinear() } };
+    return this.own(new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false,
+      vertexShader: 'varying vec2 vUv; varying float vF; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `uniform float uTime, uK; uniform vec3 uCol; varying vec2 vUv; varying float vF;
+        float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main(){
+          float along = vUv.y, fall = pow(along, 1.7) * smoothstep(0.0, 0.3, along), edge = pow(vF, 2.0);
+          vec2 q = vec2(vUv.x * 22.0, vUv.y * 10.0);
+          float dust = n2(q + vec2(uTime * 0.08, -uTime * 0.12)) * 0.6 + n2(q * 2.7 + vec2(-uTime * 0.15, uTime * 0.06)) * 0.4;
+          float motes = smoothstep(0.86, 0.98, n2(q * 4.6 + vec2(uTime * 0.25, uTime * 0.1)));
+          float a = fall * edge * (0.035 + 0.06 * dust + 0.3 * motes) * uK;
+          gl_FragColor = vec4(uCol * a, 1.0); }` }));
+  },
+  // per frame: eye adaptation in/out, the moon-shadow cadence, the TV flicker + the leak, the pool, the dust
+  nightStep(dt) {
+    const L = this.L, S = this.S, I = this._int, t = S.t; if (!L || !I) return;
+    const cam = this.H.cam, inn = this.inHouse(cam.x || 0, cam.z || 0, 0.1), tgt = this.ov ? this.EXP.ov : inn ? this.EXP.in : this.EXP.out;
+    I.exposure += (tgt - I.exposure) * (1 - Math.exp(-1.8 * Math.min(0.1, dt)));
+    if (L.moon.castShadow) { const A = this.cur(), out = A && !this.inHouse(A.x, A.z, 0.2); this._msN = (this._msN || 0) + 1; const every = this.q === 'high' ? (out ? 1 : 4) : (out ? 2 : 8); if (this._msN % every === 0 || this._doorMove) L.moon.shadow.needsUpdate = true; this._doorMove = false; }
+    const pw = S.power > 0 ? 0 : 1, cut = ((t * 0.37) % 1) < 0.07 ? 0.5 : 1, fl = (0.74 + 0.14 * Math.sin(t * 7.3) * Math.sin(t * 2.1) + 0.08 * Math.sin(t * 23.0)) * cut * pw;
+    if (this.tvScr) { const v = pw ? 0.25 + 0.75 * fl : 0.02; this.tvScr.material.color.setRGB(v, v, v); }
+    if (L.tv) L.tv.intensity = (S.loud ? 0.3 : 0.8) * fl;
+    if (this.leak) { const d = this._mdoor, k = 0.7 * fl * Math.max(0, 1 - (d ? d.open : 0) * 3); this.leak.material.opacity = k; this.leak.visible = k > 0.01; }
+    if (this.X.water) this.X.water.offset.set(t * 0.011, t * 0.006);
+    if (this.X.caus) this.X.caus.offset.set(Math.sin(t * 0.23) * 0.25 + t * 0.012, Math.cos(t * 0.19) * 0.18 + t * 0.004);
+    if (this.beamU) this.beamU.uTime.value = t;
   },
   makeDoor(T, d) {
     const C = this.C, y0 = d.L * C.FH, w = d.a1 - d.a0, lay = d.id === 'gate' ? 'y' : d.L ? 'u' : 'g';
@@ -705,7 +879,7 @@ const HHouse = {
     const Y = L => L * 3;
     const glowW = (L, axis, c, a, y, w, h, col, side) => { // a soft glow quad on a wall (LED spill): axis 'x' = wall at z=c facing side, 'z' = wall at x=c
       const lay = L ? 'u' : 'g'; if (axis === 'x') b.qd(lay + '|pwrG', a, Y(L) + y, c + side * 0.02, w, h, side > 0 ? 0 : Math.PI, [0, 0, 1, 1], col); else b.qd(lay + '|pwrG', c + side * 0.02, Y(L) + y, a, w, h, side > 0 ? Math.PI / 2 : -Math.PI / 2, [0, 0, 1, 1], col); };
-    const pool = (L, x0, z0, x1, z1) => b.fq((L ? 'u' : 'g') + '|moonP', x0, z0, x1, z1, Y(L) + 0.012, 0x9fb4ff);
+    const pool = () => {};   // the moon's window patches are cast from the real windows in nightInterior()
     b.k = IN;
     /* ===== entry ===== */
     F(0, -1.42, 4.1, -1.02, 4.92, 0, 0.82, 0x3a2a20, 'wood', true); F(0, -1.42, 4.1, -1.0, 4.92, 0.82, 0.86, 0x2a2a2a);
@@ -890,28 +1064,48 @@ const HHouse = {
   },
 
   /* ---------------------------------------------------------------- lights (a fixed set: counts never change, so no shader recompiles) */
+  /* ~2 a.m.: a low moon behind the house (long shadows toward the street), sodium lamps on the street, the villa dark
+     but for its standby + garden lights. MOON = unit vector toward the moon. */
+  MOON: { x: -0.3, y: 0.38, z: -0.875 },
+  LAMPS: [[-11.5, 12.8, 1], [13.5, 12.8, 1], [1.5, 22.2, -1]],       // sodium street lamps: x, z, facing (+1 = arm over the road toward +z)
   lights(T) {
-    const sc = this.scene, low = this.q === 'low', L = this.L = {}; this._lights = [];
+    const sc = this.scene, low = this.q === 'low', hi = this.q === 'high', L = this.L = {}; this._lights = [];
     const add = l => { sc.add(l); this._lights.push(l); if (l.target) sc.add(l.target); return l; };
-    L.hemi = add(new T.HemisphereLight(0x3a4f7a, 0x10140c, 0.42));
-    L.moon = add(new T.DirectionalLight(0xa8bcff, 0.62)); L.moon.position.set(-22, 32, 26); L.moon.target.position.set(0, 0, 0);
-    L.torch = add(new T.SpotLight(0xfff0d8, 0, 17, 0.44, 0.55, 1.5));
-    if (!low) { const s = L.torch.shadow; L.torch.castShadow = true; s.mapSize.set(this.q === 'high' ? 1024 : 512, this.q === 'high' ? 1024 : 512); s.bias = -0.0008; s.normalBias = 0.02; s.camera.near = 0.15; s.camera.far = 17; }
-    L.otorch = add(new T.SpotLight(0xfff6e4, 0, 13, 0.4, 0.5, 1.6));
-    L.pool = add(new T.PointLight(0x38d8ff, 1.5, 10, 1.6)); L.pool.position.set(-2.5, -0.6, -12.5);
-    L.street = add(new T.PointLight(0xffaa5c, 1.6, 18, 1.5)); L.street.position.set(-11.5, 5.2, 13);
+    const MO = this.MOON;
+    // (light colours are not linearised by the engine: these are linear values, kept low for a night)
+    L.hemi = add(new T.HemisphereLight(0x2a3f6e, 0x0a0c10, this.HEMI));
+    L.moon = add(new T.DirectionalLight(0x7d98e0, 0.3)); L.moon.target.position.set(0, 0, 1); L.moon.position.set(MO.x * 60, MO.y * 60, 1 + MO.z * 60);
+    if (!low) { // the moon is the outdoor shadow light: static world, refreshed on a cadence (see nightStep)
+      const s = L.moon.shadow, n = hi ? 2048 : 1024; L.moon.castShadow = true; s.mapSize.set(n, n); s.bias = -0.0005; s.normalBias = 0.05;
+      const c = s.camera; c.left = -31; c.right = 31; c.top = 31; c.bottom = -31; c.near = 2; c.far = 130; c.updateProjectionMatrix();
+      s.autoUpdate = false; s.needsUpdate = true;
+    }
+    L.torch = add(new T.SpotLight(0xffeedd, 0, 18, 0.5, 0.82, 1.5));
+    if (!low) { const s = L.torch.shadow; L.torch.castShadow = true; s.mapSize.set(hi ? 1024 : 512, hi ? 1024 : 512); s.bias = -0.0008; s.normalBias = 0.02; s.camera.near = 0.15; s.camera.far = 18; }
+    L.otorch = add(new T.SpotLight(0xfff6e4, 0, 13, 0.42, 0.7, 1.6));
+    L.pool = add(new T.PointLight(0x2ad8ff, 1.1, 11, 1.6)); L.pool.position.set(-2.5, 0.25, -12.5);   // the underwater light, bouncing on the patio + the back wall
+    L.street = add(new T.PointLight(0xff9a40, 1.5, 16, 2)); L.street.position.set(-11.5, 4.9, 13.6);
     L.motion = add(new T.PointLight(0xfff2d8, 0, 11, 1.4));
     L.house = add(new T.PointLight(0xfff1dc, 0, 14, 1.2)); L.house.position.set(-2, 2.3, 0);       // the lights come on when it goes loud
     if (!low) {
-      L.led = add(new T.PointLight(0x8a4dff, 0.7, 7, 1.6)); L.led.position.set(-7.2, 1.6, 1.3);
-      L.led2 = add(new T.PointLight(0x29c8ff, 0.7, 6.5, 1.6)); L.led2.position.set(5, 5.2, -3.8);
-      L.fridge = add(new T.PointLight(0x7fc8ff, 0.35, 3.5, 1.6)); L.fridge.position.set(6.9, 1.2, -0.9);
-      L.house2 = add(new T.PointLight(0xfff1dc, 0, 13, 1.2)); L.house2.position.set(0, 5.3, -1);
+      L.led = add(new T.PointLight(0x8a4dff, 0.8, 7, 1.6)); L.led.position.set(-7.2, 1.6, 1.3);
+      L.led2 = add(new T.PointLight(0x29c8ff, 0.8, 6.5, 1.6)); L.led2.position.set(5, 5.2, -3.8);
+      L.fridge = add(new T.PointLight(0x7fc8ff, 0.45, 3.8, 1.6)); L.fridge.position.set(6.9, 1.2, -0.9);
+      L.house2 = add(new T.PointLight(0xfff1dc, 0, 13, 1.2)); L.house2.position.set(0, 5.3, -1);    // loud: upstairs; otherwise the torch's bounce
+      L.street2 = add(new T.PointLight(0xff9a40, 1.5, 16, 2)); L.street2.position.set(13.5, 4.9, 13.6);
+      L.tv = add(new T.SpotLight(0x7f9cff, 1.1, 7.5, 1.2, 1.0, 1.6)); L.tv.position.set(-1.8, 4.3, -2.5); L.tv.target.position.set(-6.5, 3.3, -2.5);  // Sami fell asleep with the TV on
     }
-    // the street lamp + the fittings that glow
+    // the street lamps (poles, sodium heads, the pools on the asphalt), their halos
     const b = this.builder(); b.k = 1;
-    b.cy('y|vcg', -11.5, 0, 12.8, 0.08, 5.3, 0x3a3d42, 8); b.bx('y|vcg', -11.5, 5.2, 13.1, 0.25, 0.1, 0.7, 0x3a3d42); b.bx('y|emi', -11.5, 5.15, 13.25, 0.2, 0.05, 0.35, 0xffd6a0);
-    b.fq('y|glow', -15, 9.5, -8, 16.5, 0.02, 0xffa050);
+    for (const [x, z, f] of this.LAMPS) {
+      b.cy('y|vcg', x, 0, z, 0.09, 5.3, 0x34373c, 8); b.cy('y|vcg', x, 0, z, 0.16, 0.5, 0x34373c, 8);
+      b.bx('y|vcg', x, 5.1, z + f * 0.45, 0.07, 0.07, 0.9, 0x34373c); b.bx('y|vcg', x, 4.98, z + f * 0.85, 0.34, 0.14, 0.62, 0x2c2f34);
+      b.bx('y|emi', x, 4.95, z + f * 0.85, 0.26, 0.03, 0.5, 0xffa24a);
+      b.fq('y|glow', x - 5.5, z + f * 0.85 - 5.5, x + 5.5, z + f * 0.85 + 5.5, 0.02, 0xa8541a);
+      b.fq('y|glow', x - 2.2, z + f * 0.85 - 2.2, x + 2.2, z + f * 0.85 + 2.2, 0.025, 0x6a3410);
+      const h = new T.Sprite(this.M.halo); h.position.set(x, 4.9, z + f * 0.85); h.scale.setScalar(1.9); h.renderOrder = 3; sc.add(h);
+      this.solid(0, x - 0.18, z - 0.18, x + 0.18, z + 0.18, 5, false);
+    }
     b.flush(this.G);
   },
 
@@ -919,7 +1113,7 @@ const HHouse = {
   buildActors(T) {
     const sc = this.scene, M = this.M, low = this.q === 'low';
     // Sami Crypto, asleep upstairs
-    const orig = HModels.person('civ', { seed: 4242 }); orig.fromModels = true; sc.add(orig.group); if (orig.mesh) orig.mesh.castShadow = !low;
+    const orig = HModels.person('civ', { seed: 4242 }); orig.fromModels = true; sc.add(orig.group); if (orig.mesh) { orig.mesh.castShadow = !low; orig.mesh.receiveShadow = !low; }
     this.owner = { rig: orig, x: 0, z: 0, y: 3, L: 1, h: 0, st: 'sleep', sus: 0, seen: 0, t: 0, at: 0, path: null, pi: 0, tx: 0, tz: 0, tL: 1, look: 0, lastN: null, snoreT: 2, line: 0, chaseT: 0, sp: 0, tired: 0 };
     // the dog: a stocky low-poly mutt called Feature
     const dg = new T.Group(), dm = this.own(new T.MeshStandardMaterial({ color: 0xb98a52, roughness: 0.9 })), dd = this.own(new T.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 }));
@@ -950,7 +1144,7 @@ const HHouse = {
     // noise rings (pooled), the torch cone, glints, loot props
     this.rings = []; for (let i = 0; i < 6; i++) { const r = new T.Mesh(this.own(new T.PlaneGeometry(2, 2)), M.ring.clone()); this.own(r.material); r.rotation.x = -Math.PI / 2; r.visible = false; r.renderOrder = 4; sc.add(r); this.rings.push({ m: r, t: 1, r: 1, col: 0 }); }
     const cg = this.own(new T.CylinderGeometry(0.06, 1.7, 6, 18, 1, true)); cg.translate(0, -3, 0); cg.rotateX(-Math.PI / 2);
-    this.beam = new T.Mesh(cg, M.cone); this.beam.renderOrder = 5; this.beam.visible = false; sc.add(this.beam);
+    this.beamU = null; this.beam = new T.Mesh(cg, low ? M.cone : this.beamMat(T)); this.beam.renderOrder = 5; this.beam.visible = false; sc.add(this.beam);
     this.obeam = new T.Mesh(cg, M.cone); this.obeam.renderOrder = 5; this.obeam.visible = false; sc.add(this.obeam);
     this.loot = this.LOOT.map(r => {
       const g = this.prop(r[1]); g.position.set(r[3], r[2] * 3 + r[4], r[5]); if (r[0] === 'cold' || r[0] === 'phone') g.rotation.y = 0.4; this.G[r[2] ? 'u' : 'g'].add(g);
@@ -1243,10 +1437,10 @@ const HHouse = {
     const moved = Math.hypot(A.x - ox, A.z - oz); A.spd = moved / dt;
     if (A.spd > 0.2) A.h = this.turn(A.h, Math.atan2(A.vx, A.vz), 10 * dt);
     else if (A.torch) A.h = this.turn(A.h, cam.yaw, 4 * dt);
-    // footsteps -> noise
+    // footsteps -> noise: one per STEP metres, on the gait phase the pose is driven by (the planted foot lands with it)
     A.stepD += moved;
-    const si = st === 'run' ? 2 : st === 'sneak' ? 0 : 1;
-    if (A.stepD > C.STEP[si]) { A.stepD = 0; this.footstep(A, si); }
+    const si = st === 'run' ? 2 : st === 'sneak' ? 0 : 1, g0 = A.gp || 0; A.gp = g0 + Math.PI * moved / C.STEP[si];
+    if (Math.floor(A.gp / Math.PI) > Math.floor(g0 / Math.PI)) { A.stepD = 0; this.footstep(A, si); }
     this.interactions(A, false);
   },
   turn(a, b, k) { return a + HX.wrapAngle(b - a) * Math.min(1, k); },
@@ -1521,7 +1715,11 @@ const HHouse = {
     if (this.H.cam) this.H.cam.shake = 0.4;
     try { if (this.o.onLoud) this.o.onLoud(why); } catch (e) { console.error(e); }
   },
-  lightsLoud(on) { const L = this.L; L.house.intensity = on ? 1.7 : 0; if (L.house2) L.house2.intensity = on ? 1.5 : 0; L.hemi.intensity = on ? 0.7 : 0.42; },
+  lightsLoud(on) {
+    const L = this.L; L.house.intensity = on ? 1.7 : 0; L.hemi.intensity = on ? this.HEMI * 1.6 : this.HEMI;
+    if (L.house2) { L.house2.intensity = on ? 1.5 : 0; L.house2.position.set(0, 5.3, -1); L.house2.distance = 13; L.house2.color.setHex(0xfff1dc); }
+    if (this.nightU) this.nightU.k.value.y = on ? 0.85 : this.AMB_IN;   // the lights are on inside
+  },
 
   /* ---------------------------------------------------------------- Feature the dog */
   dogStep(dt) {
@@ -1604,16 +1802,17 @@ const HHouse = {
   cutPower() {
     const S = this.S; if (S.power > 0 || S.powerCd > 0) return false;
     S.power = this.C.POWER_T; S.powerCd = this.C.POWER_CD + this.C.POWER_T; this.sfx('powerCut', 'impact', { vol: 0.4 }); this.say('yoav', 'hs_b_power', 0.2, true);
-    this.M.pwr.color.setScalar(0.04); this.M.pwrG.opacity = 0; this.M.pwrA.color.setScalar(0.04); if (this.L.led) { this.L.led.visible = false; this.L.led2.visible = false; this.L.fridge.visible = false; }
+    this.M.pwr.color.setScalar(0.04); this.M.pwrG.opacity = 0; this.M.pwrA.color.setScalar(0.04); this.powerLights(false);
     return true;
   },
+  powerLights(on) { const L = this.L; if (L.led) { L.led.intensity = on ? 0.8 : 0; L.led2.intensity = on ? 0.8 : 0; L.fridge.intensity = on ? 0.45 : 0; } },
   timers(dt) {
     const S = this.S;
-    if (S.power > 0) { S.power -= dt; if (S.power <= 0) { S.power = 0; this.M.pwr.color.setScalar(1); this.M.pwrG.opacity = 0.55; this.M.pwrA.color.setScalar(1); if (this.L.led) { this.L.led.visible = true; this.L.led2.visible = true; this.L.fridge.visible = true; } } }
+    if (S.power > 0) { S.power -= dt; if (S.power <= 0) { S.power = 0; this.M.pwr.color.setScalar(1); this.M.pwrG.opacity = 0.55; this.M.pwrA.color.setScalar(1); this.powerLights(true); } }
     if (S.powerCd > 0) S.powerCd = Math.max(0, S.powerCd - dt);
     if (S.police > 0) { S.police -= dt; if (S.police <= 0) { S.police = 0; this.fail('busted'); } }
     // the doors swing
-    for (const d of this.doors) if (Math.abs(d.open - d.target) > 0.001) { d.open += Math.sign(d.target - d.open) * Math.min(Math.abs(d.target - d.open), dt * 2.2); this.doorPose(d); }
+    for (const d of this.doors) if (Math.abs(d.open - d.target) > 0.001) { d.open += Math.sign(d.target - d.open) * Math.min(Math.abs(d.target - d.open), dt * 2.2); this.doorPose(d); this._doorMove = true; }
     // the painting slides, the safe door swings
     const pz = this.S.painting ? 3.45 : 2.55; this.painting.position.z += (pz - this.painting.position.z) * Math.min(1, dt * 5);
     const sr = this.S.safe ? -1.9 : 0; this.safeDoor.rotation.y += (sr - this.safeDoor.rotation.y) * Math.min(1, dt * 3);
@@ -1654,15 +1853,25 @@ const HHouse = {
   /* ======================================================================= rigs, props, the torch, glints, rings */
   animate(dt) {
     const S = this.S, A = this.cur(), L = this.L, cam = this.H.cam;
+    // gaits: one footfall per STEP metres; a pose's clock comes from the gait phase (gp: a footfall at every multiple of pi),
+    // so the planted foot lands with the footstep sound + noise ring, and the stride (k) matches the step length
+    const C = this.C, GA = (window.HModels && HModels.GAIT) || {}, CAD = this.CAD;
     for (const m of this.members) {
-      const rig = m.rig; m.at += dt * (0.6 + (m.spd || 0) * 1.3);
+      const rig = m.rig; m.at += dt;
       if (m.role === 'ov') { rig.setPose('sit', S.t, 1); continue; }
       if (m.inCar) continue;
-      let p = 'idle', k = 1;
+      const si = m.run ? 2 : m.stance === 'sneak' ? 0 : 1, mv = (m.spd || 0) > 0.25 && !(m.busy > 0);
+      if (m !== A) m.gp = (m.gp || 0) + Math.PI * (m.spd || 0) * dt / C.STEP[si];      // the active member's advances in control()
+      let p = 'idle', k = 1, tt = m.at;
       if (m.busy > 0) { p = m.busyPose || 'kneel'; k = 1; }
-      else if ((m.spd || 0) > 0.25) { if (m.run) { p = 'run'; k = 1; } else if (m.stance === 'sneak') p = this.pose('sneak', 'walk'); else if (m.w > m.cap * 0.5) p = this.pose('carryBag', 'walk'); else if (m.torch) p = this.pose('flash', 'walk'); else p = 'walk'; }
+      else if (mv) {
+        if (m.run) p = 'run'; else if (m.stance === 'sneak') p = this.pose('sneak', 'walk'); else if (m.w > m.cap * 0.5) p = this.pose('carryBag', 'walk'); else if (m.torch) p = this.pose('flash', 'walk'); else p = 'walk';
+        const cad = CAD[p] || 0.92; tt = ((m.gp || 0) + Math.PI / 2) / (6.2832 * cad);
+        k = GA[p] ? HX.clamp(C.STEP[si] * 2 * cad / GA[p], 0.3, 1.2) : HX.clamp(C.STEP[si] / (p === 'run' ? 1.2 : 0.72), 0.5, 1.1);
+      }
       else if (m.stance === 'sneak' || (m !== A && this.owner.st !== 'sleep')) p = this.pose('crouch', 'idle');
-      try { rig.setPose(p, m.at, k); } catch (e) { rig.setPose('idle', m.at, 1); }
+      if (m === A && m.torch) { rig.aimYaw = HX.clamp(HX.wrapAngle(cam.yaw - m.h), -1.2, 1.2); rig.aimPitch = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6; }
+      try { rig.setPose(p, tt, k); } catch (e) { rig.setPose('idle', m.at, 1); }
       if (rig.torch) rig.torch.visible = !!m.torch;
     }
     if (this.driver) { try { this.driver.rig.setPose('drive', S.t, 1); } catch (e) {} }
@@ -1673,15 +1882,21 @@ const HHouse = {
     else if (O.st === 'chase') orig.setPose(O.sp > 0.3 ? 'run' : this.pose('startled', 'point'), O.at, 1);
     else orig.setPose(O.sp > 0.2 ? 'walk' : 'idle', O.at, 1);
     this.zz.visible = O.st === 'sleep'; if (this.zz.visible) { const u = (S.t * 0.4) % 1; this.zz.position.set(-7.5 + u * 0.3, 4.1 + u * 0.7, this.BED.z); this.zz.material.opacity = 0.85 * Math.sin(u * Math.PI); }
-    // the torch light follows the active member's aim
+    // the torch light follows the active member's aim, from the torch in the hand (the hero light; its bounce lights the room softly)
+    this.placeRigs();
     const tOn = A && A.role === 'in' && A.torch && !A.inCar;
-    L.torch.intensity = tOn ? 2.6 : 0; this.beam.visible = !!tOn;
+    L.torch.intensity = tOn ? 2.2 : 0; this.beam.visible = !!tOn;
     if (tOn) {
-      const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), py = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6;
-      const hx = A.x + Math.sin(A.h) * 0.3 + Math.cos(A.h) * 0.16, hz = A.z + Math.cos(A.h) * 0.3 - Math.sin(A.h) * 0.16, hy = A.y + 1.2;
+      const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), py = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6, an = A.rig.flashAnchor, v = this._v;
+      let hx = A.x + Math.sin(A.h) * 0.3 + Math.cos(A.h) * 0.16, hz = A.z + Math.cos(A.h) * 0.3 - Math.sin(A.h) * 0.16, hy = A.y + 1.2;
+      if (an && an.getWorldPosition) { an.updateWorldMatrix(true, false); an.getWorldPosition(v); if (Math.abs(v.x - A.x) + Math.abs(v.z - A.z) < 1.2 && Math.abs(v.y - A.y - 1.1) < 0.7) { hx = v.x; hy = v.y; hz = v.z; } }
       L.torch.position.set(hx, hy, hz); L.torch.target.position.set(hx + fx * 6, hy + py * 6, hz + fz * 6); L.torch.target.updateMatrixWorld();
-      this.beam.position.set(hx, hy, hz); this.beam.lookAt(hx + fx, hy + py, hz + fz); this.beam.material.opacity = this.q === 'low' ? 0.1 : 0.06;
-    }
+      this.beam.position.set(hx, hy, hz); this.beam.lookAt(hx + fx, hy + py, hz + fz); if (!this.beamU) this.beam.material.opacity = 0.1;
+      if (L.house2 && !S.loud) {
+        const fl = A.L * C.FH, sW = this.seg(A.L, hx, hz, hx + fx * 9, hz + fz * 9, 'cam') * 9, sF = py < -0.01 ? (hy - fl) / -py : 99, sd = Math.min(sW, sF, 9);
+        L.house2.position.set(hx + fx * (sd - 0.45), Math.max(fl + 0.3, hy + py * sd + 0.35), hz + fz * (sd - 0.45)); L.house2.distance = 4.8; L.house2.color.setHex(0xffdcb8); L.house2.intensity = 0.5 * Math.max(0, 1 - sd / 11);
+      }
+    } else if (L.house2 && !S.loud) L.house2.intensity = 0;
     // Sami's torch while he searches or chases
     const oOn = O.st === 'search' || O.st === 'back' || O.st === 'chase';
     L.otorch.intensity = oOn ? 2.4 : 0; this.obeam.visible = oOn;
@@ -1702,8 +1917,9 @@ const HHouse = {
     }
     // noise rings
     for (const g of this.rings) { if (g.t >= 1) continue; g.t = Math.min(1, g.t + dt * 1.6); const e = 1 - Math.pow(1 - g.t, 2); g.m.scale.setScalar(g.r * e); g.m.material.opacity = 0.75 * (1 - g.t); if (g.t >= 1) g.m.visible = false; }
-    this.placeRigs();
+    this.nightStep(dt);
   },
+  CAD: { walk: 0.92, run: 1.45, carry: 0.92, sneak: 0.7, flash: 0.85, carryBag: 0.9 },   // pose cycles per second of pose time (models.js)
   placeRigs() {
     if (!this.active || !this.members) return;
     for (const m of this.members) { const g = m.rig.group; if (g.parent !== this.scene) this.scene.add(g); g.visible = !m.inCar; g.position.set(m.x, m.y, m.z); g.rotation.set(0, m.h, 0);
