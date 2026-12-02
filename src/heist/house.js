@@ -360,7 +360,7 @@ const HHouse = {
     { const [c, g] = cv(256, 256); g.fillStyle = '#c9c3b8'; g.fillRect(0, 0, 256, 256); speck(g, 256, 256, 700, ['#d8d2c8', '#b8b1a5', '#e2ddd4'], 0.05, 0.14, 6, 30); g.fillStyle = '#7b756b'; for (const p of [0, 128]) { g.fillRect(p, 0, 2, 256); g.fillRect(0, p, 256, 2); } X.tile = tx(c); }
     { const [c, g] = cv(256, 256); for (let r = 0; r < 4; r++) { let x = -((r * 97) % 140); while (x < 256) { const w = 110 + R() * 70, v = 0.82 + R() * 0.3; g.fillStyle = `rgb(${150 * v | 0},${112 * v | 0},${74 * v | 0})`; g.fillRect(x, r * 64, w - 1, 63); g.fillStyle = 'rgba(40,24,10,.5)'; g.fillRect(x + w - 1, r * 64, 1, 64); x += w; } g.fillStyle = 'rgba(30,18,8,.55)'; g.fillRect(0, r * 64 + 63, 256, 1); }
       g.strokeStyle = 'rgba(60,36,14,.16)'; for (let i = 0; i < 90; i++) { const y = R() * 256; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + R() * 5 - 2, 170, y + R() * 5 - 2, 256, y + R() * 3); g.stroke(); } X.wood = tx(c); }
-    { const [c, g] = cv(128, 128); g.fillStyle = '#5f8f4c'; g.fillRect(0, 0, 128, 128); speck(g, 128, 128, 3200, ['#78a85c', '#4a763c', '#8cb86a', '#3f6634'], 0.2, 0.55, 1, 2.4); X.grass = tx(c); }
+    { const [c, g] = cv(128, 128); g.fillStyle = '#6a9a60'; g.fillRect(0, 0, 128, 128); speck(g, 128, 128, 3200, ['#84b276', '#52805a', '#9cc28c', '#46704e'], 0.2, 0.55, 1, 2.4); X.grass = tx(c); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#6e665e'; g.fillRect(0, 0, 128, 128); const cols = ['#b3a698', '#a4978a', '#bfb3a6', '#ac8f80']; for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) { g.fillStyle = cols[(R() * 4) | 0]; g.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14); if (i === 3 && j % 2) g.fillRect(1 - 16, j * 16 + 1, 30, 14); } speck(g, 128, 128, 500, ['#000', '#fff'], 0.03, 0.08, 1, 3); X.paver = tx(c); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#3d6a36'; g.fillRect(0, 0, 128, 128); speck(g, 128, 128, 900, ['#5c9450', '#2b4f27', '#6fa85e', '#244422'], 0.35, 0.8, 3, 7); X.hedge = tx(c); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#b9b4ab'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#7a7268'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 114); g.lineWidth = 1.5; g.strokeRect(15, 15, 98, 98);
@@ -1085,7 +1085,7 @@ const HHouse = {
   /* ---------------------------------------------------------------- lights (a fixed set: counts never change, so no shader recompiles) */
   /* ~2 a.m.: a low moon behind the house (long shadows toward the street), sodium lamps on the street, the villa dark
      but for its standby + garden lights. MOON = unit vector toward the moon. */
-  MOON: { x: -0.28, y: 0.44, z: -0.853 },
+  MOON: { x: -0.26, y: 0.55, z: -0.793 },
   LAMPS: [[-11.5, 12.8, 1], [13.5, 12.8, 1], [1.5, 22.2, -1]],       // sodium street lamps: x, z, facing (+1 = arm over the road toward +z)
   lights(T) {
     const sc = this.scene, low = this.q === 'low', hi = this.q === 'high', L = this.L = {}; this._lights = [];
