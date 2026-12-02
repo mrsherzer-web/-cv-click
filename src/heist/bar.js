@@ -202,12 +202,12 @@ const HBar = {
     if (H.extraScenes) { const i = H.extraScenes.indexOf(this.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     for (const l of this._lights) { if (l.shadow && l.shadow.map) { try { l.shadow.map.dispose(); } catch (e) {} } }
     for (const c of this._cars) { try { if (c.dispose) c.dispose(); } catch (e) {} }
-    for (const p of this.people || []) { try { if (p.rig.mesh && p.rig.mesh.skeleton) p.rig.mesh.skeleton.dispose(); } catch (e) {} }
+    for (const p of (this.people || []).concat(this.nd ? [this.nd.neh, this.nd.dol] : [])) { try { if (p.rig.mesh && p.rig.mesh.skeleton) p.rig.mesh.skeleton.dispose(); if (p.rig.dispose && p.rig.kind && p.rig.kind !== 'civ') p.rig.dispose(); } catch (e) {} }
     if (this.scene) this.scene.traverse(o2 => { if (o2.isMesh && !o2.isSkinnedMesh && o2.geometry && o2.userData.br) o2.geometry.dispose(); });
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
     this._own = []; this._cars = []; this._lights = []; this.people = []; this.dice = null;
     if (this.$) { this.$.root.remove(); this.$ = null; }
-    this.members = []; this.scene = null; this.S = null; this.fx = null; this.N = null;
+    this.members = []; this.scene = null; this.S = null; this.fx = null; this.N = null; this.nd = null; this.bartender = null;
     this._last = res;
     return res;
   },
