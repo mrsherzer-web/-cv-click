@@ -1987,11 +1987,9 @@ const HHouse = {
     const L = A.L, hit = this.seg(L, f.x, f.z, cx, cz, 'cam'), hk = hit < 1 ? Math.max(0.1, hit - 0.1) : 1;
     cs.k = hk < cs.k ? hk : cs.k + (hk - cs.k) * (1 - Math.exp(-3.5 * rdt));
     cx = f.x + (cx - f.x) * cs.k; cz = f.z + (cz - f.z) * cs.k; cy = HX.lerp(ty + 0.25, cy, cs.k);
-    const boom = dist * cs.k, up = boom < 2.1 ? (2.1 - boom) : 0; cy += up * 0.5;          // a short boom (tight rooms) rises over the head: no back-of-the-skull framing
     this.camClear(L, f, cx, cz); cx = this._cc2.x; cz = this._cc2.z;
     if (this.inStair(A.x, A.z)) cy = HX.clamp(cy, A.y + 0.45, 5.55);        // the stairwell is open: follow the climb, no level pop
     else if (this.inHouse(cx, cz, -0.1)) cy = HX.clamp(cy, L * 3 + 0.5, L * 3 + 2.62); else cy = Math.max(cy, 0.4);
-    cs.up = (cs.up || 0) + (up - (cs.up || 0)) * (1 - Math.exp(-6 * rdt));
     if (!this.cp) this.cp = { x: cx, y: cy, z: cz };
     const P = this.cp, k = 1 - Math.exp(-16 * rdt);
     P.x = HX.lerp(P.x, cx, k); P.y = HX.lerp(P.y, cy, k); P.z = HX.lerp(P.z, cz, k);
@@ -2000,7 +1998,7 @@ const HHouse = {
     const sh = (cam.shake || 0); cam.shake = Math.max(0, sh - rdt * 1.5); const s = sh * sh * 0.3;
     c.position.set(P.x + (Math.random() - 0.5) * s, P.y + (Math.random() - 0.5) * s, P.z + (Math.random() - 0.5) * s);
     c.fov = 62; c.updateProjectionMatrix();
-    c.lookAt(f.x + swx, ty + 0.05 + swy - (cs.up || 0) * 0.3, f.z);
+    c.lookAt(f.x + swx, ty + 0.05 + swy, f.z);
     cam.x = P.x; cam.y = P.y; cam.z = P.z;
   },
 
