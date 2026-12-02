@@ -70,6 +70,7 @@
     cs_l_m1: 'פספסת! טוב, תאבד אותם בדרך הקשה.', cs_l_l1: 'תתרחק מהניידות ותישאר מחוץ לטווח הראייה.',
     cs_l_v1: 'נקי. אף אחד מאחורינו.', cs_l_v2: 'לתצפית באי. השמש שוקעת ואנחנו עשירים.', cs_l_v3: 'עכשיו אפשר מוזיקה?', cs_l_v4: 'עכשיו כן.',
     cs_l_c1: 'אחי, לאן אתה הולך?!',
+    cs_m2: 'שש־בש', cs_m2s: 'משימה 2 · לאבה לאונג׳',
   });
   Object.assign(I18N.en, {
     cs_title: 'THE CREW', cs_titleSub: 'YOAV · HADAR · IDO',
@@ -111,6 +112,7 @@
     cs_l_m1: 'You missed it! Fine, lose them the hard way.', cs_l_l1: 'Get away from the cruisers and stay out of sight.',
     cs_l_v1: 'Clean. Nobody behind us.', cs_l_v2: "To the lookout on the island. The sun's going down and we're rich.", cs_l_v3: 'NOW can we have music?', cs_l_v4: 'Now, yes.',
     cs_l_c1: 'Bro, where are you going?!',
+    cs_m2: 'SHESH-BESH', cs_m2s: 'MISSION 2 · LAVA LOUNGE',
   });
 })();
 
@@ -1047,7 +1049,7 @@ const HCrewStory = {
     this.normalTime(); this._pauseWanted = false;
     if (window.HCrewVault && HCrewVault.active) HCrewVault.close();
     if (window.HShop && HShop.active) HShop.close(true);
-    this.mode = 'free'; this.step = 'free'; this.fin = null; this._objSig = ''; this._mk = '';
+    this.mode = 'free'; this.step = 'free'; this.fin = null; this._objSig = ''; this._mk = ''; this.m2Go = false;
     HMission.mode = 'free'; HMission.allowCrime = true; this.setPath(null); HMission.route = null; this.marker(null);
     HAI.reset(); HAI.lockWanted = 0; HAI.patrols = 2; HAI.maxTraffic = 16;
     let gear = this.gear && this.gear.bought.length ? this.gear.bought : null;
@@ -1124,7 +1126,21 @@ const HCrewStory = {
         try { const b = +(localStorage.getItem('kotc_crew_best') || 0); if (HMission.money > b) localStorage.setItem('kotc_crew_best', String(HMission.money)); } catch (e) {}
       }
     }
+    this.m2Marker(pos);
     if (window.HAudio) { HAudio.music(HAI.wanted > 0 ? 'drive' : 'free'); HAudio.musicIntensity(Math.min(3, HAI.wanted)); }
+  },
+  // mission 2 (SHESH-BESH): its marker at the LAVA LOUNGE door; walk in (or pull up slowly) to start it
+  m2Pt() { const W = HWorld.crew2; return W && window.HCrewStory2 ? { x: W.bar.door.x, z: W.bar.door.z + 0.8 } : null; },
+  m2Marker(pos) {
+    const H = this.H, q = this.m2Pt(); if (!q || this.m2Go) return;
+    this.marker(q.x, q.z, 0xff7a2a);
+    const v = H.player.inCar, d = Math.hypot(pos.x - q.x, pos.z - q.z);
+    if (d < (v ? 5 : 2.2) && this.spd(v) < 6 && HAI.wanted === 0 && H.state === 'play' && !(window.HCrew && HCrew.busy())) this.startM2();
+  },
+  startM2() {
+    const H = this.H; this.m2Go = true; HHud.prompt(); HHud.banner(t('cs_m2'), t('cs_m2s'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
+    const opts = Object.assign({}, H.opts, { story: 'crew2', free: false });
+    setTimeout(() => { if (!H.active || HMission.story !== 'crew' || this.mode !== 'free' || !this.m2Go) return; H.stop(); H.start(opts); }, 900);
   },
   restoreFree() {
     const H = this.H, id = HCrew.curId || 'ido';
@@ -1147,6 +1163,7 @@ const HCrewStory = {
     if (this.mode === 'free' && p) {
       const pos = p.inCar || p, R = HCrew.radarRange ? HCrew.radarRange() : 320; // Yoav sees cash from farther away
       for (const c of this.cash) if (!c.taken && Math.abs(c.x - pos.x) < R && Math.abs(c.z - pos.z) < R && Math.hypot(c.x - pos.x, c.z - pos.z) < R) out.push({ x: c.x, z: c.z, kind: 'cash' });
+      const q = this.m2Pt(); if (q && !this.m2Go) out.push({ x: q.x, z: q.z, kind: 'goal', edge: true, label: '2' });
     }
     return out;
   },

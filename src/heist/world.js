@@ -252,6 +252,7 @@ const HWorld = {
     this.buildSky();
     this.buildBounds();
     this.buildCrewPoints();
+    this.buildCrew2Points();
     this.setTimeOfDay(0);
     return this;
   },
@@ -1213,6 +1214,46 @@ const HWorld = {
       escape: [p(bk.back), n(5, 3), n(6, 3), { x: tr.x, z: tr.z }, n(8, 3), n(8, 4), { x: HX.BRIDGE_X0, z: 0 }],
       toLookout: [{ x: HX.BRIDGE_X0, z: 0 }, { x: 570, z: 0 }, { x: HX.BRIDGE_X1, z: 0 }, { x: 905, z: 0 }, { x: 912, z: -25 }, p(this.lookout.carSpot)], // (around the garage's north wing)
     };
+  },
+
+  /* ---------- chapter 3, mission 2 "SHESH-BESH": the LAVA LOUNGE front, the alley behind it, Sami Crypto's street ----------
+     HWorld.crew2 { start:{x,z,h} (the lux outside Ido's), bar:{ park:{x,z,h}, door:{x,z} } (block (1,4), facing the z = 70
+     street), alley:{ park:{x,z,h} (the avenue x = -140, at the mouth of the lane behind the bar), spot:{x,z} (where the five
+     meet), cam:{x,y,z,lx,ly,lz} }, villa:{ park:{x,z,h} } (the north-west edge: the drive's end; the villa is HHouse's scene).
+     The neon front is only built for chapter 3 (both missions), so chapters 2 and 4 look exactly as before. */
+  buildCrew2Points() {
+    this.crew2 = {
+      start: { x: -204, z: 177, h: Math.PI },
+      bar: { park: { x: -162, z: 64.6, h: Math.PI / 2 }, door: { x: -162, z: 60.4 } },
+      alley: { park: { x: -145.7, z: 35, h: 0 }, spot: { x: -154.5, z: 35 }, cam: { x: -166, y: 1.55, z: 35.4, lx: -151, ly: 1.05, lz: 34.8 } },
+      villa: { park: { x: -245, z: -274.6, h: Math.PI / 2 } },
+    };
+    const st = typeof Heist !== 'undefined' && Heist.opts ? Heist.opts.story : null;
+    if (st === 'crew' || st === 'crew2') { try { this.buildLavaFront(); } catch (e) { console.error(e); } }
+  },
+  buildLavaFront() {
+    const T = this.T, g = new T.Group(); g.name = 'lava-lounge'; this.scene.add(g);
+    const [c, x] = this.canvas(1024, 320);
+    x.fillStyle = '#07040a'; x.fillRect(0, 0, 1024, 320);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    const glowText = (s, font, y, cols) => { x.font = font; for (const [blur, col] of cols) { x.shadowColor = col; x.shadowBlur = blur; x.fillStyle = col; x.fillText(s, 560, y); } x.shadowBlur = 0; };
+    glowText('LAVA LOUNGE', '400 150px "Bebas Neue", Impact, "Arial Narrow", sans-serif', 128, [[38, '#ff5a1f'], [14, '#ff8a3d'], [3, '#ffe2c4']]);
+    glowText('לאבה לאונג׳ · BAR', '900 62px Rubik, sans-serif', 250, [[22, '#ff3fa4'], [6, '#ff9ad2'], [2, '#ffe8f4']]);
+    // the lava lamp icon on the left
+    x.shadowColor = '#ff6a1f'; x.shadowBlur = 26; x.fillStyle = '#ff7a2a';
+    x.beginPath(); x.moveTo(112, 52); x.lineTo(152, 52); x.lineTo(178, 210); x.lineTo(86, 210); x.closePath(); x.fill();
+    x.fillStyle = '#ffd08a'; for (const [bx, by, br] of [[124, 96, 14], [140, 150, 19], [118, 186, 12]]) { x.beginPath(); x.arc(bx, by, br, 0, 6.283); x.fill(); }
+    x.shadowBlur = 0; x.fillStyle = '#3a2a30'; x.fillRect(80, 210, 104, 22); x.fillRect(104, 36, 56, 16);
+    const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding;
+    const d = this.crew2.bar.door, fz = 59 + 0.06; // the facade of the lot at x -173..-151 is at z = 59 (the street is on +z)
+    const sign = new T.Mesh(new T.PlaneGeometry(6.4, 2.0), new T.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
+    sign.position.set(d.x, 4.35, fz + 0.02); g.add(sign); sign.layers.enable(1);
+    const dark = new T.MeshStandardMaterial({ color: 0x15110f, roughness: 0.6, metalness: 0.3 });
+    const door = new T.Mesh(new T.BoxGeometry(1.5, 2.35, 0.12), new T.MeshStandardMaterial({ color: 0x3a0f14, roughness: 0.5, metalness: 0.2, emissive: 0x200408 })); door.position.set(d.x, 0.15 + 1.175, fz); g.add(door);
+    const canopy = new T.Mesh(new T.BoxGeometry(3.0, 0.14, 1.5), dark); canopy.position.set(d.x, 2.85, fz + 0.75); g.add(canopy);
+    const strip = new T.Mesh(new T.BoxGeometry(2.9, 0.04, 0.04), new T.MeshBasicMaterial({ color: 0xff7a2a, toneMapped: false })); strip.position.set(d.x, 2.77, fz + 1.48); g.add(strip); strip.layers.enable(1);
+    const win = new T.Mesh(new T.PlaneGeometry(3.2, 1.5), new T.MeshBasicMaterial({ color: 0x6a1e2c, toneMapped: false })); win.position.set(d.x + 3.6, 1.55, fz + 0.01); g.add(win); // the glowing front window
+    this.addGlows([[d.x, 4.3, fz + 0.6, '#ff6a2a'], [d.x - 2.2, 4.3, fz + 0.6, '#ff3fa4'], [d.x + 2.2, 4.3, fz + 0.6, '#ff8a3d'], [d.x, 2.6, fz + 1.2, '#ffb46a'], [d.x + 3.6, 1.6, fz + 0.5, '#ff4f7a']], 9, 0.22);
   },
 
   /* ---------- glow points (one draw call per size class) ---------- */
