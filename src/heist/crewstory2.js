@@ -145,7 +145,7 @@ const HCrewStory2 = {
     (H.mods || (H.mods = [])).unshift(this.mod); // first: a staged shot swallows the input before HCrew reads it
     HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
     if (this.lab) { this.startLab(); return; }
-    this.ui(); this.wrapPause();
+    this.ui();
     this.light = null; // the alley bulb / neon spill for the staged shots (added now: no shader hitch later; not on 'low')
     if (H.q !== 'low') { this.light = new H.T.PointLight(0xffb070, 0, 16, 2); this.light.position.set(0, -50, 0); H.scene.add(this.light); }
     if (free) { this.toFree(); return; }
@@ -167,7 +167,7 @@ const HCrewStory2 = {
     }
     this.light = null; this.shotS = null; this.mod = null; this.sp = null;
     this.dropExtras(); this.dropProps();
-    this.unwrapPause();
+    if (H) H.pausable = false;
     if (HHud.el) HHud.el.classList.remove('c2-cine');
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this._objSig = ''; this._mk = '';
@@ -221,71 +221,54 @@ const HCrewStory2 = {
     if (five) this.makeExtras(!!kit);
     return this.car;
   },
-  // the night kit for the house: dark everyday clothes (HModels outfit 'night'); Hadar's neck gaiter up. The rigs go into
-  // HCrew's 'masked' slot, so setMasked() swaps them in wherever the member is (in the car, on foot)
+  // the night kit for the house: dark everyday clothes (HModels outfit 'night'); Hadar's neck gaiter up. HCrew.setOutfit
+  // dresses each of them wherever they are (in the car, on foot); setOutfit(id, null) is back to their own clothes
   nightKit() {
     if (!(window.HModels && HModels.CREW2) || !window.HCrew || !HCrew.active) return;
     for (const id of this.IDS) {
-      const m = this.member(id); if (!m) continue;
+      if (!this.member(id)) continue;
       let rig = null; try { rig = this.H.makePerson(id, { outfit: 'night', masked: id === 'hadar' }); } catch (e) { console.error(e); }
-      if (!rig) continue;
-      if (rig.group.parent) rig.group.parent.remove(rig.group);
-      if (m.masked) HCrew.setMasked(id, false);
-      if (m.rigs.masked && m.rigs.masked !== rig) HCrew._dropRig(m.rigs.masked);
-      m.rigs.masked = rig; HCrew.setMasked(id, true);
+      if (rig) HCrew.setOutfit(id, rig);
     }
   },
-  // Nehorai and Dolev: rigs of our own (the bar builds and frees its own pair), seated in the lux behind the passenger and
-  // on the middle seat (a running joke)
+  dayClothes() { if (window.HCrew && HCrew.active) for (const id of this.IDS) HCrew.setOutfit(id, null); },
+  // Nehorai and Dolev: rigs of our own (the bar builds and frees its own pair), riding in the lux (HCrew.ride) behind the
+  // passenger and on the middle seat (a running joke). night: the house kit; day: the photo (Dolev in flip-flops)
   makeExtras(night) {
     this.dropExtras();
-    const H = this.H, known = !!(window.HModels && HModels.CREW2);
     for (const [id, seat] of [['nehorai', 'rearR'], ['dolev', 'mid']]) {
-      let rig = null;
-      try { rig = known ? H.makePerson(id, night ? { masked: true } : id === 'dolev' ? { shoes: 'flip' } : {}) : H.makePerson('civ', { seed: id === 'dolev' ? 61 : 47 }); } catch (e) { console.error(e); }
-      if (!rig) continue;
-      const e = { id, rig, seat, car: null, pose: 'idle', pk: 1, x: 0, z: 0, h: 0, ph: Math.random() * 3 };
-      if (rig.backpack) rig.backpack.visible = !!night;
+      const rig = this.exRig(id, night); if (!rig) continue;
+      const e = { id, rig, seat, ride: null, pose: 'idle', pk: 1, ph: id === 'dolev' ? 1.3 : 2.6 };
       this.ex.push(e);
       if (this.car) this.seatEx(e, this.car, seat);
     }
   },
-  seatPos(car, seat) {
-    const S = car.rig.seats, a = s => Array.isArray(s) ? s : [s.x, s.y, s.z];
-    const rear = S && S.rearL ? a(S.rearL) : [0.34, 0.3, -0.98];
-    if (seat === 'mid') return [0, rear[1] + 0.05, rear[2] + 0.06];
-    if (S && S[seat]) return a(S[seat]);
-    return seat === 'rearR' ? [-rear[0], rear[1], rear[2]] : rear;
+  exRig(id, night) {
+    const H = this.H, known = !!(window.HModels && HModels.CREW2); let rig = null;
+    try { rig = known ? H.makePerson(id, night ? { masked: true } : id === 'dolev' ? { shoes: 'flip' } : {}) : H.makePerson('civ', { seed: id === 'dolev' ? 61 : 47 }); } catch (e) { console.error(e); }
+    if (rig && rig.backpack) rig.backpack.visible = !!night;
+    return rig;
   },
-  seatEx(e, car, seat) {
-    const rig = e.rig, par = car.rig.body || car.rig.group, s = this.seatPos(car, seat || e.seat);
-    e.car = car; e.seat = seat || e.seat;
-    if (rig.group.parent !== par) par.add(rig.group);
-    rig.group.position.set(s[0], s[1] - (rig.seatHeight || 0.44), s[2]); rig.group.rotation.set(0, 0, 0); rig.group.visible = true;
-    if (rig.shadow) rig.shadow.visible = false;
-    try { rig.setPose('sit', this.H.time + e.ph, 1); } catch (er) {}
-  },
+  seatEx(e, car, seat) { e.seat = seat || e.seat; e.ride = window.HCrew && HCrew.active ? HCrew.ride(e.rig, car, e.seat) : null; },
   standEx(e, x, z, h) {
-    const H = this.H, g = e.rig.group; e.car = null;
+    const H = this.H, g = e.rig.group;
+    if (e.ride && window.HCrew) HCrew.unride(e.rig, x, z, h); e.ride = null;
     if (g.parent !== H.scene) H.scene.add(g);
-    e.x = x; e.z = z; e.h = h; g.position.set(x, HX.groundY(x, z), z); g.rotation.set(0, h, 0); g.visible = true;
+    g.position.set(x, HX.groundY(x, z), z); g.rotation.set(0, h, 0); g.visible = true;
     if (e.rig.shadow) e.rig.shadow.visible = true;
   },
+  // the standing ones (HCrew poses the riders; an interior poses the rigs it was given)
   exTick() {
-    const H = this.H;
+    const H = this.H; if (H.state === 'interior') return;
     for (const e of this.ex) {
-      const rig = e.rig;
-      if (e.car) {
-        if (H.state === 'interior') continue; // (the bar / the house has them)
-        if (!e.car.rig.group.parent) { this.standEx(e, e.car.x + Math.cos(e.car.h) * 1.8, e.car.z - Math.sin(e.car.h) * 1.8, e.car.h); continue; } // the car left the world
-        if (rig.group.parent !== (e.car.rig.body || e.car.rig.group)) this.seatEx(e, e.car, e.seat);
-        try { rig.setPose('sit', H.time + e.ph, 1); } catch (er) {}
-      } else if (rig.group.parent === H.scene && H.state !== 'interior') { try { rig.setPose(e.pose, H.time + e.ph, e.pk); } catch (er) {} }
+      if (e.ride && e.ride.car) continue;
+      const rig = e.rig; if (rig.group.parent === H.scene) { try { rig.setPose(e.pose, H.time + e.ph, e.pk); } catch (er) {} }
     }
   },
   dropExtras() {
     for (const e of this.ex || []) {
       const rig = e.rig; if (!rig) continue;
+      if (e.ride && e.ride.car && window.HCrew && HCrew.active) HCrew.unride(rig);
       if (rig.group.parent) rig.group.parent.remove(rig.group);
       try { if (rig.mesh && rig.mesh.skeleton && !rig._skDisposed) { rig._skDisposed = true; rig.mesh.skeleton.dispose(); } if (rig.dispose && rig.kind && rig.kind !== 'civ') rig.dispose(); } catch (er) {}
     }
@@ -309,7 +292,7 @@ const HCrewStory2 = {
   endShot(snap) {
     const H = this.H; this.shotS = null; this.cine(false);
     if (H && H.camOverride === this._camFn) H.camOverride = null;
-    if (snap && window.HCrew && HCrew.active && HCrew.cur()) HCrew._snapCam(HCrew.cur());
+    if (snap && window.HCrew && HCrew.active) HCrew.snapCam();
   },
   _camApply(dt, c) {
     const s = this.shotS, H = this.H; if (!s) return;
@@ -371,11 +354,7 @@ const HCrewStory2 = {
     }
     if (this.freeze && H.state === 'play') HHud.prompt();
     if (this.ex.length) this.exTick();
-    if (this.step === 'split' && this.sp) {
-      if (H.state === 'done' && !H.paused && (H.pressed('Escape', 'KeyP') || this._padPause)) this.pauseDone(); // (the engine only pauses 'play' / 'interior')
-      this._padPause = false;
-      if (!H.paused) this.splitTick(rdt);
-    }
+    if (this.step === 'split' && this.sp && !H.paused) this.splitTick(rdt);
     this.subTick(rdt);
   },
 
@@ -547,7 +526,7 @@ const HCrewStory2 = {
       if (HCrew.curId !== 'ido') HCrew.switchTo('ido', { force: true, instant: true });
       HCrew.teleport('ido', s.x, s.z, s.h);
       for (const e of this.ex) this.seatEx(e, this.car, e.seat);
-      if (HCrew.cur()) HCrew._snapCam(HCrew.cur());
+      HCrew.snapCam();
     }
     for (const e of this.ex) if (e.rig.setLoad) e.rig.setLoad(1);
     HMission.money = r.value || 0; HHud.resetMoney(HMission.money);
@@ -595,12 +574,15 @@ const HCrewStory2 = {
       this.clearSet(A.park.x, A.park.z, 24);
       if (car) { car.x = A.park.x; car.z = A.park.z; car.h = A.park.h; car.vx = car.vz = 0; car.vF = car.vR = 0; car.w = 0; car.inp.throttle = 0; car.inp.handbrake = true; HVehicle.sync(car, 0); }
       const sp = this.splitStaging();
-      for (const id of this.IDS) { const q = sp.pos[id]; HCrew.unseat(id, q.x, q.z, q.h); HCrew.setPose(id, 'idle'); const rg = this.rigOf(id); if (rg && rg.setMask) rg.setMask(false); }
-      for (const e of this.ex) { const q = sp.pos[e.id]; this.standEx(e, q.x, q.z, q.h); e.pose = 'idle'; if (e.rig.setMask) e.rig.setMask(false); }
+      // back in their own clothes (they changed in the car; the black bags are in the trunk): the five as in the bar
+      for (const id of this.IDS) { const q = sp.pos[id]; HCrew.unseat(id, q.x, q.z, q.h); HCrew.setPose(id, 'idle'); }
+      this.dayClothes();
+      this.dropExtras();
+      for (const id of this.EX) { const rig = this.exRig(id, false); if (!rig) continue; const e = { id, rig, seat: null, ride: null, pose: 'idle', pk: 1, ph: id === 'dolev' ? 1.3 : 2.6 }; this.ex.push(e); const q = sp.pos[id]; this.standEx(e, q.x, q.z, q.h); }
       this.buildLoot(sp);
       if (this.light) { const b = sp.bulb; this.light.color.set(0xffb878); this.light.intensity = 2.6; this.light.distance = 11; this.light.position.set(b.x, b.y - 0.15, b.z - 0.35); }
       this.shot(sp.shot);
-      H.state = 'done'; // the street holds still while they talk (no traffic, no turning toward the player)
+      H.state = 'done'; H.pausable = true; // the street holds still while they talk (no traffic, no turning toward the player); Esc still pauses
       HHud.setObjective(t('c2_title'), [{ t: t('c2_o_split'), cur: true }]); this._objSig = '';
       // the bar's music through the wall
       if (this.hasTrack('lounge')) { this.music('lounge', 0); try { if (HAudio.muffle) HAudio.muffle(0.85, 0.05); } catch (e) {} } else this.music(null);
@@ -684,7 +666,6 @@ const HCrewStory2 = {
       this.at(3.2, () => { this.passedBanner(false); this.results(); });
     }
   },
-  pauseDone() { const H = this.H; H.state = 'play'; try { H.pause(); } finally { H.state = 'done'; } },
   passedBanner(on) {
     if (!this.$) return; const el = this.$.pass;
     if (on) { el.querySelector('.c2-pt').textContent = t('c2_passed'); el.querySelector('.c2-rl').textContent = t('c2_respect') + ' ' + this.ltr('+100'); el.hidden = false; void el.offsetWidth; el.classList.add('on'); this.sfx('star', { vol: 0.8 }); }
@@ -710,7 +691,7 @@ const HCrewStory2 = {
   },
   results() {
     const H = this.H, s = HMission.stats || {}, r = this.houseRes || {}, b = this.barRes || {}, sh = this.shares();
-    this.step = 'results'; this.sp = null; H.state = 'done';
+    this.step = 'results'; this.sp = null; H.state = 'done'; H.pausable = false;
     if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
     HMission.money = sh.crew; HHud.setMoney(HMission.money);
     const el = document.createElement('section'); el.className = 'screen dim c2-res'; el.id = 'hresults'; el.style.zIndex = 9;
@@ -805,17 +786,7 @@ const HCrewStory2 = {
     if (this.mode === 'story' && v === this.car && !this.freeze && this.ex.length && !this.flags.exitLine && ['toVilla', 'chase', 'toAlley'].indexOf(this.step) >= 0) { this.flags.exitLine = true; this.say('dolev', 'c2_l_exit'); }
   },
 
-  /* ======================================================================= pause stats (the pause screen shows ours) */
-  wrapPause() {
-    const H = this.H; if (!H || !H.opts || this._pauseOpts) return;
-    const orig = H.opts.onPause || null, self = this;
-    this._pauseOrig = orig; this._pauseOpts = H.opts;
-    H.opts.onPause = function (on) {
-      if (orig) orig.call(this, on);
-      if (on && self.active) { const el = document.getElementById('pauseStats'); if (el) { try { el.innerHTML = self.pauseStats(); } catch (e) {} } }
-    };
-  },
-  unwrapPause() { if (this._pauseOpts) { if (this._pauseOrig) this._pauseOpts.onPause = this._pauseOrig; else delete this._pauseOpts.onPause; } this._pauseOrig = null; this._pauseOpts = null; },
+  /* ======================================================================= pause stats (main.js shows them on the pause screen) */
   pauseStats() {
     const H = this.H, s = HMission.stats || {}, b = window.HBar && HBar.active ? HBar.result() : this.barRes, sh = (b && b.shots) || {};
     const ph = { intro: 'drive', toBar: 'drive', barIn: 'drive', bar: 'bar', barOut: 'bar', villaStage: 'villa', toVilla: 'villa', villaIn: 'villa', house: 'house', houseOut: 'house', chase: 'chase', toAlley: 'alley', splitIn: 'split', split: 'split' }[this.step] || 'drive';
@@ -877,24 +848,8 @@ const HCrewStory2 = {
     root.innerHTML = `<div class="c2-lb t"></div><div class="c2-lb b"></div><div class="c2-sub"><i></i><span><b></b><span></span></span></div>
       <div class="c2-pass" hidden><div class="c2-band"><span class="c2-pt"></span><span class="c2-rl"></span></div></div>`;
     HHud.el.appendChild(root);
-    if (!this._padEl || this._padEl !== HHud.el) { this._padEl = HHud.el; HHud.el.addEventListener('click', e => { if (this.active && this.step === 'split' && e.target && e.target.closest && e.target.closest('.hh-pause')) this._padPause = true; }, true); }
     const q = s => root.querySelector(s);
     this.$ = { root, sub: q('.c2-sub'), subF: q('.c2-sub i'), subN: q('.c2-sub b'), subT: q('.c2-sub span span'), pass: q('.c2-pass') };
   },
 };
 window.HCrewStory2 = HCrewStory2;
-
-// The mission-2 loading screen: its own card, title and tip (wraps HHud.loading; other chapters are untouched)
-(function () {
-  if (typeof HHud === 'undefined' || HHud._c2Load) return;
-  const base = HHud.loading; HHud._c2Load = true;
-  HHud.loading = function (on, title, text, tip, p) {
-    const m2 = !!(on && window.Heist && Heist.opts && Heist.opts.story === 'crew2' && !Heist.opts.lab && title !== ':(');
-    if (m2 && title !== undefined && typeof t === 'function') title = t('c2_title');
-    if (m2 && tip !== undefined && typeof t === 'function') tip = t(Input.touchMode ? 'c2_tipT' : 'c2_tip');
-    base.call(this, on, title, text, tip, p);
-    const l = this.$ && this.$.load; if (!l || !on || !m2) return;
-    l.style.backgroundImage = 'url(assets/crew2_card.jpg)';
-    const h = l.querySelector('h1'); if (h) h.style.textShadow = '0 0 30px rgba(255,120,50,.7), 0 6px 0 #000';
-  };
-})();

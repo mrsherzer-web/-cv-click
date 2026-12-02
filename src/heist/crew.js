@@ -24,6 +24,14 @@
    HCrew.allow(ids|null)  HCrew.lock(reason|null)   (reason: an I18N key or plain text; true = the default text)
    HCrew.seat(id, car, seat) (the active member always takes the wheel)  HCrew.unseat(id, x?, z?, h?) (no x: by the door)
    HCrew.setMasked(id, bool)  HCrew.teleport(id, x, z, h) (a seated driver moves with the car; a passenger is unseated)
+   HCrew.setOutfit(id, rig|null) dress a member in a rig the caller made (e.g. HModels.person(id, { outfit: 'night' })),
+       wherever the member is (seated, on foot, active); HCrew owns that rig from then on (dropped by the next setOutfit,
+       setMasked, setup or stop). null = back to the member's own rig (plain or masked, per setMasked).
+   HCrew.ride(rig, car, seat) -> { rig, car, seat }   a passenger who is not a member (seat 'passenger'|'rearL'|'rearR'|'mid',
+       'mid' = the middle of the back row): seated and posed every frame (not in an interior: the interior owns the rigs it
+       was given), stood by the door if the car leaves the world (record.car = null then). The caller owns the rig; a new
+       setup() / stop() forgets the riders.  HCrew.unride(rig, x?, z?, h?) (no x: by the door; on foot, idle, in the scene).
+   HCrew.snapCam(id?) put the follow camera straight behind a member (default: the active one), e.g. after a staged shot
    HCrew.setPose(id, pose, k?) (idle pose of an inactive member on foot; also applied to the active one while the
        street is not in 'play', e.g. a staged shot)
    HCrew.onSwitch = (from, to) => {}   when control changes hands (mid-transition)
@@ -89,6 +97,7 @@ const HCrew = {
   SFX_NEW: true,
   focus: { on: false, charge: 1, drain: 6, recharge: 25, k: 0 },
   wheel: { open: false, mode: null, sel: null, vx: 0, vy: 0, k: 0 },
+  riders: [],                              // non-member passengers (ride / unride)
   _tr: null, _allowed: null, _lock: null, _ts: null, _dsOwn: null, _filter: '', _filterW: '', _stash: null, $: null, wantTs: 1, // wantTs: the time scale the wheel / Focus want (1 = none)
   COOL: [0.84, 0.97, 1.16], WARM: [1.16, 0.97, 0.76],
   SLOT_A: [205, 270, 335], // wheel portraits: screen angles (degrees, y down) of the left / top / right slots
@@ -171,7 +180,7 @@ const HCrew = {
     if (this._cars) this._cars.length = 0; this._aiSrc = null; if (this._aiBuf) this._aiBuf.length = 0; // (no cars of an old scene kept alive)
     this._unbind();
     if (this.$ && this.$.root) this.$.root.remove();
-    this.$ = null; this._made = [];
+    this.$ = null; this._made = []; this.riders.length = 0;
   },
   _scratch() {
     const T = this.H.T;
@@ -248,22 +257,73 @@ const HCrew = {
     return true;
   },
   setMasked(id, on) {
-    const m = this.member(id); if (!m || m.masked === !!on) return;
-    const H = this.H, old = m.p.rig, nu = this._rig(m, !!on);
+    const m = this.member(id); if (!m || (m.masked === !!on && !m.rigs.outfit)) return;
+    const out = m.rigs.outfit;
+    this._wear(m, this._rig(m, !!on)); m.masked = !!on;
+    if (out) { delete m.rigs.outfit; this._dropRig(out); }
+  },
+  setOutfit(id, rig) {
+    const m = this.member(id); if (!this.active || !m) return false;
+    const prev = m.rigs.outfit || null;
+    if ((rig || null) === prev) return true;
+    if (rig) { if (rig.group.parent) rig.group.parent.remove(rig.group); rig.group.name = 'crew-' + id + '-outfit'; }
+    this._wear(m, rig || this._rig(m, m.masked));
+    if (rig) m.rigs.outfit = rig; else delete m.rigs.outfit;
+    if (prev) this._dropRig(prev);
+    this._statusT = 0;
+    return true;
+  },
+  // swap the rig a member wears: the new one takes the old one's place, pose and visibility
+  _wear(m, nu) {
+    const H = this.H, old = m.p.rig; if (nu === old) return;
     (old.group.parent || H.scene).add(nu.group);
     nu.group.position.copy(old.group.position); nu.group.rotation.copy(old.group.rotation); nu.group.visible = old.group.visible;
     if (old.bag && nu.bag) nu.bag.visible = old.bag.visible;
     if (old.group.parent) old.group.parent.remove(old.group);
-    m.p.rig = nu; m.masked = !!on;
+    m.p.rig = nu;
     nu.setPose(old.pose && old.pose !== 'hidden' ? old.pose : 'idle', H.time, 1);
     if (old.pose === 'hidden') nu.setPose('hidden', 0, 0);
     if (m.seat) this._seatRig(m);
+  },
+  snapCam(id) { const m = id ? this.member(id) : this.cur(); if (this.active && m) this._snapCam(m); },
+
+  /* ---------------- riders: passengers who are not members ---------------- */
+  ride(rig, car, seat) {
+    if (!this.active || !rig || !car) return null;
+    let r = null; for (const q of this.riders) if (q.rig === rig) r = q;
+    if (!r) { r = { rig, car: null, seat: null, ph: 0.9 + this.riders.length * 1.7 }; this.riders.push(r); }
+    r.car = car; r.seat = seat || 'rearR';
+    this._seatRider(r);
+    return r;
+  },
+  unride(rig, x, z, h) {
+    let i = -1; for (let k = 0; k < this.riders.length; k++) if (this.riders[k].rig === rig) i = k;
+    if (i < 0) return false;
+    const r = this.riders[i], car = r.car, H = this.H; this.riders.splice(i, 1); r.car = null;
+    if (!H || !H.scene) return true;
+    let spot;
+    if (x !== undefined && x !== null) spot = { x, z, h: h !== undefined && h !== null ? h : car ? car.h : 0 };
+    else if (car) { spot = this._doorSpot(car, r.seat === 'mid' ? 'rearR' : r.seat); if (h !== undefined && h !== null) spot.h = h; }
+    else spot = { x: rig.group.position.x, z: rig.group.position.z, h: rig.group.rotation.y };
+    const g = rig.group; if (g.parent !== H.scene) H.scene.add(g);
+    g.position.set(spot.x, HX.groundY(spot.x, spot.z), spot.z); g.rotation.set(0, spot.h, 0); g.visible = true;
+    if (rig.shadow) rig.shadow.visible = true;
+    rig.setPose('idle', H.time, 1);
+    return true;
+  },
+  _seatRider(r) {
+    const rig = r.rig, car = r.car, par = car.rig.body || car.rig.group, s = this._seatPos(car, r.seat);
+    if (rig.group.parent !== par) par.add(rig.group);
+    rig.group.position.set(s[0], s[1] - (rig.seatHeight || 0.44), s[2]); rig.group.rotation.set(0, 0, 0); rig.group.visible = true;
+    if (rig.shadow) rig.shadow.visible = false;
+    rig.setPose('sit', this.H.time + r.ph, 1);
   },
 
   /* ---------------- seats ---------------- */
   SEATS: { driver: [0.36, 0.3, -0.1], passenger: [-0.36, 0.3, -0.1] },
   _seatPos(car, seat) {
     const S = car.rig.seats, arr = s => Array.isArray(s) ? s : [s.x, s.y, s.z];
+    if (seat === 'mid') { const b = this._seatPos(car, 'rearL'); return [0, b[1] + 0.05, b[2] + 0.06]; } // the middle of the back row (a rider)
     if (S && S[seat]) return arr(S[seat]);
     // no such seat on this model: derive the rear row from the front one
     const front = seat === 'passenger' || seat === 'rearR' ? 'passenger' : 'driver';
@@ -669,7 +729,7 @@ const HCrew = {
         // someone (inactive) was sitting at that wheel: they move over
         for (const o of this.members) if (o !== A && o.seatCar === v && o.seat === 'driver') {
           let free = null;
-          for (const s of ['passenger', 'rearL', 'rearR']) { let used = false; for (const q of this.members) if (q.seatCar === v && q.seat === s) used = true; if (!used) { free = s; break; } }
+          for (const s of ['passenger', 'rearL', 'rearR']) { let used = false; for (const q of this.members) if (q.seatCar === v && q.seat === s) used = true; for (const q of this.riders) if (q.car === v && q.seat === s) used = true; if (!used) { free = s; break; } }
           if (free) { o.seat = free; o.p.inCar = null; this._seatRig(o); } else this.unseat(o.id);
         }
       }
@@ -701,6 +761,12 @@ const HCrew = {
       }
       if (rig.group.parent !== H.scene) { H.scene.add(rig.group); if (rig.shadow) rig.shadow.visible = true; }
       this._idle(m, dt, play, A);
+    }
+    for (let i = this.riders.length - 1; i >= 0; i--) {
+      const r = this.riders[i], car = r.car; if (!car) continue;
+      if (!car.rig.group.parent) { this.unride(r.rig, car.x + Math.cos(car.h) * 1.8, car.z - Math.sin(car.h) * 1.8, car.h); continue; } // the car left the world
+      if (r.rig.group.parent !== (car.rig.body || car.rig.group)) this._seatRider(r);
+      r.rig.setPose('sit', tm + r.ph, 1);
     }
     if (play) { this._carsStep(dt, A); if (A) this._blockPlayer(A); }
   },
