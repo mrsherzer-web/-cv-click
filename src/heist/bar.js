@@ -124,7 +124,7 @@ const HBar = {
     TABLE: { x: 6.5, z: -10.7, w: 1.15, d: 0.62 }, NEH: { x: 7.3, z: -10.7 }, DOL: { x: 5.7, z: -10.7 }, POUF: { x: 6.5, z: -9.62 },
     POOL: { x: 1.4, z: -4.1, w: 2.3, d: 1.3 }, JUKE: { x: 7.6, z: -0.75 }, DJ: { x: 0, z: -11.4 }, WC: { x: -5.6, z: -12.75 }, LAVA: { x: 7.45, z: -3.6 },
     STRANGERS: { x: -2.6, z: -2.9 }, EXIT: { x: 4.5, z: -0.55 },
-    CROWD: { high: 28, med: 21, low: 12 },
+    CROWD: { high: 34, med: 25, low: 14 },
   },
   FACES: { yoav: ['crew_faces', 0, 3], hadar: ['crew_faces', 1, 3], ido: ['crew_faces', 2, 3], nehorai: ['crew2_faces', 0, 2], dolev: ['crew2_faces', 1, 2] },
   ACC: { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', bouncer: '#c9b8ff', bar: '#ffb46a', queue: '#9fb3c8', dj: '#ff4fd8', str: '#ffe08a', toilet: '#9fb3c8' },
@@ -633,12 +633,26 @@ const HBar = {
     for (const [x, z] of this.highT) { b.cy('metal', x, 0, z, 0.24, 0.03, 0x1a1a1c, 12); b.cy('metal', x, 0.03, z, 0.035, 1.0, 0x2a2a2e, 8); b.cy('wood', x, 1.0, z, 0.36, 0.05, 0x3a2214, 16);
       b.cy('glass', x + 0.12, 1.05, z + 0.08, 0.05, 0.03, 0xffffff, 10); for (let k = 0; k < 3; k++) b.cy('vc', x + 0.1 + k * 0.012, 1.075, z + 0.08, 0.004, 0.004, 0xeeeeee, 4);
       b.cy('water', x - 0.15, 1.05, z + 0.05, 0.035, 0.12, 0xd8a030, 8); b.cy('vc', x - 0.15, 1.17, z + 0.05, 0.036, 0.02, 0xf4f0e0, 8); this.circles.push([x, z, 0.4]); }
+    // ---------------- glasses on every surface: pints at all levels, shot glasses (full and empty), bottles, plastic cups
+    const pint = (x, y, z, f) => { b.cy('glass', x, y, z, 0.036, 0.15, 0xffffff, 8, 0.04); if (f > 0) { b.cy('water', x, y + 0.006, z, 0.032, 0.13 * f, 0xd8962a, 8, 0.036); b.cy('vc', x, y + 0.006 + 0.13 * f, z, 0.034 + 0.004 * f, 0.012, 0xf2ecdc, 8); } };
+    const shotG = (x, y, z, f) => { b.cy('glass', x, y, z, 0.021, 0.052, 0xffffff, 7, 0.026); if (f) b.cy('water', x, y + 0.004, z, 0.018, 0.03, f === 2 ? 0xc8461a : 0xf0ead8, 6, 0.021); };
+    const bottle = (x, y, z, col) => { b.cy('bottle', x, y, z, 0.031, 0.19, col, 8); b.cy('bottle', x, y + 0.19, z, 0.031, 0.045, col, 8, 0.013); b.cy('bottle', x, y + 0.235, z, 0.013, 0.06, col, 6); };
+    const cup = (x, y, z) => { b.cy('vc', x, y, z, 0.032, 0.1, 0xc4202a, 8, 0.042); b.cy('vc', x, y + 0.1, z, 0.043, 0.006, 0xf0f0ea, 8); };
+    for (const [z, k] of [[-2.85, 0], [-3.58, 1], [-5.0, 2], [-5.5, 3], [-7.05, 0], [-7.75, 1], [-8.75, 2], [-9.25, 3]]) { const x = BX - 0.2;
+      if (k === 0) pint(x, 1.08, z, 0.35 + R() * 0.6); else if (k === 1) { shotG(x, 1.08, z, 1); shotG(x + 0.05, 1.08, z - 0.06, 0); shotG(x - 0.02, 1.08, z + 0.07, 2); } else if (k === 2) { pint(x, 1.08, z, 0.2); shotG(x + 0.03, 1.08, z + 0.1, 0); } else { shotG(x, 1.08, z, 0); shotG(x + 0.06, 1.08, z + 0.04, 0); } }
+    bottle(BX - 0.5, 1.08, -4.85, 0xd8e8f0); bottle(BX - 0.48, 1.08, -7.55, 0x2a6a3a); bottle(BX - 0.52, 1.08, -3.75, 0x8a5a1a);
+    for (const [x, z] of this.highT) { pint(x + 0.06, 1.05, z - 0.17, 0.25 + R() * 0.5); shotG(x - 0.13, 1.05, z - 0.1, 0); shotG(x + 0.2, 1.05, z - 0.02, R() < 0.5 ? 1 : 0); bottle(x - 0.04, 1.05, z + 0.2, [0x2a6a3a, 0x8a5a1a, 0x1a3a6a][(R() * 3) | 0]); }
+    pint(1.25, 1.06, -11.72, 0.4); cup(-1.28, 1.06, -11.7); cup(-2.3, 1.45, -12.2); cup(2.22, 1.45, -12.28); cup(2.38, 1.45, -12.12);
+    pint(P.x - P.w / 2 + 0.05, 0.86, P.z - P.d / 2 + 0.05, 0.3); shotG(P.x + P.w / 2 - 0.05, 0.86, P.z + P.d / 2 - 0.05, 0);
+    pint(-7.4, 1.7, -0.95, 0); shotG(7.5, 1.59, -0.5, 0); shotG(7.62, 1.59, -0.78, 0);
+    b.cy('vc', 0.9, 0, -7.6, 0.042, 0.1, 0xc4202a, 8, 0.03, 'x'); b.cy('vc', -1.7, 0.012, -9.3, 0.012, 0.004, 0xd8c060, 6); b.cy('vc', 1.4, 0.012, -9.9, 0.012, 0.004, 0xd8c060, 6); // a kicked cup, bottle caps
     // ---------------- the lounge corner: a red velvet banquette, coffee table, lava lamps, the jukebox
     b.bb('wood', 7.1, 0, -6.7, 8, 0.2, -1.3, 0x2a1410); b.bb('vc', 7.1, 0.2, -6.7, 7.95, 0.44, -1.3, 0x7a1a24); b.bb('vc', 7.7, 0.44, -6.7, 8, 1.05, -1.3, 0x6a1620);
     for (let z = -6.4; z < -1.4; z += 0.55) b.sp('vc', 7.75, 0.95, z, 0.06, 0.06, 0.06, 0x4a0e16);
     solid(7.1, -6.75, 8, -1.25);
     b.bb('wood', 6.2, 0, -5.2, 6.9, 0.4, -2.8, 0x2a1a12); b.bb('top', 6.18, 0.4, -5.22, 6.92, 0.43, -2.78, 0xffffff); solid(6.15, -5.25, 6.95, -2.75);
     for (let i = 0; i < 3; i++) b.cy('water', 6.4 + i * 0.12, 0.43, -4.6 + i * 0.3, 0.035, 0.12, [0xd8a030, 0x7a2a1a, 0xd8a030][i], 8);
+    bottle(6.78, 0.43, -4.3, 0xd8e8f0); shotG(6.34, 0.43, -3.92, 0); shotG(6.5, 0.43, -4.95, 1); shotG(6.42, 0.43, -5.02, 0);
     b.cy('glass', 6.7, 0.43, -3.3, 0.06, 0.03, 0xffffff, 10); for (let k = 0; k < 4; k++) b.cy('vc', 6.66 + k * 0.02, 0.45, -3.3, 0.004, 0.004, 0xeeeeee, 4);
     this.lavaPos = [[C.LAVA.x, 0.43, C.LAVA.z], [7.6, 0.62, -7.1]];
     b.cy('wood', 7.6, 0, -7.1, 0.22, 0.6, 0x2a1a12, 10); this.circles.push([7.6, -7.1, 0.28]);
@@ -857,7 +871,7 @@ const HBar = {
 
   /* ---------------------------------------------------------------- haze, smoke, glows: one instanced billboard mesh */
   buildFx(T) {
-    const low = this.q === 'low', NH = low ? 26 : this.q === 'med' ? 46 : 64, NS = low ? 36 : 80, R = HX.rng(99);
+    const low = this.q === 'low', NH = low ? 26 : this.q === 'med' ? 46 : 64, NS = low ? 44 : this.q === 'med' ? 90 : 110, R = HX.rng(99);
     const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
     for (let i = 0; i < 40; i++) { const x = 40 + R() * 48, y = 40 + R() * 48, r = 14 + R() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,255,255,${0.12 + R() * 0.1})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
     const gg = g.createRadialGradient(192, 64, 0, 192, 64, 62); gg.addColorStop(0, 'rgba(255,255,255,1)'); gg.addColorStop(0.18, 'rgba(255,255,255,.45)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gg; g.fillRect(128, 0, 128, 128);
@@ -878,7 +892,7 @@ const HBar = {
         void main() { float a = texture2D(map, vUv).a * vCol.a * vK; gl_FragColor = vec4(vCol.rgb * a, 1.0); }`,
     }));
     const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 5; this.scene.add(mesh);
-    const haze = []; for (let i = 0; i < NH; i++) haze.push({ x: -7.5 + R() * 15.5, y: 1.3 + R() * 1.7, z: -12.6 + R() * 12.2, s: 1.6 + R() * 1.8, r: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, a: 0.05 + R() * 0.05 });
+    const haze = []; for (let i = 0; i < NH; i++) { const top = i < NH * 0.55; haze.push({ x: -7.5 + R() * 15.5, y: top ? 2.5 + R() * 0.7 : 1.1 + R() * 1.2, z: -12.6 + R() * 12.2, s: top ? 2.3 + R() * 1.6 : 1.4 + R() * 1.6, r: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, a: top ? 0.085 + R() * 0.065 : 0.035 + R() * 0.035 }); }
     const smoke = []; for (let i = 0; i < NS; i++) smoke.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1, s0: 0.1, s1: 0.6, r: 0, vr: 0, a: 0.2 });
     this.fx = { mesh, iPos, iCol, iSR, haze, smoke, glows, NH, NS, si: 0, emit: this.emitters(), col: [0, 0, 0], cnt: 0 };
     this.fx.outE = this.fx.emit.filter(e => e.tag === 'out'); this.fx.coalE = this.fx.emit.find(e => e.tag === 'coal') || null; this.fx.spillE = this.fx.emit.find(e => e.tag === 'spill') || null; if (this.fx.spillE) this.fx.spillE.k = 0;
@@ -900,7 +914,7 @@ const HBar = {
     for (const z of [-3.4, -6.0, -8.6]) E.push([C.BARX - 0.3, 2.0, z, 3.4, 0xffa040, 0.55]);
     E.push([-7.6, 2.9, -5.75, 3.4, 0xff4fae, 0.6], [-2, 2.6, -10, 4.5, 0xff2ad4, 0.7], [2, 2.6, -10, 4.5, 0x2ae8ff, 0.7], [0, 2.2, -12.4, 3.2, 0x8a6aff, 0.4],
       [C.POOL.x, 1.6, C.POOL.z, 2.6, 0xfff0c8, 0.4], [C.TABLE.x, 2.05, C.TABLE.z, 2.7, 0xffa050, 0.42], [7.4, 2.35, -12.2, 2.6, 0xff9a50, 0.4], [4.15, 2.2, -12.7, 1.5, 0x2aff7a, 0.16], [6.6, 0.9, -4.0, 2.8, 0xff5a1a, 0.45], [7.6, 1.0, -0.7, 2.2, 0xff8a2a, 0.3],
-      [4.5, 3.1, 1.0, 4, 0xff5a2a, 0.5, 'out'], [-4.6, 4.3, 3.0, 6, 0xffa850, 0.5, 'out'], [this.hookahAt.x, 0.95, this.hookahAt.z, 1.4, 0xff5a1a, 0.3, 'coal'], [4.5, 1.4, -0.1, 2.8, 0xff4a9a, 0.75, 'spill']);
+      [-4.4, 3.05, -5.8, 4.2, 0xff9a40, 0.35], [-1.2, 3.1, -8.6, 4.8, 0xc040ff, 0.4], [1.6, 3.1, -7.2, 4.2, 0x30c0ff, 0.3], [4.5, 3.1, 1.0, 4, 0xff5a2a, 0.5, 'out'], [-4.6, 4.3, 3.0, 6, 0xffa850, 0.5, 'out'], [this.hookahAt.x, 0.95, this.hookahAt.z, 1.4, 0xff5a1a, 0.3, 'coal'], [4.5, 1.4, -0.1, 2.8, 0xff4a9a, 0.75, 'spill']);
     return E.map(e => ({ x: e[0], y: e[1], z: e[2], r: e[3], c: new this.H.T.Color(e[4]).convertSRGBToLinear().multiplyScalar(e[5]), k: 1, tag: e[6] || '' }));
   },
 
@@ -909,28 +923,32 @@ const HBar = {
      high tables (a speaker at a time, laughs, toasts), dancers, the DJ, couch smokers, pool, a walker, the toilet queue, the
      bartender; outside: the bouncer and the queue (walk-in only). Nehorai + Dolev play in the nook. */
   // 17 looks, each used at most twice (HModels caches one geometry per seed: the twins share it and stand far apart)
-  SEEDS: [3, 22, 8, 33, 11, 52, 17, 57, 41, 66, 45, 83, 70, 97, 79, 110, 124],
+  SEEDS: [3, 22, 8, 33, 11, 52, 17, 57, 41, 66, 45, 83, 70, 97, 79, 110, 124, 130, 141, 152, 163, 177, 188],
   buildCrowd(T) {
     const C = this.C, BX = C.BARX, P = C.POOL, PI = Math.PI, n = C.CROWD[this.q] || C.CROWD.high;
     const ring = (cx, cz, k, i, r) => { const a = i / k * 6.283 + 0.4; const x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; return [x, z, Math.atan2(cx - x, cz - z)]; };
     const grp = (id) => (this._grp[id] || (this._grp[id] = { id, ms: [], spk: 0, next: 2, laugh: 0, toast: 20 + Math.random() * 25, toastT: -1 }));
     this._grp = {};
     // [role, x, z, h, extra]  — in priority order: quality keeps the first n
-    const D = [
+    const D = [ // packed where it matters: the bar (a second row waiting for drinks) and the dance floor in front of the DJ
       ['bartender', -6.6, -5.9, PI / 2, {}], ['dj', 0, -12.08, 0, {}],
       ['stool', BX + 0.28, -3.2, -PI / 2, { drink: 1 }], ['lean', BX + 0.15, -9.2, -PI / 2, { v: 1, smoke: 1 }],
       ...[0, 1, 2].map(i => ['table', ...ring(C.STRANGERS.x, C.STRANGERS.z, 3, i, 0.62), { g: 'A', drink: 1, smoke: i === 1 }]),
-      ['dance', -0.9, -9.0, 0.3, { e: 0.9 }], ['dance', 0.9, -8.7, -0.4, { e: 0.7 }],
-      ['couch', 7.38, -2.45, -PI / 2, { smoke: 1, g: 'C' }], ['couch', 7.38, -3.55, -PI / 2, { drink: 1, g: 'C' }],
+      ['dance', -0.9, -9.0, 0.3, { e: 0.9, drink: 1 }], ['dance', 0.9, -8.7, -0.4, { e: 0.7 }],
+      ...[0, 1].map(i => ['table', ...ring(-3.42, -5.3, 2, i, 0.47), { g: 'E', drink: i === 0, vape: i === 1 }]),
       ['stool', BX + 0.28, -5.35, -PI / 2, { smoke: 1 }],
+      ['couch', 7.38, -2.45, -PI / 2, { smoke: 1, g: 'C' }], ['couch', 7.38, -3.55, -PI / 2, { drink: 1, g: 'C' }],
       ...[0, 1].map(i => ['table', ...ring(-2.4, -6.3, 2, i, 0.58), { g: 'B', drink: 1, smoke: i === 0 }]),
-      ['dance', -2.0, -10.1, 0.8, { e: 1.0 }], ['dance', 1.9, -10.0, -0.9, { e: 0.8 }], ['dance', 0.1, -10.2, 0.1, { e: 1.1 }],
+      ['dance', -2.0, -10.1, 0.8, { e: 1.0 }], ['dance', 1.9, -10.0, -0.9, { e: 0.8, drink: 1 }], ['dance', 0.1, -10.2, 0.1, { e: 1.1 }],
+      ['dance', -0.55, -10.95, 0.15, { e: 1.15, drink: 1 }],
       ['pool', P.x - P.w / 2 - 0.42, P.z + 0.05, PI / 2, {}], ['pool2', P.x + 0.5, P.z + 1.25, PI, { drink: 1 }],
       ['stool', BX + 0.28, -7.45, -PI / 2, { drink: 1 }], ['lean', BX + 0.2, -2.25, PI / 2, { v: 3, drink: 1 }],
-      ...[0, 1].map(i => ['table', ...ring(4.3, -7.3, 2, i, 0.58), { g: 'D', drink: 1 }]),
+      ['dance', 1.2, -11.0, -0.3, { e: 0.95 }],
+      ...[0, 1].map(i => ['table', ...ring(4.3, -7.3, 2, i, 0.58), { g: 'D', drink: 1, vape: i === 1 }]),
       ['walker', -3.6, -1.4, PI, {}], ['wc', -6.3, -12.25, PI, {}],
       ['couch', 7.38, -5.25, -PI / 2, { drink: 1, g: 'C' }], ['lean', BX + 0.2, -8.45, PI, { v: 2, smoke: 1 }],
-      ['dance', -1.3, -8.0, 0.2, { e: 0.6 }],
+      ['dance', -1.3, -8.0, 0.2, { e: 0.6, drink: 1 }], ['dance', -2.5, -8.75, 0.6, { e: 0.85 }],
+      ['lean', 2.88, -10.4, -PI / 2, { v: 3, smoke: 1 }], ['dance', 2.45, -8.95, -0.7, { e: 0.75, drink: 1 }],
     ].slice(0, n);
     const O = [['bouncer', 2.95, 1.05, 0.9, {}], ['queue', 6.2, 1.0, -PI / 2, { smoke: 1 }], ['queue', 7.25, 1.05, -PI / 2, { phone: 1 }], ['queue', 8.3, 0.95, -PI / 2, {}]];
     this.people = [];
@@ -939,7 +957,7 @@ const HBar = {
       const seed = d[0] === 'bouncer' ? 26 : this.SEEDS[si++ % this.SEEDS.length];
       const rig = HModels.person('civ', { seed }); rig.fromModels = true;
       const p = { i: this.people.length, rig, role: d[0], x: d[1], z: d[2], h: d[3], x0: d[1], z0: d[2], h0: d[3], o: d[4], out: !!out, at: Math.random() * 9, ph: Math.random() * 6.28,
-        act: null, actT: 0, next: 2 + Math.random() * 8, smoke: !!d[4].smoke, drink: !!d[4].drink, puffT: 0, k: 0, spd: 0, g: null };
+        act: null, actT: 0, next: 2 + Math.random() * 8, smoke: !!d[4].smoke, vape: !!d[4].vape, drink: !!d[4].drink, puffT: 0, k: 0, spd: 0, g: null };
       if (d[4].g) { p.g = grp(d[4].g); p.g.ms.push(p); }
       if (p.role === 'stool') { rig.base = 'stool'; rig.surfY = 1.08; }
       if (p.role === 'couch') { rig.base = 'sitLow'; rig.seatY = 0.44; rig.surfY = 0.43; }
@@ -985,7 +1003,7 @@ const HBar = {
       if ((fr + p.i) % skip) continue;
       g.position.set(p.x, 0, p.z); g.rotation.y = p.h;
       this.posePerson(p, t, dt * skip, beat);
-      if (p.smoke && rig.puff > 0.15 && d < 18 && vis) { p.puffT -= dt * skip; if (p.puffT <= 0) { p.puffT = 0.09; this.puffAt(rig, 0.6 * rig.puff); } }
+      if ((p.smoke || p.vape) && rig.puff > 0.15 && d < 18 && vis) { p.puffT -= dt * skip; if (p.puffT <= 0) { p.puffT = p.vape ? 0.14 : 0.2; this.puffAt(rig, (p.vape ? 0.9 : 0.65) * rig.puff, p.vape ? 'vape' : false); } }
     }
   },
   groupStep(g, dt) { // a talking circle: one speaker at a time, laughs that spread, now and then a toast
@@ -1008,7 +1026,8 @@ const HBar = {
         const spk = g && g.ms[g.spk] === p, laugh = g && g.laugh > 0 && (p.i % 3 !== 0 || g.laugh > 0.9);
         if (laugh && this.hasPose('laugh')) rig.setPose('laugh', t + ph, 0.8 + 0.4 * Math.sin(p.i));
         else rig.setPose(this.pose('talk', 'idle'), t + ph, spk ? 1 : 0.15);
-        if (p.smoke && this.hasPose('smoke')) this.bl(rig, 'smoke', t + ph, 1, 1, 'armR'); else if (p.drink && this.hasPose('sip') && !spk) this.bl(rig, 'sip', t + ph * 2, 1, 1, 'armR');
+        if ((p.smoke || p.vape) && this.hasPose('smoke')) this.bl(rig, 'smoke', t + ph, 1, 1, 'armR'); else if (p.drink && this.hasPose('sip') && !spk) this.bl(rig, 'sip', t + ph * 2, 1, 1, 'armR');
+        if (p.role === 'table') rig.group.rotation.z = Math.sin((this.S.bph || 0) * Math.PI + p.i) * 0.014;
         break; }
       case 'dance': rig.bpm = this.S.bpm || 104; rig.setPose(this.pose('dance', 'idle'), t + ph * 0.2, (p.o.e || 1) * (0.85 + 0.25 * beat)); break;
       case 'dj': rig.bpm = this.S.bpm || 104; rig.setPose(this.pose('dance', 'idle'), t, 0.35); this.bl(rig, 'type', t, 1, 0.85, 'upper'); if ((t % 16) > 14.6) this.bl(rig, 'cheer', t, 1, Math.sin(((t % 16) - 14.6) / 1.4 * Math.PI), 'upper'); break;
@@ -1439,8 +1458,8 @@ const HBar = {
   puffAt(rig, a, big) { // a smoke puff out of the mouth (exhale)
     const F = this.fx; if (!F) return; const v = this._v2;
     if (rig.mouthAnchor) rig.mouthAnchor.getWorldPosition(v); else v.set(rig.group.position.x, 1.6, rig.group.position.z);
-    const h = rig.group.rotation.y, p = F.smoke[F.si = (F.si + 1) % F.smoke.length], sp = big ? 0.5 : 0.3;
-    Object.assign(p, { on: true, x: v.x, y: v.y, z: v.z, vx: Math.sin(h) * sp + (Math.random() - 0.5) * 0.1, vy: 0.12 + Math.random() * 0.1, vz: Math.cos(h) * sp + (Math.random() - 0.5) * 0.1, t: 0, life: big ? 4.2 : 3.2, s0: big ? 0.12 : 0.07, s1: big ? 1.1 : 0.7, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.8, a: (big ? 0.5 : 0.35) * a });
+    const h = rig.group.rotation.y, p = F.smoke[F.si = (F.si + 1) % F.smoke.length], vp = big === 'vape', sp = big ? (vp ? 0.65 : 0.5) : 0.3;
+    Object.assign(p, { on: true, x: v.x, y: v.y, z: v.z, vx: Math.sin(h) * sp + (Math.random() - 0.5) * 0.1, vy: 0.14 + Math.random() * 0.12, vz: Math.cos(h) * sp + (Math.random() - 0.5) * 0.1, t: 0, life: vp ? 5.2 : big ? 5.4 : 4.4, s0: vp ? 0.14 : big ? 0.12 : 0.08, s1: vp ? 1.6 : big ? 1.3 : 0.9, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.8, a: (vp ? 0.62 : big ? 0.5 : 0.36) * a, c: null });
   },
   fxStep(dt) {
     const F = this.fx; if (!F) return;
@@ -1464,6 +1483,7 @@ const HBar = {
       if (!p.on) { put(0, -50, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
       p.t += dt; if (p.t >= p.life) { p.on = false; put(0, -50, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
       const u = p.t / p.life; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 1.2; p.vz *= 1 - dt * 1.2; p.vy = p.vy * (1 - dt * 0.5) + dt * 0.05; p.r += p.vr * dt;
+      if (p.y > 2.75 && inside) { p.vy *= 1 - Math.min(1, dt * 3); p.vx += Math.sin(p.r) * dt * 0.05; p.vz += Math.cos(p.r) * dt * 0.05; if (p.y > 3.2) p.y = 3.2; }
       if ((F.cnt + p.r * 10 | 0) % 3 === 0 || !p.c) { light(p.x, p.y, p.z); p.c = p.c || [0, 0, 0]; p.c[0] = col[0] + 0.05; p.c[1] = col[1] + 0.05; p.c[2] = col[2] + 0.055; }
       const a = p.a * Math.sin(Math.PI * Math.min(1, u * 1.4 + 0.05)) * (1 - u * 0.4);
       put(p.x, p.y, p.z, HX.lerp(p.s0, p.s1, Math.sqrt(u)), p.r, 0, p.c[0], p.c[1], p.c[2], a);
