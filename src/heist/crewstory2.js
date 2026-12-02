@@ -132,13 +132,15 @@ const HCrewStory2 = {
     GRACE: 4,                       // seconds nobody can bust you after a scripted start / a retry
     FALLBACK_TAKE: 42000,           // what the house pays when HHouse is missing (fallback only)
     EST: 3.4,                       // the establishing shot of the villa's street (s)
+    SUB_T0: 1.3, SUB_CH: 0.07,      // subtitles: seconds on screen = SUB_T0 + SUB_CH per character (min 2.4 s, touch +10%)
+    INTRO: 5.4, BARFRONT: 5.0,      // staged shots: the opening shot, the lux under the LAVA LOUNGE neon (s)
   },
 
   /* ======================================================================= lifecycle */
   begin(H, free) {
     this.stop();
     this.H = H; this.active = true; this.run++;
-    this.flags = {}; this.jobs = []; this.subs = []; this.sub = null; this.hold = null; this.freeze = 0; this.shotS = null; this.safe = false; this.failing = false;
+    this.flags = {}; this.jobs = []; this.subs = []; this.sub = null; this._subGap = 9; this._subLast = null; this.hold = null; this.freeze = 0; this.shotS = null; this.safe = false; this.failing = false;
     this.cp = null; this.car = null; this.goal = null; this.barRes = null; this.houseRes = null; this.houseFails = 0; this.stars = 0; this.ex = []; this.props = []; this.loot = null; this.sp = null;
     this._objSig = ''; this._mk = ''; this._camFn = this._camFn || ((dt, c) => this._camApply(dt, c));
     this.lab = !!(H.opts && H.opts.lab);
@@ -310,20 +312,23 @@ const HCrewStory2 = {
 
   /* ---------- named subtitles with the portrait (in-engine dialogue) ---------- */
   say(id, key, delay, fn, vars) { this.subs.push({ id, key, delay: delay || 0, fn, vars }); },
-  subClear() { this.subs = []; this.sub = null; if (this.$) this.$.sub.classList.remove('on'); },
+  subClear() { this.subs = []; this.sub = null; this._subGap = 9; this._subLast = null; if (this.$) this.$.sub.classList.remove('on'); },
+  // on screen long enough to read on a phone: ~14 characters a second after a 1.3 s glance, never under 2.4 s (+10% on touch)
+  subDur(txt) { const n = String(txt || '').replace(/[\u2066-\u2069]/g, '').length; return Math.max(2.4, this.C.SUB_T0 + n * this.C.SUB_CH) * (Input.touchMode ? 1.1 : 1); },
   subTick(rdt) {
     if (!this.$) return;
-    if (this.sub) { this.sub.t += rdt; if (this.sub.t >= this.sub.dur) { this.sub = null; this.$.sub.classList.remove('on'); this._subGap = 0.3; } return; }
-    if (this._subGap > 0) { this._subGap -= rdt; return; }
+    if (this.sub) { this.sub.t += rdt; if (this.sub.t >= this.sub.dur) { this.sub = null; this.$.sub.classList.remove('on'); this._subGap = 0; } return; }
     const q = this.subs[0]; if (!q) return;
+    this._subGap += rdt;
+    if (this._subGap < (q.id === this._subLast ? 0.25 : 0.45)) return; // a new speaker: a beat longer, so the eye sees the change
     if (q.delay > 0) { q.delay -= rdt; return; }
-    this.subs.shift();
+    this.subs.shift(); this._subLast = q.id;
     const txt = t(q.key, q.vars) || '', $ = this.$, f = this.FACE[q.id] || this.FACE.ido;
     $.sub.style.setProperty('--ac', this.ACC[q.id] || '#fff');
     $.subF.style.backgroundImage = `url(assets/${f[0]}.jpg)`; $.subF.style.backgroundSize = (f[2] * 100) + '% 100%'; $.subF.style.backgroundPosition = (f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0) + '% 0%';
     $.subN.textContent = this.nameOf(q.id); $.subT.textContent = txt;
     $.sub.classList.add('on');
-    this.sub = { t: 0, dur: 1.7 + txt.length * 0.055 };
+    this.sub = { t: 0, dur: this.subDur(txt) };
     if (q.fn) { try { q.fn(); } catch (e) { console.error(e); } }
   },
 
@@ -412,10 +417,10 @@ const HCrewStory2 = {
     // low on the road ahead of the lux, slowly rising: the car, the street lamps, the night
     const fx = Math.sin(s.h), fz = Math.cos(s.h), rx = -Math.cos(s.h), rz = Math.sin(s.h);
     const P = (f, r, y) => ({ x: s.x + fx * f - rx * r, y, z: s.z + fz * f - rz * r });
-    this.shot({ from: P(8.5, 3.2, 0.9), to: P(6.2, 2.4, 1.5), look: P(0, 0, 0.9), look2: P(-1, 0, 1.1), dur: 4.4, fov: 44 });
+    this.shot({ from: P(8.5, 3.2, 0.9), to: P(6.0, 2.3, 1.5), look: P(0, 0, 0.9), look2: P(-1, 0, 1.1), dur: this.C.INTRO, fov: 44, fov2: 41 });
     this.at(0.5, () => { HHud.banner(t('c2_title'), t('c2_titleSub'), '', 3.4); this.sfx('whoosh'); });
     this.say('ido', 'c2_l_i1', 0.9); this.say('hadar', 'c2_l_i2');
-    this.at(4.4, () => {
+    this.at(this.C.INTRO, () => {
       this.endShot(true); this.freeze = 0; this.hold = null;
       if (this.car) this.car.inp.handbrake = false;
       this.setStep('toBar');
@@ -459,12 +464,12 @@ const HCrewStory2 = {
     this.step = 'villaStage'; this.freeze = 1; this.holdCar(this.car, s.x, s.z, s.h); this.clearSet(s.x, s.z, 30);
     // from across the street: the lux at the kerb, the LAVA LOUNGE neon behind it
     const d = W.bar.door;
-    this.shot({ from: { x: s.x + 7.5, y: 1.25, z: s.z + 10.5 }, to: { x: s.x + 5.2, y: 1.6, z: s.z + 9.2 }, look: { x: d.x, y: 2.6, z: d.z - 0.5 }, look2: { x: s.x + 0.5, y: 1.1, z: s.z }, dur: 3.6, fov: 46 });
+    this.shot({ from: { x: s.x + 7.5, y: 1.25, z: s.z + 10.5 }, to: { x: s.x + 5.2, y: 1.6, z: s.z + 9.2 }, look: { x: d.x, y: 2.6, z: d.z - 0.5 }, look2: { x: s.x + 0.5, y: 1.1, z: s.z }, dur: this.C.BARFRONT, fov: 46 });
     if (this.light) { this.light.color.set(0xff6a3a); this.light.intensity = 1.6; this.light.distance = 14; this.light.position.set(d.x, 3.6, d.z + 1.2); }
     this.music('drive', 0);
     HHud.fade(0, 0.7);
-    this.say('dolev', 'c2_v1', 0.6); this.say('nehorai', 'c2_v2');
-    this.at(3.6, () => {
+    this.say('dolev', 'c2_v1', 0.5); this.say('nehorai', 'c2_v2');
+    this.at(this.C.BARFRONT, () => {
       if (this.light) this.light.intensity = 0;
       this.endShot(true); this.freeze = 0; this.hold = null; if (this.car) this.car.inp.handbrake = false;
       this.setStep('toVilla');
@@ -610,10 +615,11 @@ const HCrewStory2 = {
       const a = key === 'lose' ? 'dolev' : 'nehorai', b = key === 'skip' ? 'dolev' : 'hadar';
       this.say('yoav', 'c2_s1', 0.8, () => this.spPose('yoav', 'talk'));
       this.say('hadar', 'c2_s2', 0, () => { this.spPose('hadar', 'talk'); this.sp.deal = this.sp.t; this.sfx('cash'); }, { v: this.ltr(this.money(r.value || 0)) });
-      this.say(a, 'c2_s_' + key, 0.4, () => this.spPose(a, 'talk'));
+      // the dice talk and the envelope: closer, on Nehorai and Dolev over the crate; then wide again for Ido's punchline
+      this.say(a, 'c2_s_' + key, 0.4, () => { this.spPose(a, 'talk'); if (this.step === 'split') this.shot(sp.shotB); });
       this.say(b, 'c2_s_' + key + '2', 0, () => this.spPose(b, 'laugh'));
       this.say('nehorai', 'c2_s3', 0.3, () => this.spPose('nehorai', 'talk'));
-      this.say('dolev', 'c2_s4', 0.3, () => this.spPose('dolev', 'talk'));
+      this.say('dolev', 'c2_s4', 0.3, () => { this.spPose('dolev', 'talk'); if (this.step === 'split') this.shot(sp.shotC); });
       this.say('ido', 'c2_s5', 0, () => { this.spPose('ido', 'talk'); this.sp.slap = this.sp.t + 1.6; });
     });
   },
@@ -627,7 +633,11 @@ const HCrewStory2 = {
     for (const id in pos) { const q = pos[id]; q.h = Math.atan2(m.x - q.x, m.z - q.z); }
     pos.ido.h += 0.35; // a little open to the camera
     return { c: m, pos, bulb: { x: c.x - 0.9, y: 2.75, z: c.z + 1.93 },
-      shot: { from: { x: c.x - 7.2, y: 1.45, z: c.z - 0.75 }, to: { x: c.x - 4.6, y: 1.55, z: c.z - 0.35 }, look: { x: c.x + 1.2, y: 1.2, z: c.z + 0.1 }, look2: { x: c.x + 1.0, y: 1.3, z: c.z }, dur: 14, fov: 42, fov2: 37 } };
+      shot: { from: { x: c.x - 7.2, y: 1.45, z: c.z - 0.75 }, to: { x: c.x - 4.6, y: 1.55, z: c.z - 0.35 }, look: { x: c.x + 1.2, y: 1.2, z: c.z + 0.1 }, look2: { x: c.x + 1.0, y: 1.3, z: c.z }, dur: 14, fov: 42, fov2: 37 },
+      // a two-shot of Nehorai and Dolev past Hadar's shoulder, creeping in
+      shotB: { from: { x: c.x - 1.2, y: 1.6, z: c.z - 1.3 }, to: { x: c.x - 0.9, y: 1.57, z: c.z - 1.12 }, look: { x: c.x + 1.85, y: 1.47, z: c.z + 0.02 }, dur: 12, fov: 44, fov2: 40 },
+      // wide and a little higher from the lane's dark end: all five, the bulb, the lux at the mouth of the lane
+      shotC: { from: { x: c.x - 5.4, y: 2.05, z: c.z + 0.55 }, to: { x: c.x - 4.7, y: 1.9, z: c.z + 0.35 }, look: { x: c.x + 0.7, y: 1.15, z: c.z }, dur: 10, fov: 44, fov2: 41 } };
   },
   // a little life in the lane (only while the scene plays): the bar's back door with its caged bulb, a dumpster, empties
   alleyDressing(g, sp) {
