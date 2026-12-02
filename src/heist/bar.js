@@ -364,9 +364,10 @@ const HBar = {
       g.fillStyle = '#3c3a39'; g.fillRect(0, 0, 512, 512); blot(g, 512, 512, 60, 'rgba(15,12,10,A)', 0.1, 0.3, 20, 90); speck(g, 512, 512, 9000, ['#5a5856', '#222', '#4a4744'], 0.1, 0.35, 1, 2.5);
       g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 256); g.lineTo(512, 256); g.moveTo(256, 0); g.lineTo(256, 512); g.stroke();
       gr2.fillStyle = '#c8c8c8'; gr2.fillRect(0, 0, 512, 512); speck(gr2, 512, 512, 3000, ['#fff', '#888'], 0.1, 0.3, 1, 4);
-      for (let i = 0; i < 26; i++) { const x = R() * 512, y = R() * 512, rx = 8 + R() * 40, ry = 6 + R() * 26, a = R() * 3;
-        g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgba(${18 + R() * 14 | 0},${12 + R() * 8 | 0},8,.22)`; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.283); g.fill(); g.restore();
-        gr2.save(); gr2.translate(x, y); gr2.rotate(a); gr2.fillStyle = '#1a1a1a'; gr2.beginPath(); gr2.ellipse(0, 0, rx * 1.05, ry * 1.05, 0, 0, 6.283); gr2.fill(); gr2.restore(); }
+      for (let i = 0; i < 9; i++) { const x = R() * 512, y = R() * 512, n = 3 + (R() * 5 | 0); // a spill: a few overlapping blobs, glossy, barely darker
+        for (let k = 0; k < n; k++) { const bx = x + (R() - 0.5) * 50, by = y + (R() - 0.5) * 30, rx = 6 + R() * 26, ry = 4 + R() * 14, a = R() * 3;
+          g.save(); g.translate(bx, by); g.rotate(a); g.fillStyle = 'rgba(20,14,10,.1)'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.283); g.fill(); g.restore();
+          gr2.save(); gr2.translate(bx, by); gr2.rotate(a); gr2.fillStyle = '#2a2a2a'; gr2.beginPath(); gr2.ellipse(0, 0, rx, ry, 0, 0, 6.283); gr2.fill(); gr2.restore(); } }
       X.floor = tx(c); X.floorR = tx(cr, true, true); }
     // the nook: light grey 40 cm floor tiles (the photo)
     { const [c, g] = cv(128, 128); g.fillStyle = '#9a9892'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c7c5bf'; g.fillRect(2, 2, 124, 124); speck(g, 128, 128, 1400, ['#b5b3ad', '#d6d4ce', '#a8a6a0'], 0.2, 0.5, 1, 3); blot(g, 128, 128, 5, 'rgba(110,105,95,A)', 0.05, 0.12, 10, 30); X.tile = tx(c); }
@@ -404,7 +405,7 @@ const HBar = {
       brick: S({ map: X.brick, vertexColors: true, roughness: 0.9, metalness: 0 }),
       facade: S({ map: X.facade, vertexColors: true, roughness: 0.92, metalness: 0 }),
       ceil: S({ vertexColors: true, roughness: 1, metalness: 0 }),
-      floor: S({ map: X.floor, roughnessMap: X.floorR, vertexColors: true, roughness: 0.55, metalness: 0.05, envMap: env, envMapIntensity: 0.9 }),
+      floor: S({ map: X.floor, roughnessMap: X.floorR, vertexColors: true, roughness: 0.6, metalness: 0.05, envMap: env, envMapIntensity: 0.7 }),
       tile: S({ map: X.tile, vertexColors: true, roughness: 0.32, metalness: 0, envMap: env, envMapIntensity: 0.45 }),
       aqua: S({ map: X.aqua, vertexColors: true, roughness: 0.92, metalness: 0 }),
       wood: S({ map: X.wood, vertexColors: true, roughness: 0.42, metalness: 0, envMap: env, envMapIntensity: 0.35 }),
@@ -550,7 +551,7 @@ const HBar = {
     b.bb('metal', 3.82, 0, 0.0, 3.9, 2.38, 0.34, 0x18181a); b.bb('metal', 5.1, 0, 0.0, 5.18, 2.38, 0.34, 0x18181a); b.bb('metal', 3.82, 2.3, 0.0, 5.18, 2.38, 0.34, 0x18181a);
     b.bx('wood', 3.38, 0.02, 0.92, 0.06, 2.24, 1.16, 0x141012, 0.25);
     b.bb('metal', 3.6, 2.5, 0.3, 5.4, 2.58, 1.25, 0x1a1a1e); for (const x of [4.0, 5.0]) { b.k = 3; b.cy('emi', x, 2.48, 0.9, 0.05, 0.02, 0xfff0d8, 8); b.k = 1; }
-    b.bb('metal', 3.1, 2.78, 0.3, 5.9, 3.42, 0.36, 0x0c0c0e); b.k = 2.6; b.qd('neon', 4.5, 3.1, 0.37, 2.8, 0.7, 0, this.P.n_lava); b.k = 1;
+    b.bb('metal', 2.7, 2.72, 0.3, 6.3, 3.6, 0.36, 0x0c0c0e); b.k = 2.6; b.qd('neon', 4.5, 3.16, 0.37, 3.5, 0.875, 0, this.P.n_lava); b.k = 1;
     b.bb('metal', 2.5, 2.55, 0.3, 2.56, 4.15, 1.1, 0x0c0c0e); b.k = 2.2; b.qd('neon', 2.47, 3.35, 0.7, 0.6, 1.5, -Math.PI / 2, this.P.n_bar); b.qd('neon', 2.59, 3.35, 0.7, 0.6, 1.5, Math.PI / 2, this.P.n_bar); b.k = 1;
     // the window: glowing silhouettes from outside, glass, an OPEN neon (mirrored from inside)
     b.k = 1.15; b.qd('artE', 0, 1.65, 0.31, 3.6, 1.4, 0, this.P.window); b.k = 1; b.qd('glass', 0, 1.65, 0.16, 3.6, 1.4, 0);
@@ -669,8 +670,8 @@ const HBar = {
       b.bb('vc', ax0, 0, az0, ax1, 0.16, az1, 0x6a4a10);
       const along = backSide === 'x' ? 'z' : 'x', len = along === 'z' ? az1 - az0 : ax1 - ax0, n = Math.max(2, Math.round(len / 0.75));
       for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n;
-        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xffffff); b.sp('velvet', ax1 - 0.16, 0.6, az0 + len * (u0 + u1) / 2, 0.12, 0.25, len / n * 0.47, 0xf0e0c0, 0.08); }
-        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xffffff); b.sp('velvet', ax0 + len * (u0 + u1) / 2, 0.6, az0 + 0.16, len / n * 0.47, 0.25, 0.12, 0xf0e0c0, 0.08); } }
+        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xffffff); const cz = az0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', ax1 - 0.27, 0.37, cz - cw / 2, ax1 - 0.1, 0.86, cz + cw / 2, 0xf2e2c2); b.sp('velvet', ax1 - 0.27, 0.6, cz, 0.05, 0.22, cw * 0.46, 0xffffff, 0.05); }
+        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xffffff); const cx2 = ax0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', cx2 - cw / 2, 0.37, az0 + 0.1, cx2 + cw / 2, 0.86, az0 + 0.27, 0xf2e2c2); b.sp('velvet', cx2, 0.6, az0 + 0.27, cw * 0.46, 0.22, 0.05, 0xffffff, 0.05); } }
       if (along === 'z') b.bb('velvet', ax1 - 0.12, 0.16, az0, ax1, 0.82, az1, 0xb89040); else b.bb('velvet', ax0, 0.16, az0, ax1, 0.82, az0 + 0.12, 0xb89040);
       // tufting seams on the seat
       for (let i = 0; i < 14; i++) { const u = R(), v = R(); if (along === 'z') b.sp('vc', ax0 + 0.1 + v * (ax1 - ax0 - 0.4), 0.372, az0 + u * len, 0.012, 0.004, 0.012, 0x7a5a10); else b.sp('vc', ax0 + u * len, 0.372, az0 + 0.3 + v * (az1 - az0 - 0.4), 0.012, 0.004, 0.012, 0x7a5a10); }
@@ -685,7 +686,7 @@ const HBar = {
     b.bb('leather', 4.7, 0.14, -11.75, 5.95, 0.62, -11.55, 0xd8bf9a); b.bb('leather', 4.7, 0.14, -9.85, 5.95, 0.62, -9.65, 0xd8bf9a);
     solid(4.65, -11.8, 5.97, -9.6);
     // the pouf (where the active member sits for the talk)
-    b.cy('velvet', C.POUF.x, 0, C.POUF.z, 0.28, 0.38, 0x5a9ab0, 14); b.cy('velvet', C.POUF.x, 0.38, C.POUF.z, 0.28, 0.02, 0x4a8aa0, 14, 0.24);
+    b.cy('leather', C.POUF.x, 0, C.POUF.z, 0.28, 0.38, 0x8a5a3a, 14); b.cy('leather', C.POUF.x, 0.38, C.POUF.z, 0.28, 0.02, 0x7a4a2e, 14, 0.24);
     this.circles.push([C.POUF.x, C.POUF.z, 0.3]);
     // the low green painted table: chipped top with the flower decal, apron, turned legs, an H-stretcher
     b.bb('paint', x0, ty - 0.04, z0, x1, ty, z1, 0xffffff); b.fq('art', TB.x + 0.08, z1 - 0.2, TB.x + 0.42, z1 - 0.02, ty + 0.0015, 0xffffff, this.P.flower);
@@ -1077,7 +1078,7 @@ const HBar = {
     this.H.cam.yaw = Math.PI; this.fogK(0); this._int.exposure = 1.0;
     HHud.banner(t('br_title'), t('br_sub'), '', 3.2);
     if (this.$) this.$.skip.hidden = false;
-    HHud.help(Input.touchMode ? '' : t('br_helpSeat'));
+    HHud.help('');
   },
   walkinStep(dt, rdt) {
     const S = this.S, wk = (S.wk += dt), H = this.H;
@@ -1473,8 +1474,9 @@ const HBar = {
   // a drink went down: shots, buzz (absorbed over a few seconds), funny reactions, the crew's comments
   drank(m, kind, toast) {
     const C = this.C;
-    if (kind !== 'shot') { m.water++; if (!toast) this.say(m.id, m.id === 'yoav' ? 'br_y_water' : kind === 'lemon' ? 'br_i_driver' : 'br_r_1b', 0.5); this.objective(); return; }
+    if (kind !== 'shot') { m.water++; if (toast === 'round') return; if (!toast) this.say(m.id, m.id === 'yoav' ? 'br_y_water' : kind === 'lemon' ? 'br_i_driver' : 'br_r_1b', 0.5); this.objective(); return; }
     m.shots++; m.pend += C.SHOT; m.lastShot = this.S.t;
+    if (toast === 'round') return;
     const n = m.shots, R = ['br_r_1a', 'br_r_1b', 'br_r_1c', 'br_r_2a', 'br_r_2b', 'br_r_3a', 'br_r_3b', 'br_r_4a', 'br_r_4b', 'br_r_5a', 'br_r_5b'], pick = n <= 1 ? [0, 1, 2] : n === 2 ? [3, 4] : n === 3 ? [5, 6] : n === 4 ? [7, 8] : [9, 10];
     if (!toast) this.say(m.id, R[pick[(Math.random() * pick.length) | 0]], 0.4);
     if (n === 1 && m.id === 'hadar' && this.member('yoav')) { this.say('yoav', 'br_y_hadar', 0.6); this.say('hadar', 'br_h_hands', 0.4); }
@@ -1630,7 +1632,7 @@ const HBar = {
     if (was < 0.45 && u >= 0.45) this.sfx('glassClink', 'coin', { vol: 0.6 }); if (was < 1.6 && u >= 1.6) { this.sfx('shotSlam', 'impact', { vol: 0.4 }); this.H.doFlash && this.H.doFlash(1, 0.75, 0.4, 0.12); }
     if (u >= 2.4) {
       for (const p of this.members.concat([this.nd.neh, this.nd.dol])) { this.showProp(p.rig, 'glass', false); if (p.scene) { p.scene.pose = 'sitLow'; p.scene.k = 0.6; } }
-      for (const m of this.members) this.drank(m, this.drinkKind(m), true);
+      for (const m of this.members) this.drank(m, this.drinkKind(m), 'round');
       return true;
     }
     return false;
@@ -1831,7 +1833,7 @@ const HBar = {
   },
   sayNow(who, key, dur) { const s = t(key); this.subtitle(who, s, dur || Math.max(1.6, 1.2 + s.length * 0.05)); },
   say(who, key, delay) { const q = this.S.msg; if (q.length > 4 || q.some(m => m.key === key)) return; q.push({ who, key, d: delay || 0.3 }); },
-  showChoice(keys) { const $ = this.$; if (!$) return; const bs = $.choice.querySelectorAll('button'); keys.forEach((k, i) => { bs[i].querySelector('span').textContent = t(k); bs[i].querySelector('kbd').hidden = !!Input.touchMode; }); $.choice.classList.add('on'); this._choice = -1; },
+  showChoice(keys) { const $ = this.$; if (!$) return; const bs = $.choice.querySelectorAll('button'); keys.forEach((k, i) => { bs[i].querySelector('span').textContent = t(k); bs[i].querySelector('kbd').style.display = Input.touchMode ? 'none' : ''; }); $.choice.classList.add('on'); this._choice = -1; },
   hideChoice() { if (this.$) this.$.choice.classList.remove('on'); },
   duelUi(on) { if (!this.$) return; this.$.duel.classList.toggle('on', !!on); if (on) { this.$.you.querySelector('b').textContent = this.nameOf(this.curId); this.$.him.querySelector('b').textContent = this.nameOf('nehorai'); const f = this.FACES[this.curId], pf = this.$.you.querySelector('.pf'); pf.style.setProperty('--img', `url(assets/${f[0]}.jpg)`); pf.style.setProperty('--fx', (f[1] / (f[2] - 1) * 100) + '%'); pf.style.setProperty('--fs', f[2] * 100 + '%'); pf.style.setProperty('--ac', this.ACC[this.curId]); this._dk = ''; } },
   duelUiUpdate() {
