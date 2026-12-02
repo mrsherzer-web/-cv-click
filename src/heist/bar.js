@@ -669,8 +669,8 @@ const HBar = {
       b.bb('vc', ax0, 0, az0, ax1, 0.16, az1, 0x6a4a10);
       const along = backSide === 'x' ? 'z' : 'x', len = along === 'z' ? az1 - az0 : ax1 - ax0, n = Math.max(2, Math.round(len / 0.75));
       for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n;
-        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xffffff); b.sp('velvet', ax1 - 0.17, 0.62, az0 + len * (u0 + u1) / 2, 0.16, 0.3, len / n * 0.52, 0xf0e0c0, 0.06); }
-        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xffffff); b.sp('velvet', ax0 + len * (u0 + u1) / 2, 0.62, az0 + 0.17, len / n * 0.52, 0.3, 0.16, 0xf0e0c0, 0.06); } }
+        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xffffff); b.sp('velvet', ax1 - 0.16, 0.6, az0 + len * (u0 + u1) / 2, 0.12, 0.25, len / n * 0.47, 0xf0e0c0, 0.08); }
+        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xffffff); b.sp('velvet', ax0 + len * (u0 + u1) / 2, 0.6, az0 + 0.16, len / n * 0.47, 0.25, 0.12, 0xf0e0c0, 0.08); } }
       if (along === 'z') b.bb('velvet', ax1 - 0.12, 0.16, az0, ax1, 0.82, az1, 0xb89040); else b.bb('velvet', ax0, 0.16, az0, ax1, 0.82, az0 + 0.12, 0xb89040);
       // tufting seams on the seat
       for (let i = 0; i < 14; i++) { const u = R(), v = R(); if (along === 'z') b.sp('vc', ax0 + 0.1 + v * (ax1 - ax0 - 0.4), 0.372, az0 + u * len, 0.012, 0.004, 0.012, 0x7a5a10); else b.sp('vc', ax0 + u * len, 0.372, az0 + 0.3 + v * (az1 - az0 - 0.4), 0.012, 0.004, 0.012, 0x7a5a10); }
@@ -1253,6 +1253,9 @@ const HBar = {
     let px = P.x, py = P.y, pz = P.z, lx = f.x, ly = ty, lz = f.z;
     // from the end of the walk-in: ease out of the last crane position
     if (this._camBlend > 0 && this._lastCam) { this._camBlend = Math.max(0, this._camBlend - rdt / 1.3); const b = this._camBlend * this._camBlend * (3 - 2 * this._camBlend), L = this._lastCam; px = HX.lerp(px, L.x, b); py = HX.lerp(py, L.y, b); pz = HX.lerp(pz, L.z, b); lx = HX.lerp(lx, L.lx, b); ly = HX.lerp(ly, L.ly, b); lz = HX.lerp(lz, L.lz, b); }
+    // a framed shot while ordering / playing pool / toasting (blended in and out)
+    const sq = A.seq && A.seq.cam; this._sqb = HX.clamp((this._sqb || 0) + (sq ? rdt : -rdt) / 0.55, 0, 1); if (sq) this._sqc = sq;
+    if (this._sqb > 0 && this._sqc) { const b = this._sqb * this._sqb * (3 - 2 * this._sqb), Q = this._sqc; px = HX.lerp(px, Q[0], b); py = HX.lerp(py, Q[1], b); pz = HX.lerp(pz, Q[2], b); lx = HX.lerp(lx, Q[3], b); ly = HX.lerp(ly, Q[4], b); lz = HX.lerp(lz, Q[5], b); if (!sq && this._sqb <= 0) this._sqc = null; }
     const t = this.S.t, sw = e * 0.09, swx = (Math.sin(t * 0.83) + Math.sin(t * 1.9) * 0.3) * sw, swy = Math.sin(t * 1.21) * sw * 0.55;
     const sh = cam.shake || 0; cam.shake = Math.max(0, sh - rdt * 1.5); const s = sh * sh * 0.3;
     c.position.set(px + (Math.random() - 0.5) * s, py + (Math.random() - 0.5) * s, pz + (Math.random() - 0.5) * s);
@@ -1260,6 +1263,25 @@ const HBar = {
     c.lookAt(lx + swx, ly + 0.05 + swy, lz);
     if (e > 0.02) c.rotateZ(Math.sin(t * 0.61) * 0.055 * e);
     cam.x = c.position.x; cam.y = c.position.y; cam.z = c.position.z;
+  },
+  // the nook scene: film-style shots (cuts between them, a slow drift inside each)
+  sceneCam(c, rdt) {
+    const sc = this.sc, A = this.cur(), N = this.nd.neh, D = this.nd.dol, k = sc.camT; let p, l;
+    switch (sc.cam) {
+      case 'neh': p = [5.3, 1.12, -10.12]; l = [N.x, 0.88, N.z]; break;
+      case 'dol': p = [7.72, 1.12, -10.05]; l = [D.x, 0.86, D.z]; break;
+      case 'you': if (A.x < 6) { p = [7.72, 1.12, -10.05]; l = [A.x, 0.9, A.z]; } else { p = [6.95, 1.18, -11.4]; l = [A.x, 0.92, A.z]; } break;
+      case 'board': p = [6.95, 1.85, -9.4]; l = [6.5, 0.46, -10.66]; break;
+      case 'hands': p = [6.5, 1.38, -10.3]; l = [6.5, 1.1, -9.1]; break;
+      case 'crew': p = [6.45, 1.15, -10.0]; l = [5.75, 0.82, -12.3]; break;
+      case 'feet': { const fx = Math.sin(D.h), fz = Math.cos(D.h), lx = D.x + fx * 0.22, lz = D.z + fz * 0.22; l = [lx, 0.12, lz]; p = [lx + fx * 0.3 - fz * 0.95, 0.62, lz + fz * 0.3 + fx * 0.95]; break; }
+      default: p = [7.55, 1.6, -8.35]; l = [6.35, 0.62, -10.9];
+    }
+    const dx = l[0] - p[0], dy = l[1] - p[1], dz = l[2] - p[2], push = Math.min(0.14, k * 0.025), d = Math.hypot(dx, dy, dz) || 1, sw = Math.sin(k * 0.35) * 0.04;
+    c.position.set(p[0] + dx / d * push + sw * (dz / d), p[1] + dy / d * push, p[2] + dz / d * push - sw * (dx / d));
+    c.fov = sc.cam === 'board' ? 42 : 50; c.updateProjectionMatrix(); c.lookAt(l[0], l[1], l[2]);
+    const sh = this.H.cam.shake || 0; this.H.cam.shake = Math.max(0, sh - rdt * 1.5); if (sh > 0.01) c.position.y += (Math.random() - 0.5) * sh * sh * 0.1;
+    const cam = this.H.cam; cam.x = c.position.x; cam.y = c.position.y; cam.z = c.position.z;
   },
   // double vision: render a turned copy at half res into a texture and fade it over the view
   ghost(c) {
@@ -1300,7 +1322,7 @@ const HBar = {
     this._ledT = (this._ledT || 0) - dt; if (this._ledT <= 0) { this._ledT = 1 / 12; this.drawLed(pal); }
     // the street lights inside flicker a little (lava + neon)
     if (S.lightsIn) { const o = L.out; if (o[0]) o[0].intensity = 1.1 + 0.15 * Math.sin(t * 2.3) + 0.08 * Math.sin(t * 7.1); if (o[1]) o[1].intensity = 1.05 + (Math.random() < 0.01 ? -0.6 : 0); }
-    L.nook.intensity = 1.65;
+    L.nook.intensity = this._nookI || 1.65;
   },
   drawLed(pal) {
     const { c, d } = this._led, S = this.S, t = S.t, w = c.width, h = c.height, col = (p, k) => `rgb(${(p[0] * 255 * k) | 0},${(p[1] * 255 * k) | 0},${(p[2] * 255 * k) | 0})`;
@@ -1404,7 +1426,7 @@ const HBar = {
         const B = this.bartender;
         if (s.st === 0) { // step up to the counter, catch the bartender's eye
           if (s.slot === undefined) { s.slot = C.ORDER.reduce((a, z) => Math.abs(z - m.z) < Math.abs(a - m.z) ? z : a, C.ORDER[0]); s.kind2 = this.drinkKind(m); if (B) B.serve = { z: s.slot, player: true, k: 0.8, t: 99 }; }
-          glide(C.BARX + 0.15, s.slot); m.h = this.turn(m.h, -Math.PI / 2, 8 * dt); s.pose = [this.pose('barLean', 'lean'), undefined, 1];
+          glide(C.BARX + 0.15, s.slot); m.h = this.turn(m.h, -Math.PI / 2, 8 * dt); s.pose = [this.pose('barLean', 'lean'), undefined, 1]; s.cam = [C.BARX + 1.75, 1.6, s.slot + 1.55, C.BARX - 0.35, 1.15, s.slot - 0.15];
           const ready = !B || (Math.abs(B.z - s.slot) < 0.15 && B.spd < 0.1);
           if ((ready && s.t > 0.5) || s.t > 4) { s.st = 1; s.t0 = s.t;
             const n = m.shots, k2 = s.kind2, line = m.id === 'yoav' ? 'br_b_yoav' : k2 === 'lemon' ? 'br_b_driver' : (k2 === 'water' ? 'br_b_cut' : n === C.WARN - 1 ? 'br_b_warn' : ['br_b_hi1', 'br_b_hi2', 'br_b_hi3', 'br_b_hi4'][(S.said.hi = ((S.said.hi || 0) + 1)) % 4]);
@@ -1422,18 +1444,18 @@ const HBar = {
         } else { s.pose = [this.pose('barLean', 'lean'), undefined, 1]; if (s.t - s.t0 > 0.9) { if (B) B.serve = null; m.spot = 'lean'; done(); } }
         break; }
       case 'pool': {
-        const P = C.POOL, ex = HX.clamp(m.x, P.x - P.w / 2, P.x + P.w / 2), ez = HX.clamp(m.z, P.z - P.d / 2, P.z + P.d / 2); face(P.x, P.z, 10);
+        const P = C.POOL; face(P.x, P.z, 10); if (!s.cam) { const sd = m.z > P.z ? 1 : -1; s.cam = [P.x + (m.x > P.x ? -0.6 : 0.6), 1.5, P.z + sd * 2.3, P.x, 0.82, P.z]; }
         s.pose = s.t < 1.5 ? [this.pose('crouch', 'kneel'), undefined, 0.32, undefined, ['point', 1, 0.9, 'upper']] : ['idle', undefined, 1]; s.low = s.t < 1.5;
         if (s.t > 0.95 && !s.hit) { s.hit = true; this.poolShot(m); this.sfx('poolBreak', 'impact', { vol: 0.35 }); }
         if (s.t > 2.4 && !s.said) { s.said = true; this.sayNow(m.id, m.buzz > 0.55 ? 'br_pool_drunk' : N.pool.inP ? 'br_pool_in' : 'br_pool_out', 2); }
-        if (s.t > 2.8) done(); void ex; void ez; break; }
+        if (s.t > 2.8) done(); break; }
       case 'juke': {
         face(C.JUKE.x, C.JUKE.z, 10); s.pose = ['point', undefined, 1];
         if (s.t > 0.55 && !s.hit) { s.hit = true; S.juke = (S.juke || 0) + 1; S.bpm = [104, 96, 112][S.juke % 3]; const song = t('br_s' + (1 + (S.juke - 1) % 5)); HHud.toast(t('br_juke', { s: song }), '#ffd23f'); this.sfx('ui', null, { vol: 0.5 }); try { if (window.HAudio) HAudio.musicIntensity(1 + S.juke % 3); } catch (e) {} }
         if (s.t > 1.2) done(); break; }
       case 'toast': {
         const T0 = C.STRANGERS, g = this._grp.A;
-        if (s.st === 0) { const a = Math.atan2(m.x - T0.x, m.z - T0.z); glide(T0.x + Math.sin(a) * 0.95, T0.z + Math.cos(a) * 0.95, 1.4); face(T0.x, T0.z, 10); s.pose = ['idle', undefined, 1];
+        if (s.st === 0) { const a = Math.atan2(m.x - T0.x, m.z - T0.z); glide(T0.x + Math.sin(a) * 0.95, T0.z + Math.cos(a) * 0.95, 1.4); face(T0.x, T0.z, 10); s.pose = ['idle', undefined, 1]; if (!s.cam) s.cam = [T0.x + Math.sin(a + 1.1) * 2.3, 1.6, T0.z + Math.cos(a + 1.1) * 2.3, T0.x, 1.15, T0.z];
           if (s.t > 0.6) { s.st = 1; s.t0 = s.t; s.kind2 = this.drinkKind(m); this.sayNow('str', 'br_str1', 1.6); if (g) { g.toastT = 0.0; } this.showProp(m.rig, 'glass', true); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = true; } }
         else if (s.st === 1) { const k = HX.clamp((s.t - s.t0 - 0.2) / 1.6, 0, 1); s.pose = [this.pose('shot', 'cheer'), undefined, k];
           if (k > 0.45 && !s.gulp) { s.gulp = true; this.sfx('gulp', null, { vol: 0.4 }); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = false; }
@@ -1507,7 +1529,7 @@ const HBar = {
     this.sc = { i: -1, t: 0, steps: this.script(A), cam: 'wide', camT: 0, spk: null };
     this.layout('talk'); this.H.renderer.shadowMap.needsUpdate = true;
     // the shadow light follows the scene (moving a light never recompiles)
-    const sp = this.L.pool, TB = this.C.TABLE; sp.position.set(TB.x - 0.4, 2.7, TB.z + 0.9); sp.target.position.set(TB.x, 0.3, TB.z); sp.angle = 0.75; sp.intensity = 1.6;
+    const sp = this.L.pool, TB = this.C.TABLE; sp.position.set(TB.x - 0.4, 2.7, TB.z + 0.9); sp.target.position.set(TB.x, 0.3, TB.z); sp.angle = 0.75; sp.intensity = 0.8; this._nookI = 1.2;
     this.sfx('chairScrape', null, { vol: 0.4 });
     this.nextStep();
     return true;
@@ -1631,7 +1653,7 @@ const HBar = {
     const fs = this.members.filter(m => m !== A); fs.forEach((m, i) => { m.fslot = i; });
     for (const [p, i] of [[N, 2], [D, 3]]) { p.scene = null; p.rig.base = undefined; p.fslot = i; p.nd = true; p.walk = null; }
     for (const d of this.N.dice) d.m.visible = false;
-    const sp = this.L.pool, P = this.C.POOL; sp.position.set(P.x, 1.7, P.z); sp.target.position.set(P.x, 0, P.z); sp.angle = 0.95; sp.intensity = 2.4;
+    const sp = this.L.pool, P = this.C.POOL; sp.position.set(P.x, 1.7, P.z); sp.target.position.set(P.x, 0, P.z); sp.angle = 0.95; sp.intensity = 2.4; this._nookI = 0;
     this.fp = null; this.cp = null; this.H.cam.yaw = A.h; this._yaw = A.h; this.H.cam.pitch = 0.16;
     this.objective(); HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
     S.dealt = true;
