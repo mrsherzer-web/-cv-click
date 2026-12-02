@@ -200,6 +200,8 @@ const HCrewStory2 = {
     if (sec) this.at(sec, () => { if (step && this.step !== step) return; const el = HHud.$ && HHud.$.help; if (el && el.textContent === text) HHud.help(''); });
   },
   stageIn() { if (window.HCrew && HCrew.active) { HCrew.closeWheel(false); if (HCrew.focus && HCrew.focus.on) HCrew.setFocus(false); } },
+  // a staged shot keeps its set clear: traffic within r metres of (x, z) leaves the world
+  clearSet(x, z, r) { for (const v of HAI.traffic.slice()) if (Math.hypot(v.x - x, v.z - z) < r) { const i = HAI.traffic.indexOf(v); if (i >= 0) HAI.traffic.splice(i, 1); HVehicle.remove(v); } },
   holdCar(v, x, z, h) { this.hold = v ? { v, x: x === undefined ? v.x : x, z: z === undefined ? v.z : z, h: h === undefined ? v.h : h } : null; },
   grace(sec, step) { this.safe = true; this.at(sec, () => { if (this.step === step) this.safe = false; }); },
   checkpoint(name, quiet) { this.cp = name; if (!quiet) { HHud.toast(t('h_checkpoint'), '#ffd23f'); this.sfx('checkpoint'); } },
@@ -368,7 +370,11 @@ const HCrewStory2 = {
     }
     if (this.freeze && H.state === 'play') HHud.prompt();
     if (this.ex.length) this.exTick();
-    if (this.step === 'split' && this.sp) this.splitTick(rdt);
+    if (this.step === 'split' && this.sp) {
+      if (H.state === 'done' && !H.paused && (H.pressed('Escape', 'KeyP') || this._padPause)) this.pauseDone(); // (the engine only pauses 'play' / 'interior')
+      this._padPause = false;
+      if (!H.paused) this.splitTick(rdt);
+    }
     this.subTick(rdt);
   },
 
@@ -418,7 +424,7 @@ const HCrewStory2 = {
     HAI.maxTraffic = 10; HAI.patrols = 0;
     this.setupDrive(s, false);
     H.tod = 0; H.todTarget = null; H.applyTod();
-    H.state = 'play'; this.step = 'intro'; this.freeze = 1; this.holdCar(this.car, s.x, s.z, s.h);
+    H.state = 'play'; this.step = 'intro'; this.freeze = 1; this.holdCar(this.car, s.x, s.z, s.h); this.clearSet(s.x, s.z, 30);
     this.music('free', 0);
     // low on the road ahead of the lux, slowly rising: the car, the street lamps, the night
     const fx = Math.sin(s.h), fz = Math.cos(s.h), rx = -Math.cos(s.h), rz = Math.sin(s.h);
@@ -467,7 +473,7 @@ const HCrewStory2 = {
     this.setupDrive(s, true);
     if (!restored) this.checkpoint('bar');
     HAI.maxTraffic = 10;
-    this.step = 'villaStage'; this.freeze = 1; this.holdCar(this.car, s.x, s.z, s.h);
+    this.step = 'villaStage'; this.freeze = 1; this.holdCar(this.car, s.x, s.z, s.h); this.clearSet(s.x, s.z, 30);
     // from across the street: the lux at the kerb, the LAVA LOUNGE neon behind it
     const d = W.bar.door;
     this.shot({ from: { x: s.x + 7.5, y: 1.25, z: s.z + 10.5 }, to: { x: s.x + 5.2, y: 1.6, z: s.z + 9.2 }, look: { x: d.x, y: 2.6, z: d.z - 0.5 }, look2: { x: s.x + 0.5, y: 1.1, z: s.z }, dur: 3.6, fov: 46 });
@@ -585,13 +591,15 @@ const HCrewStory2 = {
     this.at(0.55, () => {
       this.step = 'split'; this.hold = null;
       HAI.lockWanted = 0; HAI.setWanted(0); for (const c of HAI.police) c.ai.retire = true;
+      this.clearSet(A.park.x, A.park.z, 24);
       if (car) { car.x = A.park.x; car.z = A.park.z; car.h = A.park.h; car.vx = car.vz = 0; car.vF = car.vR = 0; car.w = 0; car.inp.throttle = 0; car.inp.handbrake = true; HVehicle.sync(car, 0); }
       const sp = this.splitStaging();
       for (const id of this.IDS) { const q = sp.pos[id]; HCrew.unseat(id, q.x, q.z, q.h); HCrew.setPose(id, 'idle'); const rg = this.rigOf(id); if (rg && rg.setMask) rg.setMask(false); }
       for (const e of this.ex) { const q = sp.pos[e.id]; this.standEx(e, q.x, q.z, q.h); e.pose = 'idle'; if (e.rig.setMask) e.rig.setMask(false); }
       this.buildLoot(sp);
-      if (this.light) { this.light.color.set(0xffb070); this.light.intensity = 2.2; this.light.distance = 12; this.light.position.set(sp.c.x - 0.6, 3.3, sp.c.z + 1.4); }
+      if (this.light) { const b = sp.bulb; this.light.color.set(0xffb878); this.light.intensity = 2.6; this.light.distance = 11; this.light.position.set(b.x, b.y - 0.15, b.z - 0.35); }
       this.shot(sp.shot);
+      H.state = 'done'; // the street holds still while they talk (no traffic, no turning toward the player)
       HHud.setObjective(t('c2_title'), [{ t: t('c2_o_split'), cur: true }]); this._objSig = '';
       // the bar's music through the wall
       if (this.hasTrack('lounge')) { this.music('lounge', 0); try { if (HAudio.muffle) HAudio.muffle(0.85, 0.05); } catch (e) {} } else this.music(null);
@@ -608,27 +616,47 @@ const HCrewStory2 = {
       this.say('ido', 'c2_s5', 0, () => { this.spPose('ido', 'talk'); this.sp.slap = this.sp.t + 1.6; });
     });
   },
-  // the five in a loose circle in the lane, the cash on a crate in the middle; the camera from the dark end of the lane
-  // looking out at them, the street lamp and the lux behind
+  // the five in a U round the crate under the bar's back door, open toward the camera: Nehorai and Dolev at the far side
+  // facing us, Hadar and Yoav at the sides, Ido nearest; the camera from the dark end of the lane, the street lamp and the
+  // lux at its mouth behind them
   splitStaging() {
-    const A = HWorld.crew2.alley, c = A.spot, cam = A.cam;
+    const A = HWorld.crew2.alley, c = A.spot, m = { x: c.x + 0.55, z: c.z };
     const P = (dx, dz) => ({ x: c.x + dx, z: c.z + dz });
-    const pos = { ido: P(2.4, 0.25), hadar: P(1.1, -1.25), yoav: P(1.2, 1.3), nehorai: P(-1.3, 1.05), dolev: P(-1.15, -1.1) };
-    for (const id in pos) { const q = pos[id]; q.h = Math.atan2(c.x - q.x, c.z - q.z); }
-    return { c, pos, shot: { from: { x: cam.x, y: cam.y, z: cam.z }, to: { x: cam.x + 5.5, y: cam.y + 0.05, z: cam.z - 0.2 }, look: { x: cam.lx, y: cam.ly, z: cam.lz }, look2: { x: c.x + 0.6, y: 1.15, z: c.z }, dur: 12, fov: 40, fov2: 36 } };
+    const pos = { nehorai: P(1.85, 0.62), dolev: P(1.85, -0.62), hadar: P(0.55, -1.32), yoav: P(0.45, 1.32), ido: P(-0.55, 0.95) };
+    for (const id in pos) { const q = pos[id]; q.h = Math.atan2(m.x - q.x, m.z - q.z); }
+    pos.ido.h += 0.35; // a little open to the camera
+    return { c: m, pos, bulb: { x: c.x - 0.9, y: 2.75, z: c.z + 1.93 },
+      shot: { from: { x: c.x - 7.2, y: 1.45, z: c.z - 0.75 }, to: { x: c.x - 4.6, y: 1.55, z: c.z - 0.35 }, look: { x: c.x + 1.2, y: 1.2, z: c.z + 0.1 }, look2: { x: c.x + 1.0, y: 1.3, z: c.z }, dur: 14, fov: 42, fov2: 37 } };
+  },
+  // a little life in the lane (only while the scene plays): the bar's back door with its caged bulb, a dumpster, empties
+  alleyDressing(g, sp) {
+    const H = this.H, T = H.T, c = HWorld.crew2.alley.spot, gy = HX.groundY(c.x, c.z), M = (col, o) => new T.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.75 }, o || {}));
+    const add = (geo, mat, x, y, z, ry) => { const o = new T.Mesh(geo, mat); o.position.set(x - sp.c.x, y, z - sp.c.z); if (ry) o.rotation.y = ry; g.add(o); return o; };
+    const b = sp.bulb, wz = c.z + 2.0; // the lane's north wall (the bar's back) is at z = c.z + 2
+    add(new T.BoxGeometry(1.05, 2.15, 0.08), M(0x4a1c1c, { metalness: 0.3, roughness: 0.55 }), b.x, 1.075, wz - 0.04);
+    add(new T.BoxGeometry(1.25, 0.1, 0.12), M(0x2a2624), b.x, 2.2, wz - 0.06);
+    add(new T.BoxGeometry(0.16, 0.22, 0.14), new T.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }), b.x, b.y, wz - 0.09);
+    add(new T.BoxGeometry(0.2, 0.26, 0.17), M(0x1a1a1a, { wireframe: true }), b.x, b.y, wz - 0.1);
+    add(new T.BoxGeometry(1.7, 1.05, 1.0), M(0x2f5a3a, { roughness: 0.6, metalness: 0.35 }), c.x - 3.4, 0.55, c.z - 1.45); // dumpster
+    add(new T.BoxGeometry(1.78, 0.08, 1.08), M(0x23402b, { roughness: 0.5, metalness: 0.3 }), c.x - 3.4, 1.11, c.z - 1.45);
+    const crateM = M(0x8a2a22, { roughness: 0.7 });
+    for (const [dx, y, dz, r] of [[-2.2, 0.17, 1.6, 0.1], [-2.15, 0.5, 1.62, -0.06], [-1.6, 0.17, 1.66, 0.3]]) add(new T.BoxGeometry(0.55, 0.32, 0.38), crateM, c.x + dx, y, c.z + dz, r);
+    add(new T.CylinderGeometry(0.05, 0.05, 6, 8), M(0x55585c, { metalness: 0.6, roughness: 0.4 }), c.x + 1.3, 3, wz - 0.07);
+    g.position.y = gy; // (the lane is the raised pavement)
   },
   buildLoot(sp) {
     const H = this.H, T = H.T; this.dropProps();
     const g = new T.Group(); g.position.set(sp.c.x, HX.groundY(sp.c.x, sp.c.z), sp.c.z); H.scene.add(g); this.props.push(g);
     const wood = new T.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.85 }), green = new T.MeshStandardMaterial({ color: 0x3f7d4a, roughness: 0.8 });
     const crate = new T.Mesh(new T.BoxGeometry(0.62, 0.46, 0.5), wood); crate.position.y = 0.23; g.add(crate);
+    try { this.alleyDressing(g, sp); } catch (e) { console.error(e); }
     let proto = null;
     try { if (window.HModels && HModels.cashStack) proto = H.markLinear(HModels.cashStack({ single: true })); } catch (e) { proto = null; }
     const piles = [];
     ['ido', 'hadar', 'yoav', 'nehorai', 'dolev'].forEach((id, k) => {
       const s = proto ? proto.clone(true) : new T.Mesh(new T.BoxGeometry(0.16, 0.08, 0.07), green);
-      s.position.set(-0.18 + (k % 3) * 0.18, 0.48 + Math.floor(k / 3) * 0.09, -0.08 + Math.floor(k / 3) * 0.14); g.add(s);
-      const q = sp.pos[id], to = new T.Vector3((q.x - sp.c.x) * 0.38, 0.95, (q.z - sp.c.z) * 0.38);
+      s.scale.setScalar(1.7); s.position.set(-0.2 + (k % 3) * 0.2, 0.47 + Math.floor(k / 3) * 0.12, -0.1 + Math.floor(k / 3) * 0.18); g.add(s);
+      const q = sp.pos[id], to = new T.Vector3((q.x - sp.c.x) * 0.55, 0.98, (q.z - sp.c.z) * 0.55);
       piles.push({ id, o: s, from: s.position.clone(), to });
     });
     H.linearize(g); // (the HModels stacks are marked linear already)
@@ -655,9 +683,10 @@ const HCrewStory2 = {
       this.at(3.2, () => { this.passedBanner(false); this.results(); });
     }
   },
+  pauseDone() { const H = this.H; H.state = 'play'; try { H.pause(); } finally { H.state = 'done'; } },
   passedBanner(on) {
     if (!this.$) return; const el = this.$.pass;
-    if (on) { el.querySelector('.c2-pt').textContent = t('c2_passed'); el.querySelector('.c2-rl').textContent = t('c2_respect') + ' +100'; el.hidden = false; void el.offsetWidth; el.classList.add('on'); this.sfx('star', { vol: 0.8 }); }
+    if (on) { el.querySelector('.c2-pt').textContent = t('c2_passed'); el.querySelector('.c2-rl').textContent = t('c2_respect') + ' ' + this.ltr('+100'); el.hidden = false; void el.offsetWidth; el.classList.add('on'); this.sfx('star', { vol: 0.8 }); }
     else { el.classList.remove('on'); setTimeout(() => { if (this.$ && this.$.pass === el && !el.classList.contains('on')) el.hidden = true; }, 500); }
   },
 
@@ -847,6 +876,7 @@ const HCrewStory2 = {
     root.innerHTML = `<div class="c2-lb t"></div><div class="c2-lb b"></div><div class="c2-sub"><i></i><span><b></b><span></span></span></div>
       <div class="c2-pass" hidden><div class="c2-band"><span class="c2-pt"></span><span class="c2-rl"></span></div></div>`;
     HHud.el.appendChild(root);
+    if (!this._padEl || this._padEl !== HHud.el) { this._padEl = HHud.el; HHud.el.addEventListener('click', e => { if (this.active && this.step === 'split' && e.target && e.target.closest && e.target.closest('.hh-pause')) this._padPause = true; }, true); }
     const q = s => root.querySelector(s);
     this.$ = { root, sub: q('.c2-sub'), subF: q('.c2-sub i'), subN: q('.c2-sub b'), subT: q('.c2-sub span span'), pass: q('.c2-pass') };
   },
