@@ -4,7 +4,8 @@
  * so the global mute, the compressor, the brick-wall limiter and suspend/resume keep working.
  * No samples: the flat-12 engine, tyres, sirens, the rainy night city, stings and three
  * synthwave scores are all synthesized. Chapter 4 ("THE BATTLE OF KATZIR") adds its gadgets, the Swarm, portals, Titan
- * and the other Idos, a village ambience and four more scores.
+ * and the other Idos, a village ambience and four more scores. Chapter 3's mission 2 ("SHESH-BESH") adds the bar and the house
+ * job: their sounds, two scores ('lounge', 'creep'), the crowd / suburb scene beds and muffle() for the walk-in.
  *
  * Every public function is a safe no-op until AudioSys.init() has run (from a user gesture),
  * and while AudioSys.live() is false. Continuous voices (engine, skid, siren) fade out on their own
@@ -145,7 +146,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     S.musOut = c.createGain();
     // AudioSys runs music through a 5.2 kHz lowpass (lo-fi for chapter 1); a shelf restores some synthwave air
     var shelf = c.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 3600; shelf.gain.value = 6;
-    S.musOut.connect(shelf); shelf.connect(a.musicBus);
+    S.musOut.connect(shelf); shelf.connect(a.musicBus); S.shelf = shelf;
     S.contBus = c.createGain(); S.contBus.connect(S.sfxOut);
     S.pn = 4;
     newGen();
@@ -196,6 +197,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function room(prio) { return S.on < (prio ? OS_CAP : OS_CAP * 0.55); }
   var shotName = '';       // test hook: which sfx the one-shots being created belong to (_test.attr)
   var costK = 1;           // budget weight of the one-shots being created (1 = a node each; see SFX.explosion)
+  // mission 2's sounds start their envelopes from a zeroed gain: a source scheduled between two sample frames otherwise leaks its
+  // first (interpolated) sample at the gain's default 1 - a one-sample spike after a highpass. (Off for everything older: unchanged.)
+  var zg = false;
   function finish(src, nodes) {
     var st = S, n = costK < 1 ? Math.max(1, Math.round(nodes.length * costK)) : nodes.length, by = st.byName, nm = shotName; st.on += n; if (by) by[nm] = (by[nm] || 0) + n;
     src.onended = function () { st.on -= n; if (by) by[nm] -= n; for (var i = 0; i < nodes.length; i++) { try { nodes[i].disconnect(); } catch (e) {} } };
@@ -224,6 +228,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // o: t, f, f1, sweep, type|wave, det, a, hold, d, v, flt{type,f,f1,q,dur}, dest, pan, verb, echo
   function tone(o) {
     var c = S.ctx, t = o.t != null ? o.t : now(), src = c.createOscillator(), g = c.createGain(), nodes = [src, g], head = src;
+    if (zg) g.gain.value = 0;
     if (o.wave) src.setPeriodicWave(o.wave); else src.type = o.type || 'sine';
     src.frequency.setValueAtTime(o.f, t);
     if (o.f1 != null && o.f1 !== o.f) {
@@ -245,6 +250,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // o: t, buf, rate, rate1, a, hold, d, v, flt{...}, flt2{...}, dest, pan, verb, echo
   function noise(o) {
     var c = S.ctx, t = o.t != null ? o.t : now(), src = c.createBufferSource(), g = c.createGain(), nodes = [src, g], head = src;
+    if (zg) g.gain.value = 0;
     src.buffer = o.buf || S.white; src.loop = true;
     src.playbackRate.setValueAtTime(o.rate || 1, t);
     if (o.rate1) src.playbackRate.exponentialRampToValueAtTime(o.rate1, t + (o.d || 0.2));
@@ -549,9 +555,12 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // level 0..1; opts: { rain 0..1 (default 1), wind 0..1 (0.6), club 0..1 (0: a muffled beat from a hotel party) }
   // chapter 4: passing birds / crickets / booms (or village: true) swaps the night city for open country - no traffic wash, horns,
   // sirens or cars: birds 0..1 (chirps, a warbler, a palm dove), crickets 0..1, booms 0..1 (a battle beyond the hill)
+  // mission 2: { crowd 0..1 } (the bar) or { suburb 0..1 } (the villa's street) play a scene bed of their own instead (see scene())
   function ambience(level, opts) {
     if (!ready()) return;
+    if (opts && (opts.crowd != null || opts.suburb != null) && scene(level, opts)) return;
     var l = enabled() ? clamp(level, 0, 1) : 0, v = S.voices.amb, t = now(), fresh = false;
+    if (l >= 0.01) sceneOff(t);            // the city bed is back: a scene bed gives way
     if (!v) { if (l < 0.01) return; v = ambBuild(); fresh = true; }
     v.seen = t;
     if (l < 0.01) { if (!v.killAt) vrelease(v, t, 0.4, 3); v.level = 0; return; }
@@ -662,6 +671,176 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     }
   }
 
+
+  /* ---------------------------------------------------------------- chapter 3 mission 2: scene beds (the bar's crowd, the suburb at night)
+     A voice of its own ('scene'): the engine sends a plain ambience(0) when an interior opens, which must not silence the bar or the
+     yard. ambience(level, { crowd }) / ({ suburb }) starts or retunes it and lets the city bed go; a plain ambience(level > 0) (the city
+     is back) or a scene call with both at 0 lets it go. The crowd runs through the muffle() lowpasses with the music; the suburb does not.
+     While muted the bed holds at zero (no events) and comes back on unmute. */
+  // when the crowd goes (the bar is left behind) a muffle() left on by the walk-in opens again
+  function sceneOff(t) { var v = S.voices.scene; if (v && !v.dead && !v.killAt) { if (v.crowd > 0.01 && S.mufK) mufSet(0, 0.6); vrelease(v, t, 0.5, 3); v.crowd = v.suburb = 0; } }
+  function scene(level, opts) {
+    var L = clamp(level, 0, 1), cr = clamp(opts.crowd, 0, 1) * L, sb = clamp(opts.suburb, 0, 1) * L, t = now(), v = S.voices.scene;
+    if (cr < 0.01 && sb < 0.01) { sceneOff(t); return false; }
+    var a = S.voices.amb; if (a && !a.killAt) { vrelease(a, t, 0.6, 3); a.level = 0; }
+    if (!v || v.dead) v = sceneBuild();
+    if (v.crowd > 0.01 && cr < 0.01 && S.mufK) mufSet(0, 0.6);
+    v.killAt = 0; v.seen = t; v.crowd = cr; v.suburb = sb;
+    var i0 = v.srcs.length;
+    if (cr > 0.01 && !v.cIn) crowdBuild(v);
+    if (sb > 0.01 && !v.sIn) suburbBuild(v);
+    for (var i = i0; i < v.srcs.length; i++) v.srcs[i].start(t, v.srcs[i]._off || 0);
+    if (sb > 0.01 && !v.cG) cricketsBuild(v, t);
+    if (v.cIn) glide(v.cIn.gain, cr * 0.3, t, 0.4);
+    if (v.sIn) glide(v.sIn.gain, sb * 0.16, t, 0.5);
+    if (v.cG) glide(v.cG.gain, sb * 0.09, t, 0.5);
+    v.audible = enabled(); glide(v.out.gain, v.audible ? 1 : 0, t, 0.3); glide(v.road.gain, v.audible ? 0.22 : 0, t, 0.3);
+    return true;
+  }
+  function sceneBuild() {
+    var v = V('scene'), c = S.ctx, f = mufF(S.mufK || 0);
+    v.out = vg(v, 0, S.contBus);
+    // crowd path: fader -> two lowpasses that follow muffle() -> level -> out (+ a little room)
+    v.lp = vf(v, 'lowpass', f, 0.55); v.lp2 = vf(v, 'lowpass', f, 0.8); v.lp.connect(v.lp2);
+    v.cOut = vg(v, 1 - 0.4 * (S.mufK || 0), v.out); v.lp2.connect(v.cOut);
+    v.road = vg(v, 0); v.cOut.connect(v.road); v.road.connect(sfxVerbIn());   // the room (named 'road' so vrelease / stopAll fade it with out)
+    v.ev = vg(v, 0.5, v.lp);         // the crowd's one-shots (laughs, glasses) share the muffle
+    v.sev = vg(v, 1, v.out);         // the suburb's
+    v.crowd = v.suburb = 0;
+    return v;
+  }
+  // a room full of people: speech-shaped noise (two formant bands) breathing with an irregular syllable rhythm, a few talkers you
+  // almost make out (buzzy voices with drifting intonation through moving vowel formants, chopped into syllables), the HVAC and bass bleed
+  function crowdBuild(v) {
+    var c = S.ctx, i;
+    v.cIn = vg(v, 0, v.lp);
+    var nz = vnoise(v, S.pink, 1), f1 = vf(v, 'bandpass', 520, 1.1), f2 = vf(v, 'bandpass', 1450, 1.6), am = vg(v, 0.65, v.cIn), f2g = vg(v, 0.55, am);
+    nz.connect(f1); nz.connect(f2); f1.connect(am); f2.connect(f2g);
+    var m1 = vnoise(v, S.smooth, 0.3), m1g = vg(v, 0.35); m1.connect(m1g); m1g.connect(am.gain);
+    var m2 = vnoise(v, S.smooth, 0.11), m2g = vg(v, 140); m2.connect(m2g); m2g.connect(f1.frequency);
+    if (!S.cSyl) { var n = 256, cv = new Float32Array(n); for (i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = x < 0.05 ? 0 : Math.pow((x - 0.05) / 0.95, 0.7); } S.cSyl = cv; }
+    var fa = vf(v, 'bandpass', 620, 3), fb = vf(v, 'bandpass', 1500, 4), tg = vg(v, 1.4, v.cIn); fa.connect(tg); fb.connect(tg);
+    var vm = vnoise(v, S.smooth, 1.7), vmA = vg(v, 200), vmB = vg(v, 480); vm.connect(vmA); vm.connect(vmB); vmA.connect(fa.frequency); vmB.connect(fb.frequency);
+    [[118, 0.9, -0.55], [168, 1.3, 0.35], [212, 1.1, -0.15], [142, 0.75, 0.6]].forEach(function (d) {
+      var o = vo(v, 'sawtooth', d[0]), pm = vnoise(v, S.smooth, d[1] * 0.4), pmg = vg(v, 170); pm.connect(pmg); pmg.connect(o.detune);
+      var gt = vg(v, 0), sm = vnoise(v, S.smooth, d[1] * 1.6), sh = vn(v, c.createWaveShaper()); sh.curve = S.cSyl; sm.connect(sh); sh.connect(gt.gain);
+      var pn = vn(v, mkPan(c, d[2])); o.connect(gt); gt.connect(pn); pn.connect(fa); pn.connect(fb);
+    });
+    var hv = vnoise(v, S.brown, 1), hl = vf(v, 'lowpass', 140, 0.7), hg = vg(v, 0.22, v.cIn); hv.connect(hl); hl.connect(hg);
+    v.lgh = v.clk = v.shout = -1e9;
+  }
+  // the villa's street at night: still air, leaves stirring in gusts, the highway far off (crickets: cricketsBuild)
+  function suburbBuild(v) {
+    v.sIn = vg(v, 0, v.out);
+    var nz = vnoise(v, S.pink, 0.8), lp = vf(v, 'lowpass', 420, 0.5, v.sIn); nz.connect(lp);
+    var lv = vf(v, 'bandpass', 2400, 0.6), lg = vg(v, 0.05, v.sIn); nz.connect(lv); lv.connect(lg);
+    var gm = vnoise(v, S.smooth, 0.05), gg = vg(v, 0.045); gm.connect(gg); gg.connect(lg.gain);
+    var hw = vnoise(v, S.brown, 1), hb = vf(v, 'bandpass', 170, 0.7), hg = vg(v, 0.35, v.sIn); hw.connect(hb); hb.connect(hg);
+    v.dog = v.car = v.sprAt = -1e9; v.spr = null;
+  }
+  // one laugh ("ha-ha-ha"): a voice (buzz + breath) through the "a" formants, chopped by a pulse LFO, the pitch falling (9 nodes)
+  function laugh(t, f0, n, v, p, dest) {
+    var c = S.ctx, rate = rnd(4.6, 6.2), d = n / rate, o = c.createOscillator(), nz = c.createBufferSource(), ng = c.createGain(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter(),
+      gate = c.createGain(), l = c.createOscillator(), sh = c.createWaveShaper(), g = c.createGain(), nodes = [o, nz, ng, b1, b2, gate, l, sh, g];
+    if (!S.cLaugh) { var m = 256, cv = new Float32Array(m); for (var i = 0; i < m; i++) { var x = i / (m - 1) * 2 - 1; cv[i] = x > 0 ? Math.pow(x, 1.6) : 0; } S.cLaugh = cv; }
+    g.gain.value = 0; o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.72, t + d);
+    nz.buffer = S.white; nz.loop = true; ng.gain.value = 0.3;
+    b1.type = 'bandpass'; b1.frequency.value = rnd(650, 850); b1.Q.value = 2; b2.type = 'bandpass'; b2.frequency.value = rnd(1150, 1450); b2.Q.value = 3;
+    o.connect(b1); o.connect(b2); nz.connect(ng); ng.connect(b1); ng.connect(b2); b1.connect(gate); b2.connect(gate);
+    gate.gain.value = 0; l.frequency.value = rate; sh.curve = S.cLaugh; l.connect(sh); sh.connect(gate.gain); gate.connect(g);
+    var end = envelope(g, t, 0.02, d * 0.5, d * 0.5, v);
+    route(g, { pan: p, dest: dest }, nodes);
+    o.start(t); nz.start(t, Math.random()); l.start(t); o.stop(end); nz.stop(end); l.stop(end); finish(o, nodes);
+  }
+  function sceneEvents(t) {
+    var v = S.voices.scene; if (!v || v.dead || v.killAt) return;
+    var on = enabled();
+    if (on !== v.audible) { v.audible = on; glide(v.out.gain, on ? 1 : 0, t, 0.3); glide(v.road.gain, on ? 0.22 : 0, t, 0.3); }
+    if (!on) return;
+    zg = true;
+    if (v.crowd > 0.01) crowdEvents(v, t, Math.min(1, v.crowd * 1.4));
+    if (v.suburb > 0.01) suburbEvents(v, t, Math.min(1, v.suburb * 1.6));
+    zg = false;
+  }
+  function crowdEvents(v, t, C) {
+    var d = v.ev, p, i, sc = 1 / Math.max(0.35, C);
+    if (v.lgh < t - 2) v.lgh = t + rnd(0.5, 2);
+    if (v.clk < t - 2) v.clk = t + rnd(0.3, 1.5);
+    if (v.shout < t - 2) v.shout = t + rnd(3, 8);
+    if (t >= v.lgh) {                      // laughter: one person or a little group cracking up
+      if (room()) {
+        var n = Math.random() < 0.35 ? 2 + ((Math.random() * 2) | 0) : 1; p = rnd(-0.8, 0.8);
+        for (i = 0; i < n; i++) laugh(t + i * rnd(0.05, 0.25), pick([125, 160, 205, 250, 290]) * rnd(0.95, 1.05), 3 + ((Math.random() * 5) | 0), rnd(0.2, 0.36) * C, clamp(p + rnd(-0.3, 0.3), -1, 1), d);
+      }
+      v.lgh = t + rnd(2.5, 8) * sc;
+    }
+    if (t >= v.clk) {                      // glasses: a toast somewhere, a bottle or a glass set down
+      if (room()) {
+        p = rnd(-0.9, 0.9); var f = rnd(2400, 3300);
+        if (Math.random() < 0.6) {
+          bell(t, f, [[1, 1, 1], [2.3, 0.4, 0.5]], 0.35, rnd(0.02, 0.04) * C, { pan: p, dest: d });
+          if (Math.random() < 0.5) bell(t + rnd(0.004, 0.012), f * rnd(1.02, 1.06), [[1, 1, 1]], 0.3, 0.025 * C, { pan: p, dest: d });
+        } else {
+          noise({ t: t, d: 0.03, a: 0.001, v: 0.06 * C, flt: { type: 'bandpass', f: rnd(900, 1400), q: 2 }, pan: p, dest: d });
+          tone({ t: t, f: rnd(170, 240), f1: 110, d: 0.06, a: 0.002, v: 0.08 * C, pan: p, dest: d });
+        }
+      }
+      v.clk = t + rnd(1.2, 4.5) * sc;
+    }
+    if (t >= v.shout) {                    // someone calls across the room ("ayy!"), a cough, a chair dragged
+      if (room()) {
+        var e = Math.random(); p = rnd(-0.85, 0.85);
+        if (e < 0.4) wob({ t: t, type: 'sawtooth', f: rnd(220, 320), f1: rnd(330, 420), sweep: 0.25, d: 0.35, hold: 0.15, a: 0.04, v: 0.035 * C, lfo: 6, depth: 25, flt: { type: 'bandpass', f: 1000, q: 1.5 }, pan: p, dest: d });
+        else if (e < 0.7) { for (i = 0; i < 2; i++) noise({ t: t + i * 0.22, buf: S.pink, d: 0.12, a: 0.005, v: 0.12 * C, flt: { type: 'bandpass', f: 700, q: 1.3 }, pan: p, dest: d }); }
+        else arc(t, 0.35, rnd(900, 1300), 0.25 * C, { rate: 18, q: 3, hold: 0.2, pan: p, dest: d });
+      }
+      v.shout = t + rnd(5, 12) * sc;
+    }
+  }
+  function suburbEvents(v, t, B) {
+    var d = v.sev, sc = 1 / Math.max(0.35, B), i, p;
+    if (v.dog < t - 3) v.dog = t + rnd(5, 12);
+    if (v.car < t - 3) v.car = t + rnd(9, 18);
+    if (v.sprAt < t - 3 && !v.spr) v.sprAt = t + rnd(3, 9);
+    // the sprinkler next door: "tch - tch - tch" stepping across the lawn, then the fast ratchet back
+    var s = v.spr;
+    if (!s && t >= v.sprAt) {
+      s = v.spr = { n: 0, at: t, p: rnd(0.3, 0.8) * (Math.random() < 0.5 ? -1 : 1) };
+      noise({ t: t, d: 6.5, hold: 0.5, a: 0.4, v: 0.012 * B, flt: { type: 'highpass', f: 4000 }, flt2: { type: 'lowpass', f: 9000 }, pan: s.p, dest: d });   // the spray
+    }
+    if (s) {
+      if (s.at < t - 0.5) s.at = t;
+      while (s && s.at < t + 0.1) {
+        var back = s.n >= 34;
+        if (room()) noise({ t: s.at, d: back ? 0.02 : 0.05, a: 0.0015, v: (back ? 0.03 : 0.05) * B, flt: { type: back ? 'bandpass' : 'highpass', f: back ? 2600 : 2800, q: 2 }, pan: s.p + (back ? 0 : (s.n - 17) * 0.012), dest: d, verb: back ? 0 : 0.12 });
+        s.at += back ? 0.04 : 0.17; s.n++;
+        if (s.n >= 62) { v.spr = s = null; v.sprAt = t + rnd(16, 34) * sc; }
+      }
+    }
+    if (t >= v.dog) {                      // a dog a few gardens away (sometimes an owl instead)
+      p = rnd(-0.9, 0.9);
+      if (room()) {
+        if (Math.random() < 0.8) {
+          var n = 2 + ((Math.random() * 3) | 0), k = rnd(0.85, 1.15);
+          for (i = 0; i < n; i++) {
+            var x = t + i * rnd(0.32, 0.5);
+            tone({ t: x, type: 'sawtooth', f: 520 * k, f1: 300 * k, sweep: 0.11, d: 0.12, a: 0.008, v: 0.045 * B, flt: { type: 'lowpass', f: 900 }, pan: p, verb: 0.9, dest: d });
+            noise({ t: x, buf: S.pink, d: 0.1, a: 0.006, v: 0.05 * B, flt: { type: 'bandpass', f: 700, q: 1.2 }, pan: p, dest: d });
+          }
+        } else [0, 0.55, 0.8].forEach(function (x, j) { tone({ t: t + x, f: j ? 400 : 380, f1: j ? 360 : 350, d: j ? 0.25 : 0.4, hold: 0.05, a: 0.05, v: 0.03 * B, flt: { type: 'lowpass', f: 900 }, pan: p, verb: 0.7, dest: d }); });
+      }
+      v.dog = t + rnd(12, 30) * sc;
+    }
+    if (t >= v.car) {                      // a car rolling past at the end of the street, dry tyres, a low engine
+      if (room()) {
+        var dir = Math.random() < 0.5 ? 1 : -1, pn = sweepPan(t, 5, -0.85 * dir, 0.85 * dir);
+        noise({ t: t, buf: S.pink, d: 2.4, a: 2.2, v: 0.1 * B, flt: { type: 'bandpass', f: 380, f1: 900, q: 0.7, dur: 2.2 }, flt2: { type: 'lowpass', f: 2400 }, dest: pn || d });
+        tone({ t: t + 0.5, f: rnd(75, 95), f1: rnd(58, 68), d: 2.4, a: 1.6, v: 0.045 * B, flt: { type: 'lowpass', f: 300 }, dest: pn || d });
+      }
+      v.car = t + rnd(18, 40) * sc;
+    }
+  }
+
   /* ---------------------------------------------------------------- vault alarm loop */
   function alarmStart(level) {
     var v = S.voices.alarm, c = S.ctx, t = now();
@@ -680,6 +859,50 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     v.send = vg(v, 0.35); v.out.connect(v.send); v.send.connect(sfxVerbIn());
     vstart(v, t);
     glide(v.out.gain, clamp(level, 0, 1) * 0.2, t, 0.03);
+    v.seen = t;
+  }
+
+
+  /* ---------------------------------------------------------------- muffle: "heard through the door" (mission 2's walk-in) */
+  // k 0..1 -> two cascaded lowpasses (24 dB/oct, 20 kHz open .. ~320 Hz shut) and -4.4 dB on the music, and the same on the crowd bed.
+  // Inserted into the music path on first use only, so nothing else ever runs through it; stopAll() opens it again.
+  function mufF(k) { return 20000 * Math.pow(0.016, clamp(k, 0, 1)); }
+  function mufGlide(p, f, t, dur) { holdAt(p, t); p.exponentialRampToValueAtTime(f, t + dur); }
+  function muffle(k, fade) { if (ready()) mufSet(clamp(k, 0, 1), clamp(fade != null ? fade : 0.25, 0.01, 8)); }
+  function mufSet(k, dur) {
+    var t = now(), f = mufF(k), g = 1 - 0.4 * k, m = S.muf;
+    if (!m && k < 0.001) { S.mufK = 0; return; }
+    if (!m) {
+      var c = S.ctx; m = S.muf = { a: c.createBiquadFilter(), b: c.createBiquadFilter(), g: c.createGain() };
+      m.a.type = m.b.type = 'lowpass'; m.a.Q.value = 0.55; m.b.Q.value = 0.8; m.a.frequency.value = m.b.frequency.value = mufF(S.mufK || 0);
+      S.musOut.disconnect(); S.musOut.connect(m.a); m.a.connect(m.b); m.b.connect(m.g); m.g.connect(S.shelf);
+      S.pn += 3;
+    }
+    S.mufK = k;
+    mufGlide(m.a.frequency, f, t, dur); mufGlide(m.b.frequency, f, t, dur);
+    holdAt(m.g.gain, t); m.g.gain.linearRampToValueAtTime(g, t + dur);
+    var v = S.voices.scene;
+    if (v && !v.dead && v.lp) { mufGlide(v.lp.frequency, f, t, dur); mufGlide(v.lp2.frequency, f, t, dur); holdAt(v.cOut.gain, t); v.cOut.gain.linearRampToValueAtTime(g, t + dur); }
+  }
+
+  /* ---------------------------------------------------------------- the villa's alarm (mission 2) */
+  // a piezo siren: a shrill square swapping between two pitches four times a second over a fast warble, bouncing off the houses.
+  // A voice of its own, a state like 'alarm' (starts even while muted); sfx('alarmStop') ends both alarms
+  function alarmHouseStart(level) {
+    var v = S.voices.alarmH, t = now(), L = clamp(level, 0, 1) * 0.19;
+    if (v && !v.dead) { v.killAt = 0; glide(v.out.gain, L, t, 0.05); return; }
+    v = V('alarmH');
+    v.out = vg(v, 0, S.contBus);
+    v.bp = vf(v, 'bandpass', 2500, 0.8, v.out);
+    v.sh = vn(v, S.ctx.createWaveShaper()); v.sh.curve = S.cSoft; v.sh.connect(v.bp);
+    v.amp = vg(v, 0.8, v.sh);
+    v.o = vo(v, 'square', 2300, v.amp);
+    v.sw = vo(v, 'square', 2); v.swG = vg(v, 260); v.sw.connect(v.swG); v.swG.connect(v.o.frequency);
+    v.wb = vo(v, 'sine', 28); v.wbG = vg(v, 55); v.wb.connect(v.wbG); v.wbG.connect(v.o.frequency);
+    v.send = vg(v, 0.4); v.out.connect(v.send); v.send.connect(sfxVerbIn());
+    v.ech = vg(v, 0.3); v.out.connect(v.ech); v.ech.connect(echoIn());
+    vstart(v, t);
+    glide(v.out.gain, L, t, 0.03);
     v.seen = t;
   }
 
@@ -725,7 +948,8 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     var t = now(), gap = GAP[name] || 0;
     // the alarm is a state, not a one-shot: start/stop it even while muted so unmuting stays consistent
     if (name === 'alarm') { alarmStart(o.level != null ? clamp(o.level, 0, 1) : 0.8); return; }
-    if (name === 'alarmStop') { var al = S.voices.alarm; if (al) vrelease(al, t, 0.08, 0.6); return; }
+    if (name === 'alarmHouse') { alarmHouseStart(o.level != null ? clamp(o.level, 0, 1) : 0.8); return; }
+    if (name === 'alarmStop') { var al = S.voices.alarm; if (al) vrelease(al, t, 0.08, 0.6); var ah = S.voices.alarmH; if (ah) vrelease(ah, t, 0.08, 0.6); return; }
     if (!enabled()) return;
     if (name === 'engineStart') { if (lastSfx[name] && t - lastSfx[name] < gap) return; lastSfx[name] = t; engineStart(); return; }
     var inten = clamp(o.intensity != null ? o.intensity : 0.7, 0, 1);
@@ -737,7 +961,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (name === 'crash') lastSfx._crashI = inten;
     var fn = SFX[name];
     shotName = name;
+    zg = !!C3B[name];
     if (fn) fn(t, o, inten, o.pan != null ? clamp(o.pan, -1, 1) : 0, (o.vol != null ? clamp(o.vol, 0, 2) : 1) * (TRIM[name] || 1));
+    zg = false;
   }
 
   var SFX = {
@@ -1070,6 +1296,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // like tone() with a vibrato LFO on the pitch: o.lfo Hz (-> o.lfo1 over the sweep), o.depth cents. Saucers, alien horns, warbles
   function wob(o) {
     var c = S.ctx, t = o.t != null ? o.t : now(), src = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(), nodes = [src, g, l, lg], head = src;
+    if (zg) g.gain.value = 0;
     if (o.wave) src.setPeriodicWave(o.wave); else src.type = o.type || 'sine';
     var sw = o.sweep || o.d || 0.2;
     src.frequency.setValueAtTime(o.f, t);
@@ -1106,7 +1333,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     o = o || {};
     var c = S.ctx, src = c.createBufferSource(), bp = c.createBiquadFilter(), am = c.createGain(), g = c.createGain(), mod = c.createBufferSource(), sh = c.createWaveShaper(), nodes = [src, bp, am, g, mod, sh];
     if (!S.cSpike) { var n = 256, cv = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = x > 0.22 ? Math.pow((x - 0.22) / 0.78, 1.4) * 2.2 : 0; } S.cSpike = cv; }
-    src.buffer = S.white; src.loop = true;
+    src.buffer = S.white; src.loop = true; if (zg) g.gain.value = 0;
     bp.type = 'bandpass'; bp.Q.value = o.q || 1.1; bp.frequency.setValueAtTime(f, t); if (o.f1) bp.frequency.exponentialRampToValueAtTime(o.f1, t + d);
     mod.buffer = S.smooth; mod.loop = true; mod.playbackRate.value = o.rate || 30; sh.curve = S.cSpike;
     am.gain.value = 0; mod.connect(sh); sh.connect(am.gain);
@@ -1616,6 +1843,341 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     });
   };
 
+
+  /* ---------------------------------------------------------------- chapter 3, mission 2 "SHESH-BESH": the LAVA LOUNGE (shots, the
+     lighter and the hookah, shesh-besh, the pool table, the heavy door, the crowd cheering) and the house job (soft steps, creaky boards
+     and doors, the lock and the safe, the bag, the dog, the sleeping owner, the motion lights, the power cut). Same primitives, level
+     targets and [gap, trim, class] table as chapter 4. Most read o.pitch; o.far (0..1) puts the sound in another room / across the yard
+     (one lowpass for all its layers); o.duration stretches the long ones (pour, exhale, hookahBubble, doorCreak, zipBag, tvStatic,
+     chairScrape, dogGrowl). 'alarmHouse' is a state voice (see alarmHouseStart). */
+  var C3B = {
+    glassClink: [0.06, 3.4, 1], pour: [0.3, 4], gulp: [0.2, 1.6], shotSlam: [0.1, 1, 2], lighter: [0.3, 2.1], exhale: [0.3, 3.7], hookahBubble: [0.15, 1.5, 1],
+    diceRoll: [0.15, 2, 2], checker: [0.05, 1.3, 1], crowdCheer: [0.6, 4.2, 2], barDoor: [0.4, 1.65, 2], chairScrape: [0.2, 1.27], poolBreak: [0.3, 3.4, 2],
+    handshakeSlap: [0.3, 1.33, 2], footSoft: [0.05, 2.4, 1], footCreak: [0.15, 1.1], doorCreak: [0.3, 1.4], doorLatch: [0.12, 1.5], lockTick: [0.04, 6.5, 2],
+    lockOpen: [0.4, 1.16, 2], safeDial: [0.03, 4.7, 2], safeOpen: [0.8, 1.3, 2], lootGrab: [0.06, 8, 2], zipBag: [0.3, 0.66], dogGrowl: [0.4, 1.4], dogBark: [0.2, 1.72, 2],
+    snore: [1.2, 0.95, 1], wakeGasp: [0.8, 1.82, 2], tvStatic: [0.3, 1.19], motionLight: [0.5, 5.6], powerCut: [0.8, 0.91, 2], heartbeat: [0.25, 0.66, 1], whisper: [0.4, 1.3],
+    click: [0.05, 7, 2]
+  };
+  for (var c3 in C3B) { GAP[c3] = C3B[c3][0]; TRIM[c3] = C3B[c3][1]; if (C3B[c3][2] === 1) LOWPRIO[c3] = 1; else if (C3B[c3][2] === 2) CRIT[c3] = 1; }
+  function laterZ(at, fn) { later(at, function (x) { zg = true; fn(x); zg = false; }); }
+  // o.far: one lowpass for every layer of a sound (9 kHz .. ~630 Hz), torn down by the housekeeping tick
+  function farIn(t, far, d) {
+    far = clamp(far, 0, 1); if (far < 0.02) return undefined;
+    var f = S.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.6; f.frequency.value = 9000 * Math.pow(0.07, far);
+    f.connect(S.gen.dry);
+    S.reap.push({ at: t + d + 1.5, fn: function () { try { f.disconnect(); } catch (e) {} } }); wake();
+    return f;
+  }
+  // wood / hinge creak: a sawtooth stick-slip pulse train (r0 -> r1 Hz, jittered) ringing two resonances (f, 2.3 f). 6 nodes
+  function creak(t, d, f, v, p, o) {
+    o = o || {};
+    var c = S.ctx, s = c.createOscillator(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter(), g = c.createGain(), l = c.createBufferSource(), lg = c.createGain(), nodes = [s, b1, b2, g, l, lg];
+    var r0 = o.r0 || 40, r1 = o.r1 || 28, q = o.q || 9; g.gain.value = 0;
+    s.type = 'sawtooth'; s.frequency.setValueAtTime(r0, t); s.frequency.linearRampToValueAtTime(r1, t + d);
+    l.buffer = S.smooth; l.loop = true; l.playbackRate.value = o.wob || 2; lg.gain.value = r0 * 0.22; l.connect(lg); lg.connect(s.frequency);
+    b1.type = 'bandpass'; b1.frequency.value = f; b1.Q.value = q; b2.type = 'bandpass'; b2.frequency.value = f * 2.3; b2.Q.value = q * 1.3;
+    s.connect(b1); s.connect(b2); b1.connect(g); b2.connect(g);
+    var end = envelope(g, t, o.a || d * 0.2, d * 0.4, d * 0.4, v);
+    route(g, { pan: p, verb: o.verb != null ? o.verb : 0.15, dest: o.dest }, nodes);
+    s.start(t); l.start(t, Math.random() * 3); s.stop(end); l.stop(end); finish(s, nodes);
+  }
+
+  /* ---- the bar */
+  SFX.glassClink = function (t, o, I, p, vol) {
+    // two glasses touching: a bright, slightly detuned ring and a tick
+    var k = PK(o) * rnd(0.96, 1.04);
+    noise({ t: t, d: 0.012, a: 0.0005, v: 0.18 * vol, flt: { type: 'bandpass', f: 5200 * k, q: 2 }, pan: p });
+    bell(t, 2650 * k, [[1, 1, 1], [2.32, 0.45, 0.55], [4.1, 0.2, 0.3]], 0.45, 0.07 * vol, { pan: p, verb: 0.25 });
+    bell(t + 0.004, 2730 * k, [[1, 0.7, 0.9], [2.5, 0.3, 0.4]], 0.4, 0.05 * vol, { pan: p });
+  };
+  SFX.pour = function (t, o, I, p, vol) {
+    // a shot poured: a glugging stream whose resonance climbs as the glass fills, the hiss of the stream, a splash at the start
+    var d = clamp(o.duration || 0.9, 0.3, 3), k = PK(o);
+    var c = S.ctx, src = c.createBufferSource(), bp = c.createBiquadFilter(), am = c.createGain(), g = c.createGain(), mod = c.createBufferSource(), mg = c.createGain(), nodes = [src, bp, am, g, mod, mg];
+    src.buffer = S.pink; src.loop = true; g.gain.value = 0;
+    bp.type = 'bandpass'; bp.Q.value = 5; bp.frequency.setValueAtTime(420 * k, t); bp.frequency.exponentialRampToValueAtTime(1500 * k, t + d);
+    mod.buffer = S.smooth; mod.loop = true; mod.playbackRate.value = 3; mg.gain.value = 0.6; am.gain.value = 0.55;
+    mod.connect(mg); mg.connect(am.gain); src.connect(bp); bp.connect(am); am.connect(g);
+    var end = envelope(g, t, 0.04, d * 0.75, d * 0.25, 0.5 * vol); route(g, { pan: p, verb: 0.12 }, nodes);
+    src.start(t, Math.random()); mod.start(t, Math.random() * 3); src.stop(end); mod.stop(end); finish(src, nodes);
+    noise({ t: t, d: d * 0.9, a: 0.05, v: 0.06 * vol, flt: { type: 'highpass', f: 3500 }, flt2: { type: 'lowpass', f: 9000 }, pan: p });
+    noise({ t: t + 0.03, d: 0.08, a: 0.004, v: 0.12 * vol, flt: { type: 'bandpass', f: 2200, q: 1.5 }, pan: p });
+  };
+  SFX.gulp = function (t, o, I, p, vol) {
+    // a swallow: a wet click, a throat "glk" dropping in pitch, a breath after
+    var k = PK(o) * rnd(0.95, 1.05);
+    noise({ t: t, d: 0.015, a: 0.001, v: 0.14 * vol, flt: { type: 'bandpass', f: 1800 * k, q: 3 }, pan: p });
+    tone({ t: t + 0.03, type: 'triangle', f: 340 * k, f1: 120 * k, sweep: 0.09, d: 0.1, a: 0.004, v: 0.3 * vol, flt: { type: 'lowpass', f: 900 }, pan: p });
+    noise({ t: t + 0.03, d: 0.09, a: 0.006, v: 0.2 * vol, flt: { type: 'bandpass', f: 520 * k, f1: 260 * k, q: 4, dur: 0.09 }, pan: p });
+    noise({ t: t + 0.2, buf: S.pink, d: 0.22, a: 0.03, v: 0.05 * vol, flt: { type: 'bandpass', f: 1300, q: 0.8 }, pan: p });
+  };
+  SFX.shotSlam = function (t, o, I, p, vol) {
+    // the empty shot glass slammed on the wooden bar: a hard knock, the counter booming under it, the glass ringing, bottles rattling
+    var k = PK(o, 0.6), v = (0.7 + 0.3 * I) * vol;
+    tone({ t: t, f: 210 * k, f1: 95, d: 0.13, a: 0.001, v: 0.75 * v, pan: p });
+    noise({ t: t, d: 0.05, a: 0.0008, v: 0.55 * v, flt: { type: 'bandpass', f: 1100 * k, q: 1.2 }, pan: p, verb: 0.15 });
+    noise({ t: t, d: 0.012, a: 0.0005, v: 0.4 * v, flt: { type: 'highpass', f: 4000 }, pan: p });
+    bell(t + 0.004, 3300 * k, [[1, 1, 1], [2.1, 0.4, 0.5]], 0.22, 0.05 * v, { pan: p, verb: 0.2 });
+    for (var i = 0; i < 3; i++) tone({ t: t + 0.03 + rnd(0, 0.1), f: rnd(2200, 4200), d: rnd(0.05, 0.12), a: 0.001, v: rnd(0.012, 0.025) * v, pan: clamp(p + rnd(-0.6, 0.6), -1, 1) });
+  };
+  SFX.lighter = function (t, o, I, p, vol) {
+    // a flint lighter: the wheel scratches twice (the second one catches), the flame breathes on
+    var k = PK(o);
+    for (var s = 0; s < 2; s++) {
+      var x = t + s * 0.22;
+      noise({ t: x, d: 0.05, a: 0.002, v: 0.2 * vol, flt: { type: 'bandpass', f: 3600 * k, q: 1.6 }, pan: p });
+      noise({ t: x + 0.012, d: 0.008, a: 0.0005, v: 0.18 * vol, flt: { type: 'highpass', f: 5500 }, pan: p });
+    }
+    noise({ t: t + 0.24, buf: S.pink, d: 0.5, hold: 0.25, a: 0.06, v: 0.14 * vol, flt: { type: 'lowpass', f: 700 * k, f1: 1100 * k, dur: 0.2 }, pan: p });
+    noise({ t: t + 0.24, d: 0.12, a: 0.004, v: 0.06 * vol, flt: { type: 'bandpass', f: 1600, q: 1 }, pan: p });
+  };
+  SFX.exhale = function (t, o, I, p, vol) {
+    // a long, lazy exhale of smoke
+    var d = clamp(o.duration || 1.3, 0.4, 3), k = PK(o);
+    noise({ t: t, buf: S.pink, d: d * 0.75, hold: d * 0.1, a: d * 0.15, v: 0.22 * vol, flt: { type: 'bandpass', f: 1150 * k, f1: 800 * k, q: 0.9, dur: d }, flt2: { type: 'lowpass', f: 3500 }, pan: p, verb: 0.08 });
+    noise({ t: t, d: d * 0.6, a: d * 0.12, v: 0.035 * vol, flt: { type: 'bandpass', f: 2900 * k, q: 2.5 }, pan: p });
+  };
+  SFX.hookahBubble = function (t, o, I, p, vol) {
+    // a pull on the hookah: water bubbling in the glass base (bubbles chirping up) over a low gurgle
+    var d = clamp(o.duration || 0.9, 0.3, 2.5), k = PK(o), x = t, n = Math.min(12, Math.round(5 + d * 6));
+    noise({ t: t, buf: S.brown, d: d * 0.7, hold: d * 0.2, a: 0.05, v: 0.3 * vol, flt: { type: 'lowpass', f: 320 * k }, pan: p });
+    for (var i = 0; i < n && x < t + d; i++) {
+      var f = rnd(260, 720) * k;
+      tone({ t: x, f: f, f1: f * rnd(1.4, 1.9), sweep: 0.03, d: rnd(0.025, 0.05), a: 0.002, v: rnd(0.05, 0.12) * vol, pan: p });
+      x += rnd(0.035, 0.11) * d / 0.9;
+    }
+  };
+  SFX.diceRoll = function (t, o, I, p, vol) {
+    // two dice thrown into the wooden board: they clatter, knock the side and settle
+    var k = PK(o), x = t, gp = 0.06;
+    for (var i = 0; i < 8; i++) {
+      var a = (i < 2 ? 0.6 : 1) * Math.pow(0.84, i) * vol;
+      noise({ t: x, d: 0.02, a: 0.0006, v: 0.45 * a, flt: { type: 'bandpass', f: rnd(2300, 3700) * k, q: 4 }, pan: p });
+      if (i === 2 || i === 5) tone({ t: x, f: 170 * k, f1: 95, d: 0.06, a: 0.001, v: 0.3 * a, pan: p });     // the board booms
+      x += gp * rnd(0.6, 1.4); gp *= 0.9;
+    }
+  };
+  SFX.checker = function (t, o, I, p, vol) {
+    // a checker slapped down on the board (shesh-besh is played fast and loud): a hard wooden "tak"
+    var k = PK(o) * rnd(0.94, 1.06);
+    noise({ t: t, d: 0.03, a: 0.0006, v: 0.35 * vol, flt: { type: 'bandpass', f: 1900 * k, q: 2.2 }, pan: p, verb: 0.08 });
+    tone({ t: t, f: 520 * k, f1: 380 * k, d: 0.05, a: 0.0008, v: 0.22 * vol, pan: p });
+    tone({ t: t, f: 140 * k, f1: 90, d: 0.05, a: 0.001, v: 0.2 * vol, pan: p });
+  };
+  SFX.crowdCheer = function (t, o, I, p, vol) {
+    // the bar cheers ("ayyyy!"): a swell of voices, a few whoops riding over it, claps, a whistle when it's big (o.intensity)
+    var v = (0.6 + 0.4 * I) * vol, d = 1.6 + I * 0.6;
+    noise({ t: t, buf: S.pink, d: d * 0.6, hold: d * 0.2, a: 0.12, v: 0.5 * v, flt: { type: 'bandpass', f: 750, f1: 620, q: 1.1, dur: d }, flt2: { type: 'peaking', f: 1900, q: 2, g: 6 }, verb: 0.3 });
+    noise({ t: t + 0.05, buf: S.pink, d: d * 0.5, hold: d * 0.2, a: 0.15, v: 0.25 * v, flt: { type: 'bandpass', f: 1500, f1: 1200, q: 1.5, dur: d }, pan: -0.3, verb: 0.3 });
+    [[260, 0.05, -0.5], [330, 0.12, 0.4], [210, 0.2, 0.1]].forEach(function (w) {
+      wob({ t: t + w[1], type: 'sawtooth', f: w[0], f1: w[0] * 1.35, sweep: 0.35, d: 0.55, hold: 0.3, a: 0.08, v: 0.045 * v, lfo: 5.5, depth: 30, flt: { type: 'bandpass', f: 900, q: 1.2 }, pan: w[2] });
+    });
+    laterZ(t + 0.35, function (at) { for (var i = 0; i < 6; i++) noise({ t: at + i * rnd(0.07, 0.14), d: 0.02, a: 0.001, v: rnd(0.12, 0.22) * v, flt: { type: 'bandpass', f: rnd(1100, 1800), q: 1.2 } }); });
+    if (I > 0.5) wob({ t: t + 0.25, f: 2300, f1: 3100, sweep: 0.25, d: 0.35, hold: 0.25, a: 0.03, v: 0.03 * v, lfo: 7, depth: 25, pan: 0.6, verb: 0.3 });
+  };
+  SFX.barDoor = function (t, o, I, p, vol) {
+    // the bar's heavy padded door: the push bar clunks, the seal lets go with a soft "fwump", the hinge groans (o.close: it thuds shut)
+    var k = PK(o);
+    if (o.close) {
+      tone({ t: t, f: 85 * k, f1: 45, d: 0.25, a: 0.003, v: 0.38 * vol, pan: p });
+      noise({ t: t, d: 0.18, a: 0.003, v: 0.25 * vol, flt: { type: 'lowpass', f: 700 }, pan: p, verb: 0.2 });
+      noise({ t: t + 0.02, d: 0.02, a: 0.001, v: 0.2 * vol, flt: { type: 'bandpass', f: 3000, q: 3 }, pan: p });
+      return;
+    }
+    noise({ t: t, d: 0.02, a: 0.001, v: 0.28 * vol, flt: { type: 'bandpass', f: 2600 * k, q: 2.5 }, pan: p });
+    tone({ t: t + 0.01, f: 140 * k, f1: 80, d: 0.09, a: 0.002, v: 0.45 * vol, pan: p });
+    noise({ t: t + 0.06, buf: S.pink, d: 0.35, a: 0.05, v: 0.3 * vol, flt: { type: 'lowpass', f: 380, f1: 900, dur: 0.3 }, pan: p });
+    creak(t + 0.12, 0.5, 520 * k, 1.2 * vol, p, { r0: 70, r1: 48 });
+  };
+  SFX.chairScrape = function (t, o, I, p, vol) {
+    // a chair (or a frame) dragged over floor tiles: the legs judder in quick stick-slip bursts
+    var d = clamp(o.duration || 0.45, 0.15, 1.5), k = PK(o) * rnd(0.9, 1.1);
+    arc(t, d, 1100 * k, 1.1 * vol, { rate: 18, q: 3, f1: 900 * k, a: 0.02, hold: d * 0.6, pan: p, verb: 0.15 });
+    noise({ t: t, buf: S.brown, d: d * 0.6, hold: d * 0.3, a: 0.02, v: 0.2 * vol, flt: { type: 'lowpass', f: 300 }, pan: p });
+  };
+  SFX.poolBreak = function (t, o, I, p, vol) {
+    // the break: the tip snaps into the cue ball, the rack bursts into clacks, balls thud off the cushions and roll
+    var k = PK(o), v = (0.6 + 0.4 * I) * vol, x = t + 0.11;
+    noise({ t: t, d: 0.015, a: 0.0005, v: 0.35 * v, flt: { type: 'bandpass', f: 2200 * k, q: 2 }, pan: p });
+    tone({ t: t, f: 700 * k, d: 0.03, a: 0.0005, v: 0.08 * v, pan: p });
+    noise({ t: x, d: 0.03, a: 0.0004, v: 0.6 * v, flt: { type: 'bandpass', f: 3000 * k, q: 2.5 }, pan: p, verb: 0.15 });
+    bell(x, 2350 * k, [[1, 1, 1], [1.43, 0.6, 0.6]], 0.08, 0.12 * v, { pan: p });
+    laterZ(x + 0.03, function (at) {
+      for (var i = 0; i < 7; i++) { var y = at + Math.pow(Math.random(), 1.3) * 0.7; noise({ t: y, d: 0.02, a: 0.0004, v: rnd(0.25, 0.6) * v * (1 - (y - at)), flt: { type: 'bandpass', f: rnd(2400, 4000) * k, q: 3 }, pan: p }); }
+      for (var j = 0; j < 3; j++) tone({ t: at + rnd(0.15, 0.8), f: rnd(90, 130), f1: 60, d: 0.08, a: 0.002, v: rnd(0.15, 0.3) * v, pan: p });
+      noise({ t: at + 0.2, buf: S.brown, d: 1.2, a: 0.2, v: 0.12 * v, flt: { type: 'lowpass', f: 420 }, pan: p });
+    });
+  };
+  SFX.handshakeSlap = function (t, o, I, p, vol) {
+    // the deal is sealed: a palm-to-palm slap, the grip, two claps on the back
+    var k = PK(o);
+    noise({ t: t, d: 0.05, a: 0.0006, v: 0.55 * vol, flt: { type: 'bandpass', f: 1500 * k, q: 0.9 }, pan: p, verb: 0.15 });
+    noise({ t: t, d: 0.012, a: 0.0004, v: 0.35 * vol, flt: { type: 'highpass', f: 3500 }, pan: p });
+    tone({ t: t, f: 180 * k, f1: 110, d: 0.06, a: 0.001, v: 0.3 * vol, pan: p });
+    noise({ t: t + 0.09, buf: S.pink, d: 0.12, a: 0.01, v: 0.12 * vol, flt: { type: 'bandpass', f: 900, q: 1 }, pan: p });
+    noise({ t: t + 0.32, d: 0.04, a: 0.0008, v: 0.3 * vol, flt: { type: 'bandpass', f: 800 * k, q: 1 }, pan: p });
+    noise({ t: t + 0.47, d: 0.04, a: 0.0008, v: 0.24 * vol, flt: { type: 'bandpass', f: 850 * k, q: 1 }, pan: p });
+  };
+
+  /* ---- the house job */
+  SFX.footSoft = function (t, o, I, p, vol) {
+    // a careful step (socks, a rubber sole on tiles or a rug): a muffled pad and a whisper of fabric (o.far: upstairs / next room)
+    var k = PK(o) * rnd(0.9, 1.1), F = farIn(t, o.far, 0.4);
+    noise({ t: t, d: 0.06, a: 0.006, v: 0.22 * vol, flt: { type: 'lowpass', f: 600 * k }, pan: p, dest: F });
+    tone({ t: t, f: 110 * k, f1: 65, d: 0.05, a: 0.004, v: 0.18 * vol, pan: p, dest: F });
+    noise({ t: t + 0.02, d: 0.07, a: 0.015, v: 0.03 * vol, flt: { type: 'bandpass', f: 2600 * k, q: 1 }, pan: p, dest: F });
+  };
+  SFX.footCreak = function (t, o, I, p, vol) {
+    // a floorboard (or a stair) giving under a foot: a short, low groan of wood and the board knocking back
+    var k = PK(o) * rnd(0.9, 1.1), F = farIn(t, o.far, 0.6);
+    creak(t, rnd(0.25, 0.4), rnd(380, 520) * k, 1.2 * vol, p, { r0: rnd(30, 45), r1: rnd(18, 28), q: 7, dest: F });
+    tone({ t: t + 0.01, f: 120 * k, f1: 70, d: 0.08, a: 0.003, v: 0.18 * vol, pan: p, dest: F });
+  };
+  SFX.doorCreak = function (t, o, I, p, vol) {
+    // a door (or the gate): the latch lets go, the hinge squeals up and down as it swings
+    var d = clamp(o.duration || 0.9, 0.3, 2.5), k = PK(o) * rnd(0.93, 1.07), F = farIn(t, o.far, d);
+    noise({ t: t, d: 0.015, a: 0.0008, v: 0.2 * vol, flt: { type: 'bandpass', f: 2800 * k, q: 3 }, pan: p, dest: F });
+    creak(t + 0.04, d, 640 * k, 1.4 * vol, p, { r0: 55, r1: 95, q: 10, wob: 1.5, verb: 0.25, dest: F });
+    creak(t + 0.04 + d * 0.45, d * 0.6, 980 * k, 0.6 * vol, p, { r0: 90, r1: 60, q: 12, dest: F });
+  };
+  SFX.doorLatch = function (t, o, I, p, vol) {
+    // a latch / a sliding door's catch: click-clack of metal, a soft knock of the door in its frame
+    var k = PK(o) * rnd(0.95, 1.05);
+    noise({ t: t, d: 0.012, a: 0.0005, v: 0.3 * vol, flt: { type: 'bandpass', f: 3400 * k, q: 4 }, pan: p });
+    tone({ t: t, f: 2300 * k, d: 0.03, a: 0.0006, v: 0.04 * vol, pan: p });
+    noise({ t: t + 0.065, d: 0.016, a: 0.0005, v: 0.35 * vol, flt: { type: 'bandpass', f: 2600 * k, q: 4 }, pan: p, verb: 0.1 });
+    tone({ t: t + 0.065, f: 150 * k, f1: 95, d: 0.07, a: 0.001, v: 0.3 * vol, pan: p });
+  };
+  SFX.lockTick = function (t, o, I, p, vol) {
+    // a pin sets / a tumbler drops into place: a tiny bright metallic tick (callers may raise o.pitch with each one)
+    var k = PK(o);
+    noise({ t: t, d: 0.008, a: 0.0004, v: 0.25 * vol, flt: { type: 'bandpass', f: 4200 * k, q: 5 }, pan: p });
+    bell(t, 2900 * k, [[1, 1, 1], [2.7, 0.35, 0.5]], 0.07, 0.05 * vol, { pan: p });
+  };
+  SFX.lockOpen = function (t, o, I, p, vol) {
+    // the lock gives: the cylinder turns (a ratchet), the bolt slides back and lands with a solid clunk
+    var k = PK(o);
+    for (var i = 0; i < 3; i++) noise({ t: t + i * 0.035, d: 0.012, a: 0.0005, v: 0.18 * vol, flt: { type: 'bandpass', f: (3000 + i * 250) * k, q: 4 }, pan: p });
+    noise({ t: t + 0.12, d: 0.12, a: 0.02, v: 0.16 * vol, flt: { type: 'bandpass', f: 1300 * k, f1: 2100 * k, q: 3, dur: 0.12 }, pan: p });
+    tone({ t: t + 0.25, f: 170 * k, f1: 80, d: 0.12, a: 0.001, v: 0.55 * vol, pan: p });
+    noise({ t: t + 0.25, d: 0.04, a: 0.0006, v: 0.35 * vol, flt: { type: 'bandpass', f: 1800 * k, q: 2 }, pan: p, verb: 0.12 });
+    tone({ t: t + 0.25, f: 1250 * k, d: 0.12, a: 0.001, v: 0.025 * vol, pan: p });
+  };
+  SFX.safeDial = function (t, o, I, p, vol) {
+    // the combination dial passing a detent: a dry, tiny tick
+    var k = PK(o) * rnd(0.97, 1.03);
+    noise({ t: t, d: 0.006, a: 0.0003, v: 0.3 * vol, flt: { type: 'bandpass', f: 3600 * k, q: 6 }, pan: p });
+    tone({ t: t, f: 1700 * k, f1: 1500 * k, d: 0.02, a: 0.0004, v: 0.05 * vol, pan: p });
+  };
+  SFX.safeOpen = function (t, o, I, p, vol) {
+    // the safe: the last number lands, the handle turns, three bolts pull back one after another, the heavy door swings out
+    var k = PK(o, 0.6);
+    noise({ t: t, d: 0.012, a: 0.0005, v: 0.3 * vol, flt: { type: 'bandpass', f: 3200, q: 5 }, pan: p });
+    noise({ t: t + 0.12, d: 0.22, a: 0.03, v: 0.2 * vol, flt: { type: 'bandpass', f: 900 * k, f1: 1500 * k, q: 2.5, dur: 0.22 }, pan: p });
+    [0.38, 0.5, 0.62].forEach(function (x, i) {
+      tone({ t: t + x, f: (150 - i * 12) * k, f1: 70, d: 0.14, a: 0.001, v: 0.6 * vol, pan: p });
+      noise({ t: t + x, d: 0.05, a: 0.0006, v: 0.4 * vol, flt: { type: 'bandpass', f: 1500 * k, q: 1.8 }, pan: p, verb: 0.15 });
+    });
+    laterZ(t + 0.85, function (at) {
+      creak(at, 1.1, 260 * k, 1.6 * vol, p, { r0: 26, r1: 18, q: 6, verb: 0.3 });
+      noise({ t: at, buf: S.brown, d: 0.9, a: 0.25, v: 0.35 * vol, flt: { type: 'lowpass', f: 260 }, pan: p });
+      bell(at + 0.45, 1568, [[1, 1, 1], [2.76, 0.3, 0.5]], 0.9, 0.045 * vol, { verb: 0.5 });
+      bell(at + 0.6, 2349, [[1, 1, 1], [2.76, 0.3, 0.5]], 1.1, 0.04 * vol, { verb: 0.5 });
+    });
+  };
+  SFX.lootGrab = function (t, o, I, p, vol) {
+    // something valuable lifted and stuffed into the bag: a cloth swish, a little rattle, a quiet "got it" glint
+    var k = PK(o) * rnd(0.95, 1.05);
+    noise({ t: t, buf: S.pink, d: 0.16, a: 0.02, v: 0.28 * vol, flt: { type: 'bandpass', f: 2400 * k, f1: 900 * k, q: 1.1, dur: 0.16 }, pan: p });
+    for (var i = 0; i < 3; i++) noise({ t: t + 0.06 + i * rnd(0.025, 0.045), d: 0.01, a: 0.0005, v: 0.12 * vol, flt: { type: 'bandpass', f: rnd(3000, 5000), q: 4 }, pan: p });
+    bell(t + 0.1, 2093 * k, [[1, 1, 1], [2.76, 0.3, 0.5]], 0.35, 0.04 * vol, { pan: p, verb: 0.3 });
+    bell(t + 0.17, 3136 * k, [[1, 1, 1]], 0.4, 0.03 * vol, { pan: p, verb: 0.3 });
+  };
+  SFX.zipBag = function (t, o, I, p, vol) {
+    // the backpack zipped shut: a fast burr of teeth rising in pitch, a tug at the end
+    var d = clamp(o.duration || 0.45, 0.15, 1.2), k = PK(o);
+    arc(t, d, 2600 * k, 0.9 * vol, { rate: 40, q: 2.2, f1: 4600 * k, a: 0.02, hold: d * 0.7, pan: p, verb: 0.05 });
+    noise({ t: t, d: d, a: 0.03, v: 0.05 * vol, flt: { type: 'bandpass', f: 1500 * k, f1: 2600 * k, q: 1, dur: d }, pan: p });
+    noise({ t: t + d, d: 0.05, a: 0.002, v: 0.15 * vol, flt: { type: 'bandpass', f: 1200 * k, q: 1.5 }, pan: p });
+  };
+  SFX.dogGrowl = function (t, o, I, p, vol) {
+    // a big dog growling low: a rough, throaty rumble that swells and fades
+    var d = clamp(o.duration || 1.2, 0.4, 3), k = PK(o) * rnd(0.95, 1.05), F = farIn(t, o.far, d);
+    wob({ t: t, type: 'sawtooth', f: 92 * k, f1: 80 * k, sweep: d, d: d * 0.4, hold: d * 0.35, a: d * 0.25, v: 0.3 * vol, lfo: 23, lfo1: 17, depth: 90, flt: { type: 'bandpass', f: 480 * k, q: 1.6 }, pan: p, dest: F });
+    arc(t, d, 650 * k, 0.5 * vol, { rate: 22, q: 1.4, f1: 520 * k, a: d * 0.25, hold: d * 0.35, pan: p, dest: F });
+    noise({ t: t, buf: S.brown, d: d * 0.5, hold: d * 0.2, a: d * 0.3, v: 0.25 * vol, flt: { type: 'lowpass', f: 240 }, pan: p, dest: F });
+  };
+  SFX.dogBark = function (t, o, I, p, vol) {
+    // one deep bark ("WOF"): a burst of breath and a voice that cracks down in pitch, echoing off the houses
+    var k = PK(o) * rnd(0.94, 1.06), F = farIn(t, o.far, 0.6);
+    noise({ t: t, buf: S.pink, d: 0.12, a: 0.006, v: 0.35 * vol, flt: { type: 'bandpass', f: 1100 * k, q: 1.2 }, pan: p, dest: F, verb: 0.2 });
+    tone({ t: t + 0.004, type: 'sawtooth', f: 560 * k, f1: 300 * k, sweep: 0.12, d: 0.13, a: 0.008, v: 0.3 * vol, flt: { type: 'bandpass', f: 900 * k, q: 1.6 }, pan: p, dest: F, verb: 0.25 });
+    tone({ t: t + 0.004, type: 'sawtooth', f: 280 * k, f1: 160 * k, sweep: 0.12, d: 0.12, a: 0.008, v: 0.18 * vol, flt: { type: 'lowpass', f: 1600 }, pan: p, dest: F });
+    tone({ t: t, f: 150 * k, f1: 90, d: 0.1, a: 0.004, v: 0.3 * vol, pan: p, dest: F });
+  };
+  SFX.snore = function (t, o, I, p, vol) {
+    // one snore of the sleeping owner: a rattling in-breath (the soft palate fluttering), then a long breathy out-breath
+    var k = PK(o) * rnd(0.95, 1.05), d = 1.1, F = farIn(t, o.far, 2.4);
+    wob({ t: t, type: 'sawtooth', f: 34 * k, f1: 30 * k, sweep: d, d: d * 0.45, hold: d * 0.2, a: d * 0.35, v: 0.5 * vol, lfo: 3, depth: 60, flt: { type: 'bandpass', f: 420 * k, q: 1.3 }, pan: p, dest: F });
+    noise({ t: t, buf: S.pink, d: d * 0.5, hold: d * 0.2, a: d * 0.3, v: 0.12 * vol, flt: { type: 'bandpass', f: 700 * k, q: 1 }, pan: p, dest: F });
+    noise({ t: t + d + 0.15, buf: S.pink, d: 0.9, a: 0.12, v: 0.08 * vol, flt: { type: 'bandpass', f: 1100 * k, f1: 700 * k, q: 1.2, dur: 0.9 }, pan: p, dest: F });
+    if (Math.random() < 0.3) tone({ t: t + d + 0.2, f: 380 * k, f1: 300 * k, d: 0.5, a: 0.1, v: 0.012 * vol, pan: p, dest: F });
+  };
+  SFX.wakeGasp = function (t, o, I, p, vol) {
+    // the owner jolts awake: a sharp in-breath ("HHUH?!") and the bed springs creaking under him
+    var k = PK(o), F = farIn(t, o.far, 1);
+    noise({ t: t, buf: S.pink, d: 0.22, a: 0.03, v: 0.4 * vol, flt: { type: 'bandpass', f: 900 * k, f1: 1700 * k, q: 1.3, dur: 0.2 }, flt2: { type: 'peaking', f: 2600 * k, q: 2, g: 6 }, pan: p, dest: F });
+    tone({ t: t + 0.06, type: 'sawtooth', f: 240 * k, f1: 330 * k, sweep: 0.14, d: 0.12, a: 0.02, v: 0.08 * vol, flt: { type: 'bandpass', f: 1000 * k, q: 1.5 }, pan: p, dest: F });
+    creak(t + 0.15, 0.35, 900 * k, 0.8 * vol, p, { r0: 60, r1: 40, q: 6, dest: F });
+    tone({ t: t + 0.12, f: 110, f1: 70, d: 0.15, a: 0.004, v: 0.25 * vol, pan: p, dest: F });
+  };
+  SFX.tvStatic = function (t, o, I, p, vol) {
+    // the big TV flicking onto a dead channel: a hiss of snow with a buzzing edge
+    var d = clamp(o.duration || 0.9, 0.2, 4), k = PK(o);
+    noise({ t: t, d: d * 0.85, hold: d * 0.1, a: 0.01, v: 0.22 * vol, flt: { type: 'highpass', f: 900 * k }, flt2: { type: 'lowpass', f: 8500 }, pan: p, verb: 0.1 });
+    arc(t, d, 1800 * k, 0.12 * vol, { rate: 45, q: 0.8, pan: p });
+    tone({ t: t, type: 'sawtooth', f: 60, d: d * 0.85, hold: d * 0.1, a: 0.01, v: 0.03 * vol, flt: { type: 'lowpass', f: 900 }, pan: p });
+    noise({ t: t, d: 0.015, a: 0.0005, v: 0.25 * vol, flt: { type: 'highpass', f: 2500 }, pan: p });
+  };
+  SFX.motionLight = function (t, o, I, p, vol) {
+    // a motion-sensor floodlight trips: a relay clacks, the lamp's driver hums for a moment
+    var k = PK(o), F = farIn(t, o.far, 1);
+    noise({ t: t, d: 0.01, a: 0.0004, v: 0.35 * vol, flt: { type: 'bandpass', f: 2800 * k, q: 3 }, pan: p, dest: F });
+    noise({ t: t + 0.022, d: 0.014, a: 0.0004, v: 0.25 * vol, flt: { type: 'bandpass', f: 2100 * k, q: 3 }, pan: p, dest: F });
+    tone({ t: t + 0.02, f: 100, d: 0.5, hold: 0.15, a: 0.03, v: 0.06 * vol, pan: p, dest: F });
+    tone({ t: t + 0.02, wave: S.wSoft, f: 200, d: 0.4, hold: 0.1, a: 0.03, v: 0.02 * vol, flt: { type: 'lowpass', f: 2000 }, pan: p, dest: F });
+  };
+  SFX.powerCut = function (t, o, I, p, vol) {
+    // the power is cut: the main breaker clunks, every appliance in the house whines down, the hum drops out
+    var k = PK(o, 0.6);
+    noise({ t: t, d: 0.02, a: 0.0005, v: 0.35 * vol, flt: { type: 'bandpass', f: 2400, q: 2 }, pan: p });
+    tone({ t: t, f: 120 * k, f1: 50, d: 0.25, a: 0.001, v: 0.8 * vol, pan: p });
+    tone({ t: t, type: 'sawtooth', f: 900 * k, f1: 60 * k, sweep: 0.9, d: 0.9, a: 0.005, v: 0.06 * vol, flt: { type: 'lowpass', f: 2200, f1: 300, dur: 0.9 }, pan: p, verb: 0.2 });
+    tone({ t: t, f: 100, f1: 30, sweep: 0.6, d: 0.6, a: 0.002, v: 0.25 * vol, pan: p });
+    tone({ t: t + 0.05, f: 1600 * k, f1: 400 * k, sweep: 0.5, d: 0.5, a: 0.005, v: 0.02 * vol, pan: p });
+  };
+  SFX.heartbeat = function (t, o, I, p, vol) {
+    // one heartbeat, "lub-DUB" (o.intensity: harder, the two closer together) - call it once per beat
+    var k = PK(o), v = (0.6 + 0.4 * I) * vol, g = 0.2 - 0.06 * I;
+    tone({ t: t, type: 'triangle', f: 62 * k, f1: 40, d: 0.12, a: 0.006, v: 0.7 * v, flt: { type: 'lowpass', f: 260 } });
+    tone({ t: t + g, type: 'triangle', f: 56 * k, f1: 36, d: 0.16, a: 0.006, v: 0.9 * v, flt: { type: 'lowpass', f: 220 } });
+    noise({ t: t + g, buf: S.brown, d: 0.1, a: 0.004, v: 0.25 * v, flt: { type: 'lowpass', f: 180 } });
+  };
+  SFX.whisper = function (t, o, I, p, vol) {
+    // "psst!": a soft lip pop, a hissed "sss", a tiny "t"
+    var k = PK(o) * rnd(0.96, 1.04);
+    noise({ t: t, d: 0.02, a: 0.001, v: 0.12 * vol, flt: { type: 'lowpass', f: 900 }, pan: p });
+    noise({ t: t + 0.03, d: 0.22, hold: 0.06, a: 0.04, v: 0.3 * vol, flt: { type: 'bandpass', f: 6200 * k, q: 1.6 }, flt2: { type: 'peaking', f: 3800 * k, q: 3, g: 5 }, pan: p });
+    noise({ t: t + 0.36, d: 0.015, a: 0.0006, v: 0.12 * vol, flt: { type: 'bandpass', f: 4500 * k, q: 2 }, pan: p });
+  };
+  SFX.click = function (t, o, I, p, vol) {
+    // a flashlight's tail switch: a small, dry plastic double click
+    var k = PK(o);
+    noise({ t: t, d: 0.006, a: 0.0003, v: 0.3 * vol, flt: { type: 'bandpass', f: 3300 * k, q: 3 }, pan: p });
+    noise({ t: t + 0.018, d: 0.008, a: 0.0003, v: 0.2 * vol, flt: { type: 'bandpass', f: 2200 * k, q: 3 }, pan: p });
+    tone({ t: t + 0.018, f: 1300 * k, d: 0.02, a: 0.0004, v: 0.03 * vol, pan: p });
+  };
+
   /* ================================================================ music */
   // shared music FX: dry, Juno-style stereo chorus, ping-pong delay, hall reverb
   function musFX() {
@@ -2046,6 +2608,112 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     }
   };
 
+
+  /* ---- chapter 3 mission 2 scores ------------------------------------------------------------------------------------------ */
+  // a dusty vinyl loop: sparse crackles (little ringing clicks) over a faint hiss; seeded, so it never touches Math.random
+  function crackleBuf(c) {
+    var sr = c.sampleRate, len = Math.floor(sr * 2.5), b = c.createBuffer(1, len, sr), d = b.getChannelData(0), r = seeded(77), lp = 0, i, n;
+    for (i = 0; i < len; i++) { lp += ((r() * 2 - 1) - lp) * 0.3; d[i] = lp * 0.05; }
+    for (n = 0; n < 80; n++) { var at = Math.floor(r() * (len - 64)), a = Math.pow(r(), 2.5) * (r() < 0.5 ? -1 : 1), dk = 0.55 + r() * 0.3; for (i = 0; i < 40; i++) { d[at + i] += a; a *= -dk; } }
+    return b;
+  }
+  // a short chord chop on a Pad's gate (the skank, the organ bubble)
+  function stab(pad, t, dur, k) { var g = pad.gate.gain; g.cancelScheduledValues(t); g.setTargetAtTime(pad.lvl * k, t, 0.004); g.setTargetAtTime(0, t + dur, 0.035); }
+  // a dub rimshot: a woody click thrown into the echo
+  function rim(tr, t, v, wet) { noise({ t: t, d: 0.025, a: 0.0005, v: v, flt: { type: 'bandpass', f: 1900, q: 5 }, dest: tr.drums, verb: wet ? 1.2 : 0.6, verbDest: tr.dly }); }
+  // 'lounge': the LAVA LOUNGE's house music - smoky dub / lo-fi in G minor, 78 bpm with a lazy swing: a round sub bass walking down,
+  // Rhodes-ish skanks on the 2 and the 4 into the dub echo, a one-drop rim on the 3, dusty hats, vinyl crackle. The melodica sings
+  // every 4th pass at 0, every other at 1, always from 2; 2: + an organ bubble and a shaker; 3: + fuller kick, rim throws, a dub siren
+  TRACKS.lounge = {
+    bpm: 78, swing: 0.11, calm: true,
+    ch: [{ p: [58, 62, 65, 69], bl: [[0, 43, 5], [6, 55, 1], [7, 53, 2], [10, 50, 2], [12, 48, 2], [14, 46, 2]] },
+      { p: [58, 62, 65, 69], bl: [[0, 43, 3], [3, 43, 1], [6, 50, 2], [8, 46, 4], [12, 45, 2], [14, 46, 2]] },
+      { p: [58, 62, 63, 67], bl: [[0, 48, 5], [6, 48, 1], [7, 46, 2], [10, 43, 2], [12, 46, 2], [14, 48, 2]] },
+      { p: [57, 60, 66, 69], bl: [[0, 50, 5], [6, 45, 2], [8, 48, 2], [10, 50, 2], [12, 54, 2], [14, 57, 2]] }],
+    mel: [[[0, 74, 3], [3, 77, 1], [4, 79, 6], [12, 77, 2], [14, 74, 2]], [[0, 72, 8], [10, 70, 2], [12, 67, 4]],
+      [[0, 70, 3], [3, 72, 1], [4, 74, 4], [8, 75, 4], [12, 74, 4]], [[0, 72, 6], [6, 69, 2], [8, 66, 8]],
+      [[0, 79, 4], [4, 77, 2], [6, 74, 2], [8, 77, 6], [14, 79, 2]], [[0, 82, 6], [6, 81, 2], [8, 79, 8]],
+      [[0, 75, 4], [4, 74, 4], [8, 72, 4], [12, 70, 4]], [[0, 69, 4], [4, 66, 4], [8, 67, 8]]],
+    build: function (tr) {
+      var c = S.ctx;
+      tr.keys = Pad(tr, { n: 4, type: 'triangle', cut: 2200, q: 0.8, lvl: 0.2, spread: 0.6, dest: [[tr.cho, 1], [tr.dly, 0.55], [tr.verb, 0.3]] });
+      tr.pad = Pad(tr, { n: 4, type: 'sine', cut: 1200, q: 0.5, lvl: 0.05, spread: 1.4, dest: [[tr.cho, 1], [tr.verb, 0.5]] });
+      tr.bub = Pad(tr, { n: 3, type: 'square', cut: 1400, q: 1, lvl: 0.035, dest: [[tr.out, 0.7], [tr.verb, 0.2]] });
+      tr.bass = Mono(tr, { osc: [['sine', -12, 0, 0.55], ['triangle', 0, 0, 0.8]], cut: 520, q: 0.7, lvl: 0.22, dest: [[tr.out, 1]] });
+      tr.mel = Mono(tr, { osc: [['sawtooth', 0, -5, 1], ['square', 0, 6, 0.5]], cut: 1700, q: 1.2, vib: 12, lvl: 0.07, dest: [[tr.cho, 1], [tr.dly, 0.6], [tr.verb, 0.55]] });
+      if (!S.crackle) S.crackle = crackleBuf(c);
+      var cr = tn(tr, c.createBufferSource()); cr.buffer = S.crackle; cr.loop = true; tr.srcs.push(cr);
+      var hp = tn(tr, c.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 700; cr.connect(hp); tr.crk = tgain(tr, 0, tr.out); hp.connect(tr.crk);
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4, i, pass = s >> 7;
+      if (st === 0) {
+        tr.keys.chord(ch.p, t); tr.pad.chord(ch.p, t); tr.bub.chord([ch.p[1] + 12, ch.p[2] + 12, ch.p[3] + 12], t);
+        tr.keys.cutoff(1800 + I * 300, t, 0.5);
+        tr.pad.swell(t, beat * 1.5, beat * 1.5, beat, 0.8 + I * 0.1);
+        var cg = tr.crk.gain; cg.cancelScheduledValues(t); cg.setTargetAtTime(0.12, t, 0.02); cg.setTargetAtTime(0, t + beat * 4.3, 0.05);   // the crackle runs bar by bar (stops when muted)
+      }
+      if (tr.late) return;
+      if (st === 4 || st === 12) stab(tr.keys, t, sp * 1.1, 1);
+      if (I >= 1 && st === 14 && (bar & 1)) stab(tr.keys, t, sp * 0.6, 0.5);
+      if (st === 8) { kick(tr, t, 0.55); rim(tr, t, 0.22, I >= 3 && (bar & 1)); }
+      if (st === 0) kick(tr, t, 0.32 + I * 0.06);
+      if (I >= 3 && st === 11) kick(tr, t, 0.35);
+      if ((st & 1) === 0) hat(tr, t, ((st & 3) === 2 ? 0.15 : 0.07) * (I >= 2 ? 1.2 : 1));
+      if (I >= 2 && (st & 1)) shaker(tr, t, 0.04);
+      if (I >= 2 && (st & 3) === 2) stab(tr.bub, t, sp * 0.5, 1);
+      for (i = 0; i < ch.bl.length; i++) if (ch.bl[i][0] === st) tr.bass.note(ch.bl[i][1], t, ch.bl[i][2] * sp * 0.92, st === 0 ? 1 : 0.8, { glide: 0.015, atk: 0.008, dec: 0.25, sus: 0.75, rel: 0.08 });
+      if (I >= 2 || (I === 1 && pass % 2 === 1) || pass % 4 === 3) {
+        var ph = this.mel[bar];
+        for (i = 0; i < ph.length; i++) if (ph[i][0] === st) tr.mel.note(ph[i][1], t, ph[i][2] * sp * 0.9, 1, { glide: 0.03, atk: 0.03, dec: 0.4, sus: 0.75, rel: 0.2, vib: true });
+      }
+      if (I >= 3 && bar === 7 && st === 8) wob({ t: t, wave: S.wSoft, f: 520, f1: 1250, sweep: beat * 1.5, d: beat, hold: beat * 0.5, a: 0.05, v: 0.05, lfo: 6, depth: 60, flt: { type: 'lowpass', f: 2500 }, dest: tr.out, verb: 1, verbDest: tr.dly });
+    }
+  };
+  // 'creep': the house job - E minor and almost nothing: a clock ticking in the dark house, a sub pulse like a held breath, a cold
+  // drone of two sines beating. 1 (something stirs): + the tock doubles, a half-step pizzicato, the pulse twice a bar;
+  // 2 (searching): + a heartbeat kick, a shaker and a tremolo minor-second cluster; 3 (loud / chase): + a kit, a low driving ostinato, a riser
+  TRACKS.creep = {
+    bpm: 60, calm: true,
+    ch: [{ b: 40, p: [55, 59, 64, 66] }, { b: 40, p: [55, 59, 64, 67] }, { b: 36, p: [55, 59, 64, 66] }, { b: 35, p: [57, 60, 63, 66] }],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, type: 'sawtooth', cut: 700, q: 1.5, lvl: 0.07, spread: 0.6, dest: [[tr.cho, 1], [tr.verb, 0.7]] });
+      tr.sub = Mono(tr, { osc: [['sine', -12, 0, 0.6], ['triangle', 0, 0, 0.6]], cut: 320, q: 0.5, lvl: 0.26, dest: [[tr.out, 1]] });
+      tr.glass = Mono(tr, { osc: [['sine', 0, 0, 1], ['sine', 0, 7, 0.8]], cut: 6000, q: 0.5, lvl: 0.04, dest: [[tr.cho, 1], [tr.verb, 0.9]] });
+      tr.piz = Mono(tr, { osc: [['triangle', 0, 0, 1], ['sine', 12, 0, 0.3]], cut: 2200, q: 1, lvl: 0.12, dest: [[tr.out, 0.8], [tr.dly, 0.5], [tr.verb, 0.3]] });
+      tr.str = Mono(tr, { osc: [['sawtooth', 0, -8, 1], ['sawtooth', 1, 6, 0.8]], cut: 1600, q: 1.5, vib: 30, lvl: 0.045, dest: [[tr.cho, 1], [tr.verb, 0.6]] });
+      tr.ost = Mono(tr, { osc: [['sawtooth', 0, 0, 1], ['square', -12, 0, 0.4]], cut: 500, q: 4, lvl: 0.12, dest: [[tr.out, 1], [tr.dly, 0.2]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4;
+      if (st === 0) {
+        tr.pad.chord(ch.p, t); tr.pad.swell(t, beat * 1.5, beat * 1.5, beat, 0.6 + I * 0.2); tr.pad.cutoff(550 + I * 250, t, 1.2);
+        if ((bar & 1) === 0) tr.glass.note([83, 81, 79, 78][(bar >> 1) & 3], t, beat * 7, 1, { atk: 2, dec: 3, sus: 0.8, rel: 2 });
+        if (I >= 2 && (bar & 1) === 0) tr.str.note(ch.p[2] + 12, t, beat * 6, 1, { atk: 1.2, dec: 2, sus: 0.8, rel: 1.2, vib: true });
+      }
+      if (tr.late) return;
+      // the clock: tick ... tock on every beat; 8ths once something stirs, 16ths when it's loud
+      if ((st & 3) === 0) clk(tr, t, 0.14, (st & 7) === 0);
+      else if (I >= 1 && (st & 3) === 2) clk(tr, t, 0.05, false);
+      else if (I >= 3) clk(tr, t, 0.03, true);
+      // the sub pulse: a held breath on the 1 (and the 3 once things stir)
+      if (st === 0 || (I >= 1 && st === 8)) tr.sub.note(ch.b, t, beat * (I >= 1 ? 1.6 : 2.6), st === 0 ? 1 : 0.7, { atk: 0.08, dec: 0.8, sus: 0.5, rel: 0.5 });
+      if (I >= 1 && (st === 0 || st === 6 || st === 8 || st === 14)) tr.piz.note(ch.b + 24 + ((st === 6 || st === 14) ? 1 : 0), t, sp * 0.8, st === 0 ? 1 : 0.75, { atk: 0.002, dec: 0.18, sus: 0.05, rel: 0.1 });
+      if (I >= 2) {
+        if (st === 0 || st === 3 || st === 8 || st === 11) kick(tr, t, (st === 0 || st === 8) ? 0.5 : 0.35);
+        if ((st & 1) === 0) shaker(tr, t, (st & 3) === 2 ? 0.07 : 0.04);
+      }
+      if (I >= 3) {
+        if ((st & 1) === 0) tr.ost.note(ch.b + 12 + ((st & 7) === 6 ? 1 : 0), t, sp * 1.2, (st & 3) === 0 ? 1 : 0.7, { fenv: 2.5, fdec: 0.1, sus: 0.3, rel: 0.05, cut: 700 });
+        if (st === 4 || st === 12) snare(tr, t, 0.5, 'gated');
+        hat(tr, t, (st & 3) === 2 ? 0.14 : 0.06);
+        if (bar === 7 && st === 0) riserTr(tr, t, beat * 4);
+      }
+    }
+  };
+
   function Track(name, t0) {
     var def = TRACKS[name], f = musFX(), c = S.ctx;
     f.idleAt = 0;
@@ -2133,6 +2801,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     musicSchedule(t);
     sirenSchedule(t);
     ambEvents(t);
+    sceneEvents(t);
     for (var k in S.voices) {
       var v = S.voices[k];
       // watchdog: a moving-object voice the game stopped feeding fades out by itself
@@ -2168,6 +2837,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     newGen();
     S.step.ph = 0; S.step.last = -1;
     S.musI = pendingI = 0;            // a fresh chapter starts calm
+    if (S.muf || S.mufK) mufSet(0, 0.05);   // ...and not behind a door
     duck(false);
     wake();
   }
@@ -2193,7 +2863,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (!S) return { ready: false };
     var vs = []; for (var k in S.voices) vs.push(k);
     return { ready: true, persistentNodes: S.pn, oneShotNodes: S.on, voices: vs, track: S.cur ? S.cur.name : null,
-      tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, timer: !!timer, refused: S.refused || 0 };
+      tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, muffle: S.mufK || 0, timer: !!timer, refused: S.refused || 0 };
   }
 
   return {
@@ -2211,8 +2881,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     stopAll: stopAll,
     duck: duck,
     stats: stats,
-    tracks: ['drive', 'stealth', 'free', 'village', 'rift', 'battle', 'triumph'],
-    sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
+    muffle: muffle,
+    tracks: ['drive', 'stealth', 'free', 'village', 'rift', 'battle', 'triumph', 'lounge', 'creep'],
+    sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop', 'alarmHouse']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
     // test hooks: drive housekeeping by hand (OfflineAudioContext renders)
     _test: { manual: function (on) { manual = !!on; if (manual) stopTimer(); }, tick: tick, reset: hardReset,
       attr: function () { if (!S) return null; if (!S.byName) S.byName = {}; return S.byName; } }
