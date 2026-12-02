@@ -2,6 +2,7 @@
    orbit + chase cameras, input, markers and the frame loop. The mission script lives in mission.js. */
 const Heist = {
   active: false, state: 'off', paused: false, T: null, q: 'high',
+  pausable: false, // a story may set it while it owns a cinematic state (e.g. 'done' during mission 2's split): pause() then works there too
   player: null, car: null, cars: [], peds: [], events: [], time: 0, tod: 0, todTarget: null,
   mods: [], timeScale: 1, camOverride: null, interior: null, extraScenes: [], desat: 0, desatTint: null, // chapter-3 seams (reset in stop())
   cam: { yaw: 0, pitch: 0.28, dist: 4.8, manualT: 0, shake: 0, fov: 60, x: 0, y: 3, z: 0, ly: 0 },
@@ -10,24 +11,25 @@ const Heist = {
   /* ================= lifecycle ================= */
   async start(opts) {
     if (this.active) return;
-    this.opts = opts || {}; this.active = true; this.state = 'loading'; this.paused = false;
+    this.opts = opts || {}; this.active = true; this.state = 'loading'; this.paused = false; this.pausable = false;
     this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null;
     const stage = this.stage = document.getElementById('stage');
-    HHud.init(stage); HHud.loading(true, this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05);
+    const m2 = this.opts.story === 'crew2' && !this.opts.lab; // chapter 3, mission 2 has its own title, tip and card
+    HHud.init(stage); HHud.loading(true, m2 ? t('c2_title') : this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
     document.getElementById('game').style.visibility = 'hidden';
     if (typeof AudioSys !== 'undefined') { AudioSys.stopMusic(); }
     try {
       const T = this.T = await HX.loadThree();
-      HHud.loading(true, undefined, undefined, undefined, 0.35);
+      HHud.loading(true, undefined, undefined, undefined, 0.35); this.loadArt();
       if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('400 40px "Bebas Neue"'), document.fonts.load('900 20px Rubik')]), new Promise(r => setTimeout(r, 1500))]);
       await new Promise(r => setTimeout(r, 30));
       if (!this.active) return;
       this.setup(T);
-      HHud.loading(true, undefined, undefined, undefined, 0.7);
+      HHud.loading(true, undefined, undefined, undefined, 0.7); this.loadArt();
       await new Promise(r => setTimeout(r, 30));
       if (!this.active) return;
       this.buildWorld();
-      HHud.loading(true, undefined, undefined, undefined, 1);
+      HHud.loading(true, undefined, undefined, undefined, 1); this.loadArt();
       await new Promise(r => setTimeout(r, 120));
       if (!this.active) return;
       HHud.loading(false); HHud.show(true);
@@ -38,9 +40,15 @@ const Heist = {
       setTimeout(() => { if (this.active) this.quit(); }, 3500);
     }
   },
+  // the loading card of a story with its own art (hhud.js draws chapter 2's hotel; mission 1 wraps HHud.loading in crewstory.js)
+  loadArt() {
+    const l = HHud.$ && HHud.$.load; if (!l || this.opts.story !== 'crew2' || this.opts.lab) return;
+    l.style.backgroundImage = 'url(assets/crew2_card.jpg)';
+    const h = l.querySelector('h1'); if (h) h.style.textShadow = '0 0 30px rgba(255,120,50,.7), 0 6px 0 #000';
+  },
   stop() {
     if (!this.active) return;
-    this.active = false; this.state = 'off'; this.paused = false;
+    this.active = false; this.state = 'off'; this.paused = false; this.pausable = false;
     if (window.HCrew && HCrew.stop) { try { HCrew.stop(); } catch (e) { console.error(e); } }
     if (window.HShop && HShop.close) { try { HShop.close(true); } catch (e) { console.error(e); } }
     if (window.HCrewStory && HCrewStory.stop) { try { HCrewStory.stop(); } catch (e) { console.error(e); } }
@@ -388,7 +396,7 @@ const Heist = {
       }
     }
   },
-  pause() { if (!this.active || this.paused || (this.state !== 'play' && this.state !== 'vault' && this.state !== 'fail' && this.state !== 'interior') || HHud.cutActive() || (window.HHack && HHack.active) || document.getElementById('hresults')) return; this.paused = true; if (document.pointerLockElement) document.exitPointerLock(); if (window.HAudio) HAudio.duck(true); if (this.opts.onPause) this.opts.onPause(true); },
+  pause() { if (!this.active || this.paused || (this.state !== 'play' && this.state !== 'vault' && this.state !== 'fail' && this.state !== 'interior' && !this.pausable) || HHud.cutActive() || (window.HHack && HHack.active) || document.getElementById('hresults')) return; this.paused = true; if (document.pointerLockElement) document.exitPointerLock(); if (window.HAudio) HAudio.duck(true); if (this.opts.onPause) this.opts.onPause(true); },
   resume() { if (!this.paused) return; this.paused = false; if (window.HAudio) HAudio.duck(false); if (this.opts.onPause) this.opts.onPause(false); },
 
   update(dt) {

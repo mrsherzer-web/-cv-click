@@ -131,13 +131,17 @@ const HCrewStory2 = {
     LOCK_T: 7,                      // seconds the stars stay locked before the cops can be lost
     GRACE: 4,                       // seconds nobody can bust you after a scripted start / a retry
     FALLBACK_TAKE: 42000,           // what the house pays when HHouse is missing (fallback only)
+    EST: 3.4,                       // the establishing shot of the villa's street (s)
+    SUB_T0: 1.3, SUB_CH: 0.07,      // subtitles: seconds on screen = SUB_T0 + SUB_CH per character (min 2.4 s, touch +10%)
+    INTRO: 5.4, BARFRONT: 5.0,      // staged shots: the opening shot, the lux under the LAVA LOUNGE neon (s)
+    DARK: 5,                        // a quiet getaway: seconds with the lux's lights off
   },
 
   /* ======================================================================= lifecycle */
   begin(H, free) {
     this.stop();
     this.H = H; this.active = true; this.run++;
-    this.flags = {}; this.jobs = []; this.subs = []; this.sub = null; this.hold = null; this.freeze = 0; this.shotS = null; this.safe = false; this.failing = false;
+    this.flags = {}; this.jobs = []; this.subs = []; this.sub = null; this._subGap = 9; this._subLast = null; this.hold = null; this.freeze = 0; this.shotS = null; this.safe = false; this.failing = false;
     this.cp = null; this.car = null; this.goal = null; this.barRes = null; this.houseRes = null; this.houseFails = 0; this.stars = 0; this.ex = []; this.props = []; this.loot = null; this.sp = null;
     this._objSig = ''; this._mk = ''; this._camFn = this._camFn || ((dt, c) => this._camApply(dt, c));
     this.lab = !!(H.opts && H.opts.lab);
@@ -145,7 +149,7 @@ const HCrewStory2 = {
     (H.mods || (H.mods = [])).unshift(this.mod); // first: a staged shot swallows the input before HCrew reads it
     HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
     if (this.lab) { this.startLab(); return; }
-    this.ui(); this.wrapPause();
+    this.ui();
     this.light = null; // the alley bulb / neon spill for the staged shots (added now: no shader hitch later; not on 'low')
     if (H.q !== 'low') { this.light = new H.T.PointLight(0xffb070, 0, 16, 2); this.light.position.set(0, -50, 0); H.scene.add(this.light); }
     if (free) { this.toFree(); return; }
@@ -165,9 +169,10 @@ const HCrewStory2 = {
       if (H.mods) H.mods = H.mods.filter(m => m !== this.mod);
       if (this.light && this.light.parent) this.light.parent.remove(this.light);
     }
+    this.lendBack();
     this.light = null; this.shotS = null; this.mod = null; this.sp = null;
     this.dropExtras(); this.dropProps();
-    this.unwrapPause();
+    if (H) H.pausable = false;
     if (HHud.el) HHud.el.classList.remove('c2-cine');
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this._objSig = ''; this._mk = '';
@@ -221,71 +226,54 @@ const HCrewStory2 = {
     if (five) this.makeExtras(!!kit);
     return this.car;
   },
-  // the night kit for the house: dark everyday clothes (HModels outfit 'night'); Hadar's neck gaiter up. The rigs go into
-  // HCrew's 'masked' slot, so setMasked() swaps them in wherever the member is (in the car, on foot)
+  // the night kit for the house: dark everyday clothes (HModels outfit 'night'); Hadar's neck gaiter up. HCrew.setOutfit
+  // dresses each of them wherever they are (in the car, on foot); setOutfit(id, null) is back to their own clothes
   nightKit() {
     if (!(window.HModels && HModels.CREW2) || !window.HCrew || !HCrew.active) return;
     for (const id of this.IDS) {
-      const m = this.member(id); if (!m) continue;
+      if (!this.member(id)) continue;
       let rig = null; try { rig = this.H.makePerson(id, { outfit: 'night', masked: id === 'hadar' }); } catch (e) { console.error(e); }
-      if (!rig) continue;
-      if (rig.group.parent) rig.group.parent.remove(rig.group);
-      if (m.masked) HCrew.setMasked(id, false);
-      if (m.rigs.masked && m.rigs.masked !== rig) HCrew._dropRig(m.rigs.masked);
-      m.rigs.masked = rig; HCrew.setMasked(id, true);
+      if (rig) HCrew.setOutfit(id, rig);
     }
   },
-  // Nehorai and Dolev: rigs of our own (the bar builds and frees its own pair), seated in the lux behind the passenger and
-  // on the middle seat (a running joke)
+  dayClothes() { if (window.HCrew && HCrew.active) for (const id of this.IDS) HCrew.setOutfit(id, null); },
+  // Nehorai and Dolev: rigs of our own (the bar builds and frees its own pair), riding in the lux (HCrew.ride) behind the
+  // passenger and on the middle seat (a running joke). night: the house kit; day: the photo (Dolev in flip-flops)
   makeExtras(night) {
     this.dropExtras();
-    const H = this.H, known = !!(window.HModels && HModels.CREW2);
     for (const [id, seat] of [['nehorai', 'rearR'], ['dolev', 'mid']]) {
-      let rig = null;
-      try { rig = known ? H.makePerson(id, night ? { masked: true } : id === 'dolev' ? { shoes: 'flip' } : {}) : H.makePerson('civ', { seed: id === 'dolev' ? 61 : 47 }); } catch (e) { console.error(e); }
-      if (!rig) continue;
-      const e = { id, rig, seat, car: null, pose: 'idle', pk: 1, x: 0, z: 0, h: 0, ph: Math.random() * 3 };
-      if (rig.backpack) rig.backpack.visible = !!night;
+      const rig = this.exRig(id, night); if (!rig) continue;
+      const e = { id, rig, seat, ride: null, pose: 'idle', pk: 1, ph: id === 'dolev' ? 1.3 : 2.6 };
       this.ex.push(e);
       if (this.car) this.seatEx(e, this.car, seat);
     }
   },
-  seatPos(car, seat) {
-    const S = car.rig.seats, a = s => Array.isArray(s) ? s : [s.x, s.y, s.z];
-    const rear = S && S.rearL ? a(S.rearL) : [0.34, 0.3, -0.98];
-    if (seat === 'mid') return [0, rear[1] + 0.05, rear[2] + 0.06];
-    if (S && S[seat]) return a(S[seat]);
-    return seat === 'rearR' ? [-rear[0], rear[1], rear[2]] : rear;
+  exRig(id, night) {
+    const H = this.H, known = !!(window.HModels && HModels.CREW2); let rig = null;
+    try { rig = known ? H.makePerson(id, night ? { masked: true } : id === 'dolev' ? { shoes: 'flip' } : {}) : H.makePerson('civ', { seed: id === 'dolev' ? 61 : 47 }); } catch (e) { console.error(e); }
+    if (rig && rig.backpack) rig.backpack.visible = !!night;
+    return rig;
   },
-  seatEx(e, car, seat) {
-    const rig = e.rig, par = car.rig.body || car.rig.group, s = this.seatPos(car, seat || e.seat);
-    e.car = car; e.seat = seat || e.seat;
-    if (rig.group.parent !== par) par.add(rig.group);
-    rig.group.position.set(s[0], s[1] - (rig.seatHeight || 0.44), s[2]); rig.group.rotation.set(0, 0, 0); rig.group.visible = true;
-    if (rig.shadow) rig.shadow.visible = false;
-    try { rig.setPose('sit', this.H.time + e.ph, 1); } catch (er) {}
-  },
+  seatEx(e, car, seat) { e.seat = seat || e.seat; e.ride = window.HCrew && HCrew.active ? HCrew.ride(e.rig, car, e.seat) : null; },
   standEx(e, x, z, h) {
-    const H = this.H, g = e.rig.group; e.car = null;
+    const H = this.H, g = e.rig.group;
+    if (e.ride && window.HCrew) HCrew.unride(e.rig, x, z, h); e.ride = null;
     if (g.parent !== H.scene) H.scene.add(g);
-    e.x = x; e.z = z; e.h = h; g.position.set(x, HX.groundY(x, z), z); g.rotation.set(0, h, 0); g.visible = true;
+    g.position.set(x, HX.groundY(x, z), z); g.rotation.set(0, h, 0); g.visible = true;
     if (e.rig.shadow) e.rig.shadow.visible = true;
   },
+  // the standing ones (HCrew poses the riders; an interior poses the rigs it was given)
   exTick() {
-    const H = this.H;
+    const H = this.H; if (H.state === 'interior') return;
     for (const e of this.ex) {
-      const rig = e.rig;
-      if (e.car) {
-        if (H.state === 'interior') continue; // (the bar / the house has them)
-        if (!e.car.rig.group.parent) { this.standEx(e, e.car.x + Math.cos(e.car.h) * 1.8, e.car.z - Math.sin(e.car.h) * 1.8, e.car.h); continue; } // the car left the world
-        if (rig.group.parent !== (e.car.rig.body || e.car.rig.group)) this.seatEx(e, e.car, e.seat);
-        try { rig.setPose('sit', H.time + e.ph, 1); } catch (er) {}
-      } else if (rig.group.parent === H.scene && H.state !== 'interior') { try { rig.setPose(e.pose, H.time + e.ph, e.pk); } catch (er) {} }
+      if (e.ride && e.ride.car) continue;
+      const rig = e.rig; if (rig.group.parent === H.scene) { try { rig.setPose(e.pose, H.time + e.ph, e.pk); } catch (er) {} }
     }
   },
   dropExtras() {
     for (const e of this.ex || []) {
       const rig = e.rig; if (!rig) continue;
+      if (e.ride && e.ride.car && window.HCrew && HCrew.active) HCrew.unride(rig);
       if (rig.group.parent) rig.group.parent.remove(rig.group);
       try { if (rig.mesh && rig.mesh.skeleton && !rig._skDisposed) { rig._skDisposed = true; rig.mesh.skeleton.dispose(); } if (rig.dispose && rig.kind && rig.kind !== 'civ') rig.dispose(); } catch (er) {}
     }
@@ -305,11 +293,13 @@ const HCrewStory2 = {
 
   /* ---------- staged shots (Heist.camOverride, function form: a slow dolly between two poses) ---------- */
   shot(o) { this.stageIn(); this.shotS = Object.assign({ t: 0, dur: 4, fov: 50 }, o); this.H.camOverride = this._camFn; this.cine(true); },
+  lendBack() { const L = this._icam; if (!L) return; this._icam = null; L.I.camera = L.base; if (L.nb) L.I.noSticks = L.nb; else delete L.I.noSticks; },
   cine(on) { if (HHud.el) HHud.el.classList.toggle('c2-cine', !!on); },
   endShot(snap) {
     const H = this.H; this.shotS = null; this.cine(false);
+    this.lendBack();
     if (H && H.camOverride === this._camFn) H.camOverride = null;
-    if (snap && window.HCrew && HCrew.active && HCrew.cur()) HCrew._snapCam(HCrew.cur());
+    if (snap && window.HCrew && HCrew.active) HCrew.snapCam();
   },
   _camApply(dt, c) {
     const s = this.shotS, H = this.H; if (!s) return;
@@ -324,20 +314,23 @@ const HCrewStory2 = {
 
   /* ---------- named subtitles with the portrait (in-engine dialogue) ---------- */
   say(id, key, delay, fn, vars) { this.subs.push({ id, key, delay: delay || 0, fn, vars }); },
-  subClear() { this.subs = []; this.sub = null; if (this.$) this.$.sub.classList.remove('on'); },
+  subClear() { this.subs = []; this.sub = null; this._subGap = 9; this._subLast = null; if (this.$) this.$.sub.classList.remove('on'); },
+  // on screen long enough to read on a phone: ~14 characters a second after a 1.3 s glance, never under 2.4 s (+10% on touch)
+  subDur(txt) { const n = String(txt || '').replace(/[\u2066-\u2069]/g, '').length; return Math.max(2.4, this.C.SUB_T0 + n * this.C.SUB_CH) * (Input.touchMode ? 1.1 : 1); },
   subTick(rdt) {
     if (!this.$) return;
-    if (this.sub) { this.sub.t += rdt; if (this.sub.t >= this.sub.dur) { this.sub = null; this.$.sub.classList.remove('on'); this._subGap = 0.3; } return; }
-    if (this._subGap > 0) { this._subGap -= rdt; return; }
+    if (this.sub) { this.sub.t += rdt; if (this.sub.t >= this.sub.dur) { this.sub = null; this.$.sub.classList.remove('on'); this._subGap = 0; } return; }
     const q = this.subs[0]; if (!q) return;
+    this._subGap += rdt;
+    if (this._subGap < (q.id === this._subLast ? 0.25 : 0.45)) return; // a new speaker: a beat longer, so the eye sees the change
     if (q.delay > 0) { q.delay -= rdt; return; }
-    this.subs.shift();
+    this.subs.shift(); this._subLast = q.id;
     const txt = t(q.key, q.vars) || '', $ = this.$, f = this.FACE[q.id] || this.FACE.ido;
     $.sub.style.setProperty('--ac', this.ACC[q.id] || '#fff');
     $.subF.style.backgroundImage = `url(assets/${f[0]}.jpg)`; $.subF.style.backgroundSize = (f[2] * 100) + '% 100%'; $.subF.style.backgroundPosition = (f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0) + '% 0%';
     $.subN.textContent = this.nameOf(q.id); $.subT.textContent = txt;
     $.sub.classList.add('on');
-    this.sub = { t: 0, dur: 1.7 + txt.length * 0.055 };
+    this.sub = { t: 0, dur: this.subDur(txt) };
     if (q.fn) { try { q.fn(); } catch (e) { console.error(e); } }
   },
 
@@ -371,11 +364,7 @@ const HCrewStory2 = {
     }
     if (this.freeze && H.state === 'play') HHud.prompt();
     if (this.ex.length) this.exTick();
-    if (this.step === 'split' && this.sp) {
-      if (H.state === 'done' && !H.paused && (H.pressed('Escape', 'KeyP') || this._padPause)) this.pauseDone(); // (the engine only pauses 'play' / 'interior')
-      this._padPause = false;
-      if (!H.paused) this.splitTick(rdt);
-    }
+    if (this.step === 'split' && this.sp && !H.paused) this.splitTick(rdt);
     this.subTick(rdt);
   },
 
@@ -430,10 +419,10 @@ const HCrewStory2 = {
     // low on the road ahead of the lux, slowly rising: the car, the street lamps, the night
     const fx = Math.sin(s.h), fz = Math.cos(s.h), rx = -Math.cos(s.h), rz = Math.sin(s.h);
     const P = (f, r, y) => ({ x: s.x + fx * f - rx * r, y, z: s.z + fz * f - rz * r });
-    this.shot({ from: P(8.5, 3.2, 0.9), to: P(6.2, 2.4, 1.5), look: P(0, 0, 0.9), look2: P(-1, 0, 1.1), dur: 4.4, fov: 44 });
+    this.shot({ from: P(8.5, 3.2, 0.9), to: P(6.0, 2.3, 1.5), look: P(0, 0, 0.9), look2: P(-1, 0, 1.1), dur: this.C.INTRO, fov: 44, fov2: 41 });
     this.at(0.5, () => { HHud.banner(t('c2_title'), t('c2_titleSub'), '', 3.4); this.sfx('whoosh'); });
     this.say('ido', 'c2_l_i1', 0.9); this.say('hadar', 'c2_l_i2');
-    this.at(4.4, () => {
+    this.at(this.C.INTRO, () => {
       this.endShot(true); this.freeze = 0; this.hold = null;
       if (this.car) this.car.inp.handbrake = false;
       this.setStep('toBar');
@@ -477,12 +466,12 @@ const HCrewStory2 = {
     this.step = 'villaStage'; this.freeze = 1; this.holdCar(this.car, s.x, s.z, s.h); this.clearSet(s.x, s.z, 30);
     // from across the street: the lux at the kerb, the LAVA LOUNGE neon behind it
     const d = W.bar.door;
-    this.shot({ from: { x: s.x + 7.5, y: 1.25, z: s.z + 10.5 }, to: { x: s.x + 5.2, y: 1.6, z: s.z + 9.2 }, look: { x: d.x, y: 2.6, z: d.z - 0.5 }, look2: { x: s.x + 0.5, y: 1.1, z: s.z }, dur: 3.6, fov: 46 });
+    this.shot({ from: { x: s.x + 7.5, y: 1.25, z: s.z + 10.5 }, to: { x: s.x + 5.2, y: 1.6, z: s.z + 9.2 }, look: { x: d.x, y: 2.6, z: d.z - 0.5 }, look2: { x: s.x + 0.5, y: 1.1, z: s.z }, dur: this.C.BARFRONT, fov: 46 });
     if (this.light) { this.light.color.set(0xff6a3a); this.light.intensity = 1.6; this.light.distance = 14; this.light.position.set(d.x, 3.6, d.z + 1.2); }
     this.music('drive', 0);
     HHud.fade(0, 0.7);
-    this.say('dolev', 'c2_v1', 0.6); this.say('nehorai', 'c2_v2');
-    this.at(3.6, () => {
+    this.say('dolev', 'c2_v1', 0.5); this.say('nehorai', 'c2_v2');
+    this.at(this.C.BARFRONT, () => {
       if (this.light) this.light.intensity = 0;
       this.endShot(true); this.freeze = 0; this.hold = null; if (this.car) this.car.inp.handbrake = false;
       this.setStep('toVilla');
@@ -497,9 +486,10 @@ const HCrewStory2 = {
       this.say(h ? 'hadar' : 'yoav', h ? 'c2_v3h' : 'c2_v3y', 2.5);
       this.say('ido', (s.ido || 0) > 0 ? 'c2_v4b' : 'c2_v4a'); this.say('yoav', 'c2_v5');
     }
-    this.say('nehorai', 'c2_v6', drank ? 4 : 3); this.say('dolev', 'c2_v7', 3); this.say('nehorai', 'c2_v8'); this.say('hadar', 'c2_v9');
-    this.say('yoav', 'c2_v10', 5); this.say('ido', 'c2_v11');
-    this.say('dolev', 'c2_v12', 5); this.say('hadar', 'c2_v13');
+    // the plan first (a short drive: the player may get there before the rest), then why Sami, then the jokes
+    this.say('yoav', 'c2_v10', drank ? 1.5 : 2.5); this.say('ido', 'c2_v11');
+    this.say('dolev', 'c2_v7', 2); this.say('nehorai', 'c2_v8'); this.say('hadar', 'c2_v9');
+    this.say('nehorai', 'c2_v6', 2); this.say('dolev', 'c2_v12', 2.5); this.say('hadar', 'c2_v13');
   },
   arriveVilla() {
     const W = HWorld.crew2;
@@ -526,6 +516,23 @@ const HCrewStory2 = {
     }
     if (!ok) { this.afterHouse({ value: this.C.FALLBACK_TAKE, items: [], safe: false, loud: false, spotted: false, time: 0, stealth: 1, retries: 0, by: {}, phone: false }); return; }
     HHud.fade(0, 0.8);
+    this.establish();
+  },
+  // the city's villa point fades into HHouse's street: a short establishing shot there first (same night, the lux at the
+  // kerb across from the villa, lights off), under the house's own title. The house owns the camera in its scene, so we
+  // lend its interior.camera our dolly for the shot and hand it back (endShot)
+  establish() {
+    const H = this.H, I = H.interior; if (!I || typeof I.camera !== 'function' || !window.HHouse || !HHouse.active) return;
+    const base = I.camera, nb = I.noSticks, C = HHouse.CAR || { x: -6.5, z: 16.2 }, step = this.step;
+    this._icam = { I, base, nb };
+    const on = () => !!(this.shotS && this._icam && this._icam.I === I);
+    I.camera = (dt, c, m) => { if (on()) this._camApply(dt, c); else base(dt, c, m); };
+    I.noSticks = () => on() || !!(nb && nb.call(I)); // no touch sticks / buttons over the shot
+    this.freeze = 1;
+    // from the far kerb, low, past the lux's tail toward the villa's lit front; easing in toward the gate
+    this.shot({ from: { x: C.x + 15.5, y: 1.2, z: C.z + 8.2 }, to: { x: C.x + 13.2, y: 1.65, z: C.z + 6.4 }, look: { x: C.x + 4.5, y: 3.4, z: C.z - 15 },
+      look2: { x: C.x + 3.5, y: 2.1, z: C.z - 9 }, dur: this.C.EST, fov: 47, fov2: 43 });
+    this.at(this.C.EST, () => { if (this.step !== step || !this._icam) return; this.endShot(false); this.freeze = 0; });
   },
   afterHouse(r) {
     if (!this.active || this.step !== 'house') return;
@@ -547,7 +554,7 @@ const HCrewStory2 = {
       if (HCrew.curId !== 'ido') HCrew.switchTo('ido', { force: true, instant: true });
       HCrew.teleport('ido', s.x, s.z, s.h);
       for (const e of this.ex) this.seatEx(e, this.car, e.seat);
-      if (HCrew.cur()) HCrew._snapCam(HCrew.cur());
+      HCrew.snapCam();
     }
     for (const e of this.ex) if (e.rig.setLoad) e.rig.setLoad(1);
     HMission.money = r.value || 0; HHud.resetMoney(HMission.money);
@@ -570,6 +577,8 @@ const HCrewStory2 = {
     } else {
       this.setStep('toAlley');
       this.music('free', 0);
+      // a quiet exit: lights off to the end of Sami's street, then on (Ido's "engine running, lights off")
+      const car = this.car; if (car && car.rig.setLights) { car.rig.setLights(false); this.at(this.C.DARK, () => { if (this.car === car && car.rig.setLights && car.rig.group.parent) { car.rig.setLights(true); this.sfx('lockTick', { vol: 0.4 }); } }); }
       this.say('ido', 'c2_g_q1', 1.2); this.say('dolev', 'c2_g_q2', 2); this.say('yoav', 'c2_g_q3', 2);
     }
     HHud.fade(0, 0.8);
@@ -595,12 +604,15 @@ const HCrewStory2 = {
       this.clearSet(A.park.x, A.park.z, 24);
       if (car) { car.x = A.park.x; car.z = A.park.z; car.h = A.park.h; car.vx = car.vz = 0; car.vF = car.vR = 0; car.w = 0; car.inp.throttle = 0; car.inp.handbrake = true; HVehicle.sync(car, 0); }
       const sp = this.splitStaging();
-      for (const id of this.IDS) { const q = sp.pos[id]; HCrew.unseat(id, q.x, q.z, q.h); HCrew.setPose(id, 'idle'); const rg = this.rigOf(id); if (rg && rg.setMask) rg.setMask(false); }
-      for (const e of this.ex) { const q = sp.pos[e.id]; this.standEx(e, q.x, q.z, q.h); e.pose = 'idle'; if (e.rig.setMask) e.rig.setMask(false); }
+      // back in their own clothes (they changed in the car; the black bags are in the trunk): the five as in the bar
+      for (const id of this.IDS) { const q = sp.pos[id]; HCrew.unseat(id, q.x, q.z, q.h); HCrew.setPose(id, 'idle'); }
+      this.dayClothes();
+      this.dropExtras();
+      for (const id of this.EX) { const rig = this.exRig(id, false); if (!rig) continue; const e = { id, rig, seat: null, ride: null, pose: 'idle', pk: 1, ph: id === 'dolev' ? 1.3 : 2.6 }; this.ex.push(e); const q = sp.pos[id]; this.standEx(e, q.x, q.z, q.h); }
       this.buildLoot(sp);
       if (this.light) { const b = sp.bulb; this.light.color.set(0xffb878); this.light.intensity = 2.6; this.light.distance = 11; this.light.position.set(b.x, b.y - 0.15, b.z - 0.35); }
       this.shot(sp.shot);
-      H.state = 'done'; // the street holds still while they talk (no traffic, no turning toward the player)
+      H.state = 'done'; H.pausable = true; // the street holds still while they talk (no traffic, no turning toward the player); Esc still pauses
       HHud.setObjective(t('c2_title'), [{ t: t('c2_o_split'), cur: true }]); this._objSig = '';
       // the bar's music through the wall
       if (this.hasTrack('lounge')) { this.music('lounge', 0); try { if (HAudio.muffle) HAudio.muffle(0.85, 0.05); } catch (e) {} } else this.music(null);
@@ -610,10 +622,11 @@ const HCrewStory2 = {
       const a = key === 'lose' ? 'dolev' : 'nehorai', b = key === 'skip' ? 'dolev' : 'hadar';
       this.say('yoav', 'c2_s1', 0.8, () => this.spPose('yoav', 'talk'));
       this.say('hadar', 'c2_s2', 0, () => { this.spPose('hadar', 'talk'); this.sp.deal = this.sp.t; this.sfx('cash'); }, { v: this.ltr(this.money(r.value || 0)) });
-      this.say(a, 'c2_s_' + key, 0.4, () => this.spPose(a, 'talk'));
+      // the dice talk and the envelope: closer, on Nehorai and Dolev over the crate; then wide again for Ido's punchline
+      this.say(a, 'c2_s_' + key, 0.4, () => { this.spPose(a, 'talk'); if (this.step === 'split') this.shot(sp.shotB); });
       this.say(b, 'c2_s_' + key + '2', 0, () => this.spPose(b, 'laugh'));
       this.say('nehorai', 'c2_s3', 0.3, () => this.spPose('nehorai', 'talk'));
-      this.say('dolev', 'c2_s4', 0.3, () => this.spPose('dolev', 'talk'));
+      this.say('dolev', 'c2_s4', 0.3, () => { this.spPose('dolev', 'talk'); if (this.step === 'split') this.shot(sp.shotC); });
       this.say('ido', 'c2_s5', 0, () => { this.spPose('ido', 'talk'); this.sp.slap = this.sp.t + 1.6; });
     });
   },
@@ -627,7 +640,11 @@ const HCrewStory2 = {
     for (const id in pos) { const q = pos[id]; q.h = Math.atan2(m.x - q.x, m.z - q.z); }
     pos.ido.h += 0.35; // a little open to the camera
     return { c: m, pos, bulb: { x: c.x - 0.9, y: 2.75, z: c.z + 1.93 },
-      shot: { from: { x: c.x - 7.2, y: 1.45, z: c.z - 0.75 }, to: { x: c.x - 4.6, y: 1.55, z: c.z - 0.35 }, look: { x: c.x + 1.2, y: 1.2, z: c.z + 0.1 }, look2: { x: c.x + 1.0, y: 1.3, z: c.z }, dur: 14, fov: 42, fov2: 37 } };
+      shot: { from: { x: c.x - 7.2, y: 1.45, z: c.z - 0.75 }, to: { x: c.x - 4.6, y: 1.55, z: c.z - 0.35 }, look: { x: c.x + 1.2, y: 1.2, z: c.z + 0.1 }, look2: { x: c.x + 1.0, y: 1.3, z: c.z }, dur: 14, fov: 42, fov2: 37 },
+      // a two-shot of Nehorai and Dolev past Hadar's shoulder, creeping in
+      shotB: { from: { x: c.x - 1.2, y: 1.6, z: c.z - 1.3 }, to: { x: c.x - 0.9, y: 1.57, z: c.z - 1.12 }, look: { x: c.x + 1.85, y: 1.47, z: c.z + 0.02 }, dur: 12, fov: 44, fov2: 40 },
+      // wide and a little higher from the lane's dark end: all five, the bulb, the lux at the mouth of the lane
+      shotC: { from: { x: c.x - 5.4, y: 2.05, z: c.z + 0.55 }, to: { x: c.x - 4.7, y: 1.9, z: c.z + 0.35 }, look: { x: c.x + 0.7, y: 1.15, z: c.z }, dur: 10, fov: 44, fov2: 41 } };
   },
   // a little life in the lane (only while the scene plays): the bar's back door with its caged bulb, a dumpster, empties
   alleyDressing(g, sp) {
@@ -675,7 +692,7 @@ const HCrewStory2 = {
     if (this.loot && S.deal >= 0) {
       this.loot.piles.forEach((pl, k) => { const u = HX.clamp((S.t - S.deal - k * 0.35) / 0.6, 0, 1), e = u * u * (3 - 2 * u); pl.o.position.lerpVectors(pl.from, pl.to, e); pl.o.position.y += Math.sin(e * Math.PI) * 0.25; });
     }
-    if (!S.end && !S.slap && S.t > 40) S.slap = S.t; // (the lines did not play: finish anyway)
+    if (!S.end && !S.slap && S.t > 70) S.slap = S.t; // (the lines did not play: finish anyway)
     if (S.slap && !S.end && S.t >= S.slap) {
       S.end = true;
       for (const id of this.IDS) HCrew.setPose(id, 'cheer', 1);
@@ -684,7 +701,6 @@ const HCrewStory2 = {
       this.at(3.2, () => { this.passedBanner(false); this.results(); });
     }
   },
-  pauseDone() { const H = this.H; H.state = 'play'; try { H.pause(); } finally { H.state = 'done'; } },
   passedBanner(on) {
     if (!this.$) return; const el = this.$.pass;
     if (on) { el.querySelector('.c2-pt').textContent = t('c2_passed'); el.querySelector('.c2-rl').textContent = t('c2_respect') + ' ' + this.ltr('+100'); el.hidden = false; void el.offsetWidth; el.classList.add('on'); this.sfx('star', { vol: 0.8 }); }
@@ -710,7 +726,7 @@ const HCrewStory2 = {
   },
   results() {
     const H = this.H, s = HMission.stats || {}, r = this.houseRes || {}, b = this.barRes || {}, sh = this.shares();
-    this.step = 'results'; this.sp = null; H.state = 'done';
+    this.step = 'results'; this.sp = null; H.state = 'done'; H.pausable = false;
     if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
     HMission.money = sh.crew; HHud.setMoney(HMission.money);
     const el = document.createElement('section'); el.className = 'screen dim c2-res'; el.id = 'hresults'; el.style.zIndex = 9;
@@ -805,17 +821,7 @@ const HCrewStory2 = {
     if (this.mode === 'story' && v === this.car && !this.freeze && this.ex.length && !this.flags.exitLine && ['toVilla', 'chase', 'toAlley'].indexOf(this.step) >= 0) { this.flags.exitLine = true; this.say('dolev', 'c2_l_exit'); }
   },
 
-  /* ======================================================================= pause stats (the pause screen shows ours) */
-  wrapPause() {
-    const H = this.H; if (!H || !H.opts || this._pauseOpts) return;
-    const orig = H.opts.onPause || null, self = this;
-    this._pauseOrig = orig; this._pauseOpts = H.opts;
-    H.opts.onPause = function (on) {
-      if (orig) orig.call(this, on);
-      if (on && self.active) { const el = document.getElementById('pauseStats'); if (el) { try { el.innerHTML = self.pauseStats(); } catch (e) {} } }
-    };
-  },
-  unwrapPause() { if (this._pauseOpts) { if (this._pauseOrig) this._pauseOpts.onPause = this._pauseOrig; else delete this._pauseOpts.onPause; } this._pauseOrig = null; this._pauseOpts = null; },
+  /* ======================================================================= pause stats (main.js shows them on the pause screen) */
   pauseStats() {
     const H = this.H, s = HMission.stats || {}, b = window.HBar && HBar.active ? HBar.result() : this.barRes, sh = (b && b.shots) || {};
     const ph = { intro: 'drive', toBar: 'drive', barIn: 'drive', bar: 'bar', barOut: 'bar', villaStage: 'villa', toVilla: 'villa', villaIn: 'villa', house: 'house', houseOut: 'house', chase: 'chase', toAlley: 'alley', splitIn: 'split', split: 'split' }[this.step] || 'drive';
@@ -832,6 +838,7 @@ const HCrewStory2 = {
   #c2-ui .c2-lb { position:absolute; left:0; right:0; height:52px; background:#000; transform:scaleY(0); transition:transform .45s cubic-bezier(.3,.7,.2,1); }
   #c2-ui .c2-lb.t { top:0; transform-origin:top; } #c2-ui .c2-lb.b { bottom:0; transform-origin:bottom; }
   #hhud.c2-cine #c2-ui .c2-lb { transform:scaleY(1); }
+  #hhud.c2-cine #hs-ui > :not(.hs-sub) { opacity:0 !important; transition:opacity .3s; }
   #hhud.c2-cine > .hh-obj, #hhud.c2-cine > .hh-tr, #hhud.c2-cine > .hh-speed, #hhud.c2-cine > .hh-help, #hhud.c2-cine > .hh-prompt, #hhud.c2-cine #cr-ui .cr-strip { opacity:0 !important; transition:opacity .3s; }
   #c2-ui .c2-sub { position:absolute; left:50%; bottom:62px; max-width:840px; width:max-content; display:flex; align-items:center; gap:12px; padding:7px 18px 8px 8px; border-radius:12px;
     background:rgba(6,5,14,.68); box-shadow:0 6px 18px rgba(0,0,0,.35); font:600 21px/1.3 var(--body); color:#fff; text-shadow:0 2px 3px #000;
@@ -877,24 +884,8 @@ const HCrewStory2 = {
     root.innerHTML = `<div class="c2-lb t"></div><div class="c2-lb b"></div><div class="c2-sub"><i></i><span><b></b><span></span></span></div>
       <div class="c2-pass" hidden><div class="c2-band"><span class="c2-pt"></span><span class="c2-rl"></span></div></div>`;
     HHud.el.appendChild(root);
-    if (!this._padEl || this._padEl !== HHud.el) { this._padEl = HHud.el; HHud.el.addEventListener('click', e => { if (this.active && this.step === 'split' && e.target && e.target.closest && e.target.closest('.hh-pause')) this._padPause = true; }, true); }
     const q = s => root.querySelector(s);
     this.$ = { root, sub: q('.c2-sub'), subF: q('.c2-sub i'), subN: q('.c2-sub b'), subT: q('.c2-sub span span'), pass: q('.c2-pass') };
   },
 };
 window.HCrewStory2 = HCrewStory2;
-
-// The mission-2 loading screen: its own card, title and tip (wraps HHud.loading; other chapters are untouched)
-(function () {
-  if (typeof HHud === 'undefined' || HHud._c2Load) return;
-  const base = HHud.loading; HHud._c2Load = true;
-  HHud.loading = function (on, title, text, tip, p) {
-    const m2 = !!(on && window.Heist && Heist.opts && Heist.opts.story === 'crew2' && !Heist.opts.lab && title !== ':(');
-    if (m2 && title !== undefined && typeof t === 'function') title = t('c2_title');
-    if (m2 && tip !== undefined && typeof t === 'function') tip = t(Input.touchMode ? 'c2_tipT' : 'c2_tip');
-    base.call(this, on, title, text, tip, p);
-    const l = this.$ && this.$.load; if (!l || !on || !m2) return;
-    l.style.backgroundImage = 'url(assets/crew2_card.jpg)';
-    const h = l.querySelector('h1'); if (h) h.style.textShadow = '0 0 30px rgba(255,120,50,.7), 0 6px 0 #000';
-  };
-})();
