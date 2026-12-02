@@ -691,7 +691,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (v.cIn) glide(v.cIn.gain, cr * 0.3, t, 0.4);
     if (v.sIn) glide(v.sIn.gain, sb * 0.16, t, 0.5);
     if (v.cG) glide(v.cG.gain, sb * 0.09, t, 0.5);
-    v.audible = enabled(); glide(v.out.gain, v.audible ? 1 : 0, t, 0.3);
+    v.audible = enabled(); glide(v.out.gain, v.audible ? 1 : 0, t, 0.3); glide(v.road.gain, v.audible ? 0.22 : 0, t, 0.3);
     return true;
   }
   function sceneBuild() {
@@ -700,7 +700,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     // crowd path: fader -> two lowpasses that follow muffle() -> level -> out (+ a little room)
     v.lp = vf(v, 'lowpass', f, 0.55); v.lp2 = vf(v, 'lowpass', f, 0.8); v.lp.connect(v.lp2);
     v.cOut = vg(v, 1 - 0.4 * (S.mufK || 0), v.out); v.lp2.connect(v.cOut);
-    v.room = vg(v, 0.22); v.cOut.connect(v.room); v.room.connect(sfxVerbIn());
+    v.road = vg(v, 0); v.cOut.connect(v.road); v.road.connect(sfxVerbIn());   // the room (named 'road' so vrelease / stopAll fade it with out)
     v.ev = vg(v, 0.5, v.lp);         // the crowd's one-shots (laughs, glasses) share the muffle
     v.sev = vg(v, 1, v.out);         // the suburb's
     v.crowd = v.suburb = 0;
@@ -752,7 +752,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function sceneEvents(t) {
     var v = S.voices.scene; if (!v || v.dead || v.killAt) return;
     var on = enabled();
-    if (on !== v.audible) { v.audible = on; glide(v.out.gain, on ? 1 : 0, t, 0.3); }
+    if (on !== v.audible) { v.audible = on; glide(v.out.gain, on ? 1 : 0, t, 0.3); glide(v.road.gain, on ? 0.22 : 0, t, 0.3); }
     if (!on) return;
     zg = true;
     if (v.crowd > 0.01) crowdEvents(v, t, Math.min(1, v.crowd * 1.4));
@@ -1976,8 +1976,8 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     // the bar's heavy padded door: the push bar clunks, the seal lets go with a soft "fwump", the hinge groans (o.close: it thuds shut)
     var k = PK(o);
     if (o.close) {
-      tone({ t: t, f: 85 * k, f1: 45, d: 0.25, a: 0.003, v: 0.8 * vol, pan: p });
-      noise({ t: t, d: 0.18, a: 0.003, v: 0.45 * vol, flt: { type: 'lowpass', f: 700 }, pan: p, verb: 0.2 });
+      tone({ t: t, f: 85 * k, f1: 45, d: 0.25, a: 0.003, v: 0.38 * vol, pan: p });
+      noise({ t: t, d: 0.18, a: 0.003, v: 0.25 * vol, flt: { type: 'lowpass', f: 700 }, pan: p, verb: 0.2 });
       noise({ t: t + 0.02, d: 0.02, a: 0.001, v: 0.2 * vol, flt: { type: 'bandpass', f: 3000, q: 3 }, pan: p });
       return;
     }
