@@ -3260,6 +3260,7 @@
   //     sleep      depth: 1 deep and still .. 0 restless. Lying on the back, head toward -z, hips over the rig origin,
   //                the mattress top at y = 0.          sitUp  0 lying .. 0.2 stirring .. 1 sitting up in bed (legs along +z)
   //     startled*  strength 0..1.2 (let it decay) [t = tremble]
+  //   Gaits (sneak, carryBag, flash): t = seconds, cadence fixed; pass k = speed / GAIT[pose] and the IK feet stay planted.
   //   The one-handed poses keep an `.arms` solver, so they layer on other poses: setPose('sneak', t, 1) then
   //   blendPose('flash', t, 1, 1, 'upper'); setPose('barLean', t, 1) then blendPose('sip', t, 1, 1, 'armR') (new masks
   //   'armR' / 'armL' = just that arm, re-solved from the current spine and head).
