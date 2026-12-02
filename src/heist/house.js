@@ -207,6 +207,7 @@ const HHouse = {
       g.position.copy(p.pos); g.rotation.set(0, p.rot, 0); g.visible = p.vis;
       if (rig.mesh) rig.mesh.castShadow = !!p.cast;
       if (rig.torch) rig.torch.visible = false;
+      if (rig.bag && p.bagVis !== undefined) rig.bag.visible = p.bagVis;
       try { rig.setPose('idle', 0, 1); } catch (e) {}
       if (!m.mine && p.parent && p.parent !== this.scene) p.parent.add(g);
     }
@@ -235,7 +236,7 @@ const HHouse = {
     this.members = list.map((mm, k) => {
       const rig = mm.rig, g = rig.group;
       const m = { id: mm.id || ('m' + k), rig, role: mm.role, mine: !!mm.mine, k,
-        prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false },
+        prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false, bagVis: rig.bag ? rig.bag.visible : false },
         x: 0, z: 0, y: 0, L: 0, h: 0, vx: 0, vz: 0, at: Math.random() * 3, stance: 'walk', torch: false, stepD: 0, busy: 0, busyPose: 'kneel', spd: 0,
         w: 0, v: 0, items: [], cap: mm.id === 'hadar' ? this.C.BAG_HADAR : this.C.BAG, ai: { mode: 'follow', path: null, pi: 0, loot: null, replan: 0, stuck: 0, gx: 0, gz: 0, gl: 0 },
         acc: this.ACC[mm.id] || '#ffffff', inCar: false };
@@ -956,8 +957,8 @@ const HHouse = {
     this.ownerReset(); this.dogReset(true);
     this.camS.fill = 0; this.camS.cool = 0; this.camS.hits = 0;
     for (const l of this.mls) l.t = 0;
-    this.cp = null; this.fp = null; this.ov = false;
-    this.cpSave = null;
+    this.cp = null; this.fp = null;
+    this.cpSave = null; if (this.G) this.ovView(this.cur().role === 'ov');
     this.mg = null;
     if (!first) this.navBuild();
   },
@@ -987,7 +988,7 @@ const HHouse = {
     this.painting.position.z = s.painting ? 3.45 : 2.55; this.safeDoor.rotation.y = s.safe ? -1.9 : 0;
     this.ci = cp.ci; this.ownerReset(); this.dogReset(false); if (cp.dog === 'calm') { this.dog.st = 'calm'; this.dog.calmT = 60; }
     this.camS.fill = 0; this.camS.cool = 0;
-    this.lightsLoud(false); this.cp = null; this.fp = null; this.ov = false;
+    this.lightsLoud(false); this.cp = null; this.fp = null; this.ovView(this.cur().role === 'ov');
     this.retries++; this.phase = 'play'; this.navBuild();
     if (window.HAudio) { try { HAudio.musicIntensity(0); } catch (e) {} }
   },
@@ -1730,7 +1731,7 @@ const HHouse = {
     for (const m of this.members) if (m.dot) m.dot.visible = false;
     for (const mk of this.marks) mk.m.visible = false;
     this.xCone.visible = false;
-    this.owner.rig.group.visible = true;
+    if (!on) this.owner.rig.group.visible = true;
   },
   overwatchStep(A, dt) {
     const H = this.H, S = this.S;
@@ -1738,7 +1739,8 @@ const HHouse = {
     if (H.actionPressed()) { if (!this.cutPower()) this.sfx('ui', null, { vol: 0.3 }); }
     HHud.prompt(Input.touchMode ? '⚡' : 'E', S.power > 0 ? t('hs_pw_on', { n: Math.ceil(S.power) }) : S.powerCd > 0 ? t('hs_pw_cd', { n: Math.ceil(S.powerCd) }) : t('hs_p_cut'));
     const fl = S.ovFloor, O = this.owner, D = this.dog;
-    this.xOwner.position.set(O.x, O.y + (O.st === 'sleep' || O.st === 'stir' ? -0.1 : 0), O.z); this.xOwner.rotation.set(O.st === 'sleep' || O.st === 'stir' ? Math.PI / 2 : 0, O.st === 'sleep' || O.st === 'stir' ? Math.PI / 2 : 0, 0, 'YXZ');
+    const lying = O.st === 'sleep' || O.st === 'stir'; this.xOwner.position.set(O.x, O.y + (lying ? 0.55 : 0), O.z); this.xOwner.rotation.set(lying ? Math.PI / 2 : 0, lying ? -Math.PI / 2 : 0, 0, 'YXZ');
+    const up = O.L === 1 && !this.inStair(O.x, O.z); O.rig.group.visible = !(fl === 0 && up); this.zz.visible = this.zz.visible && fl === 1;
     this.xDog.position.set(D.x, 0, D.z);
     const awake = O.st !== 'sleep' && O.st !== 'stir';
     this.xCone.visible = awake; if (awake) { this.xCone.position.set(O.x, O.y + 0.06, O.z); this.xCone.rotation.y = O.h + (O.st === 'sit' ? O.look : 0); this.xCone.scale.set(0.9, 1, 0.9); }
@@ -1845,7 +1847,8 @@ const HHouse = {
   #hs-ui .hs-ov { position:absolute; left:50%; top:62px; transform: translateX(-50%); font: 900 14px/1 var(--body, system-ui); letter-spacing:4px; color:#7fd4ff; text-shadow: 0 0 10px rgba(127,212,255,.7); display:none; }
   #hs-ui .hs-ov small { display:block; margin-top:6px; letter-spacing:1px; color:#fff; font-weight:600; text-align:center; }
   #hs-ui .hs-ovf { position:absolute; inset:0; display:none; background: repeating-linear-gradient(0deg, rgba(127,212,255,.05) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 120px rgba(20,60,100,.6); }
-  #hs-ui .hs-tb { position:absolute; right:58px; display:none; flex-direction:column; gap:12px; top:200px; pointer-events:auto; }
+  #hs-ui .hs-tb { position:absolute; right:150px; display:none; flex-direction:column; gap:12px; top:300px; pointer-events:auto; }
+  [dir="rtl"] #hs-ui .hs-tb { right:150px; }
   #hs-ui .hs-tb button { width:66px; height:66px; border-radius:50%; border:2px solid rgba(255,255,255,.5); background: rgba(10,14,22,.6); color:#fff; font-size:26px; }
   #hs-ui .hs-tb button.on { border-color:#ffd23f; box-shadow: 0 0 14px rgba(255,210,63,.6); }
   #hhud.touch #hs-ui .hs-tb { display:flex; }
