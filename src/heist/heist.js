@@ -13,7 +13,7 @@ const Heist = {
     this.opts = opts || {}; this.active = true; this.state = 'loading'; this.paused = false;
     this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null;
     const stage = this.stage = document.getElementById('stage');
-    HHud.init(stage); HHud.loading(true, this.opts.story === 'crew' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05);
+    HHud.init(stage); HHud.loading(true, this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05);
     document.getElementById('game').style.visibility = 'hidden';
     if (typeof AudioSys !== 'undefined') { AudioSys.stopMusic(); }
     try {
@@ -44,6 +44,7 @@ const Heist = {
     if (window.HCrew && HCrew.stop) { try { HCrew.stop(); } catch (e) { console.error(e); } }
     if (window.HShop && HShop.close) { try { HShop.close(true); } catch (e) { console.error(e); } }
     if (window.HCrewStory && HCrewStory.stop) { try { HCrewStory.stop(); } catch (e) { console.error(e); } }
+    for (const k of ['HCrewStory2', 'HBar', 'HHouse']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 3, mission 2
     for (const k of ['HMultiStory', 'MTunnel', 'MRoad', 'MAllies', 'MHud', 'MHero', 'MSwarm', 'MFX', 'MKatzir', 'MCore']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 4 modules
     if (window.HCrewVault && HCrewVault.active && HCrewVault.close) { try { HCrewVault.close(); } catch (e) { console.error(e); } }
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }

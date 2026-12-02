@@ -1546,7 +1546,7 @@ const HWorld = {
     for (const m of [this.mats.road, this.mats.cross]) if (m) m.roughness = 0.42 + 0.3 * HX.clamp(t - 0.3, 0, 1);
     if (this.skyline) this.skyline.material.opacity = 1 - 0.85 * HX.clamp(t - 1, 0, 1); // the night skyline fades into the day haze
     if (this.skylineHaze) { // chapter 3 only (chapter 2 keeps its sky): HWorld.hazeSkyline = true / false overrides
-      const on = this.hazeSkyline !== undefined && this.hazeSkyline !== null ? !!this.hazeSkyline : typeof HMission !== 'undefined' && HMission.story === 'crew';
+      const on = this.hazeSkyline !== undefined && this.hazeSkyline !== null ? !!this.hazeSkyline : typeof HMission !== 'undefined' && (HMission.story === 'crew' || HMission.story === 'crew2');
       const k = on ? HX.clamp(1 - Math.abs(t - 1.05) / 0.6, 0, 1) : 0, m = this.skylineHaze.material;
       this.skylineHaze.visible = k > 0.001; m.opacity = 0.96 * k;
       if (this.skyline && on) this.skyline.material.opacity *= 1 - k;   // cross-fade: the night towers give way to the haze

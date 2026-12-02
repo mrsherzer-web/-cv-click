@@ -2,7 +2,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const stage = $('stage'), canvas = $('game');
-  const screens = ['splash', 'intro', 'title', 'howto', 'levelup', 'pause', 'over'];
+  const screens = ['splash', 'intro', 'title', 'howto', 'crewpick', 'levelup', 'pause', 'over'];
   let best = 0;
   try { best = parseInt(localStorage.getItem('kotc_best') || '0', 10) || 0; } catch (e) {}
 
@@ -77,13 +77,19 @@
   /* ---------- title menu ---------- */
   $('btnStart').addEventListener('click', startGame);
   $('btnHeist').addEventListener('click', () => startHeist());
-  $('btnCrew').addEventListener('click', () => startHeist('crew'));
+  // chapter 3 has two missions (+ free roam once the first is done): a small picker
+  $('btnCrew').addEventListener('click', () => { AudioSys.sfx('click'); let done = false; try { done = !!localStorage.getItem('kotc_crew_done'); } catch (e) {} $('btnCrewFree').hidden = !done; show('crewpick'); $('btnCrewM1').focus(); });
+  function closeCrewPick() { AudioSys.sfx('click'); show('title'); $('btnCrew').focus(); }
+  $('btnCrewBack').addEventListener('click', closeCrewPick);
+  $('btnCrewM1').addEventListener('click', () => startHeist('crew'));
+  $('btnCrewM2').addEventListener('click', () => startHeist('crew2'));
+  $('btnCrewFree').addEventListener('click', () => startHeist('crew', true));
   $('btnMulti').addEventListener('click', () => startHeist('multi'));
-  function startHeist(story) {
+  function startHeist(story, free) {
     AudioSys.init(); AudioSys.resume(); AudioSys.sfx('select');
     show(null); $('hud').hidden = true; G.state = 'heist'; G.player = null;
     Heist.start({
-      story: story || 'heist',
+      story: story || 'heist', free: !!free,
       onExit: () => goTitle(),
       onPause: (on) => { overlay('pause', on); if (on) { $('pauseStats').innerHTML = heistStats(); $('btnResume').focus(); } else canvas.focus && canvas.focus(); },
     });
@@ -250,7 +256,7 @@
       // global keys
       if (Input.wasPressed('Escape') || Input.wasPressed('KeyP')) {
         if (G.state === 'playing') pause(); else if (G.state === 'paused') resume();
-        else if (!introEl.hidden) goTitle(); else if (!howEl.hidden) closeHow();
+        else if (!introEl.hidden) goTitle(); else if (!howEl.hidden) closeHow(); else if (!$('crewpick').hidden) closeCrewPick();
       }
       if (Input.wasPressed('KeyM')) toggleSound();
       if (window.Heist && Heist.active) { Heist.frame(real, now); return; } // chapter 2 runs its own renderer

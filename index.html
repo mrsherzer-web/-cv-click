@@ -61,6 +61,21 @@
   </section>
 
   <!-- HOW TO PLAY -->
+  <!-- CHAPTER 3: mission picker -->
+  <section id="crewpick" class="screen" hidden>
+    <div class="panel pick">
+      <h2 data-i18n="cp_title">הצוות — בחרו משימה</h2>
+      <div class="chapters">
+        <button id="btnCrewM1" class="chapter" type="button"><span class="ch-img" style="background-image:url(assets/crew_card.jpg)"></span><span class="ch-n" data-i18n="cp_m1n">משימה 1</span><b data-i18n="cp_m1">השוד הגדול</b><small data-i18n="cp_m1s">חנות הנשק · הבנק · המרדף</small></button>
+        <button id="btnCrewM2" class="chapter new" type="button"><span class="ch-img" style="background-image:url(assets/crew2_card.jpg)"></span><span class="ch-n" data-i18n="cp_m2n">משימה 2 · חדש</span><b data-i18n="cp_m2">שש־בש</b><small data-i18n="cp_m2s">הבר · נהוראי ודולב · הבית</small></button>
+      </div>
+      <div class="row">
+        <button id="btnCrewFree" class="btn" type="button" data-i18n="cp_free" hidden>שוטטות חופשית</button>
+        <button id="btnCrewBack" class="btn" type="button" data-i18n="back">חזרה</button>
+      </div>
+    </div>
+  </section>
+
   <section id="howto" class="screen" hidden>
     <div class="panel">
       <h2 data-i18n="howto">איך משחקים</h2>
@@ -166,6 +181,9 @@
 <script src="src/heist/crewvault.js"></script>
 <script src="src/heist/boom.js"></script>
 <script src="src/heist/crewstory.js"></script>
+<script src="src/heist/bar.js"></script>
+<script src="src/heist/house.js"></script>
+<script src="src/heist/crewstory2.js"></script>
 <script src="src/multi/mcore.js"></script>
 <script src="src/multi/katzir.js"></script>
 <script src="src/multi/mfx.js"></script>

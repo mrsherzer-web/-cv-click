@@ -3,7 +3,7 @@ const HMission = {
   H: null, mode: 'story', step: null, money: 0, vault: null, route: null, allowCrime: false, promptBusy: false,
   checkpoint: null, stats: null, cash: [], cashTaken: new Set(), routeT: 0, goal: null, flags: {}, run: 0,
   story: 'heist', // 'heist' = chapter 2 (THE BIG SCORE); 'crew' = chapter 3 (HCrewStory); 'multi' = chapter 4 (HMultiStory)
-  alt() { return this.story === 'crew' ? window.HCrewStory : this.story === 'multi' ? window.HMultiStory : null; },
+  alt() { return this.story === 'crew' ? window.HCrewStory : this.story === 'crew2' ? window.HCrewStory2 : this.story === 'multi' ? window.HMultiStory : null; }, // 'crew2' = chapter 3, mission 2 (the bar + the house job)
   crew() { return this.alt(); },
   CUTS: { // segments of assets/heist.mp4 (scene cuts at 4.125, 6.125, 7.79, 12.0, 14.67, 16.83 s)
     arrive: [0, 4.1], hacker: [4.15, 6.1], vault: [6.15, 7.75], finale: [12.0, 20.0],
@@ -16,7 +16,7 @@ const HMission = {
   /* ---------------- start ---------------- */
   begin(H, free, story) {
     this.cancel();
-    this.story = story === 'crew' && window.HCrewStory ? 'crew' : story === 'multi' && window.HMultiStory ? 'multi' : 'heist';
+    this.story = story === 'crew' && window.HCrewStory ? 'crew' : story === 'crew2' && window.HCrewStory2 ? 'crew2' : story === 'multi' && window.HMultiStory ? 'multi' : 'heist';
     this.H = H; this.money = 0; this.stats = { t0: H.time, crashes: 0, maxWanted: 0, busted: 0 }; this.flags = {};
     this.checkpoint = null; this.goal = null; this.route = null; this.step = null; this.vault = null; this.promptBusy = false;
     try { this.cashTaken = new Set(JSON.parse(localStorage.getItem('kotc_heist_cash') || '[]')); } catch (e) { this.cashTaken = new Set(); }
