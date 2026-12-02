@@ -1039,6 +1039,7 @@ const HHouse = {
       const b = cs[i]; if (!b.on) continue;
       if (mode === 'sight') { if (b.glass) continue; if (!b.wall && b.h < (low ? 0.72 : 1.5)) continue; }
       else if (mode === 'cam') { if (!b.wall && b.h < 2) continue; }
+      else if (mode === 'wall') { if (!b.wall) continue; }
       let t0 = 0, t1 = best;
       if (Math.abs(dx) < 1e-9) { if (x0 < b.x0 || x0 > b.x1) continue; } else { let a = (b.x0 - x0) / dx, c = (b.x1 - x0) / dx; if (a > c) { const s = a; a = c; c = s; } t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) continue; }
       if (Math.abs(dz) < 1e-9) { if (z0 < b.z0 || z0 > b.z1) continue; } else { let a = (b.z0 - z0) / dz, c = (b.z1 - z0) / dz; if (a > c) { const s = a; a = c; c = s; } t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) continue; }
@@ -1092,11 +1093,13 @@ const HHouse = {
     this.nav = { ok, prev: new Int32Array(cells * 2), q: new Int32Array(cells * 2), seen: new Uint16Array(cells * 2), stamp: 0 };
   },
   cellOf(x, z) { const N = this.NAV, i = Math.floor((x - N.x0) / N.cs), j = Math.floor((z - N.z0) / N.cs); if (i < 0 || j < 0 || i >= N.nx || j >= N.nz) return -1; return j * N.nx + i; },
-  nearCell(x, z, L) { // the nearest walkable cell to a point
+  nearCell(x, z, L) { // the nearest walkable cell to a point that is not behind a wall
     const N = this.NAV, c = this.cellOf(x, z); if (c < 0) return -1; const ok = this.nav.ok[L]; if (ok[c]) return c;
-    const i0 = c % N.nx, j0 = (c / N.nx) | 0;
-    for (let r = 1; r < 5; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= N.nx || j >= N.nz) continue; const k = j * N.nx + i; if (ok[k]) return k; }
-    return -1;
+    const i0 = c % N.nx, j0 = (c / N.nx) | 0, cand = this._nc || (this._nc = []); cand.length = 0;
+    for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) { const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= N.nx || j >= N.nz) continue; const k = j * N.nx + i; if (!ok[k]) continue; const cx = N.x0 + (i + 0.5) * N.cs, cz = N.z0 + (j + 0.5) * N.cs; cand.push([(cx - x) * (cx - x) + (cz - z) * (cz - z), k, cx, cz]); }
+    cand.sort((a, b) => a[0] - b[0]);
+    for (let n = 0; n < cand.length && n < 12; n++) { const q = cand[n]; if (this.seg(L, x, z, q[2], q[3], 'wall') >= 0.999) return q[1]; }
+    return cand.length ? cand[0][1] : -1;
   },
   // -> [{x, z, L}] or null. Nodes are L * cells + cell; a step into or out of the stairs may change the level
   findPath(x0, z0, L0, x1, z1, L1) {
@@ -1383,7 +1386,7 @@ const HHouse = {
         O.look = Math.sin(O.t * 0.8) * 0.9;
         this.sight(dt);
         if (O.sus >= C.UP && O.t > 1.2) { to('search'); O.searchT = C.SEARCH_T; O.path = null; O.x = -5.4; O.z = this.BED.z + 1.3; O.h = Math.PI / 2; }
-        else if (O.sus < C.STIR && O.t > 4) to('sleep');
+        else if ((O.sus < C.STIR && O.t > 4) || (O.t > 11 && O.sus < C.UP)) { O.sus = Math.min(O.sus, C.STIR * 0.9); to('sleep'); }
         break;
       case 'search': case 'back': this.ownerWalk(dt); this.sight(dt); break;
       case 'chase': this.ownerChase(dt); break;
