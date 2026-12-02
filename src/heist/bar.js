@@ -2000,7 +2000,7 @@ const HBar = {
     if (this._sub && S.time > this._sub.until) { this._sub = null; $.sub.classList.remove('on'); }
     if (!this._sub && S.msg.length && this.phase !== 'seat') { const m = S.msg[0]; m.d -= rdt; if (m.d <= 0) { S.msg.shift(); this.sayNow(m.who, m.key); } }
     $.tap.classList.toggle('on', this.phase === 'seat');
-    { const A0 = this.cur(), bz = A0 && this.phase !== 'walkin' ? HX.clamp(A0.buzz, 0, 1) : 0; this._burn = Math.max(0, (this._burn || 0) - rdt * 0.45); const o = Math.max(this._burn * this._burn * 0.85, (bz - 0.15) * 0.42);
+    { const A0 = this.cur(), bz = A0 && this.phase !== 'walkin' ? HX.clamp(A0.buzz, 0, 1) : 0; this._burn = Math.max(0, (this._burn || 0) - rdt * 0.45); const o = Math.max(this._burn * this._burn * 0.62, (bz - 0.15) * 0.4);
       if (Math.abs(o - (this._vigO || 0)) > 0.01) { this._vigO = o; $.vig.style.opacity = Math.max(0, o).toFixed(3); } }
     this._hudT = (this._hudT || 0) - rdt; if (this._hudT > 0) return; this._hudT = 1 / 15;
     const A = this.cur();
