@@ -113,7 +113,7 @@ const HHouse = {
     OWNER_WALK: 1.35, OWNER_RUN: 4.0, CATCH: 0.8, SEARCH_T: 24, POLICE: 40, POLICE_NOPHONE: 75,
     BAG: 16, BAG_HADAR: 24, SLOW: 0.4,   // kg per bag; speed lost with a full bag
     DOG: { smell: [1.5, 3.4, 5.5], calm: 100, eat: 7, bark: 1.1, speed: 3.2 }, TREATS: 3,
-    CAM: { half: 0.36, range: 9, sweep: 0.7, period: 9, fill: 0.85 }, MLIGHT_T: 7, MLIGHT_SPEED: 1.75,
+    CAM: { half: 0.36, range: 6.4, sweep: 0.7, period: 9, fill: 0.85 }, MLIGHT_T: 7, MLIGHT_SPEED: 1.75,
     POWER_T: 20, POWER_CD: 60,
     // the stairs: x0..x1 wide, from zb (bottom, floor 0) up to zt (top, floor 1)
     ST: { x0: 1.6, x1: 2.7, zb: 4.4, zt: 0.5, n: 14 }, CREAKS: [3, 7, 10],
@@ -182,6 +182,7 @@ const HHouse = {
     this._mod = { preUpdate: () => { if (this.active) this.grabKeys(); }, update: () => { if (this.active) this.placeRigs(); } };
     (H.mods || (H.mods = [])).unshift(this._mod);
     this._wd = setInterval(() => { if (this.active && (!this.H.active || this.H.interior !== this._int)) this.close(); }, 400);
+    HHud.banner(t('hs_title'), '', '', 2.6);
     this.say('nehorai', 'hs_b_start', 1.0); this.say('yoav', 'hs_b_start2', 5.0); this.say('hadar', 'hs_b_start3', 9.0);
     return true;
   },
@@ -681,6 +682,12 @@ const HHouse = {
     }
     if (d.axis === 'z' && d.kind === 'hinge') { /* already rotated */ }
     d.pivot = piv; d.base = piv.rotation.y; d.px = piv.position.x;
+    if (d.kind === 'hinge') { // the frame (architrave) around the opening
+      const b = this._b, ext = d.id === 'front' || d.id === 'back', col = ext ? 0x3a3d42 : 0xf4f2ec, key = lay + '|' + (ext ? 'vcg' : 'vc'), k0 = b.k; b.k = ext ? 1 : 0.6;
+      if (d.axis === 'x') { b.bx(key, d.a0 - 0.04, y0, d.c, 0.08, 2.2, 0.24, col); b.bx(key, d.a1 + 0.04, y0, d.c, 0.08, 2.2, 0.24, col); b.bx(key, (d.a0 + d.a1) / 2, y0 + 2.15, d.c, w + 0.16, 0.08, 0.24, col); }
+      else { b.bx(key, d.c, y0, d.a0 - 0.04, 0.24, 2.2, 0.08, col); b.bx(key, d.c, y0, d.a1 + 0.04, 0.24, 2.2, 0.08, col); b.bx(key, d.c, y0 + 2.15, (d.a0 + d.a1) / 2, 0.24, 0.08, w + 0.16, col); }
+      b.k = k0;
+    }
     this.G[lay].add(piv);
     const th = 0.2;
     d.box = d.axis === 'x' ? this.solid(d.L, d.a0, d.c - th / 2, d.a1, d.c + th / 2, d.kind === 'gate' ? 1.6 : 3, true, d.kind === 'slide') : this.solid(d.L, d.c - th / 2, d.a0, d.c + th / 2, d.a1, 3, true);
@@ -807,9 +814,45 @@ const HHouse = {
     b.bx('u|vc', 4.2, 3.0, 1.0, 0.5, 0.7, 0.3, 0x2a2a3a); b.bx('u|vc', 4.75, 3.0, 1.0, 0.45, 0.55, 0.28, 0xb83a3a); solid(1, 3.9, 0.8, 5.0, 1.2, 0.7);
     for (let i = 0; i < 3; i++) { b.bx('u|vc', 6.0 + i * 0.05, 3 + i * 0.42, 2.0, 0.62, 0.42, 0.5, 0xb89462); b.qd('u|art', 6.0 + i * 0.05, 3.21 + i * 0.42, 1.74, 0.42, 0.28, Math.PI, P.merch); } solid(1, 5.65, 1.7, 6.4, 2.3, 1.3);
     pool(1, 4.8, 3.6, 7.0, 4.75);
+    this.details(b, solid, IN);
     b.k = 1;
     /* ===== outside: lamp fittings over the doors (motion lights), the camera bracket ===== */
     for (const [x, y, z] of [[0, 2.45, 5.3], [8.25, 2.6, -1], [-2, 2.6, -6.25]]) b.bx('y|vcg', x, y, z, 0.3, 0.14, 0.18, 0x2a2c30);
+  },
+  // the small things that make it read as a real home
+  details(b, solid, IN) {
+    b.k = IN;
+    // flush ceiling lights (off) in every room
+    for (const [L, x, z] of [[0, -4.8, -2.6], [0, -4.8, 2.6], [0, 0, 2.6], [0, 1.6, -3.1], [0, 5.3, 2.7], [1, 0, 2.6], [1, -4.8, -2.3], [1, -4.8, 3.2], [1, 0.2, -3.8], [1, 5, -3.8], [1, 5.3, 2.8], [1, 4.5, -0.5]]) {
+      b.cy((L ? 'u' : 'g') + '|vc', x, L * 3 + 2.74, z, 0.19, 0.05, 0xf4f2ee, 14); b.cy((L ? 'u' : 'g') + '|vc', x, L * 3 + 2.72, z, 0.15, 0.02, 0xdedad2, 14); }
+    // Israeli split AC units high on the walls, a green standby LED each
+    for (const [L, x, z, ry] of [[0, -2.4, -5.86, 0], [1, -5.2, 1.34, Math.PI], [1, 6.4, -1.66, Math.PI], [0, 6.2, 0.66, 0]]) {
+      const lay = L ? 'u' : 'g'; b.bx(lay + '|vc', x, L * 3 + 2.25, z + (ry ? -0.04 : 0.04), 0.92, 0.28, 0.2, 0xf2f2f0, ry); b.bx(lay + '|pwr', x + 0.3, L * 3 + 2.3, z + (ry ? -0.15 : 0.15), 0.03, 0.02, 0.01, 0x3aff6a); }
+    // curtains: linen in the living room, heavy blackout in the bedroom, the guest room
+    for (const [L, x, z, w, h, col] of [[0, -7.1, 4.84, 0.45, 2.6, 0xd8d2c4], [0, -2.9, 4.84, 0.45, 2.6, 0xd8d2c4], [1, -6.9, -5.84, 0.5, 2.6, 0x2e3a4a], [1, -3.1, -5.84, 0.5, 2.6, 0x2e3a4a], [1, 4.1, 4.84, 0.4, 2.5, 0xb8c4b0], [1, 6.9, 4.84, 0.4, 2.5, 0xb8c4b0]]) {
+      const lay = L ? 'u' : 'g'; for (let i = 0; i < 3; i++) b.bx(lay + '|vc', x - w / 2 + (i + 0.5) * w / 3, L * 3 + 0.05, z + (i % 2 ? 0.03 : -0.03), w / 3 + 0.02, h, 0.06, col); b.bx(lay + '|vcg', x, L * 3 + 2.68, z, w + 0.1, 0.03, 0.03, 0x8a8a8a); }
+    // kitchen: the cooktop, a fruit bowl, a dish rack
+    b.bx('g|vcg', -0.95, 0.92, -5.68, 0.6, 0.01, 0.5, 0x0a0a0c); for (const [dx, dz] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, 0.12], [0.14, 0.12]]) b.cy('g|vc', -0.95 + dx, 0.93, -5.68 + dz, 0.08, 0.002, 0x2a2a2e, 12);
+    b.cy('g|vcg', 2.3, 0.92, -2.95, 0.16, 0.07, 0xd8d2c4, 12, 0.2); for (const [dx, dz, c] of [[0, 0, 0xe8a02a], [0.06, 0.05, 0xd8342c], [-0.06, 0.04, 0x9ac23a], [0.02, -0.06, 0xe8a02a]]) b.sp('g|vc', 2.3 + dx, 1.03, -2.95 + dz, 0.045, 0.045, 0.045, c);
+    // the robot vacuum dock in the entry (a blinking LED), a scooter helmet on the bench
+    b.bx('g|vc', -1.2, 0, 1.6, 0.28, 0.1, 0.12, 0x1a1a1a); b.cy('g|vc', -0.95, 0, 1.75, 0.17, 0.08, 0x2a2a2c, 14); b.bx('g|pwr', -1.2, 0.1, 1.67, 0.02, 0.005, 0.02, 0x3ab0ff);
+    b.sp('g|vc', 1.2, 0.52, 4.8, 0.14, 0.11, 0.15, 0xf2f2f2);
+    // the living room: a game controller + cans on the coffee table, a gaming bean bag
+    b.bx('g|vc', -5.7, 0.4, 1.0, 0.15, 0.04, 0.1, 0x1a1a1a); for (let i = 0; i < 4; i++) b.cy('g|vcg', -5.5 + (i % 2) * 0.08, 0.4 + (i > 1 ? 0.12 : 0), 1.55 + (i % 2 ? 0.02 : 0), 0.033, 0.12, i % 3 ? 0x2aa86a : 0xe8e8e8, 8);
+    b.sp('g|vc', -6.6, 0.3, 3.4, 0.45, 0.32, 0.45, 0x1a1a2a, 0.1); solid(0, -7.0, 3.0, -6.2, 3.8, 0.6);
+    // upstairs: a laundry basket, a towel on the bed, chargers glowing
+    b.cy('u|vc', -2.0, 3, 0.9, 0.22, 0.45, 0xd8cfb8, 10, 0.25); b.sp('u|vc', -2.0, 3.45, 0.9, 0.2, 0.06, 0.2, 0x5a7aa8);
+    b.bb('u|pwr', -7.7, 3.56, -1.18, -7.66, 3.57, -1.14, 0x3aff8a);
+    b.k = 1;
+    // outside: solar path lights, the e-scooter, a mailbox, the garden hose, the outdoor shower, pergola string lights
+    for (let z = 6.2; z < 10.6; z += 1.4) for (const x of [-0.95, 0.95]) { b.cy('y|vcg', x, 0, z, 0.03, 0.32, 0x2a2a2a, 6); b.cy('y|emi', x, 0.32, z, 0.05, 0.04, 0xbfe0ff, 8); b.fq('y|glow', x - 0.35, z - 0.35, x + 0.35, z + 0.35, 0.012, 0x6a90c8); }
+    b.bx('y|vc', -2.6, 0.08, 10.2, 0.16, 0.05, 0.95, 0x1a1a1a); b.cy('y|vcg', -2.6, 0.12, 10.62, 0.02, 1.0, 0x3a3a3a, 6); b.bx('y|vc', -2.6, 1.1, 10.62, 0.5, 0.03, 0.03, 0x1a1a1a); b.cy('y|vc', -2.6, 0.02, 9.8, 0.1, 0.06, 0x1a1a1a, 10, undefined, 'x'); b.cy('y|vc', -2.6, 0.02, 10.6, 0.1, 0.06, 0x1a1a1a, 10, undefined, 'x');
+    solid(0, -2.75, 9.7, -2.45, 10.75, 1);
+    b.bx('y|vcg', 1.25, 0.65, 11.2, 0.36, 0.42, 0.18, 0xb8b2a8); b.bx('y|vc', 1.25, 0.86, 11.3, 0.25, 0.02, 0.005, 0x1a1a1a);
+    b.cy('y|vc', 8.4, 0.4, 3.9, 0.22, 0.1, 0x2a6a3a, 14, undefined, 'x'); b.cy('y|vc', 8.4, 0.4, 3.9, 0.08, 0.12, 0x3a8a4a, 10, undefined, 'x');
+    b.cy('y|vcg', 2.8, 0, -10.0, 0.04, 2.2, 0xc9ccd0, 8); b.bx('y|vcg', 2.8, 2.15, -10.15, 0.06, 0.04, 0.3, 0xc9ccd0); b.cy('y|vcg', 2.8, 2.08, -10.3, 0.1, 0.03, 0xc9ccd0, 10); solid(0, 2.65, -10.15, 2.95, -9.85, 2);
+    for (let i = 0; i < 18; i++) { const x = -7.9 + i * 0.4, z = -9.1 + Math.sin(i * 0.7) * 0.04; b.sp('y|emi', x, 2.62 - Math.abs(Math.sin(i * 0.39)) * 0.12, z, 0.035, 0.045, 0.035, 0xffc878); }
+    b.fq('y|glow', -8.2, -10.2, -0.8, -7.6, 0.015, 0x6a4a20);
   },
   /* ---------------------------------------------------------------- loot props (each its own small group: it vanishes when taken) */
   prop(kind) {
@@ -1631,7 +1674,7 @@ const HHouse = {
     this.zz.visible = O.st === 'sleep'; if (this.zz.visible) { const u = (S.t * 0.4) % 1; this.zz.position.set(-7.5 + u * 0.3, 4.1 + u * 0.7, this.BED.z); this.zz.material.opacity = 0.85 * Math.sin(u * Math.PI); }
     // the torch light follows the active member's aim
     const tOn = A && A.role === 'in' && A.torch && !A.inCar;
-    L.torch.intensity = tOn ? 3.4 : 0; this.beam.visible = !!tOn;
+    L.torch.intensity = tOn ? 2.6 : 0; this.beam.visible = !!tOn;
     if (tOn) {
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), py = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6;
       const hx = A.x + Math.sin(A.h) * 0.3 + Math.cos(A.h) * 0.16, hz = A.z + Math.cos(A.h) * 0.3 - Math.sin(A.h) * 0.16, hy = A.y + 1.2;
