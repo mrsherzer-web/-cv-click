@@ -316,14 +316,26 @@ const HCrew = {
     if (rig.group.parent !== par) par.add(rig.group);
     rig.group.position.set(s[0], s[1] - (rig.seatHeight || 0.44), s[2]); rig.group.rotation.set(0, 0, 0); rig.group.visible = true;
     if (rig.shadow) rig.shadow.visible = false;
-    rig.setPose('sit', this.H.time + r.ph, 1);
+    this._sitRider(r, this.H.time);
+  },
+  _sitRider(r, tm) { r.rig.setPose('sit', tm + r.ph, 1); if (r.seat === 'mid') this._midLegs(r.rig); },
+  // the middle of the back row has the console between the front seats ahead of it: knees up and together, feet tucked
+  // back behind the console (the stock 'sit' puts the soles 0.8 m ahead of the hips). Same planar 2-bone IK as HModels'.
+  _midLegs(rig) {
+    const B = rig.bones; if (!Array.isArray(B)) return;
+    const L = rig._midB || (rig._midB = ['thighL', 'shinL', 'thighR', 'shinR'].map(n => B.find(b => b && b.name === n) || null));
+    if (!L[0] || !L[1] || !L[2] || !L[3]) return;
+    const L1 = 0.425, L2 = 0.505, dy = 0.25 - 0.53, tz = 0.55, d = Math.hypot(dy, tz);
+    const base = Math.atan2(-tz, -dy), A = Math.acos(HX.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const K = Math.PI - Math.acos(HX.clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    L[0].rotation.set(base - A, 0, -0.1); L[1].rotation.set(K, 0, 0); L[2].rotation.set(base - A, 0, 0.1); L[3].rotation.set(K, 0, 0);
   },
 
   /* ---------------- seats ---------------- */
   SEATS: { driver: [0.36, 0.3, -0.1], passenger: [-0.36, 0.3, -0.1] },
   _seatPos(car, seat) {
     const S = car.rig.seats, arr = s => Array.isArray(s) ? s : [s.x, s.y, s.z];
-    if (seat === 'mid') { const b = this._seatPos(car, 'rearL'); return [0, b[1] + 0.05, b[2] + 0.06]; } // the middle of the back row (a rider)
+    if (seat === 'mid') { const b = this._seatPos(car, 'rearL'); return [0, b[1] + 0.05, b[2] + 0.14]; } // the middle of the back row (a rider), perched forward: shoulders clear of the two beside him
     if (S && S[seat]) return arr(S[seat]);
     // no such seat on this model: derive the rear row from the front one
     const front = seat === 'passenger' || seat === 'rearR' ? 'passenger' : 'driver';
@@ -766,7 +778,7 @@ const HCrew = {
       const r = this.riders[i], car = r.car; if (!car) continue;
       if (!car.rig.group.parent) { this.unride(r.rig, car.x + Math.cos(car.h) * 1.8, car.z - Math.sin(car.h) * 1.8, car.h); continue; } // the car left the world
       if (r.rig.group.parent !== (car.rig.body || car.rig.group)) this._seatRider(r);
-      r.rig.setPose('sit', tm + r.ph, 1);
+      this._sitRider(r, tm);
     }
     if (play) { this._carsStep(dt, A); if (A) this._blockPlayer(A); }
   },

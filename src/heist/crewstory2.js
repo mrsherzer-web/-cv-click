@@ -131,6 +131,7 @@ const HCrewStory2 = {
     LOCK_T: 7,                      // seconds the stars stay locked before the cops can be lost
     GRACE: 4,                       // seconds nobody can bust you after a scripted start / a retry
     FALLBACK_TAKE: 42000,           // what the house pays when HHouse is missing (fallback only)
+    EST: 3.4,                       // the establishing shot of the villa's street (s)
   },
 
   /* ======================================================================= lifecycle */
@@ -165,6 +166,7 @@ const HCrewStory2 = {
       if (H.mods) H.mods = H.mods.filter(m => m !== this.mod);
       if (this.light && this.light.parent) this.light.parent.remove(this.light);
     }
+    if (this._icam) { this._icam.I.camera = this._icam.base; this._icam = null; }
     this.light = null; this.shotS = null; this.mod = null; this.sp = null;
     this.dropExtras(); this.dropProps();
     if (H) H.pausable = false;
@@ -291,6 +293,7 @@ const HCrewStory2 = {
   cine(on) { if (HHud.el) HHud.el.classList.toggle('c2-cine', !!on); },
   endShot(snap) {
     const H = this.H; this.shotS = null; this.cine(false);
+    if (this._icam) { this._icam.I.camera = this._icam.base; this._icam = null; }
     if (H && H.camOverride === this._camFn) H.camOverride = null;
     if (snap && window.HCrew && HCrew.active) HCrew.snapCam();
   },
@@ -505,6 +508,21 @@ const HCrewStory2 = {
     }
     if (!ok) { this.afterHouse({ value: this.C.FALLBACK_TAKE, items: [], safe: false, loud: false, spotted: false, time: 0, stealth: 1, retries: 0, by: {}, phone: false }); return; }
     HHud.fade(0, 0.8);
+    this.establish();
+  },
+  // the city's villa point fades into HHouse's street: a short establishing shot there first (same night, the lux at the
+  // kerb across from the villa, lights off), under the house's own title. The house owns the camera in its scene, so we
+  // lend its interior.camera our dolly for the shot and hand it back (endShot)
+  establish() {
+    const H = this.H, I = H.interior; if (!I || typeof I.camera !== 'function' || !window.HHouse || !HHouse.active) return;
+    const base = I.camera, C = HHouse.CAR || { x: -6.5, z: 16.2 }, step = this.step;
+    this._icam = { I, base };
+    I.camera = (dt, c, m) => { if (this.shotS && this._icam && this._icam.I === I) this._camApply(dt, c); else base(dt, c, m); };
+    this.freeze = 1;
+    // from the far kerb, low, past the lux's tail toward the villa's lit front; easing in toward the gate
+    this.shot({ from: { x: C.x + 15.5, y: 1.2, z: C.z + 8.2 }, to: { x: C.x + 13.2, y: 1.65, z: C.z + 6.4 }, look: { x: C.x + 4.5, y: 3.4, z: C.z - 15 },
+      look2: { x: C.x + 3.5, y: 2.1, z: C.z - 9 }, dur: this.C.EST, fov: 47, fov2: 43 });
+    this.at(this.C.EST, () => { if (this.step !== step || !this._icam) return; this.endShot(false); this.freeze = 0; });
   },
   afterHouse(r) {
     if (!this.active || this.step !== 'house') return;
@@ -803,6 +821,7 @@ const HCrewStory2 = {
   #c2-ui .c2-lb { position:absolute; left:0; right:0; height:52px; background:#000; transform:scaleY(0); transition:transform .45s cubic-bezier(.3,.7,.2,1); }
   #c2-ui .c2-lb.t { top:0; transform-origin:top; } #c2-ui .c2-lb.b { bottom:0; transform-origin:bottom; }
   #hhud.c2-cine #c2-ui .c2-lb { transform:scaleY(1); }
+  #hhud.c2-cine #hs-ui > :not(.hs-sub) { opacity:0 !important; transition:opacity .3s; }
   #hhud.c2-cine > .hh-obj, #hhud.c2-cine > .hh-tr, #hhud.c2-cine > .hh-speed, #hhud.c2-cine > .hh-help, #hhud.c2-cine > .hh-prompt, #hhud.c2-cine #cr-ui .cr-strip { opacity:0 !important; transition:opacity .3s; }
   #c2-ui .c2-sub { position:absolute; left:50%; bottom:62px; max-width:840px; width:max-content; display:flex; align-items:center; gap:12px; padding:7px 18px 8px 8px; border-radius:12px;
     background:rgba(6,5,14,.68); box-shadow:0 6px 18px rgba(0,0,0,.35); font:600 21px/1.3 var(--body); color:#fff; text-shadow:0 2px 3px #000;
