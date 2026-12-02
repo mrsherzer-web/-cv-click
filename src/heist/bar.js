@@ -147,6 +147,7 @@ const HBar = {
     if (this.active) this.close();
     if (!H || !H.T || !H.renderer || !window.HModels) return false;
     o = o || {}; this.H = H; this.o = o; this.run++;
+    this._yaw = undefined; this._sqb = 0; this._sqc = null; this._camBlend = 0; this._lastCam = null; this._muf = 1; this._ledT = 0; this._frame = 0; this._keys = null; this._slow = false; this._skipReq = false; this._tap = false; this._roll = false; this._choice = -1; this.fp = null; this.cp = null; this.sc = null; this.duel = null;
     const T = H.T; this.q = H.q || 'high'; this._own = []; this._R = HX.rng(4471); this._cars = []; this._lights = [];
     this.S = { t: 0, time: 0, msg: [], act: null, said: {}, juke: 0, dice: null, cut: 0.5, rounds: [], done: false, dealt: false, cool: {}, beat: 0 };
     this._v = new T.Vector3(); this._v2 = new T.Vector3(); this._v3 = new T.Vector3(); this._q = new T.Quaternion();
@@ -366,8 +367,8 @@ const HBar = {
       gr2.fillStyle = '#c8c8c8'; gr2.fillRect(0, 0, 512, 512); speck(gr2, 512, 512, 3000, ['#fff', '#888'], 0.1, 0.3, 1, 4);
       for (let i = 0; i < 9; i++) { const x = R() * 512, y = R() * 512, n = 3 + (R() * 5 | 0); // a spill: a few overlapping blobs, glossy, barely darker
         for (let k = 0; k < n; k++) { const bx = x + (R() - 0.5) * 50, by = y + (R() - 0.5) * 30, rx = 6 + R() * 26, ry = 4 + R() * 14, a = R() * 3;
-          g.save(); g.translate(bx, by); g.rotate(a); g.fillStyle = 'rgba(20,14,10,.1)'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.283); g.fill(); g.restore();
-          gr2.save(); gr2.translate(bx, by); gr2.rotate(a); gr2.fillStyle = '#2a2a2a'; gr2.beginPath(); gr2.ellipse(0, 0, rx, ry, 0, 0, 6.283); gr2.fill(); gr2.restore(); } }
+          g.save(); g.translate(bx, by); g.rotate(a); g.fillStyle = 'rgba(20,14,10,.07)'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.283); g.fill(); g.restore();
+          gr2.save(); gr2.translate(bx, by); gr2.rotate(a); gr2.fillStyle = '#4a4a4a'; gr2.beginPath(); gr2.ellipse(0, 0, rx, ry, 0, 0, 6.283); gr2.fill(); gr2.restore(); } }
       X.floor = tx(c); X.floorR = tx(cr, true, true); }
     // the nook: light grey 40 cm floor tiles (the photo)
     { const [c, g] = cv(128, 128); g.fillStyle = '#9a9892'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c7c5bf'; g.fillRect(2, 2, 124, 124); speck(g, 128, 128, 1400, ['#b5b3ad', '#d6d4ce', '#a8a6a0'], 0.2, 0.5, 1, 3); blot(g, 128, 128, 5, 'rgba(110,105,95,A)', 0.05, 0.12, 10, 30); X.tile = tx(c); }
@@ -888,7 +889,8 @@ const HBar = {
      ~28 civilians (fewer on med / low) in groups with small loops: at the bar on stools or leaning, talking circles at the
      high tables (a speaker at a time, laughs, toasts), dancers, the DJ, couch smokers, pool, a walker, the toilet queue, the
      bartender; outside: the bouncer and the queue (walk-in only). Nehorai + Dolev play in the nook. */
-  SEEDS: [3, 8, 11, 14, 17, 22, 25, 29, 33, 38, 41, 45, 52, 57, 61, 66, 70, 74, 79, 83, 88, 92, 97, 101, 106, 110, 115, 120, 124, 131, 137, 142, 150, 158],
+  // 17 looks, each used at most twice (HModels caches one geometry per seed: the twins share it and stand far apart)
+  SEEDS: [3, 22, 8, 33, 11, 52, 17, 57, 41, 66, 45, 83, 70, 97, 79, 110, 124],
   buildCrowd(T) {
     const C = this.C, BX = C.BARX, P = C.POOL, PI = Math.PI, n = C.CROWD[this.q] || C.CROWD.high;
     const ring = (cx, cz, k, i, r) => { const a = i / k * 6.283 + 0.4; const x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; return [x, z, Math.atan2(cx - x, cz - z)]; };
