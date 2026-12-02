@@ -4,7 +4,8 @@
  * so the global mute, the compressor, the brick-wall limiter and suspend/resume keep working.
  * No samples: the flat-12 engine, tyres, sirens, the rainy night city, stings and three
  * synthwave scores are all synthesized. Chapter 4 ("THE BATTLE OF KATZIR") adds its gadgets, the Swarm, portals, Titan
- * and the other Idos, a village ambience and four more scores.
+ * and the other Idos, a village ambience and four more scores. Chapter 3's mission 2 ("SHESH-BESH") adds the bar and the house
+ * job: their sounds, two scores ('lounge', 'creep'), the crowd / suburb scene beds and muffle() for the walk-in.
  *
  * Every public function is a safe no-op until AudioSys.init() has run (from a user gesture),
  * and while AudioSys.live() is false. Continuous voices (engine, skid, siren) fade out on their own
@@ -676,12 +677,14 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
      yard. ambience(level, { crowd }) / ({ suburb }) starts or retunes it and lets the city bed go; a plain ambience(level > 0) (the city
      is back) or a scene call with both at 0 lets it go. The crowd runs through the muffle() lowpasses with the music; the suburb does not.
      While muted the bed holds at zero (no events) and comes back on unmute. */
-  function sceneOff(t) { var v = S.voices.scene; if (v && !v.dead && !v.killAt) { vrelease(v, t, 0.5, 3); v.crowd = v.suburb = 0; } }
+  // when the crowd goes (the bar is left behind) a muffle() left on by the walk-in opens again
+  function sceneOff(t) { var v = S.voices.scene; if (v && !v.dead && !v.killAt) { if (v.crowd > 0.01 && S.mufK) mufSet(0, 0.6); vrelease(v, t, 0.5, 3); v.crowd = v.suburb = 0; } }
   function scene(level, opts) {
     var L = clamp(level, 0, 1), cr = clamp(opts.crowd, 0, 1) * L, sb = clamp(opts.suburb, 0, 1) * L, t = now(), v = S.voices.scene;
     if (cr < 0.01 && sb < 0.01) { sceneOff(t); return false; }
     var a = S.voices.amb; if (a && !a.killAt) { vrelease(a, t, 0.6, 3); a.level = 0; }
     if (!v || v.dead) v = sceneBuild();
+    if (v.crowd > 0.01 && cr < 0.01 && S.mufK) mufSet(0, 0.6);
     v.killAt = 0; v.seen = t; v.crowd = cr; v.suburb = sb;
     var i0 = v.srcs.length;
     if (cr > 0.01 && !v.cIn) crowdBuild(v);
@@ -2860,7 +2863,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (!S) return { ready: false };
     var vs = []; for (var k in S.voices) vs.push(k);
     return { ready: true, persistentNodes: S.pn, oneShotNodes: S.on, voices: vs, track: S.cur ? S.cur.name : null,
-      tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, timer: !!timer, refused: S.refused || 0 };
+      tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, muffle: S.mufK || 0, timer: !!timer, refused: S.refused || 0 };
   }
 
   return {
