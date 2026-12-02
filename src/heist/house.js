@@ -552,8 +552,9 @@ const HHouse = {
     b.fq('y|glow', P.x0 + 1, P.z0 + 0.4, P.x1 - 1, P.z1 - 0.4, -0.13, 0x30a8d0);
     // loungers, the patio set, the BBQ, the pergola, plants
     for (const x of [-5.5, -3.6, -1.7]) { b.bx('y|vc', x, 0.18, P.z1 + 1.25, 0.7, 0.12, 1.9, 0xefeae0); b.bx('y|vc', x, 0.3, P.z1 + 0.5, 0.7, 0.5, 0.15, 0xefeae0); b.bx('y|vc', x, 0, P.z1 + 1.25, 0.62, 0.18, 1.7, 0x8a8f96); solid(0, x - 0.38, P.z1 + 0.3, x + 0.38, P.z1 + 2.2, 0.5); }
-    b.bx('y|vc', -6.1, 0, -7.9, 2.4, 0.42, 0.85, 0x4b4f55); b.bx('y|vc', -6.1, 0.42, -8.25, 2.4, 0.45, 0.2, 0x4b4f55); b.bx('y|vc', -6.1, 0.42, -7.85, 2.2, 0.1, 0.6, 0xd9d3c4);
-    b.bx('y|vc', -3.9, 0, -7.6, 0.85, 0.42, 1.6, 0x4b4f55); b.bx('y|vc', -6.0, 0, -6.9, 1.2, 0.36, 0.6, 0x7a5a3a); solid(0, -7.3, -8.4, -3.4, -6.5, 0.6);
+    b.bx('y|vc', -7.55, 0, -7.7, 0.85, 0.42, 2.2, 0x4b4f55); b.bx('y|vc', -7.88, 0.42, -7.7, 0.2, 0.45, 2.2, 0x4b4f55); b.bx('y|vc', -7.45, 0.42, -7.7, 0.6, 0.1, 2.0, 0xd9d3c4);
+    b.bx('y|vc', -4.6, 0, -8.5, 0.85, 0.42, 0.8, 0x4b4f55); b.bx('y|vc', -4.6, 0.42, -8.82, 0.85, 0.4, 0.18, 0x4b4f55); b.bx('y|wood', -6.0, 0, -7.7, 1.0, 0.36, 0.6, 0xffffff);
+    solid(0, -8.0, -8.8, -7.1, -6.6, 0.9); solid(0, -6.5, -8.0, -5.5, -7.4, 0.4); solid(0, -5.05, -8.95, -4.15, -8.1, 0.8);
     b.bx('y|vcg', 3.4, 0, -8.2, 1.3, 0.95, 0.6, 0x2a2c30); b.bx('y|vcg', 3.4, 0.95, -8.2, 1.3, 0.25, 0.6, 0x3a3c42); b.cy('y|vcg', 4.35, 0, -8.1, 0.17, 1.0, 0xd8dde4, 10); solid(0, 2.7, -8.55, 4.55, -7.85, 1.2);
     for (let x = -8; x <= -1; x += 1.75) b.bx('y|wood', x, 0, -9.1, 0.14, 2.7, 0.14, 0xffffff);
     b.bb('y|wood', -8.1, 2.7, -9.2, -0.9, 2.86, -9.0, 0xffffff); for (let x = -7.8; x <= -1.1; x += 0.45) b.bb('y|wood', x, 2.86, -9.2, x + 0.08, 2.98, Z0, 0xffffff);
@@ -594,7 +595,7 @@ const HHouse = {
     // upper floor interior
     wall(1, 'z', -1.5, Z0 + 0.125, Z1 - 0.125, [[-1.3, -0.4, 'door']]);
     wall(1, 'x', 1.5, X0 + 0.125, -1.58, [[-3.2, -2.2, 'open']]);
-    wall(1, 'x', -1.5, -1.42, X1 - 0.125, [[0.1, 0.9, 'door'], [3.6, 4.5, 'door']]);
+    wall(1, 'x', -1.5, -1.42, X1 - 0.125, [[0.0, 0.9, 'door'], [3.6, 4.5, 'door']]);
     wall(1, 'z', 2, Z0 + 0.125, -1.58, []);
     wall(1, 'x', 0.5, 2.62, X1 - 0.125, [[4.4, 5.3, 'door']]);
     wall(1, 'z', 2.7, 0.58, Z1 - 0.125, []);
@@ -630,7 +631,7 @@ const HHouse = {
     // ---- doors ----
     const D = (id, L, axis, c, a0, a1, kind, lock) => this.doors.push({ id, L, axis, c, a0, a1, kind, lock: lock || null, locked: !!lock, open: 0, target: 0, box: null, pivot: null });
     D('front', 0, 'x', Z1, -0.5, 0.5, 'hinge', 'key'); D('slider', 0, 'x', Z0, -6.6, -3.4, 'slide'); D('back', 0, 'x', Z0, 6, 7, 'hinge', 'pick'); D('office', 0, 'x', 0.5, 4.2, 5.1, 'hinge', 'pick');
-    D('master', 1, 'z', -1.5, -1.3, -0.4, 'hinge'); D('bath', 1, 'x', -1.5, 0.1, 0.9, 'hinge'); D('gaming', 1, 'x', -1.5, 3.6, 4.5, 'hinge'); D('guest', 1, 'x', 0.5, 4.4, 5.3, 'hinge');
+    D('master', 1, 'z', -1.5, -1.3, -0.4, 'hinge'); D('bath', 1, 'x', -1.5, 0.0, 0.9, 'hinge'); D('gaming', 1, 'x', -1.5, 3.6, 4.5, 'hinge'); D('guest', 1, 'x', 0.5, 4.4, 5.3, 'hinge');
     D('gate', 0, 'x', FZ, -0.65, 0.65, 'gate');
     this.doors.find(d => d.id === 'guest').open = 1; this.doors.find(d => d.id === 'guest').target = 1;
     for (const d of this.doors) this.makeDoor(T, d);
@@ -1071,7 +1072,7 @@ const HHouse = {
   /* ======================================================================= navigation: a 0.5 m grid per floor, BFS */
   NAV: { x0: -13.5, z0: -17.5, cs: 0.5, nx: 56, nz: 84 },
   navBuild() {
-    const N = this.NAV, R = this.C.R + 0.05;
+    const N = this.NAV, R = 0.21;
     const cells = N.nx * N.nz, ok = [new Uint8Array(cells), new Uint8Array(cells)];
     const doorsOff = [];
     for (const d of this.doors) if (!d.locked && d.box.on) { d.box.on = false; doorsOff.push(d.box); }
@@ -1147,7 +1148,7 @@ const HHouse = {
     if (dt <= 0) { this.placeRigs(); return; }
     S.t += dt;
     if (this.phase === 'caught') { S.failT -= rdt; if (S.failT <= 0) { HHud.fade(0, 0.6); this.restart(); } this.animate(dt); return; }
-    if (this.phase === 'out') { S.outT -= rdt; if (S.outT <= 0) this.finish(); this.animate(dt); return; }
+    if (this.phase === 'out') { S.outT -= rdt; if (S.outT <= 0) { this.finish(); return; } this.animate(dt); return; }
     const A = this.cur();
     if (this.mg) this.miniStep(dt, rdt);
     else {
@@ -1256,7 +1257,7 @@ const HHouse = {
     };
     if (!busy) {
       for (const it of this.loot) { if (it.taken || (it.gate === 'safe' && !S.safe)) continue; consider(it.x, it.z, it.L, 1.35, { kind: 'loot', it }); }
-      for (const d of this.doors) { const near = d.axis === 'x' ? { x: HX.clamp(A.x, d.a0 + 0.2, d.a1 - 0.2), z: d.c } : { x: d.c, z: HX.clamp(A.z, d.a0 + 0.2, d.a1 - 0.2) }; consider(near.x, near.z, d.L, 1.25, { kind: 'door', d }); }
+      for (const d of this.doors) { const near = d.axis === 'x' ? { x: HX.clamp(A.x, d.a0 + 0.2, d.a1 - 0.2), z: d.c } : { x: d.c, z: HX.clamp(A.z, d.a0 + 0.2, d.a1 - 0.2) }; consider(near.x, near.z, d.L, 1.45, { kind: 'door', d }); }
       if (!S.gnome) consider(1.4, 5.6, 0, 1.2, { kind: 'gnome' });
       if (!S.painting) consider(3.0, 2.55, 0, 1.3, { kind: 'paint' }); else if (!S.safe) consider(3.3, 2.55, 0, 1.3, { kind: 'safe' });
       consider(8.55, 2.9, 0, 1.2, { kind: 'window', out: true }); consider(7.45, 2.9, 0, 1.0, { kind: 'window', out: false });
@@ -1743,8 +1744,8 @@ const HHouse = {
   ovCamera(dt, c) {
     const fl = this.S.ovFloor, k = 1 - Math.exp(-6 * (this.H.realDt || dt));
     if (!this.cp) this.cp = { x: 0, y: 30, z: 8.5 };
-    const P = this.cp; P.x = HX.lerp(P.x, 0, k); P.y = HX.lerp(P.y, 25 + fl * 3, k); P.z = HX.lerp(P.z, 7.5, k);
-    c.position.set(P.x, P.y, P.z); c.fov = 52; c.updateProjectionMatrix(); c.lookAt(0, fl * 3, -2.4);
+    const P = this.cp; P.x = HX.lerp(P.x, 0, k); P.y = HX.lerp(P.y, 17.5 + fl * 3, k); P.z = HX.lerp(P.z, 6.5, k);
+    c.position.set(P.x, P.y, P.z); c.fov = 50; c.updateProjectionMatrix(); c.lookAt(0, fl * 3, -2.2);
     const cam = this.H.cam; cam.x = P.x; cam.y = P.y; cam.z = P.z;
   },
 
@@ -1803,8 +1804,8 @@ const HHouse = {
   /* ======================================================================= HUD */
   CSS: `
   #hs-ui { position:absolute; inset:0; pointer-events:none; font-family: var(--body, system-ui); color:#fff; }
-  #hs-ui .hs-crew { position:absolute; left:18px; top:86px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top left; }
-  [dir="rtl"] #hs-ui .hs-crew { left:auto; right:18px; transform-origin: top right; }
+  #hs-ui .hs-crew { position:absolute; right:18px; top:64px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top right; }
+  [dir="rtl"] #hs-ui .hs-crew { right:auto; left:18px; transform-origin: top left; }
   #hs-ui .hs-m { pointer-events:auto; display:flex; align-items:center; gap:9px; padding:5px 12px 5px 5px; border-radius:999px; background: rgba(8,12,20,.72); border:1px solid rgba(255,255,255,.1); cursor:pointer; min-width:150px; }
   [dir="rtl"] #hs-ui .hs-m { padding:5px 5px 5px 12px; }
   #hs-ui .hs-m.cur { border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac), 0 0 16px color-mix(in srgb, var(--ac) 45%, transparent); background: rgba(14,20,32,.88); }
@@ -1827,14 +1828,14 @@ const HHouse = {
   #hs-ui .hs-eye::after { content:'👁'; font-size:26px; width:50px; height:50px; border-radius:50%; background: rgba(10,14,22,.85); display:flex; align-items:center; justify-content:center; }
   #hs-ui .hs-eye.cam { background: conic-gradient(#ffb02e calc(var(--k,0) * 360deg), rgba(10,14,22,.6) 0); }
   #hs-ui .hs-eye.cam::after { content:'📷'; }
-  #hs-ui .hs-bot { position:absolute; left:50%; bottom:16px; transform: translateX(-50%) scale(var(--u,1)); transform-origin: bottom center; display:flex; align-items:center; gap:14px; padding:8px 16px; border-radius:16px; background: rgba(8,12,20,.72); border:1px solid rgba(255,255,255,.1); white-space:nowrap; }
+  #hs-ui .hs-bot { position:absolute; left:50%; bottom:40px; transform: translateX(-50%) scale(var(--u,1)); transform-origin: bottom center; display:flex; align-items:center; gap:14px; padding:8px 16px; border-radius:16px; background: rgba(8,12,20,.72); border:1px solid rgba(255,255,255,.1); white-space:nowrap; }
   #hs-ui .hs-st { font: 900 14px/1 var(--body, system-ui); letter-spacing:2px; padding:5px 10px; border-radius:8px; background: rgba(255,255,255,.1); min-width:86px; text-align:center; }
   #hs-ui .hs-st.sneak { background:#2a6a4a; } #hs-ui .hs-st.run { background:#8a2a2a; }
   #hs-ui .hs-nz { display:flex; flex-direction:column; gap:3px; } #hs-ui .hs-nz small { font: 800 10px/1 var(--body, system-ui); letter-spacing:2px; color: rgba(210,225,255,.7); }
   #hs-ui .hs-nz em { width:110px; height:7px; border-radius:4px; background: rgba(255,255,255,.12); overflow:hidden; } #hs-ui .hs-nz em u { display:block; height:100%; width:0; background: linear-gradient(90deg,#9fe0ff,#ffd23f,#ff5a4a); transition: width .12s; }
   #hs-ui .hs-ic { font-size:18px; opacity:.35; } #hs-ui .hs-ic.on { opacity:1; }
   #hs-ui .hs-tot { font: 400 30px/1 'Bebas Neue', Impact, sans-serif; color:#7dffb0; direction:ltr; } #hs-ui .hs-kg { font: 700 12px/1 var(--body, system-ui); color: rgba(210,225,255,.8); direction:ltr; }
-  #hs-ui .hs-sub { position:absolute; left:50%; bottom:92px; transform: translateX(-50%); max-width:70%; text-align:center; font: 600 20px/1.35 var(--body, system-ui); text-shadow: 0 2px 4px #000, 0 0 10px #000; opacity:0; transition: opacity .25s; }
+  #hs-ui .hs-sub { position:absolute; left:50%; bottom:112px; transform: translateX(-50%); max-width:70%; text-align:center; font: 600 20px/1.35 var(--body, system-ui); text-shadow: 0 2px 4px #000, 0 0 10px #000; opacity:0; transition: opacity .25s; }
   #hs-ui .hs-sub.on { opacity:1; } #hs-ui .hs-sub b { font-weight:900; margin: 0 6px; }
   #hs-ui .hs-ov { position:absolute; left:50%; top:62px; transform: translateX(-50%); font: 900 14px/1 var(--body, system-ui); letter-spacing:4px; color:#7fd4ff; text-shadow: 0 0 10px rgba(127,212,255,.7); display:none; }
   #hs-ui .hs-ov small { display:block; margin-top:6px; letter-spacing:1px; color:#fff; font-weight:600; text-align:center; }
