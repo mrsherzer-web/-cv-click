@@ -166,7 +166,7 @@ const HHouse = {
     this.reset(true);
     const self = this;
     this._int = { scene: this.scene, update: dt => self.update(dt), camera: (dt, c, m) => self.camera(dt, c, m), touchButtons: () => self.touchButtons(), noSticks: () => !!self.mg,
-      pointerLock: true, exposure: 1.12, grade: 0.32, bloomTh: 0.78 };
+      pointerLock: true, exposure: this.EXP.out, grade: 0.32, bloomTh: 0.78 };
     (H.extraScenes || (H.extraScenes = [])).push(this.scene);
     H.interior = this._int; H.state = 'interior';
     H.cam.yaw = Math.PI; H.cam.pitch = 0.2; H.cam.manualT = 0;
@@ -511,7 +511,7 @@ const HHouse = {
     { const [c, g] = cv(128, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; g.filter = 'blur(0.6px)';
       for (let i = 0; i < 30; i++) { const x = R() * 128, y = R() * 128, r = 8 + R() * 14; for (const ox of [0, -128, 128]) for (const oy of [0, -128, 128]) { g.beginPath(); for (let k = 0; k <= 20; k++) { const a = k / 20 * 6.2832, rr = r * (0.78 + 0.22 * Math.sin(a * 3 + i) + 0.1 * Math.sin(a * 5 + i * 2)); const px = x + ox + Math.cos(a) * rr, py = y + oy + Math.sin(a) * rr * 0.8; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); } }
       X.caus = tx(c); }
-    M.halo = own(new T.SpriteMaterial({ map: X.glow, color: 0xffa24a, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.7 }));
+    M.halo = own(new T.SpriteMaterial({ map: X.glow, color: 0xffa24a, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.55 }));
     M.wash = B({ map: X.wash, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.75, polygonOffset: true, polygonOffsetFactor: -2 });
     M.leak = B({ map: X.leak, color: 0x7f9cff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
     M.caus = B({ map: X.caus, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.26 });
@@ -1122,7 +1122,7 @@ const HHouse = {
       b.bx('y|emi', x, 4.95, z + f * 0.85, 0.26, 0.03, 0.5, 0xffa24a);
       b.fq('y|glow', x - 5.5, z + f * 0.85 - 5.5, x + 5.5, z + f * 0.85 + 5.5, 0.02, 0xa8541a);
       b.fq('y|glow', x - 2.2, z + f * 0.85 - 2.2, x + 2.2, z + f * 0.85 + 2.2, 0.025, 0x6a3410);
-      const h = new T.Sprite(this.M.halo); h.position.set(x, 4.9, z + f * 0.85); h.scale.setScalar(1.9); h.renderOrder = 3; sc.add(h);
+      const h = new T.Sprite(this.M.halo); h.position.set(x, 4.9, z + f * 0.85); h.scale.setScalar(1.35); h.renderOrder = 3; sc.add(h);
       this.solid(0, x - 0.18, z - 0.18, x + 0.18, z + 0.18, 5, false);
     }
     b.flush(this.G);
@@ -1461,10 +1461,12 @@ const HHouse = {
     const moved = Math.hypot(A.x - ox, A.z - oz); A.spd = moved / dt;
     if (A.spd > 0.2) A.h = this.turn(A.h, Math.atan2(A.vx, A.vz), 10 * dt);
     else if (A.torch) A.h = this.turn(A.h, cam.yaw, 4 * dt);
-    // footsteps -> noise: one per STEP metres, on the gait phase the pose is driven by (the planted foot lands with it)
+    // footsteps -> noise (the stealth tuning's cadence: a step each time STEP metres are passed); the pose's gait phase is
+    // derived from the same count, so the planted foot lands with the footstep sound + the noise ring
     A.stepD += moved;
-    const si = st === 'run' ? 2 : st === 'sneak' ? 0 : 1, g0 = A.gp || 0; A.gp = g0 + Math.PI * moved / C.STEP[si];
-    if (Math.floor(A.gp / Math.PI) > Math.floor(g0 / Math.PI)) { A.stepD = 0; this.footstep(A, si); }
+    const si = st === 'run' ? 2 : st === 'sneak' ? 0 : 1;
+    if (A.stepD > C.STEP[si]) { A.stepD = 0; A.stepN = (A.stepN || 0) + 1; this.footstep(A, si); }
+    A.gp = Math.PI * ((A.stepN || 0) + Math.min(1, A.stepD / C.STEP[si]));
     this.interactions(A, false);
   },
   turn(a, b, k) { return a + HX.wrapAngle(b - a) * Math.min(1, k); },
