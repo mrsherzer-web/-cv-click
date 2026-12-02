@@ -1772,6 +1772,7 @@
     if (!T) throw new Error('HModels.init(THREE) first');
     opts = opts || {};
     if (MULTI_BUILD[kind] && (kind !== 'ido' || opts.outfit === 'white')) return multiPerson(kind, opts); // chapter 4
+    if (CREW2_KINDS.indexOf(kind) >= 0 || (opts.outfit === 'night' && CREW_KINDS.indexOf(kind) >= 0)) return crew2Person(kind, opts); // chapter 3, mission 2
     kind = ['hero', 'hacker', 'civ', 'cop', 'yoav', 'hadar', 'ido'].indexOf(kind) >= 0 ? kind : 'civ';
     const crew = CREW_KINDS.indexOf(kind) >= 0, masked = crew && opts.masked === true;
     const seed = crew ? 0 : opts.seed !== undefined ? opts.seed : personSeed++;
@@ -1799,6 +1800,7 @@
       bones[BN.fArmR].add(holder); rig.bag = holder; rig.bagMesh = bag;
       if (crew) holder.visible = false;
     }
+    c2Lazy(rig);
     if (kind === 'hacker') {
       const lt = laptop(); lt.rotation.x = Math.PI / 2; lt.position.set(-0.14, -0.27, 0.07);
       bones[BN.fArmL].add(lt); rig.laptop = lt;
@@ -1813,6 +1815,8 @@
     rig.group.visible = name !== 'hidden';
     rig.pose = name;
     if (name === 'hidden') return;
+    if (rig._c2 && !rig._c2.blending) c2Begin(rig);
+    if (rig.puff || rig.drag || rig.sipping) rig.puff = rig.drag = rig.sipping = 0;
     for (let i = 0; i < B.length; i++) B[i].rotation.set(0, 0, 0);
     B[BN.root].position.set(0, 0, 0);
     B[BN.hips].position.set(0, BIND.hips, 0);
@@ -1924,6 +1928,8 @@
     }
     if (rig._post) rig._post(rig, name, t, k); // chapter-4 rigs
     rig.shadow.visible = (name !== 'fall' || k < 0.5) && !seated;
+    if (POSE4[name] && POSE4[name].c2) c2After(rig, name);
+    if (rig._c2 && !rig._c2.blending) c2Post(rig);
   }
   // seated poses: hips height and seat surface (pre-scale; rig.seatHeight = SEAT_SURF * height); the steering wheel the
   // 'drive' hands hold (centre, radius, tilt back from vertical) -> the lux car's wheel is placed to match
@@ -2927,6 +2933,7 @@
     rig.blendPose = (name, t, k, w, mask) => blendPose(rig, name, t, k, w, mask);
     rig._post = multiPost;
     if (def.setup) def.setup(rig, def, { bones: bones, u: u, own: own, anchor: anchor, mesh: mesh, opts: opts });
+    c2Lazy(rig);
     rig.setPose = (name, t, k) => { applyPose(rig, name || 'idle', t || 0, k === undefined ? 1 : k); return rig; };
     rig.setPose('idle', 0, 1);
     return rig;
@@ -3171,22 +3178,746 @@
     name = name || 'idle'; t = t || 0; k = k === undefined ? 1 : k; w = clamp(w === undefined ? 1 : w, 0, 1);
     for (let i = 0; i < 12; i++) V.q[i].copy(B[i].quaternion);
     V.p0.copy(B[BN.root].position); V.p1.copy(B[BN.hips].position);
+    if (rig._c2) rig._c2.blending = true;
     applyPose(rig, name, t, k);
-    const up = mask === 'upper', lo = mask === 'lower';
-    if (up) { // keep the legs of the current pose and re-aim the arms from those hips
+    const up = mask === 'upper', lo = mask === 'lower', arm = mask === 'armR' ? BN.uArmR : mask === 'armL' ? BN.uArmL : -1;
+    if (arm >= 0) { // just that arm, re-solved from the current spine and head
+      for (let i = 0; i < 12; i++) if (i !== arm && i !== arm + 1) B[i].quaternion.copy(V.q[i]);
+      B[BN.root].position.copy(V.p0); B[BN.hips].position.copy(V.p1);
+      if (POSE4[name] && POSE4[name].arms) POSE4[name].arms(rig, B, t, k);
+    } else if (up) { // keep the legs of the current pose and re-aim the arms from those hips
       for (let i = 0; i < 12; i++) if (i < BN.spine || i > BN.fArmR) B[i].quaternion.copy(V.q[i]);
       B[BN.root].position.copy(V.p0); B[BN.hips].position.copy(V.p1);
       if (POSE4[name] && POSE4[name].arms) POSE4[name].arms(rig, B, t, k);
     } else { B[BN.root].position.lerpVectors(V.p0, B[BN.root].position, w); B[BN.hips].position.lerpVectors(V.p1, B[BN.hips].position, w); }
     for (let i = 0; i < 12; i++) {
-      const inMask = up ? (i >= BN.spine && i <= BN.fArmR) : lo ? (i < BN.spine || i > BN.fArmR) : true;
+      const inMask = arm >= 0 ? (i === arm || i === arm + 1) : up ? (i >= BN.spine && i <= BN.fArmR) : lo ? (i < BN.spine || i > BN.fArmR) : true;
       if (!inMask) B[i].quaternion.copy(V.q[i]);
       else if (w < 1) { V.t.copy(B[i].quaternion); B[i].quaternion.copy(V.q[i]).slerp(V.t, w); }
     }
     if (mask) { rig.pose = base; rig.group.visible = vis; }
     if (rig._post) rig._post(rig, name, t, k);
+    if (rig._c2) { rig._c2.blending = false; c2Post(rig); }
     return rig;
   }
+
+  // ================================================================= chapter 3, mission 2 "SHESH-BESH": Nehorai + Dolev, the night kit, bar and stealth poses, hand props
+  // Two more friends in the chapter-3 crew style (headParts / bodyParts + extras, MAT.person, one SkinnedMesh), a light
+  // "night" outfit for all five, a set of poses every rig can play, and small hand props that any rig grows on demand.
+  //
+  // API REFERENCE (rig space: feet at the origin, +z = facing, +x = the rig's LEFT, metres, radians; sizes are pre-scale)
+  //   person('nehorai')  buzz cut with a skin fade, stubble, black hoodie (big hood, white drawstrings), light-grey joggers,
+  //                      tan suede clogs over white socks; broad (build 1.07). Accent 0xff8a5c.
+  //   person('dolev', { shoes: 'flip' (default) | 'bare' | 'shoes' })  dark curls, thin moustache, tan skin, black crew-neck
+  //                      sweatshirt (sleeves pushed up, a tiny light-blue chest mark), khaki cargo shorts, bare legs, a black
+  //                      sports watch on the RIGHT wrist, blue flip-flops or bare feet. Accent 0xb7e36a.
+  //   person(kind, { outfit: 'night' })  kind = nehorai | dolev | yoav | hadar | ido: dark civilian clothes for the house job -
+  //                      beanie (a small label in the member's accent), neck gaiter, gloves, dark trainers, a small backpack.
+  //                      { masked: true } starts with the gaiter pulled up over the nose (for nehorai / dolev `masked: true`
+  //                      alone implies the night outfit; for the trio it still means the mission-1 tactical kit unless
+  //                      outfit: 'night' is given). Night rigs add: rig.night = true, rig.setMask(on) (rig.masked follows),
+  //                      rig.mask (the pulled-up gaiter, a rigid mesh on the head), rig.backpack (holder on the spine;
+  //                      .visible), rig.setLoad(0..1) (how full the pack looks).
+  //   All of them are chapter-3 rigs: { kind, group, mesh, bones, height, outfit, shadow, pose, crew (= kind), accent,
+  //   bag (the hidden duffel), seatHeight, setPose(name, t, k), blendPose(name, t, k, w, mask), dispose() }.
+  //   Hand props - on EVERY rig (civ, cop, crew, chapter 4), built the first time the property is read, hidden until you
+  //   set .visible = true; the poses orient them while they are visible (they sit in the right hand; rig.lefty = true
+  //   moves them, and the one-handed actions below, to the left hand):
+  //     rig.glass   shot glass, kept upright / tipped by shot + sip (rig.glass.liquid = the drink mesh; hide it when empty)
+  //     rig.cig     cigarette (rig.cig.ember glows and swells on the drag)
+  //     rig.torch   flashlight; rig.flashAnchor = Object3D at its lens whose +z is the beam (put the SpotLight there);
+  //                 rig.torch.lens = the lit lens mesh (hide it when the light is off)
+  //     rig.handR / rig.handL (Object3D at the palm centres), rig.mouthAnchor (at the lips, +z out of the face)
+  //   Pose inputs read from the rig (all optional): rig.lefty, rig.base ('sitLow' | 'stool': the one-handed and social
+  //   poses then keep that seat under them instead of standing), rig.seatY (seat surface above the rig origin: default
+  //   LOW.seat 0.36 on a couch, STOOL.seat 0.76 on a bar stool), rig.surfY (the top the hand works on: default BAR.top 1.08
+  //   standing or on a stool, LOW.table 0.46 on the couch), rig.reach {x,y,z} (handshake / pick / board target),
+  //   rig.aimPitch + rig.aimYaw (flash), rig.bpm (dance, default 104), rig.lookYaw (startled / sitUp: where the head snaps).
+  //   Pose outputs written to the rig: rig.puff 0..1 (smoke / hookah: exhaling now - spawn smoke at rig.mouthAnchor),
+  //   rig.drag 0..1 (drawing on the cigarette / hose now), rig.sipping 0..1.
+  //   Poses: name  k  [what t does]                                     * = usable seated through rig.base
+  //     shot*      progress 0..1: lift 0.04-0.3, tip back 0.3-0.6, slam on the surface at 0.75, a shudder after
+  //     sip*       amount [a sip every 5.6 s; the glass is held at chest height in between]
+  //     smoke*     exhale strength [6.5 s cycle: drag at 0.16-0.3, exhale 0.42-0.78 of the cycle; the other arm props the elbow]
+  //     hookah     exhale strength [seated; 9 s cycle: a long draw 0.12-0.4, the cloud 0.5-0.8; the hose hand is rig.handR]
+  //     sitLow     0 sunk back into the couch .. 1 forearms on the knees (the photo) .. 1.3 leaning in over the table
+  //     dice       progress 0..1 [seated: rattle 0.1-0.46, throw 0.46-0.6 (let go at DICE_RELEASE 0.58), back by 1]
+  //     board      progress 0..1 [seated: reach to the board, pick a checker at 0.3, put it down 0.16 m along at 0.7, back]
+  //     barLean    variant: 1 facing the bar, both forearms on it (counter edge BAR.edge 0.15 ahead, left foot on the rail);
+  //                2 side-on, left elbow on it (counter edge 0.2 to the rig's LEFT); 3 back to the bar, elbows hooked on it
+  //                (counter edge 0.2 behind the heels)
+  //     stool      0 upright, hands on the thighs .. 1 forearms on the counter (seat under the rig origin, feet on the
+  //                rest STOOL.rest 0.26 up, counter edge BAR.stoolEdge 0.28 ahead)
+  //     talk*      intensity: 0 listening (hands down, small nods) .. 1 gesturing .. 1.3 worked up
+  //     laugh*     intensity [thrown back, shoulders shaking]            dance   energy [two-step at rig.bpm]
+  //     handshake* 0 at rest .. 1 clasped [t pumps the hands while k > 0.8]; the palms meet 0.47 m ahead on the centre line
+  //                (two rigs face to face 0.94 m apart; seated across the low table 1.56 m apart)
+  //     sneak      speed blend [crouched walk; GAIT.sneak m/s at k 1]    crouch  0 standing .. 1 down low [glances around]
+  //     peek       -1 .. 1: leaning out past a corner to the rig's LEFT (+) or RIGHT (-)
+  //     pick       activity 0..1 [kneeling at a lock: hands at rig.reach or (0, 0.9, 0.5); looks over the shoulder every 7.5 s]
+  //     carryBag   speed blend [a loaded pack: hands on the straps; GAIT.carryBag m/s]
+  //     flash      speed blend, 0 = standing [torch hand out along rig.aimYaw / aimPitch; GAIT.flash m/s]
+  //     sleep      depth: 1 deep and still .. 0 restless. Lying on the back, head toward -z, hips over the rig origin,
+  //                the mattress top at y = 0.          sitUp  0 lying .. 0.2 stirring .. 1 sitting up in bed (legs along +z)
+  //     startled*  strength 0..1.2 (let it decay) [t = tremble]
+  //   The one-handed poses keep an `.arms` solver, so they layer on other poses: setPose('sneak', t, 1) then
+  //   blendPose('flash', t, 1, 1, 'upper'); setPose('barLean', t, 1) then blendPose('sip', t, 1, 1, 'armR') (new masks
+  //   'armR' / 'armL' = just that arm, re-solved from the current spine and head).
+  //   HModels.CREW2 { nehorai, dolev } = { name: { he, en }, accent, css, face }; CREW2_KINDS; BAR; LOW; STOOL; GAIT; DICE_RELEASE.
+  const CREW2_KINDS = ['nehorai', 'dolev'];
+  const CREW2 = {
+    nehorai: { name: { he: 'נהוראי', en: 'Nehorai' }, accent: 0xff8a5c, css: '#ff8a5c', face: 0 },
+    dolev: { name: { he: 'דולב', en: 'Dolev' }, accent: 0xb7e36a, css: '#b7e36a', face: 1 },
+  };
+  const BAR = { top: 1.08, edge: 0.15, stoolEdge: 0.28 }, LOW = { seat: 0.36, table: 0.46 }, STOOL = { seat: 0.76, rest: 0.26 };
+  const GAIT = { sneak: 1.0, flash: 1.1, carryBag: 1.15 }, DICE_RELEASE = 0.58;
+  const mixHex = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getHex();
+  function crew2Outfit(kind, night, shoes) {
+    let o;
+    if (kind === 'nehorai') {
+      const skin = 0xd3a280;
+      o = { skin: skin, hair: 0x1a130e, hairStyle: 'c2buzz', brows: 0x1a130e, stubble: mixHex(skin, 0x1a130e, 0.4),
+        top: 0x15161a, sleeve: 0x15161a, fore: 0x15161a, pants: 0xa9abae, thighLow: 0xa9abae, shin: 0xa9abae,
+        shoes: 0xb89b7b, sole: 0x9b7b54, hoodie: true, hoodCol: 0x1b1c21, stringCol: 0xeeeeea, pocketCol: 0x101115, cuffCol: 0x0f1013,
+        bigHood: true, joggers: 0x989a9e, feet: 'clog', sock: 0xf1f0eb, build: 1.07, height: 1.0 };
+    } else if (kind === 'dolev') {
+      const skin = 0xbd8860;
+      o = { skin: skin, hair: 0x19110c, hairStyle: 'c2curls', brows: 0x120c08, tache: 0x1c130d,
+        top: 0x141518, sleeve: 0x141518, fore: skin, pants: 0x8f8a66, thighLow: 0x8f8a66, shin: skin,
+        shoes: 0x2a5fa8, sole: 0x2a5fa8, crewNeck: 0x1d1e23, pushed: true, chestLogo: 0x7cc8ee, shortsHem: true, cargo: 0x827d5a,
+        watchR: 0x0d0d0f, feet: shoes === 'bare' ? 'bare' : 'flip', flipStrap: 0xe9e6dc, build: 0.97, height: 1.0 };
+    } else o = crewOutfit(kind, false);
+    if (night) { // the house job: dark everyday clothes, beanie, gaiter, gloves, trainers
+      const N = { nehorai: [0x15161a, 0x1d1f24], dolev: [0x141518, 0x24272c], yoav: [0x1b1f29, 0x17191e], hadar: [0x181a1d, 0x1a1b1e], ido: [0x191b20, 0x161a26] }[kind];
+      const hairUnder = o.hairStyle;
+      Object.assign(o, { night: true, top: N[0], sleeve: N[0], fore: N[0], pants: N[1], thighLow: N[1], shin: N[1],
+        shoes: 0x0e0e10, sole: 0x202023, hands: 0x0e0f11, beanie: kind === 'yoav' ? 0x1a1d26 : 0x16171b, gaiter: 0x1e2025, hairUnder: hairUnder, hairStyle: 'none',
+        shirt: false, rolled: false, tee: false, shortSleeve: false, emblem: null, logo: null, belt: null, watch: null, socks: null,
+        shortsHem: false, pushed: false, chestLogo: null, sock: null, stringCol: 0x2a2c31, pocketCol: 0x101115, hoodCol: 0x1b1c21, cuffCol: 0x0f1013,
+        cargo: kind === 'dolev' || kind === 'hadar' ? mixHex(N[1], 0x000000, 0.25) : null, joggers: kind === 'nehorai' ? 0x17191d : null,
+        jacket: kind === 'yoav' ? 0x232834 : null, crewNeck: kind === 'ido' || kind === 'dolev' ? 0x202227 : null,
+        feet: kind === 'dolev' && shoes !== 'shoes' ? (shoes === 'bare' ? 'bare' : 'flip') : null,
+        tag: CREW2[kind] ? CREW2[kind].accent : CREW_ACCENT[kind] });
+      if (o.feet) { o.shin = o.pants; }
+    }
+    o.crew = kind; o.accent = CREW2[kind] ? CREW2[kind].accent : CREW_ACCENT[kind]; o.fem = false;
+    return o;
+  }
+  // the male torso of bodyParts, for laying details on the chest and back
+  const C2_TR = [[1.0, 0.152, 0.095, 0.09], [1.12, 0.148, 0.1, 0.092], [1.28, 0.1845, 0.118, 0.104], [1.39, 0.205, 0.1, 0.092], [1.445, 0.1599, 0.07, 0.07], [1.485, 0.07, 0.05, 0.05]];
+  function c2Tr(y) {
+    for (let i = 1; i < C2_TR.length; i++) if (y <= C2_TR[i][0]) { const a = C2_TR[i - 1], b = C2_TR[i], t = (y - a[0]) / (b[0] - a[0]); return [y, lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)]; }
+    return C2_TR[C2_TR.length - 1];
+  }
+  function c2ChestZ(x, y) { const r = c2Tr(y); return r[2] * (1 - 0.14 * Math.min(1, Math.abs(x) / (r[1] * 0.78))); }
+  const azw = (a) => { a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); return (a > Math.PI ? Math.PI * 2 - a : a) / Math.PI; }; // 0 = front .. 1 = back of the head
+  const headAt = (y, a, s) => headPoint(a || 0, Math.acos(clamp((y - 1.615) / (0.112 * (s || 1)), -1, 1)), s || 1);                    // the head surface at height y
+  // a downward-facing band closing the gap between a head shell's lower edge (scale s0) and the head (scale s1)
+  function headRim(edge, s0, s1, color, nA) {
+    const pos = [], idx = []; nA = nA || 20;
+    for (let j = 0; j <= nA; j++) { const a = j / nA * Math.PI * 2, p0 = headPoint(a, edge(a), s0), p1 = headPoint(a, edge(a) - 0.03, s1); pos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]); }
+    for (let j = 0; j < nA; j++) { const p = j * 2; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) > 0) { const ix = g.index.array; for (let k = 0; k < ix.length; k += 3) { const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; } g.computeVertexNormals(); }
+    return skinned(prep(g, color), BN.head);
+  }
+  const C2_BEANIE = (a) => Math.PI * (0.325 + 0.09 * smooth01(azw(a) / 0.36) + 0.13 * smooth01((azw(a) - 0.5) / 0.4));               // brow line -> over the ear tops -> low on the nape
+  const C2_FADE = (a) => Math.PI * (0.265 + 0.235 * smooth01((azw(a) - 0.1) / 0.25) + 0.12 * smooth01((azw(a) - 0.5) / 0.35));     // hairline -> sideburns -> nape
+  function c2Curl(out, p, r, color) { const g = new T.IcosahedronGeometry(r, 0); g.translate(p[0], p[1], p[2]); out.push(skinned(prep(g, color), BN.head)); }
+  function c2Head(o, out) {
+    const H = BN.head, st = o.hairStyle;
+    if (st === 'c2buzz') { // a number-one buzz: dark on top, fading to skin over the temples and the nape, a straight hairline
+      const e0 = (a) => Math.PI * (0.265 + 0.1 * smooth01(azw(a) / 0.3));
+      out.push(headShell(0, Math.PI * 2, 24, 0.0, e0, 6, 1.022, mixHex(o.hair, o.skin, 0.1)));
+      out.push(headShell(0, Math.PI * 2, 24, e0, (a) => lerp(e0(a), C2_FADE(a), 0.55), 2, 1.016, mixHex(o.hair, o.skin, 0.34)));
+      out.push(headShell(0, Math.PI * 2, 24, (a) => lerp(e0(a), C2_FADE(a), 0.55), C2_FADE, 2, 1.011, mixHex(o.hair, o.skin, 0.58)));
+    }
+    if (st === 'c2curls') { // a loose mop of dark curls: full on top, tumbling onto the forehead, shorter over the ears and the nape
+      out.push(headShell(0, Math.PI * 2, 20, 0.0, (a) => Math.PI * (0.3 + 0.2 * smooth01((azw(a) - 0.1) / 0.3) + 0.1 * smooth01((azw(a) - 0.55) / 0.35)), 5, 1.035, o.hair));
+      const r = rng(4242), hi = mixHex(o.hair, 0x6a4a30, 0.22);
+      for (let i = 0; i < 44; i++) {
+        const a = r() * Math.PI * 2, el = Math.acos(1 - r() * 1.12), fw = Math.max(0, Math.cos(a));
+        const dx = Math.sin(a) * Math.sin(el), dy = Math.cos(el), dz = Math.cos(a) * Math.sin(el);
+        c2Curl(out, [dx * 0.099, 1.67 + dy * 0.068 + fw * 0.006 * Math.sin(el), dz * 0.112 - 0.002 + fw * 0.008], 0.021 + r() * 0.013, i % 4 ? o.hair : hi);
+      }
+      for (let i = 0; i < 16; i++) { // the back and the sides, down to the nape
+        const a = Math.PI * (0.42 + 1.16 * (i + r() * 0.6) / 16), p = headPoint(a, Math.PI * (0.5 + 0.13 * r() * smooth01((azw(a) - 0.5) / 0.3)), 1.07);
+        c2Curl(out, p, 0.02 + r() * 0.008, i % 3 ? o.hair : hi);
+      }
+      [-0.045, -0.012, 0.024, 0.052].forEach((x, i) => c2Curl(out, [x, 1.693 - Math.abs(x) * 0.12 + (i % 2) * 0.006, 0.098], 0.021, i % 2 ? hi : o.hair)); // the fringe
+    }
+    if (o.stubble) { // a day's stubble along the jaw and chin, a faint moustache
+      const A = Math.PI * 0.47;
+      out.push(headShell(-A, A, 14, (a) => Math.PI * (0.705 - 0.2 * smooth01((Math.abs(a) / A - 0.3) / 0.65)), Math.PI * 0.95, 5, 1.012, o.stubble));
+      const m = headAt(1.581, 0, 1); out.push(sbox(0, 1.581, m[2] + 0.0005, 0.048, 0.009, 0.006, mixHex(o.stubble, o.skin, 0.25), H));
+    }
+    if (o.tache) { // a thin dark moustache
+      const m = headAt(1.58, 0, 1);
+      [1, -1].forEach((sd) => out.push(skinned(xf(box(0, 0, 0, 0.027, 0.0075, 0.007, o.tache), [sd * 0.0138, 1.5795, m[2] - 0.0005], [0, sd * 0.3, -sd * 0.17]), H)));
+    }
+    if (o.beanie) { // a dark beanie pulled low, cuff folded up, whatever hair the member has showing under it
+      const cuff = mixHex(o.beanie, 0xffffff, 0.035), e1 = (a) => C2_BEANIE(a) - Math.PI * 0.085;
+      out.push(headShell(0, Math.PI * 2, 24, 0.0, e1, 6, 1.09, o.beanie));
+      out.push(headShell(0, Math.PI * 2, 24, e1, C2_BEANIE, 2, 1.128, cuff));
+      out.push(headRim(e1, 1.128, 1.085, cuff, 24), headRim(C2_BEANIE, 1.128, 1.0, mixHex(o.beanie, 0x000000, 0.3), 24));
+      out.push(ball([0, 1.728, -0.028], 0.07, o.beanie, H, 1.05, 0.42, 1.1, 9, 4));
+      if (o.tag) { const a = Math.PI * 0.3, p = headPoint(a, C2_BEANIE(a) - Math.PI * 0.04, 1.135); out.push(skinned(xf(box(0, 0, 0, 0.022, 0.02, 0.004, o.tag), p, [0, a, 0]), H)); }
+      const hu = o.hairUnder, hair = o.hair, r = rng(977);
+      if (hu === 'c2curls' || hu === 'curlyTop') for (let i = 0; i < 15; i++) { const a = Math.PI * (0.3 + 1.4 * (i + 0.5 * r()) / 15); c2Curl(out, headPoint(a, C2_BEANIE(a) + Math.PI * (0.035 + 0.03 * r()), 1.075), 0.019 + r() * 0.008, hair); }
+      else if (hu === 'tousled') { [-0.05, -0.018, 0.016, 0.05].forEach((x, i) => out.push(ball([x, 1.676 - (i % 2) * 0.006, headAt(1.676, 0, 1)[2] - Math.abs(x) * 0.25 + 0.006], 0.022, hair, H, 1.1, 0.7, 0.6, 6, 4)));
+        out.push(headShell(Math.PI * 0.3, Math.PI * 1.7, 14, C2_BEANIE, (a) => Math.max(C2_BEANIE(a), C2_FADE(a) + 0.04), 2, 1.025, hair)); }
+      else out.push(headShell(Math.PI * 0.2, Math.PI * 1.8, 16, C2_BEANIE, (a) => Math.max(C2_BEANIE(a), C2_FADE(a)), 2, 1.012, mixHex(hair, o.skin, 0.45)));
+    }
+    if (o.gaiter) { const g = new T.TorusGeometry(0.064, 0.026, 6, 14); g.rotateX(Math.PI / 2); g.scale(1.05, 1.12, 1.0); g.translate(0, 1.466, -0.004); out.push(skinned(prep(g, o.gaiter), BN.spine)); } // the gaiter, down around the neck
+  }
+  function c2Foot(o, out, sd, SH) {
+    const x = sd * (BIND.hipX - 0.01), kind = o.feet;
+    if (kind === 'clog') { // suede clog over a white sock: cork footbed, closed round toe, open heel, a strap with a buckle
+      const sock = o.sock, su = o.shoes;
+      out.push(limb([x, 0.17, -0.011], [x, 0.072, -0.012], 0.046, 0.047, 8, sock, SH));
+      out.push(ball([x, 0.078, -0.04], 0.047, sock, SH, 0.92, 0.95, 1.05, 7, 5));
+      out.push(sbox(x, 0.064, -0.004, 0.082, 0.06, 0.1, sock, SH));
+      out.push(sbox(x, 0.02, 0.055, 0.108, 0.026, 0.272, o.sole, SH), sbox(x, 0.0035, 0.055, 0.104, 0.007, 0.266, 0x2b2118, SH));
+      out.push(skinned(hexa([[x - 0.053, 0.033, -0.004], [x + 0.053, 0.033, -0.004], [x + 0.046, 0.11, 0.002], [x - 0.046, 0.11, 0.002],
+        [x - 0.05, 0.033, 0.15], [x + 0.05, 0.033, 0.15], [x + 0.04, 0.084, 0.14], [x - 0.04, 0.084, 0.14]], su, 'kb'), SH));
+      out.push(ball([x, 0.055, 0.148], 0.05, su, SH, 1.0, 0.57, 0.86, 8, 5));
+      out.push(sbox(x, 0.106, 0.034, 0.1, 0.012, 0.034, mixHex(su, 0x000000, 0.14), SH), sbox(x + sd * 0.048, 0.089, 0.034, 0.007, 0.022, 0.024, 0x8f8b80, SH));
+      return;
+    }
+    const sk = o.skin, y0 = kind === 'flip' ? 0.012 : 0; // a bare foot: heel, instep sloping to the ball, five toes (the big one inside)
+    out.push(ball([x, 0.088 + y0 * 0.5, -0.012], 0.044, sk, SH, 0.95, 1.0, 1.0, 7, 5), ball([x, 0.04 + y0, -0.045], 0.04, sk, SH, 0.95, 0.95, 1.1, 7, 5));
+    out.push(skinned(hexa([[x - 0.034, y0, -0.06], [x + 0.034, y0, -0.06], [x + 0.03, 0.092 + y0, -0.04], [x - 0.03, 0.092 + y0, -0.04],
+      [x - 0.048, y0, 0.125], [x + 0.048, y0, 0.125], [x + 0.042, 0.034 + y0, 0.125], [x - 0.042, 0.034 + y0, 0.125]], sk), SH));
+    const tw = [0.026, 0.019, 0.018, 0.017, 0.015], tl = [0.046, 0.043, 0.038, 0.032, 0.026]; let acc = 0;
+    for (let i = 0; i < 5; i++) { out.push(sbox(x - sd * 0.0475 + sd * (acc + tw[i] / 2), 0.012 + y0 - i * 0.001, 0.121 + tl[i] / 2, tw[i] - 0.0025, 0.024 - i * 0.002, tl[i], sk, SH)); acc += tw[i]; }
+    if (kind === 'flip') { // rubber flip-flops: a slab and a Y strap from between the toes
+      out.push(sbox(x, 0.006, 0.05, 0.104, 0.012, 0.278, o.sole, SH));
+      const post = [x - sd * 0.0205, 0.016, 0.124];
+      [1, -1].forEach((s) => { const mid = [x + s * 0.037, 0.078, 0.05], end = [x + s * 0.05, 0.014, -0.005];
+        out.push(skinned(tube(post, mid, 0.0055, o.flipStrap, 5), SH), skinned(tube(mid, end, 0.0055, o.flipStrap, 5), SH)); });
+    }
+  }
+  function c2Body(o, out) {
+    const S = BN.spine, HP = BN.hips, hx = BIND.hipX;
+    if (o.bigHood) { // the hood lies in a thick bunch on the shoulders; long drawstrings with knotted ends
+      out.push(ball([0, 1.428, -0.086], 0.09, o.hoodCol, S, 1.28, 0.7, 0.75, 8, 5));
+      [[1, 1.232], [-1, 1.212]].forEach((q) => {
+        out.push(sbox(q[0] * 0.031, (1.288 + q[1]) / 2, c2ChestZ(0.03, 1.25) + 0.007, 0.007, 1.288 - q[1], 0.007, o.stringCol, S));
+        out.push(sbox(q[0] * 0.031, q[1] - 0.009, c2ChestZ(0.03, q[1]) + 0.008, 0.011, 0.018, 0.01, o.stringCol, S));
+      });
+    }
+    if (o.crewNeck) { // sweatshirt: ribbed crew neck, loose hem with a ribbed band
+      const n = new T.TorusGeometry(0.062, 0.012, 5, 14); n.rotateX(Math.PI / 2); n.scale(1.02, 1, 0.9); n.translate(0, 1.477, -0.006); out.push(skinned(prep(n, o.crewNeck), S));
+      out.push(trunk([[0.945, 0.166, 0.107, 0.103], [1.04, 0.16, 0.105, 0.099]], o.top, HP), trunk([[0.938, 0.1675, 0.1085, 0.1045], [0.972, 0.1668, 0.1082, 0.1042]], o.crewNeck, HP));
+    }
+    if (o.chestLogo) { const x = 0.066, y = 1.336, z = c2ChestZ(x, y) + 0.004; // a tiny light-blue mark on the left chest
+      out.push(skinned(xf(box(0, 0, 0, 0.026, 0.0075, 0.004, o.chestLogo), [x, y, z], [0, 0.2, 0.38]), S), sbox(x + 0.014, y + 0.009, z - 0.001, 0.008, 0.008, 0.004, o.chestLogo, S)); }
+    if (o.jacket) { // a zipped dark jacket: stand-up collar, zip, pocket welts, hem
+      const band = new T.CylinderGeometry(0.068, 0.076, 0.05, 12, 1, true, Math.PI * 0.22, Math.PI * 1.56); band.translate(0, 1.462, -0.008); out.push(skinned(prep(band, o.jacket), S));
+      [1.04, 1.12, 1.2, 1.28, 1.36].forEach((y) => out.push(sbox(0, y, c2ChestZ(0, y) + 0.004, 0.009, 0.084, 0.005, 0x3a3f4a, S)));
+      [1, -1].forEach((sd) => out.push(skinned(xf(box(0, 0, 0, 0.012, 0.085, 0.006, o.jacket), [sd * 0.105, 1.11, c2ChestZ(0.105, 1.11) + 0.003], [0, 0, sd * 0.3]), S)));
+      out.push(trunk([[0.95, 0.167, 0.108, 0.104], [1.04, 0.161, 0.106, 0.1]], o.top, HP), trunk([[0.943, 0.1685, 0.1095, 0.1055], [0.968, 0.168, 0.1092, 0.1052]], o.jacket, HP));
+    }
+    [1, -1].forEach((sd) => {
+      const F = sd > 0 ? BN.fArmL : BN.fArmR, SH = sd > 0 ? BN.shinL : BN.shinR;
+      const e0 = [sd * (BIND.shoulderX + 0.025), BIND.elbowY, -0.005], w0 = [sd * (BIND.shoulderX + 0.035), BIND.wristY, 0.01];
+      if (o.pushed) out.push(limb(e0, L3(e0, w0, 0.6), 0.05, 0.0465, 7, o.sleeve, F, 0.95), limb(L3(e0, w0, 0.5), L3(e0, w0, 0.64), 0.049, 0.048, 7, o.crewNeck, F, 0.95)); // sleeves pushed up the forearm
+      if (o.watchR && sd < 0) { // a chunky black sports watch on the right wrist
+        out.push(limb([w0[0], w0[1] + 0.054, w0[2]], [w0[0], w0[1] + 0.02, w0[2]], 0.0405, 0.0395, 8, o.watchR, F, 0.92));
+        out.push(skinned(cyl(0.024, 0.024, 0.016, 10, 'x', w0[0] - 0.043, w0[1] + 0.037, w0[2], 0x0f0f11), F), skinned(cyl(0.0155, 0.0155, 0.004, 10, 'x', w0[0] - 0.0525, w0[1] + 0.037, w0[2], 0x3c4852), F));
+        out.push(sbox(w0[0] - 0.043, w0[1] + 0.037, w0[2] + 0.026, 0.012, 0.012, 0.008, 0x1d1f22, F));
+      }
+      if (o.joggers) { // fleece joggers: loose legs gathered into a ribbed ankle cuff
+        const x = sd * (hx - 0.008);
+        out.push(limb([sd * (hx - 0.005), 0.5, 0.01], [x, 0.3, -0.016], 0.0665, 0.063, 8, o.shin, SH), limb([x, 0.3, -0.016], [sd * (hx - 0.01), 0.132, -0.009], 0.063, 0.053, 8, o.shin, SH));
+        out.push(limb([sd * (hx - 0.01), 0.14, -0.009], [sd * (hx - 0.01), 0.098, -0.008], 0.0505, 0.049, 8, o.joggers, SH));
+      }
+      if (o.night && !o.feet) out.push(limb([sd * (hx - 0.01), 0.12, -0.01], [sd * (hx - 0.01), 0.07, -0.006], 0.05, 0.052, 8, o.shoes, SH)); // trainers: a padded collar
+      if (o.feet) c2Foot(o, out, sd, SH);
+    });
+  }
+  // rigid extras of the night kit, modelled in rig space
+  function c2MaskGeo(o) { // the gaiter pulled up: from under the eyes, over the nose and the ears, down the neck
+    const top = (a) => Math.PI * (0.506 + 0.085 * smooth01((azw(a) - 0.22) / 0.5)), s = 1.105, parts = [];
+    parts.push(headShell(0, Math.PI * 2, 24, top, Math.PI * 0.955, 7, s, o.gaiter));
+    parts.push(headRim((a) => top(a) + 0.03, s, 1.0, mixHex(o.gaiter, 0x000000, 0.3), 24));
+    parts.push(hexa([[-0.019, 1.572, 0.1], [0.019, 1.572, 0.1], [0.013, 1.62, 0.1], [-0.013, 1.62, 0.1], [-0.015, 1.575, 0.132], [0.015, 1.575, 0.132], [0.007, 1.612, 0.124], [-0.007, 1.612, 0.124]], o.gaiter, 'k'));
+    parts.push(limb([0, 1.435, -0.005], [0, 1.535, 0.002], 0.064, 0.07, 10, o.gaiter, BN.head));
+    return merge(parts);
+  }
+  function c2PackGeo(o) { // a small daypack; the body is modelled around the point where it meets the back so it can swell
+    const dk = 0x1a1c21, dk2 = 0x25282e, body = [], st = [];
+    body.push(box(0, -0.02, -0.058, 0.25, 0.3, 0.112, dk), cyl(0.056, 0.056, 0.25, 8, 'x', 0, 0.13, -0.058, dk));
+    body.push(box(0, -0.075, -0.123, 0.19, 0.15, 0.024, dk2), box(0, 0.035, -0.1155, 0.2, 0.006, 0.004, 0x3c4048), box(0.086, 0.024, -0.119, 0.01, 0.024, 0.007, o.tag || 0x9aa0a8));
+    body.push(box(0, 0.188, -0.03, 0.06, 0.012, 0.022, dk2), box(0, -0.17, -0.058, 0.252, 0.012, 0.114, 0x101114));
+    [1, -1].forEach((sd) => { const x = sd * 0.118, cz = (y) => c2ChestZ(0.118, y) + 0.003;
+      strapYZ(x, [[1.1, 0.07], [1.15, cz(1.15)], [1.26, cz(1.26)], [1.36, cz(1.36)], [1.432, 0.073], [1.47, 0.008], [1.455, -0.06], [1.39, -0.102]], 0.036, 0.007, dk2).forEach((g) => st.push(g));
+      st.push(box(x, 1.2, cz(1.2) + 0.006, 0.04, 0.03, 0.006, 0x101114));
+    });
+    st.push(box(0, 1.305, c2ChestZ(0, 1.305) + 0.006, 0.24, 0.013, 0.005, dk2), box(0, 1.305, c2ChestZ(0, 1.305) + 0.009, 0.03, 0.02, 0.006, 0x101114));
+    return { body: merge(body), straps: merge(st) };
+  }
+  // a flat strap through [y, z] points in a plane of constant x; thickness grows to the left of the path (y, z)
+  function strapYZ(x, pts, w, th, color) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], dy = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dy, dz) || 1, ny = -dz / l * th, nz = dy / l * th;
+      out.push(hexa([[x - w / 2, a[0], a[1]], [x + w / 2, a[0], a[1]], [x + w / 2, b[0], b[1]], [x - w / 2, b[0], b[1]],
+        [x - w / 2, a[0] + ny, a[1] + nz], [x + w / 2, a[0] + ny, a[1] + nz], [x + w / 2, b[0] + ny, b[1] + nz], [x - w / 2, b[0] + ny, b[1] + nz]], color));
+    }
+    return out;
+  }
+  function c2Mat(name, make) { // lazily built shared materials (rebuilt after every init())
+    if (!MAT[name] || MAT[name].userData.gen !== GEN) { MAT[name] = make(); MAT[name].userData.gen = GEN; MAT[name].userData.lin = true; }
+    return MAT[name];
+  }
+  const c2Cloth = () => c2Mat('c2cloth', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, envMap: ENV, envMapIntensity: 0.25 }));
+  function crew2Person(kind, opts) {
+    const c2 = CREW2_KINDS.indexOf(kind) >= 0, night = opts.outfit === 'night' || (c2 && opts.masked === true);
+    const sh = kind !== 'dolev' ? '' : ['bare', 'flip', 'shoes'].indexOf(opts.shoes) >= 0 ? opts.shoes : night ? 'shoes' : 'flip';
+    const key = 'c2_' + kind + (night ? '_night' : '_plain') + sh;
+    if (!GEO[key]) {
+      const oo = crew2Outfit(kind, night, sh), parts = [];
+      headParts(oo, parts); bodyParts(oo, parts); c2Head(oo, parts); c2Body(oo, parts);
+      const gg = merge(parts); gg.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.25);
+      GEO[key] = { o: oo, geo: gg };
+      if (night) { GEO[key].mask = c2MaskGeo(oo); GEO[key].pack = c2PackGeo(oo); }
+    }
+    const def = GEO[key], o = def.o, bones = buildBones();
+    const mesh = new T.SkinnedMesh(def.geo, MAT.person);
+    mesh.name = 'person-' + kind; mesh.castShadow = false;
+    mesh.add(bones[0]);
+    mesh.scale.set(o.build * o.height, o.height, o.build * o.height);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new T.Skeleton(bones));
+    const group = new T.Group(); group.name = 'person-' + kind; group.add(mesh);
+    const shadow = blobShadow(0.75, 0.75, 0.7); group.add(shadow);
+    const rig = { kind: kind, group: group, mesh: mesh, bones: bones, height: 1.8 * o.height, outfit: o, shadow: shadow, bag: null, laptop: null, seatHeight: SEAT_SURF * o.height, pose: 'idle',
+      crew: kind, masked: false, night: night, accent: o.accent, steer: 0, aimPitch: 0 };
+    const bag = duffel(), holder = new T.Object3D(); holder.position.set(-0.008, -0.33, 0.01); holder.add(bag); holder.visible = false;
+    bones[BN.fArmR].add(holder); rig.bag = holder; rig.bagMesh = bag;
+    if (night) {
+      const mask = new T.Mesh(def.mask, c2Cloth()); mask.name = 'gaiter'; mask.position.set(0, -BIND.head, 0); bones[BN.head].add(mask); rig.mask = mask;
+      const pack = new T.Object3D(); pack.name = 'backpack'; pack.position.set(0, 1.24 - BIND.spine, -0.107);
+      const body = new T.Mesh(def.pack.body, c2Cloth()), straps = new T.Mesh(def.pack.straps, c2Cloth()); straps.position.set(0, -1.24, 0.107);
+      pack.add(body, straps); bones[BN.spine].add(pack); rig.backpack = pack;
+      rig.setMask = (on) => { rig.masked = !!on; mask.visible = !!on; return rig; };
+      rig.setLoad = (k) => { k = clamp(k || 0, 0, 1); body.scale.set(1 + 0.05 * k, 1 + 0.03 * k, 1 + 0.75 * k); body.position.y = -0.012 * k; rig.load = k; return rig; };
+      rig.setMask(opts.masked === true); rig.setLoad(0);
+    }
+    rig.blendPose = (name, t, k, w, mask) => blendPose(rig, name, t, k, w, mask);
+    rig.dispose = () => { if (mesh.skeleton) mesh.skeleton.dispose(); };
+    c2Lazy(rig);
+    rig.setPose = (name, t, k) => { applyPose(rig, name || 'idle', t || 0, k === undefined ? 1 : k); return rig; };
+    rig.setPose('idle', 0, 1);
+    return rig;
+  }
+
+  // ---- hand props and anchors: grown by the rig the first time they are read (so untouched rigs stay exactly as they were)
+  const C2_PROPS = ['glass', 'cig', 'torch'];
+  function c2PropGeo() {
+    if (GEO.c2glass) return;
+    const wall = new T.CylinderGeometry(0.0275, 0.0205, 0.072, 12, 1, true), base = new T.CylinderGeometry(0.0205, 0.0195, 0.014, 12); base.translate(0, -0.03, 0);
+    const inner = new T.CylinderGeometry(0.0205, 0.0255, 0.058, 12, 1, true); inner.scale(-1, 1, 1); inner.translate(0, 0.007, 0); // the inside of the wall
+    GEO.c2glass = merge([prep(wall, 0xffffff), prep(base, 0xffffff), flip(prep(inner, 0xffffff))]);
+    const liq = new T.CylinderGeometry(0.0242, 0.0205, 0.043, 12); liq.translate(0, -0.0015, 0); GEO.c2liquid = prep(liq);
+    GEO.c2cig = merge([cyl(0.0056, 0.0056, 0.06, 7, 'y', 0, 0.034, 0, 0xf3f0e7), cyl(0.0057, 0.0057, 0.026, 7, 'y', 0, -0.009, 0, 0xc98f4e), cyl(0.0056, 0.0056, 0.004, 7, 'y', 0, 0.062, 0, 0x4a4541)]);
+    const em = new T.CylinderGeometry(0.0062, 0.0058, 0.008, 7); GEO.c2ember = prep(em);
+    GEO.c2torch = merge([cyl(0.0165, 0.0165, 0.13, 10, 'y', 0, -0.005, 0, 0x1b1d22), cyl(0.027, 0.0175, 0.036, 10, 'y', 0, 0.078, 0, 0x24272d), cyl(0.0275, 0.0275, 0.012, 10, 'y', 0, 0.102, 0, 0x16181c),
+      cyl(0.0172, 0.0172, 0.012, 10, 'y', 0, -0.066, 0, 0x101114), box(0.0165, 0.02, 0, 0.006, 0.02, 0.012, 0x7d2a22)]);
+    const lens = new T.CylinderGeometry(0.0235, 0.0235, 0.003, 12); lens.translate(0, 0.1085, 0); GEO.c2lens = prep(lens);
+  }
+  function c2Prop(rig, name) {
+    c2PropGeo();
+    const g = new T.Group(), u = g.userData; g.name = 'prop-' + name; g.visible = false;
+    u.dir = new T.Vector3(0, 1, 0); u.rest = new T.Vector3(0, 1, 0); u.fresh = false;
+    if (name === 'glass') {
+      const liq = new T.Mesh(GEO.c2liquid, c2Mat('c2liquid', () => new T.MeshStandardMaterial({ color: C(0xd08a24), emissive: C(0x5a3206), roughness: 0.25, metalness: 0, envMap: ENV, envMapIntensity: 0.6, transparent: true, opacity: 0.9 })));
+      const gl = new T.Mesh(GEO.c2glass, c2Mat('c2glass', () => new T.MeshStandardMaterial({ color: C(0xdcecf2), roughness: 0.06, metalness: 0, envMap: ENV, envMapIntensity: 1.3, transparent: true, opacity: 0.34, depthWrite: false })));
+      gl.renderOrder = 2; g.add(liq, gl); g.liquid = liq; u.px = 0.036; u.py = -0.3; u.pz = 0.004;
+    } else if (name === 'cig') {
+      const em = new T.Mesh(GEO.c2ember, c2Mat('c2ember', () => { const m = new T.MeshBasicMaterial({ color: C(0xff5a14) }); m.color.multiplyScalar(2.6); return m; })); em.position.y = 0.066;
+      g.add(new T.Mesh(GEO.c2cig, c2Cloth()), em); g.ember = em; u.rest.set(0, 0.35, 0.94).normalize(); u.px = 0.012; u.py = -0.345; u.pz = 0.02;
+    } else {
+      const lens = new T.Mesh(GEO.c2lens, c2Mat('c2lens', () => { const m = new T.MeshBasicMaterial({ color: C(0xfff0cc) }); m.color.multiplyScalar(2.2); return m; }));
+      const a = new T.Object3D(); a.name = 'flashAnchor'; a.position.set(0, 0.112, 0); a.rotation.x = -Math.PI / 2; // +z of the anchor = the beam
+      g.add(new T.Mesh(GEO.c2torch, c2Mat('c2metal', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: ENV ? 0.6 : 0.25, envMap: ENV, envMapIntensity: 0.7 }))), lens, a);
+      g.lens = lens; u.anchor = a; u.rest.set(0, -0.1, 0.995).normalize(); u.px = 0.0; u.py = -0.3; u.pz = 0.0;
+    }
+    rig.bones[BN.fArmR].add(g);
+    (rig._c2 || (rig._c2 = {}))[name] = g;
+    c2Post(rig);
+    return g;
+  }
+  function c2Lazy(rig) {
+    const def = (name, make) => Object.defineProperty(rig, name, { configurable: true, enumerable: false,
+      get: () => { const v = make(); Object.defineProperty(rig, name, { value: v, writable: true, configurable: true, enumerable: false }); return v; },
+      set: (v) => { Object.defineProperty(rig, name, { value: v, writable: true, configurable: true, enumerable: true }); } });
+    const anchor = (bone, x, y, z) => { const a = new T.Object3D(); a.position.set(x, y, z); rig.bones[bone].add(a); return a; };
+    C2_PROPS.forEach((n) => def(n, () => c2Prop(rig, n)));
+    def('flashAnchor', () => rig.torch.userData.anchor);
+    def('handR', () => anchor(BN.fArmR, 0, -0.292, 0)); def('handL', () => anchor(BN.fArmL, 0, -0.292, 0));
+    def('mouthAnchor', () => anchor(BN.head, 0, 0.095, 0.115));
+  }
+  const C2V = {};
+  function cv() {
+    if (!C2V.q) { C2V.q = new T.Quaternion(); C2V.up = new T.Vector3(0, 1, 0); C2V.v0 = new T.Vector3(); C2V.v1 = new T.Vector3(); C2V.v2 = new T.Vector3(); C2V.v3 = new T.Vector3(); C2V.m = new T.Matrix4(); }
+    return C2V;
+  }
+  // the orientation of a forearm in rig space for the current pose
+  function fArmQ(B, sd, out) {
+    return out.copy(B[BN.root].quaternion).multiply(B[BN.hips].quaternion).multiply(B[BN.spine].quaternion).multiply(B[sd > 0 ? BN.uArmL : BN.uArmR].quaternion).multiply(B[sd > 0 ? BN.fArmL : BN.fArmR].quaternion);
+  }
+  // a pose says where a prop's axis points (rig space); props nobody steers fall back to their rest direction
+  function propDir(rig, name, x, y, z) { const p = rig._c2 && rig._c2[name]; if (p) { p.userData.dir.set(x, y, z).normalize(); p.userData.fresh = true; } }
+  function c2Begin(rig) { const c = rig._c2; for (let i = 0; i < 3; i++) { const p = c[C2_PROPS[i]]; if (p) p.userData.fresh = false; } }
+  function c2Post(rig) {
+    const c = rig._c2, B = rig.bones, sd = rig.lefty ? 1 : -1, V = cv();
+    for (let i = 0; i < 3; i++) {
+      const p = c[C2_PROPS[i]]; if (!p || !p.visible) continue;
+      const u = p.userData, bone = B[sd > 0 ? BN.fArmL : BN.fArmR];
+      if (p.parent !== bone) bone.add(p);
+      p.position.set(-sd * u.px, u.py, u.pz);
+      fArmQ(B, sd, V.q).invert();
+      p.quaternion.setFromUnitVectors(V.up, u.fresh ? u.dir : u.rest).premultiply(V.q);
+    }
+  }
+
+  // ---- mission-2 poses (every rig). They live in the POSE4 table, so applyPose dispatches them and blendPose re-solves
+  // their `.arms`; HModels.POSES lists them after the chapter-4 names.
+  const C2_POSE_NAMES = [];
+  function c2Def(name, fn, arms) { POSE4[name] = fn; fn.c2 = true; if (arms) fn.arms = arms; C2_POSE_NAMES.push(name); }
+  const c2Side = (rig) => (rig.lefty ? 1 : -1);                                   // the prop hand (-1 = right)
+  const c2Win = (x, a, b) => smooth01((x - a) / (b - a));                        // 0 before a .. 1 after b
+  const c2Bump = (x, a, b, c, d) => c2Win(x, a, b) * (1 - c2Win(x, c, d));       // up over a..b, down over c..d
+  const c2Ph = (t, period) => (((t % period) + period) % period) / period;
+  // a point given in bone i's frame -> rig space (pre-scale) for the current pose
+  function c2Pt(B, i, x, y, z, out) {
+    out.set(x, y, z); let b = B[i];
+    while (b && b.isBone) { b.updateMatrix(); out.applyMatrix4(b.matrix); b = b.parent; }
+    return out;
+  }
+  // the hand centre in front of the lips (head frame): fwd = ahead of the lips, down = below them, side = toward the hand's side
+  const c2Mouth = (B, sd, fwd, down, side, out) => c2Pt(B, BN.head, sd * side, 0.095 - down, 0.105 + fwd, out);
+  const c2Arm = (B, sd, p, px, py, pz) => armIK(B, sd, p.x, p.y, p.z, sd * px, py, pz);
+  function c2Rest(B, sd, out, lift) { return out.set(sd * 0.25, 0.87 + (lift || 0), 0.04); }
+  // where a hand works on a surface (glass down, dice, the board): rig.surfY / rig.surfZ, else per seat
+  function c2Surf(rig, sd, out) {
+    const b = rig.base, y = rig.surfY !== undefined ? rig.surfY : b === 'sitLow' ? LOW.table : BAR.top;
+    const z = rig.surfZ !== undefined ? rig.surfZ : b === 'sitLow' ? 0.6 : b === 'stool' ? BAR.stoolEdge + 0.14 : BAR.edge + 0.17;
+    return out.set(sd * 0.11, y + 0.045, z);
+  }
+  // ---- seats and stances (also the bases the one-handed poses stand or sit on: rig.base)
+  function c2SitLow(rig, B, t, k, breath) { // sunk into a low couch, hips over the origin, feet on the floor ahead
+    const R = (i) => B[i].rotation, V = cv(), sy = rig.seatY !== undefined ? rig.seatY : LOW.seat;
+    const a = clamp(k, 0, 1.3), f = smooth01(a), over = clamp((a - 1) / 0.3, 0, 1);
+    const hy = sy + 0.075 + 0.015 * f, hz = 0.06 * (1 - f) - 0.03 * over;
+    B[BN.hips].position.set(0, hy, hz);
+    legIK(B, 1, hy - 0.02, 0, 0.46 - hz, 0.2 - 0.05 * f); legIK(B, -1, hy - 0.02, 0, 0.47 - hz, -0.17 + 0.04 * f);
+    R(BN.spine).x = lerp(-0.34, 0.5, f) + 0.24 * over + 0.012 * breath;
+    R(BN.head).x = 0.14 - 0.55 * R(BN.spine).x + 0.04 * Math.sin(t * 0.43); R(BN.head).y = 0.12 * Math.sin(t * 0.29);
+    for (let sd = -1; sd <= 1; sd += 2) { // hands on the thighs .. forearms on the knees .. at the table edge
+      const kn = c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, 0, 0, 0, V.v0), hp = c2Pt(B, sd > 0 ? BN.thighL : BN.thighR, 0, 0, 0, V.v1);
+      V.v2.lerpVectors(hp, kn, 0.62).add(V.v3.set(-sd * 0.01, 0.1, 0.02));
+      V.v3.copy(kn).add(V.v1.set(-sd * 0.1, 0.02, 0.17)); V.v2.lerp(V.v3, f);
+      if (over > 0) V.v2.lerp(V.v3.set(sd * 0.16, LOW.table + 0.06, 0.55), over);
+      armIK(B, sd, V.v2.x, V.v2.y, V.v2.z, sd * lerp(0.7, 0.25, f), -1, lerp(-0.4, 0.5, f));
+    }
+    return hy;
+  }
+  function c2Stool(rig, B, t, k, breath) { // on a bar stool (seat under the origin), feet on the rest, counter ahead
+    const R = (i) => B[i].rotation, V = cv(), sy = rig.seatY !== undefined ? rig.seatY : STOOL.seat, f = smooth01(clamp(k, 0, 1));
+    const hy = sy + 0.09, top = rig.surfY !== undefined ? rig.surfY : BAR.top;
+    B[BN.hips].position.set(0, hy, 0);
+    legIK(B, 1, hy - 0.02, STOOL.rest + 0.01, 0.3, 0.12); legIK(B, -1, hy - 0.02, STOOL.rest + 0.05, 0.24, -0.09);
+    R(BN.spine).x = lerp(0.03, 0.3, f) + 0.012 * breath; R(BN.head).x = lerp(0.05, -0.16, f) + 0.03 * Math.sin(t * 0.5); R(BN.head).y = 0.14 * Math.sin(t * 0.27);
+    for (let sd = -1; sd <= 1; sd += 2) {
+      V.v2.set(sd * 0.13, hy + 0.05, 0.3).lerp(V.v3.set(sd * 0.07, top + 0.05, BAR.stoolEdge + 0.19), f);
+      armIK(B, sd, V.v2.x, V.v2.y, V.v2.z, sd * lerp(0.6, 0.5, f), -1, lerp(-0.3, -0.6, f));
+    }
+  }
+  function c2Base(rig, B, t, breath) { // 0 standing, 1 on the couch, 2 on a stool
+    const R = (i) => B[i].rotation;
+    if (rig.base === 'sitLow') { c2SitLow(rig, B, t, 0.62, breath); return 1; }
+    if (rig.base === 'stool') { c2Stool(rig, B, t, 0.25, breath); return 2; }
+    R(BN.hips).z = 0.03 + 0.012 * Math.sin(t * 0.31); R(BN.thighR).z = -0.01; R(BN.thighL).set(-0.06, 0.1, -0.06); R(BN.shinL).x = 0.13;
+    R(BN.spine).x = 0.025 + 0.012 * breath; R(BN.spine).z = -0.035; R(BN.head).y = 0.1 * Math.sin(t * 0.37); R(BN.head).x = 0.03 * Math.sin(t * 0.5);
+    return 0;
+  }
+  // a leg cycle on IK feet: ph = phase, A = half stride, lift, the hip joint height; spread = feet apart (thigh roll)
+  function c2Feet(B, ph, A, lift, hy, spread) {
+    for (let sd = -1; sd <= 1; sd += 2) {
+      const p = ph + (sd > 0 ? 0 : Math.PI), s = Math.sin(p), c = Math.cos(p);
+      legIK(B, sd, hy, lift * Math.max(0, c) * (0.6 + 0.4 * Math.max(0, s + 0.3)), A * s, sd * spread);
+    }
+  }
+  c2Def('sitLow', (rig, B, t, k, breath) => { c2SitLow(rig, B, t, k, breath); });
+  c2Def('stool', (rig, B, t, k, breath) => { c2Stool(rig, B, t, k, breath); });
+  // shot: lift 0.04-0.3, tip back 0.3-0.6, slam at 0.75, shudder
+  c2Def('shot', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, p = clamp(k, 0, 1);
+    c2Base(rig, B, t, breath);
+    const tip = c2Bump(p, 0.28, 0.44, 0.58, 0.68), sh = p > 0.75 ? Math.exp(-(p - 0.75) * 10) * c2Win(p, 0.75, 0.78) : 0;
+    R(BN.head).x += -0.6 * tip; R(BN.spine).x += -0.12 * tip + 0.1 * c2Bump(p, 0.66, 0.75, 0.8, 0.95);
+    R(BN.head).y += 0.3 * sh * Math.sin(t * 36); R(BN.spine).z += 0.05 * sh * Math.sin(t * 29); R(BN.head).z = 0.1 * sh * Math.sin(t * 23);
+    POSE4.shot.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), p = clamp(k, 0, 1), dn = c2Surf(rig, sd, V.v0), m = c2Mouth(B, sd, 0.075, 0.05, 0.015, V.v1);
+    const up = c2Win(p, 0.04, 0.3) * (1 - c2Win(p, 0.64, 0.75)), slam = c2Bump(p, 0.64, 0.7, 0.75, 0.78);
+    V.v2.lerpVectors(dn, m, up); V.v2.y += 0.06 * slam - 0.01 * c2Bump(p, 0.74, 0.75, 0.76, 0.8);
+    c2Arm(B, sd, V.v2, 0.6, -1, -0.25);
+    const tilt = 2.1 * c2Bump(p, 0.3, 0.5, 0.58, 0.68);
+    propDir(rig, 'glass', 0, Math.cos(tilt), -Math.sin(tilt));
+    rig.sipping = tilt / 2.1;
+  });
+  // sip: the glass at chest height, a sip every 5.6 s (k = how much)
+  c2Def('sip', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, c = c2Ph(t, 5.6), s = c2Bump(c, 0.08, 0.2, 0.32, 0.42) * clamp(k, 0, 1);
+    c2Base(rig, B, t, breath); R(BN.head).x += -0.22 * s;
+    POSE4.sip.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), c = c2Ph(t, 5.6), w = clamp(k, 0, 1), s = c2Bump(c, 0.05, 0.18, 0.34, 0.46) * w;
+    const sp = c2Pt(B, BN.spine, sd * 0.1, 0.07, 0.25, V.v0), m = c2Mouth(B, sd, 0.07, 0.04, 0.015, V.v1);
+    c2Arm(B, sd, V.v2.lerpVectors(sp, m, s), 0.7, -1, -0.2);
+    const tilt = 0.95 * c2Bump(c, 0.14, 0.2, 0.3, 0.36) * w;
+    propDir(rig, 'glass', 0, Math.cos(tilt), -Math.sin(tilt)); rig.sipping = tilt / 0.95;
+  });
+  // smoke: 6.5 s cycle: the hand comes up 0.04-0.16, drag 0.16-0.3, down by 0.42, exhale 0.42-0.78 (k = how big)
+  c2Def('smoke', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, c = c2Ph(t, 6.5), ex = c2Bump(c, 0.42, 0.5, 0.7, 0.8);
+    const seat = c2Base(rig, B, t, breath);
+    R(BN.head).x += -0.24 * ex * clamp(k, 0.3, 1) + 0.05 * c2Bump(c, 0.12, 0.18, 0.28, 0.34); R(BN.head).y += 0.15 * ex;
+    R(BN.spine).x += -0.02 * c2Bump(c, 0.16, 0.2, 0.26, 0.3);
+    if (!seat) { // the other arm across the belly, propping the smoking elbow
+      const sd = c2Side(rig), V = cv(); c2Pt(B, BN.spine, sd * 0.07, 0.03, 0.16, V.v2); c2Arm(B, -sd, V.v2, 0.5, -1, 0.3);
+    }
+    POSE4.smoke.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), c = c2Ph(t, 6.5), up = c2Bump(c, 0.04, 0.16, 0.3, 0.42), dr = c2Bump(c, 0.16, 0.19, 0.27, 0.3);
+    const rest = rig.base === 'sitLow' ? c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.04, 0.06, 0.12, V.v0) : c2Pt(B, BN.spine, sd * 0.11, 0.2, 0.2, V.v0);
+    const m = c2Mouth(B, sd, 0.05, 0.03, 0.03, V.v1);
+    c2Arm(B, sd, V.v2.lerpVectors(rest, m, up), 0.5, -1, -0.15);
+    V.v3.set(sd * lerp(0.2, 0.35, up), lerp(0.55, -0.35, up), 1); propDir(rig, 'cig', V.v3.x, V.v3.y, V.v3.z);
+    rig.drag = dr; rig.puff = c2Bump(c, 0.42, 0.47, 0.68, 0.78) * clamp(k, 0, 1);
+    const em = rig._c2 && rig._c2.cig; if (em && em.ember) em.ember.scale.setScalar(1 + 0.45 * dr);
+  });
+  // hookah: seated, 9 s cycle: a long draw 0.12-0.4 (hose hand at the lips), the cloud 0.5-0.8
+  c2Def('hookah', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, c = c2Ph(t, 9), cl = c2Bump(c, 0.48, 0.56, 0.72, 0.82);
+    c2SitLow(rig, B, t, 0.25, breath);
+    R(BN.head).x += -0.3 * cl * clamp(k, 0.3, 1) + 0.06 * c2Bump(c, 0.12, 0.18, 0.36, 0.42); R(BN.spine).x += -0.06 * cl;
+    POSE4.hookah.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), c = c2Ph(t, 9), up = c2Bump(c, 0.04, 0.13, 0.4, 0.5);
+    const rest = c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.03, 0.1, 0.1, V.v0), m = c2Mouth(B, sd, 0.04, 0.02, 0.02, V.v1);
+    c2Arm(B, sd, V.v2.lerpVectors(rest, m, up), 0.6, -1, -0.1);
+    rig.drag = c2Bump(c, 0.12, 0.16, 0.36, 0.4); rig.puff = c2Bump(c, 0.48, 0.54, 0.72, 0.82) * clamp(k, 0, 1);
+  });
+  // dice: seated throw: rattle 0.1-0.46, throw 0.46-0.6 (let go at DICE_RELEASE), back by 1
+  c2Def('dice', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, p = clamp(k, 0, 1);
+    c2SitLow(rig, B, t, 1 + 0.15 * c2Bump(p, 0.4, 0.55, 0.7, 0.95), breath);
+    R(BN.head).x += 0.22 * c2Win(p, 0.45, 0.6) * (1 - c2Win(p, 0.85, 1)); R(BN.spine).y = -c2Side(rig) * 0.08 * c2Bump(p, 0.1, 0.3, 0.5, 0.62);
+    POSE4.dice.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), p = clamp(k, 0, 1), rt = c2Bump(p, 0.08, 0.14, 0.42, 0.46);
+    c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.09, 0.02, 0.17, V.v0);                   // forearm on the knee
+    V.v1.set(sd * 0.09, LOW.table + 0.26 + 0.035 * Math.sin(t * 31) * rt, 0.36 + 0.02 * Math.sin(t * 27) * rt); // cupped, shaking
+    const rc = rig.reach; V.v3.set(rc ? rc.x : -sd * 0.02, (rc ? rc.y : LOW.table) + 0.07, rc ? rc.z : 0.66); // the throw over the board
+    V.v2.copy(V.v0).lerp(V.v1, c2Win(p, 0.04, 0.16)).lerp(V.v3, c2Win(p, 0.46, DICE_RELEASE)).lerp(V.v0, c2Win(p, 0.7, 1));
+    c2Arm(B, sd, V.v2, 0.4, -1, -0.1);
+  });
+  // board: seated, reach for a checker (0.3), carry it 0.16 m along +x (0.7), back
+  c2Def('board', (rig, B, t, k, breath) => {
+    const p = clamp(k, 0, 1); c2SitLow(rig, B, t, 1 + 0.2 * c2Bump(p, 0.05, 0.25, 0.75, 0.95), breath);
+    B[BN.head].rotation.x += 0.2 * c2Bump(p, 0.05, 0.2, 0.8, 1);
+    POSE4.board.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), p = clamp(k, 0, 1), rc = rig.reach;
+    c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.09, 0.02, 0.17, V.v0);
+    V.v1.set(rc ? rc.x : sd * 0.05, (rc ? rc.y : LOW.table) + 0.035, rc ? rc.z : 0.62);
+    const mv = c2Win(p, 0.32, 0.68); V.v1.x += 0.16 * mv; V.v1.y += 0.05 * Math.sin(Math.PI * mv);
+    c2Arm(B, sd, V.v2.lerpVectors(V.v0, V.v1, c2Bump(p, 0.02, 0.28, 0.72, 0.98)), 0.4, -1, 0);
+  });
+  // barLean: k = variant. 1 facing the bar, forearms on it; 2 side-on, left elbow on it; 3 back to the bar, elbows hooked on it
+  c2Def('barLean', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), v = Math.round(clamp(k, 1, 3)), top = rig.surfY !== undefined ? rig.surfY : BAR.top;
+    if (v === 1) {
+      B[BN.hips].position.set(0, BIND.hips - 0.025, -0.05);
+      legIK(B, -1, BIND.hips - 0.045, 0, 0.03, -0.04); legIK(B, 1, BIND.hips - 0.045, 0.19, 0.17, 0.08); // left foot on the rail
+      R(BN.spine).x = 0.4 + 0.012 * breath; R(BN.head).x = -0.28 + 0.04 * Math.sin(t * 0.4); R(BN.head).y = 0.25 * Math.sin(t * 0.21);
+      for (let sd = -1; sd <= 1; sd += 2) { V.v2.set(sd * 0.05 + 0.01 * Math.sin(t * 0.7), top + 0.045, BAR.edge + 0.27); c2Arm(B, sd, V.v2, 0.6, -0.8, -0.5); }
+    } else if (v === 2) {
+      B[BN.hips].position.set(0.035, BIND.hips - 0.02, 0); R(BN.hips).z = -0.05;
+      legIK(B, 1, BIND.hips - 0.04, 0, -0.02, -0.02); R(BN.thighR).set(-0.12, -0.25, 0.2); R(BN.shinR).x = 0.12;      // right leg crossed over
+      R(BN.spine).z = -0.12; R(BN.spine).x = 0.03 + 0.012 * breath; R(BN.spine).y = -0.12; R(BN.head).set(0.04 * Math.sin(t * 0.5), 0.3 * Math.sin(t * 0.19) - 0.1, 0.08);
+      c2Arm(B, 1, V.v2.set(0.24, top + 0.045, 0.24), 0.7, -1, -0.6);
+      c2Arm(B, -1, c2Pt(B, BN.hips, -0.13, 0.08, 0.06, V.v2), 0.6, 0.1, -0.6); // right hand on the hip
+    } else {
+      R(BN.root).x = -0.09; B[BN.hips].position.set(0, BIND.hips - 0.03, 0);
+      legIK(B, 1, BIND.hips - 0.05, 0, 0.12, 0.05); legIK(B, -1, BIND.hips - 0.05, 0, 0.2, -0.05);
+      R(BN.spine).x = 0.04 + 0.012 * breath; R(BN.head).x = 0.08; R(BN.head).y = 0.4 * Math.sin(t * 0.17);
+      for (let sd = -1; sd <= 1; sd += 2) { V.v2.set(sd * 0.36, top + 0.05, -0.27); c2Arm(B, sd, V.v2, 0.4, -0.3, -1); }
+    }
+  });
+  // talk: 0 listening (small nods) .. 1 gesturing .. 1.3 worked up
+  c2Def('talk', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1.3), V = cv();
+    const seat = c2Base(rig, B, t, breath);
+    R(BN.head).x += 0.07 * Math.max(0, Math.sin(t * 2.1)) * (1 - Math.min(1, a)) + 0.05 * Math.sin(t * 3.3) * a; R(BN.head).y += 0.12 * Math.sin(t * 1.1) * a;
+    R(BN.spine).y += 0.08 * Math.sin(t * 1.3) * a; R(BN.spine).x += 0.05 * a;
+    for (let sd = -1; sd <= 1; sd += 2) {
+      const ph = t * (sd < 0 ? 2.3 : 1.7) + (sd < 0 ? 0 : 2), g = a * (sd < 0 ? 1 : 0.7), beat = Math.pow(Math.max(0, Math.sin(ph)), 3);
+      if (seat === 1) c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.09, 0.02, 0.17, V.v0); else c2Rest(B, sd, V.v0, 0);
+      V.v1.set(sd * (0.17 + 0.06 * Math.sin(ph * 0.5)), (seat === 1 ? 0.95 : 1.12) + 0.06 * beat + 0.03 * Math.sin(ph * 0.7), (seat === 1 ? 0.55 : 0.3) + 0.05 * Math.sin(ph * 1.3));
+      if (sd > 0 && !seat) V.v0.set(0.2, 0.92, 0.07); // listening: the free hand in the pocket region
+      c2Arm(B, sd, V.v2.lerpVectors(V.v0, V.v1, Math.min(1, g) * (0.8 + 0.2 * beat)), 0.6, -1, -0.2);
+    }
+  });
+  // laugh: thrown back, shoulders shaking, a hand on the belly
+  c2Def('laugh', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1.3), V = cv(), sh = Math.sin(t * 17) * a, fold = Math.max(0, Math.sin(t * 0.9)) * a;
+    const seat = c2Base(rig, B, t, breath);
+    R(BN.spine).x += -0.16 * a + 0.3 * fold * fold + 0.025 * sh; R(BN.head).x += -0.38 * a + 0.2 * fold + 0.04 * sh; R(BN.head).y += 0.15 * Math.sin(t * 0.7) * a;
+    R(BN.spine).z += 0.03 * Math.sin(t * 1.3) * a;
+    c2Arm(B, 1, c2Pt(B, BN.spine, 0.04, 0.06, 0.16, V.v2), 0.5, -1, 0.2);                 // hand on the belly
+    if (seat === 1) c2Arm(B, -1, c2Pt(B, BN.shinR, 0.02, 0.05 + 0.05 * Math.max(0, Math.sin(t * 5)) * a, 0.08, V.v2), 0.5, -1, 0); // slapping the knee
+    else c2Arm(B, -1, V.v2.set(-0.24, 0.98 + 0.05 * sh, 0.22), 0.6, -1, -0.2);
+    R(BN.uArmL).z += 0.04 * sh; R(BN.uArmR).z -= 0.04 * sh;
+  });
+  // dance: a subtle two-step on the beat (rig.bpm), k = energy
+  c2Def('dance', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, e = clamp(k, 0, 1.3), V = cv(), bt = t * (rig.bpm || 104) / 60 * Math.PI, s = Math.sin(bt), c2 = Math.cos(bt * 2);
+    const hx = 0.045 * s * e, hy = BIND.hips - 0.03 * e - 0.025 * (0.5 + 0.5 * c2) * e;
+    B[BN.hips].position.set(hx, hy, 0); R(BN.hips).z = -0.06 * s * e; R(BN.hips).y = 0.08 * Math.sin(bt + 0.6) * e;
+    for (let sd = -1; sd <= 1; sd += 2) { // feet stay planted, the unloaded heel comes up
+      const lift = 0.05 * Math.max(0, -sd * s) * e;
+      legIK(B, sd, hy - 0.02, lift, 0.03 + lift * 0.6, sd * 0.04 - hx / 0.9 + 0.06 * s * e);
+    }
+    R(BN.spine).z = 0.07 * s * e; R(BN.spine).x = 0.05 + 0.012 * breath; R(BN.spine).y = -0.1 * Math.sin(bt + 0.6) * e;
+    R(BN.head).x = 0.07 * c2 * e; R(BN.head).z = -0.06 * s * e;
+    for (let sd = -1; sd <= 1; sd += 2) { const w = Math.sin(bt + (sd > 0 ? 0 : Math.PI)); V.v2.set(sd * (0.2 + 0.03 * w * e), 1.0 + 0.06 * w * e, 0.22 + 0.04 * c2 * e); c2Arm(B, sd, V.v2, 0.8, -1, -0.2); }
+  });
+  // handshake: 0 at rest .. 1 clasped (pumps while k > 0.8); the palms meet 0.47 m ahead on the centre line (rig.reach)
+  c2Def('handshake', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, e = smooth01(clamp(k, 0, 1)), seat = c2Base(rig, B, t, breath);
+    R(BN.spine).x += (seat === 1 ? 0.28 : 0.08) * e; R(BN.head).x += -0.1 * e + 0.08 * c2Win(k, 0.8, 1) * Math.max(0, Math.sin(t * 7)); R(BN.spine).y += 0.1 * e;
+    POSE4.handshake.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const V = cv(), sd = c2Side(rig), e = smooth01(clamp(k, 0, 1)), rc = rig.reach, seat = rig.base === 'sitLow';
+    if (seat) c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.09, 0.02, 0.17, V.v0); else c2Rest(B, sd, V.v0, 0);
+    V.v1.set(rc ? rc.x : sd * 0.03, rc ? rc.y : seat ? LOW.table + 0.22 : 1.0, rc ? rc.z : seat ? 0.78 : 0.47);
+    V.v1.y += 0.03 * Math.sin(t * 14) * c2Win(k, 0.8, 1);
+    c2Arm(B, sd, V.v2.lerpVectors(V.v0, V.v1, e), 0.5, -1, -0.2);
+  });
+  // sneak: a crouched walk (k = speed blend; at k 1 the feet match GAIT.sneak m/s when t advances in seconds)
+  c2Def('sneak', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), a = clamp(k, 0, 1.2), f = 0.7, ph = t * Math.PI * 2 * f, s = Math.sin(ph);
+    const hy = 0.76 + 0.018 * Math.cos(ph * 2) * a;
+    B[BN.hips].position.set(0, hy, 0.02); R(BN.hips).y = -0.07 * s * a;
+    c2Feet(B, ph, GAIT.sneak / (4 * f) * a, 0.13 * a, hy - 0.02, 0.07);
+    R(BN.spine).x = 0.36 + 0.012 * breath; R(BN.spine).y = 0.06 * s * a; R(BN.head).x = -0.32 + 0.03 * Math.sin(t * 0.8); R(BN.head).y = 0.32 * Math.sin(t * 0.55);
+    for (let sd = -1; sd <= 1; sd += 2) { V.v2.set(sd * 0.21, 0.86 + 0.02 * Math.sin(ph + (sd > 0 ? Math.PI : 0)) * a, 0.33 - 0.05 * sd * s * a); c2Arm(B, sd, V.v2, 0.8, -1, -0.3); }
+  });
+  // crouch: 0 standing .. 1 down low, still, glancing around
+  c2Def('crouch', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), e = smooth01(clamp(k, 0, 1)), hy = lerp(BIND.hips - 0.01, 0.5, e);
+    B[BN.hips].position.set(0, hy, -0.03 * e);
+    legIK(B, 1, hy - 0.02, 0, 0.14 * e + 0.02 + 0.03 * e, 0.1 * e + 0.02); legIK(B, -1, hy - 0.02, 0, -0.12 * e + 0.03 * e, -0.12 * e - 0.02);
+    R(BN.spine).x = lerp(0.05, 0.42, e) + 0.012 * breath; R(BN.head).x = -0.36 * e + 0.03 * Math.sin(t * 0.7);
+    const g = c2Ph(t, 6.1); R(BN.head).y = 0.7 * Math.sin(t * 0.47) * (0.5 + 0.5 * e) * (1 - 0.6 * c2Bump(g, 0.3, 0.4, 0.6, 0.7)) + 0.5 * c2Bump(g, 0.82, 0.86, 0.94, 0.98);
+    for (let sd = -1; sd <= 1; sd += 2) {
+      c2Rest(B, sd, V.v0, 0); c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.03, 0.06, 0.14, V.v1);
+      if (sd < 0) V.v1.set(-0.16, 0.09, 0.42); // right fingertips down on the floor for balance
+      c2Arm(B, sd, V.v2.lerpVectors(V.v0, V.v1, e), 0.6, -1, -0.2);
+    }
+  });
+  // peek: -1 .. 1, leaning out past a corner to the rig's LEFT (+) or RIGHT (-), the leading hand on the wall
+  c2Def('peek', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), a = clamp(k, -1, 1), e = Math.abs(a), sg = a < 0 ? -1 : 1, hy = BIND.hips - 0.07 * e;
+    B[BN.hips].position.set(-sg * 0.04 * e, hy, 0); R(BN.hips).z = -sg * 0.05 * e;
+    legIK(B, sg, hy - 0.02, 0, 0.05, sg * 0.06 * e + 0.044 * e * sg); legIK(B, -sg, hy - 0.02, 0, -0.04, -sg * 0.02 + 0.044 * e * sg);
+    R(BN.spine).z = -sg * 0.32 * e; R(BN.spine).x = 0.12 * e + 0.01 * breath; R(BN.head).z = -sg * 0.12 * e; R(BN.head).x = 0.04;
+    R(BN.head).y = sg * 0.12 * e + 0.06 * Math.sin(t * 1.7) * e;
+    c2Arm(B, sg, V.v2.set(sg * 0.17, 1.28, 0.24), 0.4, -0.6, -0.6);                 // fingers on the corner
+    c2Arm(B, -sg, c2Pt(B, BN.spine, -sg * 0.05, 0.02, 0.15, V.v2), 0.5, -1, 0.1);  // the other hand held in, ready
+  });
+  // pick: kneeling at a lock (hands at rig.reach or (0, 0.9, 0.5)); k = how busy; a look over the shoulder every 7.5 s
+  c2Def('pick', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), w = clamp(k, 0, 1), c = c2Ph(t, 7.5), look = c2Bump(c, 0.78, 0.84, 0.92, 0.98), rc = rig.reach;
+    B[BN.hips].position.y = 0.49;
+    R(BN.thighR).set(0.25, 0, -0.04); R(BN.shinR).set(1.6, 0, 0); legIK(B, 1, 0.47, 0.0, 0.43, 0.1);
+    R(BN.spine).x = 0.26 + 0.01 * breath - 0.1 * look; R(BN.spine).y = 0.25 * look; R(BN.head).x = 0.12 + 0.03 * Math.sin(t * 1.1) - 0.1 * look; R(BN.head).y = 0.95 * look;
+    const x = rc ? rc.x : 0, y = rc ? rc.y : 0.9, z = rc ? rc.z : 0.5, j = (1 - look) * w;
+    c2Arm(B, 1, V.v2.set(x + 0.06, y + 0.005 * Math.sin(t * 3) * j, z - 0.02), 0.9, -0.5, -0.3);                         // holds
+    c2Arm(B, -1, V.v2.set(x - 0.05 + 0.012 * Math.sin(t * 9.3) * j, y - 0.01 + 0.01 * Math.sin(t * 6.1) * j, z - 0.01), 0.9, -0.5, -0.3); // works
+  });
+  // carryBag: a loaded pack, hands on the straps (k = speed blend; GAIT.carryBag m/s)
+  c2Def('carryBag', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, a = clamp(k, 0, 1.2), f = 0.9, ph = t * Math.PI * 2 * f, s = Math.sin(ph);
+    const hy = BIND.hips - 0.035 * a - 0.01 + 0.016 * Math.cos(ph * 2) * a;
+    B[BN.hips].position.set(0, hy, 0); R(BN.hips).y = -0.06 * s * a;
+    c2Feet(B, ph, GAIT.carryBag / (4 * f) * a, 0.1 * a, hy - 0.02, 0.03);
+    R(BN.spine).x = 0.12 + 0.05 * a + 0.012 * breath; R(BN.spine).y = 0.05 * s * a; R(BN.head).x = -0.12; R(BN.head).y = -0.04 * s * a;
+    for (let sd = -1; sd <= 1; sd += 2) armIK(B, sd, sd * 0.1, 0.25 + 0.006 * Math.sin(ph + sd), 0.165, sd * 0.7, -1, -0.15, 1);
+  });
+  // flash: the torch held out along rig.aimYaw / aimPitch (k = speed blend, 0 = standing; GAIT.flash m/s)
+  c2Def('flash', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), a = clamp(k, 0, 1.2), f = 0.85, ph = t * Math.PI * 2 * f, s = Math.sin(ph);
+    const yaw = clamp(rig.aimYaw || 0, -1.2, 1.2), hy = BIND.hips - 0.05 - 0.03 * a + 0.014 * Math.cos(ph * 2) * a;
+    B[BN.hips].position.set(0, hy, 0); R(BN.hips).y = -0.05 * s * a + yaw * 0.15;
+    c2Feet(B, ph, GAIT.flash / (4 * f) * a, 0.1 * a, hy - 0.02, 0.05);
+    if (a < 0.05) { legIK(B, 1, hy - 0.02, 0, 0.1, 0.06); legIK(B, -1, hy - 0.02, 0, -0.06, -0.06); }
+    R(BN.spine).x = 0.16 + 0.012 * breath; R(BN.spine).y = yaw * 0.35 + 0.04 * s * a;
+    R(BN.head).y = yaw * 0.3 + 0.08 * Math.sin(t * 0.9); R(BN.head).x = -clamp(rig.aimPitch || 0, -1, 1) * 0.5 - 0.1;
+    c2Arm(B, -c2Side(rig), V.v2.set(c2Side(rig) * -0.18, 1.02 + 0.02 * Math.sin(ph) * a, 0.27), 0.6, -1, -0.3); // the free hand out, feeling the way
+    POSE4.flash.arms(rig, B, t, k);
+  }, (rig, B, t, k) => {
+    const sd = c2Side(rig), yaw = clamp(rig.aimYaw || 0, -1.2, 1.2), p = clamp(rig.aimPitch || 0, -1.1, 0.9);
+    armAim(B, sd, yaw + sd * 0.12, p - 0.08, 0.5, sd * 0.6, -1, -0.2);
+    propDir(rig, 'torch', Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p));
+  });
+  // sleep: on the back, head toward -z, hips over the origin, the mattress top at y = 0 (k: 1 deep .. 0 restless)
+  function c2Lie(B, breath) {
+    B[BN.root].rotation.x = -Math.PI / 2; B[BN.root].position.set(0, 0.105, BIND.hips);
+    B[BN.spine].rotation.x = 0.015 * breath;
+  }
+  c2Def('sleep', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), r = 1 - clamp(k, 0, 1), tw = Math.sin(t * 0.21) * Math.sin(t * 0.13);
+    c2Lie(B, Math.sin(t * 1.1));
+    R(BN.head).y = 0.45 + 0.35 * r * tw; R(BN.head).x = -0.05; R(BN.head).z = 0.05;
+    R(BN.thighL).set(-0.18 * r * Math.max(0, tw), 0, 0.04); R(BN.shinL).x = 0.36 * r * Math.max(0, tw); R(BN.thighR).z = -0.05; R(BN.shinR).x = 0.04;
+    armIK(B, 1, 0.06, 0.06 + 0.005 * Math.sin(t * 1.1), 0.15, 0.8, 0.2, 0.3, 1);                    // left hand on the belly
+    armIK(B, -1, -0.24 - 0.05 * r * Math.max(0, -tw), -0.12, 0.02 + 0.1 * r * Math.max(0, -tw), -0.5, 0.2, -0.6, 1); // right arm along the side
+  });
+  // sitUp: 0 lying .. 0.2 stirring .. 1 sitting up in bed (legs along +z); head toward rig.lookYaw
+  c2Def('sitUp', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), st = clamp(k / 0.2, 0, 1), e = smooth01((k - 0.2) / 0.8), ly = clamp(rig.lookYaw || 0, -1.3, 1.3);
+    c2Lie(B, breath);
+    R(BN.hips).x = 0.45 * e; R(BN.thighL).set(-0.45 * e - 0.12 * e, 0, 0.05); R(BN.thighR).set(-0.45 * e - 0.05 * e, 0, -0.05);
+    R(BN.shinL).x = 0.25 * e; R(BN.shinR).x = 0.12 * e;
+    R(BN.spine).x += 1.0 * e; R(BN.head).x = lerp(-0.05, -0.15, e); R(BN.head).y = lerp(0.45 * (1 - st) + 0.3 * Math.sin(t * 1.3) * st, ly * 0.8, e); R(BN.head).z = 0.05 * (1 - e);
+    for (let sd = -1; sd <= 1; sd += 2) { // propped up on the hands beside the hips
+      V.v2.set(sd * 0.27, 0.06, -0.1 - 0.06 * e);
+      const lying = c2Pt(B, BN.spine, sd * 0.24, -0.12, 0.02, V.v3); V.v2.lerp(lying, 1 - e);
+      armIK(B, sd, V.v2.x, V.v2.y, V.v2.z, sd * 0.4, 0.2, -0.8);
+    }
+  });
+  // startled: strength 0 .. 1.2 (let it decay), t = tremble; the head snaps toward rig.lookYaw
+  c2Def('startled', (rig, B, t, k, breath) => {
+    const R = (i) => B[i].rotation, V = cv(), a = clamp(k, 0, 1.2), tr = 0.012 * Math.sin(t * 43) * a, ly = clamp(rig.lookYaw || 0, -1.3, 1.3);
+    const seat = c2Base(rig, B, t, breath);
+    if (!seat) { B[BN.hips].position.set(0, BIND.hips - 0.06 * a, -0.05 * a); legIK(B, 1, BIND.hips - 0.08 * a - 0.02, 0, 0.12, 0.08); legIK(B, -1, BIND.hips - 0.08 * a - 0.02, 0, -0.08, -0.08); }
+    R(BN.spine).x += -0.2 * a + tr; R(BN.spine).y += ly * 0.25 * a; R(BN.head).x += -0.12 * a; R(BN.head).y += ly * 0.7 * a;
+    for (let sd = -1; sd <= 1; sd += 2) {
+      c2Rest(B, sd, V.v0, 0); c2Pt(B, BN.spine, sd * 0.15, 0.3 + tr * 2, 0.24, V.v1);
+      c2Arm(B, sd, V.v2.lerpVectors(V.v0, V.v1, smooth01(a)), 0.8, -0.8, -0.4);
+    }
+  });
+  ['sitLow', 'stool', 'hookah', 'dice', 'board', 'sleep', 'sitUp'].forEach((n) => { POSE4[n].seated = true; });
+  ['shot', 'sip', 'smoke', 'talk', 'laugh', 'handshake', 'startled'].forEach((n) => { POSE4[n].based = true; });
+  // after a mission-2 pose: no blob shadow under the seated / lying ones
+  function c2After(rig, name) { const P = POSE4[name]; if (P.seated || (P.based && (rig.base === 'sitLow' || rig.base === 'stool'))) rig.shadow.visible = false; }
 
   // ================================================================= cash
   function cashTexture() {
@@ -3463,7 +4194,8 @@
     bomb: bomb, thermalCharge: thermalCharge, gasCylinders: gasCylinders, billBundle: billBundle,
     CREW: CREW_KINDS.slice(), ACCENT: CREW_ACCENT, BONES: BN, SEAT_SURF: SEAT_SURF,
     CHANNELS: CH,
-    MULTI: MULTI, MULTI_KINDS: MULTI_KINDS.slice(), POSES: ['idle', 'walk', 'run', 'carry', 'type', 'sit', 'drive', 'cheer', 'fall', 'kneel', 'point', 'lean', 'highfive', 'cover', 'hidden'].concat(POSE4_NAMES),
+    MULTI: MULTI, MULTI_KINDS: MULTI_KINDS.slice(), POSES: ['idle', 'walk', 'run', 'carry', 'type', 'sit', 'drive', 'cheer', 'fall', 'kneel', 'point', 'lean', 'highfive', 'cover', 'hidden'].concat(POSE4_NAMES, C2_POSE_NAMES),
+    CREW2: CREW2, CREW2_KINDS: CREW2_KINDS.slice(), BAR: BAR, LOW: LOW, STOOL: STOOL, GAIT: GAIT, DICE_RELEASE: DICE_RELEASE,
     blendPose: blendPose,
   };
   window.HModels = HModels;
