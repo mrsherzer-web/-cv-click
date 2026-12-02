@@ -1618,7 +1618,7 @@
       out.push(limb([sd * (hx - 0.008), 0.3, -0.018], [sd * (hx - 0.01), 0.1, -0.008], 0.056, 0.042, 8, o.shin, SH));
       if (o.shin !== o.pants && o.thighLow !== o.pants) {} // bare legs
       if (o.crew) crewLeg(o, out, sd, TH, SH);
-      shoe(sd * (hx - 0.01), o.shoes, o.sole, SH).forEach((g) => out.push(g));
+      if (!o.feet) shoe(sd * (hx - 0.01), o.shoes, o.sole, SH).forEach((g) => out.push(g));
     });
   }
   function push2s(out, g, bone) { out.push(skinned(g, bone), skinned(mirrorX(g), bone)); }
