@@ -196,6 +196,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function room(prio) { return S.on < (prio ? OS_CAP : OS_CAP * 0.55); }
   var shotName = '';       // test hook: which sfx the one-shots being created belong to (_test.attr)
   var costK = 1;           // budget weight of the one-shots being created (1 = a node each; see SFX.explosion)
+  // mission 2's sounds start their envelopes from a zeroed gain: a source scheduled between two sample frames otherwise leaks its
+  // first (interpolated) sample at the gain's default 1 - a one-sample spike after a highpass. (Off for everything older: unchanged.)
+  var zg = false;
   function finish(src, nodes) {
     var st = S, n = costK < 1 ? Math.max(1, Math.round(nodes.length * costK)) : nodes.length, by = st.byName, nm = shotName; st.on += n; if (by) by[nm] = (by[nm] || 0) + n;
     src.onended = function () { st.on -= n; if (by) by[nm] -= n; for (var i = 0; i < nodes.length; i++) { try { nodes[i].disconnect(); } catch (e) {} } };
@@ -224,6 +227,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // o: t, f, f1, sweep, type|wave, det, a, hold, d, v, flt{type,f,f1,q,dur}, dest, pan, verb, echo
   function tone(o) {
     var c = S.ctx, t = o.t != null ? o.t : now(), src = c.createOscillator(), g = c.createGain(), nodes = [src, g], head = src;
+    if (zg) g.gain.value = 0;
     if (o.wave) src.setPeriodicWave(o.wave); else src.type = o.type || 'sine';
     src.frequency.setValueAtTime(o.f, t);
     if (o.f1 != null && o.f1 !== o.f) {
@@ -245,6 +249,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // o: t, buf, rate, rate1, a, hold, d, v, flt{...}, flt2{...}, dest, pan, verb, echo
   function noise(o) {
     var c = S.ctx, t = o.t != null ? o.t : now(), src = c.createBufferSource(), g = c.createGain(), nodes = [src, g], head = src;
+    if (zg) g.gain.value = 0;
     src.buffer = o.buf || S.white; src.loop = true;
     src.playbackRate.setValueAtTime(o.rate || 1, t);
     if (o.rate1) src.playbackRate.exponentialRampToValueAtTime(o.rate1, t + (o.d || 0.2));
@@ -683,7 +688,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (sb > 0.01 && !v.sIn) suburbBuild(v);
     for (var i = i0; i < v.srcs.length; i++) v.srcs[i].start(t, v.srcs[i]._off || 0);
     if (sb > 0.01 && !v.cG) cricketsBuild(v, t);
-    if (v.cIn) glide(v.cIn.gain, cr * 0.5, t, 0.4);
+    if (v.cIn) glide(v.cIn.gain, cr * 0.3, t, 0.4);
     if (v.sIn) glide(v.sIn.gain, sb * 0.16, t, 0.5);
     if (v.cG) glide(v.cG.gain, sb * 0.09, t, 0.5);
     v.audible = enabled(); glide(v.out.gain, v.audible ? 1 : 0, t, 0.3);
@@ -696,7 +701,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     v.lp = vf(v, 'lowpass', f, 0.55); v.lp2 = vf(v, 'lowpass', f, 0.8); v.lp.connect(v.lp2);
     v.cOut = vg(v, 1 - 0.4 * (S.mufK || 0), v.out); v.lp2.connect(v.cOut);
     v.room = vg(v, 0.22); v.cOut.connect(v.room); v.room.connect(sfxVerbIn());
-    v.ev = vg(v, 1, v.lp);           // the crowd's one-shots (laughs, glasses) share the muffle
+    v.ev = vg(v, 0.5, v.lp);         // the crowd's one-shots (laughs, glasses) share the muffle
     v.sev = vg(v, 1, v.out);         // the suburb's
     v.crowd = v.suburb = 0;
     return v;
@@ -718,8 +723,8 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       var gt = vg(v, 0), sm = vnoise(v, S.smooth, d[1] * 1.6), sh = vn(v, c.createWaveShaper()); sh.curve = S.cSyl; sm.connect(sh); sh.connect(gt.gain);
       var pn = vn(v, mkPan(c, d[2])); o.connect(gt); gt.connect(pn); pn.connect(fa); pn.connect(fb);
     });
-    var hv = vnoise(v, S.brown, 1), hl = vf(v, 'lowpass', 140, 0.7), hg = vg(v, 0.5, v.cIn); hv.connect(hl); hl.connect(hg);
-    v.lgh = v.clk = v.shout = 0;
+    var hv = vnoise(v, S.brown, 1), hl = vf(v, 'lowpass', 140, 0.7), hg = vg(v, 0.22, v.cIn); hv.connect(hl); hl.connect(hg);
+    v.lgh = v.clk = v.shout = -1e9;
   }
   // the villa's street at night: still air, leaves stirring in gusts, the highway far off (crickets: cricketsBuild)
   function suburbBuild(v) {
@@ -728,14 +733,14 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     var lv = vf(v, 'bandpass', 2400, 0.6), lg = vg(v, 0.05, v.sIn); nz.connect(lv); lv.connect(lg);
     var gm = vnoise(v, S.smooth, 0.05), gg = vg(v, 0.045); gm.connect(gg); gg.connect(lg.gain);
     var hw = vnoise(v, S.brown, 1), hb = vf(v, 'bandpass', 170, 0.7), hg = vg(v, 0.35, v.sIn); hw.connect(hb); hb.connect(hg);
-    v.dog = v.car = v.sprAt = 0; v.spr = null;
+    v.dog = v.car = v.sprAt = -1e9; v.spr = null;
   }
   // one laugh ("ha-ha-ha"): a voice (buzz + breath) through the "a" formants, chopped by a pulse LFO, the pitch falling (9 nodes)
   function laugh(t, f0, n, v, p, dest) {
     var c = S.ctx, rate = rnd(4.6, 6.2), d = n / rate, o = c.createOscillator(), nz = c.createBufferSource(), ng = c.createGain(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter(),
       gate = c.createGain(), l = c.createOscillator(), sh = c.createWaveShaper(), g = c.createGain(), nodes = [o, nz, ng, b1, b2, gate, l, sh, g];
     if (!S.cLaugh) { var m = 256, cv = new Float32Array(m); for (var i = 0; i < m; i++) { var x = i / (m - 1) * 2 - 1; cv[i] = x > 0 ? Math.pow(x, 1.6) : 0; } S.cLaugh = cv; }
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.72, t + d);
+    g.gain.value = 0; o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.72, t + d);
     nz.buffer = S.white; nz.loop = true; ng.gain.value = 0.3;
     b1.type = 'bandpass'; b1.frequency.value = rnd(650, 850); b1.Q.value = 2; b2.type = 'bandpass'; b2.frequency.value = rnd(1150, 1450); b2.Q.value = 3;
     o.connect(b1); o.connect(b2); nz.connect(ng); ng.connect(b1); ng.connect(b2); b1.connect(gate); b2.connect(gate);
@@ -749,8 +754,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     var on = enabled();
     if (on !== v.audible) { v.audible = on; glide(v.out.gain, on ? 1 : 0, t, 0.3); }
     if (!on) return;
+    zg = true;
     if (v.crowd > 0.01) crowdEvents(v, t, Math.min(1, v.crowd * 1.4));
     if (v.suburb > 0.01) suburbEvents(v, t, Math.min(1, v.suburb * 1.6));
+    zg = false;
   }
   function crowdEvents(v, t, C) {
     var d = v.ev, p, i, sc = 1 / Math.max(0.35, C);
@@ -760,7 +767,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (t >= v.lgh) {                      // laughter: one person or a little group cracking up
       if (room()) {
         var n = Math.random() < 0.35 ? 2 + ((Math.random() * 2) | 0) : 1; p = rnd(-0.8, 0.8);
-        for (i = 0; i < n; i++) laugh(t + i * rnd(0.05, 0.25), pick([125, 160, 205, 250, 290]) * rnd(0.95, 1.05), 3 + ((Math.random() * 5) | 0), rnd(0.22, 0.4) * C, clamp(p + rnd(-0.3, 0.3), -1, 1), d);
+        for (i = 0; i < n; i++) laugh(t + i * rnd(0.05, 0.25), pick([125, 160, 205, 250, 290]) * rnd(0.95, 1.05), 3 + ((Math.random() * 5) | 0), rnd(0.2, 0.36) * C, clamp(p + rnd(-0.3, 0.3), -1, 1), d);
       }
       v.lgh = t + rnd(2.5, 8) * sc;
     }
@@ -879,7 +886,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // a piezo siren: a shrill square swapping between two pitches four times a second over a fast warble, bouncing off the houses.
   // A voice of its own, a state like 'alarm' (starts even while muted); sfx('alarmStop') ends both alarms
   function alarmHouseStart(level) {
-    var v = S.voices.alarmH, t = now(), L = clamp(level, 0, 1) * 0.16;
+    var v = S.voices.alarmH, t = now(), L = clamp(level, 0, 1) * 0.19;
     if (v && !v.dead) { v.killAt = 0; glide(v.out.gain, L, t, 0.05); return; }
     v = V('alarmH');
     v.out = vg(v, 0, S.contBus);
@@ -951,7 +958,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (name === 'crash') lastSfx._crashI = inten;
     var fn = SFX[name];
     shotName = name;
+    zg = !!C3B[name];
     if (fn) fn(t, o, inten, o.pan != null ? clamp(o.pan, -1, 1) : 0, (o.vol != null ? clamp(o.vol, 0, 2) : 1) * (TRIM[name] || 1));
+    zg = false;
   }
 
   var SFX = {
@@ -1284,6 +1293,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // like tone() with a vibrato LFO on the pitch: o.lfo Hz (-> o.lfo1 over the sweep), o.depth cents. Saucers, alien horns, warbles
   function wob(o) {
     var c = S.ctx, t = o.t != null ? o.t : now(), src = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(), nodes = [src, g, l, lg], head = src;
+    if (zg) g.gain.value = 0;
     if (o.wave) src.setPeriodicWave(o.wave); else src.type = o.type || 'sine';
     var sw = o.sweep || o.d || 0.2;
     src.frequency.setValueAtTime(o.f, t);
@@ -1320,7 +1330,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     o = o || {};
     var c = S.ctx, src = c.createBufferSource(), bp = c.createBiquadFilter(), am = c.createGain(), g = c.createGain(), mod = c.createBufferSource(), sh = c.createWaveShaper(), nodes = [src, bp, am, g, mod, sh];
     if (!S.cSpike) { var n = 256, cv = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = x > 0.22 ? Math.pow((x - 0.22) / 0.78, 1.4) * 2.2 : 0; } S.cSpike = cv; }
-    src.buffer = S.white; src.loop = true;
+    src.buffer = S.white; src.loop = true; if (zg) g.gain.value = 0;
     bp.type = 'bandpass'; bp.Q.value = o.q || 1.1; bp.frequency.setValueAtTime(f, t); if (o.f1) bp.frequency.exponentialRampToValueAtTime(o.f1, t + d);
     mod.buffer = S.smooth; mod.loop = true; mod.playbackRate.value = o.rate || 30; sh.curve = S.cSpike;
     am.gain.value = 0; mod.connect(sh); sh.connect(am.gain);
@@ -1838,14 +1848,15 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
      (one lowpass for all its layers); o.duration stretches the long ones (pour, exhale, hookahBubble, doorCreak, zipBag, tvStatic,
      chairScrape, dogGrowl). 'alarmHouse' is a state voice (see alarmHouseStart). */
   var C3B = {
-    glassClink: [0.06, 1, 1], pour: [0.3, 1], gulp: [0.2, 1], shotSlam: [0.1, 1, 2], lighter: [0.3, 1], exhale: [0.3, 1], hookahBubble: [0.15, 1, 1],
-    diceRoll: [0.15, 1, 2], checker: [0.05, 1, 1], crowdCheer: [0.6, 1, 2], barDoor: [0.4, 1, 2], chairScrape: [0.2, 1], poolBreak: [0.3, 1, 2],
-    handshakeSlap: [0.3, 1, 2], footSoft: [0.05, 1, 1], footCreak: [0.15, 1], doorCreak: [0.3, 1], doorLatch: [0.12, 1], lockTick: [0.04, 1, 2],
-    lockOpen: [0.4, 1, 2], safeDial: [0.03, 1, 2], safeOpen: [0.8, 1, 2], lootGrab: [0.06, 1, 2], zipBag: [0.3, 1], dogGrowl: [0.4, 1], dogBark: [0.2, 1, 2],
-    snore: [1.2, 1, 1], wakeGasp: [0.8, 1, 2], tvStatic: [0.3, 1], motionLight: [0.5, 1], powerCut: [0.8, 1, 2], heartbeat: [0.25, 1, 1], whisper: [0.4, 1],
-    click: [0.05, 1, 2]
+    glassClink: [0.06, 3.4, 1], pour: [0.3, 4], gulp: [0.2, 1.6], shotSlam: [0.1, 1, 2], lighter: [0.3, 2.1], exhale: [0.3, 3.7], hookahBubble: [0.15, 1.5, 1],
+    diceRoll: [0.15, 2, 2], checker: [0.05, 1.3, 1], crowdCheer: [0.6, 4.2, 2], barDoor: [0.4, 1.65, 2], chairScrape: [0.2, 1.27], poolBreak: [0.3, 3.4, 2],
+    handshakeSlap: [0.3, 1.33, 2], footSoft: [0.05, 2.4, 1], footCreak: [0.15, 1.1], doorCreak: [0.3, 1.4], doorLatch: [0.12, 1.5], lockTick: [0.04, 6.5, 2],
+    lockOpen: [0.4, 1.16, 2], safeDial: [0.03, 4.7, 2], safeOpen: [0.8, 1.3, 2], lootGrab: [0.06, 8, 2], zipBag: [0.3, 0.66], dogGrowl: [0.4, 1.4], dogBark: [0.2, 1.72, 2],
+    snore: [1.2, 0.95, 1], wakeGasp: [0.8, 1.82, 2], tvStatic: [0.3, 1.19], motionLight: [0.5, 5.6], powerCut: [0.8, 0.91, 2], heartbeat: [0.25, 0.66, 1], whisper: [0.4, 1.3],
+    click: [0.05, 7, 2]
   };
   for (var c3 in C3B) { GAP[c3] = C3B[c3][0]; TRIM[c3] = C3B[c3][1]; if (C3B[c3][2] === 1) LOWPRIO[c3] = 1; else if (C3B[c3][2] === 2) CRIT[c3] = 1; }
+  function laterZ(at, fn) { later(at, function (x) { zg = true; fn(x); zg = false; }); }
   // o.far: one lowpass for every layer of a sound (9 kHz .. ~630 Hz), torn down by the housekeeping tick
   function farIn(t, far, d) {
     far = clamp(far, 0, 1); if (far < 0.02) return undefined;
@@ -1858,7 +1869,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function creak(t, d, f, v, p, o) {
     o = o || {};
     var c = S.ctx, s = c.createOscillator(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter(), g = c.createGain(), l = c.createBufferSource(), lg = c.createGain(), nodes = [s, b1, b2, g, l, lg];
-    var r0 = o.r0 || 40, r1 = o.r1 || 28, q = o.q || 9;
+    var r0 = o.r0 || 40, r1 = o.r1 || 28, q = o.q || 9; g.gain.value = 0;
     s.type = 'sawtooth'; s.frequency.setValueAtTime(r0, t); s.frequency.linearRampToValueAtTime(r1, t + d);
     l.buffer = S.smooth; l.loop = true; l.playbackRate.value = o.wob || 2; lg.gain.value = r0 * 0.22; l.connect(lg); lg.connect(s.frequency);
     b1.type = 'bandpass'; b1.frequency.value = f; b1.Q.value = q; b2.type = 'bandpass'; b2.frequency.value = f * 2.3; b2.Q.value = q * 1.3;
@@ -1880,7 +1891,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     // a shot poured: a glugging stream whose resonance climbs as the glass fills, the hiss of the stream, a splash at the start
     var d = clamp(o.duration || 0.9, 0.3, 3), k = PK(o);
     var c = S.ctx, src = c.createBufferSource(), bp = c.createBiquadFilter(), am = c.createGain(), g = c.createGain(), mod = c.createBufferSource(), mg = c.createGain(), nodes = [src, bp, am, g, mod, mg];
-    src.buffer = S.pink; src.loop = true;
+    src.buffer = S.pink; src.loop = true; g.gain.value = 0;
     bp.type = 'bandpass'; bp.Q.value = 5; bp.frequency.setValueAtTime(420 * k, t); bp.frequency.exponentialRampToValueAtTime(1500 * k, t + d);
     mod.buffer = S.smooth; mod.loop = true; mod.playbackRate.value = 3; mg.gain.value = 0.6; am.gain.value = 0.55;
     mod.connect(mg); mg.connect(am.gain); src.connect(bp); bp.connect(am); am.connect(g);
@@ -1956,9 +1967,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     noise({ t: t, buf: S.pink, d: d * 0.6, hold: d * 0.2, a: 0.12, v: 0.5 * v, flt: { type: 'bandpass', f: 750, f1: 620, q: 1.1, dur: d }, flt2: { type: 'peaking', f: 1900, q: 2, g: 6 }, verb: 0.3 });
     noise({ t: t + 0.05, buf: S.pink, d: d * 0.5, hold: d * 0.2, a: 0.15, v: 0.25 * v, flt: { type: 'bandpass', f: 1500, f1: 1200, q: 1.5, dur: d }, pan: -0.3, verb: 0.3 });
     [[260, 0.05, -0.5], [330, 0.12, 0.4], [210, 0.2, 0.1]].forEach(function (w) {
-      wob({ t: t + w[1], type: 'sawtooth', f: w[0], f1: w[0] * 1.35, sweep: 0.35, d: 0.55, hold: 0.3, a: 0.08, v: 0.045 * v, lfo: 5.5, depth: 30, flt: { type: 'bandpass', f: 900, q: 1.2 }, pan: w[2], verb: 0.35 });
+      wob({ t: t + w[1], type: 'sawtooth', f: w[0], f1: w[0] * 1.35, sweep: 0.35, d: 0.55, hold: 0.3, a: 0.08, v: 0.045 * v, lfo: 5.5, depth: 30, flt: { type: 'bandpass', f: 900, q: 1.2 }, pan: w[2] });
     });
-    later(t + 0.35, function (at) { for (var i = 0; i < 8; i++) noise({ t: at + i * rnd(0.07, 0.14), d: 0.02, a: 0.001, v: rnd(0.12, 0.22) * v, flt: { type: 'bandpass', f: rnd(1100, 1800), q: 1.2 }, pan: i & 1 ? 0.5 : -0.5 }); });
+    laterZ(t + 0.35, function (at) { for (var i = 0; i < 6; i++) noise({ t: at + i * rnd(0.07, 0.14), d: 0.02, a: 0.001, v: rnd(0.12, 0.22) * v, flt: { type: 'bandpass', f: rnd(1100, 1800), q: 1.2 } }); });
     if (I > 0.5) wob({ t: t + 0.25, f: 2300, f1: 3100, sweep: 0.25, d: 0.35, hold: 0.25, a: 0.03, v: 0.03 * v, lfo: 7, depth: 25, pan: 0.6, verb: 0.3 });
   };
   SFX.barDoor = function (t, o, I, p, vol) {
@@ -1988,9 +1999,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     tone({ t: t, f: 700 * k, d: 0.03, a: 0.0005, v: 0.08 * v, pan: p });
     noise({ t: x, d: 0.03, a: 0.0004, v: 0.6 * v, flt: { type: 'bandpass', f: 3000 * k, q: 2.5 }, pan: p, verb: 0.15 });
     bell(x, 2350 * k, [[1, 1, 1], [1.43, 0.6, 0.6]], 0.08, 0.12 * v, { pan: p });
-    later(x + 0.03, function (at) {
-      for (var i = 0; i < 9; i++) { var y = at + Math.pow(Math.random(), 1.3) * 0.7; noise({ t: y, d: 0.02, a: 0.0004, v: rnd(0.25, 0.6) * v * (1 - (y - at)), flt: { type: 'bandpass', f: rnd(2400, 4000) * k, q: 3 }, pan: clamp(p + rnd(-0.6, 0.6), -1, 1) }); }
-      for (var j = 0; j < 3; j++) tone({ t: at + rnd(0.15, 0.8), f: rnd(90, 130), f1: 60, d: 0.08, a: 0.002, v: rnd(0.15, 0.3) * v, pan: clamp(p + rnd(-0.5, 0.5), -1, 1) });
+    laterZ(x + 0.03, function (at) {
+      for (var i = 0; i < 7; i++) { var y = at + Math.pow(Math.random(), 1.3) * 0.7; noise({ t: y, d: 0.02, a: 0.0004, v: rnd(0.25, 0.6) * v * (1 - (y - at)), flt: { type: 'bandpass', f: rnd(2400, 4000) * k, q: 3 }, pan: p }); }
+      for (var j = 0; j < 3; j++) tone({ t: at + rnd(0.15, 0.8), f: rnd(90, 130), f1: 60, d: 0.08, a: 0.002, v: rnd(0.15, 0.3) * v, pan: p });
       noise({ t: at + 0.2, buf: S.brown, d: 1.2, a: 0.2, v: 0.12 * v, flt: { type: 'lowpass', f: 420 }, pan: p });
     });
   };
@@ -2064,7 +2075,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       tone({ t: t + x, f: (150 - i * 12) * k, f1: 70, d: 0.14, a: 0.001, v: 0.6 * vol, pan: p });
       noise({ t: t + x, d: 0.05, a: 0.0006, v: 0.4 * vol, flt: { type: 'bandpass', f: 1500 * k, q: 1.8 }, pan: p, verb: 0.15 });
     });
-    later(t + 0.85, function (at) {
+    laterZ(t + 0.85, function (at) {
       creak(at, 1.1, 260 * k, 1.6 * vol, p, { r0: 26, r1: 18, q: 6, verb: 0.3 });
       noise({ t: at, buf: S.brown, d: 0.9, a: 0.25, v: 0.35 * vol, flt: { type: 'lowpass', f: 260 }, pan: p });
       bell(at + 0.45, 1568, [[1, 1, 1], [2.76, 0.3, 0.5]], 0.9, 0.045 * vol, { verb: 0.5 });
@@ -2622,16 +2633,17 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       [[0, 75, 4], [4, 74, 4], [8, 72, 4], [12, 70, 4]], [[0, 69, 4], [4, 66, 4], [8, 67, 8]]],
     build: function (tr) {
       var c = S.ctx;
-      tr.keys = Pad(tr, { n: 4, type: 'triangle', cut: 2200, q: 0.8, lvl: 0.16, spread: 0.6, dest: [[tr.cho, 1], [tr.dly, 0.55], [tr.verb, 0.3]] });
+      tr.keys = Pad(tr, { n: 4, type: 'triangle', cut: 2200, q: 0.8, lvl: 0.2, spread: 0.6, dest: [[tr.cho, 1], [tr.dly, 0.55], [tr.verb, 0.3]] });
       tr.pad = Pad(tr, { n: 4, type: 'sine', cut: 1200, q: 0.5, lvl: 0.05, spread: 1.4, dest: [[tr.cho, 1], [tr.verb, 0.5]] });
       tr.bub = Pad(tr, { n: 3, type: 'square', cut: 1400, q: 1, lvl: 0.035, dest: [[tr.out, 0.7], [tr.verb, 0.2]] });
-      tr.bass = Mono(tr, { osc: [['sine', -12, 0, 1], ['triangle', 0, 0, 0.55]], cut: 520, q: 0.7, lvl: 0.34, dest: [[tr.out, 1]] });
-      tr.mel = Mono(tr, { osc: [['sawtooth', 0, -5, 1], ['square', 0, 6, 0.5]], cut: 1700, q: 1.2, vib: 12, lvl: 0.055, dest: [[tr.cho, 1], [tr.dly, 0.6], [tr.verb, 0.55]] });
+      tr.bass = Mono(tr, { osc: [['sine', -12, 0, 0.55], ['triangle', 0, 0, 0.8]], cut: 520, q: 0.7, lvl: 0.22, dest: [[tr.out, 1]] });
+      tr.mel = Mono(tr, { osc: [['sawtooth', 0, -5, 1], ['square', 0, 6, 0.5]], cut: 1700, q: 1.2, vib: 12, lvl: 0.07, dest: [[tr.cho, 1], [tr.dly, 0.6], [tr.verb, 0.55]] });
       if (!S.crackle) S.crackle = crackleBuf(c);
       var cr = tn(tr, c.createBufferSource()); cr.buffer = S.crackle; cr.loop = true; tr.srcs.push(cr);
       var hp = tn(tr, c.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 700; cr.connect(hp); tr.crk = tgain(tr, 0, tr.out); hp.connect(tr.crk);
     },
-    step: function (tr, s, t, sp) {
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
       var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4, i, pass = s >> 7;
       if (st === 0) {
         tr.keys.chord(ch.p, t); tr.pad.chord(ch.p, t); tr.bub.chord([ch.p[1] + 12, ch.p[2] + 12, ch.p[3] + 12], t);
@@ -2642,8 +2654,8 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       if (tr.late) return;
       if (st === 4 || st === 12) stab(tr.keys, t, sp * 1.1, 1);
       if (I >= 1 && st === 14 && (bar & 1)) stab(tr.keys, t, sp * 0.6, 0.5);
-      if (st === 8) { kick(tr, t, 0.75); rim(tr, t, 0.2, I >= 3 && (bar & 1)); }
-      if (st === 0) kick(tr, t, 0.42 + I * 0.08);
+      if (st === 8) { kick(tr, t, 0.55); rim(tr, t, 0.22, I >= 3 && (bar & 1)); }
+      if (st === 0) kick(tr, t, 0.32 + I * 0.06);
       if (I >= 3 && st === 11) kick(tr, t, 0.35);
       if ((st & 1) === 0) hat(tr, t, ((st & 3) === 2 ? 0.15 : 0.07) * (I >= 2 ? 1.2 : 1));
       if (I >= 2 && (st & 1)) shaker(tr, t, 0.04);
@@ -2663,14 +2675,15 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     bpm: 60, calm: true,
     ch: [{ b: 40, p: [55, 59, 64, 66] }, { b: 40, p: [55, 59, 64, 67] }, { b: 36, p: [55, 59, 64, 66] }, { b: 35, p: [57, 60, 63, 66] }],
     build: function (tr) {
-      tr.pad = Pad(tr, { n: 4, type: 'sawtooth', cut: 700, q: 1.5, lvl: 0.05, spread: 0.6, dest: [[tr.cho, 1], [tr.verb, 0.7]] });
-      tr.sub = Mono(tr, { osc: [['sine', -12, 0, 1], ['triangle', 0, 0, 0.35]], cut: 300, q: 0.5, lvl: 0.36, dest: [[tr.out, 1]] });
-      tr.glass = Mono(tr, { osc: [['sine', 0, 0, 1], ['sine', 0, 7, 0.8]], cut: 6000, q: 0.5, lvl: 0.028, dest: [[tr.cho, 1], [tr.verb, 0.9]] });
+      tr.pad = Pad(tr, { n: 4, type: 'sawtooth', cut: 700, q: 1.5, lvl: 0.07, spread: 0.6, dest: [[tr.cho, 1], [tr.verb, 0.7]] });
+      tr.sub = Mono(tr, { osc: [['sine', -12, 0, 0.6], ['triangle', 0, 0, 0.6]], cut: 320, q: 0.5, lvl: 0.26, dest: [[tr.out, 1]] });
+      tr.glass = Mono(tr, { osc: [['sine', 0, 0, 1], ['sine', 0, 7, 0.8]], cut: 6000, q: 0.5, lvl: 0.04, dest: [[tr.cho, 1], [tr.verb, 0.9]] });
       tr.piz = Mono(tr, { osc: [['triangle', 0, 0, 1], ['sine', 12, 0, 0.3]], cut: 2200, q: 1, lvl: 0.12, dest: [[tr.out, 0.8], [tr.dly, 0.5], [tr.verb, 0.3]] });
       tr.str = Mono(tr, { osc: [['sawtooth', 0, -8, 1], ['sawtooth', 1, 6, 0.8]], cut: 1600, q: 1.5, vib: 30, lvl: 0.045, dest: [[tr.cho, 1], [tr.verb, 0.6]] });
       tr.ost = Mono(tr, { osc: [['sawtooth', 0, 0, 1], ['square', -12, 0, 0.4]], cut: 500, q: 4, lvl: 0.12, dest: [[tr.out, 1], [tr.dly, 0.2]] });
     },
-    step: function (tr, s, t, sp) {
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
       var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4;
       if (st === 0) {
         tr.pad.chord(ch.p, t); tr.pad.swell(t, beat * 1.5, beat * 1.5, beat, 0.6 + I * 0.2); tr.pad.cutoff(550 + I * 250, t, 1.2);
