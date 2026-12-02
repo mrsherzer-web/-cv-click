@@ -134,6 +134,7 @@ const HCrewStory2 = {
     EST: 3.4,                       // the establishing shot of the villa's street (s)
     SUB_T0: 1.3, SUB_CH: 0.07,      // subtitles: seconds on screen = SUB_T0 + SUB_CH per character (min 2.4 s, touch +10%)
     INTRO: 5.4, BARFRONT: 5.0,      // staged shots: the opening shot, the lux under the LAVA LOUNGE neon (s)
+    DARK: 5,                        // a quiet getaway: seconds with the lux's lights off
   },
 
   /* ======================================================================= lifecycle */
@@ -484,9 +485,10 @@ const HCrewStory2 = {
       this.say(h ? 'hadar' : 'yoav', h ? 'c2_v3h' : 'c2_v3y', 2.5);
       this.say('ido', (s.ido || 0) > 0 ? 'c2_v4b' : 'c2_v4a'); this.say('yoav', 'c2_v5');
     }
-    this.say('nehorai', 'c2_v6', drank ? 4 : 3); this.say('dolev', 'c2_v7', 3); this.say('nehorai', 'c2_v8'); this.say('hadar', 'c2_v9');
-    this.say('yoav', 'c2_v10', 5); this.say('ido', 'c2_v11');
-    this.say('dolev', 'c2_v12', 5); this.say('hadar', 'c2_v13');
+    // the plan first (a short drive: the player may get there before the rest), then why Sami, then the jokes
+    this.say('yoav', 'c2_v10', drank ? 1.5 : 2.5); this.say('ido', 'c2_v11');
+    this.say('dolev', 'c2_v7', 2); this.say('nehorai', 'c2_v8'); this.say('hadar', 'c2_v9');
+    this.say('nehorai', 'c2_v6', 2); this.say('dolev', 'c2_v12', 2.5); this.say('hadar', 'c2_v13');
   },
   arriveVilla() {
     const W = HWorld.crew2;
@@ -572,6 +574,8 @@ const HCrewStory2 = {
     } else {
       this.setStep('toAlley');
       this.music('free', 0);
+      // a quiet exit: lights off to the end of Sami's street, then on (Ido's "engine running, lights off")
+      const car = this.car; if (car && car.rig.setLights) { car.rig.setLights(false); this.at(this.C.DARK, () => { if (this.car === car && car.rig.setLights && car.rig.group.parent) { car.rig.setLights(true); this.sfx('lockTick', { vol: 0.4 }); } }); }
       this.say('ido', 'c2_g_q1', 1.2); this.say('dolev', 'c2_g_q2', 2); this.say('yoav', 'c2_g_q3', 2);
     }
     HHud.fade(0, 0.8);
