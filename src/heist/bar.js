@@ -148,7 +148,7 @@ const HBar = {
     if (this.active) this.close();
     if (!H || !H.T || !H.renderer || !window.HModels) return false;
     o = o || {}; this.H = H; this.o = o; this.run++;
-    this._yaw = undefined; this._sqb = 0; this._sqc = null; this._camBlend = 0; this._lastCam = null; this._muf = 1; this._ledT = 0; this._frame = 0; this._keys = null; this._slow = false; this._skipReq = false; this._tap = false; this._roll = false; this._choice = -1; this.fp = null; this.cp = null; this.sc = null; this.duel = null; this._hid = null;
+    this._yaw = undefined; this._wob = 0; this._burn = 0; this._vigO = -1; this._sqb = 0; this._sqc = null; this._camBlend = 0; this._lastCam = null; this._muf = 1; this._ledT = 0; this._frame = 0; this._keys = null; this._slow = false; this._skipReq = false; this._tap = false; this._roll = false; this._choice = -1; this.fp = null; this.cp = null; this.sc = null; this.duel = null; this._hid = null;
     const T = H.T; this.q = H.q || 'high'; this._own = []; this._R = HX.rng(4471); this._cars = []; this._lights = [];
     this.S = { t: 0, time: 0, msg: [], act: null, said: {}, juke: 0, dice: null, cut: 0.5, rounds: [], done: false, dealt: false, cool: {}, beat: 0 };
     this._v = new T.Vector3(); this._v2 = new T.Vector3(); this._v3 = new T.Vector3(); this._q = new T.Quaternion();
@@ -811,6 +811,11 @@ const HBar = {
     const glassM = S({ color: lin(0xc8d8e0), roughness: 0.05, metalness: 0.1, envMap: this._env, envMapIntensity: 1.3, transparent: true, opacity: 0.45, depthWrite: false });
     N.arak = B({ color: lin(0xf4f0e0), transparent: true, opacity: 0.85 }); N.lemon = B({ color: lin(0xf0e060), transparent: true, opacity: 0.85 }); N.water = B({ color: lin(0xc8e8f8), transparent: true, opacity: 0.5 });
     N.served = mk(shotG, glassM, 0, 1.11, 0); N.served.visible = false; N.servedLiq = mk(liqG, N.arak, 0, -0.008, 0, N.served);
+    N.pourB = new T.Group(); N.pourB.visible = false; sc.add(N.pourB); // grip at the origin, neck along +y
+    const bm = S({ color: lin(0xd8e8f0), roughness: 0.06, metalness: 0.1, envMap: this._env, envMapIntensity: 1.3, transparent: true, opacity: 0.72 });
+    mk(G(new T.CylinderGeometry(0.034, 0.034, 0.2, 10)), bm, 0, 0.05, 0, N.pourB); mk(G(new T.CylinderGeometry(0.013, 0.034, 0.05, 10)), bm, 0, 0.175, 0, N.pourB);
+    mk(G(new T.CylinderGeometry(0.012, 0.013, 0.07, 8)), bm, 0, 0.235, 0, N.pourB); mk(G(new T.BoxGeometry(0.05, 0.08, 0.012)), S({ color: lin(0xe8e2d0), roughness: 0.7 }), 0, 0.04, 0.034, N.pourB);
+    const stG = G(new T.CylinderGeometry(0.0035, 0.0045, 1, 5)); stG.translate(0, 0.5, 0); N.stream = mk(stG, B({ color: lin(0xf4f0e0), transparent: true, opacity: 0.6 })); N.stream.visible = false;
     N.empties = []; for (let i = 0; i < 12; i++) { const m = mk(shotG, glassM, 0, 1.11, 0); m.visible = false; N.empties.push(m); } N.ei = 0;
     // the dice: two ivory (you) and two red (Nehorai), each its own box so a face can be relabelled
     N.dice = []; for (let i = 0; i < 4; i++) { const g = G(new T.BoxGeometry(0.026, 0.026, 0.026)); const m = mk(g, S({ map: this.X[i < 2 ? 'diceA' : 'diceB'], roughness: 0.35, envMap: this._env, envMapIntensity: 0.4 })); m.visible = false; m.castShadow = this.q !== 'low'; const d = { m, g, vals: [1, 6, 2, 5, 3, 4] }; N.dice.push(d); this.relabel(d, 2, 1); }
@@ -1036,6 +1041,7 @@ const HBar = {
       case 'walker': case 'bartender': {
         p.at += dt * (p.spd > 0.2 ? p.spd / 1.35 : 1);
         if (p.spd > 0.2) rig.setPose('walk', p.at, 1);
+        else if (p.role === 'bartender' && p.pourK > 0.02) { rig.setPose('idle', t + ph, 1); this.bl(rig, 'point', t, 1, 0.8 * p.pourK, 'armR'); }
         else if (p.role === 'bartender' && p.serve) rig.setPose(this.pose('talk', 'idle'), t, p.serve.k || 0.7);
         else rig.setPose('idle', t + ph, 1);
         break; }
@@ -1062,8 +1068,9 @@ const HBar = {
     // bartender
     const B = p; if (!B.serve) { B.next -= dt; if (B.next <= 0) { const zs = this.people.filter(q => q.role === 'stool' || q.role === 'lean').map(q => q.z); B.serve = { z: zs.length ? zs[(Math.random() * zs.length) | 0] : -5.9, t: 2.5 + Math.random() * 3, k: 0.6 }; B.next = 6 + Math.random() * 9; } }
     const tz = B.serve ? B.serve.z : B.home, dz = tz - B.z;
-    if (Math.abs(dz) > 0.08) { const sp = Math.min(1.5, Math.abs(dz) * 3); B.spd = sp; B.z += Math.sign(dz) * Math.min(Math.abs(dz), sp * dt); B.h = this.turn(B.h, dz > 0 ? 0 : Math.PI, 8 * dt); B.x = -6.6; }
-    else { B.spd = 0; B.h = this.turn(B.h, Math.PI / 2, 6 * dt); if (B.serve && !B.serve.player) { B.serve.t -= dt; if (B.serve.t <= 0) B.serve = null; } }
+    if (Math.abs(dz) > 0.08) { const sp = Math.min(1.5, Math.abs(dz) * 3); B.spd = sp; B.z += Math.sign(dz) * Math.min(Math.abs(dz), sp * dt); B.h = this.turn(B.h, dz > 0 ? 0 : Math.PI, 8 * dt); B.x = HX.lerp(B.x, -6.6, Math.min(1, dt * 4)); B.pour = 0; }
+    else { B.spd = 0; B.h = this.turn(B.h, Math.PI / 2, 6 * dt); B.x = HX.lerp(B.x, B.serve ? -6.05 : -6.6, Math.min(1, dt * 3));
+      if (B.serve && !B.serve.player) { const S2 = B.serve; S2.at = (S2.at || 0) + dt; B.pour = S2.at > 0.35 && S2.at < 1.7 ? 1 : 0; B.pourAt = B.pourAt || {}; B.pourAt.x = this.C.BARX - 0.22; B.pourAt.z = S2.z; S2.t -= dt; if (S2.t <= 0) { B.serve = null; B.pour = 0; } } }
   },
   // Nehorai + Dolev mid-game (before you sit): dice, move checkers, hookah drags, sunk back, laughs
   animNd(dt) {
@@ -1361,6 +1368,7 @@ const HBar = {
     c.fov = 62 + Math.sin(t * 0.47) * 3.5 * e; c.updateProjectionMatrix();
     c.lookAt(lx + swx, ly + 0.05 + swy, lz);
     if (e > 0.02) c.rotateZ(Math.sin(t * 0.61) * 0.055 * e);
+    if (this._wob > 0) { const w = this._wob * this._wob, tt = this.S.time; this._wob = Math.max(0, this._wob - rdt * 0.8); c.rotateZ(Math.sin(tt * 7.5) * 0.065 * w); c.rotateX(Math.sin(tt * 5.3 + 1) * 0.03 * w); c.fov += 4.5 * w * (0.6 + 0.4 * Math.sin(tt * 4)); c.updateProjectionMatrix(); }
     cam.x = c.position.x; cam.y = c.position.y; cam.z = c.position.z;
     this.camHide(c.position, lx, ly, lz, A);
   },
@@ -1429,6 +1437,7 @@ const HBar = {
     for (const cu of N.curtain) { cu.o += (near - cu.o) * Math.min(1, dt * 5); cu.g.position.x = ex + cu.sd * (0.31 + cu.o * 0.36); cu.g.scale.x = 1 - cu.o * 0.42; cu.g.rotation.z = cu.sd * Math.sin(t * 2.3) * 0.01 * cu.o; }
     if (N.door) { const u = S.door || 0, e = u * u * (3 - 2 * u); N.door.rotation.y = -e * 1.95; }
     if (S.gate !== undefined) N.gate.rotation.y = (S.gate * S.gate * (3 - 2 * S.gate)) * Math.PI * 0.48;
+    this.pourStep(dt);
     // lava wax
     for (const l of N.lava) for (const b of l.bl) { const u = 0.5 + 0.5 * Math.sin(t * b.sp + b.ph); b.m.position.set(l.x + Math.sin(t * 0.3 + b.ph) * 0.008, l.y + 0.14 + u * 0.24, l.z); const s = 0.016 + 0.012 * Math.sin(b.ph * 3); b.m.scale.set(s, s * (1.2 + 0.5 * Math.abs(Math.cos(t * b.sp + b.ph))), s); }
     // pool shot animation
@@ -1445,6 +1454,17 @@ const HBar = {
     // the street lights inside flicker a little (lava + neon)
     if (S.lightsIn) { const o = L.out; if (o[0]) o[0].intensity = 1.1 + 0.15 * Math.sin(t * 2.3) + 0.08 * Math.sin(t * 7.1); if (o[1]) o[1].intensity = 1.05 + (Math.random() < 0.01 ? -0.6 : 0); }
     L.nook.intensity = this._nookI || this.NOOK_I;
+  },
+  pourStep(dt) {
+    const B = this.bartender, N = this.N; if (!B || !N.pourB) return;
+    B.pourK = HX.clamp((B.pourK || 0) + (B.pour ? dt * 3.5 : -dt * 3), 0, 1);
+    if (B.pourK <= 0.01 || !B.rig.handR || !B.pourAt) { N.pourB.visible = false; N.stream.visible = false; return; }
+    const v = this._v3, hp = this._v; B.rig.group.updateMatrixWorld(); B.rig.handR.getWorldPosition(hp);
+    const gx = B.pourAt.x, gy = 1.17, gz = B.pourAt.z, k = B.pourK * B.pourK * (3 - 2 * B.pourK);
+    v.set(gx - hp.x, gy - hp.y, gz - hp.z).normalize(); const up = this._v2.set(0, 1, 0); v.lerp(up, 1 - k).normalize();
+    N.pourB.visible = true; N.pourB.position.copy(hp); N.pourB.quaternion.setFromUnitVectors(up, v);
+    const tip = up.copy(v).multiplyScalar(0.27).add(hp), dx = gx - tip.x, dy = gy - 0.02 - tip.y, dz = gz - tip.z, L = Math.hypot(dx, dy, dz);
+    N.stream.visible = !!B.pourAt.liq && k > 0.85 && dy < 0 && L < 0.9; if (N.stream.visible) { N.stream.position.copy(tip); N.stream.scale.set(1, L, 1); N.stream.quaternion.setFromUnitVectors(this._v2.set(0, 1, 0), v.set(dx / L, dy / L, dz / L)); }
   },
   drawLed(pal) {
     const { c, d } = this._led, S = this.S, t = S.t, w = c.width, h = c.height, col = (p, k) => `rgb(${(p[0] * 255 * k) | 0},${(p[1] * 255 * k) | 0},${(p[2] * 255 * k) | 0})`;
@@ -1559,13 +1579,15 @@ const HBar = {
             this.sayNow('bar', line, 2.2); if (k2 === 'water' && m.id !== 'yoav') HHud.toast(t('br_cut'), '#ffb46a'); }
         } else if (s.st === 1) { // the pour
           const u = s.t - s.t0; if (!N.served.visible) { N.served.visible = true; N.served.position.set(C.BARX - 0.14, 1.11, s.slot); N.servedLiq.material = s.kind2 === 'shot' ? N.arak : s.kind2 === 'lemon' ? N.lemon : N.water; N.servedLiq.visible = false; this.sfx('pour', 'pop', { vol: 0.5 }); }
-          if (u > 0.45) N.servedLiq.visible = true;
-          if (u > 1.0) { s.st = 2; s.t0 = s.t; N.served.visible = false; this.showProp(m.rig, 'glass', true); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = true; this.sfx('glassClink', 'coin', { vol: 0.35 }); }
+          if (B) { B.pour = u > 0.08 && u < 1.25 ? 1 : 0; B.pourAt = { x: C.BARX - 0.14, z: s.slot, liq: N.servedLiq.material }; }
+          if (u > 0.75) N.servedLiq.visible = true;
+          if (u > 1.4) { s.st = 2; s.t0 = s.t; N.served.visible = false; if (B) B.pour = 0; this.showProp(m.rig, 'glass', true); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = true; this.sfx('glassClink', 'coin', { vol: 0.35 }); }
         } else if (s.st === 2) { // down it
           const k = HX.clamp((s.t - s.t0) / 1.6, 0, 1); s.pose = [this.pose('shot', 'cheer'), undefined, k]; s.low = true;
           if (k >= 0.45 && !s.gulp) { s.gulp = true; this.sfx('gulp', null, { vol: 0.5 }); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = false; }
           if (k >= 0.75 && !s.slam) { s.slam = true; this.sfx('shotSlam', 'impact', { vol: 0.4 }); this.showProp(m.rig, 'glass', false); this.putEmpty(s.slot);
-            if (s.kind2 === 'shot') { H.doFlash && H.doFlash(1, 0.72, 0.4, 0.1 + 0.03 * m.shots); H.cam.shake = 0.25 + 0.05 * m.shots; } }
+            if (s.kind2 === 'shot') { H.doFlash && H.doFlash(1, 0.72, 0.4, 0.1 + 0.03 * m.shots); H.cam.shake = 0.25 + 0.05 * m.shots; if (m === this.cur()) { this._wob = 1; this._burn = 1; } s.exh = s.t + 0.55; } }
+          if (s.exh && s.t >= s.exh) { s.exh = 0; this.sfx('exhale', null, { vol: 0.4 }); }
           if (k >= 1) { s.st = 3; s.t0 = s.t; this.drank(m, s.kind2); }
         } else { s.pose = [this.pose('barLean', 'lean'), undefined, 1]; if (s.t - s.t0 > 0.9) { if (B) B.serve = null; m.spot = 'lean'; done(); } }
         break; }
@@ -1927,10 +1949,11 @@ const HBar = {
       <div class="br-choice"><button data-c="0"><kbd>E</kbd><span></span></button><button data-c="1"><kbd>Q</kbd><span></span></button></div>
       <div class="br-duel"><div class="br-dh"></div><div class="br-row">${side('you', this.curId || 'ido')}<div class="vs">VS</div>${side('him', 'nehorai')}</div><div class="br-msg"></div><button class="br-roll"></button></div>
       <button class="br-skip"></button>`;
+    root.insertAdjacentHTML('afterbegin', '<div class="br-vig"></div>');
     const host = HHud.el || this.H.stage; host.insertBefore(root, host.firstChild);
     const q = s => root.querySelector(s);
     this.$ = { root, crew: q('.br-crew'), sub: q('.br-sub'), subP: q('.br-sub .pf'), subN: q('.br-sub b'), subT: q('.br-sub span'), choice: q('.br-choice'), duel: q('.br-duel'), dh: q('.br-dh'), msg: q('.br-msg'), roll: q('.br-roll'), skip: q('.br-skip'), tap: q('.br-tap'),
-      you: q('.br-side.you'), him: q('.br-side.him') };
+      you: q('.br-side.you'), him: q('.br-side.him'), vig: q('.br-vig') };
     this.$.skip.textContent = t('br_skip'); this.$.skip.hidden = true; this.$.roll.textContent = t('br_roll');
     this.$.crew.querySelectorAll('.br-m').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); this.setActive(el.dataset.id, true); }));
     this.$.skip.addEventListener('pointerdown', e => { e.stopPropagation(); this._skipReq = true; });
@@ -1977,6 +2000,8 @@ const HBar = {
     if (this._sub && S.time > this._sub.until) { this._sub = null; $.sub.classList.remove('on'); }
     if (!this._sub && S.msg.length && this.phase !== 'seat') { const m = S.msg[0]; m.d -= rdt; if (m.d <= 0) { S.msg.shift(); this.sayNow(m.who, m.key); } }
     $.tap.classList.toggle('on', this.phase === 'seat');
+    { const A0 = this.cur(), bz = A0 && this.phase !== 'walkin' ? HX.clamp(A0.buzz, 0, 1) : 0; this._burn = Math.max(0, (this._burn || 0) - rdt * 0.45); const o = Math.max(this._burn * this._burn * 0.85, (bz - 0.15) * 0.42);
+      if (Math.abs(o - (this._vigO || 0)) > 0.01) { this._vigO = o; $.vig.style.opacity = Math.max(0, o).toFixed(3); } }
     this._hudT = (this._hudT || 0) - rdt; if (this._hudT > 0) return; this._hudT = 1 / 15;
     const A = this.cur();
     $.crew.classList.toggle('hide', this.phase === 'walkin' || this.phase === 'seat');
@@ -1990,6 +2015,7 @@ const HBar = {
   },
   CSS: `
   #br-ui { position:absolute; inset:0; pointer-events:none; font-family: var(--body, system-ui); color:#fff; }
+  #br-ui .br-vig { position:absolute; inset:0; pointer-events:none; opacity:0; background: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0,0,0,0) 52%, rgba(110,28,8,.42) 80%, rgba(50,8,2,.78) 100%); }
   #br-ui .br-tap { position:absolute; inset:0; display:none; pointer-events:auto; }
   #br-ui .br-tap.on { display:block; }
   #br-ui .br-crew { position:absolute; right:18px; top:250px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top right; transition: opacity .3s; }
