@@ -129,6 +129,7 @@ const HBar = {
   FACES: { yoav: ['crew_faces', 0, 3], hadar: ['crew_faces', 1, 3], ido: ['crew_faces', 2, 3], nehorai: ['crew2_faces', 0, 2], dolev: ['crew2_faces', 1, 2] },
   ACC: { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', bouncer: '#c9b8ff', bar: '#ffb46a', queue: '#9fb3c8', dj: '#ff4fd8', str: '#ffe08a', toilet: '#9fb3c8' },
   IDS: ['ido', 'hadar', 'yoav'],
+  NOOK_I: 1.3, // the paper lantern over the shesh-besh table
 
   cur() { return this.members[this.ci] || null; },
   member(id) { return this.members.find(m => m.id === id) || null; },
@@ -147,7 +148,7 @@ const HBar = {
     if (this.active) this.close();
     if (!H || !H.T || !H.renderer || !window.HModels) return false;
     o = o || {}; this.H = H; this.o = o; this.run++;
-    this._yaw = undefined; this._sqb = 0; this._sqc = null; this._camBlend = 0; this._lastCam = null; this._muf = 1; this._ledT = 0; this._frame = 0; this._keys = null; this._slow = false; this._skipReq = false; this._tap = false; this._roll = false; this._choice = -1; this.fp = null; this.cp = null; this.sc = null; this.duel = null;
+    this._yaw = undefined; this._sqb = 0; this._sqc = null; this._camBlend = 0; this._lastCam = null; this._muf = 1; this._ledT = 0; this._frame = 0; this._keys = null; this._slow = false; this._skipReq = false; this._tap = false; this._roll = false; this._choice = -1; this.fp = null; this.cp = null; this.sc = null; this.duel = null; this._hid = null;
     const T = H.T; this.q = H.q || 'high'; this._own = []; this._R = HX.rng(4471); this._cars = []; this._lights = [];
     this.S = { t: 0, time: 0, msg: [], act: null, said: {}, juke: 0, dice: null, cut: 0.5, rounds: [], done: false, dealt: false, cool: {}, beat: 0 };
     this._v = new T.Vector3(); this._v2 = new T.Vector3(); this._v3 = new T.Vector3(); this._q = new T.Quaternion();
@@ -207,7 +208,7 @@ const HBar = {
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
     this._own = []; this._cars = []; this._lights = []; this.people = []; this.dice = null;
     if (this.$) { this.$.root.remove(); this.$ = null; }
-    this.members = []; this.scene = null; this.S = null; this.fx = null; this.N = null; this.nd = null; this.bartender = null;
+    this._hid = null; this.members = []; this.scene = null; this.S = null; this.fx = null; this.N = null; this.nd = null; this.bartender = null;
     this._last = res;
     return res;
   },
@@ -516,12 +517,12 @@ const HBar = {
     this.fog = new T.FogExp2(0x1b1222, 0.03); sc.fog = this.fog;
     // ---------------- floors, walls, ceiling
     b.fq('floor', -8, -8.4, 8, 0, 0, 0xffffff, 'w'); b.fq('floor', -8, -13, 3.4, -8.4, 0, 0xffffff, 'w');
-    b.fq('tile', 3.4, -13, 8, -8.4, 0.003, 0xffffff, 'w');
+    b.fq('tile', 3.4, -13, 8, -8.4, 0.003, 0x6c6a66, 'w');
     b.bb('gloss', -3, 0, -11, 3, 0.03, -7.5, 0x121016); b.bb('metal', -3.04, 0, -7.5, 3.04, 0.035, -7.44, 0x8a8478); b.bb('metal', 3, 0, -11, 3.04, 0.035, -7.5, 0x8a8478);
     b.bb('brick', -8.25, 0, -13.2, -8, RM.h, 0.3, 0xa89a90);
     b.bb('plaster', -8, 0, -13.25, 3.4, RM.h, -13, 0x4a2733);
     const aquaWall = (x0, z0, x1, z1, y0, y1) => { const lo = Math.min(y1, 0.98), hi = Math.max(y0, 1.12);
-      if (lo > y0) b.bb('aqua', x0, y0, z0, x1, lo, z1, 0x9bd3d7); if (y1 > 0.98 && y0 < 1.12) b.bb('aqua', x0, Math.max(y0, 0.98), z0, x1, Math.min(y1, 1.12), z1, 0x2a86b0); if (y1 > hi) b.bb('aqua', x0, hi, z0, x1, y1, z1, 0xc6e9e0); };
+      if (lo > y0) b.bb('aqua', x0, y0, z0, x1, lo, z1, 0x3a8990); if (y1 > 0.98 && y0 < 1.12) b.bb('aqua', x0, Math.max(y0, 0.98), z0, x1, Math.min(y1, 1.12), z1, 0x114a68); if (y1 > hi) b.bb('aqua', x0, hi, z0, x1, y1, z1, 0x4f9894); };
     aquaWall(3.4, -13.25, 3.55, -13, 0, RM.h); aquaWall(4.75, -13.25, 8, -13, 0, RM.h); aquaWall(3.55, -13.25, 4.75, -13, 2.2, RM.h);
     aquaWall(8, -13, 8.25, -8.4, 0, RM.h);
     b.bb('plaster', 8, 0, -8.4, 8.25, RM.h, 0, 0x2f2b3d);
@@ -655,7 +656,7 @@ const HBar = {
     // light pools on the floor / tops under the practicals (additive decals), tea-light candles on the tables
     const pool = (x, z, r, col, y) => b.fq('pool', x - r, z - r, x + r, z + r, y || 0.006, col);
     for (const z of [-2.9, -4.95, -7.0, -9.0]) { pool(BX - 0.25, z, 0.55, 0x6a3a14, 1.086); pool(BX + 0.5, z, 1.1, 0x3a2410); }
-    pool(-6.4, -5.75, 2.2, 0x4a0a2a); pool(-0.9, 0.6, 1.0, 0x3a0808); pool(C.TABLE.x, C.TABLE.z, 1.6, 0x2a2418); pool(P.x, P.z, 1.7, 0x2a2a1a, 0.81);
+    pool(-6.4, -5.75, 2.2, 0x4a0a2a); pool(-0.9, 0.6, 1.0, 0x3a0808); pool(C.TABLE.x, C.TABLE.z, 1.5, 0x3a2008); pool(7.5, -12.4, 1.3, 0x2a1606); pool(P.x, P.z, 1.7, 0x2a2a1a, 0.81);
     pool(-1.7, -9.6, 1.4, 0x3a0a32, 0.034); pool(1.7, -9.6, 1.4, 0x08323a, 0.034); pool(0, -8.6, 1.8, 0x1a0a2a, 0.034); pool(C.LAVA.x, C.LAVA.z, 0.7, 0x4a1a06); pool(7.6, -7.1, 0.6, 0x4a1a06);
     pool(4.5, 1.6, 1.6, 0x3a1a0a); pool(4.0, 0.9, 0.7, 0x4a4030); pool(5.0, 0.9, 0.7, 0x4a4030); pool(-4.6, 3.0, 2.4, 0x3a2408); pool(7.6, -0.6, 0.9, 0x4a2a08);
     this.candles = [];
@@ -679,7 +680,7 @@ const HBar = {
   // flower decal, the open wooden backgammon board mid-game, a folded chessboard, phones, a plate, the ashtray, glasses,
   // garinim shells, the bingo box, the hookah, the glass fire-exit door with push bars, a paper lantern
   buildNook(b, T, solid, R) {
-    const C = this.C, TB = C.TABLE, ty = 0.46, x0 = TB.x - TB.w / 2, x1 = TB.x + TB.w / 2, z0 = TB.z - 0.35, z1 = TB.z + 0.35;
+    const C = this.C, RM_H = C.ROOM.h, TB = C.TABLE, ty = 0.46, x0 = TB.x - TB.w / 2, x1 = TB.x + TB.w / 2, z0 = TB.z - 0.35, z1 = TB.z + 0.35;
     // the east couch (Nehorai's) and the back couch: a base, tufted seat cushions, big loose back pillows, a low frame
     const couch = (ax0, az0, ax1, az1, backSide) => {
       b.bb('vc', ax0, 0, az0, ax1, 0.16, az1, 0x6a4a10);
@@ -737,7 +738,15 @@ const HBar = {
     b.bb('vc', 5.05, 1.38, -12.99, 5.17, 1.5, -12.95, 0xc82020); b.bb('vc', 7.97, 1.22, -9.6, 8, 1.3, -9.52, 0xf0f0ea);
     b.k = 2.2; b.qd('neon', 7.96, 2.45, -10.8, 1.6, 0.4, -Math.PI / 2, this.P.n_shesh); b.k = 1;
     // the paper lantern over the table
-    b.cy('vc', TB.x, 2.9, TB.z, 0.006, 0.5, 0x111111, 4); b.k = 1.8; b.sp('emi', TB.x, 2.65, TB.z, 0.26, 0.24, 0.26, 0xfff0d8, 0, 6, 10); b.k = 1;
+    b.cy('vc', TB.x, 2.4, TB.z, 0.006, RM_H - 2.4, 0x111111, 4); b.k = 1.6; b.sp('emi', TB.x, 2.18, TB.z, 0.24, 0.22, 0.24, 0xffc48a, 0, 6, 10); b.k = 1;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; b.cy('vc', TB.x + Math.cos(a) * 0.235, 2.04, TB.z + Math.sin(a) * 0.235, 0.004, 0.3, 0x6a4a2a, 3); } // the bamboo ribs
+    // string lights over the couches (east wall + back wall): warm bulbs on a sagging cable, the room's other practical
+    this.bulbs = [];
+    const string = (ax, az, bx2, bz2, n) => { b.cable('vc', ax, 2.5, az, bx2, 2.5, bz2, 0.16, 0.006, 0x14100c, 10);
+      for (let i = 1; i < n; i++) { const u = i / n, x = HX.lerp(ax, bx2, u), z = HX.lerp(az, bz2, u), y = 2.5 - 0.16 * 4 * u * (1 - u) - 0.035; b.k = 3.2; b.sp('emi', x, y, z, 0.022, 0.028, 0.022, 0xffc070, 0, 4, 5); b.k = 1; this.bulbs.push([x, y, z]); } };
+    string(7.92, -12.92, 7.92, -10.8, 7); string(7.92, -10.8, 7.92, -8.5, 7); string(4.9, -12.92, 7.92, -12.92, 10);
+    // the alley behind the glass fire exit: a dim blue glow (a lamp out there), so the door reads as glass at night
+    b.bb('emi', 3.58, 0.05, -13.62, 4.72, 2.15, -13.6, 0x0d1424); b.k = 2; b.bb('emi', 3.7, 1.95, -13.61, 4.6, 2.1, -13.59, 0x30486e); b.k = 1;
     // the hookah base and stem (the coals and the hose are dynamic)
     const hx = 7.0, hz = -11.55; this.hookahAt = { x: hx, z: hz };
     b.sp('glass', hx, 0.13, hz, 0.12, 0.13, 0.12, 0xffffff, 0, 6, 10); b.sp('water', hx, 0.09, hz, 0.1, 0.07, 0.1, 0x2a9a9a, 0, 5, 10);
@@ -792,7 +801,7 @@ const HBar = {
     // static light shafts under the practicals (one merged mesh)
     const b = this.builder(); this.M.shaft = own(this.shaftMat(T, false));
     for (const z of [-2.9, -4.95, -7.0, -9.0]) b.cy('shaft', C.BARX - 0.25, 0.05, z, 0.85, 2.05, 0x8a5a2a, 14, 0.12, undefined, true);
-    b.cy('shaft', P.x, 0.82, P.z, 0.95, 0.9, 0x4a4a30, 14, 0.5, undefined, true); b.cy('shaft', C.TABLE.x, 0.4, C.TABLE.z, 1.3, 2.2, 0x40362a, 14, 0.2, undefined, true);
+    b.cy('shaft', P.x, 0.82, P.z, 0.95, 0.9, 0x4a4a30, 14, 0.5, undefined, true); b.cy('shaft', C.TABLE.x, 0.46, C.TABLE.z, 0.95, 1.52, 0x2e1c0c, 14, 0.2, undefined, true);
     for (const x of [4.0, 5.0]) b.cy('shaft', x, 0.0, 0.9, 0.5, 2.46, 0x5a4a38, 12, 0.04, undefined, true);
     b.cy('shaft', -4.6, 0, 3.0, 2.0, 4.44, 0x5a3a14, 14, 0.12, undefined, true);
     b.flush(sc); sc.traverse(o2 => { if (o2.name === 'br-shaft') o2.renderOrder = 4; });
@@ -832,7 +841,8 @@ const HBar = {
     const Pl = C.POOL, sp = L.pool = add(new T.SpotLight(0xffe2b0, 2.4, 7.5, 0.95, 0.6, 2)); sp.position.set(Pl.x, 1.7, Pl.z); sp.target.position.set(Pl.x, 0, Pl.z); sc.add(sp.target);
     if (!low) { sp.castShadow = true; const ms = this.q === 'high' ? 1024 : 512; sp.shadow.mapSize.set(ms, ms); sp.shadow.bias = -0.0006; sp.shadow.normalBias = 0.02; sp.shadow.camera.near = 0.2; sp.shadow.camera.far = 7; }
     L.dj = low ? [P(0xff2ad4, 1.8, 9, 0, 2.6, -10)] : [P(0xff2ad4, 1.7, 8, -2, 2.6, -10), P(0x2ae8ff, 1.7, 8, 2, 2.6, -10)];
-    L.nook = P(0xffe4c4, 1.7, 7.5, C.TABLE.x - 0.1, 2.45, C.TABLE.z + 0.1);
+    L.nook = P(0xffc08a, this.NOOK_I, 3.7, C.TABLE.x, 2.1, C.TABLE.z);
+    if (!low) { L.string = P(0xffa860, 0.6, 2.7, 7.5, 2.35, -12.5); L.coal = P(0xff5a1a, 0.3, 2.3, this.hookahAt.x, 0.8, this.hookahAt.z); }
     L.out = low ? [P(0xffa850, 2.6, 13, -4.6, 4.3, 3.1)] : [P(0xffa850, 2.6, 13, -4.6, 4.3, 3.1), P(0xff5a3a, 2.4, 7, 4.5, 3.0, 1.5)];
     // inside, the street lights become the lava-lamp glow and the pink neon spill (moving a light never recompiles)
     L.outIn = [[0xff5a1a, 1.2, 4, 6.6, 0.9, -4.0], [0xff3a9a, 1.1, 5.5, -7.2, 2.8, -5.75]];
@@ -864,11 +874,13 @@ const HBar = {
     const haze = []; for (let i = 0; i < NH; i++) haze.push({ x: -7.5 + R() * 15.5, y: 1.3 + R() * 1.7, z: -12.6 + R() * 12.2, s: 1.6 + R() * 1.8, r: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, a: 0.05 + R() * 0.05 });
     const smoke = []; for (let i = 0; i < NS; i++) smoke.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1, s0: 0.1, s1: 0.6, r: 0, vr: 0, a: 0.2 });
     this.fx = { mesh, iPos, iCol, iSR, haze, smoke, glows, NH, NS, si: 0, emit: this.emitters(), col: [0, 0, 0], cnt: 0 };
+    this.fx.outE = this.fx.emit.filter(e => e.tag === 'out'); this.fx.coalE = this.fx.emit.find(e => e.tag === 'coal') || null;
   },
   glowList() { // halos around practical lights: [x, y, z, size, hex, intensity, kind] (kind: 0 steady, 1 DJ pulse, 2 flicker, 3 outside only)
     const C = this.C, L = [];
     for (const z of [-2.9, -4.95, -7.0, -9.0]) L.push([C.BARX - 0.25, 2.12, z, 0.7, 0xffb060, 0.5, 0]);
-    L.push([C.POOL.x, 1.68, C.POOL.z, 1.4, 0xfff0c8, 0.25, 0], [C.TABLE.x, 2.65, C.TABLE.z, 1.3, 0xffe8c8, 0.35, 0]);
+    L.push([C.POOL.x, 1.68, C.POOL.z, 1.4, 0xfff0c8, 0.25, 0], [C.TABLE.x, 2.18, C.TABLE.z, 1.15, 0xffb070, 0.42, 0], [4.15, 2.42, -12.86, 0.6, 0x2aff7a, 0.22, 0]);
+    (this.bulbs || []).forEach((p, i) => { if (i % 2 === 0) L.push([p[0] - 0.02, p[1], p[2], 0.26, 0xffa850, 0.32, 0]); });
     for (const [x, y, z] of this.lavaPos) L.push([x, y + 0.28, z, 0.55, 0xff5a1a, 0.5, 2]);
     L.push([-7.85, 2.98, -5.75, 2.6, 0xff4fae, 0.22, 2], [0, 2.92, -12.85, 3.0, 0x3ae8ff, 0.18, 0], [7.9, 2.45, -10.8, 1.4, 0xb7e36a, 0.2, 0], [7.9, 2.35, -2.7, 0.8, 0xff2a5a, 0.3, 2]);
     L.push([-1.7, 3.05, -11.3, 0.5, 0xffffff, 0.6, 1], [0, 3.05, -11.3, 0.5, 0xffffff, 0.6, 1], [1.7, 3.05, -11.3, 0.5, 0xffffff, 0.6, 1]);
@@ -880,9 +892,9 @@ const HBar = {
     const C = this.C, E = [];
     for (const z of [-3.4, -6.0, -8.6]) E.push([C.BARX - 0.3, 2.0, z, 3.4, 0xffa040, 0.55]);
     E.push([-7.6, 2.9, -5.75, 3.4, 0xff4fae, 0.6], [-2, 2.6, -10, 4.5, 0xff2ad4, 0.7], [2, 2.6, -10, 4.5, 0x2ae8ff, 0.7], [0, 2.2, -12.4, 3.2, 0x8a6aff, 0.4],
-      [C.POOL.x, 1.6, C.POOL.z, 2.6, 0xfff0c8, 0.4], [C.TABLE.x, 2.5, C.TABLE.z, 3.2, 0xffe8c8, 0.4], [6.6, 0.9, -4.0, 2.8, 0xff5a1a, 0.45], [7.6, 1.0, -0.7, 2.2, 0xff8a2a, 0.3],
-      [4.5, 3.1, 1.0, 4, 0xff5a2a, 0.5], [-4.6, 4.3, 3.0, 6, 0xffa850, 0.5]);
-    return E.map(e => ({ x: e[0], y: e[1], z: e[2], r: e[3], c: new this.H.T.Color(e[4]).convertSRGBToLinear().multiplyScalar(e[5]), k: 1 }));
+      [C.POOL.x, 1.6, C.POOL.z, 2.6, 0xfff0c8, 0.4], [C.TABLE.x, 2.05, C.TABLE.z, 2.7, 0xffa050, 0.42], [7.4, 2.35, -12.2, 2.6, 0xff9a50, 0.4], [4.15, 2.2, -12.7, 1.5, 0x2aff7a, 0.16], [6.6, 0.9, -4.0, 2.8, 0xff5a1a, 0.45], [7.6, 1.0, -0.7, 2.2, 0xff8a2a, 0.3],
+      [4.5, 3.1, 1.0, 4, 0xff5a2a, 0.5, 'out'], [-4.6, 4.3, 3.0, 6, 0xffa850, 0.5, 'out'], [this.hookahAt.x, 0.95, this.hookahAt.z, 1.4, 0xff5a1a, 0.3, 'coal']);
+    return E.map(e => ({ x: e[0], y: e[1], z: e[2], r: e[3], c: new this.H.T.Color(e[4]).convertSRGBToLinear().multiplyScalar(e[5]), k: 1, tag: e[6] || '' }));
   },
 
   /* ======================================================================= the crowd
@@ -1056,6 +1068,8 @@ const HBar = {
     N.mouth.position.set(p2x + px * 0.04, p2y + py * 0.04, p2z + pz * 0.04); N.mouth.lookAt(p2x + px, p2y + py, p2z + pz); N.mouth.rotateX(Math.PI / 2);
     // the coals breathe with the draw
     const dr = holding ? (rig.drag || 0) : 0; N.coalMat.color.setRGB(1.2 + dr * 2.2, 0.25 + dr * 0.35, 0.04);
+    const L = this.L; if (L && L.coal) { const tt = this.S.t; this._coal = HX.lerp(this._coal || 0, dr, 0.12); L.coal.intensity = 0.32 + this._coal * 1.5 + 0.05 * Math.sin(tt * 11) * Math.sin(tt * 4.3); }
+    if (this.fx && this.fx.emit && this.fx.coalE) this.fx.coalE.k = 0.4 + (this._coal || 0) * 1.6;
     if (dr > 0.3 && !this._bubT && this.camNear(hk.x, hk.z, 7)) { this._bubT = 0.6; this.sfx('hookahBubble', null, { vol: 0.4 }); } if (this._bubT) { this._bubT -= this.H.realDt || 0.016; if (this._bubT <= 0) this._bubT = 0; }
   },
   camNear(x, z, r) { const c = this.H.camera.position; return Math.hypot(c.x - x, c.z - z) < r; },
@@ -1239,8 +1253,8 @@ const HBar = {
   camera(dt, c, mouse) {
     if (!this.active) return;
     const H = this.H, rdt = H.realDt || dt;
-    if (this.phase === 'walkin') this.walkCam(c);
-    else if (this.phase === 'seat' && this.sc && this.sc.cam) this.sceneCam(c, rdt);
+    if (this.phase === 'walkin') { this.camHide(null); this.walkCam(c); }
+    else if (this.phase === 'seat' && this.sc && this.sc.cam) { this.camHide(null); this.sceneCam(c, rdt); }
     else this.followCam(c, mouse, rdt);
     this.ghost(c);
   },
@@ -1271,6 +1285,8 @@ const HBar = {
     let k = 1; const lim = (v0, v1, lo, hi) => { if (v1 < lo) k = Math.min(k, (lo - v0) / (v1 - v0)); if (v1 > hi) k = Math.min(k, (hi - v0) / (v1 - v0)); };
     lim(f.x, cx, RM.x0 + 0.2, RM.x1 - 0.2); lim(f.z, cz, RM.z0 + 0.2, RM.z1 - 0.62); lim(ty, cy, 0.35, RM.h - 0.2);
     k = HX.clamp(k, 0.15, 1); cx = f.x + (cx - f.x) * k; cz = f.z + (cz - f.z) * k; cy = ty + (cy - ty) * k;
+    // the crowd: pull the boom in front of anyone standing between you and the lens (the hide pass below does the rest)
+    const kp = this.boomClear(f.x, f.z, ty, cx, cz, cy, A); if (kp < 1) { cx = f.x + (cx - f.x) * kp; cz = f.z + (cz - f.z) * kp; cy = ty + (cy - ty) * kp; }
     if (!this.cp) this.cp = { x: cx, y: cy, z: cz };
     const P = this.cp, kk = 1 - Math.exp(-(14 - 6 * Math.min(1, e)) * rdt); P.x = HX.lerp(P.x, cx, kk); P.y = HX.lerp(P.y, cy, kk); P.z = HX.lerp(P.z, cz, kk);
     let px = P.x, py = P.y, pz = P.z, lx = f.x, ly = ty, lz = f.z;
@@ -1286,6 +1302,28 @@ const HBar = {
     c.lookAt(lx + swx, ly + 0.05 + swy, lz);
     if (e > 0.02) c.rotateZ(Math.sin(t * 0.61) * 0.055 * e);
     cam.x = c.position.x; cam.y = c.position.y; cam.z = c.position.z;
+    this.camHide(c.position, lx, ly, lz, A);
+  },
+  // people a ray from the target back to the camera would pass through: the boom fraction that stops just in front of the first one
+  boomClear(x0, z0, y0, x1, z1, y1, A) {
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz; if (L2 < 1e-4) return 1; const L = Math.sqrt(L2), ux = dx / L, uz = dz / L; let k = 1;
+    const test = (ox, oz) => { const r = 0.3, rx = ox - x0, rz = oz - z0, s = rx * ux + rz * uz; if (s < 0.35 || s > L + r) return; const pp = rx * uz - rz * ux; if (pp >= r || pp <= -r) return;
+      const s0 = s - Math.sqrt(r * r - pp * pp); if (y0 + (y1 - y0) * Math.max(0, s0) / L > 1.9) return; k = Math.min(k, Math.max(0, (s0 - 0.1) / L)); };
+    for (const p of this.people) if (!p.out && (p.rig.group.visible || p._ch)) test(p.x, p.z);
+    for (const m of this.members) if (m !== A) test(m.x, m.z);
+    if (this.nd) { test(this.nd.neh.x, this.nd.neh.z); test(this.nd.dol.x, this.nd.dol.z); }
+    return Math.max(k, 0.38);
+  },
+  // never look through a body: anyone still between the lens and the target (or right at the lens) is hidden for this frame
+  camHide(cp, lx, ly, lz, A) {
+    const H = this._hid || (this._hid = []); for (const g of H) g.visible = true; H.length = 0;
+    for (const p of this.people) p._ch = false;
+    if (!cp || cp.y > 2.15) return;
+    const dx = lx - cp.x, dz = lz - cp.z, L = Math.hypot(dx, dz) || 1e-3, ux = dx / L, uz = dz / L;
+    const occ = (ox, oz) => { const rx = ox - cp.x, rz = oz - cp.z, d = Math.hypot(rx, rz); if (d < 0.42) return true; const s = rx * ux + rz * uz; if (s < 0 || s > L - 0.3) return false; const pp = rx * uz - rz * ux; return pp < 0.24 && pp > -0.24 && cp.y + (ly - cp.y) * s / L < 1.85; };
+    const hide = (g, p) => { if (!g.visible) return; g.visible = false; H.push(g); if (p) p._ch = true; };
+    for (const p of this.people) if (!p.out && occ(p.x, p.z)) hide(p.rig.group, p);
+    for (const m of this.members) if (m !== A && occ(m.x, m.z)) hide(m.rig.group);
   },
   // the nook scene: film-style shots (cuts between them, a slow drift inside each)
   sceneCam(c, rdt) {
@@ -1345,7 +1383,7 @@ const HBar = {
     this._ledT = (this._ledT || 0) - dt; if (this._ledT <= 0) { this._ledT = 1 / 12; this.drawLed(pal); }
     // the street lights inside flicker a little (lava + neon)
     if (S.lightsIn) { const o = L.out; if (o[0]) o[0].intensity = 1.1 + 0.15 * Math.sin(t * 2.3) + 0.08 * Math.sin(t * 7.1); if (o[1]) o[1].intensity = 1.05 + (Math.random() < 0.01 ? -0.6 : 0); }
-    L.nook.intensity = this._nookI || 1.65;
+    L.nook.intensity = this._nookI || this.NOOK_I;
   },
   drawLed(pal) {
     const { c, d } = this._led, S = this.S, t = S.t, w = c.width, h = c.height, col = (p, k) => `rgb(${(p[0] * 255 * k) | 0},${(p[1] * 255 * k) | 0},${(p[2] * 255 * k) | 0})`;
@@ -1365,7 +1403,7 @@ const HBar = {
   fxStep(dt) {
     const F = this.fx; if (!F) return;
     const S = this.S, t = S.t, P = F.iPos.array, Cc = F.iCol.array, SR = F.iSR.array, E = F.emit, beat = S.beat, col = F.col, inside = S.lightsIn;
-    E[4].k = 0.5 + 0.9 * beat; E[5].k = 0.5 + 0.9 * (1 - beat); E[11].k = E[12].k = inside ? 0.25 : 1;
+    E[4].k = 0.5 + 0.9 * beat; E[5].k = 0.5 + 0.9 * (1 - beat); for (const e of F.outE) e.k = inside ? 0.25 : 1;
     const light = (x, y, z) => { col[0] = 0.006; col[1] = 0.004; col[2] = 0.009; for (const e of E) { const dx = x - e.x, dy = y - e.y, dz = z - e.z, d2 = dx * dx + dy * dy + dz * dz, r2 = e.r * e.r; if (d2 < r2) { const f = 1 - Math.sqrt(d2) / e.r, w = f * f * e.k; col[0] += e.c.r * w; col[1] += e.c.g * w; col[2] += e.c.b * w; } } };
     let i = 0;
     const put = (x, y, z, s, r, kind, cr, cg, cb, a) => { const j = i * 3, q = i * 4; P[j] = x; P[j + 1] = y; P[j + 2] = z; SR[j] = s; SR[j + 1] = r; SR[j + 2] = kind; Cc[q] = cr; Cc[q + 1] = cg; Cc[q + 2] = cb; Cc[q + 3] = a; i++; };
@@ -1556,7 +1594,7 @@ const HBar = {
     this.sc = { i: -1, t: 0, steps: this.script(A), cam: 'wide', camT: 0, spk: null };
     this.layout('talk'); this.H.renderer.shadowMap.needsUpdate = true;
     // the shadow light follows the scene (moving a light never recompiles)
-    const sp = this.L.pool, TB = this.C.TABLE; sp.position.set(TB.x - 0.4, 2.7, TB.z + 0.9); sp.target.position.set(TB.x, 0.3, TB.z); sp.angle = 0.75; sp.intensity = 0.8; this._nookI = 1.2;
+    const sp = this.L.pool, TB = this.C.TABLE; sp.position.set(TB.x - 0.4, 2.7, TB.z + 0.9); sp.target.position.set(TB.x, 0.3, TB.z); sp.angle = 0.75; sp.intensity = 0.75; sp.color.setHex(0xffc890); this._nookI = this.NOOK_I * 0.85;
     this.sfx('chairScrape', null, { vol: 0.4 });
     this.nextStep();
     return true;
@@ -1680,7 +1718,7 @@ const HBar = {
     const fs = this.members.filter(m => m !== A); fs.forEach((m, i) => { m.fslot = i; });
     for (const [p, i] of [[N, 2], [D, 3]]) { p.scene = null; p.rig.base = undefined; p.fslot = i; p.nd = true; p.walk = null; }
     for (const d of this.N.dice) d.m.visible = false;
-    const sp = this.L.pool, P = this.C.POOL; sp.position.set(P.x, 1.7, P.z); sp.target.position.set(P.x, 0, P.z); sp.angle = 0.95; sp.intensity = 2.4; this._nookI = 0;
+    const sp = this.L.pool, P = this.C.POOL; sp.color.setHex(0xffe2b0); sp.position.set(P.x, 1.7, P.z); sp.target.position.set(P.x, 0, P.z); sp.angle = 0.95; sp.intensity = 2.4; this._nookI = 0;
     this.fp = null; this.cp = null; this.H.cam.yaw = A.h; this._yaw = A.h; this.H.cam.pitch = 0.16;
     this.objective(); HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
     S.dealt = true;
