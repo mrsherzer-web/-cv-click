@@ -465,10 +465,10 @@ const HHouse = {
     const hz = g.createLinearGradient(0, Hh * 0.38, 0, Hh * 0.505); hz.addColorStop(0, 'rgba(120,70,40,0)'); hz.addColorStop(1, 'rgba(128,76,46,0.42)'); g.fillStyle = hz; g.fillRect(0, Hh * 0.38, W, Hh * 0.13);
     const phi = Math.atan2(MO.z, -MO.x), u = ((phi / 6.2832) % 1 + 1) % 1, v = 1 - Math.acos(MO.y) / Math.PI, mx = u * W, my = (1 - v) * Hh;
     for (const ox of [0, -W, W]) { const mgl = g.createRadialGradient(mx + ox, my, 4, mx + ox, my, 240); mgl.addColorStop(0, 'rgba(150,175,230,0.4)'); mgl.addColorStop(0.3, 'rgba(70,95,150,0.16)'); mgl.addColorStop(1, 'rgba(30,40,70,0)'); g.fillStyle = mgl; g.fillRect(0, 0, W, Hh); }
-    for (let i = 0; i < 52; i++) {
-      const near = i < 24, cx = near ? mx + (R() - 0.5) * 460 : R() * W, cy = near ? my + (R() - 0.45) * 120 : Hh * (0.18 + R() * 0.3), rw = 34 + R() * 100, rh = 5 + R() * 13;
+    for (let i = 0; i < 60; i++) {
+      const near = i < 30, cx = near ? mx + (R() - 0.5) * 460 : R() * W, cy = near ? my + (R() - 0.45) * 120 : Hh * (0.18 + R() * 0.3), rw = 34 + R() * 100, rh = 5 + R() * 13;
       const dm = Math.hypot(Math.min(Math.abs(cx - mx), W - Math.abs(cx - mx)) / W * 3, (cy - my) / Hh * 2), lit = Math.max(0, 1 - dm * 1.5);
-      const col = lit > 0.05 ? `rgba(${95 + 95 * lit | 0},${105 + 100 * lit | 0},${135 + 95 * lit | 0},${0.1 + 0.24 * lit})` : `rgba(${34 + (cy > Hh * 0.4 ? 30 : 0)},${34 + (cy > Hh * 0.4 ? 14 : 0)},44,0.3)`;
+      const col = lit > 0.05 ? `rgba(${100 + 100 * lit | 0},${110 + 105 * lit | 0},${140 + 95 * lit | 0},${0.2 + 0.42 * lit})` : `rgba(${40 + (cy > Hh * 0.4 ? 34 : 0)},${42 + (cy > Hh * 0.4 ? 16 : 0)},56,0.42)`;
       for (const ox of [0, -W, W]) { const x0 = cx + ox; if (x0 + rw < 0 || x0 - rw > W) continue; const rg = g.createRadialGradient(x0, cy, 0, x0, cy, rw); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(x0, cy); g.scale(1, rh / rw); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rw, 0, 6.2832); g.fill(); g.restore(); }
     }
     return tx(c, false);
@@ -1093,7 +1093,7 @@ const HHouse = {
     const MO = this.MOON;
     // (light colours are not linearised by the engine: these are linear values, kept low for a night)
     L.hemi = add(new T.HemisphereLight(0x2a3f6e, 0x0a0c10, this.HEMI));
-    L.moon = add(new T.DirectionalLight(0x6a88e0, 0.36)); L.moon.target.position.set(0, 0, 1); L.moon.position.set(MO.x * 60, MO.y * 60, 1 + MO.z * 60);
+    L.moon = add(new T.DirectionalLight(0x5a7ad8, 0.27)); L.moon.target.position.set(0, 0, 1); L.moon.position.set(MO.x * 60, MO.y * 60, 1 + MO.z * 60);
     if (!low) { // the moon is the outdoor shadow light: static world, refreshed on a cadence (see nightStep)
       const s = L.moon.shadow, n = hi ? 2048 : 1024; L.moon.castShadow = true; s.mapSize.set(n, n); s.bias = -0.0005; s.normalBias = 0.05;
       const c = s.camera; c.left = -31; c.right = 31; c.top = 31; c.bottom = -31; c.near = 2; c.far = 130; c.updateProjectionMatrix();
@@ -1985,9 +1985,11 @@ const HHouse = {
     const L = A.L, hit = this.seg(L, f.x, f.z, cx, cz, 'cam'), hk = hit < 1 ? Math.max(0.1, hit - 0.1) : 1;
     cs.k = hk < cs.k ? hk : cs.k + (hk - cs.k) * (1 - Math.exp(-3.5 * rdt));
     cx = f.x + (cx - f.x) * cs.k; cz = f.z + (cz - f.z) * cs.k; cy = HX.lerp(ty + 0.25, cy, cs.k);
+    const boom = dist * cs.k, up = boom < 2.1 ? (2.1 - boom) : 0; cy += up * 0.5;          // a short boom (tight rooms) rises over the head: no back-of-the-skull framing
     this.camClear(L, f, cx, cz); cx = this._cc2.x; cz = this._cc2.z;
     if (this.inStair(A.x, A.z)) cy = HX.clamp(cy, A.y + 0.45, 5.55);        // the stairwell is open: follow the climb, no level pop
     else if (this.inHouse(cx, cz, -0.1)) cy = HX.clamp(cy, L * 3 + 0.5, L * 3 + 2.62); else cy = Math.max(cy, 0.4);
+    cs.up = (cs.up || 0) + (up - (cs.up || 0)) * (1 - Math.exp(-6 * rdt));
     if (!this.cp) this.cp = { x: cx, y: cy, z: cz };
     const P = this.cp, k = 1 - Math.exp(-16 * rdt);
     P.x = HX.lerp(P.x, cx, k); P.y = HX.lerp(P.y, cy, k); P.z = HX.lerp(P.z, cz, k);
@@ -1996,7 +1998,7 @@ const HHouse = {
     const sh = (cam.shake || 0); cam.shake = Math.max(0, sh - rdt * 1.5); const s = sh * sh * 0.3;
     c.position.set(P.x + (Math.random() - 0.5) * s, P.y + (Math.random() - 0.5) * s, P.z + (Math.random() - 0.5) * s);
     c.fov = 62; c.updateProjectionMatrix();
-    c.lookAt(f.x + swx, ty + 0.05 + swy, f.z);
+    c.lookAt(f.x + swx, ty + 0.05 + swy - (cs.up || 0) * 0.3, f.z);
     cam.x = P.x; cam.y = P.y; cam.z = P.z;
   },
 
