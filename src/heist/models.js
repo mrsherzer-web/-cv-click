@@ -3251,7 +3251,7 @@
   //     talk*      intensity: 0 listening (hands down, small nods) .. 1 gesturing .. 1.3 worked up
   //     laugh*     intensity [thrown back, shoulders shaking]            dance   energy [two-step at rig.bpm]
   //     handshake* 0 at rest .. 1 clasped [t pumps the hands while k > 0.8]; the palms meet 0.47 m ahead on the centre line
-  //                (two rigs face to face 0.94 m apart; seated across the low table 1.56 m apart)
+  //                (two rigs face to face 0.94 m apart; seated across the low table 1.6 m apart)
   //     sneak      speed blend [crouched walk; GAIT.sneak m/s at k 1]    crouch  0 standing .. 1 down low [glances around]
   //     peek       -1 .. 1: leaning out past a corner to the rig's LEFT (+) or RIGHT (-)
   //     pick       activity 0..1 [kneeling at a lock: hands at rig.reach or (0, 0.9, 0.5); looks over the shoulder every 7.5 s]
@@ -3801,12 +3801,13 @@
   // handshake: 0 at rest .. 1 clasped (pumps while k > 0.8); the palms meet 0.47 m ahead on the centre line (rig.reach)
   c2Def('handshake', (rig, B, t, k, breath) => {
     const R = (i) => B[i].rotation, e = smooth01(clamp(k, 0, 1)), seat = c2Base(rig, B, t, breath);
-    R(BN.spine).x += (seat === 1 ? 0.28 : 0.08) * e; R(BN.head).x += -0.1 * e + 0.08 * c2Win(k, 0.8, 1) * Math.max(0, Math.sin(t * 7)); R(BN.spine).y += 0.1 * e;
+    if (!seat) { B[BN.hips].position.z += 0.07 * e; legIK(B, 1, BIND.hips - 0.03, 0, 0.12 * e - 0.07 * e, 0.04); legIK(B, -1, BIND.hips - 0.03, 0, -0.12 * e, -0.04); } // a step in
+    R(BN.spine).x += (seat === 1 ? 0.5 : 0.14) * e; R(BN.head).x += -0.1 * e + 0.08 * c2Win(k, 0.8, 1) * Math.max(0, Math.sin(t * 7)); R(BN.spine).y += 0.1 * e;
     POSE4.handshake.arms(rig, B, t, k);
   }, (rig, B, t, k) => {
     const V = cv(), sd = c2Side(rig), e = smooth01(clamp(k, 0, 1)), rc = rig.reach, seat = rig.base === 'sitLow';
     if (seat) c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.09, 0.02, 0.17, V.v0); else c2Rest(B, sd, V.v0, 0);
-    V.v1.set(rc ? rc.x : sd * 0.03, rc ? rc.y : seat ? LOW.table + 0.22 : 1.0, rc ? rc.z : seat ? 0.78 : 0.47);
+    V.v1.set(rc ? rc.x : 0, rc ? rc.y : seat ? LOW.table + 0.24 : 1.03, rc ? rc.z : seat ? 0.745 : 0.45); // the hand lands ~0.025 outside the target and the build scales z
     V.v1.y += 0.03 * Math.sin(t * 14) * c2Win(k, 0.8, 1);
     c2Arm(B, sd, V.v2.lerpVectors(V.v0, V.v1, e), 0.5, -1, -0.2);
   });
