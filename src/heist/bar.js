@@ -553,7 +553,6 @@ const HBar = {
     b.qd('art', -11, 1.5, 0.32, 4, 2.8, 0, this.P.shutter, 0x9a9aa0); b.qd('art', 11.5, 1.5, 0.32, 4, 2.8, 0, this.P.shutter, 0x8a8a90); b.qd('art', 3, 1.4, 13.97, 5, 2.6, Math.PI, this.P.shutter, 0x7a7a80);
     // the door: frame, the heavy door swung open against the facade, a canopy with downlights, the sign
     b.bb('metal', 3.82, 0, 0.0, 3.9, 2.38, 0.34, 0x18181a); b.bb('metal', 5.1, 0, 0.0, 5.18, 2.38, 0.34, 0x18181a); b.bb('metal', 3.82, 2.3, 0.0, 5.18, 2.38, 0.34, 0x18181a);
-    b.bx('wood', 3.38, 0.02, 0.92, 0.06, 2.24, 1.16, 0x141012, 0.25);
     b.bb('metal', 3.6, 2.5, 0.3, 5.4, 2.58, 1.25, 0x1a1a1e); for (const x of [4.0, 5.0]) { b.k = 3; b.cy('emi', x, 2.48, 0.9, 0.05, 0.02, 0xfff0d8, 8); b.k = 1; }
     b.bb('metal', 2.7, 2.72, 0.3, 6.3, 3.6, 0.36, 0x0c0c0e); b.k = 2.6; b.qd('neon', 4.5, 3.16, 0.37, 3.5, 0.875, 0, this.P.n_lava); b.k = 1;
     b.bb('metal', 2.5, 2.55, 0.3, 2.56, 4.15, 1.1, 0x0c0c0e); b.k = 2.2; b.qd('neon', 2.47, 3.35, 0.7, 0.6, 1.5, -Math.PI / 2, this.P.n_bar); b.qd('neon', 2.59, 3.35, 0.7, 0.6, 1.5, Math.PI / 2, this.P.n_bar); b.k = 1;
@@ -768,6 +767,14 @@ const HBar = {
     const rope = new T.CatmullRomCurve3([new T.Vector3(0, 0, 0), new T.Vector3(-0.6, -0.12, 0), new T.Vector3(-1.15, -0.17, 0), new T.Vector3(-1.7, -0.12, 0), new T.Vector3(-2.3, 0, 0)]);
     N.gate = new T.Group(); N.gate.position.set(5.5, 0.88, 1.75); sc.add(N.gate); mk(G(new T.TubeGeometry(rope, 16, 0.022, 6, false)), S({ color: lin(0x8a1020), roughness: 0.85 }), 0, 0, 0, N.gate);
     mk(G(new T.SphereGeometry(0.03, 8, 6)), S({ color: lin(0xd8c070), roughness: 0.3, metalness: 0.9 }), -2.3, 0, 0, N.gate);
+    // the front door: hinged at the bouncer's side, opens outward (closed while you are inside, so the room stays a room)
+    N.door = new T.Group(); N.door.position.set(3.9, 0, 0.3); sc.add(N.door);
+    const dw = S({ color: lin(0x3a2418), map: this.X.wood, roughness: 0.45, envMap: this._env, envMapIntensity: 0.5 }), dm = S({ color: lin(0xc8a050), roughness: 0.25, metalness: 0.9, envMap: this._env, envMapIntensity: 1.1 });
+    mk(G(new T.BoxGeometry(1.18, 2.27, 0.055)), dw, 0.59, 1.15, 0, N.door).castShadow = this.q !== 'low';
+    mk(G(new T.BoxGeometry(1.06, 0.22, 0.012)), dm, 0.59, 0.13, 0.034, N.door); mk(G(new T.CylinderGeometry(0.014, 0.014, 0.62, 8)), dm, 1.03, 1.08, 0.07, N.door);
+    for (const y of [0.8, 1.36]) mk(G(new T.BoxGeometry(0.02, 0.02, 0.05)), dm, 1.03, y, 0.05, N.door);
+    const port = mk(G(new T.CircleGeometry(0.13, 18)), B({ color: lin(0xff7a3a).multiplyScalar(0.9) }), 0.59, 1.6, 0.029, N.door); port.userData.port = true;
+    mk(G(new T.TorusGeometry(0.135, 0.016, 6, 18)), dm, 0.59, 1.6, 0.03, N.door);
     // pool: the cue ball and the ball you go for
     const ballG = G(new T.SphereGeometry(0.028, 12, 8)), P = C.POOL;
     N.cue = mk(ballG, S({ color: lin(0xf4f2ea), roughness: 0.2, envMap: this._env, envMapIntensity: 0.6 }), P.x - 0.55, 0.83, P.z + 0.05);
@@ -874,7 +881,7 @@ const HBar = {
     const haze = []; for (let i = 0; i < NH; i++) haze.push({ x: -7.5 + R() * 15.5, y: 1.3 + R() * 1.7, z: -12.6 + R() * 12.2, s: 1.6 + R() * 1.8, r: R() * 6.28, vr: (R() - 0.5) * 0.08, ph: R() * 6.28, a: 0.05 + R() * 0.05 });
     const smoke = []; for (let i = 0; i < NS; i++) smoke.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1, s0: 0.1, s1: 0.6, r: 0, vr: 0, a: 0.2 });
     this.fx = { mesh, iPos, iCol, iSR, haze, smoke, glows, NH, NS, si: 0, emit: this.emitters(), col: [0, 0, 0], cnt: 0 };
-    this.fx.outE = this.fx.emit.filter(e => e.tag === 'out'); this.fx.coalE = this.fx.emit.find(e => e.tag === 'coal') || null;
+    this.fx.outE = this.fx.emit.filter(e => e.tag === 'out'); this.fx.coalE = this.fx.emit.find(e => e.tag === 'coal') || null; this.fx.spillE = this.fx.emit.find(e => e.tag === 'spill') || null; if (this.fx.spillE) this.fx.spillE.k = 0;
   },
   glowList() { // halos around practical lights: [x, y, z, size, hex, intensity, kind] (kind: 0 steady, 1 DJ pulse, 2 flicker, 3 outside only)
     const C = this.C, L = [];
@@ -893,7 +900,7 @@ const HBar = {
     for (const z of [-3.4, -6.0, -8.6]) E.push([C.BARX - 0.3, 2.0, z, 3.4, 0xffa040, 0.55]);
     E.push([-7.6, 2.9, -5.75, 3.4, 0xff4fae, 0.6], [-2, 2.6, -10, 4.5, 0xff2ad4, 0.7], [2, 2.6, -10, 4.5, 0x2ae8ff, 0.7], [0, 2.2, -12.4, 3.2, 0x8a6aff, 0.4],
       [C.POOL.x, 1.6, C.POOL.z, 2.6, 0xfff0c8, 0.4], [C.TABLE.x, 2.05, C.TABLE.z, 2.7, 0xffa050, 0.42], [7.4, 2.35, -12.2, 2.6, 0xff9a50, 0.4], [4.15, 2.2, -12.7, 1.5, 0x2aff7a, 0.16], [6.6, 0.9, -4.0, 2.8, 0xff5a1a, 0.45], [7.6, 1.0, -0.7, 2.2, 0xff8a2a, 0.3],
-      [4.5, 3.1, 1.0, 4, 0xff5a2a, 0.5, 'out'], [-4.6, 4.3, 3.0, 6, 0xffa850, 0.5, 'out'], [this.hookahAt.x, 0.95, this.hookahAt.z, 1.4, 0xff5a1a, 0.3, 'coal']);
+      [4.5, 3.1, 1.0, 4, 0xff5a2a, 0.5, 'out'], [-4.6, 4.3, 3.0, 6, 0xffa850, 0.5, 'out'], [this.hookahAt.x, 0.95, this.hookahAt.z, 1.4, 0xff5a1a, 0.3, 'coal'], [4.5, 1.4, -0.1, 2.8, 0xff4a9a, 0.75, 'spill']);
     return E.map(e => ({ x: e[0], y: e[1], z: e[2], r: e[3], c: new this.H.T.Color(e[4]).convertSRGBToLinear().multiplyScalar(e[5]), k: 1, tag: e[6] || '' }));
   },
 
@@ -961,11 +968,17 @@ const HBar = {
   animPeople(dt) {
     const S = this.S, H = this.H, cam = H.camera, t = S.t, fr = ++this._frame, inside = this.phase !== 'walkin' || this.S.wk > 11.5;
     this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._frus.setFromProjectionMatrix(this._pm);
-    const cx = cam.position.x, cz = cam.position.z, beat = S.beat;
+    const cx = cam.position.x, cz = cam.position.z, beat = S.beat, A = this.cur(), moving = !!(A && A.spd > 0.4 && (this.phase === 'play' || this.phase === 'out'));
     for (const g of Object.values(this._grp)) this.groupStep(g, dt);
     for (const p of this.people) {
       const rig = p.rig, g = rig.group;
       if (p.out) { g.visible = this.phase === 'walkin' && !inside; if (!g.visible) continue; }
+      if (A && this.GLANCE[p.role]) { // a glance at whoever squeezes past (the drunker you are, the more people look)
+        if (p.glD > 0) p.glD -= dt; else if (p.glT > 0) p.glT -= dt;
+        if (moving && !(p.glCd > t) && Math.abs(p.x - A.x) < 2.5 && Math.abs(p.z - A.z) < 2.5 && Math.hypot(p.x - A.x, p.z - A.z) < (A.buzz > 0.6 ? 2.4 : 1.7)) {
+          if (Math.random() < 0.45 + A.buzz * 0.3) { p.glD = 0.15; p.glT = 1.2 + Math.random() * 1.4; p.glCd = t + 10 + Math.random() * 8; } else p.glCd = t + 4; }
+        p.gl = (p.gl || 0) + ((p.glT > 0 && !(p.glD > 0) ? 1 : 0) - (p.gl || 0)) * Math.min(1, dt * 4);
+      }
       if (p.role === 'walker' || p.role === 'bartender') this.moverStep(p, dt);
       const d = Math.hypot(p.x - cx, p.z - cz); this._sph.center.set(p.x, 1, p.z);
       const vis = this._frus.intersectsSphere(this._sph), skip = !vis ? 7 : d > 15 ? 3 : d > 8 ? 2 : 1;
@@ -1011,6 +1024,11 @@ const HBar = {
       case 'queue': if (p.o.phone && this.hasPose('phone')) rig.setPose('phone', t + ph, 1); else { rig.setPose(this.pose('talk', 'idle'), t + ph, (p.i % 2) ? 0.4 : 0.1); if (p.smoke && this.hasPose('smoke')) this.bl(rig, 'smoke', t + ph, 1, 1, 'armR'); } break;
       case 'bouncer': { const w = this.S.bouncer || 0; if (w > 0) { rig.setPose('point', t, w); } else rig.setPose('idle', t + ph, 1); break; }
       default: rig.setPose('idle', t + ph, 1);
+    }
+    if (p.gl > 0.01 && rig.bones && rig.bones[3]) { // the glance: head + a bit of spine toward the crew (or the walk-in camera)
+      const A = this.cur(), c = this.H.camera.position, tx = this.phase === 'walkin' || !A ? c.x : A.x, tz = this.phase === 'walkin' || !A ? c.z : A.z;
+      const yaw = HX.clamp(HX.wrapAngle(Math.atan2(tx - p.x, tz - p.z) - p.h), -1.7, 1.7), gl = p.gl * p.gl * (3 - 2 * p.gl);
+      rig.bones[3].rotation.y += HX.clamp(yaw * 0.62, -0.95, 0.95) * gl; rig.bones[2].rotation.y += HX.clamp(yaw * 0.38, -0.6, 0.6) * gl;
     }
   },
   moverStep(p, dt) { // the walker loops its path (and waits for you); the bartender walks behind the counter to whoever he serves
@@ -1098,10 +1116,10 @@ const HBar = {
     const S = this.S; S.bpm = S.bpm || 104; S.bph = (S.bph || 0) + dt * S.bpm / 60; const f = S.bph % 1; S.beat = Math.pow(1 - f, 3);
   },
   /* ---------------------------------------------------------------- the walk-in: one continuous shot from the pavement */
-  WALK_CAM: [
-    [0.0, [-6.4, 1.3, 9.4], [-2.4, 1.2, 2.6]], [3.0, [-3.0, 1.45, 7.2], [0.4, 1.3, 2.4]], [5.4, [0.4, 1.6, 5.7], [3.1, 1.6, 1.5]],
-    [7.4, [1.8, 1.7, 4.7], [3.8, 1.75, 1.2]], [9.6, [3.3, 1.7, 3.9], [4.5, 1.55, 0.4]], [11.6, [4.45, 1.66, 2.0], [4.5, 1.5, -2.5]],
-    [13.2, [4.4, 1.75, -0.8], [2.0, 1.4, -7.5]], [15.2, [3.6, 2.5, -1.8], [-1.0, 1.0, -8.0]], [16.6, [4.3, 2.1, -1.2], [4.3, 1.3, -4.6]],
+  WALK_CAM: [ // a low steadicam behind the crew (chest height, looking up at the door and the sign), a rise for the reveal
+    [0.0, [-6.4, 1.12, 9.4], [-2.4, 1.3, 2.6]], [3.0, [-3.0, 1.18, 7.2], [0.4, 1.45, 2.4]], [5.4, [0.4, 1.24, 5.7], [3.1, 1.62, 1.5]],
+    [7.4, [1.8, 1.28, 4.7], [3.8, 1.66, 1.2]], [9.6, [3.25, 1.3, 3.9], [4.5, 1.45, 0.4]], [11.6, [4.42, 1.36, 2.0], [4.5, 1.42, -2.5]],
+    [13.2, [4.4, 1.48, -0.8], [2.0, 1.3, -7.5]], [15.2, [3.6, 2.35, -1.8], [-1.0, 1.0, -8.0]], [16.6, [4.3, 2.1, -1.2], [4.3, 1.3, -4.6]],
   ],
   WALK_PATH: { // [x, z, release time] — the crew holds at the bouncer until the rope opens
     ido: { s: [-2.2, 2.55], p: [[2.1, 2.5, 7.1], [4.45, 1.2, 0], [4.5, -0.7, 0], [4.4, -3.4, 0]] },
@@ -1111,7 +1129,7 @@ const HBar = {
   startWalkIn() {
     const S = this.S; this.phase = 'walkin'; S.wk = 0; S.cues = 0; S.lightsIn = false;
     for (const m of this.members) { const w = this.WALK_PATH[m.id]; m.x = w.s[0]; m.z = w.s[1]; m.h = Math.PI / 2; m.wp = 0; m.spd = 0; }
-    this.H.cam.yaw = Math.PI; this.fogK(0); this._int.exposure = 1.0;
+    this.H.cam.yaw = Math.PI; this.fogK(0); this._int.exposure = 1.0; S.door = 0; S.doorTo = 0;
     HHud.banner(t('br_title'), t('br_sub'), '', 3.2);
     if (this.$) this.$.skip.hidden = false;
     HHud.help('');
@@ -1132,21 +1150,40 @@ const HBar = {
     cue(2, 5.6, () => { this.sayNow('yoav', 'br_w2', 1.2); S.bouncer = 0; });
     cue(3, 6.7, () => { this.sayNow('bouncer', 'br_w3', 1.6); S.bouncer = 1; S.gate = 0; });
     cue(4, 8.2, () => { this.sayNow('queue', 'br_w4', 1.4); S.bouncer = 0; });
-    cue(5, 9.5, () => { this.sayNow('hadar', 'br_w5', 1.1); });
-    cue(6, 11.2, () => { this.sfx('barDoor', 'door', { vol: 0.6 }); this.muffleTo(0, 1.8); });
-    cue(7, 12.1, () => { this.lightsInside(); });
-    cue(8, 13.4, () => { this.sayNow('ido', 'br_in1', 1.8); });
-    cue(9, 15.2, () => { this.sayNow('yoav', 'br_in2', 2.0); });
+    cue(5, 8.9, () => { S.doorTo = 1; S.bouncer = 0.55; this.sfx('barDoor', 'door', { vol: 0.65 }); this.muffleTo(0.42, 0.45); H.cam.shake = Math.max(H.cam.shake || 0, 0.12); });
+    cue(6, 9.6, () => { this.sayNow('hadar', 'br_w5', 1.1); S.bouncer = 0; });
+    cue(7, 11.2, () => { this.muffleTo(0, 1.3); });
+    cue(8, 12.1, () => { this.lightsInside(); this.glanceAll(4.5, -0.6, 7.5); });
+    cue(9, 13.4, () => { this.sayNow('ido', 'br_in1', 1.8); });
+    cue(10, 13.9, () => { S.doorTo = 0; });
+    cue(11, 15.2, () => { this.sayNow('yoav', 'br_in2', 2.0); });
     if (S.gate !== undefined && S.gate < 1) S.gate = Math.min(1, S.gate + dt * 1.4);
+    this.doorStep(dt);
     // eyes adjusting: a dip in the doorway, then the room opens up; the haze thickens
     const ex = wk < 11.2 ? 1.0 : wk < 12.0 ? HX.lerp(1.0, 0.62, (wk - 11.2) / 0.8) : HX.lerp(0.62, 1.1, HX.clamp((wk - 12.0) / 2.4, 0, 1));
     this._int.exposure = ex; this.fogK(HX.clamp((wk - 11.0) / 1.6, 0, 1));
     if (wk >= 16.6) this.startPlay(false);
   },
+  doorStep(dt) {
+    const S = this.S, N = this.N, F = this.fx, L = this.L; if (!N || !N.door) return;
+    const was = S.door || 0, to = S.doorTo || 0; S.door = to > was ? Math.min(to, was + dt / 0.85) : Math.max(to, was - dt / 1.1);
+    if (was > 0.05 && S.door <= 0.05 && to === 0) this.sfx('doorLatch', 'door', { vol: 0.3 });
+    const open = S.door, inside = S.lightsIn;
+    // smoke rolls out over the threshold while the door is open (lit by the canopy and the room behind it)
+    if (F && open > 0.3 && !inside) { F.dt0 = (F.dt0 || 0) - dt; if (F.dt0 <= 0) { F.dt0 = this.q === 'low' ? 0.2 : 0.09; const p = F.smoke[F.si = (F.si + 1) % F.smoke.length], r = Math.random;
+      Object.assign(p, { on: true, x: 4.5 + (r() - 0.5) * 0.9, y: 0.7 + r() * 1.45, z: -0.05, vx: (r() - 0.5) * 0.18, vy: 0.05 + r() * 0.09, vz: 0.4 + r() * 0.35, t: 0, life: 4.6, s0: 0.3, s1: 1.8, r: r() * 6.28, vr: (r() - 0.5) * 0.4, a: 0.4, c: null }); } }
+    if (F && F.spillE) F.spillE.k = inside ? 0 : open * (0.7 + 0.5 * S.beat);
+    // the light from the room spills onto the pavement (med/high: the neon's light moves into the doorway and pulses with the beat)
+    const l = L.out[1]; if (l && !inside) { const u = open * open * (3 - 2 * open); l.position.set(4.5, HX.lerp(3.0, 1.45, u), HX.lerp(1.5, 0.1, u)); l.distance = HX.lerp(7, 6, u); l.intensity = HX.lerp(2.4, 1.45 + 0.75 * S.beat, u);
+      const pal = (S.bph || 0) % 2 < 1; l.color.setRGB(1, HX.lerp(0.35, pal ? 0.48 : 0.62, u), HX.lerp(0.23, pal ? 0.45 : 0.28, u)); }
+  },
+  // people look up when the crew walks in (and when you squeeze past them): the head + a little of the spine turn to you
+  glanceAll(x, z, r) { for (const p of this.people) { if (p.out || !this.GLANCE[p.role] || Math.hypot(p.x - x, p.z - z) > r) continue; if (Math.random() < 0.75) { p.glD = Math.random() * 1.3; p.glT = 1.6 + Math.random() * 1.8; } } },
+  GLANCE: { stool: 1, lean: 1, table: 1, couch: 1, pool2: 1, queue: 1, dance: 1, wc: 1 },
   skipWalkIn() { if (this.phase === 'walkin') { this.muffleTo(0, 0.3); this.startPlay(true); } },
   startPlay(skipped) {
     const S = this.S, C = this.C;
-    this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0;
+    this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0; S.doorTo = 0; if (skipped) S.door = 0;
     if (this.$) this.$.skip.hidden = true;
     this.lightsInside(); this.fogK(1); this._int.exposure = 1.1; this.muffleTo(0, skipped ? 0.2 : 0.8);
     const spots = { ido: [4.4, -3.4], hadar: [3.4, -3.6], yoav: [5.5, -3.7] };
@@ -1170,6 +1207,7 @@ const HBar = {
   /* ---------------------------------------------------------------- free play */
   playStep(dt, rdt) {
     const H = this.H, S = this.S, A = this.cur();
+    if (S.door > 0) this.doorStep(dt);
     this.switchKeys();
     if (A.seq) this.seqStep(A, dt, rdt); else this.control(A, dt);
     for (const m of this.members) if (m !== A) { if (m.seq) this.seqStep(m, dt, rdt); else this.memberAI(m, dt); }
@@ -1263,8 +1301,11 @@ const HBar = {
     const u = (t - K[i][0]) / Math.max(1e-3, K[i + 1][0] - K[i][0]), cr = (a, b, cc, d, s) => { const s2 = s * s, s3 = s2 * s; return 0.5 * ((2 * b) + (-a + cc) * s + (2 * a - 5 * b + 4 * cc - d) * s2 + (-a + 3 * b - 3 * cc + d) * s3); };
     const P = j => K[HX.clamp(j, 0, K.length - 1)];
     const pos = [0, 1, 2].map(k => cr(P(i - 1)[1][k], P(i)[1][k], P(i + 1)[1][k], P(i + 2)[1][k], u)), look = [0, 1, 2].map(k => cr(P(i - 1)[2][k], P(i)[2][k], P(i + 1)[2][k], P(i + 2)[2][k], u));
-    const sway = Math.sin(this.S.wk * 1.7) * 0.015;
-    c.position.set(pos[0], pos[1] + sway, pos[2]); c.fov = 52; c.updateProjectionMatrix(); c.lookAt(look[0], look[1], look[2]);
+    // handheld: a slow drift, the operator's footfalls, a breath of roll (calms down once inside)
+    const w = this.S.wk, hk = w < 13 ? 1 : HX.lerp(1, 0.45, HX.clamp((w - 13) / 2, 0, 1));
+    pos[0] += (Math.sin(w * 0.71) * 0.035 + Math.sin(w * 1.93 + 1) * 0.012) * hk; pos[1] += (Math.sin(w * 1.13 + 2) * 0.02 + Math.abs(Math.sin(w * 3.7)) * 0.012 - 0.006) * hk; pos[2] += Math.sin(w * 0.53 + 4) * 0.03 * hk;
+    look[0] += Math.sin(w * 0.62 + 3) * 0.06 * hk; look[1] += Math.sin(w * 0.87) * 0.035 * hk;
+    c.position.set(pos[0], pos[1], pos[2]); c.fov = 50; c.updateProjectionMatrix(); c.lookAt(look[0], look[1], look[2]); c.rotateZ((Math.sin(w * 0.41) * 0.012 + Math.sin(w * 1.7 + 0.5) * 0.004) * hk);
     const cam = this.H.cam; cam.x = pos[0]; cam.y = pos[1]; cam.z = pos[2]; this._lastCam = { x: pos[0], y: pos[1], z: pos[2], lx: look[0], ly: look[1], lz: look[2] };
   },
   followCam(c, mouse, rdt) {
@@ -1367,6 +1408,7 @@ const HBar = {
     let near = 0; const ex = this.C.EXIT.x, ez = -0.42, chk = (x, z) => { const d = Math.hypot(x - ex, z - ez); if (d < 1.4) near = Math.max(near, 1 - Math.max(0, d - 0.6) / 0.8); };
     for (const m of this.members) chk(m.x, m.z); if (this.phase === 'walkin') chk(this.H.cam.x, this.H.cam.z);
     for (const cu of N.curtain) { cu.o += (near - cu.o) * Math.min(1, dt * 5); cu.g.position.x = ex + cu.sd * (0.31 + cu.o * 0.36); cu.g.scale.x = 1 - cu.o * 0.42; cu.g.rotation.z = cu.sd * Math.sin(t * 2.3) * 0.01 * cu.o; }
+    if (N.door) { const u = S.door || 0, e = u * u * (3 - 2 * u); N.door.rotation.y = -e * 1.95; }
     if (S.gate !== undefined) N.gate.rotation.y = (S.gate * S.gate * (3 - 2 * S.gate)) * Math.PI * 0.48;
     // lava wax
     for (const l of N.lava) for (const b of l.bl) { const u = 0.5 + 0.5 * Math.sin(t * b.sp + b.ph); b.m.position.set(l.x + Math.sin(t * 0.3 + b.ph) * 0.008, l.y + 0.14 + u * 0.24, l.z); const s = 0.016 + 0.012 * Math.sin(b.ph * 3); b.m.scale.set(s, s * (1.2 + 0.5 * Math.abs(Math.cos(t * b.sp + b.ph))), s); }
