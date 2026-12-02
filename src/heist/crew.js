@@ -27,10 +27,11 @@
    HCrew.setOutfit(id, rig|null) dress a member in a rig the caller made (e.g. HModels.person(id, { outfit: 'night' })),
        wherever the member is (seated, on foot, active); HCrew owns that rig from then on (dropped by the next setOutfit,
        setMasked, setup or stop). null = back to the member's own rig (plain or masked, per setMasked).
-   HCrew.ride(rig, car, seat) -> { rig, car, seat }   a passenger who is not a member (seat 'passenger'|'rearL'|'rearR'|'mid',
-       'mid' = the middle of the back row): seated and posed every frame (not in an interior: the interior owns the rigs it
-       was given), stood by the door if the car leaves the world (record.car = null then). The caller owns the rig; a new
-       setup() / stop() forgets the riders.  HCrew.unride(rig, x?, z?, h?) (no x: by the door; on foot, idle, in the scene).
+   HCrew.ride(rig, car, seat) -> { rig, car, seat }   a passenger who is not a member. seat 'passenger'|'rearL'|'rearR'|'mid'
+       ('mid' = the middle of the back row: perched forward, knees up between the front seats). Seated and posed every
+       frame (not in an interior: the interior owns the rigs it was given), stood by the door if the car leaves the world
+       (record.car = null then). The caller owns the rig; a new setup() / stop() forgets the riders.
+   HCrew.unride(rig, x?, z?, h?)   off the car (no x: by the door), on foot, idle, in the scene.
    HCrew.snapCam(id?) put the follow camera straight behind a member (default: the active one), e.g. after a staged shot
    HCrew.setPose(id, pose, k?) (idle pose of an inactive member on foot; also applied to the active one while the
        street is not in 'play', e.g. a staged shot)

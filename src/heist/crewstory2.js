@@ -689,7 +689,7 @@ const HCrewStory2 = {
     if (this.loot && S.deal >= 0) {
       this.loot.piles.forEach((pl, k) => { const u = HX.clamp((S.t - S.deal - k * 0.35) / 0.6, 0, 1), e = u * u * (3 - 2 * u); pl.o.position.lerpVectors(pl.from, pl.to, e); pl.o.position.y += Math.sin(e * Math.PI) * 0.25; });
     }
-    if (!S.end && !S.slap && S.t > 40) S.slap = S.t; // (the lines did not play: finish anyway)
+    if (!S.end && !S.slap && S.t > 70) S.slap = S.t; // (the lines did not play: finish anyway)
     if (S.slap && !S.end && S.t >= S.slap) {
       S.end = true;
       for (const id of this.IDS) HCrew.setPose(id, 'cheer', 1);
