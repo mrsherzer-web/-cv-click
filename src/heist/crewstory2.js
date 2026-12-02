@@ -146,7 +146,8 @@ const HCrewStory2 = {
     HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
     if (this.lab) { this.startLab(); return; }
     this.ui(); this.wrapPause();
-    this.light = new H.T.PointLight(0xffb070, 0, 16, 2); this.light.position.set(0, -50, 0); H.scene.add(this.light); // the alley bulb (added now: no shader hitch later)
+    this.light = null; // the alley bulb / neon spill for the staged shots (added now: no shader hitch later; not on 'low')
+    if (H.q !== 'low') { this.light = new H.T.PointLight(0xffb070, 0, 16, 2); this.light.position.set(0, -50, 0); H.scene.add(this.light); }
     if (free) { this.toFree(); return; }
     this.startIntro();
   },
