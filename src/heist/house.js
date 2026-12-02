@@ -447,8 +447,8 @@ const HHouse = {
     M.ring = B({ map: X.ring, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.8 });
     M.cone = B({ color: 0xfff1d0, transparent: true, depthWrite: false, opacity: 0.07, blending: T.AdditiveBlending, side: T.DoubleSide });
     M.camCone = B({ color: 0xff3a3a, transparent: true, depthWrite: false, opacity: 0.16, side: T.DoubleSide });
-    M.xray = B({ color: 0xff4d5e, transparent: true, depthTest: false, depthWrite: false, opacity: 0.55 });
-    M.xrayDog = B({ color: 0xffb02e, transparent: true, depthTest: false, depthWrite: false, opacity: 0.55 });
+    M.xray = B({ color: 0xff3048, transparent: true, depthTest: false, depthWrite: false, opacity: 0.8 });
+    M.xrayDog = B({ color: 0xffa020, transparent: true, depthTest: false, depthWrite: false, opacity: 0.8 });
     M.glint = B({ map: X.glint, color: 0xfff3c8, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
     M.zz = B({ map: X.zz, color: 0xbfd8ff, transparent: true, depthWrite: false, opacity: 0.8 });
     M.mark = B({ color: 0xff8a5c, transparent: true, depthWrite: false, opacity: 0.22, side: T.DoubleSide });
@@ -466,7 +466,7 @@ const HHouse = {
     const b = this.builder(); this._b = b;
     const solid = (L, x0, z0, x1, z1, h, wall, glass) => { const c = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h: h || 3, wall: !!wall, glass: !!glass, on: true }; this.cols[L].push(c); return c; };
     this.solid = solid;
-    const IN = 0.62, OUT = 1;
+    const IN = 0.5, OUT = 1;
     /* ---- walls: axis 'x' = runs along x at z = c; 'z' = runs along z at x = c. holes: [a0, a1, kind, sill, head] */
     const wall = (L, axis, c, a0, a1, holes, o) => {
       o = o || {}; const th = o.th || 0.16, y0 = L * C.FH + (o.y0 || 0), y1 = L * C.FH + (o.y1 || 2.8), lay = o.lay || (L ? 'u' : 'g'), col = o.col || 0xe8e4dc, key = lay + '|stucco';
@@ -516,6 +516,7 @@ const HHouse = {
     for (const hh of hood) { b.bb('y|stucco', hh[0], 0, hh[1] + 1.6, hh[2], hh[4], hh[3], 0x9aa0a8); b.bb('y|vc', hh[0] - 0.2, hh[4], hh[1] + 1.4, hh[2] + 0.2, hh[4] + 0.25, hh[3] + 0.2, 0x5d5f63); }
     for (const hh of hood.slice(0, 4)) { b.bb('y|stone', hh[0], 0, hh[1], hh[2], 1.5, hh[1] + 0.3, 0xffffff); b.bb('y|hedge', hh[0] + 0.3, 1.5, hh[1] + 0.05, hh[2] - 0.3, 1.95, hh[1] + 0.45, 0xffffff); }
     b.bb('y|emi', -9, 2.0, 26.08, -7.6, 3.0, 26.11, 0xffc27a); b.bb('y|emi', 18, 3.8, 26.08, 19, 4.6, 26.11, 0x8fb4ff); b.bb('y|emi', -25, 1.2, 9.02, -23.8, 2.1, 9.05, 0xffb066);
+    b.bx('y|wood', this.YOAV.x, 0.4, this.YOAV.z + 0.1, 1.8, 0.06, 0.45, 0xffffff); for (const dx of [-0.75, 0.75]) b.bx('y|vcg', this.YOAV.x + dx, 0, this.YOAV.z + 0.1, 0.06, 0.4, 0.4, 0x3a3d42); b.bx('y|wood', this.YOAV.x, 0.5, this.YOAV.z + 0.36, 1.8, 0.4, 0.05, 0xffffff);
     // neighbour walls (tall, plastered, a hedge on top) around the lot
     b.k = 0.9;
     b.bb('y|stucco', C.LOT.x0 - 0.25, 0, C.LOT.z0, C.LOT.x0, 2.1, C.LOT.z1, 0xe2ddd2); b.bb('y|stucco', C.LOT.x1, 0, C.LOT.z0, C.LOT.x1 + 0.25, 2.1, C.LOT.z1, 0xe2ddd2);
@@ -847,7 +848,7 @@ const HHouse = {
   lights(T) {
     const sc = this.scene, low = this.q === 'low', L = this.L = {}; this._lights = [];
     const add = l => { sc.add(l); this._lights.push(l); if (l.target) sc.add(l.target); return l; };
-    L.hemi = add(new T.HemisphereLight(0x3a4f7a, 0x10140c, 0.5));
+    L.hemi = add(new T.HemisphereLight(0x3a4f7a, 0x10140c, 0.42));
     L.moon = add(new T.DirectionalLight(0xa8bcff, 0.62)); L.moon.position.set(-22, 32, 26); L.moon.target.position.set(0, 0, 0);
     L.torch = add(new T.SpotLight(0xfff0d8, 0, 17, 0.44, 0.55, 1.5));
     if (!low) { const s = L.torch.shadow; L.torch.castShadow = true; s.mapSize.set(this.q === 'high' ? 1024 : 512, this.q === 'high' ? 1024 : 512); s.bias = -0.0008; s.normalBias = 0.02; s.camera.near = 0.15; s.camera.far = 17; }
@@ -919,7 +920,7 @@ const HHouse = {
     // the owner's "Z"s, the x-ray markers for the overwatch view
     this.zz = new T.Sprite(M.zz); this.zz.scale.setScalar(0.35); sc.add(this.zz);
     const xr = (mat, r, h) => { const g = new T.Group(); const c = new T.Mesh(this.own(new T.CylinderGeometry(r, r, h, 10)), mat); c.position.y = h / 2; g.add(c); const s = new T.Mesh(this.own(new T.SphereGeometry(r * 1.1, 10, 8)), mat); s.position.y = h + r * 0.6; g.add(s); g.renderOrder = 9; g.traverse(o => { o.renderOrder = 9; }); g.visible = false; sc.add(g); return g; };
-    this.xOwner = xr(M.xray, 0.22, 1.35); this.xDog = xr(M.xrayDog, 0.16, 0.45);
+    this.xOwner = xr(M.xray, 0.3, 1.5); this.xDog = xr(M.xrayDog, 0.24, 0.5);
     const vf = new T.Mesh(fg, M.xray); vf.visible = false; vf.renderOrder = 9; sc.add(vf); this.xCone = vf;
     // Nehorai's room marks (orange floor tints for rooms with valuables), only in the overwatch view
     this.marks = this.ROOMS.map(r => { const m = new T.Mesh(this.own(new T.PlaneGeometry(r[4] - r[2] - 0.3, r[5] - r[3] - 0.3)), M.mark); m.rotation.x = -Math.PI / 2; m.position.set((r[2] + r[4]) / 2, r[1] * 3 + 0.05, (r[3] + r[5]) / 2); m.visible = false; m.renderOrder = 8; sc.add(m); return { id: r[0], L: r[1], m, r }; });
@@ -1230,7 +1231,8 @@ const HHouse = {
     // the owner (a light sleeper: hears twice as far as a ring reaches)
     const O = this.owner;
     if (O && O.st !== 'chase') {
-      const d = Math.hypot(O.x - x, O.z - z) + this.wallsBetween(O.L, O.x, O.z, x, z) * C.WALLPEN + Math.abs(O.L - L) * C.LEVELPEN, R2 = r * 2;
+      const inBed = O.st === 'sleep' || O.st === 'stir' || O.st === 'sit', ox = inBed ? -7.3 : O.x, oz = inBed ? this.BED.z + 0.25 : O.z;
+      const d = Math.hypot(ox - x, oz - z) + this.wallsBetween(O.L, ox, oz, x, z) * C.WALLPEN + Math.abs(O.L - L) * C.LEVELPEN, R2 = r * 2;
       let k = d < R2 ? 1 - d / R2 : 0;
       if (kind === 'miss') k = Math.max(k, 0.5); // a metallic clank carries up the stairs
       if (k > 0) {
@@ -1474,7 +1476,7 @@ const HHouse = {
     if (this.H.cam) this.H.cam.shake = 0.4;
     try { if (this.o.onLoud) this.o.onLoud(why); } catch (e) { console.error(e); }
   },
-  lightsLoud(on) { const L = this.L; L.house.intensity = on ? 1.7 : 0; if (L.house2) L.house2.intensity = on ? 1.5 : 0; L.hemi.intensity = on ? 0.75 : 0.5; },
+  lightsLoud(on) { const L = this.L; L.house.intensity = on ? 1.7 : 0; if (L.house2) L.house2.intensity = on ? 1.5 : 0; L.hemi.intensity = on ? 0.7 : 0.42; },
 
   /* ---------------------------------------------------------------- Feature the dog */
   dogStep(dt) {
@@ -1660,7 +1662,7 @@ const HHouse = {
   placeRigs() {
     if (!this.active || !this.members) return;
     for (const m of this.members) { const g = m.rig.group; if (g.parent !== this.scene) this.scene.add(g); g.visible = !m.inCar; g.position.set(m.x, m.y, m.z); g.rotation.set(0, m.h, 0);
-      if (m.role === 'ov') g.position.y = 0.62 - (m.rig.seatHeight || 0.45); }
+      if (m.role === 'ov') g.position.y = 0.46 - (m.rig.seatHeight || 0.45); }
     if (this.driver) { const d = this.driver, g = d.rig.group, car = this.carRig; if (g.parent !== this.scene) this.scene.add(g); const s = car.seats && car.seats.driver; if (s) { const v = this._v.set(s[0], s[1] - (d.rig.seatHeight || 0.45), s[2]); car.group.localToWorld(v); g.position.copy(v); g.rotation.set(0, this.CAR.h, 0); } }
     const O = this.owner, og = O.rig.group;
     if (O.st === 'sleep' || O.st === 'stir') { og.rotation.set(-Math.PI / 2, Math.PI / 2, O.st === 'stir' ? Math.sin(O.t * 3) * 0.08 : 0, 'YXZ'); og.position.set(-5.95, 3.62, this.BED.z + 0.25); }
@@ -1807,7 +1809,7 @@ const HHouse = {
   /* ======================================================================= HUD */
   CSS: `
   #hs-ui { position:absolute; inset:0; pointer-events:none; font-family: var(--body, system-ui); color:#fff; }
-  #hs-ui .hs-crew { position:absolute; right:18px; top:64px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top right; }
+  #hs-ui .hs-crew { position:absolute; right:18px; top:250px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top right; }
   [dir="rtl"] #hs-ui .hs-crew { right:auto; left:18px; transform-origin: top left; }
   #hs-ui .hs-m { pointer-events:auto; display:flex; align-items:center; gap:9px; padding:5px 12px 5px 5px; border-radius:999px; background: rgba(8,12,20,.72); border:1px solid rgba(255,255,255,.1); cursor:pointer; min-width:150px; }
   [dir="rtl"] #hs-ui .hs-m { padding:5px 5px 5px 12px; }
@@ -1859,7 +1861,7 @@ const HHouse = {
   #hs-ui .hs-mgb button { pointer-events:auto; font: 800 16px/1 var(--body, system-ui); padding:12px 20px; border-radius:12px; border:0; background:#ffd23f; color:#111; min-width:60px; }
   #hs-ui .hs-mgb button.x { background: rgba(255,255,255,.14); color:#fff; }
   #hs-ui .hs-mgb.shake { animation: hsShake .3s; } @keyframes hsShake { 25% { transform: translateX(-8px) scale(var(--u,1)); } 75% { transform: translateX(8px) scale(var(--u,1)); } }
-  #hhud.touch #hs-ui .hs-crew { top:70px; } #hhud.touch #hs-ui .hs-m { min-width:0; } #hhud.touch #hs-ui .hs-m div { display:none; }
+  #hhud.touch #hs-ui .hs-crew { top:150px; } #hhud.touch #hs-ui .hs-m { min-width:0; } #hhud.touch #hs-ui .hs-m div { display:none; }
   #hhud.touch #hs-ui .hs-bot { bottom:8px; } #hhud.touch #hs-ui .hs-sub { bottom:80px; font-size:17px; }
   `,
   ui() {
