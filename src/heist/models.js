@@ -3276,10 +3276,10 @@
     let o;
     if (kind === 'nehorai') {
       const skin = 0xd3a280;
-      o = { skin: skin, hair: 0x1a130e, hairStyle: 'c2buzz', brows: 0x1a130e, stubble: mixHex(skin, 0x1a130e, 0.4),
-        top: 0x15161a, sleeve: 0x15161a, fore: 0x15161a, pants: 0xa9abae, thighLow: 0xa9abae, shin: 0xa9abae,
+      o = { skin: skin, hair: 0x1a130e, hairStyle: 'c2buzz', brows: 0x1a130e, stubble: mixHex(skin, 0x1a130e, 0.52),
+        top: 0x15161a, sleeve: 0x15161a, fore: 0x15161a, pants: 0xa0a2a6, thighLow: 0xa0a2a6, shin: 0xa0a2a6,
         shoes: 0xb89b7b, sole: 0x9b7b54, hoodie: true, hoodCol: 0x1b1c21, stringCol: 0xeeeeea, pocketCol: 0x101115, cuffCol: 0x0f1013,
-        bigHood: true, joggers: 0x989a9e, feet: 'clog', sock: 0xf1f0eb, build: 1.07, height: 1.0 };
+        bigHood: true, joggers: 0x929498, feet: 'clog', sock: 0xf1f0eb, build: 1.07, height: 1.0 };
     } else if (kind === 'dolev') {
       const skin = 0xbd8860;
       o = { skin: skin, hair: 0x19110c, hairStyle: 'c2curls', brows: 0x120c08, tache: 0x1c130d,
@@ -3288,12 +3288,12 @@
         watchR: 0x0d0d0f, feet: shoes === 'bare' ? 'bare' : 'flip', flipStrap: 0xe9e6dc, build: 0.97, height: 1.0 };
     } else o = crewOutfit(kind, false);
     if (night) { // the house job: dark everyday clothes, beanie, gaiter, gloves, trainers
-      const N = { nehorai: [0x15161a, 0x1d1f24], dolev: [0x141518, 0x24272c], yoav: [0x1b1f29, 0x17191e], hadar: [0x181a1d, 0x1a1b1e], ido: [0x191b20, 0x161a26] }[kind];
+      const N = { nehorai: [0x17181c, 0x2b2d32], dolev: [0x141518, 0x38382e], yoav: [0x252b3a, 0x2a2c31], hadar: [0x29302c, 0x1b1c1e], ido: [0x2d3137, 0x1b2030] }[kind]; // [top, trousers]: dark, but everyday
       const hairUnder = o.hairStyle;
       Object.assign(o, { night: true, top: N[0], sleeve: N[0], fore: N[0], pants: N[1], thighLow: N[1], shin: N[1],
         shoes: 0x0e0e10, sole: 0x202023, hands: 0x0e0f11, beanie: kind === 'yoav' ? 0x1a1d26 : 0x16171b, gaiter: 0x1e2025, hairUnder: hairUnder, hairStyle: 'none',
         shirt: false, rolled: false, tee: false, shortSleeve: false, emblem: null, logo: null, belt: null, watch: null, socks: null,
-        shortsHem: false, pushed: false, chestLogo: null, sock: null, stringCol: 0x2a2c31, pocketCol: 0x101115, hoodCol: 0x1b1c21, cuffCol: 0x0f1013,
+        shortsHem: false, pushed: false, chestLogo: null, sock: null, stringCol: mixHex(N[0], 0xffffff, 0.12), pocketCol: mixHex(N[0], 0x000000, 0.18), hoodCol: mixHex(N[0], 0x000000, 0.1), cuffCol: mixHex(N[0], 0x000000, 0.22),
         cargo: kind === 'dolev' || kind === 'hadar' ? mixHex(N[1], 0x000000, 0.25) : null, joggers: kind === 'nehorai' ? 0x17191d : null,
         jacket: kind === 'yoav' ? 0x232834 : null, crewNeck: kind === 'ido' || kind === 'dolev' ? 0x202227 : null,
         feet: kind === 'dolev' && shoes !== 'shoes' ? (shoes === 'bare' ? 'bare' : 'flip') : null,
@@ -3446,15 +3446,15 @@
     return merge(parts);
   }
   function c2PackGeo(o) { // a small daypack; the body is modelled around the point where it meets the back so it can swell
-    const dk = 0x1a1c21, dk2 = 0x25282e, body = [], st = [];
+    const dk = 0x1a1c21, dk2 = 0x25282e, sc = 0x3a3f48, body = [], st = [];
     body.push(box(0, -0.02, -0.058, 0.25, 0.3, 0.112, dk), cyl(0.056, 0.056, 0.25, 8, 'x', 0, 0.13, -0.058, dk));
     body.push(box(0, -0.075, -0.123, 0.19, 0.15, 0.024, dk2), box(0, 0.035, -0.1155, 0.2, 0.006, 0.004, 0x3c4048), box(0.086, 0.024, -0.119, 0.01, 0.024, 0.007, o.tag || 0x9aa0a8));
     body.push(box(0, 0.188, -0.03, 0.06, 0.012, 0.022, dk2), box(0, -0.17, -0.058, 0.252, 0.012, 0.114, 0x101114));
     [1, -1].forEach((sd) => { const x = sd * 0.118, cz = (y) => c2ChestZ(0.118, y) + 0.003;
-      strapYZ(x, [[1.1, 0.07], [1.15, cz(1.15)], [1.26, cz(1.26)], [1.36, cz(1.36)], [1.432, 0.073], [1.47, 0.008], [1.455, -0.06], [1.39, -0.102]], 0.036, 0.007, dk2).forEach((g) => st.push(g));
-      st.push(box(x, 1.2, cz(1.2) + 0.006, 0.04, 0.03, 0.006, 0x101114));
+      strapYZ(x, [[1.1, 0.07], [1.15, cz(1.15)], [1.26, cz(1.26)], [1.36, cz(1.36)], [1.432, 0.073], [1.47, 0.008], [1.455, -0.06], [1.39, -0.102]], 0.028, 0.006, sc).forEach((g) => st.push(g));
+      st.push(box(x, 1.2, cz(1.2) + 0.006, 0.034, 0.024, 0.006, 0x8a8f98));
     });
-    st.push(box(0, 1.305, c2ChestZ(0, 1.305) + 0.006, 0.24, 0.013, 0.005, dk2), box(0, 1.305, c2ChestZ(0, 1.305) + 0.009, 0.03, 0.02, 0.006, 0x101114));
+    st.push(box(0, 1.305, c2ChestZ(0, 1.305) + 0.006, 0.22, 0.009, 0.005, sc), box(0, 1.305, c2ChestZ(0, 1.305) + 0.009, 0.024, 0.016, 0.006, 0x8a8f98));
     return { body: merge(body), straps: merge(st) };
   }
   // a flat strap through [y, z] points in a plane of constant x; thickness grows to the left of the path (y, z)
@@ -3722,7 +3722,7 @@
   }, (rig, B, t, k) => {
     const V = cv(), sd = c2Side(rig), p = clamp(k, 0, 1), rt = c2Bump(p, 0.08, 0.14, 0.42, 0.46);
     c2Pt(B, sd > 0 ? BN.shinL : BN.shinR, -sd * 0.09, 0.02, 0.17, V.v0);                   // forearm on the knee
-    V.v1.set(sd * 0.09, LOW.table + 0.26 + 0.035 * Math.sin(t * 31) * rt, 0.36 + 0.02 * Math.sin(t * 27) * rt); // cupped, shaking
+    V.v1.set(sd * 0.12, LOW.table + 0.17 + 0.035 * Math.sin(t * 31) * rt, 0.44 + 0.02 * Math.sin(t * 27) * rt); // cupped, shaking
     const rc = rig.reach; V.v3.set(rc ? rc.x : -sd * 0.02, (rc ? rc.y : LOW.table) + 0.07, rc ? rc.z : 0.66); // the throw over the board
     V.v2.copy(V.v0).lerp(V.v1, c2Win(p, 0.04, 0.16)).lerp(V.v3, c2Win(p, 0.46, DICE_RELEASE)).lerp(V.v0, c2Win(p, 0.7, 1));
     c2Arm(B, sd, V.v2, 0.4, -1, -0.1);
@@ -3754,10 +3754,10 @@
       c2Arm(B, 1, V.v2.set(0.24, top + 0.045, 0.24), 0.7, -1, -0.6);
       c2Arm(B, -1, c2Pt(B, BN.hips, -0.13, 0.08, 0.06, V.v2), 0.6, 0.1, -0.6); // right hand on the hip
     } else {
-      R(BN.root).x = -0.09; B[BN.hips].position.set(0, BIND.hips - 0.03, 0);
-      legIK(B, 1, BIND.hips - 0.05, 0, 0.12, 0.05); legIK(B, -1, BIND.hips - 0.05, 0, 0.2, -0.05);
-      R(BN.spine).x = 0.04 + 0.012 * breath; R(BN.head).x = 0.08; R(BN.head).y = 0.4 * Math.sin(t * 0.17);
-      for (let sd = -1; sd <= 1; sd += 2) { V.v2.set(sd * 0.36, top + 0.05, -0.27); c2Arm(B, sd, V.v2, 0.4, -0.3, -1); }
+      R(BN.root).x = -0.11; B[BN.root].position.z = -0.1;
+      legIK(B, 1, BIND.hips - 0.02, 0, 0.03, 0.06); legIK(B, -1, BIND.hips - 0.02, 0, 0.1, -0.05); R(BN.shinR).x += 0.06;
+      R(BN.spine).x = 0.02 + 0.012 * breath; R(BN.head).x = 0.16; R(BN.head).y = 0.4 * Math.sin(t * 0.17);
+      for (let sd = -1; sd <= 1; sd += 2) { V.v2.set(sd * 0.44, top + 0.06, -0.16); c2Arm(B, sd, V.v2, 0.25, -0.3, -1); }
     }
   });
   // talk: 0 listening (small nods) .. 1 gesturing .. 1.3 worked up
