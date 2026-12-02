@@ -139,6 +139,7 @@ const HBar = {
   sfxHas(n) { return !!(window.HAudio && HAudio.sfxNames && HAudio.sfxNames.indexOf(n) >= 0); },
   sfx(name, fb, o) { if (!window.HAudio) return; try { if (this.sfxHas(name)) HAudio.sfx(name, o); else if (fb) HAudio.sfx(fb, o); } catch (e) {} },
   own(x) { this._own.push(x); return x; },
+  bl(rig, n, t, k, w, mask) { try { if (rig.blendPose) rig.blendPose(n, t, k, w, mask); else if (HModels.blendPose) HModels.blendPose(rig, n, t, k, w, mask); } catch (e) {} },
   rnd() { return this._R ? this._R() : Math.random(); },
 
   /* ======================================================================= lifecycle */
@@ -364,7 +365,7 @@ const HBar = {
       g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 256); g.lineTo(512, 256); g.moveTo(256, 0); g.lineTo(256, 512); g.stroke();
       gr2.fillStyle = '#c8c8c8'; gr2.fillRect(0, 0, 512, 512); speck(gr2, 512, 512, 3000, ['#fff', '#888'], 0.1, 0.3, 1, 4);
       for (let i = 0; i < 26; i++) { const x = R() * 512, y = R() * 512, rx = 8 + R() * 40, ry = 6 + R() * 26, a = R() * 3;
-        g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgba(${40 + R() * 40 | 0},${20 + R() * 20 | 0},10,.35)`; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.283); g.fill(); g.restore();
+        g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgba(${18 + R() * 14 | 0},${12 + R() * 8 | 0},8,.22)`; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.283); g.fill(); g.restore();
         gr2.save(); gr2.translate(x, y); gr2.rotate(a); gr2.fillStyle = '#1a1a1a'; gr2.beginPath(); gr2.ellipse(0, 0, rx * 1.05, ry * 1.05, 0, 0, 6.283); gr2.fill(); gr2.restore(); }
       X.floor = tx(c); X.floorR = tx(cr, true, true); }
     // the nook: light grey 40 cm floor tiles (the photo)
@@ -464,7 +465,7 @@ const HBar = {
     pan('shutter', 768, 256, 256, 128, (w, h) => { g.fillStyle = '#5b5e62'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 6) { g.fillStyle = y % 12 ? '#6a6d72' : '#4a4d52'; g.fillRect(0, y, w, 3); } g.font = '900 40px Arial Black, Arial'; g.fillStyle = '#d83a8a'; g.save(); g.translate(60, 70); g.rotate(-0.12); g.fillText('ZIGGY', 0, 0); g.restore(); g.fillStyle = '#3ad8c0'; g.font = '900 26px Arial'; g.fillText('קקטוס', 150, 105); });
     pan('aptw', 768, 384, 128, 128, (w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffd89a'); gr.addColorStop(1, '#c87a3a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(60,30,10,.5)'; g.fillRect(0, 0, 28, h); g.fillRect(100, 0, 28, h); g.fillStyle = '#2a1a10'; g.fillRect(62, 0, 4, h); g.fillRect(0, 62, w, 4); });
     // ---- neon (black background: drawn additively) 0..1024 x 512..768 ----
-    pan('n_lava', 0, 512, 512, 128, (w, h) => { neon('LAVA LOUNGE', 300, 66, '900 62px Arial Black, Arial', '#ff6a2a', 22); g.lineWidth = 5; g.strokeStyle = '#ff3a8a'; g.shadowColor = '#ff3a8a'; g.shadowBlur = 16; g.beginPath(); g.moveTo(40, 110); g.lineTo(52, 30); g.quadraticCurveTo(64, 14, 76, 30); g.lineTo(88, 110); g.closePath(); g.stroke(); g.beginPath(); g.arc(64, 84, 9, 0, 6.283); g.stroke(); g.beginPath(); g.arc(62, 52, 6, 0, 6.283); g.stroke(); g.shadowBlur = 0; });
+    pan('n_lava', 0, 512, 512, 128, (w, h) => { neon('LAVA LOUNGE', 300, 66, '900 44px Arial Black, Arial', '#ff6a2a', 20); g.lineWidth = 5; g.strokeStyle = '#ff3a8a'; g.shadowColor = '#ff3a8a'; g.shadowBlur = 16; g.beginPath(); g.moveTo(40, 110); g.lineTo(52, 30); g.quadraticCurveTo(64, 14, 76, 30); g.lineTo(88, 110); g.closePath(); g.stroke(); g.beginPath(); g.arc(64, 84, 9, 0, 6.283); g.stroke(); g.beginPath(); g.arc(62, 52, 6, 0, 6.283); g.stroke(); g.shadowBlur = 0; });
     pan('n_one', 512, 512, 512, 128, (w, h) => { neon('עוד אחד ודי', 256, 64, 'italic 900 70px Arial', '#ff4fae', 24); });
     pan('n_dance', 0, 640, 384, 128, (w, h) => { neon('DANCE  ·  רוקדים', 192, 64, '900 50px Arial', '#3ae8ff', 20); });
     pan('n_open', 384, 640, 256, 128, (w, h) => { neon('OPEN', 128, 50, '900 58px Arial Black, Arial', '#ff3a3a', 18); neon('פתוח', 128, 104, '900 30px Arial', '#3aa8ff', 14); });
@@ -656,7 +657,7 @@ const HBar = {
     this.buildDynamic(T);
     this.buildLights(T);
     // the crew's car at the kerb + a scooter-sized nothing: the car rig is already linear
-    try { const car = HModels.car('lux', {}); car.group.position.set(-4.4, 0, 5.55); car.group.rotation.y = Math.PI / 2; sc.add(car.group); this._cars.push(car); } catch (e) {}
+    try { const car = HModels.car('lux', {}); car.group.position.set(-6.9, 0, 5.55); car.group.rotation.y = Math.PI / 2; sc.add(car.group); this._cars.push(car); } catch (e) {}
   },
   // the photo's corner: L of mustard crushed-velvet couches, a tan leather loveseat, the low green painted table with the
   // flower decal, the open wooden backgammon board mid-game, a folded chessboard, phones, a plate, the ashtray, glasses,
@@ -898,14 +899,14 @@ const HBar = {
     this.people = [];
     let si = 0;
     const add = (d, out) => {
-      const seed = d[0] === 'bouncer' ? 38 : this.SEEDS[si++ % this.SEEDS.length];
+      const seed = d[0] === 'bouncer' ? 26 : this.SEEDS[si++ % this.SEEDS.length];
       const rig = HModels.person('civ', { seed }); rig.fromModels = true;
       const p = { i: this.people.length, rig, role: d[0], x: d[1], z: d[2], h: d[3], x0: d[1], z0: d[2], h0: d[3], o: d[4], out: !!out, at: Math.random() * 9, ph: Math.random() * 6.28,
         act: null, actT: 0, next: 2 + Math.random() * 8, smoke: !!d[4].smoke, drink: !!d[4].drink, puffT: 0, k: 0, spd: 0, g: null };
       if (d[4].g) { p.g = grp(d[4].g); p.g.ms.push(p); }
       if (p.role === 'stool') { rig.base = 'stool'; rig.surfY = 1.08; }
       if (p.role === 'couch') { rig.base = 'sitLow'; rig.seatY = 0.44; rig.surfY = 0.43; }
-      if (p.role === 'bouncer') rig.group.scale.setScalar(1.1);
+      if (p.role === 'bouncer') rig.group.scale.setScalar(1.12);
       if (p.smoke) this.showProp(rig, 'cig', true); else if (p.drink) this.showProp(rig, 'glass', true);
       if (rig.mesh) rig.mesh.castShadow = this.q === 'high' && !out;
       rig.group.position.set(p.x, 0, p.z); rig.group.rotation.y = p.h; this.scene.add(rig.group);
@@ -928,7 +929,7 @@ const HBar = {
   },
   // per-frame: LOD by distance + frustum (off-screen / far people pose less often; t is absolute so loops stay in phase)
   animPeople(dt) {
-    const S = this.S, H = this.H, cam = H.camera, t = S.t, fr = ++this._frame, inside = this.phase !== 'walkin' || this.S.wk > 9.5;
+    const S = this.S, H = this.H, cam = H.camera, t = S.t, fr = ++this._frame, inside = this.phase !== 'walkin' || this.S.wk > 11.5;
     this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._frus.setFromProjectionMatrix(this._pm);
     const cx = cam.position.x, cz = cam.position.z, beat = S.beat;
     for (const g of Object.values(this._grp)) this.groupStep(g, dt);
@@ -958,18 +959,18 @@ const HBar = {
       case 'stool': {
         p.next -= dt; if (p.next <= 0) { p.act = ['sip', 'stool', 'talk', p.smoke ? 'smoke' : 'sip'][(Math.random() * 4) | 0]; p.next = 5 + Math.random() * 7; }
         const a = p.act || 'stool'; if (a === 'stool') rig.setPose(this.pose('stool', 'sit'), t + ph, 0.75); else rig.setPose(this.pose(a, 'sit'), t + ph, a === 'talk' ? 0.6 : 1); break; }
-      case 'lean': rig.setPose(this.pose('barLean', 'lean'), t + ph, p.o.v || 1); if (this.hasPose('sip')) rig.blendPose(p.smoke ? 'smoke' : 'sip', t + ph, 1, 1, 'armR'); break;
+      case 'lean': rig.setPose(this.pose('barLean', 'lean'), t + ph, p.o.v || 1); if (this.hasPose('sip')) this.bl(rig, p.smoke ? 'smoke' : 'sip', t + ph, 1, 1, 'armR'); break;
       case 'table': case 'couch': {
         if (g && g.toastT >= 0 && p.drink) { this.showProp(rig, 'glass', true); rig.setPose(this.pose('shot', 'cheer'), t, HX.clamp(g.toastT / 1.6, 0, 1)); break; }
         const spk = g && g.ms[g.spk] === p, laugh = g && g.laugh > 0 && (p.i % 3 !== 0 || g.laugh > 0.9);
         if (laugh && this.hasPose('laugh')) rig.setPose('laugh', t + ph, 0.8 + 0.4 * Math.sin(p.i));
         else rig.setPose(this.pose('talk', 'idle'), t + ph, spk ? 1 : 0.15);
-        if (p.smoke && this.hasPose('smoke')) rig.blendPose('smoke', t + ph, 1, 1, 'armR'); else if (p.drink && this.hasPose('sip') && !spk) rig.blendPose('sip', t + ph * 2, 1, 1, 'armR');
+        if (p.smoke && this.hasPose('smoke')) this.bl(rig, 'smoke', t + ph, 1, 1, 'armR'); else if (p.drink && this.hasPose('sip') && !spk) this.bl(rig, 'sip', t + ph * 2, 1, 1, 'armR');
         break; }
       case 'dance': rig.bpm = this.S.bpm || 104; rig.setPose(this.pose('dance', 'idle'), t + ph * 0.2, (p.o.e || 1) * (0.85 + 0.25 * beat)); break;
-      case 'dj': rig.bpm = this.S.bpm || 104; rig.setPose(this.pose('dance', 'idle'), t, 0.35); rig.blendPose('type', t, 1, 0.85, 'upper'); if ((t % 16) > 14.6) rig.blendPose('cheer', t, 1, Math.sin(((t % 16) - 14.6) / 1.4 * Math.PI), 'upper'); break;
-      case 'pool': { const c = (t + ph) % 9; if (c < 4.5) { rig.setPose(this.pose('crouch', 'kneel'), t + ph, 0.32); rig.blendPose('point', t, 1, 0.9, 'upper'); } else rig.setPose(this.pose('talk', 'idle'), t + ph, 0.2); break; }
-      case 'pool2': rig.setPose(this.pose('talk', 'idle'), t + ph, ((t + ph) % 9) > 4.5 ? 0.9 : 0.1); if (this.hasPose('sip')) rig.blendPose('sip', t + ph, 1, 1, 'armR'); break;
+      case 'dj': rig.bpm = this.S.bpm || 104; rig.setPose(this.pose('dance', 'idle'), t, 0.35); this.bl(rig, 'type', t, 1, 0.85, 'upper'); if ((t % 16) > 14.6) this.bl(rig, 'cheer', t, 1, Math.sin(((t % 16) - 14.6) / 1.4 * Math.PI), 'upper'); break;
+      case 'pool': { const c = (t + ph) % 9; if (c < 4.5) { rig.setPose(this.pose('crouch', 'kneel'), t + ph, 0.32); this.bl(rig, 'point', t, 1, 0.9, 'upper'); } else rig.setPose(this.pose('talk', 'idle'), t + ph, 0.2); break; }
+      case 'pool2': rig.setPose(this.pose('talk', 'idle'), t + ph, ((t + ph) % 9) > 4.5 ? 0.9 : 0.1); if (this.hasPose('sip')) this.bl(rig, 'sip', t + ph, 1, 1, 'armR'); break;
       case 'walker': case 'bartender': {
         p.at += dt * (p.spd > 0.2 ? p.spd / 1.35 : 1);
         if (p.spd > 0.2) rig.setPose('walk', p.at, 1);
@@ -977,7 +978,7 @@ const HBar = {
         else rig.setPose('idle', t + ph, 1);
         break; }
       case 'wc': rig.setPose(this.hasPose('phone') ? 'phone' : 'idle', t + ph, 1); break;
-      case 'queue': if (p.o.phone && this.hasPose('phone')) rig.setPose('phone', t + ph, 1); else { rig.setPose(this.pose('talk', 'idle'), t + ph, (p.i % 2) ? 0.4 : 0.1); if (p.smoke && this.hasPose('smoke')) rig.blendPose('smoke', t + ph, 1, 1, 'armR'); } break;
+      case 'queue': if (p.o.phone && this.hasPose('phone')) rig.setPose('phone', t + ph, 1); else { rig.setPose(this.pose('talk', 'idle'), t + ph, (p.i % 2) ? 0.4 : 0.1); if (p.smoke && this.hasPose('smoke')) this.bl(rig, 'smoke', t + ph, 1, 1, 'armR'); } break;
       case 'bouncer': { const w = this.S.bouncer || 0; if (w > 0) { rig.setPose('point', t, w); } else rig.setPose('idle', t + ph, 1); break; }
       default: rig.setPose('idle', t + ph, 1);
     }
@@ -1061,14 +1062,14 @@ const HBar = {
   },
   /* ---------------------------------------------------------------- the walk-in: one continuous shot from the pavement */
   WALK_CAM: [
-    [0.0, [-7.2, 1.25, 8.7], [-2.6, 1.2, 2.6]], [3.0, [-3.2, 1.45, 7.1], [0.4, 1.3, 2.4]], [5.4, [0.4, 1.6, 5.7], [3.1, 1.6, 1.5]],
-    [7.4, [1.8, 1.7, 4.6], [3.8, 1.75, 1.2]], [9.0, [3.4, 1.7, 3.5], [4.5, 1.55, 0.4]], [10.4, [4.45, 1.65, 1.8], [4.5, 1.5, -2.5]],
-    [12.0, [4.4, 1.75, -0.7], [2.0, 1.4, -7.5]], [14.2, [3.6, 2.5, -1.7], [-1.0, 1.0, -8.0]], [15.6, [4.3, 2.1, -1.0], [4.3, 1.3, -4.0]],
+    [0.0, [-6.4, 1.3, 9.4], [-2.4, 1.2, 2.6]], [3.0, [-3.0, 1.45, 7.2], [0.4, 1.3, 2.4]], [5.4, [0.4, 1.6, 5.7], [3.1, 1.6, 1.5]],
+    [7.4, [1.8, 1.7, 4.7], [3.8, 1.75, 1.2]], [9.6, [3.3, 1.7, 3.9], [4.5, 1.55, 0.4]], [11.6, [4.45, 1.66, 2.0], [4.5, 1.5, -2.5]],
+    [13.2, [4.4, 1.75, -0.8], [2.0, 1.4, -7.5]], [15.2, [3.6, 2.5, -1.8], [-1.0, 1.0, -8.0]], [16.6, [4.3, 2.1, -1.2], [4.3, 1.3, -4.6]],
   ],
   WALK_PATH: { // [x, z, release time] — the crew holds at the bouncer until the rope opens
-    ido: { s: [-2.2, 2.55], p: [[2.1, 2.5, 7.4], [4.45, 1.2, 0], [4.5, -0.7, 0], [4.4, -2.3, 0]] },
-    hadar: { s: [-3.15, 2.95], p: [[1.35, 2.95, 7.7], [4.55, 1.3, 0], [4.55, -0.7, 0], [3.5, -2.7, 0]] },
-    yoav: { s: [-3.9, 2.3], p: [[0.75, 2.35, 8.0], [4.4, 1.3, 0], [4.45, -0.7, 0], [5.4, -2.8, 0]] },
+    ido: { s: [-2.2, 2.55], p: [[2.1, 2.5, 7.1], [4.45, 1.2, 0], [4.5, -0.7, 0], [4.4, -3.4, 0]] },
+    hadar: { s: [-3.15, 2.95], p: [[1.35, 2.95, 7.35], [4.55, 1.3, 0], [4.55, -0.7, 0], [3.4, -3.6, 0]] },
+    yoav: { s: [-3.9, 2.3], p: [[0.75, 2.35, 7.6], [4.4, 1.3, 0], [4.45, -0.7, 0], [5.5, -3.7, 0]] },
   },
   startWalkIn() {
     const S = this.S; this.phase = 'walkin'; S.wk = 0; S.cues = 0; S.lightsIn = false;
@@ -1095,15 +1096,15 @@ const HBar = {
     cue(3, 6.7, () => { this.sayNow('bouncer', 'br_w3', 1.6); S.bouncer = 1; S.gate = 0; });
     cue(4, 8.2, () => { this.sayNow('queue', 'br_w4', 1.4); S.bouncer = 0; });
     cue(5, 9.5, () => { this.sayNow('hadar', 'br_w5', 1.1); });
-    cue(6, 10.2, () => { this.sfx('barDoor', 'door', { vol: 0.6 }); this.muffleTo(0, 1.8); });
-    cue(7, 11.0, () => { this.lightsInside(); });
-    cue(8, 12.3, () => { this.sayNow('ido', 'br_in1', 1.8); });
-    cue(9, 14.2, () => { this.sayNow('yoav', 'br_in2', 2.0); });
+    cue(6, 11.2, () => { this.sfx('barDoor', 'door', { vol: 0.6 }); this.muffleTo(0, 1.8); });
+    cue(7, 12.1, () => { this.lightsInside(); });
+    cue(8, 13.4, () => { this.sayNow('ido', 'br_in1', 1.8); });
+    cue(9, 15.2, () => { this.sayNow('yoav', 'br_in2', 2.0); });
     if (S.gate !== undefined && S.gate < 1) S.gate = Math.min(1, S.gate + dt * 1.4);
     // eyes adjusting: a dip in the doorway, then the room opens up; the haze thickens
-    const ex = wk < 10 ? 1.0 : wk < 10.8 ? HX.lerp(1.0, 0.62, (wk - 10) / 0.8) : HX.lerp(0.62, 1.1, HX.clamp((wk - 10.8) / 2.4, 0, 1));
-    this._int.exposure = ex; this.fogK(HX.clamp((wk - 9.8) / 1.6, 0, 1));
-    if (wk >= 15.6) this.startPlay(false);
+    const ex = wk < 11.2 ? 1.0 : wk < 12.0 ? HX.lerp(1.0, 0.62, (wk - 11.2) / 0.8) : HX.lerp(0.62, 1.1, HX.clamp((wk - 12.0) / 2.4, 0, 1));
+    this._int.exposure = ex; this.fogK(HX.clamp((wk - 11.0) / 1.6, 0, 1));
+    if (wk >= 16.6) this.startPlay(false);
   },
   skipWalkIn() { if (this.phase === 'walkin') { this.muffleTo(0, 0.3); this.startPlay(true); } },
   startPlay(skipped) {
@@ -1111,7 +1112,7 @@ const HBar = {
     this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0;
     if (this.$) this.$.skip.hidden = true;
     this.lightsInside(); this.fogK(1); this._int.exposure = 1.1; this.muffleTo(0, skipped ? 0.2 : 0.8);
-    const spots = { ido: [4.4, -2.3], hadar: [3.5, -2.7], yoav: [5.4, -2.8] };
+    const spots = { ido: [4.4, -3.4], hadar: [3.4, -3.6], yoav: [5.5, -3.7] };
     for (const m of this.members) { if (skipped || m.wp < 3) { const s = spots[m.id]; m.x = s[0]; m.z = s[1]; } m.h = Math.PI; m.spd = 0; m.wp = 9; }
     const A = this.cur(); this.H.cam.yaw = Math.PI; this.H.cam.pitch = 0.16; this.fp = null; this.cp = null; this._camBlend = skipped ? 0 : 1;
     for (const m of this.members) if (m !== A) this.goHang(m);
@@ -1119,7 +1120,7 @@ const HBar = {
     HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
     if (skipped) HHud.banner(t('br_title'), t('br_sub'), '', 2.4);
   },
-  HANG: { hadar: [[3.0, -1.4], [-1.0, -1.3], [-4.0, -1.35], [-4.05, -4.35], [-4.85, -4.35, -Math.PI / 2, 'lean']], yoav: [[3.0, -2.2, -2.3, 'idle']], ido: [[3.6, -4.6], [3.0, -6.4, 2.4, 'idle']] },
+  HANG: { hadar: [[3.0, -2.0], [-1.0, -2.0], [-4.05, -1.6], [-4.05, -4.35], [-4.85, -4.35, -Math.PI / 2, 'lean']], yoav: [[5.4, -2.0, -2.6, 'idle']], ido: [[3.6, -5.6], [3.0, -6.4, 2.4, 'idle']] },
   goHang(m) { const p = this.HANG[m.id]; if (!p) return; m.walk = { pts: p.map(q => q.slice()), i: 0, stuck: 0 }; m.spot = null; },
   lightsInside() {
     const S = this.S, L = this.L; if (S.lightsIn) return; S.lightsIn = true;
@@ -1201,7 +1202,7 @@ const HBar = {
       const rig = m.rig;
       m.at += dt * (m.spd > 0.2 ? m.spd / (m.spd > 2.6 ? 4.0 : 1.35) : 1);
       if (m.scene) { this.poseScene(m, t); continue; }
-      if (m.seq && m.seq.pose) { const p = m.seq.pose; rig.base = p[3] || undefined; rig.setPose(this.pose(p[0], 'idle'), p[1] !== undefined ? p[1] : t, p[2]); if (p[4]) rig.blendPose(p[4][0], t, p[4][1], p[4][2], p[4][3]); }
+      if (m.seq && m.seq.pose) { const p = m.seq.pose; rig.base = p[3] || undefined; rig.setPose(this.pose(p[0], 'idle'), p[1] !== undefined ? p[1] : t, p[2]); if (p[4]) this.bl(rig, p[4][0], t, p[4][1], p[4][2], p[4][3]); }
       else if (m.spd > 0.2) { rig.base = undefined; rig.setPose(m.spd > 2.6 ? 'run' : 'walk', m.at, 1); }
       else if (m.spot === 'lean') { rig.base = undefined; rig.setPose(this.pose('barLean', 'lean'), t, 1); }
       else { rig.base = undefined; const e = HX.clamp(m.buzz, 0, 1.2); rig.setPose('idle', t + m.k, 1); if (e > 0.35) { const g = rig.group; g.rotation.z = Math.sin(t * 0.9 + m.k) * 0.035 * e; g.rotation.x = Math.sin(t * 0.7 + m.k) * 0.025 * e; } }
@@ -1245,7 +1246,7 @@ const HBar = {
     let cx = f.x - Math.sin(yaw) * cp * dist, cz = f.z - Math.cos(yaw) * cp * dist, cy = ty + sp * dist + 0.15;
     // stay inside the room (a box: shorten the boom along the ray)
     let k = 1; const lim = (v0, v1, lo, hi) => { if (v1 < lo) k = Math.min(k, (lo - v0) / (v1 - v0)); if (v1 > hi) k = Math.min(k, (hi - v0) / (v1 - v0)); };
-    lim(f.x, cx, RM.x0 + 0.2, RM.x1 - 0.2); lim(f.z, cz, RM.z0 + 0.2, RM.z1 - 0.12); lim(ty, cy, 0.35, RM.h - 0.2);
+    lim(f.x, cx, RM.x0 + 0.2, RM.x1 - 0.2); lim(f.z, cz, RM.z0 + 0.2, RM.z1 - 0.62); lim(ty, cy, 0.35, RM.h - 0.2);
     k = HX.clamp(k, 0.15, 1); cx = f.x + (cx - f.x) * k; cz = f.z + (cz - f.z) * k; cy = ty + (cy - ty) * k;
     if (!this.cp) this.cp = { x: cx, y: cy, z: cz };
     const P = this.cp, kk = 1 - Math.exp(-(14 - 6 * Math.min(1, e)) * rdt); P.x = HX.lerp(P.x, cx, kk); P.y = HX.lerp(P.y, cy, kk); P.z = HX.lerp(P.z, cz, kk);
