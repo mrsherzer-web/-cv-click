@@ -726,9 +726,9 @@ const HHouse = {
     this.nightInterior(T);
     H.linearize(sc);
     // the interior is darker than the night outside: the hemisphere (and, on low, the moon) are scaled down inside the walls
-    this.nightU = { box: { value: new T.Vector4(C.HOUSE.x0 + 0.06, C.HOUSE.z0 + 0.06, C.HOUSE.x1 - 0.06, C.HOUSE.z1 - 0.06) }, k: { value: new T.Vector3(low ? 0 : 1, this.AMB_IN, 0) } };
+    this.nightU = { box: { value: new T.Vector4(C.HOUSE.x0 + 0.06, C.HOUSE.z0 + 0.06, C.HOUSE.x1 - 0.06, C.HOUSE.z1 - 0.06) }, k: { value: new T.Vector3(this.q === 'high' ? 1 : 0, this.AMB_IN, 0) } };
     for (const k in G) G[k].traverse(o => { if (o.isMesh) this.nightPatch(o.material); });
-    if (this._moonP) for (const m of this._moonP) m.visible = low;   // med/high: the real moon shadow draws the window patches
+    if (this._moonP) for (const m of this._moonP) m.visible = this.q !== 'high';   // high: the real moon shadow draws the window patches
   },
   /* ---------------------------------------------------------------- the night: neighbours, standby lights, the interior's glow */
   HEMI: 0.2, AMB_IN: 0.7, EXP: { out: 1.2, in: 1.65, ov: 1.15 },
@@ -795,7 +795,7 @@ const HHouse = {
       const uv2 = g.attributes.uv; for (let i = 0; i < uv2.count; i++) uv2.setXY(i, (uv2.getX(i) * (x1 - x0) + x0) * 0.45, uv2.getY(i) * 2.6 * 0.45);
       const m = new T.Mesh(g, this.M.caus); m.rotation.y = Math.PI; m.position.set((x0 + x1) / 2, 1.3, C.HOUSE.z0 - 0.21); m.renderOrder = 2; this.G.y.add(m); this.causM.push(m);
     }
-    // the moon through the windows (low quality draws them; med/high get them from the moon's shadow map)
+    // the moon through the windows: projected patches (low/med; high gets them from the moon's shadow map)
     const wins = (this._wins || []).concat([[0, 'x', C.HOUSE.z0, -6.6, -3.4, 0.05, 2.15, -1]]);
     for (const [L, axis, c, a0, a1, sill, head, out] of wins) {
       if (axis === 'x' ? out * MO.z <= 0 : out * MO.x <= 0) continue;
@@ -844,7 +844,7 @@ const HHouse = {
     const L = this.L, S = this.S, I = this._int, t = S.t; if (!L || !I) return;
     const cam = this.H.cam, inn = this.inHouse(cam.x || 0, cam.z || 0, 0.1), tgt = this.ov ? this.EXP.ov : inn ? this.EXP.in : this.EXP.out;
     I.exposure += (tgt - I.exposure) * (1 - Math.exp(-1.8 * Math.min(0.1, dt)));
-    if (L.moon.castShadow) { const A = this.cur(), out = A && !this.inHouse(A.x, A.z, 0.2); this._msN = (this._msN || 0) + 1; const every = this.q === 'high' ? (out ? 1 : 4) : (out ? 2 : 8); if (this._msN % every === 0 || this._doorMove) L.moon.shadow.needsUpdate = true; this._doorMove = false; }
+    if (L.moon.castShadow) { const A = this.cur(), out = A && !this.inHouse(A.x, A.z, 0.2); this._msN = (this._msN || 0) + 1; const every = out ? 1 : 4; if (this._msN % every === 0 || this._doorMove) L.moon.shadow.needsUpdate = true; this._doorMove = false; }
     const pw = S.power > 0 ? 0 : 1, cut = ((t * 0.37) % 1) < 0.07 ? 0.5 : 1, fl = (0.74 + 0.14 * Math.sin(t * 7.3) * Math.sin(t * 2.1) + 0.08 * Math.sin(t * 23.0)) * cut * pw;
     if (this.tvScr) { const v = pw ? 0.25 + 0.75 * fl : 0.02; this.tvScr.material.color.setRGB(v, v, v); }
     if (L.tv) L.tv.intensity = (S.loud ? 0.3 : 0.8) * fl;
@@ -1094,8 +1094,8 @@ const HHouse = {
     // (light colours are not linearised by the engine: these are linear values, kept low for a night)
     L.hemi = add(new T.HemisphereLight(0x2a3f6e, 0x0a0c10, this.HEMI));
     L.moon = add(new T.DirectionalLight(0x5a7ad8, 0.27)); L.moon.target.position.set(0, 0, 1); L.moon.position.set(MO.x * 60, MO.y * 60, 1 + MO.z * 60);
-    if (!low) { // the moon is the outdoor shadow light: static world, refreshed on a cadence (see nightStep)
-      const s = L.moon.shadow, n = hi ? 2048 : 1024; L.moon.castShadow = true; s.mapSize.set(n, n); s.bias = -0.0005; s.normalBias = 0.05;
+    if (hi) { // high: the moon is the outdoor shadow light (static world, refreshed on a cadence, see nightStep); med/low: masked + decals
+      const s = L.moon.shadow, n = 2048; L.moon.castShadow = true; s.mapSize.set(n, n); s.bias = -0.0005; s.normalBias = 0.05;
       const c = s.camera; c.left = -31; c.right = 31; c.top = 31; c.bottom = -31; c.near = 2; c.far = 130; c.updateProjectionMatrix();
       s.autoUpdate = false; s.needsUpdate = true;
     }
