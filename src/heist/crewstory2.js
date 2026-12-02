@@ -169,7 +169,7 @@ const HCrewStory2 = {
       if (H.mods) H.mods = H.mods.filter(m => m !== this.mod);
       if (this.light && this.light.parent) this.light.parent.remove(this.light);
     }
-    if (this._icam) { this._icam.I.camera = this._icam.base; this._icam = null; }
+    this.lendBack();
     this.light = null; this.shotS = null; this.mod = null; this.sp = null;
     this.dropExtras(); this.dropProps();
     if (H) H.pausable = false;
@@ -293,10 +293,11 @@ const HCrewStory2 = {
 
   /* ---------- staged shots (Heist.camOverride, function form: a slow dolly between two poses) ---------- */
   shot(o) { this.stageIn(); this.shotS = Object.assign({ t: 0, dur: 4, fov: 50 }, o); this.H.camOverride = this._camFn; this.cine(true); },
+  lendBack() { const L = this._icam; if (!L) return; this._icam = null; L.I.camera = L.base; if (L.nb) L.I.noSticks = L.nb; else delete L.I.noSticks; },
   cine(on) { if (HHud.el) HHud.el.classList.toggle('c2-cine', !!on); },
   endShot(snap) {
     const H = this.H; this.shotS = null; this.cine(false);
-    if (this._icam) { this._icam.I.camera = this._icam.base; this._icam = null; }
+    this.lendBack();
     if (H && H.camOverride === this._camFn) H.camOverride = null;
     if (snap && window.HCrew && HCrew.active) HCrew.snapCam();
   },
@@ -522,9 +523,11 @@ const HCrewStory2 = {
   // lend its interior.camera our dolly for the shot and hand it back (endShot)
   establish() {
     const H = this.H, I = H.interior; if (!I || typeof I.camera !== 'function' || !window.HHouse || !HHouse.active) return;
-    const base = I.camera, C = HHouse.CAR || { x: -6.5, z: 16.2 }, step = this.step;
-    this._icam = { I, base };
-    I.camera = (dt, c, m) => { if (this.shotS && this._icam && this._icam.I === I) this._camApply(dt, c); else base(dt, c, m); };
+    const base = I.camera, nb = I.noSticks, C = HHouse.CAR || { x: -6.5, z: 16.2 }, step = this.step;
+    this._icam = { I, base, nb };
+    const on = () => !!(this.shotS && this._icam && this._icam.I === I);
+    I.camera = (dt, c, m) => { if (on()) this._camApply(dt, c); else base(dt, c, m); };
+    I.noSticks = () => on() || !!(nb && nb.call(I)); // no touch sticks / buttons over the shot
     this.freeze = 1;
     // from the far kerb, low, past the lux's tail toward the villa's lit front; easing in toward the gate
     this.shot({ from: { x: C.x + 15.5, y: 1.2, z: C.z + 8.2 }, to: { x: C.x + 13.2, y: 1.65, z: C.z + 6.4 }, look: { x: C.x + 4.5, y: 3.4, z: C.z - 15 },
