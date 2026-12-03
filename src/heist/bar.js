@@ -1249,13 +1249,13 @@ const HBar = {
     const S = this.S, N = this.N, F = this.fx, L = this.L; if (!N || !N.door) return;
     const was = S.door || 0, to = S.doorTo || 0; S.door = to > was ? Math.min(to, was + dt / 0.85) : Math.max(to, was - dt / 1.1);
     if (was > 0.05 && S.door <= 0.05 && to === 0) this.sfx('doorLatch', 'door', { vol: 0.3 });
-    const open = S.door, inside = S.lightsIn;
-    // smoke rolls out over the threshold while the door is open (lit by the canopy and the room behind it)
-    if (F && open > 0.3 && !inside) { F.dt0 = (F.dt0 || 0) - dt; if (F.dt0 <= 0) { F.dt0 = this.q === 'low' ? 0.2 : 0.09; const p = F.smoke[F.si = (F.si + 1) % F.smoke.length], r = Math.random;
-      Object.assign(p, { on: true, x: 4.5 + (r() - 0.5) * 0.9, y: 0.7 + r() * 1.45, z: -0.05, vx: (r() - 0.5) * 0.18, vy: 0.05 + r() * 0.09, vz: 0.4 + r() * 0.35, t: 0, life: 4.6, s0: 0.3, s1: 1.8, r: r() * 6.28, vr: (r() - 0.5) * 0.4, a: 0.4, c: null }); } }
+    const open = S.door, inside = S.lightsIn, wk = this.phase === 'walkin' ? S.wk : 0, pass = HX.clamp((wk - 10.2) / 1.2, 0, 1); // pass: the lens going through the door
+    // smoke rolls out over the threshold while the door is open (lit by the canopy and the room behind it); it stops as the lens comes through
+    if (F && open > 0.3 && !inside && pass < 1) { F.dt0 = (F.dt0 || 0) - dt; if (F.dt0 <= 0) { F.dt0 = this.q === 'low' ? 0.2 : 0.09; const p = F.smoke[F.si = (F.si + 1) % F.smoke.length], r = Math.random;
+      Object.assign(p, { on: true, x: 4.5 + (r() - 0.5) * 0.9, y: 0.7 + r() * 1.45, z: -0.05, vx: (r() - 0.5) * 0.18, vy: 0.05 + r() * 0.09, vz: 0.4 + r() * 0.35, t: 0, life: 4.6, s0: 0.3, s1: 1.8, r: r() * 6.28, vr: (r() - 0.5) * 0.4, a: 0.3, c: null }); } }
     if (F && F.spillE) F.spillE.k = inside ? 0 : open * (0.7 + 0.5 * S.beat);
     // the light from the room spills onto the pavement (med/high: the neon's light moves into the doorway and pulses with the beat)
-    const l = L.out[1]; if (l && !inside) { const u = open * open * (3 - 2 * open); l.position.set(4.5, HX.lerp(3.0, 1.45, u), HX.lerp(1.5, 0.1, u)); l.distance = HX.lerp(7, 6, u); l.intensity = HX.lerp(2.4, 1.45 + 0.75 * S.beat, u);
+    const l = L.out[1]; if (l && !inside) { const u = open * open * (3 - 2 * open); l.position.set(4.5, HX.lerp(3.0, 1.45, u), HX.lerp(1.5, 0.1, u)); l.distance = HX.lerp(7, 6, u); l.intensity = HX.lerp(2.4, 1.45 + 0.75 * S.beat, u) * (1 - 0.55 * pass); // passing right by it: not a white-hot shirt
       const pal = (S.bph || 0) % 2 < 1; l.color.setRGB(1, HX.lerp(0.35, pal ? 0.48 : 0.62, u), HX.lerp(0.23, pal ? 0.45 : 0.28, u)); }
   },
   // people look up when the crew walks in (and when you squeeze past them): the head + a little of the spine turn to you
@@ -1457,7 +1457,7 @@ const HBar = {
       case 'dol': p = [7.72, 1.12, -10.05]; l = [D.x, 0.86, D.z]; break;
       case 'you': if (A.x < 6) { p = [7.72, 1.12, -10.05]; l = [A.x, 0.9, A.z]; } else { p = [6.95, 1.18, -11.4]; l = [A.x, 0.92, A.z]; } break;
       case 'board': p = [6.95, 1.85, -9.4]; l = [6.5, 0.46, -10.66]; break;
-      case 'hands': p = [6.5, 1.38, -10.3]; l = [6.5, 1.1, -9.1]; break;
+      case 'hands': p = [6.5, 1.38, -10.3]; l = [6.5, 1.24, -9.1]; break; // the clasp sits under the 'Deal!' banner, above the line
       case 'crew': p = [6.45, 1.15, -10.0]; l = [5.75, 0.82, -12.3]; break;
       case 'feet': { const fx = Math.sin(D.h), fz = Math.cos(D.h);
         if (D.scene && !D.scene.base) { l = [D.x + fx * 0.12, 0.05, D.z + fz * 0.12]; p = [D.x + fx * 0.8 + fz * 0.3, 0.5, D.z + fz * 0.8 - fx * 0.3]; break; } // standing: from in front, low
@@ -1558,16 +1558,17 @@ const HBar = {
     // the forgotten cigarettes in the ashtrays: a thin wisp now and then
     F.wt = (F.wt || 0) - dt; if (F.wt <= 0 && this.wisps) { F.wt = 0.35; const w = this.wisps[(Math.random() * this.wisps.length) | 0], p = F.smoke[F.si = (F.si + 1) % F.smoke.length];
       Object.assign(p, { on: true, x: w[0] + 0.03, y: w[1] + 0.01, z: w[2], vx: (Math.random() - 0.5) * 0.04, vy: 0.22, vz: (Math.random() - 0.5) * 0.04, t: 0, life: 3.4, s0: 0.03, s1: 0.32, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 1.2, a: 0.22, c: null }); }
+    const cpos = this.H.camera.position;
     for (const p of F.smoke) {
       if (!p.on) { put(0, -50, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
       p.t += dt; if (p.t >= p.life) { p.on = false; put(0, -50, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
       const u = p.t / p.life; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 1.2; p.vz *= 1 - dt * 1.2; p.vy = p.vy * (1 - dt * 0.5) + dt * 0.05; p.r += p.vr * dt;
       if (p.y > 2.75 && inside) { p.vy *= 1 - Math.min(1, dt * 3); p.vx += Math.sin(p.r) * dt * 0.05; p.vz += Math.cos(p.r) * dt * 0.05; if (p.y > 3.2) p.y = 3.2; }
       if ((F.cnt + p.r * 10 | 0) % 3 === 0 || !p.c) { light(p.x, p.y, p.z); p.c = p.c || [0, 0, 0]; p.c[0] = Math.min(0.2, col[0] + 0.05); p.c[1] = Math.min(0.2, col[1] + 0.05); p.c[2] = Math.min(0.2, col[2] + 0.055); } // additive: a cap, so overlapping exhales stay smoke, not a glowing ball
-      const a = p.a * Math.sin(Math.PI * Math.min(1, u * 1.4 + 0.05)) * (1 - u * 0.4);
+      const dc = Math.hypot(p.x - cpos.x, p.y - cpos.y, p.z - cpos.z), a = p.a * Math.sin(Math.PI * Math.min(1, u * 1.4 + 0.05)) * (1 - u * 0.4) * HX.clamp((dc - 0.6) / (this.phase === 'walkin' ? 2.6 : 1.6), 0, 1); // fades in front of the lens (more on the walk-in: the lens goes through the door's smoke)
       put(p.x, p.y, p.z, HX.lerp(p.s0, p.s1, Math.sqrt(u)), p.r, 0, p.c[0], p.c[1], p.c[2], a);
     }
-    const cp = this.H.camera.position;
+    const cp = cpos;
     for (const g of F.glows) {
       const gd = Math.hypot(g.x - cp.x, g.y - cp.y, g.z - cp.z), near = HX.clamp((gd - 0.35 - 0.5 * g.s) / (0.6 * g.s + 0.3), 0, 1); if (near <= 0) { put(0, -50, 0, 0, 0, 1, 0, 0, 0, 0); continue; } // a lens right under a halo would be washed out by it (slots are sequential: park it)
       let k = g.k * near; if (g.kind === 1) k *= 0.3 + 1.2 * beat; else if (g.kind === 2) k *= 0.85 + 0.15 * Math.sin(t * 9 + g.x * 3) * Math.sin(t * 3.3 + g.z);
@@ -2141,6 +2142,7 @@ const HBar = {
   #br-ui .br-tap.on { display:block; }
   #br-ui .br-crew { position:absolute; right:18px; top:250px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top right; transition: opacity .3s; }
   #br-ui .br-crew.hide { opacity:0; pointer-events:none; }
+  #hhud.touch #br-ui .br-crew { top:228px; } /* clear of the move stick */
   [dir="rtl"] #br-ui .br-crew { right:auto; left:18px; transform-origin: top left; }
   #br-ui .br-m { pointer-events:auto; display:flex; align-items:center; gap:9px; padding:5px 12px 5px 5px; border-radius:999px; background: rgba(14,8,18,.72); border:1px solid rgba(255,255,255,.1); cursor:pointer; min-width:150px; }
   [dir="rtl"] #br-ui .br-m { padding:5px 5px 5px 12px; }
