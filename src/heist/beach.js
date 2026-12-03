@@ -302,7 +302,7 @@ const HBeach = {
     M.neon = lin(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); M.neon.userData.bcLayer1 = true; M.neon.userData.noShadow = true;
     M.glow = lin(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); M.glow.userData.noShadow = true;
     M.sign = lin(new T.MeshBasicMaterial({ map: this.makeSignAtlas(), transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }));
-    M.sign.userData.bcLayer1 = true; M.sign.userData.noShadow = true;
+    M.sign.userData.bcLayer1 = true; M.sign.userData.noShadow = true; M.sign.color.setScalar(2.4);
     M.halo = lin(new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
     M.halo.userData.bcLayer1 = true; M.halo.userData.noShadow = true;
     M.glass = this.makeGlass(env);
@@ -549,6 +549,7 @@ const HBeach = {
     this.fbox(gS, fBc, finU0 - 0.05, finU1 + 0.05, 23.4, 23.62, -0.2, 2.75, L(0xfbf8f2));
     const ss = this.G('stucco', -173.5), sph = this._sph || (this._sph = new this.T.SphereGeometry(1, 14, 10));
     this.put(ss, sph, 263.1 + 1.3, 23.95, -173.5, 0, 0.34, L(0xfbf8f2), 'w');
+    for (const sz of [1, -1]) this.box(this.G('paint', -173.5), 263.1 + 0.18, 6.7, -173.5 + sz * 0.222 - 0.01, 263.1 + 2.42, 22.9, -173.5 + sz * 0.222 + 0.01, this.lin(0x1c2a44));
     this.signQuad('bellamarV', 263.1 + 1.3, 14.8, -173.5 + 0.235, 2.25, 15.6, 0, 1);
     this.signQuad('bellamarV', 263.1 + 1.3, 14.8, -173.5 - 0.235, 2.25, 15.6, 0, -1);
     const gN = this.G('neon', -173.5), pink = [6, 0.55, 2.4], aqua = [0.5, 4.2, 4.4];
@@ -674,7 +675,7 @@ const HBeach = {
     this.signQuad('vacancy', 263.15, 5.2, -168.9, 1.5, 0.45, 1, 0);
     HX.addBox(224, -160.4, 265.8, -147, parC, 'building');
     // the yellow kerb line of the video along the block (painted kerb face + its top edge)
-    const gk = this.G('paint', -175), yk = L(0xe6c14a);
+    const gk = this.G('paint', -175), yk = L(0xcfa63a);
     this.box(gk, 272.78, 0.0, -202.6, 273.02, 0.152, -147.4, yk, ['bot']);
   },
   // a canvas awning on a facade facing +x (front x), from z0 to z1, its top edge at y, projecting d: striped panels,
@@ -842,6 +843,179 @@ const HBeach = {
     this.box(this.G('paint', -173.5), 269.4, 0.15, -186.4, 269.55, 0.158, -160.6, this.lin(0x2f8f8a), ['bot']);
   },
 
+  /* ================================================================= the boulevard ===================================== */
+  // every other deco front on Ocean Drive's west side gets a real street level: a storefront wall standing 0.25 m proud of
+  // the city facade (shop windows with lit, interior-mapped rooms, doors, a fascia band in a contrasting pastel, a plinth),
+  // a deco canopy slab with a neon underline or striped awnings between the palms, a projecting neon sign, café tables
+  boulevard() {
+    const HW = this.HW || window.HWorld, R = this.rng(808), palms = HW.palms || [];
+    const pal = [0xa3dbc6, 0xeda79c, 0xf1d687, 0xc5b3ea, 0x9fd0e8, 0xf6c39a, 0xf4efe6, 0xf3b6c8];
+    const trims = [0xf6f3ec, 0xf9f6ef, 0x7fc8bf, 0xe58f8a, 0x8e7cc3];
+    const signs = ['surf', 'palms', 'sol', 'pink', 'lido', 'deli', 'tides'];
+    const awn = [[0xf2f0ea, 0x2f8f8a], [0xf2f0ea, 0xe0525a], [0xf2f0ea, 0x2b5fa8], [0xf7e7c8, 0xe58f3a], [0xf2f0ea, 0x6a4fb0]];
+    const X = 269.25, CX = this.CORAL || { x0: 290, x1: 334, z0: 145, z1: 215 };
+    for (const l of HW.lots || []) {
+      if (l.park || l.crew || Math.abs(l.x1 - 269) > 0.6 || l.z1 < -280 || l.z0 > 280) continue;
+      const z0 = l.z0 + 0.3, z1 = l.z1 - 0.3, len = z1 - z0, zc = (z0 + z1) / 2, f = this.F('x', X, 1);
+      const body = this.lin(pal[Math.floor(R() * pal.length)]), trim = trims[Math.floor(R() * trims.length)], plinth = [0x6f7d86, 0x9a7a6a, 0x5f8f86, 0x8f6f9a][Math.floor(R() * 4)];
+      // bays of 5.5-8 m: shop window + door, or a café front
+      const holes = [], nb = Math.max(2, Math.round(len / 6.8)), bw = len / nb;
+      for (let b = 0; b < nb; b++) {
+        const u0 = -(z0 + b * bw) - bw, u1 = u0 + bw;     // facade u = -z (u grows toward -z)
+        const door = R() < 0.5;
+        if (door) { holes.push({ ua: u0 + 0.5, ub: u1 - 2.1, ya: 0.6, yb: 3.15, kind: 'shop', lit: 0.0, dep: 0.2 }, { ua: u1 - 1.8, ub: u1 - 0.5, ya: 0.15, yb: 2.85, kind: 'door', lit: 0.0, dep: 0.3 }); }
+        else holes.push({ ua: u0 + 0.5, ub: u1 - 0.5, ya: 0.6, yb: 3.15, kind: 'shop', lit: 0.0, dep: 0.2 });
+      }
+      this.wall(f, -z1, -z0, 0.15, 4.3, body, holes, { trim, plinth, plinthH: 0.45 });
+      const gS = this.G('stucco', zc), gP = this.G('paint', zc), gN = this.G('neon', zc);
+      this.fbox(gP, f, -z1, -z0, 3.35, 3.95, 0, 0.06, this.lin(trims[(trims.indexOf(trim) + 2) % trims.length]));        // fascia band
+      for (const z of [z0, z1]) this.box(gS, X - 0.25, 0.15, z - (z === z0 ? 0 : 0.25), X + 0.05, 4.3, z + (z === z0 ? 0.25 : 0), body);   // returns
+      this.fbox(gS, f, -z1, -z0, 4.3, 4.42, -0.25, 0.08, this.lin(trim));
+      const nearPalm = (za, zb) => palms.some(p => Math.abs(p.x - 269.5) < 1 && p.z > za - 0.8 && p.z < zb + 0.8);
+      if (R() < 0.5) { // a deco canopy slab (cut around the palms) with a neon tube along its edge
+        let za = z0 + 0.4;
+        const cuts = palms.filter(p => Math.abs(p.x - 269.5) < 1 && p.z > z0 && p.z < z1).map(p => p.z).sort((a, b) => a - b);
+        for (const pz of cuts.concat([z1 - 0.4])) {
+          const zb = Math.min(pz - 0.9, z1 - 0.4); if (zb - za > 2) {
+            this.box(gS, X, 3.95, za, X + 1.15, 4.12, zb, this.lin(trim));
+            const nc = [[6, 0.6, 2.6], [0.6, 4.4, 4.6], [5.5, 3.6, 0.6], [3.2, 1.2, 6.5]][Math.floor(R() * 4)];
+            this.box(gN, X + 1.15, 3.97, za, X + 1.2, 4.02, zb, nc);
+          }
+          za = pz + 0.9;
+        }
+      } else { // striped awnings over the bays clear of palms
+        const c = awn[Math.floor(R() * awn.length)];
+        for (let b = 0; b < nb; b++) { const za = z0 + b * bw + 0.4, zb = za + bw - 0.8; if (nearPalm(za, zb)) continue; this.awning(X, za, zb, 3.3, 1.35, [this.lin(c[0]), this.lin(c[1])], 1, (za + zb) / 2); }
+      }
+      // a projecting neon sign near one end
+      const sz = R() < 0.5 ? z0 + 1.2 : z1 - 1.2;
+      if (!nearPalm(sz - 0.3, sz + 0.3)) {
+        const key = signs[Math.floor(R() * signs.length)];
+        this.box(this.G('metal', sz), X, 4.75, sz - 0.07, X + 2.5, 5.75, sz + 0.07, this.lin(0x1b1c20));
+        this.signQuad(key, X + 1.3, 5.25, sz + 0.075, 2.3, 0.82, 0, 1); this.signQuad(key, X + 1.3, 5.25, sz - 0.075, 2.3, 0.82, 0, -1);
+        this.box(this.G('metal', sz), X, 5.6, sz - 0.02, X + 2.55, 5.65, sz + 0.02, this.lin(0x8a8d92));
+      }
+      HX.addBox(269.0, z0, X + 0.02, z1, 4.4, 'building');
+      // café tables on some fronts
+      if (R() < 0.45) {
+        const col = this.lin([0xf4ecdc, 0xa3dbc6, 0xf3b6c8, 0xf1d687][Math.floor(R() * 4)]);
+        for (let z = z0 + 2.5; z < z1 - 2; z += 3.4) { if (nearPalm(z - 1.2, z + 1.2)) continue; this.table(270.35, z, 2, 0, R, { cafe: 'blvd' }); this.umbrella(270.35, z, col, null, R, { r: 0.75, h: 2.35 }); }
+      }
+      this.glowsList.push([X + 0.6, 3.9, zc, '#ffcf96']);
+    }
+    // the yellow kerb along the whole west side (the video's painted curb)
+    const yk = this.lin(0xcfa63a);
+    for (let k = 0; k < 8; k++) { const za = -280 + k * 70 + 7.2, zb = za + 55.6; if (za < -203 && zb > -147) continue; this.box(this.G('paint', (za + zb) / 2), 272.78, 0.0, za, 273.02, 0.152, zb, yk, ['bot']); }
+  },
+
+  /* ================================================================= the beach side ==================================== */
+  beachSide() {
+    const R = this.rng(4711), t = this.tpl(), CO = { x0: 286, x1: 336, z0: 140, z1: 222 };
+    const inCoral = (x, z) => x > CO.x0 && x < CO.x1 && z > CO.z0 && z < CO.z1;
+    // the promenade: light travertine pavers, a coral-stone wall to the sand with openings, benches + bins facing the sea
+    const wallC = this.lin(0xe8c3a7), cap = this.lin(0xf2e4d2);
+    for (let k = 0; k < 8; k++) {
+      const za = -280 + k * 70 + 7.5, zb = za + 55; if (zb < -275 || za > 275) continue;
+      const segs = []; let z = za;
+      while (z < zb) { const e = Math.min(zb, z + 22); segs.push([z, e]); z = e + 4.5; }
+      for (const [a, b] of segs) {
+        if (inCoral(293, (a + b) / 2) || (a < 12 && b > -12)) continue;
+        const gs = this.G('stone', (a + b) / 2);
+        this.quad(gs, [287.2, 0.07, b], [292.8, 0.07, b], [292.8, 0.07, a], [287.2, 0.07, a], [0.95, 0.93, 0.9], null, null, 1.6);
+        const gw = this.G('stucco', (a + b) / 2);
+        this.box(gw, 292.8, 0.0, a, 293.35, 0.62, b, wallC, ['bot']); this.box(gw, 292.72, 0.62, a, 293.43, 0.7, b, cap, ['bot']);
+        HX.addBox(292.8, a, 293.35, b, 0.7, 'wall');
+        // a bench (teak slats on cast legs) + a bin, every segment
+        const bz = (a + b) / 2 + (R() - 0.5) * 6, gwd = this.G('wood', bz), gm = this.G('metal', bz), iron = this.lin(0x24302f);
+        for (let s = 0; s < 4; s++) this.box(gwd, 291.55 + s * 0.12, 0.47, bz - 0.95, 291.65 + s * 0.12, 0.5, bz + 0.95, this.lin(0xb98a5c));
+        for (let s = 0; s < 3; s++) this.put(gwd, t.box, 291.45, 0.62 + s * 0.12, bz, 0, [0.03, 0.08, 1.9], this.lin(0xb98a5c), 'w', 0, -0.2);
+        for (const e of [-0.85, 0.85]) this.box(gm, 291.45, 0.07, bz + e - 0.04, 292.0, 0.47, bz + e + 0.04, iron);
+        HX.addBox(291.45, bz - 0.95, 292.0, bz + 0.95, 0.6, 'bench');
+        this.put(gm, t.cyl12, 291.75, 0.5, bz + 1.6, 0, [0.28, 0.86, 0.28], this.lin(0x2f5d56), 'w'); this.put(gm, t.cyl12, 291.75, 0.95, bz + 1.6, 0, [0.3, 0.05, 0.3], this.lin(0x1d1e20), 'w');
+        HX.addCircle(291.75, bz + 1.6, 0.3, 'bin');
+      }
+    }
+    // lifeguard towers: a pastel hut on stilts, a ramp, a flag
+    const towers = [[318, -152, 0xf26aa5, 0xffd84d], [318, -232, 0x5cc8e8, 0xffffff], [318, -78, 0xffd84d, 0xf26aa5], [318, 82, 0x8f7bea, 0x7fe0c0], [318, 246, 0xff8a4d, 0x5cc8e8]];
+    for (const [x, z, c1, c2] of towers) if (!inCoral(x, z)) this.tower(x, z, this.lin(c1), this.lin(c2));
+    // the volleyball court (the game is in the crowd): posts, net, rope lines
+    { const x = 306, z = -168, gm = this.G('metal', z), gk = this.G('fabric', z);
+      for (const s of [-1, 1]) this.put(gm, t.cyl8, x, 1.25, z + s * 4.6, 0, [0.06, 2.5, 0.06], this.lin(0xd9d9d9), 'w');
+      this.netMesh(x, 1.55, 2.43, z - 4.6, z + 4.6);
+      this.box(this.G('paint', z), x - 0.03, 2.38, z - 4.6, x + 0.03, 2.45, z + 4.6, this.lin(0xf4f1ea));
+      const rl = this.lin(0x2a5fa8); for (const [a, b, c, d] of [[x - 8, z - 4, x + 8, z - 3.95], [x - 8, z + 3.95, x + 8, z + 4], [x - 8, z - 4, x - 7.95, z + 4], [x + 7.95, z - 4, x + 8, z + 4]]) this.box(this.G('paint', z), a, 0.05, b, c, 0.075, d, rl, ['bot']);
+      HX.addCircle(x, z - 4.6, 0.1, 'pole'); HX.addCircle(x, z + 4.6, 0.1, 'pole'); }
+    // beach umbrellas + loungers in rows toward the water
+    const um = [[0xf26aa5, 0xffffff], [0x2f8fd6, 0xffffff], [0xffd84d, 0xff8a4d], [0x2fb39a, 0xf4ecdc], [0xe0525a, 0xf4ecdc]];
+    const nU = this.q === 'low' ? 14 : this.q === 'med' ? 24 : 36;
+    for (let k = 0; k < nU; k++) {
+      const x = 321 + (k % 3) * 3.4 + R() * 0.6, z = -262 + Math.floor(k / 3) * (230 / Math.ceil(nU / 3)) + R() * 2;
+      if (inCoral(x, z) || Math.abs(z) < 14 || (Math.abs(x - 306) < 9 && Math.abs(z + 168) < 6)) continue;
+      const c = um[k % um.length];
+      this.beachUmbrella(x, z, this.lin(c[0]), this.lin(c[1]), R);
+      for (const s of [-1, 1]) if (R() < 0.8) this.lounger(x + 0.4, z + s * 0.95, Math.PI / 2 + (R() - 0.5) * 0.2, R);
+    }
+    // the bike-share dock on the promenade, across from the café
+    this.bikeDock(287.7, -214.0, R);
+  },
+  // a sports net: an alpha-tested square mesh (its own small mesh: the grid texture repeats along it)
+  netMesh(x, y0, y1, z0, z1) {
+    const T = this.T, [c, g] = this.canvas(64, 64); g.clearRect(0, 0, 64, 64); g.strokeStyle = '#151515'; g.lineWidth = 5; g.strokeRect(0, 0, 64, 64);
+    const tx = this.ctex(c, true); tx.repeat.set((z1 - z0) / 0.1, (y1 - y0) / 0.1);
+    const m = new T.MeshStandardMaterial({ map: tx, alphaTest: 0.4, transparent: false, side: T.DoubleSide, roughness: 0.9, color: 0xffffff }); m.userData.lin = true;
+    const mesh = new T.Mesh(new T.PlaneGeometry(z1 - z0, y1 - y0), m); mesh.rotation.y = Math.PI / 2; mesh.position.set(x, (y0 + y1) / 2, (z0 + z1) / 2); this.root.add(mesh);
+    const band = new T.Mesh(new T.BoxGeometry(0.02, 0.07, z1 - z0), new T.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.7 })); band.position.set(x, y1 - 0.035, (z0 + z1) / 2); this.root.add(band);
+  },
+  tower(x, z, c1, c2) {
+    const t = this.tpl(), gs = this.G('paint', z), gw = this.G('wood', z), gm = this.G('metal', z), gp = this.G('props', z), wood = this.lin(0xd8c4a2);
+    for (const [dx, dz] of [[-1.1, -1.0], [1.1, -1.0], [-1.1, 1.0], [1.1, 1.0]]) this.box(gw, x + dx - 0.1, 0.05, z + dz - 0.1, x + dx + 0.1, 1.9, z + dz + 0.1, wood);
+    this.box(gw, x - 1.6, 1.9, z - 1.5, x + 1.6, 2.05, z + 1.5, wood);                    // deck
+    this.box(gs, x - 1.25, 2.05, z - 1.2, x + 1.15, 4.3, z + 1.2, c1, ['bot']);            // hut
+    for (let k = 0; k < 3; k++) this.box(gs, x - 1.27, 2.5 + k * 0.55, z - 1.22, x + 1.17, 2.72 + k * 0.55, z + 1.22, c2, ['bot', 'top']);
+    // the seaward window band (dark) + roof
+    this.box(this.G('glassPlain', z), x + 1.16, 3.1, z - 1.0, x + 1.18, 3.95, z + 1.0, [0.6, 0.65, 0.7]);
+    this.put(gs, t.box, x, 4.42, z, 0, [2.9, 0.12, 2.8], this.lin(0xf4f1ea), 'w', 0, 0.12);
+    // rails, a ramp down to the sand, the red-cross panel, a flag
+    for (const dz of [-1.5, 1.5]) this.box(gm, x - 1.6, 2.05, z + dz - 0.03, x + 1.6, 3.0, z + dz + 0.03, this.lin(0xf4f1ea), null);
+    this.put(gw, t.box, x - 3.2, 1.0, z, 0, [3.6, 0.08, 1.0], wood, 'w', 0, -0.52);
+    const [u0, v0, u1, v1] = this.propUV('guard'); this.quadN(gp, [x - 1.28, 2.6, z + 0.5], [x - 1.28, 2.6, z - 0.5], [x - 1.28, 3.6, z - 0.5], [x - 1.28, 3.6, z + 0.5], [-1, 0, 0], [1, 1, 1], [u0, v0, u1, v0, u1, v1, u0, v1]);
+    this.put(gm, t.cyl6, x + 0.9, 5.3, z + 0.9, 0, [0.03, 2.2, 0.03], this.lin(0xd0d0d0), 'w');
+    this.box(this.G('fabric', z), x + 0.93, 5.7, z + 0.9, x + 0.95, 6.3, z + 1.85, this.lin(0xe0303a));
+    HX.addBox(x - 1.25, z - 1.15, x + 1.25, z + 1.15, 4.4, 'building');
+  },
+  beachUmbrella(x, z, c1, c2, R) {
+    const t = this.tpl(), gf = this.G('fabric', z), gm = this.G('metal', z), tilt = (R() - 0.5) * 0.25, ry = R() * 6;
+    for (let k = 0; k < 8; k++) { // 8 alternating gores
+      const g = new this.T.CylinderGeometry(0.04, 1.15, 0.38, 8, 1, true, k * Math.PI / 4, Math.PI / 4);
+      this.put(gf, g, x, 2.2, z, ry, 1, k % 2 ? c1 : c2, 's', tilt, 0, 1); g.dispose();
+    }
+    this.put(gm, t.cyl6, x, 1.1, z, 0, [0.022, 2.3, 0.022], this.lin(0xe8e8e8), 'w', tilt);
+  },
+  lounger(x, z, h, R) {
+    const gm = this.G('metal', z), gf = this.G('fabric', z), t = this.tpl(), col = this.lin([0xf4f1ea, 0x2f8fd6, 0xf26aa5, 0x2fb39a][Math.floor(R() * 4)]);
+    const fx = Math.sin(h), fz = Math.cos(h);
+    this.put(gf, t.box, x, 0.32, z, h, [0.62, 0.06, 1.3], col, 'w');
+    this.put(gf, t.box, x + fx * 0.78, 0.55, z + fz * 0.78, h, [0.62, 0.06, 0.65], col, 'w', -0.7);
+    this.put(gm, t.box, x, 0.17, z, h, [0.66, 0.3, 1.9], this.lin(0xeeeeee), 'w');
+  },
+  bikeDock(x, z, R) {
+    const T = this.T, t = this.tpl(), gm = this.G('metal', z), gr = this.G('rubber', z), gp = this.G('props', z);
+    const wheel = this._wh || (this._wh = new T.TorusGeometry(0.33, 0.025, 6, 18));
+    this.box(gm, x - 0.18, 0.07, z - 5.2, x + 0.18, 0.22, z + 5.2, this.lin(0x1aa37a));
+    for (let k = 0; k < 8; k++) {
+      const bz = z - 4.6 + k * 1.3, frame = this.lin(0x1aa37a);
+      this.box(gm, x - 0.06, 0.22, bz - 0.05, x + 0.06, 0.95, bz + 0.05, this.lin(0x2a2b2e));       // dock post
+      for (const dx of [-0.55, 0.55]) this.put(gr, wheel, x + 0.35 + dx, 0.4, bz + 0.25, Math.PI / 2, 1, [0.03, 0.03, 0.03], 'w');
+      this.put(gm, t.box, x + 0.35, 0.62, bz + 0.25, Math.PI / 2, [0.05, 0.05, 1.05], frame, 'w', 0, 0.35);
+      this.put(gm, t.box, x + 0.55, 0.85, bz + 0.25, Math.PI / 2, [0.05, 0.05, 0.6], frame, 'w');
+      this.put(gm, t.box, x + 0.85, 1.02, bz + 0.25, 0, [0.04, 0.04, 0.5], this.lin(0x1d1e20), 'w');
+      this.put(gm, t.box, x + 0.06, 0.95, bz + 0.25, 0, [0.22, 0.06, 0.12], this.lin(0x1d1e20), 'w');
+    }
+    this.box(gm, x - 0.3, 0.07, z + 5.4, x + 0.3, 2.1, z + 6.0, this.lin(0x1aa37a));
+    const [u0, v0, u1, v1] = this.propUV('bike'); this.quadN(gp, [x + 0.31, 1.0, z + 6.0], [x + 0.31, 1.0, z + 5.4], [x + 0.31, 1.9, z + 5.4], [x + 0.31, 1.9, z + 6.0], [1, 0, 0], [1, 1, 1], [u0, v0, u1, v0, u1, v1, u0, v1]);
+    HX.addBox(x - 0.3, z - 5.2, x + 1.0, z + 6.0, 1.1, 'bench');
+  },
+
   /* ================================================================= palms ============================================ */
   // the city's palms (HWorld.palmMeshes: instanced trunk + fronds) get a detailed geometry: a smooth curved trunk with a
   // flared foot and leaf boots under the crown (bark), 18 V-folded pinnate fronds drooping with their length, 3 dead
@@ -955,9 +1129,12 @@ const HBeach = {
     const R = this.rng(2024), q = this.q, dens = q === 'low' ? 0.35 : q === 'med' ? 0.6 : 1;
     let sd = 1; const seed = () => (sd = (sd * 7 + 3) % 97);
     // diners
-    for (const s of this.seats) {
-      s.used = false;
-      if (R() > 0.74 * dens + (dens < 1 ? 0.1 : 0)) continue;
+    // diners: the café BELLAMAR first (the video's terrace is full), then the other terraces, up to a cap per quality
+    const cap = q === 'low' ? 16 : q === 'med' ? 34 : 62, order = this.seats.slice().sort((a, b) => (a.cafe === 'bellamar' ? 0 : 1) - (b.cafe === 'bellamar' ? 0 : 1) + (R() - 0.5) * 0.5);
+    let nd = 0;
+    for (const s of this.seats) s.used = false;
+    for (const s of order) {
+      if (nd >= cap || R() > (s.cafe === 'bellamar' ? 0.8 : 0.55)) continue; nd++;
       const rig = this.mkRig(seed()); if (!rig) return;
       rig.base = s.high ? 'stool' : 'sitLow'; rig.seatY = s.y; rig.surfY = s.high ? 1.07 : 0.76; rig.surfZ = s.high ? 0.42 : 0.46;
       if (rig.glass) rig.glass.visible = R() < 0.5;
@@ -966,7 +1143,7 @@ const HBeach = {
     // waiters (white shirts: the 'civ' seeds with light tops are fine), from the hotel door to the tables and back
     for (let k = 0; k < (dens < 0.5 ? 1 : 2); k++) { const rig = this.mkRig(11 + k * 13); if (!rig) return; this.addP({ kind: 'waiter', rig, x: 266.6, z: -173.5 + k * 4, h: 0, pose: 'idle', speed: 1.25, wait: 1 + k * 3, route: null }); }
     // strollers: west sidewalk lanes (x 270.95 south / 272.25 north), the east promenade (x 289.3 / 290.6)
-    const lanes = [[270.95, -1, -262, -96], [272.25, 1, -262, -96], [289.3, -1, -262, -14], [290.6, 1, -262, -14]];
+    const lanes = [[271.2, -1, -262, -96], [272.35, 1, -262, -96], [289.1, -1, -262, -14], [290.2, 1, -262, -14]];
     const nW = Math.round(26 * dens);
     for (let k = 0; k < nW; k++) {
       const L = lanes[k % 4], z = HX.lerp(L[2] + 4, L[3] - 4, R()), sp = 1.15 + R() * 0.45;
