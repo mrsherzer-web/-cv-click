@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { rng } from '../core/utils.js';
-
 export const NOISE_GLSL = `
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -50,7 +49,6 @@ float fbm3(vec3 p) {
   for (int i = 0; i < 4; i++) { s += a * snoise(p); p *= 2.07; a *= 0.5; }
   return s;
 }`;
-
 const fireballVS = `
   uniform float uTime;
   uniform float uAmp;
@@ -70,7 +68,6 @@ const fireballVS = `
     vViewDir = normalize(cameraPosition - wp.xyz);
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
-
 const fireballFS = `
   uniform float uTime;
   uniform float uHeat;
@@ -98,36 +95,39 @@ const fireballFS = `
     float edge = smoothstep(0.0, 0.25, fres + detail * 0.3);
     gl_FragColor = vec4(col, uOpacity * edge);
   }`;
-
 export class Fireball {
   constructor(e = 3.5, t = 4) {
     this.uniforms = {
       uTime: {
-        value: 3.7
+        value: 3.7,
       },
       uAmp: {
-        value: e * .32
+        value: e * 0.32,
       },
       uHeat: {
-        value: 1
+        value: 1,
       },
       uOpacity: {
-        value: 1
-      }
-    }, this.mat = new THREE.ShaderMaterial({
+        value: 1,
+      },
+    };
+    this.mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       vertexShader: fireballVS,
       fragmentShader: fireballFS,
-      transparent: !0,
-      depthWrite: !0,
-      fog: !1
-    }), this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(e, t), this.mat), this.mesh.frustumCulled = !0, this.frozen = !0, this.frozenTime = 3.7;
+      transparent: true,
+      depthWrite: true,
+      fog: false,
+    });
+    this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(e, t), this.mat);
+    this.mesh.frustumCulled = true;
+    this.frozen = true;
+    this.frozenTime = 3.7;
   }
   update(e) {
-    this.uniforms.uTime.value = this.frozen ? this.frozenTime + Math.sin(e * .35) * .012 : e;
+    this.uniforms.uTime.value = this.frozen ? this.frozenTime + Math.sin(e * 0.35) * 0.012 : e;
   }
 }
-
 const flameVS = `
   attribute vec4 aFlame; // xyz offset, w scale
   attribute float aSeed;
@@ -145,7 +145,6 @@ const flameVS = `
     vec3 wp = center + camRight * position.x * s + up * (position.y + 0.5) * s * 1.6;
     gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
   }`;
-
 const flameFS = `
   uniform float uTime;
   varying vec2 vUv;
@@ -164,80 +163,125 @@ const flameFS = `
     vec3 col = mix(vec3(1.6, 0.25, 0.03), vec3(4.0, 2.2, 0.6), core);
     gl_FragColor = vec4(col * shape, shape);
   }`;
-
 export class Flames {
   constructor(e = 256) {
     this.max = e;
-    let t = new THREE.InstancedBufferGeometry(),
-      n = new THREE.PlaneGeometry(1, 1);
-    t.index = n.index, t.attributes.position = n.attributes.position, t.attributes.uv = n.attributes.uv, this.aFlame = new THREE.InstancedBufferAttribute(new Float32Array(e * 4), 4), this.aSeed = new THREE.InstancedBufferAttribute(new Float32Array(e), 1), t.setAttribute("aFlame", this.aFlame), t.setAttribute("aSeed", this.aSeed), t.instanceCount = 0, this.uniforms = {
+    let t = new THREE.InstancedBufferGeometry();
+    let n = new THREE.PlaneGeometry(1, 1);
+    t.index = n.index;
+    t.attributes.position = n.attributes.position;
+    t.attributes.uv = n.attributes.uv;
+    this.aFlame = new THREE.InstancedBufferAttribute(new Float32Array(e * 4), 4);
+    this.aSeed = new THREE.InstancedBufferAttribute(new Float32Array(e), 1);
+    t.setAttribute('aFlame', this.aFlame);
+    t.setAttribute('aSeed', this.aSeed);
+    t.instanceCount = 0;
+    this.uniforms = {
       uTime: {
-        value: 0
+        value: 0,
       },
       uIntensity: {
-        value: 1
-      }
-    }, this.mesh = new THREE.Mesh(t, new THREE.ShaderMaterial({
-      uniforms: this.uniforms,
-      vertexShader: flameVS,
-      fragmentShader: flameFS,
-      transparent: !0,
-      depthWrite: !1,
-      blending: 2,
-      side: 2,
-      fog: !1
-    })), this.mesh.frustumCulled = !1, this.mesh.renderOrder = 6, this.count = 0, this.R = rng(66);
+        value: 1,
+      },
+    };
+    this.mesh = new THREE.Mesh(
+      t,
+      new THREE.ShaderMaterial({
+        uniforms: this.uniforms,
+        vertexShader: flameVS,
+        fragmentShader: flameFS,
+        transparent: true,
+        depthWrite: false,
+        blending: 2,
+        side: 2,
+        fog: false,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+    this.count = 0;
+    this.R = rng(66);
   }
   add(e, t, n, r) {
-    if (this.count >= this.max) return -1;
+    if (this.count >= this.max) {
+      return -1;
+    }
     let i = this.count++;
-    return this.aFlame.setXYZW(i, e, t, n, r), this.aSeed.setX(i, this.R() * 10), this.aFlame.needsUpdate = this.aSeed.needsUpdate = !0, this.mesh.geometry.instanceCount = this.count, i;
+    this.aFlame.setXYZW(i, e, t, n, r);
+    this.aSeed.setX(i, this.R() * 10);
+    this.aFlame.needsUpdate = this.aSeed.needsUpdate = true;
+    this.mesh.geometry.instanceCount = this.count;
+    return i;
   }
   set(e, t, n, r, i) {
-    this.aFlame.setXYZW(e, t, n, r, i), this.aFlame.needsUpdate = !0;
+    this.aFlame.setXYZW(e, t, n, r, i);
+    this.aFlame.needsUpdate = true;
   }
   clear() {
-    this.count = 0, this.mesh.geometry.instanceCount = 0;
+    this.count = 0;
+    this.mesh.geometry.instanceCount = 0;
   }
   update(e) {
     this.uniforms.uTime.value = e;
   }
 }
-
 export class Debris {
   constructor(e, t = 220, n = 8) {
     let r = rng(n);
     this.center = e.clone();
-    let i = new THREE.BoxGeometry(1, 1, 1),
-      a = new THREE.MeshStandardMaterial({
-        vertexColors: !1,
-        roughness: .8
-      });
-    this.mesh = new THREE.InstancedMesh(i, a, t), this.items = [];
+    let i = new THREE.BoxGeometry(1, 1, 1);
+    let a = new THREE.MeshStandardMaterial({
+      vertexColors: false,
+      roughness: 0.8,
+    });
+    this.mesh = new THREE.InstancedMesh(i, a, t);
+    this.items = [];
     let o = new THREE.Color();
     for (let e = 0; e < t; e++) {
-      let t = r(),
-        n = new THREE.Vector3(r.range(-1, 1), r.range(.1, 1.2), r.range(-1, 1)).normalize(),
-        i = r.range(4, 15),
-        a = t < .4 ? new THREE.Vector3(.32, .03, .42) : t < .7 ? new THREE.Vector3(.12, .05, r.range(.6, 1.8)) : new THREE.Vector3(r.range(.15, .4), .01, r.range(.15, .35));
+      let t = r();
+      let n = new THREE.Vector3(r.range(-1, 1), r.range(0.1, 1.2), r.range(-1, 1)).normalize();
+      let i = r.range(4, 15);
+      let a =
+        t < 0.4
+          ? new THREE.Vector3(0.32, 0.03, 0.42)
+          : t < 0.7
+            ? new THREE.Vector3(0.12, 0.05, r.range(0.6, 1.8))
+            : new THREE.Vector3(r.range(0.15, 0.4), 0.01, r.range(0.15, 0.35));
       this.items.push({
         dir: n,
         speed: i,
         size: a,
         spin: new THREE.Vector3(r.range(-6, 6), r.range(-6, 6), r.range(-6, 6)),
-        start: new THREE.Vector3(r.range(-2, 2), r.range(.5, 4), r.range(-2, 2))
-      }), t < .4 ? o.setRGB(.6, .2, .1) : t < .7 ? o.setRGB(.35, .24, .15) : o.setRGB(.55, .7, .8), this.mesh.setColorAt(e, o);
+        start: new THREE.Vector3(r.range(-2, 2), r.range(0.5, 4), r.range(-2, 2)),
+      });
+      if (t < 0.4) {
+        o.setRGB(0.6, 0.2, 0.1);
+      } else if (t < 0.7) {
+        o.setRGB(0.35, 0.24, 0.15);
+      } else {
+        o.setRGB(0.55, 0.7, 0.8);
+      }
+      this.mesh.setColorAt(e, o);
     }
-    this.mesh.castShadow = !0, this.mesh.frustumCulled = !1, this.setProgress(.35);
+    this.mesh.castShadow = true;
+    this.mesh.frustumCulled = false;
+    this.setProgress(0.35);
   }
   setProgress(e) {
-    let t = new THREE.Matrix4(),
-      n = new THREE.Quaternion(),
-      r = new THREE.Euler(),
-      i = new THREE.Vector3(),
-      a = e * 1.4;
+    let t = new THREE.Matrix4();
+    let n = new THREE.Quaternion();
+    let r = new THREE.Euler();
+    let i = new THREE.Vector3();
+    let a = e * 1.4;
     this.items.forEach((e, o) => {
-      i.copy(e.start).addScaledVector(e.dir, e.speed * a), i.y -= 4.9 * a * a * .4, i.add(this.center), r.set(e.spin.x * a, e.spin.y * a, e.spin.z * a), n.setFromEuler(r), t.compose(i, n, e.size), this.mesh.setMatrixAt(o, t);
-    }), this.mesh.instanceMatrix.needsUpdate = !0;
+      i.copy(e.start).addScaledVector(e.dir, e.speed * a);
+      i.y -= a * 4.9 * a * 0.4;
+      i.add(this.center);
+      r.set(e.spin.x * a, e.spin.y * a, e.spin.z * a);
+      n.setFromEuler(r);
+      t.compose(i, n, e.size);
+      this.mesh.setMatrixAt(o, t);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

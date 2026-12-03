@@ -1,61 +1,59 @@
-
-
 export const CamcorderShader = {
   uniforms: {
     tDiffuse: {
-      value: null
+      value: null,
     },
     uTime: {
-      value: 0
+      value: 0,
     },
     uResolution: {
-      value: null
+      value: null,
     },
     uGrain: {
-      value: .55
+      value: 0.55,
     },
     uVignette: {
-      value: .85
+      value: 0.85,
     },
     uCA: {
-      value: .0016
+      value: 0.0016,
     },
     uNV: {
-      value: 0
+      value: 0,
     },
     uNegative: {
-      value: 0
+      value: 0,
     },
     uWarp: {
-      value: 0
+      value: 0,
     },
     uFear: {
-      value: 0
+      value: 0,
     },
     uRed: {
-      value: 0
+      value: 0,
     },
     uFade: {
-      value: 0
+      value: 0,
     },
     uWhite: {
-      value: 0
+      value: 0,
     },
     uPast: {
-      value: 0
+      value: 0,
     },
     uLetterbox: {
-      value: 0
+      value: 0,
     },
     uGlitch: {
-      value: 0
+      value: 0,
     },
     uDawn: {
-      value: 0
+      value: 0,
     },
     uSaturation: {
-      value: .86
-    }
+      value: 0.86,
+    },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -134,5 +132,5 @@ export const CamcorderShader = {
       float lb = uLetterbox * 0.115;
       if (vUv.y < lb || vUv.y > 1.0 - lb) col = vec3(0.0);
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-    }`
+    }`,
 };

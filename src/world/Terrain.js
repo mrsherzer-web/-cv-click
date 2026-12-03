@@ -1,102 +1,142 @@
 import * as THREE from 'three';
 import { WORLD_SIZE } from './Layout.js';
 import { baseHeight } from './Heightmap.js';
-
 const RINGS = [4, 10, 20, 36, 60, 95, 145, 215, 310, 440, 620, 860, 1180, 1600, 2150, 2850, WORLD_SIZE - 480];
-
 export class Terrain {
   constructor(e, t, n) {
     this.hm = e;
-    let r = e.half,
-      i = e.n,
-      a = [];
-    for (let t = 0; t < i; t++) a.push(-r + t * e.res);
-    let o = [...RINGS.slice().reverse().map(e => -r - e), ...a, ...RINGS.map(e => r + e)],
-      s = o.length,
-      c = RINGS.length,
-      l = new Float32Array(s * s * 3);
+    let r = e.half;
+    let i = e.n;
+    let a = [];
+    for (let t = 0; t < i; t++) {
+      a.push(-r + t * e.res);
+    }
+    let o = [
+      ...RINGS.slice()
+        .reverse()
+        .map((e) => -r - e),
+      ...a,
+      ...RINGS.map((e) => r + e),
+    ];
+    let s = o.length;
+    let c = RINGS.length;
+    let l = new Float32Array(s * s * 3);
     for (let t = 0; t < s; t++) {
       let n = o[t];
       for (let r = 0; r < s; r++) {
-        let a = o[r],
-          u = r - c,
-          d = t - c,
-          f = u >= 0 && u < i && d >= 0 && d < i ? e.grid[d * i + u] : baseHeight(a, n),
-          p = (t * s + r) * 3;
-        l[p] = a, l[p + 1] = f, l[p + 2] = n;
+        let a = o[r];
+        let u = r - c;
+        let d = t - c;
+        let f = u >= 0 && u < i && d >= 0 && d < i ? e.grid[d * i + u] : baseHeight(a, n);
+        let p = (t * s + r) * 3;
+        l[p] = a;
+        l[p + 1] = f;
+        l[p + 2] = n;
       }
     }
-    let u = new Uint32Array((s - 1) * (s - 1) * 6),
-      d = 0;
-    for (let e = 0; e < s - 1; e++) for (let t = 0; t < s - 1; t++) {
-      let n = e * s + t,
-        r = n + 1,
-        i = n + s,
-        a = i + 1;
-      u[d++] = n, u[d++] = a, u[d++] = r, u[d++] = n, u[d++] = i, u[d++] = a;
+    let u = new Uint32Array((s - 1) * (s - 1) * 6);
+    let d = 0;
+    for (let e = 0; e < s - 1; e++) {
+      for (let t = 0; t < s - 1; t++) {
+        let n = e * s + t;
+        let r = n + 1;
+        let i = n + s;
+        let a = i + 1;
+        u[d++] = n;
+        u[d++] = a;
+        u[d++] = r;
+        u[d++] = n;
+        u[d++] = i;
+        u[d++] = a;
+      }
     }
     let f = new THREE.BufferGeometry();
-    f.setAttribute("position", new THREE.BufferAttribute(l, 3)), f.setIndex(new THREE.BufferAttribute(u, 1)), f.computeVertexNormals(), f.computeBoundingSphere();
+    f.setAttribute('position', new THREE.BufferAttribute(l, 3));
+    f.setIndex(new THREE.BufferAttribute(u, 1));
+    f.computeVertexNormals();
+    f.computeBoundingSphere();
     let p = new THREE.DataTexture(n.data, n.size, n.size, THREE.RGBAFormat);
-    p.colorSpace = "", p.magFilter = THREE.LinearFilter, p.minFilter = THREE.LinearMipmapLinearFilter, p.generateMipmaps = !0, p.needsUpdate = !0, this.uniforms = {
+    p.colorSpace = '';
+    p.magFilter = THREE.LinearFilter;
+    p.minFilter = THREE.LinearMipmapLinearFilter;
+    p.generateMipmaps = true;
+    p.needsUpdate = true;
+    this.uniforms = {
       uGround: {
-        value: p
+        value: p,
       },
       uGroundHalf: {
-        value: n.half
+        value: n.half,
       },
       tDry: {
-        value: t.get("dryGrass")
+        value: t.get('dryGrass'),
       },
       tLawn: {
-        value: t.get("lawn")
+        value: t.get('lawn'),
       },
       tRock: {
-        value: t.get("rock")
+        value: t.get('rock'),
       },
       tDirt: {
-        value: t.get("dirt")
+        value: t.get('dirt'),
       },
       tAsphalt: {
-        value: t.get("asphalt")
+        value: t.get('asphalt'),
       },
       tPavers: {
-        value: t.get("pavers")
+        value: t.get('pavers'),
       },
       tNoise: {
-        value: t.get("noise")
+        value: t.get('noise'),
       },
       uBurnCenter: {
-        value: new THREE.Vector3()
+        value: new THREE.Vector3(),
       },
       uBurnRadius: {
-        value: 26
+        value: 26,
       },
       uBurn: {
-        value: 0
+        value: 0,
       },
       uDawn: {
-        value: 0
-      }
+        value: 0,
+      },
     };
     let m = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: .93,
-        metalness: 0
-      }),
-      g = this.uniforms;
-    m.onBeforeCompile = e => {
-      Object.assign(e.uniforms, g), e.vertexShader = e.vertexShader.replace("#include <common>", `#include <common>
+      color: 16777215,
+      roughness: 0.93,
+      metalness: 0,
+    });
+    let g = this.uniforms;
+    m.onBeforeCompile = (e) => {
+      Object.assign(e.uniforms, g);
+      e.vertexShader = e.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
 varying vec3 vWPos;
-varying vec3 vWNrm;`).replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
+varying vec3 vWNrm;`,
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
 vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vWNrm = normalize(mat3(modelMatrix) * objectNormal);`), e.fragmentShader = e.fragmentShader.replace("#include <common>", `#include <common>
+vWNrm = normalize(mat3(modelMatrix) * objectNormal);`,
+        );
+      e.fragmentShader = e.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
 varying vec3 vWPos;
 varying vec3 vWNrm;
 uniform sampler2D uGround, tDry, tLawn, tRock, tDirt, tAsphalt, tPavers, tNoise;
 uniform float uGroundHalf, uBurnRadius, uBurn;
 uniform vec3 uBurnCenter;
-float gRough = 0.93;`).replace("#include <map_fragment>", `
+float gRough = 0.93;`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `
   vec2 gUv = (vWPos.xz + uGroundHalf) / (2.0 * uGroundHalf);
   vec4 gm = texture2D(uGround, gUv);
   float insideMap = step(abs(vWPos.x), uGroundHalf - 2.0) * step(abs(vWPos.z), uGroundHalf - 2.0);
@@ -140,8 +180,20 @@ float gRough = 0.93;`).replace("#include <map_fragment>", `
   float burnM = uBurn * (1.0 - smoothstep(uBurnRadius * 0.55, uBurnRadius, bd));
   col = mix(col, col * vec3(0.10, 0.09, 0.085) + vec3(0.012, 0.011, 0.01), burnM);
   diffuseColor.rgb *= col;
-`).replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-roughnessFactor = gRough;`);
-    }, m.customProgramCacheKey = () => "katzir-terrain-v1", this.material = m, this.mesh = new THREE.Mesh(f, m), this.mesh.receiveShadow = !0, this.mesh.castShadow = !1, this.mesh.frustumCulled = !1, this.mesh.name = "terrain";
+`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+roughnessFactor = gRough;`,
+        );
+    };
+    m.customProgramCacheKey = () => 'katzir-terrain-v1';
+    this.material = m;
+    this.mesh = new THREE.Mesh(f, m);
+    this.mesh.receiveShadow = true;
+    this.mesh.castShadow = false;
+    this.mesh.frustumCulled = false;
+    this.mesh.name = 'terrain';
   }
 }
