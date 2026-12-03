@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Photos of the cast are private: they are NOT committed to this public repo.
+# Put the face/portrait files in src/assets/cast/ locally (see README) and the game picks them up.
+src/assets/cast/
+.DS_Store
+*.log

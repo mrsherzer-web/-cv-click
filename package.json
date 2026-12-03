@@ -1,0 +1,23 @@
+{
+  "name": "habayit-hasaruf-shel-yiftach",
+  "private": true,
+  "version": "1.0.0",
+  "description": "הבית השרוף של יפתח — משחק אימה בעולם פתוח בקציר",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@fontsource/amatic-sc": "^5.3.0",
+    "@fontsource/frank-ruhl-libre": "^5.3.0",
+    "@fontsource/heebo": "^5.3.0",
+    "@fontsource/vt323": "^5.3.0",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.3",
+    "vite-plugin-singlefile": "^2.3.3"
+  }
+}

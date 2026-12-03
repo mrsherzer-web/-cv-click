@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="הבית השרוף של יפתח — משחק אימה בעולם פתוח בקציר">
+<title>הבית השרוף של יפתח</title>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="embers"></canvas>
+<div id="ui">
+
+  <!-- boot: needs a click to unlock audio -->
+  <section id="boot" class="screen show">
+    <div class="boot-inner">
+      <div class="small-title">הבית השרוף של יפתח</div>
+      <button id="boot-start" class="btn big">לחצו כדי להתחיל</button>
+      <div class="hint">🎧 מומלץ לשחק עם אוזניות, בחושך.</div>
+    </div>
+  </section>
+
+  <!-- loading / generating Katzir -->
+  <section id="loading" class="screen">
+    <div class="rec-corner"><span class="dot"></span>REC</div>
+    <div class="loading-inner">
+      <div class="small-title">טוען קלטת...</div>
+      <div class="bar"><div id="load-bar"></div></div>
+      <div id="load-text">מכין את הגבעה...</div>
+    </div>
+  </section>
+
+  <!-- main menu -->
+  <section id="menu" class="screen">
+    <div class="menu-inner">
+      <h1 class="fire-title"><span>הבית השרוף</span><span class="sub">של יפתח</span></h1>
+      <div class="tagline">משחק אימה בעולם פתוח · קציר · <b>4D</b></div>
+      <nav class="menu-buttons">
+        <button class="btn" data-act="continue" id="btn-continue">המשך</button>
+        <button class="btn" data-act="new">משחק חדש</button>
+        <button class="btn" data-act="cast">הדמויות</button>
+        <button class="btn" data-act="howto">איך משחקים</button>
+        <button class="btn" data-act="settings">הגדרות</button>
+        <button class="btn" data-act="credits">קרדיטים</button>
+      </nav>
+      <div class="menu-foot">הממד הרביעי הוא <b>זמן</b>.</div>
+    </div>
+  </section>
+
+  <!-- in-game HUD: the phone camera overlay -->
+  <section id="hud" class="hidden">
+    <div id="rec"><span class="dot"></span>REC</div>
+    <div id="cam-tags"></div>
+    <div id="stamp"><span id="stamp-date">08.08.2024</span><span id="stamp-time">22:43:27</span></div>
+    <div id="battery"><div class="batt"><div id="batt-fill"></div></div><span id="batt-pct">100%</span></div>
+    <div id="compass"><div id="compass-strip"></div><div id="compass-marker"></div><div class="compass-center"></div></div>
+    <div id="objective"><div class="obj-label">משימה</div><div id="obj-text"></div><div id="obj-dist"></div></div>
+    <div id="meters">
+      <div class="meter" id="m-stamina"><div class="fill"></div></div>
+      <div class="meter lamp" id="m-oil"><span class="ico">🪔</span><div class="fill"></div></div>
+    </div>
+    <div id="embers-slots"></div>
+    <div id="era-clock"></div>
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="subtitle"></div>
+    <div id="toast"></div>
+    <div id="marker3d"></div>
+    <div id="hint-keys"></div>
+  </section>
+
+  <!-- dialogue -->
+  <section id="dialogue" class="hidden">
+    <div class="dlg-box">
+      <img id="dlg-portrait" alt="">
+      <div class="dlg-body">
+        <div id="dlg-name"></div>
+        <div id="dlg-text"></div>
+        <div id="dlg-choices"></div>
+      </div>
+      <div class="dlg-next">▼</div>
+    </div>
+  </section>
+
+  <!-- title cards (dates, chapters, taglines) -->
+  <section id="titlecard" class="hidden"><div id="tc-main"></div><div id="tc-sub"></div></section>
+
+  <!-- phone -->
+  <section id="phone" class="hidden">
+    <div class="phone-frame">
+      <div class="phone-status"><span id="ph-time">03:13</span><span>📶 4G</span><span id="ph-batt">87%</span></div>
+      <div class="phone-tabs">
+        <button data-tab="chat" class="on">צ׳אט</button>
+        <button data-tab="map">מפה</button>
+        <button data-tab="tasks">משימות</button>
+        <button data-tab="photos">תמונות</button>
+      </div>
+      <div class="phone-body">
+        <div id="ph-chat" class="tab on"></div>
+        <div id="ph-map" class="tab"><canvas id="map-canvas" width="720" height="720"></canvas></div>
+        <div id="ph-tasks" class="tab"></div>
+        <div id="ph-photos" class="tab"></div>
+      </div>
+      <div class="phone-close">Tab / P — סגירה</div>
+    </div>
+  </section>
+
+  <!-- pause -->
+  <section id="pause" class="screen dim">
+    <div class="panel">
+      <h2>הפסקה</h2>
+      <button class="btn" data-act="resume">חזרה למשחק</button>
+      <button class="btn" data-act="settings">הגדרות</button>
+      <button class="btn" data-act="howto">איך משחקים</button>
+      <button class="btn" data-act="checkpoint">חזרה לנקודת שמירה</button>
+      <button class="btn" data-act="quit">לתפריט הראשי</button>
+    </div>
+  </section>
+
+  <!-- settings -->
+  <section id="settings" class="screen dim">
+    <div class="panel wide">
+      <h2>הגדרות</h2>
+      <div class="set-grid" id="set-grid"></div>
+      <button class="btn" data-act="back">חזרה</button>
+    </div>
+  </section>
+
+  <!-- how to play -->
+  <section id="howto" class="screen dim">
+    <div class="panel wide">
+      <h2>איך משחקים</h2>
+      <div class="howto-cols" id="howto-body"></div>
+      <button class="btn" data-act="back">חזרה</button>
+    </div>
+  </section>
+
+  <!-- cast gallery -->
+  <section id="castscreen" class="screen dim">
+    <div class="panel wide">
+      <h2>בכיכובם של</h2>
+      <div class="cast-grid" id="cast-grid"></div>
+      <button class="btn" data-act="back">חזרה</button>
+    </div>
+  </section>
+
+  <!-- credits -->
+  <section id="credits" class="screen">
+    <div class="credits-roll" id="credits-roll"></div>
+    <button class="btn ghost credits-skip" data-act="back">דלג</button>
+  </section>
+
+  <!-- photo viewer (fridge photos, notes) -->
+  <section id="viewer" class="screen dim">
+    <div class="viewer-inner" id="viewer-inner"></div>
+    <div class="viewer-close">E / לחיצה — סגירה</div>
+  </section>
+
+  <!-- touch controls -->
+  <section id="touch" class="hidden">
+    <div id="stick"><div id="stick-knob"></div></div>
+    <div id="look-zone"></div>
+    <div class="tbtns">
+      <button data-b="interact" class="tb big">E</button>
+      <button data-b="jump" class="tb">⤒</button>
+      <button data-b="sprint" class="tb hold">🏃</button>
+      <button data-b="crouch" class="tb hold">⤓</button>
+      <button data-b="flashlight" class="tb">🔦</button>
+      <button data-b="flash" class="tb">📸</button>
+      <button data-b="nightvision" class="tb">NV</button>
+      <button data-b="time" class="tb time">⌛</button>
+      <button data-b="view" class="tb small">👁</button>
+      <button data-b="phone" class="tb small">📱</button>
+      <button data-b="pause" class="tb small">II</button>
+    </div>
+  </section>
+
+  <section id="rotate" class="hidden"><div>סובבו את הטלפון לרוחב 📱↻</div></section>
+  <div id="fade"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
