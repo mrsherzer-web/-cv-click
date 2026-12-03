@@ -78,7 +78,17 @@
   $('btnStart').addEventListener('click', startGame);
   $('btnHeist').addEventListener('click', () => startHeist());
   // chapter 3 has two missions (+ free roam once the first is done): a small picker
-  $('btnCrew').addEventListener('click', () => { AudioSys.sfx('click'); let done = false; try { done = !!localStorage.getItem('kotc_crew_done'); } catch (e) {} $('btnCrewFree').hidden = !done; show('crewpick'); $('btnCrewM1').focus(); });
+  $('btnCrew').addEventListener('click', () => { AudioSys.sfx('click'); crewPickState(); show('crewpick'); $('btnCrewM1').focus(); });
+  // free roam once either mission is done; mission 2's card drops its NEW once finished and shows the best take
+  function crewPickState() {
+    let d1 = false, d2 = false, b2 = 0;
+    try { d1 = !!localStorage.getItem('kotc_crew_done'); d2 = !!localStorage.getItem('kotc_crew2_done'); b2 = parseInt(localStorage.getItem('kotc_crew2_best') || '0', 10) || 0; } catch (e) {}
+    $('btnCrewFree').hidden = !(d1 || d2);
+    const m2 = $('btnCrewM2'), n = m2.querySelector('.ch-n'); m2.classList.toggle('new', !d2);
+    if (!d2) { n.dataset.i18n = 'cp_m2n'; n.textContent = t('cp_m2n'); return; }
+    delete n.dataset.i18n; // (not applyLang's: the number is ours, re-set on a language switch)
+    n.textContent = b2 > 0 ? t('cp_m2n_best', { n: '\u2066$' + b2.toLocaleString('en-US') + '\u2069' }) : t('cp_m2n_done');
+  }
   function closeCrewPick() { AudioSys.sfx('click'); show('title'); $('btnCrew').focus(); }
   $('btnCrewBack').addEventListener('click', closeCrewPick);
   $('btnCrewM1').addEventListener('click', () => startHeist('crew'));
@@ -107,6 +117,7 @@
   document.querySelectorAll('.lang-toggle').forEach(b => b.addEventListener('click', () => {
     AudioSys.sfx('click'); setLang(LANG === 'he' ? 'en' : 'he');
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
+    crewPickState();
   }));
   function syncSound() { document.querySelectorAll('.sound-toggle').forEach(b => { b.textContent = AudioSys.enabled ? '🔊' : '🔇'; }); }
   function toggleSound() { AudioSys.toggle(); video.muted = !AudioSys.enabled; if (window.HHud && HHud.ready) HHud.muteCut(!AudioSys.enabled); syncSound(); }

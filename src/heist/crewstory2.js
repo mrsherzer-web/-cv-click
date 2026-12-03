@@ -333,6 +333,7 @@ const HCrewStory2 = {
     if (this._subGap < (q.id === this._subLast ? 0.25 : 0.45)) return; // a new speaker: a beat longer, so the eye sees the change
     if (q.delay > 0) { q.delay -= rdt; return; }
     this.subs.shift(); this._subLast = q.id;
+    if (q.when && !q.when()) { this._subGap = 9; return; } // a line about a moment that has passed (Ido is back at the wheel): dropped
     const txt = t(q.key, q.vars) || '', $ = this.$, f = this.FACE[q.id] || this.FACE.ido;
     $.sub.style.setProperty('--ac', this.ACC[q.id] || '#fff');
     $.subF.style.backgroundImage = `url(assets/${f[0]}.jpg)`; $.subF.style.backgroundSize = (f[2] * 100) + '% 100%'; $.subF.style.backgroundPosition = (f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0) + '% 0%';
@@ -453,6 +454,7 @@ const HCrewStory2 = {
     let ok = false;
     if (window.HBar) { try { ok = HBar.open(H, { members, active: 'ido', onDone: r => this.afterBar(r) }); } catch (e) { console.error(e); ok = false; } }
     if (!ok) { this.afterBar({ shots: { ido: 0, hadar: 0, yoav: 0 }, buzz: 0, buzzBy: {}, water: {}, dice: 'skip', cut: 0.5, rounds: [], time: 0, done: true }); return; }
+    this.setObj('lounge'); // at the door: the drive is ticked off (the bar sets its own list once you are inside)
     HHud.fade(0, 0.6);
   },
   afterBar(r) {
@@ -836,8 +838,13 @@ const HCrewStory2 = {
   },
   safeZone() { return !!(this.safe || this.freeze === 1); },
   onEnterCar() {},
+  // Dolev's reaction as Ido steps out: now (ahead of the banter, the line on screen cut short), and only while he is still out
   onExitCar(v) {
-    if (this.mode === 'story' && v === this.car && !this.freeze && this.ex.length && !this.flags.exitLine && ['toVilla', 'chase', 'toAlley'].indexOf(this.step) >= 0) { this.flags.exitLine = true; this.say('dolev', 'c2_l_exit'); }
+    if (this.mode !== 'story' || v !== this.car || this.freeze || !this.ex.length || this.flags.exitLine || ['toVilla', 'chase', 'toAlley'].indexOf(this.step) < 0) return;
+    if (this.subs.some(q => q.key === 'c2_l_exit')) return;
+    const step = this.step;
+    this.subs.unshift({ id: 'dolev', key: 'c2_l_exit', delay: 0.3, when: () => this.step === step && !this.inCrewCar(), fn: () => { this.flags.exitLine = true; } });
+    if (this.sub) this.sub.dur = Math.min(this.sub.dur, this.sub.t + 0.5);
   },
 
   /* ======================================================================= pause stats (main.js shows them on the pause screen) */

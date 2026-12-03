@@ -1231,29 +1231,116 @@ const HWorld = {
     const st = typeof Heist !== 'undefined' && Heist.opts ? Heist.opts.story : null;
     if (st === 'crew' || st === 'crew2') { try { this.buildLavaFront(); } catch (e) { console.error(e); } }
   },
+  // The LAVA LOUNGE's street front, dressed like HBar's own street front (bar.js), so the building you drive up to is the
+  // one you walk into: a brick building with two floors of flats, the shop window with the OPEN neon, the black panel with
+  // the LAVA LOUNGE neon over a canopy with two downlights, the vertical BAR blade, the velvet-rope line. Two merged meshes
+  // (two draw calls), on materials of the same kind as the city's facades and signs (no new shader programs): the lit front
+  // (bricks + colour swatches, the windows glowing through an emissive map) and the neon (additive, bloom / reflection
+  // layer 1; the halos and the downlight cones are in its atlas, so no glow Points either).
   buildLavaFront() {
     const T = this.T, g = new T.Group(); g.name = 'lava-lounge'; this.scene.add(g);
-    const [c, x] = this.canvas(1024, 320);
-    x.fillStyle = '#07040a'; x.fillRect(0, 0, 1024, 320);
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    const glowText = (s, font, y, cols) => { x.font = font; for (const [blur, col] of cols) { x.shadowColor = col; x.shadowBlur = blur; x.fillStyle = col; x.fillText(s, 560, y); } x.shadowBlur = 0; };
-    glowText('LAVA LOUNGE', '400 150px "Bebas Neue", Impact, "Arial Narrow", sans-serif', 128, [[38, '#ff5a1f'], [14, '#ff8a3d'], [3, '#ffe2c4']]);
-    glowText('לאבה לאונג׳ · BAR', '900 62px Rubik, sans-serif', 250, [[22, '#ff3fa4'], [6, '#ff9ad2'], [2, '#ffe8f4']]);
-    // the lava lamp icon on the left
-    x.shadowColor = '#ff6a1f'; x.shadowBlur = 26; x.fillStyle = '#ff7a2a';
-    x.beginPath(); x.moveTo(112, 52); x.lineTo(152, 52); x.lineTo(178, 210); x.lineTo(86, 210); x.closePath(); x.fill();
-    x.fillStyle = '#ffd08a'; for (const [bx, by, br] of [[124, 96, 14], [140, 150, 19], [118, 186, 12]]) { x.beginPath(); x.arc(bx, by, br, 0, 6.283); x.fill(); }
-    x.shadowBlur = 0; x.fillStyle = '#3a2a30'; x.fillRect(80, 210, 104, 22); x.fillRect(104, 36, 56, 16);
-    const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding;
-    const d = this.crew2.bar.door, fz = 59 + 0.06; // the facade of the lot at x -173..-151 is at z = 59 (the street is on +z)
-    const sign = new T.Mesh(new T.PlaneGeometry(6.4, 2.0), new T.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
-    sign.position.set(d.x, 4.35, fz + 0.02); g.add(sign); sign.layers.enable(1);
-    const dark = new T.MeshStandardMaterial({ color: 0x15110f, roughness: 0.6, metalness: 0.3 });
-    const door = new T.Mesh(new T.BoxGeometry(1.5, 2.35, 0.12), new T.MeshStandardMaterial({ color: 0x3a0f14, roughness: 0.5, metalness: 0.2, emissive: 0x200408 })); door.position.set(d.x, 0.15 + 1.175, fz); g.add(door);
-    const canopy = new T.Mesh(new T.BoxGeometry(3.0, 0.14, 1.5), dark); canopy.position.set(d.x, 2.85, fz + 0.75); g.add(canopy);
-    const strip = new T.Mesh(new T.BoxGeometry(2.9, 0.04, 0.04), new T.MeshBasicMaterial({ color: 0xff7a2a, toneMapped: false })); strip.position.set(d.x, 2.77, fz + 1.48); g.add(strip); strip.layers.enable(1);
-    const win = new T.Mesh(new T.PlaneGeometry(3.2, 1.5), new T.MeshBasicMaterial({ color: 0x6a1e2c, toneMapped: false })); win.position.set(d.x + 3.6, 1.55, fz + 0.01); g.add(win); // the glowing front window
-    this.addGlows([[d.x, 4.3, fz + 0.6, '#ff6a2a'], [d.x - 2.2, 4.3, fz + 0.6, '#ff3fa4'], [d.x + 2.2, 4.3, fz + 0.6, '#ff8a3d'], [d.x, 2.6, fz + 1.2, '#ffb46a'], [d.x + 3.6, 1.6, fz + 0.5, '#ff4f7a']], 9, 0.22);
+    const d = this.crew2.bar.door, F = 59, BH = 3.4, BW = 2.86, SK = 9.6; // the lot's facade is at z = F (the street on +z); shopfront height, metres per brick repeat, brick height
+    // ---- the lit atlas (512 x 1024): bricks in v 0.25..1 (= 0..9.6 m up the wall, repeating along u); below them colour
+    // swatches (32 px, one texel each face), the shop window (silhouettes against the warm room), the flats' windows
+    const [c1, x1] = this.canvas(512, 1024), [c2, x2] = this.canvas(512, 1024), R = HX.rng(4242);
+    x1.fillStyle = '#4a3a33'; x1.fillRect(0, 0, 512, 768);
+    for (let j = 0; j < 96; j++) for (let i = -1; i < 9; i++) { const bx = i * 64 + (j % 2) * 32, v = 0.8 + R() * 0.38, rr = 168 + R() * 40;
+      x1.fillStyle = `rgb(${rr * v | 0},${(84 + R() * 26) * v | 0},${(62 + R() * 18) * v | 0})`; x1.fillRect(bx + 2, 1 + j * 8, 60, 6); }
+    for (let k = 0; k < 5000; k++) { x1.globalAlpha = 0.05 + R() * 0.15; x1.fillStyle = ['#000', '#d9b9a0', '#7a3a2a'][(R() * 3) | 0]; x1.fillRect(R() * 512, R() * 768, 1 + R() * 2, 1 + R() * 2); }
+    x1.globalAlpha = 1;
+    for (let k = 0; k < 18; k++) { const bx = R() * 512, by = R() * 768, r = 30 + R() * 70, gr = x1.createRadialGradient(bx, by, 0, bx, by, r); gr.addColorStop(0, 'rgba(20,14,10,.25)'); gr.addColorStop(1, 'rgba(20,14,10,0)'); x1.fillStyle = gr; x1.fillRect(bx - r, by - r, 2 * r, 2 * r); }
+    x2.fillStyle = '#000'; x2.fillRect(0, 0, 512, 1024);
+    x2.drawImage(c1, 0, 0, 512, 768, 0, 0, 512, 768); { const gr = x2.createLinearGradient(0, 0, 0, 768); // a faint glow on the bricks, strongest on the
+      gr.addColorStop(0, 'rgba(0,0,0,.97)'); gr.addColorStop(0.5, 'rgba(0,0,0,.955)'); gr.addColorStop(0.65, 'rgba(0,0,0,.88)'); gr.addColorStop(1, 'rgba(0,0,0,.88)'); // shopfront: the street-
+      x2.fillStyle = gr; x2.fillRect(0, 0, 512, 768); }                                                                    // and neon-lit wall still reads where there are no lamps (low quality)
+    const SW = {}, pt = (x, y) => { const q = [x / 512, 1 - y / 1024]; return [q, q, q, q]; };
+    [['cornice', '#3a3330'], ['sill', '#5a3a22'], ['lintel', '#2a2a2e'], ['frame', '#18181a'], ['door', '#3a2418'], ['brass', '#c8a050'], ['canopy', '#1a1a1e'], ['panel', '#0c0c0e'],
+      ['parapet', '#2c2826'], ['aptSill', '#8a857c'], ['gold', '#d8c070'], ['rope', '#8a1020'], ['lit', '#fff2dc']].forEach(([k, c], i) => {
+      const sx = (i % 4) * 32, sy = 768 + Math.floor(i / 4) * 32; x1.fillStyle = c; x1.fillRect(sx, sy, 32, 32); SW[k] = pt(sx + 16, sy + 16);
+      if (k === 'lit') { x2.fillStyle = c; x2.fillRect(sx, sy, 32, 32); } });
+    const shop = (x) => { const gr = x.createLinearGradient(128, 0, 512, 0); gr.addColorStop(0, '#3a1030'); gr.addColorStop(0.5, '#a04020'); gr.addColorStop(1, '#40104a'); x.fillStyle = gr; x.fillRect(128, 768, 384, 128);
+      x.fillStyle = 'rgba(0,0,0,.55)'; for (const [px, sc] of [[60, 1], [135, 0.9], [225, 1.05], [308, 0.95]]) { x.beginPath(); x.arc(128 + px, 768 + 62 - 14 * sc, 13 * sc, 0, 6.283); x.fill(); x.fillRect(128 + px - 20 * sc, 768 + 66 - 8 * sc, 40 * sc, 80); } };
+    const frame = (x, ox) => { x.fillStyle = '#2a1a10'; for (const [a0, b0, w, h] of [[62, 0, 4, 128], [0, 62, 128, 4], [0, 0, 128, 5], [0, 123, 128, 5], [0, 0, 5, 128], [123, 0, 5, 128]]) x.fillRect(ox + a0, 896 + b0, w, h); };
+    const apt = (x, ox, top, bot) => { const gr = x.createLinearGradient(0, 896, 0, 1024); gr.addColorStop(0, top); gr.addColorStop(1, bot); x.fillStyle = gr; x.fillRect(ox, 896, 128, 128);
+      x.fillStyle = 'rgba(40,20,10,.45)'; x.fillRect(ox, 896, 26, 128); x.fillRect(ox + 102, 896, 26, 128); frame(x, ox); };
+    for (const x of [x1, x2]) { shop(x); apt(x, 0, '#ffd89a', '#c87a3a'); apt(x, 128, '#b8d0ff', '#5a78b0'); }
+    x1.fillStyle = '#15171c'; x1.fillRect(256, 896, 128, 128); x1.fillStyle = 'rgba(120,130,160,.18)'; x1.beginPath(); x1.moveTo(256, 1024); x1.lineTo(300, 896); x1.lineTo(330, 896); x1.lineTo(286, 1024); x1.fill(); frame(x1, 256);
+    const map = this.texFrom(c1), emap = this.texFrom(c2); map.wrapS = T.RepeatWrapping;
+    const litM = new T.MeshStandardMaterial({ map, emissiveMap: emap, emissive: 0xffffff, emissiveIntensity: 1.2, roughness: 0.88, metalness: 0 }); // (as the city's facades)
+    // ---- the neon atlas (1024 x 256, on black: drawn additively; the material's colour lifts it over 1 for the bloom)
+    const NK = 2.4, [c3, x3] = this.canvas(1024, 256); x3.fillStyle = '#000'; x3.fillRect(0, 0, 1024, 256);
+    const neon = (s, x, y, font, col, glow, k) => { x3.font = font; x3.textAlign = 'center'; x3.textBaseline = 'middle'; x3.direction = /[֐-׿]/.test(s) ? 'rtl' : 'ltr'; x3.globalAlpha = k; x3.shadowColor = col; x3.shadowBlur = glow; x3.strokeStyle = col; x3.lineWidth = 5; x3.strokeText(s, x, y); x3.shadowBlur = glow * 0.5; x3.lineWidth = 2; x3.strokeStyle = '#fff'; x3.strokeText(s, x, y); x3.shadowBlur = 0; x3.globalAlpha = 1; x3.direction = 'inherit'; };
+    neon('LAVA LOUNGE', 300, 66, '900 44px "Arial Black", Arial, sans-serif', '#ff6a2a', 20, 1);   // as HBar's sign: the name and the lava lamp
+    x3.lineWidth = 5; x3.strokeStyle = '#ff3a8a'; x3.shadowColor = '#ff3a8a'; x3.shadowBlur = 16; x3.beginPath(); x3.moveTo(40, 110); x3.lineTo(52, 30); x3.quadraticCurveTo(64, 14, 76, 30); x3.lineTo(88, 110); x3.closePath(); x3.stroke();
+    x3.beginPath(); x3.arc(64, 84, 9, 0, 6.283); x3.stroke(); x3.beginPath(); x3.arc(62, 52, 6, 0, 6.283); x3.stroke(); x3.shadowBlur = 0;
+    x3.save(); x3.translate(512, 0); ['B', 'A', 'R'].forEach((ch, i) => neon(ch, 64, 50 + i * 78, '900 64px "Arial Black", Arial, sans-serif', '#ffd23f', 16, 0.92)); x3.restore();
+    x3.save(); x3.translate(640, 0); neon('OPEN', 128, 50, '900 58px "Arial Black", Arial, sans-serif', '#ff3a3a', 18, 0.92); neon('פתוח', 128, 104, '900 30px Arial, sans-serif', '#3aa8ff', 14, 0.92); x3.restore();
+    const halo = (x, y, s, rgb, k) => { const c = x + s / 2, m = y + s / 2, gr = x3.createRadialGradient(c, m, 0, c, m, s / 2 - 1); gr.addColorStop(0, `rgba(${rgb},${k})`); gr.addColorStop(0.35, `rgba(${rgb},${k * 0.4})`); gr.addColorStop(1, `rgba(${rgb},0)`); x3.fillStyle = gr; x3.fillRect(x, y, s, s); };
+    halo(896, 0, 64, '255,106,42', 0.55 / NK); halo(960, 0, 64, '255,194,58', 0.32 / NK); halo(896, 64, 64, '255,79,122', 0.3 / NK); halo(960, 64, 64, '255,122,58', 1.2 / NK); halo(768, 128, 64, '255,200,144', 0.32 / NK);
+    { const gr = x3.createLinearGradient(0, 128, 0, 256); gr.addColorStop(0, `rgba(255,217,168,${0.15 * 0.9 / NK * 1.6})`); gr.addColorStop(1, 'rgba(255,217,168,0)'); x3.fillStyle = gr; x3.beginPath(); x3.moveTo(696, 128); x3.lineTo(712, 128); x3.lineTo(768, 256); x3.lineTo(640, 256); x3.closePath(); x3.fill(); }
+    const neonM = new T.MeshBasicMaterial({ map: this.texFrom(c3), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }); // (as the city's signs)
+    neonM.color.setScalar(NK);
+    const U = (x0, y0, x1, y1, w, h) => [x0 / w, 1 - y1 / h, x1 / w, 1 - y0 / h];     // canvas px rect -> [u0, v0, u1, v1]
+    const UV = { win: U(128, 768, 512, 896, 512, 1024), aptW: U(0, 896, 128, 1024, 512, 1024), aptC: U(128, 896, 256, 1024, 512, 1024), aptD: U(256, 896, 384, 1024, 512, 1024),
+      sign: U(0, 0, 512, 128, 1024, 256), bar: U(512, 0, 640, 256, 1024, 256), open: U(640, 0, 896, 128, 1024, 256), cone: U(640, 128, 768, 256, 1024, 256),
+      hSign: U(896, 0, 960, 64, 1024, 256), hBar: U(960, 0, 1024, 64, 1024, 256), hWin: U(896, 64, 960, 128, 1024, 256), hPort: U(960, 64, 1024, 128, 1024, 256), hPool: U(768, 128, 832, 192, 1024, 256) };
+    // ---- a tiny builder: vertical quads (any heading), horizontal quads, boxes (axis-aligned), beams between two points
+    const mk = () => ({ p: [], n: [], u: [], i: [] }), A = mk(), N = mk();
+    const quad = (B, P, ax, ay, nrm, uv) => { // P = corner (bottom-left), ax / ay = edge vectors, uv = [u0,v0,u1,v1] or per-corner [[u,v] x4]
+      const b = B.p.length / 3, cs = [P, [P[0] + ax[0], P[1] + ax[1], P[2] + ax[2]], [P[0] + ax[0] + ay[0], P[1] + ax[1] + ay[1], P[2] + ax[2] + ay[2]], [P[0] + ay[0], P[1] + ay[1], P[2] + ay[2]]];
+      const uu = typeof uv[0] === 'number' ? [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] : uv;
+      for (let k = 0; k < 4; k++) { B.p.push(cs[k][0], cs[k][1], cs[k][2]); B.n.push(nrm[0], nrm[1], nrm[2]); B.u.push(uu[k][0], uu[k][1]); }
+      B.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    const vq = (B, cx, cy, cz, w, h, ry, uv) => { const rx = Math.cos(ry), rz = -Math.sin(ry); quad(B, [cx - rx * w / 2, cy - h / 2, cz - rz * w / 2], [rx * w, 0, rz * w], [0, h, 0], [Math.sin(ry), 0, Math.cos(ry)], uv); };
+    const hq = (B, cx, y, cz, w, dd, up, uv) => { if (up > 0) quad(B, [cx - w / 2, y, cz + dd / 2], [w, 0, 0], [0, 0, -dd], [0, 1, 0], uv); else quad(B, [cx - w / 2, y, cz - dd / 2], [w, 0, 0], [0, 0, dd], [0, -1, 0], uv); };
+    const box = (x0, y0, z0, x1, y1, z1, sw) => { // sw: a swatch, or null = bricks (world-mapped)
+      const fuv = (a0, a1, b0, b1) => sw || [a0 / BW, 0.252 + 0.748 * b0 / SK, a1 / BW, 0.252 + 0.748 * b1 / SK], top = sw || SW.cornice;
+      quad(A, [x0, y0, z1], [x1 - x0, 0, 0], [0, y1 - y0, 0], [0, 0, 1], fuv(x0, x1, y0, y1));          // +z (the street)
+      quad(A, [x1, y0, z0], [x0 - x1, 0, 0], [0, y1 - y0, 0], [0, 0, -1], fuv(x1, x0, y0, y1));         // -z
+      quad(A, [x1, y0, z1], [0, 0, z0 - z1], [0, y1 - y0, 0], [1, 0, 0], fuv(z1, z0, y0, y1));          // +x
+      quad(A, [x0, y0, z0], [0, 0, z1 - z0], [0, y1 - y0, 0], [-1, 0, 0], fuv(z0, z1, y0, y1));         // -x
+      hq(A, (x0 + x1) / 2, y1, (z0 + z1) / 2, x1 - x0, z1 - z0, 1, top);                               // top
+      if (y0 > 0.05) hq(A, (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, z1 - z0, -1, top);                // underside (above the street)
+    };
+    const beam = (a, b, r, sw) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); const ux = dx / L, uy = dy / L, nx = -uy * r, ny = ux * r; // in an x-y plane (the ropes run along x)
+      quad(A, [a[0] - nx, a[1] - ny, a[2] + r], [dx, dy, 0], [2 * nx, 2 * ny, 0], [0, 0, 1], sw); quad(A, [a[0] + nx, a[1] + ny, a[2] - r], [dx, dy, 0], [-2 * nx, -2 * ny, 0], [0, 0, -1], sw);
+      quad(A, [a[0] + nx, a[1] + ny, a[2] + r], [dx, dy, 0], [0, 0, -2 * r], [-uy, ux, 0], sw); quad(A, [a[0] - nx, a[1] - ny, a[2] - r], [dx, dy, 0], [0, 0, 2 * r], [uy, -ux, 0], sw); };
+    // ---- the brick shopfront, holes for the window and the door; the cornice; the brick floors of flats over it, a parapet
+    const z0 = F, z1 = F + 0.3, wx0 = d.x - 6.3, wx1 = d.x - 2.7, dx0 = d.x - 0.6, dx1 = d.x + 0.6, L0 = d.x - 11, L1 = d.x + 11;
+    for (const [a0, a1, b0, b1] of [[L0, wx0, 0, BH], [wx0, wx1, 0, 0.95], [wx0, wx1, 2.35, BH], [wx1, dx0, 0, BH], [dx0, dx1, 2.3, BH], [dx1, L1, 0, BH]]) box(a0, b0, z0, a1, b1, z1, null);
+    box(L0 - 0.05, BH, F - 0.02, L1 + 0.05, BH + 0.12, F + 0.36, SW.cornice);
+    box(L0, BH + 0.12, F - 0.02, L1, SK, F + 0.12, null); box(L0 - 0.06, SK, F - 0.04, L1 + 0.06, SK + 0.3, F + 0.2, SW.parapet);
+    for (let fl = 0; fl < 2; fl++) for (let k = 0; k < 7; k++) { const wx = L0 + 1.6 + k * 3.13, wy = 5.35 + fl * 2.9, r = R(), uv = r < 0.3 ? UV.aptW : r < 0.48 ? UV.aptC : UV.aptD;
+      vq(A, wx, wy, F + 0.14, 1.3, 1.5, 0, uv); box(wx - 0.75, wy - 0.85, F + 0.1, wx + 0.75, wy - 0.78, F + 0.3, SW.aptSill); }
+    // the shop window: the glowing room behind the glass, the sill, the lintel; the door: frame, the closed leaf, the kick plate
+    vq(A, d.x - 4.5, 1.65, F + 0.12, 3.6, 1.4, 0, UV.win);
+    box(wx0 - 0.05, 0.9, F - 0.02, wx1 + 0.05, 0.95, F + 0.36, SW.sill); box(wx0 - 0.05, 2.35, F + 0.1, wx1 + 0.05, 2.4, F + 0.32, SW.lintel);
+    box(d.x - 0.68, 0, F, d.x - 0.6, 2.38, F + 0.34, SW.frame); box(d.x + 0.6, 0, F, d.x + 0.68, 2.38, F + 0.34, SW.frame); box(d.x - 0.68, 2.3, F, d.x + 0.68, 2.38, F + 0.34, SW.frame);
+    box(d.x - 0.59, 0, F + 0.05, d.x + 0.59, 2.27, F + 0.11, SW.door); box(d.x - 0.53, 0.02, F + 0.11, d.x + 0.53, 0.24, F + 0.122, SW.brass); box(d.x + 0.42, 0.78, F + 0.11, d.x + 0.45, 1.38, F + 0.16, SW.brass);
+    // the canopy with two downlights, the black sign panel, the blade's bracket
+    box(d.x - 0.9, 2.5, F + 0.3, d.x + 0.9, 2.58, F + 1.25, SW.canopy);
+    for (const lx of [d.x - 0.5, d.x + 0.5]) hq(A, lx, 2.495, F + 0.9, 0.1, 0.1, -1, SW.lit);
+    box(d.x - 1.8, 2.72, F + 0.3, d.x + 1.8, 3.6, F + 0.36, SW.panel);
+    box(d.x - 2.0, 2.55, F + 0.3, d.x - 1.94, 4.15, F + 1.1, SW.panel);
+    // the velvet-rope line for the queue (the gate stays open: the door is the player's)
+    const posts = [d.x + 1.0, d.x + 2.2, d.x + 3.4, d.x + 4.6], pz = F + 1.75;
+    for (const px of posts) { box(px - 0.15, 0, pz - 0.15, px + 0.15, 0.03, pz + 0.15, SW.gold); box(px - 0.028, 0.03, pz - 0.028, px + 0.028, 0.93, pz + 0.028, SW.gold); box(px - 0.045, 0.93, pz - 0.045, px + 0.045, 1.0, pz + 0.045, SW.gold); }
+    for (let k = 0; k < posts.length - 1; k++) { const a = [posts[k], 0.88, pz], b = [posts[k + 1], 0.88, pz], m = [(a[0] + b[0]) / 2, 0.72, pz]; beam(a, m, 0.022, SW.rope); beam(m, b, 0.022, SW.rope); }
+    // ---- the neon: the sign, the blade (both faces), OPEN in the window; the halos, the porthole, the downlight cones + pools
+    vq(N, d.x, 3.16, F + 0.37, 3.5, 0.875, 0, UV.sign);
+    vq(N, d.x - 2.03, 3.35, F + 0.7, 0.6, 1.5, -Math.PI / 2, UV.bar); vq(N, d.x - 1.91, 3.35, F + 0.7, 0.6, 1.5, Math.PI / 2, UV.bar);
+    vq(N, d.x - 5.4, 1.85, F + 0.2, 0.9, 0.45, 0, UV.open);
+    vq(N, d.x, 3.2, F + 0.45, 6.2, 2.4, 0, UV.hSign); vq(N, d.x - 1.97, 3.35, F + 0.78, 1.7, 2.5, 0, UV.hBar);
+    vq(N, d.x - 4.5, 1.65, F + 0.4, 5.4, 2.8, 0, UV.hWin); vq(N, d.x, 1.6, F + 0.125, 0.32, 0.32, 0, UV.hPort);
+    for (const lx of [d.x - 0.5, d.x + 0.5]) {
+      for (const ry of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) vq(N, lx, 1.27, F + 0.9, 0.95, 2.45, ry, UV.cone); // (single-sided: a cross of four, one faces you from anywhere)
+      hq(N, lx, 0.03, F + 1.0, 1.7, 1.3, 1, UV.hPool);
+    }
+    const geo = (B) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(B.p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(B.n, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(B.u, 2)); q.setIndex(B.i); q.computeBoundingSphere(); return q; };
+    g.add(new T.Mesh(geo(A), litM));
+    const glow = new T.Mesh(geo(N), neonM); glow.renderOrder = 2; g.add(glow); glow.layers.enable(1);
+    this.todHooks.push((pal) => { neonM.color.setScalar(NK * (0.4 + 0.6 * pal.neon)); litM.emissiveIntensity = 0.5 + 0.7 * pal.win; }); // dimmer by day (free roam's clock)
   },
 
   /* ---------- glow points (one draw call per size class) ---------- */
