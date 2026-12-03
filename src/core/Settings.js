@@ -1,19 +1,8 @@
-import { isTouchDevice, safeStorage } from './utils.js';
+import { safeStorage } from './utils.js';
 const KEY = 'habayit-hasaruf.settings.v1';
-function autoQuality() {
-  if (isTouchDevice()) {
-    return 'low';
-  }
-  let e = navigator.deviceMemory || 8;
-  let t = navigator.hardwareConcurrency || 4;
-  if (e <= 4 || t <= 4) {
-    return 'medium';
-  } else {
-    return 'high';
-  }
-}
 const DEFAULTS = {
-  quality: null,
+  quality: 'auto', // 'auto' | 'low' | 'medium' | 'high' | 'ultra' (see Renderer.resolveTier)
+  qualityRev: 2,
   sensitivity: 1,
   invertY: false,
   master: 0.85,
@@ -40,7 +29,13 @@ export class Settings {
       ...DEFAULTS,
       ...e,
     };
-    this.v.quality ||= autoQuality();
+    // settings saved before adaptive quality existed carry a pinned tier (phones: 'low'):
+    // move them to 'auto' once
+    if (e.qualityRev !== 2) {
+      this.v.quality = 'auto';
+      this.v.qualityRev = 2;
+    }
+    this.v.quality ||= 'auto';
     this.listeners = [];
   }
   get(e) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Renderer } from '../core/Renderer.js';
+import { Renderer, QUALITY, resolveTier } from '../core/Renderer.js';
 import { Input } from '../core/Input.js';
 import { isTouchDevice, safeStorage, damp, clamp } from '../core/utils.js';
 import { Settings } from '../core/Settings.js';
@@ -28,7 +28,13 @@ export class Game {
     this.maxDt = t.has('fastdt') ? 0.4 : 0.05;
     this.touch = isTouchDevice();
     this.canvas = document.getElementById('game');
-    this.renderer = new Renderer(this.canvas, this.settings.get('quality'));
+    // feature tier: explicit (?q= or a setting) or picked for the device and allowed to step down;
+    // resolution adapts to the frame rate unless a test asks for a fixed one
+    const qualitySetting = this.settings.get('quality');
+    this.renderer = new Renderer(this.canvas, resolveTier(qualitySetting), {
+      auto: !QUALITY[qualitySetting],
+      adaptive: !t.has('fastdt') && !t.has('nodrs'),
+    });
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.get('fov'), innerWidth / innerHeight, 0.08, 16000);
     this.camera.rotation.order = 'YXZ';
@@ -108,7 +114,12 @@ export class Game {
     this.audio.init();
     this.ui.hide('boot');
     this.ui.show('loading');
-    this.world = new World(this.scene, this.renderer, this.settings.get('quality'), this.cast);
+    this.world = new World(this.scene, this.renderer, this.renderer.qualityName, this.cast);
+    // when the governor (or the settings panel) changes tier, shadow casters follow
+    this.renderer.onQualityChange = (q) => {
+      if (this.world?.moon) this.world.moon.castShadow = q.shadows && this.world.moon.shadow.mapSize.x > 0 && this.world.shadowsBuilt;
+      if (this.player?.flashlight) this.player.flashlight.castShadow = q.flashShadow && this.player.flashShadowBuilt;
+    };
     await this.world.generate((e, t) => this.ui.setLoading(t, e));
     this.nav = new NavGraph(this.world);
     this.player = new Player(this);
@@ -288,7 +299,8 @@ export class Game {
       this.input.invertY = t;
     }
     if (e === 'quality') {
-      this.renderer.setQuality(t);
+      this.renderer.auto = !QUALITY[t];
+      this.renderer.setQuality(resolveTier(t));
       this.ui?.toast('איכות הגרפיקה תתעדכן במלואה אחרי טעינה מחדש של הדף.', 3500);
     }
     if (e === 'subtitles') {

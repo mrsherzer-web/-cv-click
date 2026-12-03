@@ -75,6 +75,7 @@ export class Player {
     this.flashlight = new THREE.SpotLight(0xfff1dc, 0, 46, 0.52, 0.55, 1.5);
     this.flashlight.map = game.world.tex.get('flashlightCookie');
     this.flashlight.castShadow = !!quality.flashShadow;
+    this.flashShadowBuilt = !!quality.flashShadow;
     if (quality.flashShadow) {
       this.flashlight.shadow.mapSize.set(1024, 1024);
       this.flashlight.shadow.camera.near = 0.2;

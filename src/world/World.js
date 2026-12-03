@@ -66,13 +66,14 @@ const PRESETS = {
     lights: 1,
     burn: 0,
   },
+  // the blackout after the fire: no lamps, a low moon behind haze — dark, but shapes still read
   present: {
-    fog: 461069,
-    density: 0.02,
-    hemiSky: 1713208,
-    hemiGround: 526086,
-    hemi: 0.5,
-    moon: 0.07,
+    fog: 0x07090d,
+    density: 0.015,
+    hemiSky: 0x1f2c44,
+    hemiGround: 0x0a0908,
+    hemi: 0.68,
+    moon: 0.17,
     moonColor: 9083584,
     moonDir: [-0.3, 0.9, 0.25],
     exposure: 1,
@@ -303,6 +304,7 @@ export class World {
     this.scene.add(this.hemi);
     this.moon = new THREE.DirectionalLight(11715818, 0.4);
     this.moon.castShadow = t.shadows;
+    this.shadowsBuilt = t.shadows; // the shadow camera exists only if the world was built with shadows
     if (t.shadows) {
       this.moon.shadow.mapSize.set(t.shadowSize, t.shadowSize);
       let e = this.moon.shadow.camera;
