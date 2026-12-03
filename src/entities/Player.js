@@ -115,14 +115,11 @@ export class Player {
 
     // --- right arm: forearm, sleeve cuff, tattoo, hand, phone ---
     const rightArm = (this.vmRight = new THREE.Group());
-    const rightForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.3, 4, 12), skinMat);
-    rightForearm.rotation.x = Math.PI / 2 - 0.25;
-    rightForearm.position.set(0.03, -0.05, 0.17);
+    const rightForearm = makeForearm([0.015, -0.035, 0.0], [0.07, -0.17, 0.33], skinMat);
     rightArm.add(rightForearm);
     const rightCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.062, 0.12, 12, 1, true), sleeveMat);
-    rightCuff.rotation.x = Math.PI / 2 - 0.25;
-    rightCuff.position.set(0.04, -0.09, 0.34);
-    rightArm.add(rightCuff);
+    rightCuff.position.y = 0.2; // just past the elbow, mostly below the frame
+    rightForearm.add(rightCuff);
     // Forearm tattoo, drawn to a canvas and laid along the top of the arm.
     const tattooCanvas = document.createElement('canvas');
     tattooCanvas.width = 512;
@@ -144,55 +141,39 @@ export class Player {
         depthWrite: false,
       }),
     );
-    tattoo.rotation.set(-Math.PI / 2 + 0.25, 0, Math.PI / 2 + 0.05);
-    tattoo.position.set(0.012, -0.012, 0.18);
-    rightArm.add(tattoo);
-    const rightPalm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.1), skinMat);
-    rightPalm.position.set(0, -0.005, 0);
-    rightArm.add(rightPalm);
-    const phone = (this.phoneMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.075, 0.155, 0.009),
-      new THREE.MeshStandardMaterial({
-        color: 0x0d0e10,
-        roughness: 0.3,
-        metalness: 0.6,
-      }),
-    ));
+    // In the forearm's frame (+Y towards the elbow, +Z the top of the arm): along the arm, a
+    // hair above the skin, tilted with the taper.
+    tattoo.rotation.set(0.035, 0, Math.PI / 2);
+    tattoo.position.set(0, -0.04, 0.0362);
+    rightForearm.add(tattoo);
+    // The phone stands upright in the right hand, screen towards the player. The hand is built in
+    // the phone's own frame (x right, y up along the phone, z towards the player): the palm lies
+    // behind its lower half, four fingers come round the left edge and the thumb rests on the
+    // right edge of the screen.
+    const phone = (this.phoneMesh = makePhone());
     phone.position.set(-0.01, 0.06, -0.02);
     phone.rotation.x = -0.25;
     rightArm.add(phone);
-    // Phone screen facing the player: dark viewfinder with a red dot and "REC".
-    const screenCanvas = document.createElement('canvas');
-    screenCanvas.width = 64;
-    screenCanvas.height = 128;
-    const screen2d = screenCanvas.getContext('2d');
-    screen2d.fillStyle = '#06080a';
-    screen2d.fillRect(0, 0, 64, 128);
-    screen2d.fillStyle = '#d0141a';
-    screen2d.beginPath();
-    screen2d.arc(12, 12, 5, 0, Math.PI * 2);
-    screen2d.fill();
-    screen2d.fillStyle = '#7d8b93';
-    screen2d.font = '10px monospace';
-    screen2d.fillText('REC', 21, 16);
-    const screenTex = new THREE.CanvasTexture(screenCanvas);
-    screenTex.colorSpace = THREE.SRGBColorSpace;
-    const phoneScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.068, 0.145),
-      new THREE.MeshBasicMaterial({
-        map: screenTex,
-        color: new THREE.Color(0.6, 0.6, 0.6),
-      }),
-    );
-    phoneScreen.position.set(0, 0, 0.0047);
-    phone.add(phoneScreen);
-    // Two fingers wrapped around the back of the phone.
-    for (const fingerX of [-0.024, 0]) {
-      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.05, 3, 6), skinMat);
-      finger.rotation.z = Math.PI / 2;
-      finger.position.set(fingerX, 0.03, -0.03);
-      rightArm.add(finger);
-    }
+    const grip = new THREE.Group();
+    const ellipsoid = (x, y, z, rx, ry, rz) => {
+      const mesh = new THREE.Mesh(BALL, skinMat);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(rx, ry, rz);
+      grip.add(mesh);
+    };
+    ellipsoid(0.006, -0.036, -0.02, 0.045, 0.05, 0.017); // palm
+    ellipsoid(0.02, -0.082, -0.012, 0.036, 0.034, 0.024); // heel of the hand, into the wrist
+    [-0.052, -0.029, -0.006, 0.016].forEach((y, i) => {
+      const r = 0.0088 - i * 0.0004;
+      const reach = i === 3 ? 0.012 : 0.017; // the little finger shows less of its tip
+      grip.add(limb([0.0, y, -0.014], [-0.043, y + 0.002, -0.012], r, skinMat)); // behind the phone
+      grip.add(limb([-0.045, y + 0.002, -0.011], [-0.044, y + 0.003, 0.008], r * 0.96, skinMat)); // round the edge
+      grip.add(limb([-0.044, y + 0.003, 0.0095], [-0.044 + reach, y + 0.005, 0.0105], r * 0.9, skinMat)); // fingertip on the glass
+    });
+    grip.add(limb([0.03, -0.085, -0.012], [0.046, -0.05, 0.0], 0.0125, skinMat)); // base of the thumb
+    grip.add(limb([0.046, -0.05, 0.002], [0.04, -0.022, 0.0105], 0.0105, skinMat));
+    grip.add(limb([0.04, -0.022, 0.0105], [0.026, -0.004, 0.0105], 0.0095, skinMat)); // thumb tip on the screen
+    phone.add(grip);
     // Flash LED on the back of the phone; updateLights brightens it while the flashlight is on.
     this.led = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 4), new THREE.MeshBasicMaterial({ color: 0x222222 }));
     this.led.position.set(0.022, 0.12, -0.0055);
@@ -203,16 +184,28 @@ export class Player {
 
     // --- left arm: forearm, sleeve cuff, hand, oil lamp ---
     const leftArm = (this.vmLeft = new THREE.Group());
-    const leftForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.3, 4, 12), skinMat);
-    leftForearm.rotation.x = Math.PI / 2 - 0.35;
-    leftForearm.position.set(-0.02, -0.07, 0.18);
+    const leftForearm = makeForearm([-0.012, -0.03, 0.06], [-0.07, -0.17, 0.38], skinMat);
     leftArm.add(leftForearm);
     const leftCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.12, 12, 1, true), sleeveMat);
-    leftCuff.rotation.x = Math.PI / 2 - 0.35;
-    leftCuff.position.set(-0.03, -0.12, 0.35);
-    leftArm.add(leftCuff);
-    const leftPalm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.1), skinMat);
+    leftCuff.position.y = 0.2;
+    leftForearm.add(leftCuff);
+    // Cupped left hand under the lamp: palm, four fingers curling up behind it, thumb at the side.
+    const leftPalm = new THREE.Mesh(BALL, skinMat);
+    leftPalm.scale.set(0.047, 0.019, 0.056);
+    leftPalm.position.set(0, -0.004, -0.008);
     leftArm.add(leftPalm);
+    const leftHeel = new THREE.Mesh(BALL, skinMat);
+    leftHeel.scale.set(0.038, 0.024, 0.04);
+    leftHeel.position.set(-0.008, -0.012, 0.04);
+    leftArm.add(leftHeel);
+    [-0.032, -0.011, 0.01, 0.031].forEach((x, i) => {
+      const r = 0.0092 - Math.abs(i - 1.5) * 0.0006;
+      leftArm.add(limb([x, -0.002, -0.045], [x, 0.012, -0.088], r, skinMat));
+      leftArm.add(limb([x, 0.012, -0.089], [x * 0.92, 0.04, -0.1], r * 0.94, skinMat));
+      leftArm.add(limb([x * 0.92, 0.04, -0.1], [x * 0.88, 0.058, -0.092], r * 0.88, skinMat));
+    });
+    leftArm.add(limb([0.034, -0.004, 0.02], [0.058, 0.014, -0.008], 0.012, skinMat));
+    leftArm.add(limb([0.058, 0.014, -0.008], [0.058, 0.04, -0.03], 0.0102, skinMat));
     this.lampMesh = makeLamp();
     this.lampMesh.position.set(0, 0.04, -0.02);
     leftArm.add(this.lampMesh);
@@ -229,14 +222,7 @@ export class Player {
     this.model.arms[0].hand.add(this.modelLamp);
     this.modelLamp.position.set(0, -0.08, 0.06);
     this.modelLamp.visible = false;
-    const modelPhone = new THREE.Mesh(
-      new THREE.BoxGeometry(0.075, 0.155, 0.01),
-      new THREE.MeshStandardMaterial({
-        color: 0x0d0e10,
-        roughness: 0.3,
-        metalness: 0.6,
-      }),
-    );
+    const modelPhone = makePhone();
     modelPhone.position.set(0, -0.1, 0.03);
     this.model.arms[1].hand.add(modelPhone);
   }
@@ -694,6 +680,147 @@ export class Player {
       this.lampLight.intensity = 0;
     }
   }
+}
+
+// ---- first-person hands and the phone -------------------------------------------------------
+const BALL = new THREE.SphereGeometry(1, 20, 14);
+// Forearm along +Y from the wrist (bottom, thin) to the elbow (top), a little oval like a real one.
+const FOREARM = new THREE.CylinderGeometry(0.047, 0.033, 0.36, 16, 1).scale(1.12, 1, 0.9);
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Forearm from the wrist to the elbow (arrays, metres). In the mesh's own frame +Y runs towards
+ * the elbow and +Z is the top of the arm (the side that faces up), so things can be laid on it.
+ */
+function makeForearm(wrist, elbow, material) {
+  const from = new THREE.Vector3(...wrist);
+  const along = new THREE.Vector3(...elbow).sub(from);
+  const length = along.length();
+  along.normalize();
+  const side = new THREE.Vector3().crossVectors(along, UP).normalize();
+  const top = new THREE.Vector3().crossVectors(side, along);
+  const mesh = new THREE.Mesh(FOREARM, material);
+  mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, along, top));
+  mesh.position.copy(from).addScaledVector(along, length / 2);
+  mesh.scale.y = length / 0.36;
+  return mesh;
+}
+
+/** A finger segment: a capsule from point a to point b (arrays, metres). */
+function limb(a, b, radius, material) {
+  const from = new THREE.Vector3(...a);
+  const to = new THREE.Vector3(...b);
+  const length = from.distanceTo(to);
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 3, 8), material);
+  mesh.position.copy(from).add(to).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(UP, to.sub(from).normalize());
+  return mesh;
+}
+
+function roundedRect(width, height, radius) {
+  const shape = new THREE.Shape();
+  const x = -width / 2;
+  const y = -height / 2;
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + height - radius);
+  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  shape.lineTo(x + radius, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  return shape;
+}
+
+/**
+ * The filming phone: a rounded slab (0.075 x 0.155 m, screen towards +Z) with the camera app on
+ * its screen and a camera island on the back.
+ */
+function makePhone() {
+  const bodyGeo = new THREE.ExtrudeGeometry(roundedRect(0.075, 0.155, 0.011), {
+    depth: 0.0062,
+    bevelEnabled: true,
+    bevelThickness: 0.0012,
+    bevelSize: 0.0012,
+    bevelSegments: 2,
+    curveSegments: 6,
+  });
+  bodyGeo.translate(0, 0, -0.0031);
+  const phone = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.3, metalness: 0.6 }));
+
+  // Screen: the viewfinder of the camera app (it glows, so it is not lit by the scene).
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 264;
+  const c = canvas.getContext('2d');
+  const sky = c.createLinearGradient(0, 0, 0, 264);
+  sky.addColorStop(0, '#0b1016');
+  sky.addColorStop(0.55, '#121a22');
+  sky.addColorStop(1, '#07090c');
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 128, 264);
+  c.strokeStyle = 'rgba(210,220,228,0.55)';
+  c.lineWidth = 2;
+  for (const [x, y, dx, dy] of [
+    [14, 44, 1, 1],
+    [114, 44, -1, 1],
+    [14, 206, 1, -1],
+    [114, 206, -1, -1],
+  ]) {
+    c.beginPath();
+    c.moveTo(x + dx * 14, y);
+    c.lineTo(x, y);
+    c.lineTo(x, y + dy * 14);
+    c.stroke();
+  }
+  c.strokeStyle = 'rgba(255,214,120,0.7)';
+  c.strokeRect(46, 108, 36, 36); // focus box
+  c.fillStyle = '#e0161c';
+  c.beginPath();
+  c.arc(20, 20, 7, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#c9d3da';
+  c.font = '700 15px monospace';
+  c.fillText('REC', 33, 25);
+  c.font = '13px monospace';
+  c.fillText('4K', 98, 25);
+  c.fillStyle = 'rgba(0,0,0,0.55)';
+  c.fillRect(0, 226, 128, 38);
+  c.fillStyle = '#e8e8e8';
+  c.beginPath();
+  c.arc(64, 245, 13, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#e0161c';
+  c.fillRect(57, 238, 14, 14); // the "stop recording" square
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const screenGeo = new THREE.ShapeGeometry(roundedRect(0.07, 0.15, 0.009), 6);
+  const position = screenGeo.attributes.position;
+  const uv = screenGeo.attributes.uv;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, position.getX(i) / 0.07 + 0.5, position.getY(i) / 0.15 + 0.5);
+  }
+  const screen = new THREE.Mesh(screenGeo, new THREE.MeshBasicMaterial({ map: texture, color: new THREE.Color(0.62, 0.62, 0.62) }));
+  screen.position.z = 0.0045;
+  phone.add(screen);
+
+  // Camera island on the back with two lenses.
+  const island = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedRect(0.03, 0.034, 0.007), { depth: 0.0012, bevelEnabled: false, curveSegments: 5 }),
+    new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.25, metalness: 0.7 }),
+  );
+  island.rotation.y = Math.PI;
+  island.position.set(-0.016, 0.052, -0.0043);
+  phone.add(island);
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.08, metalness: 0.9 });
+  for (const y of [0.044, 0.061]) {
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.0012, 14), lensMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(-0.016, y, -0.0058);
+    phone.add(lens);
+  }
+  return phone;
 }
 
 /**
