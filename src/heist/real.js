@@ -40,8 +40,8 @@ const HReal = {
       grade: { sat: 1.06, con: 1.05, sh: '#a8a2ff', hi: '#ffd0b0', lift: 0.014, warm: 0.2 } },
     { tod: 1, // golden hour: the video
       sky: { zen: '#4e4468', hor: '#f2906e', horSun: '#ffb066', anti: '#c4909a', belt: '#dba0a4', earth: '#7c7690', cloudLit: '#ffbc94', cloudDark: '#6a4858', ground: '#2a2024', haze: '#dc9a84', glow: 1.0, cloud: 0.5, pano: 'sunset', panoGain: 1.5, panoK: 1.0, tint: '#ff9478', colz: 0.6, dome: 1.25 },
-      sunI: 2.7, sunCol: '#ffc796', hemiI: 0.08, hemiS: '#ffc8b4', hemiG: '#4a3036', envI: 0.8, fog: '#c98a7c', fogD: 0.00062, fogH: 0.008, exp: 0.82,
-      wet: 0.5, rough: 0.3, bloomTh: 1.6, bloom: 0.5, shaft: 0.55, flare: 0.35, lamp: 0.25, stars: 0.0, sunDisc: 1.0,
+      sunI: 3.0, sunCol: '#ffc796', hemiI: 0.06, hemiS: '#ffc8b4', hemiG: '#4a3036', envI: 0.62, fog: '#c98a7c', fogD: 0.00062, fogH: 0.008, exp: 0.82,
+      wet: 0.5, rough: 0.3, bloomTh: 1.9, bloom: 0.42, shaft: 0.9, flare: 0.35, lamp: 0.25, stars: 0.0, sunDisc: 1.0,
       grade: { sat: 1.0, con: 1.1, sh: '#b6aed8', hi: '#ffe2cc', lift: 0.006, warm: 0.4 } },
     { tod: 2, // day (not used by mission 3, kept sane)
       sky: { zen: '#2f6fd0', hor: '#cfe6ff', horSun: '#fff0d8', anti: '#b8d4f4', belt: '#c8dcf4', earth: '#a8c4e8', cloudLit: '#ffffff', cloudDark: '#9aa8c0', ground: '#4a4a48', haze: '#c4d8ec', glow: 0.4, cloud: 0.35, pano: null, panoGain: 1, panoK: 0, tint: '#ffffff', colz: 0, dome: 1 },
@@ -546,7 +546,7 @@ ${this._orig.fog_fragment}
           float anti = pow(1.0 - tw, 1.6);
           col = mix(col, u_earth, anti * (1.0 - smoothstep(0.0, 0.07, e)) * 0.75);
           col = mix(col, u_belt, anti * smoothstep(0.04, 0.1, e) * (1.0 - smoothstep(0.12, 0.34, e)) * 0.65);
-          col += u_horSun * (pow(cs, 5.0) * 0.45 + pow(cs, 32.0) * 0.9 + pow(cs, 260.0) * 2.2) * uGlow;
+          col += u_horSun * (pow(cs, 5.0) * 0.32 + pow(cs, 32.0) * 0.42 + pow(cs, 260.0) * 1.4 + pow(cs, 4000.0) * 3.0) * uGlow;
           // layered stratus / altocumulus, lit from below near the sun
           vec2 cp = d.xz / (h + 0.06);
           float c1 = fbm(cp * vec2(0.55, 1.6) + vec2(3.1, 7.7)), c2 = fbm(cp * 2.4 + vec2(c1 * 1.5, 0.0));
@@ -568,7 +568,7 @@ ${this._orig.fog_fragment}
             float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722)); pc = mix(pc, pl * uTintP / max(dot(uTintP, vec3(0.2126, 0.7152, 0.0722)), 1e-3), uColz);
             float w = uPanoK * (1.0 - smoothstep(0.86, 1.0, pu.y)) * smoothstep(-0.2, 0.6, psi);
             if (uFlat < 0.5) w *= 1.0 - smoothstep(uPanoU * 0.32, uPanoU * 0.5, abs(az));
-            pc += u_horSun * pow(cs, 260.0) * 2.0 * uGlow;
+            pc += u_horSun * (pow(cs, 260.0) * 1.2 + pow(cs, 4000.0) * 3.0) * uGlow;
             col = mix(col, pc, w);
           }
           // below the horizon: the haze band, then the ground / sea bounce
@@ -607,11 +607,14 @@ ${this._orig.fog_fragment}
         void main(){
           vec3 Vv = cameraPosition - vW; float dist = length(Vv); vec3 V = Vv / dist;
           vec2 p = vW.xz; float t = uTime;
-          vec2 s = (texture2D(tN, p / 41.0 + vec2(t * 0.006, t * 0.004)).xy - 0.5) * 1.1
-                 + (texture2D(tN, p / 13.0 + vec2(-t * 0.013, t * 0.017)).xy - 0.5) * 0.8
-                 + (texture2D(tN, p / 4.3 + vec2(t * 0.029, -t * 0.023)).xy - 0.5) * 0.5 * (1.0 - smoothstep(30.0, 260.0, dist));
+          // three rotated, non-commensurate octaves (no visible tiling), wind patches modulate the chop
+          mat2 r1 = mat2(0.825, 0.565, -0.565, 0.825), r2 = mat2(0.454, -0.891, 0.891, 0.454), r3 = mat2(-0.67, 0.742, -0.742, -0.67);
+          vec2 s = r1 * (texture2D(tN, r1 * p / 47.0 + vec2(t * 0.006, t * 0.004)).xy - 0.5) * 1.1
+                 + r2 * (texture2D(tN, r2 * p / 17.3 + vec2(-t * 0.013, t * 0.017)).xy - 0.5) * 0.8
+                 + r3 * (texture2D(tN, r3 * p / 5.9 + vec2(t * 0.029, -t * 0.023)).xy - 0.5) * 0.5 * (1.0 - smoothstep(30.0, 260.0, dist));
+          float wind = 0.55 + 0.9 * noise(p / 70.0 + vec2(t * 0.01, 0.0)) * noise(p / 23.0 - vec2(0.0, t * 0.02) + 3.1);
           float fk = smoothstep(30.0, 900.0, dist);
-          s *= mix(0.42, 0.05, fk);
+          s *= mix(0.3, 0.05, fk) * wind;
           vec3 N = normalize(vec3(s.x, 1.0, s.y));
           float NV = max(dot(N, V), 0.0);
           float F = 0.02 + 0.98 * pow(1.0 - NV, 5.0);
@@ -638,7 +641,7 @@ ${this._orig.fog_fragment}
             float band = smoothstep(0.0, 0.05, wave) * (1.0 - smoothstep(0.05, 0.3, wave)) * (1.0 - smoothstep(4.0, 34.0, sd));
             float edge = 1.0 - smoothstep(0.0, 2.2 + n * 2.0, sd);
             float foam = clamp(band * (0.5 + n) + edge * (0.6 + 0.4 * n), 0.0, 1.0) * smoothstep(-2.0, 0.0, sd);
-            vec3 fc = up * 0.55 + uSunC * uSunI * 0.12 * max(uSun.y * 4.0, 0.0) + vec3(0.06);
+            vec3 fc = mix(vec3(dot(up, vec3(0.3333))), up, 0.35) * 0.62 + uSunC * uSunI * 0.12 * max(uSun.y * 4.0, 0.0) + vec3(0.05);
             col = mix(col, fc, foam * 0.85);
           }
           // aerial perspective (as the city's fog chunk)
@@ -659,7 +662,7 @@ ${this._orig.fog_fragment}
     if (!this.ocean) return; const u = this.ocean.material.uniforms, L = this.look, T = this.T, H = this.H;
     const sd = H.lights.sunDir; if (sd) { u.uSun.value.copy(sd); u.uAz.value.set(sd.x, 0, sd.z).normalize(); }
     u.uSunC.value.copy(L.sunC); u.uSunI.value = L.sunI * 0.9 + L.sunDisc * 0.2;
-    u.uDeep.value.copy(this._c1 || (this._c1 = new T.Color())).setRGB(0.03, 0.05, 0.09).lerp(L.sky.zen, 0.25);
+    u.uDeep.value.copy(this._c1 || (this._c1 = new T.Color())).setRGB(0.016, 0.034, 0.058).lerp(L.sky.zen, 0.12);
     u.uShallow.value.setRGB(0.10, 0.2, 0.22).multiplyScalar(0.4 + 0.6 * Math.min(1, L.sunI / 3));
     u.uFogC.value.copy(L.fogC); u.uFogD.value = L.fogD; u.uFogH.value = L.fogH;
   },
@@ -690,19 +693,29 @@ ${this._orig.fog_fragment}
       m.customProgramCacheKey = () => 'rlFacade' + nm; m.needsUpdate = true;
     }
     // sand: real grains + the wet band at the waterline
-    let sand = null; this.H.scene.traverse(o => { if (!sand && o.isMesh && o.material && o.material.map === HWorld.tex.sand) sand = o.material; });
-    if (!sand) for (const [m, r] of this._patched) if (r.map === HWorld.tex.sand) sand = m;
-    if (sand && tx.t_sand && sand.userData.rlSand !== this.gen) {
+    const sands = new Set(); this.H.scene.traverse(o => { if (o.isMesh && o.material && o.material.map && o.material.map === HWorld.tex.sand) sands.add(o.material); });
+    for (const [m, r] of this._patched) if (r.map && r.map === HWorld.tex.sand) sands.add(m);
+    for (const sand of sands) {
+      if (!tx.t_sand || sand.userData.rlSand === this.gen) continue;
       sand.userData.rlSand = this.gen; save(sand, KEYS);
-      const sm = tx.t_sand.clone(); sm.needsUpdate = true; sm.repeat.set(3.2, 3.2); this._sandMap = sm;
-      sand.map = sm; sand.normalMap = tx.n_sand; sand.normalScale.set(0.9, 0.9); sand.color.setRGB(1.0, 0.93, 0.86); sand.roughness = 0.92; sand.roughnessMap = null;
+      if (!this._sandMap) { const sm = tx.t_sand.clone(); sm.needsUpdate = true; sm.repeat.set(3.2, 3.2); this._sandMap = sm; }
+      sand.map = this._sandMap; sand.normalMap = tx.n_sand; sand.normalScale.set(0.9, 0.9); sand.color.setRGB(0.86, 0.8, 0.78); sand.roughness = 0.92; sand.roughnessMap = null;
       const shore = this.ocean ? this.ocean.material.uniforms.uShore.value : 357;
       sand.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          float rlWetS = 0.0;
           #ifdef RL_D
-          { vec3 rlWP = cameraPosition + vRlView * mat3(viewMatrix); float rlWet = smoothstep(${(shore - 13).toFixed(1)}, ${(shore - 1.5).toFixed(1)}, rlWP.x);
+          { vec3 rlWP = cameraPosition + vRlView * mat3(viewMatrix); float rlWet = smoothstep(${(shore - 13).toFixed(1)}, ${(shore - 1.5).toFixed(1)}, rlWP.x); rlWetS = rlWet;
+            vec2 rq = rlWP.xz * 0.045; vec2 ri = floor(rq), rf = fract(rq); rf = rf * rf * (3.0 - 2.0 * rf);
+            float h00 = fract(sin(dot(ri, vec2(127.1, 311.7))) * 43758.5), h10 = fract(sin(dot(ri + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5);
+            float h01 = fract(sin(dot(ri + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5), h11 = fract(sin(dot(ri + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5);
+            float rn = mix(mix(h00, h10, rf.x), mix(h01, h11, rf.x), rf.y);
+            float rr = sin(rlWP.x * 1.9 + sin(rlWP.z * 0.21) * 2.0) * 0.5 + 0.5; // wind ripples
+            diffuseColor.rgb *= (0.84 + 0.26 * rn) * (0.95 + 0.07 * rr);
             diffuseColor.rgb *= mix(1.0, 0.5, rlWet); roughnessFactor = mix(roughnessFactor, 0.12, rlWet); }
-          #endif`);
+          #endif`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          // dry sand back-scatters: GGX's grazing sheen toward a low sun is far too bright on it (wet sand keeps it)
+          reflectedLight.directSpecular *= mix(0.2, 1.0, rlWetS); reflectedLight.indirectSpecular *= mix(0.5, 1.0, rlWetS);`);
       };
       sand.customProgramCacheKey = () => 'rlSand'; sand.needsUpdate = true;
     }
@@ -756,9 +769,9 @@ ${this._orig.fog_fragment}
     this.mMask = new T.ShaderMaterial({ uniforms: { tIn: { value: null }, uSun: { value: new T.Vector2() }, uAsp: { value: 16 / 9 } }, vertexShader: vs, depthTest: false, depthWrite: false,
       fragmentShader: `uniform sampler2D tIn; uniform vec2 uSun; uniform float uAsp; varying vec2 vUv;
         void main(){ vec3 c = vec3(0.0);
-          for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i - (i / 2) * 2) - 0.5, float(i / 2) - 0.5) * 0.004; vec4 s = texture2D(tIn, vUv + o); c += min(s.rgb, vec3(6.0)) * step(0.9995, s.a); }
+          for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i - (i / 2) * 2) - 0.5, float(i / 2) - 0.5) * 0.004; vec4 s = texture2D(tIn, vUv + o); vec3 q = min(s.rgb, vec3(8.0)); c += q * smoothstep(1.6, 5.0, dot(q, vec3(0.2126, 0.7152, 0.0722))) * step(0.9995, s.a); }
           c *= 0.25; float r = length((vUv - uSun) * vec2(uAsp, 1.0));
-          gl_FragColor = vec4(c * pow(max(0.0, 1.0 - r / 0.9), 2.0), 1.0); }` });
+          gl_FragColor = vec4(c * pow(max(0.0, 1.0 - r / 0.7), 2.0), 1.0); }` });
     this.mRad = new T.ShaderMaterial({ uniforms: { tIn: { value: null }, uSun: { value: new T.Vector2() }, uLen: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
       fragmentShader: `uniform sampler2D tIn; uniform vec2 uSun; uniform float uLen; varying vec2 vUv;
         void main(){ vec2 dl = (vUv - uSun) * uLen / 28.0; vec2 uv = vUv; vec3 a = vec3(0.0); float w = 1.0, ws = 0.0;
