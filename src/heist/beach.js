@@ -315,7 +315,7 @@ const HBeach = {
   // glass reflection (low roughness PBR, Fresnel) - the rooms keep their depth and parallax as the camera moves
   makeGlass(env) {
     const T = this.T;
-    const m = new T.MeshStandardMaterial({ color: 0x050607, roughness: 0.045, metalness: 0.0, envMap: env, envMapIntensity: 1.35, vertexColors: false });
+    const m = new T.MeshStandardMaterial({ color: 0x050607, roughness: 0.06, metalness: 0.0, envMap: env, envMapIntensity: 0.95, vertexColors: false });
     m.userData.lin = true;
     const U = this.glassU = { uLit: { value: 0.35 }, uLamp: { value: 1.0 }, uDay: { value: 0.25 } };
     m.onBeforeCompile = (sh) => {
@@ -332,9 +332,9 @@ const HBeach = {
           bcFr = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, -V), 0.0, 1.0), 5.0);
           vec3 d = vec3(dot(V, Ut), V.y, max(-dot(V, N), 0.02));
           d.x = abs(d.x) < 1e-4 ? 1e-4 : d.x; d.y = abs(d.y) < 1e-4 ? 1e-4 : d.y;
-          float s = vWin.x, W = vWin.z, Hh = vWin.w;
+          float s = vWin.x, W = vWin.z, Hh = vWin.w; bool shop = s > 150.0; s = mod(s, 200.0);
           vec3 p = vec3(vWinUv.x * W, vWinUv.y * Hh, 0.0);
-          float D = 3.0 + bcH(s * 7.1) * 2.6, ex = 0.5 + bcH(s * 5.3) * 1.2;
+          float D = shop ? 6.0 + bcH(s * 7.1) * 3.0 : 3.0 + bcH(s * 7.1) * 2.6, ex = 0.5 + bcH(s * 5.3) * 1.2;
           vec3 mn = vec3(-ex, -0.9, 0.0), mx = vec3(W + ex, Hh + 0.42, D);
           vec3 tt = (mix(mn, mx, step(0.0, d)) - p) / d;
           float t = min(min(tt.x, tt.y), tt.z);
@@ -350,7 +350,7 @@ const HBeach = {
             float door = step(abs(rx - 0.86 + bcH(s * 5.9) * 0.1), 0.07) * step(hy, 2.05) * step(0.5, bcH(s * 7.7));
             col = mix(col, vec3(0.3, 0.22, 0.16), door);
           } else if (t == tt.y) {
-            col = d.y < 0.0 ? vec3(0.32, 0.22, 0.15) * (0.8 + 0.2 * step(0.5, fract(h.x * 2.0))) : vec3(0.78, 0.76, 0.72);
+            col = d.y < 0.0 ? vec3(0.32, 0.22, 0.15) * (0.9 + 0.1 * sin(h.x * 6.0)) : vec3(0.78, 0.76, 0.72);
           } else {
             col = wall * 0.82; float hy = h.y - mn.y;
             col = mix(col, vec3(0.16, 0.13, 0.11), step(hy, 0.75) * step(h.z, D * 0.7) * step(D * 0.25, h.z) * step(0.4, bcH(s * 4.9)));
@@ -361,9 +361,10 @@ const HBeach = {
           vec3 lampC = mix(vec3(1.0, 0.68, 0.38), vec3(0.85, 0.9, 1.0), step(0.85, bcH(s * 9.9)));
           vec3 day = vec3(0.07, 0.065, 0.075) * uDay * (1.0 - 0.5 * h.z / D);
           vec3 L = day + lampC * lit * uLamp * (0.12 + 1.5 * fall);
+          if (shop) L = day * 3.0 + vec3(1.0, 0.72, 0.45) * uLamp * (0.6 + 1.8 * fall);
           col *= L;
           // curtains / sheers / blinds at the glass
-          float cv = bcH(s * 11.3);
+          float cv = shop ? 1.0 : bcH(s * 11.3);
           if (cv < 0.55) { float cl = 0.08 + bcH(s * 12.7) * 0.32, cr = 0.08 + bcH(s * 13.9) * 0.32;
             float fold = 0.85 + 0.15 * sin(vWinUv.x * W * 34.0);
             float cu = max(step(vWinUv.x, cl), step(1.0 - cr, vWinUv.x));
@@ -371,7 +372,7 @@ const HBeach = {
             col = mix(col, cc * (day * 1.6 + lampC * lit * uLamp * 0.5 + 0.015), cu);
             col = mix(col, vec3(0.9, 0.88, 0.84) * (day * 1.3 + lampC * lit * uLamp * 0.35 + 0.01), step(cv, 0.12) * 0.7);
           } else if (cv < 0.75) { float bh = 0.2 + bcH(s * 14.1) * 0.6;
-            float sl = step(1.0 - bh, vWinUv.y) * (0.75 + 0.25 * step(0.5, fract(vWinUv.y * Hh * 14.0)));
+            float sl = step(1.0 - bh, vWinUv.y) * (0.82 + 0.18 * sin(vWinUv.y * Hh * 40.0));
             col = mix(col, vec3(0.8, 0.78, 0.72) * (day * 1.4 + lampC * lit * uLamp * 0.45 + 0.012), sl);
           }
           return col;
@@ -437,7 +438,7 @@ const HBeach = {
     if (h.kind === 'dark') return;
     // glass: interior-mapped room (aWin: seed, lit threshold, width, height); shop windows = lit, deep rooms
     const lit = h.lit !== undefined ? h.lit : R();
-    const gg = this.G('glass', z), win = [R() * 97 + 1, lit, W, Hh];
+    const gg = this.G('glass', z), win = [R() * 97 + 1 + (h.kind === 'shop' || h.kind === 'door' ? 200 : 0), lit, W, Hh];
     this.quadN(gg, f.P(h.ua, h.ya, -dep), f.P(h.ub, h.ya, -dep), f.P(h.ub, h.yb, -dep), f.P(h.ua, h.yb, -dep), f.N, [1, 1, 1], [0, 0, 1, 0, 1, 1, 0, 1], win);
     // frame + mullions (white enamel), sill
     const fc = this.lin(opt.frame || 0xf2efe8), pg = this.G('paint', z), fw = 0.05;
@@ -467,7 +468,7 @@ const HBeach = {
           // (the facade's U direction is up x N: the uv.x must run along it for the room tracer)
           const ux = nm[2], uz = -nm[0], fwd = (q1[0] - q0[0]) * ux + (q1[2] - q0[2]) * uz > 0;
           const [L0, L1] = fwd ? [q0, q1] : [q1, q0];
-          this.quadN(gg, [L0[0], c.y0, L0[2]], [L1[0], c.y0, L1[2]], [L1[0], c.y1, L1[2]], [L0[0], c.y1, L0[2]], nm, [1, 1, 1], [0, 0, 1, 0, 1, 1, 0, 1], [Rr() * 97 + 1, c.lit !== undefined ? c.lit : Rr(), segW, c.y1 - c.y0]);
+          this.quadN(gg, [L0[0], c.y0, L0[2]], [L1[0], c.y0, L1[2]], [L1[0], c.y1, L1[2]], [L0[0], c.y1, L0[2]], nm, [1, 1, 1], [0, 0, 1, 0, 1, 1, 0, 1], [Rr() * 97 + 1 + (c.lit === 0 ? 200 : 0), c.lit !== undefined ? c.lit : Rr(), segW, c.y1 - c.y0]);
           this.quadN(gw, [p0[0], c.y1, p0[2]], [p1[0], c.y1, p1[2]], [q1[0], c.y1, q1[2]], [q0[0], c.y1, q0[2]], [0, -1, 0], this.lin(0x9a948c));
           this.quadN(gw, [p0[0], c.y0, p0[2]], [p1[0], c.y0, p1[2]], [q1[0], c.y0, q1[2]], [q0[0], c.y0, q0[2]], [0, 1, 0], this.lin(0xeae4da));
           this.quadN(gp, [q0[0], c.y0, q0[2]], [q0[0] + nm[0] * 0.05, c.y0, q0[2] + nm[2] * 0.05], [q0[0] + nm[0] * 0.05, c.y1, q0[2] + nm[2] * 0.05], [q0[0], c.y1, q0[2]], [Math.cos(t0 + 1.57), 0, Math.sin(t0 + 1.57)], this.lin(0xf2efe8));
@@ -565,7 +566,7 @@ const HBeach = {
     for (const [z0, z1] of [[-186.6, -175.6], [-171.4, -160.4]]) { this.box(gS, 262.25, porchY, z0, 262.6, porchY + 0.55, z1, bW, null); this.box(gS, 262.2, porchY + 0.55, z0, 262.66, porchY + 0.62, z1, L(bT), null); }
     for (const z of [-161.0, -169.9, -177.1, -186.0]) this.box(gS, 262.12, porchY, z - 0.25, 262.6, 3.7, z + 0.25, L(bT), ['top', 'bot']);
     const gSf = this.G('paint', -173.5);
-    this.quadN(gSf, [259.2, 3.7, -186.6], [262.6, 3.7, -186.6], [262.6, 3.7, -160.4], [259.2, 3.7, -160.4], [0, -1, 0], L(0xf4efe6));
+    this.quadN(this.G('glow', -173.5), [259.2, 3.7, -186.6], [262.6, 3.7, -186.6], [262.6, 3.7, -160.4], [259.2, 3.7, -160.4], [0, -1, 0], [0.62, 0.42, 0.3]);
     const gG = this.G('glow', -173.5), cyl = this._cyl8 || (this._cyl8 = new this.T.CylinderGeometry(1, 1, 1, 10));
     const glows = [];
     for (let z = -185.2; z < -161; z += 2.6) { this.put(gG, cyl, 260.9, 3.69, z, 0, [0.09, 0.02, 0.09], [9, 6.5, 3.8]); glows.push([260.9, 3.55, z, '#ffc27a']); }
@@ -1288,6 +1289,39 @@ const HBeach = {
   // public: the people near (x, z) react (run / duck / film)
   scatter(x, z, r) { r = r || 12; for (const o of this.people) if (Math.hypot(o.x - x, o.z - z) < r && !o.down && o.kind !== 'sun') this.spook(o, x, z); },
 
+  /* ================================================================= parked cars ======================================= */
+  // cars at both kerbs of the boulevard (HVehicle rigs: they get shoved, dented, pushed around by the chase)
+  parkCars() {
+    if (!window.HVehicle) return;
+    const R = this.rng(99), q = this.q, kinds = ['sedan', 'coupe', 'lux', 'sedan', 'van', 'coupe'], cols = [0x15161a, 0xe9e9ec, 0x9aa0a6, 0x6e1420, 0x1f4b57, 0x2a2d33, 0xd8c9a6, 0x0e2340];
+    const spots = [];
+    for (let z = -268; z < 270; z += 6.4) {
+      const a = Math.abs(((z + 280) % 70 + 70) % 70 - 35); if (a > 27) continue;                    // not on the crossings
+      if (z > -207 && z < -143) { if (z > -166 && z < -150) spots.push([274.35, z, 0]); }             // west kerb by the café: only north of the terrace (the NOX + box-in stay clear)
+      else if (R() < 0.35) spots.push([274.35, z, 0]);
+      if (z > -12 && z < 12) continue;
+      if ((z > -210 && z < -140) ? R() < 0.7 : R() < 0.3) spots.push([285.65, z, Math.PI]);
+    }
+    const n = q === 'low' ? 6 : q === 'med' ? 12 : 22, near = spots.sort((a, b) => Math.abs(a[1] + 176) - Math.abs(b[1] + 176)).slice(0, n);
+    for (const [x, z, h] of near) {
+      const v = HVehicle.make(kinds[Math.floor(R() * kinds.length)], x, z + (R() - 0.5) * 0.6, h + (R() - 0.5) * 0.03, { color: cols[Math.floor(R() * cols.length)], seed: Math.floor(R() * 99) });
+      v.inp.handbrake = true; v.parked = true; v.bcParked = true; if (v.rig.setLights) v.rig.setLights(false);
+      this.parkedCars.push(v);
+    }
+  },
+  updParked(dt) {
+    const H = this.H, pl = H.player; if (!pl || !this.parkedCars.length) return;
+    const px = pl.inCar ? pl.inCar.x : pl.x, pz = pl.inCar ? pl.inCar.z : pl.z;
+    const movers = this._mv || (this._mv = []); movers.length = 0;
+    if (pl.inCar) movers.push(pl.inCar);
+    if (window.HAI) { for (const v of HAI.police) if (Math.abs(v.x - px) < 90 && Math.abs(v.z - pz) < 90) movers.push(v); for (const v of HAI.traffic) if (Math.abs(v.x - px) < 90 && Math.abs(v.z - pz) < 90) movers.push(v); }
+    for (const v of this.parkedCars) {
+      if (Math.abs(v.x - px) > 90 || Math.abs(v.z - pz) > 90) continue;
+      for (const o of movers) if (o !== v && Math.abs(o.x - v.x) < 6.5 && Math.abs(o.z - v.z) < 6.5) HVehicle.collidePair(o, v, H.events || []);
+      if (Math.hypot(v.vx, v.vz) > 0.05 || v.wrecked) { v.inp.throttle = 0; v.inp.handbrake = true; HVehicle.step(v, dt, H.events || []); HVehicle.sync(v, dt); }
+    }
+  },
+
   /* ================================================================= police set-pieces ================================= */
   tr(k) { return typeof window.t === 'function' ? window.t(k) : k; },
   cop(x, z, h) {
@@ -1623,6 +1657,7 @@ const HBeach = {
   },
   pipDraw() {
     const P = this._pip, he = this.heli, H = this.H; if (!P) return;
+    if (!this.built || this._builtScene !== H.scene) { this.pip(false); return; }
     const vis = !!(he && he.active && !he.leave && (!window.HHud || !HHud.el || !HHud.el.hidden)) && H.state !== 'cut';
     P.el.style.display = vis ? '' : 'none'; if (!vis) return;
     P.el.classList.toggle('bc-blind', !he.spotting && he.t > 3);
@@ -1681,11 +1716,14 @@ const HBeach = {
     H = H || window.Heist; if (!H) return false;
     if (!opts.force && !this.story(H)) return false;
     if (this.built && this._builtScene === H.scene && H.mods && H.mods.indexOf(this._mod) >= 0) return true;
+    if (this.built) this.clear();                                  // a new Heist run (new scene / mods): start over
     this.H = H; this.T = H.T || window.THREE; this.scene = H.scene; this.q = H.q || 'high';
     if (!this.worldBuilt || this._worldScene !== H.scene) this.world(window.HWorld);
     this.time = 0; this._lastT = -1; this.people = []; this.cops = []; this.copCars = []; this.blocks = [];
     this.dyn = new this.T.Group(); this.dyn.name = 'bc_dyn'; H.scene.add(this.dyn);
+    this.parkedCars = [];
     try { this.crowd && this.crowd(); } catch (e) { console.error('HBeach.crowd', e); }
+    try { this.parkCars(); } catch (e) { console.error('HBeach.parkCars', e); }
     const self = this;
     this._mod = { update(dt) { self.update(dt, 'mod'); } };
     if (H.mods && H.mods.indexOf(this._mod) < 0) H.mods.push(this._mod);
@@ -1699,6 +1737,7 @@ const HBeach = {
     this.time += dt;
     if (this.palmU) this.palmU.uTime.value = this.time;
     if (this.updCrowd) this.updCrowd(dt);
+    this.updParked(dt);
     if (this.updCops) this.updCops(dt);
     if (this.blocks.length) this.updBlocks(dt);
     if (this.updHeli) this.updHeli(dt);
@@ -1710,8 +1749,11 @@ const HBeach = {
     if (this.pip) try { this.pip(false); } catch (e) { }
     if (this.heli && this.heli.group && this.heli.group.parent) this.heli.group.parent.remove(this.heli.group);
     if (this.dyn && this.dyn.parent) this.dyn.parent.remove(this.dyn);
-    for (const c of this.copCars || []) { try { if (window.HAI && HAI.police) { const i = HAI.police.indexOf(c); if (i >= 0) HAI.police.splice(i, 1); } if (c.group && c.group.parent) c.group.parent.remove(c.group); } catch (e) { } }
-    for (const b of this.blocks || []) { try { b.remove(); } catch (e) { } }
+    for (const b of (this.blocks || []).slice()) { try { b.remove(); } catch (e) { } }
+    for (const c of this.copCars || []) { try { if (window.HAI && HAI.police) { const i = HAI.police.indexOf(c); if (i >= 0) HAI.police.splice(i, 1); } HVehicle.remove(c); } catch (e) { } }
+    this._box = null; this.filming = false; this.volley = null;
+    for (const v of this.parkedCars || []) { try { HVehicle.remove(v); } catch (e) { } }
+    this.parkedCars = [];
     this.people = []; this.cops = []; this.copCars = []; this.blocks = []; this.heli = null; this.dyn = null;
     this.built = false; this._builtScene = null; this._lastT = -1;
   },
