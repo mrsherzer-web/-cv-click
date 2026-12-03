@@ -191,6 +191,35 @@
     sfx(name, fb, o) { if (!window.HAudio) return; try { if (this.sfxHas(name)) HAudio.sfx(name, o); else if (fb && this.sfxHas(fb)) HAudio.sfx(fb, o); } catch (e) {} },
     hasPose(n) { return !!(window.HModels && HModels.POSES && HModels.POSES.indexOf(n) >= 0); },
     pose(n, fb) { return this.hasPose(n) ? n : fb; },
+    // The HD scan (HHD) plays mocap for idle / walk / run and retargets every other stock pose as a whole body; it has no
+    // layered blends (its hidden proxy is a stock civilian rig). So while one of our scenes borrows him, his setPose /
+    // blendPose are queued and resolved once per frame by hdFlush: standing + an overlay (talk, point, handshake, sip...) ->
+    // that pose retargeted whole; seated / leaning + an overlay -> small additive moves on the proxy's arms (documented:
+    // "tweak rig.bones after setPose, Gefen follows at render time"). hdWrap(rig, false) puts his own methods back.
+    isHD(rig) { return !!(rig && rig.crew === 'gefen' && rig.boneWorld && rig.bones); },
+    hdArms(rig, on) {
+      if (!this.isHD(rig)) return;
+      if (on && !rig._kitSP) {
+        const K = this; rig._kitSP = rig.setPose; rig._kitBP = rig.blendPose; rig._kitQ = null;
+        rig.setPose = function (n, tt, k) { K.hdFlush(this); this._kitQ = { n: n || 'idle', tt: tt || 0, k: k === undefined ? 1 : k, ov: [] }; return this; };
+        rig.blendPose = function (n, tt, k, w, mask) { if (this._kitQ) this._kitQ.ov.push([n, tt || 0, k === undefined ? 1 : k, w === undefined ? 1 : w, mask]); return this; };
+      } else if (!on && rig._kitSP) { this.hdFlush(rig); rig.setPose = rig._kitSP; rig.blendPose = rig._kitBP; delete rig._kitSP; delete rig._kitBP; delete rig._kitQ; }
+    },
+    hdFlush(rig) {
+      const q = rig && rig._kitQ; if (!q || !rig._kitSP) return; rig._kitQ = null;
+      let n = q.n, tt = q.tt, k = q.k, rest = q.ov;
+      if (n === 'idle') { let best = null; for (const o of q.ov) if (o[3] > 0.3 && (!best || o[3] > best[3])) best = o;
+        if (best) { n = best[0]; tt = best[1]; k = best[2] * Math.min(1, best[3] * 1.15); rest = q.ov.filter(o => o !== best); } }
+      rig._kitSP.call(rig, n, tt, k);
+      if (n === 'idle' || n === 'walk' || n === 'run' || n === 'hidden') return;
+      const B = rig.bones; if (!B || !B[7]) return;
+      for (const o of rest) { const w = o[3], t2 = o[1]; if (w < 0.05) continue;
+        if (o[0] === 'talk' || o[0] === 'laugh') { B[5].rotation.x -= w * (0.5 + 0.3 * Math.sin(t2 * 2.3)); B[5].rotation.y += w * 0.25 * Math.sin(t2 * 1.6); B[7].rotation.x -= w * (0.3 + 0.25 * Math.sin(t2 * 1.7 + 2)); B[3].rotation.y += w * 0.1 * Math.sin(t2 * 1.1); B[3].rotation.x += w * 0.05 * Math.sin(t2 * 3.3); }
+        else if (o[0] === 'sip' || o[0] === 'cheer' || o[0] === 'victory') { B[6].rotation.x -= w * 0.75; B[7].rotation.x -= w * 1.25; }
+        else if (o[0] === 'point') { B[6].rotation.x -= w * 1.15; B[6].rotation.z -= w * 0.25; B[7].rotation.x -= w * 0.15; }
+      }
+      rig._dirty = true;
+    },
     /* ---- textures: one Image per file, any number of textures (repeats / encodings) on it */
     img(file) {
       let r = this._img[file];
@@ -652,6 +681,7 @@
         g.position.copy(p.pos); g.rotation.set(0, p.rot, 0); g.visible = p.vis;
         if (rig.mesh) rig.mesh.castShadow = !!p.cast;
         rig.base = undefined; rig.reach = undefined; rig.seatY = undefined; rig.surfY = undefined; rig.surfZ = undefined;
+        KIT.hdArms(rig, false);
         try { rig.setPose('idle', 0, 1); } catch (e) {}
         if (!m.mine && p.parent && p.parent !== this.scene) p.parent.add(g);
         else if (m.mine) { try { if (rig.dispose && rig.hd) rig.dispose(); else if (rig.mesh && rig.mesh.skeleton) rig.mesh.skeleton.dispose(); } catch (e) {} }
@@ -679,6 +709,7 @@
         const gv = given.find(mm => mm.id === id);
         let rig = gv && gv.rig, mine = false;
         if (!rig) { rig = HModels.person(id, {}); rig.fromModels = true; mine = true; }
+        KIT.hdArms(rig, true);
         const g = rig.group;
         const m = { id, rig, mine, k, prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false },
           x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, spd: 0, at: Math.random() * 3, pose: null, seq: null, walk: null, stepD: 0, acc: KIT.ACC[id], seated: false, scene: null, talkT: 0 };
@@ -714,7 +745,7 @@
         c.strokeStyle = 'rgba(70,58,46,0.85)'; c.lineWidth = 16; c.strokeRect(20, 20, w - 40, h - 40); c.strokeStyle = 'rgba(70,58,46,0.4)'; c.lineWidth = 3; c.strokeRect(46, 46, w - 92, h - 92); }, { clamp: true });
       rug.repeat.set(1, 1);
       // the cinema's acoustic wall: dark fabric panels with V-grooves
-      const fab = K.ctex(256, 256, (c, im, w, h) => { const R = K.rng(5); c.fillStyle = '#2a2730'; c.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { const v = 30 + R() * 22; c.fillStyle = `rgba(${v},${v - 3},${v + 6},0.5)`; c.fillRect(R() * w, R() * h, 1.5, 1.5); } c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(0, 0, 5, h); c.fillRect(0, 0, w, 3); }, { tile: 1.2 });
+      const fab = K.ctex(256, 256, (c, im, w, h) => { const R = K.rng(5); c.fillStyle = '#4d444c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { const v = 58 + R() * 30; c.fillStyle = `rgba(${v},${v - 3},${v + 6},0.5)`; c.fillRect(R() * w, R() * h, 1.5, 1.5); } c.fillStyle = 'rgba(0,0,0,0.65)'; c.fillRect(0, 0, 5, h); c.fillRect(0, 0, w, 3); }, { tile: 1.2 });
       const grass = K.ctex(256, 256, (c, im, w, h) => { const R = K.rng(21); c.fillStyle = '#1d2414'; c.fillRect(0, 0, w, h); for (let i = 0; i < 7000; i++) { const g = 40 + R() * 50; c.fillStyle = `rgba(${g * 0.55},${g},${g * 0.35},0.6)`; c.fillRect(R() * w, R() * h, 1, 3); } }, { tile: 1.5 });
       M.floor = K.std({ map: marble, nrm: 'marble', tile: 1.6, ns: 0.1, rough: 0.16, envI: 1.0 });
       M.floor.normalMap && M.floor.normalMap.repeat.set(1 / 1.6, 1 / 1.6);
@@ -746,8 +777,12 @@
       M.render = K.std({ map: render, nrm: 'stucco', tile: 3, rough: 0.9, ns: 0.25, envI: 0.4 });
       M.rug = K.std({ map: rug, rough: 1, envI: 0.1 });
       M.fabric = K.std({ map: fab, rough: 0.97, envI: 0.1 });
-      M.carpet = K.std({ color: '#1b1920', rough: 1, envI: 0.1 });
-      M.cineCeil = K.std({ color: '#09090c', rough: 1, envI: 0.05 });
+      // the cinema carpet: deep wine wool with a woven lattice
+      const crp = K.ctex(256, 256, (c, im, w, h) => { const R = K.rng(77); c.fillStyle = '#34131b'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = R(); c.fillStyle = v > 0.5 ? 'rgba(92,38,48,0.35)' : 'rgba(16,5,9,0.4)'; c.fillRect(R() * w, R() * h, 2, 2); }
+        c.strokeStyle = 'rgba(150,104,70,0.2)'; c.lineWidth = 2; for (let i = -1; i < 3; i++) { c.beginPath(); c.moveTo(i * 128, 0); c.lineTo(i * 128 + 256, 256); c.stroke(); c.beginPath(); c.moveTo(i * 128 + 256, 0); c.lineTo(i * 128, 256); c.stroke(); }
+        c.fillStyle = 'rgba(176,132,88,0.3)'; for (let x = 0; x <= 256; x += 64) for (let y = 0; y <= 256; y += 64) if (((x + y) / 64) % 2 === 0) { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } }, { tile: 1.1 });
+      M.carpet = K.std({ map: crp, rough: 1, envI: 0.08 });
+      M.cineCeil = K.std({ color: '#0d0d12', rough: 1, envI: 0.05 });
       M.velvet = K.std({ color: '#050506', rough: 1, envI: 0 });
       M.gconc = K.std({ map: 'concrete', nrm: 'concrete', tile: 3.2, color: '#8d8a86', rough: 0.32, ns: 0.25, envI: 0.9 }); // polished garage slab
       M.fridgeIn = K.basic({ color: '#e8f2ff' }); M.fridgeIn.color.multiplyScalar(1.6);
@@ -975,10 +1010,12 @@
       // wall sconces on both side walls: a bronze blade with a light slot up and down (their washes are decals, dimmed for the pitch)
       this.N.sconce = [];
       for (const [zw, s] of [[CI.z0, 1], [CI.z1, -1]]) for (const x of [11.7, 13.5, 15.3, 16.9]) {
-        b.box('bronze', x - 0.05, 1.82, s > 0 ? zw : zw - 0.07, x + 0.05, 2.18, s > 0 ? zw + 0.07 : zw);
-        b.box('ledA', x - 0.04, 2.18, s > 0 ? zw + 0.012 : zw - 0.058, x + 0.04, 2.187, s > 0 ? zw + 0.058 : zw - 0.012);
-        b.box('ledA', x - 0.04, 1.813, s > 0 ? zw + 0.012 : zw - 0.058, x + 0.04, 1.82, s > 0 ? zw + 0.058 : zw - 0.012);
-        this.N.sconce.push([x, zw + s * 0.004, s]);
+        b.box('walnut', x - 0.2, 0.1, s > 0 ? zw : zw - 0.03, x + 0.2, CI.h - 0.16, s > 0 ? zw + 0.03 : zw);
+        b.box('bronze', x - 0.2, 0, s > 0 ? zw : zw - 0.035, x + 0.2, 0.1, s > 0 ? zw + 0.035 : zw);
+        b.box('bronze', x - 0.05, 1.82, s > 0 ? zw + 0.03 : zw - 0.1, x + 0.05, 2.18, s > 0 ? zw + 0.1 : zw - 0.03);
+        b.box('ledA', x - 0.04, 2.18, s > 0 ? zw + 0.042 : zw - 0.088, x + 0.04, 2.187, s > 0 ? zw + 0.088 : zw - 0.042);
+        b.box('ledA', x - 0.04, 1.813, s > 0 ? zw + 0.042 : zw - 0.088, x + 0.04, 1.82, s > 0 ? zw + 0.088 : zw - 0.042);
+        this.N.sconce.push([x, zw + s * 0.034, s]);
       }
       // a recessed cove where the side walls meet the star ceiling (a warm line of light grazing the fabric)
       for (const [zw, s] of [[CI.z0, 1], [CI.z1, -1]]) {
@@ -1039,6 +1076,13 @@
       b.box('concrete', -6.2, 0, -32.5, 1.2, 1.1, -32.2); b.box('ledW', -6.1, 0.06, -32.21, 1.1, 0.08, -32.19);
       b.box('brass', -1.5, 0.45, -32.21, -1.38, 0.85, -32.18); b.box('brass', -1.2, 0.45, -32.21, -1.0, 0.85, -32.18);
       W.boxes.push([-6.2, -32.5, 1.2, -32.2]);
+      // the street side: a board-formed concrete wall, two piers with lantern slots, the sliding gate of bronze slats
+      b.box('soil', -19.5, -0.3, -38, 24, -0.01, -36);
+      b.box('concrete', -19.5, 0, -36.6, 5.4, 2.3, -36.3); b.box('concrete', 12.6, 0, -36.6, 24, 2.3, -36.3); b.box('bronze', -19.5, 2.3, -36.64, 5.4, 2.34, -36.26); b.box('bronze', 12.6, 2.3, -36.64, 24, 2.34, -36.26);
+      for (const x of [5.4, 11.8]) { b.box('concrete', x, 0, -36.75, x + 0.8, 2.75, -36.05); b.box('ledW', x + 0.14, 1.52, -36.048, x + 0.66, 1.57, -36.04); b.box('bronze', x - 0.05, 2.75, -36.8, x + 0.85, 2.8, -36.0); }
+      for (let x = 6.26; x < 11.76; x += 0.14) b.box('bronze', x, 0.1, -36.44, x + 0.07, 2.2, -36.4);
+      b.box('bronze', 6.2, 0.04, -36.47, 11.8, 0.1, -36.37); b.box('bronze', 6.2, 2.2, -36.47, 11.8, 2.27, -36.37);
+      W.boxes.push([-19.5, -36.8, 24, -36.0]);
       // bollards along the drive
       for (let z = -34.5; z < -16; z += 4.5) for (const x of [-1.2, 23.5]) { b.cyl('bronze', x, 0, z, 0.07, 0.7, 10); b.cyl('ledW', x, 0.55, z, 0.071, 0.06, 10); }
       // the cliff: the pad's edge falls to the sea (displaced strips) — south, east and west
@@ -1232,6 +1276,9 @@
       lp.add(-1.7, 1.125, -6.3, 4.8, 0.7, 0.14, 0, '#ffb870'); // the bar top
       for (let z = -34.5; z < -16; z += 4.5) for (const x of [-1.2, 23.5]) lp.add(x, 0.006, z, 3.8, 3.8, 0.3, 0, '#ffc888');
       lp.add(-2.5, 0.006, -32.0, 8.0, 1.2, 0.12, 0, '#ffcf96');
+      for (const x of [5.8, 12.2]) lp.add(x, 0.006, -35.3, 2.6, 2.2, 0.26, 0, '#ffd2a0');
+      lp.add(9.2 - 0.558 * 6.2, 0.007, -24.2 - 0.83 * 6.2, 4.6, 8.5, 0.42, -2.55, '#e8eeff'); lp.add(9.2 - 0.558 * 3.4, 0.007, -24.2 - 0.83 * 3.4, 2.6, 2.6, 0.5, -2.55, '#f2f5ff'); // the lux's headlights on the basalt
+      lp.add(9.2 + 0.558 * 3.3, 0.007, -24.2 + 0.83 * 3.3, 3.4, 2.6, 0.3, -2.55, '#ff2414'); // and its tail lights
       this.lightDecals = lp.finish();
       // wall washes: the cove grazing the north concrete wall (great room), the back-bar downlights, uplights on the service block
       const ww = K.decals(sc, 'light', K.scallop());
@@ -1243,12 +1290,14 @@
       for (const x of [4.9, 5.7, 8.4, 9.3]) ww.add(x, 1.55, -12.74, 0.9, -3.1, 0.3, 0, '#ffd2a0', 'z');
       for (const x of [11.2, 13.6, 16.0, 18.4]) ww.add(x, 1.8, -15.12, 1.2, -3.5, 0.16, 0, '#dfe8ff', 'z');
       for (let z = -11.2; z < -8.5; z += 1.3) ww.add(4.41, 2.2, z, 1.0, 1.6, 0.2, 0, '#ffd3a0', 'x');
+      for (let x = -17.5; x < 23.5; x += 3.1) { if (x > 4.4 && x < 13.6) continue; ww.add(x, 1.15, -36.29, 1.7, -2.3, 0.3, 0, '#ffd2a0', 'z'); }
+      for (const x of [5.8, 12.2]) ww.add(x, 0.75, -36.04, 1.1, 1.5, 0.3, 0, '#ffd9a8', 'z');
       this.washDecals = ww.finish();
       if (this.washDecals) this.washDecals.material.side = T.DoubleSide;
       // the cinema's house lights: each sconce washes the fabric up and down, the cove grazes it from the ceiling (one set, dimmed for the pitch)
       const cw = K.decals(sc, 'light', K.scallop());
-      for (const [x, z] of this.N.sconce) { cw.add(x, 1.813 - 0.95, z, 1.7, 1.9, 0.26, 0, '#ffc892', 'z'); cw.add(x, 2.187 + 0.6, z, 1.5, -1.2, 0.22, 0, '#ffc892', 'z'); }
-      for (const zw of [C.CI.z0 + 0.004, C.CI.z1 - 0.004]) for (let x = C.CI.x0 + 0.9; x < C.CI.x1 - 0.6; x += 1.25) cw.add(x, C.CI.h - 0.16 - 0.55, zw, 1.6, 1.1, 0.07, 0, '#ffc892', 'z');
+      for (const [x, z] of this.N.sconce) { cw.add(x, 1.813 - 0.95, z, 1.7, 1.9, 0.5, 0, '#ffc892', 'z'); cw.add(x, 2.187 + 0.6, z, 1.5, -1.2, 0.42, 0, '#ffc892', 'z'); }
+      for (const zw of [C.CI.z0 + 0.004, C.CI.z1 - 0.004]) for (let x = C.CI.x0 + 0.9; x < C.CI.x1 - 0.6; x += 1.25) cw.add(x, C.CI.h - 0.16 - 0.55, zw, 1.6, 1.1, 0.16, 0, '#ffc892', 'z');
       this.cineWash = cw.finish();
       // the pool the presenter's spot throws on the carpet (pitch only)
       const pp = K.decals(sc, 'light'); pp.add(this.PRESENT[0] - 0.25, 0.006, this.PRESENT[1] - 0.2, 2.6, 2.6, 0.34, 0, '#ffdcb0');
@@ -1285,10 +1334,11 @@
       for (const x of [-4.6, -2.2, 0.4, 2.9]) add(x, 0.04, -8.55, 0.22, '#ffd2a0', 1.2);
       for (const x of [4.9, 5.7, 8.4, 9.3]) add(x, 0.04, -12.92, 0.2, '#ffd2a0', 1.2);
       for (let z = -28.5; z < -14.5; z += 2.2) add(2.9, -0.02, z + 0.62, 0.35, '#ffcf96', 0.35);
+      for (const x of [5.8, 12.2]) add(x, 1.545, -36.0, 0.55, '#ffd9a8', 0.5);
       add(10.98, 2.75, -3.25, 0.5, '#e8f0ff', 0.0); this._projHalo = pos.length / 3 - 1;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('sz', new T.Float32BufferAttribute(sz, 1));
       const m = KIT.shm({ uniforms: { uTex: { value: tex }, uH: { value: 540 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true,
-        vertexShader: 'attribute float sz; uniform float uH; varying vec3 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = sz * uH / max(0.3, -mv.z) * 0.9; gl_Position = projectionMatrix * mv; }',
+        vertexShader: 'attribute float sz; uniform float uH; varying vec3 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = min(sz * uH / max(0.3, -mv.z) * 0.9, uH * 0.11); gl_Position = projectionMatrix * mv; }',
         fragmentShader: 'uniform sampler2D uTex; varying vec3 vC; void main(){ float a = texture2D(uTex, gl_PointCoord).a; a *= a; gl_FragColor = vec4(vC * a, a); }' });
       const p = new T.Points(g, m); p.userData.vlOwn = true; p.frustumCulled = false; p.renderOrder = 6; this.scene.add(p); this.haloPts = p;
     },
@@ -1329,6 +1379,7 @@
       };
       palm(-18.4, 3.6, 7.8, 1.2, 0.8); palm(-18.6, 10.8, 9.2, 1.6, 1.4); palm(20.8, 5.5, 8.4, 1.1, -0.9);
       palm(-0.9, -33.8, 8.8, 0.9, 2.6); palm(16.5, -33.6, 9.6, 1.4, -2.2); palm(22.4, -24, 7.6, 1.0, -1.8);
+      palm(2.6, -39.6, 10.4, 1.2, 0.6); palm(20.2, -39.2, 9.2, 1.0, -0.5); palm(-12.5, -39.8, 9.8, 1.3, 1.1);
       // the olive tree in the courtyard: a twisted trunk, a silver-green canopy of leaf cards
       const leafTex = K.ctex(128, 128, (c, im, W2, H2) => { c.clearRect(0, 0, W2, H2); const R = K.rng(3); for (let i = 0; i < 40; i++) { const x = R() * W2, y = R() * H2, a = R() * 6.28, g = 90 + R() * 60; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = `rgb(${g * 0.72},${g * 0.82},${g * 0.62})`; c.beginPath(); c.ellipse(0, 0, 9, 2.4, 0, 0, 6.3); c.fill(); c.restore(); } }, { clamp: true });
       leafTex.repeat.set(1, 1);
@@ -1370,7 +1421,7 @@
       this.noxW = add(nox(0xf1f1ee), 13.1, -9.95, -Math.PI / 2); this.noxS = add(nox(0x8e0f18), 13.1, -13.55, -Math.PI / 2);
       for (const r of [this.noxW, this.noxS]) { try { r.setLights && r.setLights(false); } catch (e) {} }
       W.boxes.push([10.6, -11.05, 15.6, -8.85], [10.6, -14.65, 15.6, -12.45]);
-      this.lux = add(HModels.car('lux', {}), 9.2, -24.2, -2.55); try { this.lux.setLights(false); } catch (e) {}
+      this.lux = add(HModels.car('lux', {}), 9.2, -24.2, -2.55); try { this.lux.setLights(true); } catch (e) {}
       W.boxes.push([7.6, -26.9, 10.8, -21.5]);
     },
 
@@ -1640,12 +1691,13 @@
       pl('pool', '#5fe3ff', this._poolLightPos.x, 0.35, this._poolLightPos.z, 1.35, 12, 'hml');
       pl('vest', '#ffcf9e', 7.1, 2.8, -10.3, 0.85, 7.5, 'hm');
       pl('garage', '#e4ecff', 15, 3.2, -11.7, 0.95, 10.5, 'hm');
-      pl('cine', '#ffc08a', 13.6, 2.9, -3.2, 1.5, 14, 'hml');
+      pl('cine', '#ffc08a', 13.9, 2.95, -3.25, 2.7, 13, 'hml');
       pl('screen', '#8aa8ff', 16.2, 1.5, -3.25, 0.0, 10, 'hml');
       { // the presenter's key light (pitch only): a ceiling pin spot, so it lights Gefen and the carpet and not the star ceiling
         const sp = new T.SpotLight(K.lin('#ffd9b0').getHex(), 0, 7.5, 0.5, 0.75, 1.2); sp.position.set(15.45, 3.3, -1.5); sp.target.position.set(this.PRESENT[0] - 0.1, 1.15, this.PRESENT[1] - 0.05); sc.add(sp); sc.add(sp.target); L.pin = sp; }
       pl('firetable', '#ff8a3a', -12, 0.85, 3.4, 0.9, 6, 'h');
-      pl('court', '#ffcf9e', 7.0, 3.0, -14.6, 0.9, 11, 'hm');
+      pl('court', '#ffcf9e', 7.0, 3.1, -15.6, 2.1, 17, 'hml');
+      pl('spill', '#cfdcff', 14.6, 2.3, -17.4, 1.15, 13, 'hm'); // the lit garage through its glass wall
       pl('palm', '#ffb36a', -0.9, 0.6, -32.6, 0.6, 9, 'h');
       // the room probe: glossy marble / lacquer / glass reflect the lit house (captured once the textures are in)
       this._probe = null; this._probeT = 0.6;
@@ -1666,9 +1718,10 @@
       if (L.fire) L.fire.intensity = L.fire.userData.I * fk * fl;
       if (L.firetable) L.firetable.intensity = L.firetable.userData.I * (0.85 + 0.15 * Math.sin(t * 11.3 + 2));
       const dim = S.dim; // 0 = lights up .. 1 = the pitch (the cinema goes dark, the screen lights the room)
-      if (L.cine) L.cine.intensity = L.cine.userData.I * (1 - 0.5 * dim);
+      if (L.cine) L.cine.intensity = L.cine.userData.I * (1 - 0.62 * dim);
+      if (this.slides) this.slides.mat.uniforms.uHouse.value = 1 - dim;
       if (L.pin) L.pin.intensity = 2.1 * dim;
-      if (this.cineWash) this.cineWash.material.color.setScalar(1 - 0.45 * dim);
+      if (this.cineWash) this.cineWash.material.color.setScalar(1 - 0.6 * dim);
       if (this.pinPool) this.pinPool.material.color.setScalar(dim);
       if (this.cineStars) this.cineStars.material.uniforms.uDim.value = 1 + dim * 0.6;
       if (this._probeT > 0) { this._probeT -= dt; if (this._probeT <= 0) this.probe(); }
@@ -1688,9 +1741,9 @@
       const K = KIT, W = 1280, Hh = 545, self = this;
       const cv = K.ctex(W, Hh, () => {}, { clamp: true }); cv.repeat.set(1, 1); cv.minFilter = T.LinearFilter; cv.generateMipmaps = false;
       const imgs = {}; for (const n of ['la', 'orchid', 'blueprint']) { const tx = K.tex('m3/art_' + n + '.jpg', { srgb: true }); tx.wrapS = tx.wrapT = T.ClampToEdgeWrapping; tx.repeat.set(1, 1); tx.minFilter = T.LinearFilter; tx.generateMipmaps = false; imgs[n] = tx; }
-      const mat = K.shm({ uniforms: { tImg: { value: imgs.la }, uRect: { value: new T.Vector4(0, 0, 1, 1) }, uImgK: { value: 0 }, uImgA: { value: 0.55 }, tTxt: { value: cv }, uB: { value: 0 }, uBg: { value: new T.Color(0.01, 0.01, 0.012) }, uT: this.uT, uIdle: { value: 1 } },
+      const mat = K.shm({ uniforms: { tImg: { value: imgs.la }, uRect: { value: new T.Vector4(0, 0, 1, 1) }, uImgK: { value: 0 }, uImgA: { value: 0.55 }, tTxt: { value: cv }, uB: { value: 0 }, uBg: { value: new T.Color(0.01, 0.01, 0.012) }, uT: this.uT, uIdle: { value: 1 }, uHouse: { value: 1 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform sampler2D tImg; uniform vec4 uRect; uniform float uImgK; uniform float uImgA; uniform sampler2D tTxt; uniform float uB; uniform vec3 uBg; uniform float uT; uniform float uIdle; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tImg; uniform vec4 uRect; uniform float uImgK; uniform float uImgA; uniform sampler2D tTxt; uniform float uB; uniform vec3 uBg; uniform float uT; uniform float uIdle; uniform float uHouse; varying vec2 vUv;
           void main(){
             vec3 base = uBg;
             vec2 iu = uRect.xy + vUv * uRect.zw; vec3 im = pow(texture2D(tImg, iu).rgb, vec3(2.2));
@@ -1700,7 +1753,7 @@
             float hot = 1.0 - 0.28 * dot(vUv - 0.5, vUv - 0.5) * 2.4;
             c *= hot * uB * 2.2;
             // the dark screen still shows the faint grey of the fabric
-            c += vec3(0.010, 0.010, 0.012) * uIdle;
+            c += vec3(0.010, 0.010, 0.012) * uIdle + vec3(0.215, 0.205, 0.19) * uHouse * mix(0.22, 1.0, uIdle) * (1.0 - 0.5 * dot(vUv - 0.5, vUv - 0.5)); // a matte white screen under the house lights
             gl_FragColor = vec4(c, 1.0); }` });
       const font = (() => { try { const s = getComputedStyle(document.documentElement); return (s.getPropertyValue('--display') || s.getPropertyValue('--body') || '').trim() || 'system-ui, sans-serif'; } catch (e) { return 'system-ui, sans-serif'; } })();
       const bodyF = (() => { try { return (getComputedStyle(document.documentElement).getPropertyValue('--body') || '').trim() || 'system-ui, sans-serif'; } catch (e) { return 'system-ui, sans-serif'; } })();
@@ -1821,7 +1874,7 @@
       for (const f of this.fires || []) if (f.material.uniforms) f.material.uniforms.uOn.value = S.fire; else f.visible = S.fire > 0.08;
       S.dim += (S.dimT - S.dim) * Math.min(1, dt * 0.9);
       this.lightTick(dt); this.shoreTick(dt);
-      if (this.slides) { this.slides.update(dt); const L = this.L; if (L && L.screen) { const b = this.slides.bright(); L.screen.color.copy(this.slides.glow()).lerp(this._scrW || (this._scrW = new this.H.T.Color(0.62, 0.66, 0.8)), 0.42); L.screen.intensity = 2.3 * b; } if (this.beam) this.beam.material.uniforms.uK.value = this.slides.bright(); if (this.haloPts) { const c = this.haloPts.geometry.attributes.color; const b = this.slides.bright() * 0.9; c.setXYZ(this._projHalo, b, b, b * 1.05); c.needsUpdate = true; } }
+      if (this.slides) { this.slides.update(dt); const L = this.L; if (L && L.screen) { const b = this.slides.bright(); L.screen.color.copy(this.slides.glow()).lerp(this._scrW || (this._scrW = new this.H.T.Color(0.62, 0.66, 0.8)), 0.42); L.screen.intensity = 3.0 * b; } if (this.beam) this.beam.material.uniforms.uK.value = this.slides.bright(); if (this.haloPts) { const c = this.haloPts.geometry.attributes.color; const b = this.slides.bright() * 0.9; c.setXYZ(this._projHalo, b, b, b * 1.05); c.needsUpdate = true; } }
       if (this.phase === 'arrive') this.arriveTick(dt);
       else if (this.phase === 'roam') this.roamTick(dt);
       else if (this.phase === 'pitch' || this.phase === 'vote') this.pitchTick(dt);
@@ -1877,8 +1930,8 @@
         set('gefen', null, 0, 0, 7.1, -13.9, Math.PI, 1.3); set('yoav', null, 0, 0, 7.9, -14.6, Math.PI, 1.25); set('hadar', null, 0, 0, 6.3, -14.8, Math.PI, 1.2);
         set('ido', null, 0, 0, 8.5, -15.6, Math.PI, 1.15); set('nehorai', null, 0, 0, 7.2, -15.8, Math.PI, 1.2); set('dolev', null, 0, 0, 6.0, -16.0, Math.PI, 1.1); }
       else if (ci === 2) { this.shotTo('vest');
-        set('gefen', 7.4, -10.6, Math.PI / 2, 8.1, -10.2, Math.PI / 2); set('ido', 8.4, -11.4, Math.PI / 2, 9.35, -10.4, Math.PI / 2, 1.0); set('yoav', 6.3, -11.2, Math.PI / 2, 6.9, -10.9, 1.2);
-        set('hadar', 6.6, -9.5, 2.2, 7.2, -9.4, 1.8); set('nehorai', 5.4, -10.2, 1.4, 6.0, -10.0, 1.4); set('dolev', 7.3, -12.0, 1.2, 7.8, -11.7, 1.3); }
+        set('gefen', 8.0, -9.3, 1.9, 8.55, -9.35, 2.1, 0.9); set('ido', 8.0, -10.9, Math.PI / 2, 9.15, -10.55, Math.PI / 2, 1.0); set('yoav', 7.0, -11.6, 1.2, 7.7, -11.5, 1.3);
+        set('hadar', 6.9, -12.1, 0.6, 7.3, -11.2, 1.0, 0.8); set('nehorai', 8.3, -11.9, 0.9, 8.9, -11.75, 1.3, 0.8); set('dolev', 6.3, -11.0, 1.3, 6.7, -10.6, 1.5, 0.7); }
       else if (ci === 3) { this.shotTo('grArrive');
         set('gefen', 5.6, -4.6, Math.PI, 5.4, -3.2, Math.PI, 1.1); set('yoav', 6.4, -8.2, Math.PI * 0.95, 4.5, -5.2, 0.35); set('hadar', 7.2, -8.6, Math.PI, 5.3, -5.9, 0.05);
         set('ido', 8.0, -9.0, Math.PI, 6.4, -5.8, -0.4); set('nehorai', 6.8, -9.4, Math.PI, 7.0, -4.9, -0.75); set('dolev', 5.6, -8.8, Math.PI, 3.8, -4.3, 0.8); }
@@ -2050,6 +2103,7 @@
           else { r.base = undefined; r.setPose('idle', t + m.k, 1); }
           if (talk > 0.05 && m.spd < 0.2 && !m.scene) this.bl(r, 'talk', t, 0.8, talk * 0.85, 'upper');
         } catch (e) {}
+        KIT.hdFlush(r);
         if (r.lookAt) { try { const L = m.lookAtP || (m.look ? m.look.rig.group : null); r.lookAt(L ? this.headOf(L) : null, 0.8); } catch (e) {} }
       }
     },
@@ -2071,7 +2125,7 @@
     SHOTS: {
       establish: { a: [30, 16, 44, 4, 1.5, -5, 40], b: [19, 10, 31, 5, 1.2, -6, 40], dur: 4.8, dof: 34 },
       court: { a: [4.8, 1.3, -14.3, 7.9, 1.35, -19.2, 44], b: [4.95, 1.32, -14.6, 7.6, 1.4, -17.2, 42], dur: 7.6, dofOn: 'gefen' },
-      vest: { a: [12.5, 1.22, -11.75, 7.4, 1.45, -10.4, 46], b: [12.05, 1.25, -11.75, 7.4, 1.45, -10.4, 45], dur: 5.4, dofOn: 'ido' },
+      vest: { a: [6.2, 1.52, -8.85, 11.4, 1.05, -10.75, 40], b: [6.55, 1.5, -8.95, 11.4, 1.05, -10.75, 39], dur: 5.4, dof: 4.6, dofR: 5.5 },
       grArrive: { a: [8.6, 1.65, 1.3, 5.2, 1.35, -5.0, 48], b: [7.9, 1.6, 0.5, 5.2, 1.3, -5.0, 48], dur: 10.5, dofOn: 'gefen' },
       // screenshot framings (HVilla.shot(name))
       gr: { a: [8.6, 1.7, 1.4, -3.5, 1.4, -5.5, 62] }, grBack: { a: [-4.8, 1.7, -6.9, 8.0, 1.2, 1.5, 62] }, lounge: { a: [3.6, 1.2, 0.9, -3.0, 0.4, -3.6, 58] },
@@ -2244,9 +2298,9 @@
         if (r.lookAt) { const sp = this._speaker && this._speaker !== m.id ? this.member(this._speaker) : null; m.lookAtP = sp ? this.headOf(sp.rig.group).clone() : this.screenPt(); }
       } else if (sc.kind === 'present') {
         r.base = undefined; const pt = sc.point !== undefined ? this.S.t - sc.point : 9;
-        if (pt < 1.6) { r.setPose('idle', t, 1); this.bl(r, KIT.pose('point', 'talk'), t, 1, Math.sin(Math.min(1, pt / 1.6) * Math.PI), 'armR'); }
-        else r.setPose('idle', t, 1);
-        if (talk > 0.05) this.bl(r, 'talk', t, 1.0, talk, 'upper');
+        if (KIT.isHD(r)) { r.setPose('talk', t, talk * 0.95); if (pt < 1.6) this.bl(r, 'point', t, 1, Math.sin(Math.min(1, pt / 1.6) * Math.PI), 'armR'); }
+        else { r.setPose('idle', t, 1); if (pt < 1.6) this.bl(r, KIT.pose('point', 'talk'), t, 1, Math.sin(Math.min(1, pt / 1.6) * Math.PI), 'armR');
+          if (talk > 0.05) this.bl(r, 'talk', t, 1.0, talk, 'upper'); }
         if (r.lookAt) { const sp = this._speaker && this._speaker !== 'gefen' ? this.member(this._speaker) : null; m.lookAtP = sp ? this.headOf(sp.rig.group).clone() : (pt < 1.4 ? this.screenPt() : new this.H.T.Vector3(12.8, 1.1, -3.2)); }
       } else if (sc.kind === 'circle') {
         r.base = undefined; r.reach = sc.reach; const k = sc.k || 0; sc.k = Math.min(sc.in ? 1 : 0, k + (sc.in ? 1 / 40 : 0));

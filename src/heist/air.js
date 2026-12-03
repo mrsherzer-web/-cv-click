@@ -210,6 +210,7 @@
         g.position.copy(p.pos); g.rotation.set(0, p.rot, 0); g.visible = p.vis;
         if (rig.mesh) rig.mesh.castShadow = !!p.cast;
         rig.base = undefined; rig.reach = undefined; rig.seatY = undefined; rig.surfY = undefined;
+        K.hdArms(rig, false);
         try { rig.setPose('idle', 0, 1); } catch (e) {}
         if (!m.mine && p.parent && p.parent !== this.scene) p.parent.add(g);
         else if (m.mine) { try { if (rig.dispose && rig.hd) rig.dispose(); else if (rig.mesh && rig.mesh.skeleton) rig.mesh.skeleton.dispose(); } catch (e) {} }
@@ -237,6 +238,7 @@
         const gv = given.find(mm => mm.id === id);
         let rig = gv && gv.rig, mine = false;
         if (!rig) { rig = HModels.person(id, {}); mine = true; }
+        K.hdArms(rig, true);
         const g = rig.group;
         const m = { id, rig, mine, k, prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false },
           x: 0, z: 0, y: 0, h: Math.PI, vx: 0, vz: 0, spd: 0, at: Math.random() * 3, stepD: 0, acc: K.ACC[id], seated: false, inJet: false, talkT: 0, lay: new Set() };
@@ -360,6 +362,7 @@
           else { r.base = undefined; r.setPose('idle', t + m.k, 1); }
           if (talk > 0.05 && m.spd < 0.2 && !m.seated) this.bl(r, 'talk', t, 0.8, talk * 0.85, 'upper');
         } catch (e) {}
+        K.hdFlush(r);
         if (r.lookAt) { try { r.lookAt(m.lookAtP || null, 0.8); } catch (e) {} }
       }
     },
