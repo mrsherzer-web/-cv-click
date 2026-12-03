@@ -26,8 +26,8 @@ const hemi = new THREE.HemisphereLight(0xcfd8ea, 0x4a4438, 1.1);
 const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
 sun.position.set(2.5, 4.5, 5);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -1, near: 0.5, far: 20 });
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8, near: 0.5, far: 30 });
+sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.01;
 const torch = new THREE.SpotLight(0xfff1dc, 0, 30, 0.5, 0.6, 1.35);
@@ -46,6 +46,14 @@ V.light = (mode) => {
     sun.intensity = 0.12;
     sun.color.set(0x9db4ff);
     torch.intensity = 130;
+  } else if (mode === 'dusk') {
+    // Dim and even, no torch: shows what glows by itself.
+    scene.background.set(0x0b0e16);
+    hemi.intensity = 0.16;
+    sun.intensity = 0.2;
+    sun.color.set(0x9db4ff);
+    sun.position.set(2.5, 4.5, 5);
+    torch.intensity = 0;
   } else if (mode === 'side') {
     scene.background.set(0x8a94a3);
     hemi.intensity = 0.7;
@@ -63,32 +71,43 @@ V.light = (mode) => {
   }
 };
 
-// Poses everybody and lets the damped joints settle.
+// Poses everybody and lets the damped joints settle. `poses` is one pose for all, a list in
+// ORDER, or a map { id: pose } (missing ids stand idle).
 V.pose = (poses, steps = 60) => {
   ORDER.forEach((id, i) => {
     const c = V.chars[id];
     c.stop();
-    c.setPose(Array.isArray(poses) ? poses[i] : poses || 'idle');
+    c.setPose((typeof poses === 'string' ? poses : Array.isArray(poses) ? poses[i] : poses && poses[id]) || 'idle');
     c.speed = 0;
   });
   for (let k = 0; k < steps; k++) for (const c of Object.values(V.chars)) c.update(1 / 30, fakeWorld);
 };
-V.walk = (speed = 1.4, steps = 40) => {
-  for (const c of Object.values(V.chars)) {
-    c.stop();
-    c.walkPath([[c.root.position.x, c.root.position.z + 100]], speed);
-    c.path.noCollide = true;
-  }
-  for (let k = 0; k < steps; k++) for (const c of Object.values(V.chars)) c.update(1 / 30, fakeWorld);
-};
-V.reset = () => {
+// `spread` offsets the gait phase from one character to the next, so that one sheet shows
+// several moments of the cycle.
+V.walk = (speed = 1.4, steps = 40, spread = 0) => {
   ORDER.forEach((id, i) => {
     const c = V.chars[id];
     c.stop();
-    c.setPosition(-2 + i, 0, 0);
+    c.walkPath([[c.root.position.x, c.root.position.z + 100]], speed);
+    c.path.noCollide = true;
+    c.phase = i * spread;
+  });
+  for (let k = 0; k < steps; k++) for (const c of Object.values(V.chars)) c.update(1 / 30, fakeWorld);
+};
+// Lines everybody up along X, `spacing` metres apart and each `stagger` metres behind the
+// previous one (V.reset(3, 3) keeps the neighbours out of the frame in side views).
+V.reset = (spacing = 1, stagger = 0) => {
+  ORDER.forEach((id, i) => {
+    const c = V.chars[id];
+    c.stop();
+    c.setPosition((i - 2) * spacing, 0, (2 - i) * stagger);
     c.face(0, true);
     c.lookAt(null);
   });
+};
+// Memory-figure look on / off for everybody.
+V.echo = (on) => {
+  for (const c of Object.values(V.chars)) c.setEcho(on);
 };
 
 // views: [{ from: [x,y,z], to: [x,y,z], fov }] or helpers below; rendered into a cols-wide grid.

@@ -22,18 +22,18 @@
  *  - Limbs hang along -Y. A negative rotation.x swings a limb forward, a
  *    positive one backward (knees bend with positive x).
  *  - `arms[i].hand` is the wrist joint. It keeps the orientation of the
- *    forearm (props are parented to it, in front of the palm at +Z); the hand
- *    itself is skinned to its child `arms[i].palm`, which turns the palm.
+ *    forearm (props are parented to it and sit at its +Z side); the hand
+ *    itself is skinned to its child `arms[i].palm`, which turns the palm
+ *    towards a prop or opens it for a wave.
  */
 import * as THREE from 'three';
 import { damp, dampAngle, clamp, wrapAngle } from '../core/utils.js';
 import { BONE, rigLayout, buildBody, buildHeadGeometry, buildHairGeometry, bodyMaterials, sockMaterial, hairMaterial, faceMaterial, echoMaterial } from './CharacterMesh.js';
 
-// How far the palm is turned about the forearm (rotation.y of the left palm
-// joint; the right one is mirrored). The hand is modelled with the palm
-// facing +Z, so 0 presents the palm to whatever is parented to the wrist.
-const PALM_IN = -1.35; // relaxed arm: palm towards the thigh, thumb forward
-const PALM_OUT = -Math.PI; // palm facing away from +Z (waving, pushing)
+// Extra turn of the palm about the forearm when it is shown open (waving,
+// pushing): rotation.y of the left palm joint, the right one is mirrored.
+// Kept moderate, because a twist is blended linearly along the forearm.
+const PALM_OPEN = -1;
 
 // Canvas texture with one or more centred lines of text (tattoo, shirt
 // prints). Transparent background unless `bg` is given.
@@ -183,8 +183,6 @@ export class Character {
       const hand = addJoint(elbow, BONE.hand[i], 0, -rig.forearm, 0);
       const palm = addJoint(hand, BONE.palm[i], 0, 0, 0);
       this.arms.push({ sh: shoulder, el: elbow, hand, palm, side });
-      // Start with relaxed hands instead of twisting into place on spawn.
-      this.cur['ha' + i] = [0, side * PALM_IN, 0];
     });
 
     // --- Legs: thigh (hip joint) → knee → ankle -----------------------------
@@ -230,8 +228,8 @@ export class Character {
       // Phone in the left hand, only shown while standing in the 'film' pose
       // (see animate). It leans on the palm with the screen towards the face.
       const phone = buildPhone();
-      phone.position.set(0, -0.105, 0.026);
-      phone.rotation.x = -0.1;
+      phone.position.set(0, -0.105, 0.034);
+      phone.rotation.x = -0.32;
       phone.visible = false;
       this.arms[0].hand.add(phone);
       this.phone = phone;
@@ -396,6 +394,9 @@ export class Character {
   animate(dt) {
     const time = this.time;
     const speed = this.speed;
+    // Turn of the left palm joint that brings the palm from its relaxed
+    // position round to +Z, facing whatever the wrist carries.
+    const palmHold = this.rig.palmTurn;
     const targets = {};
     const setRot = (joint, rx = 0, ry = 0, rz = 0) => {
       targets[joint] = [rx, ry, rz];
@@ -423,8 +424,8 @@ export class Character {
     }
     // Height of the hip joint above the root; poses lower or replace it.
     let hipY = this.rig.hipY;
-    // Neutral stance: slow breathing, arms slightly away from the body, palms
-    // turned towards the thighs.
+    // Neutral stance: slow breathing, arms slightly away from the body, hands
+    // relaxed (palms towards the thighs, as they are modelled).
     const breath = Math.sin(time * 1.6) * 0.02;
     // How far the ribs are pushed out (metres), in step with the chest tilt.
     let chestSwell = 0.004 + breath * 0.3;
@@ -433,8 +434,6 @@ export class Character {
     setRot('sh1', 0.05, 0, -0.12);
     setRot('el0', -0.15);
     setRot('el1', -0.15);
-    setRot('ha0', 0, PALM_IN, 0);
-    setRot('ha1', 0, -PALM_IN, 0);
     if (speed > 0.15) {
       // --- Locomotion (overrides the pose while moving) ---------------------
       // runBlend: 0 = walk (up to 2.2 m/s) … 1 = full run (4.7 m/s and above).
@@ -561,8 +560,8 @@ export class Character {
         setRot('el0', -0.15);
         setRot('el1', -0.15);
         // Palms against whatever is pushed, wrists bent back.
-        setRot('ha0', -0.9, PALM_OUT, 0);
-        setRot('ha1', -0.9, -PALM_OUT, 0);
+        setRot('ha0', -0.7, PALM_OPEN, 0);
+        setRot('ha1', -0.7, -PALM_OPEN, 0);
         setRot('th0', 0.4);
         setRot('th1', -0.3);
         setRot('kn1', 0.3);
@@ -578,7 +577,7 @@ export class Character {
         // Holding the phone up in the left hand to film.
         setRot('sh0', -1.35, 0.25, 0.25);
         setRot('el0', -1.2);
-        setRot('ha0', 0, 0, 0);
+        setRot('ha0', 0, palmHold, 0);
         setRot('sh1', -0.4, 0, -0.2);
         setRot('el1', -1.2);
         setRot('head', 0.08, 0.1, 0);
@@ -602,7 +601,7 @@ export class Character {
         setRot('sh0', -2.7, 0, 0.3);
         setRot('el0', -0.4 + Math.sin(time * 9) * 0.35);
         // Open palm towards whoever is greeted.
-        setRot('ha0', 0, PALM_OUT, 0);
+        setRot('ha0', 0, PALM_OPEN, 0);
       } else if (pose === 'bar') {
         // Tending the bar: forearms forward over the counter, scanning the room.
         setRot('spine', 0.15);
@@ -637,10 +636,10 @@ export class Character {
         // Holding something in both hands in front and looking down at it.
         setRot('sh0', -0.9, 0, 0.1);
         setRot('el0', -0.9);
-        setRot('ha0', 0, 0, 0);
+        setRot('ha0', 0, palmHold, 0);
         setRot('sh1', -0.9, 0, -0.1);
         setRot('el1', -0.9);
-        setRot('ha1', 0, 0, 0);
+        setRot('ha1', 0, -palmHold, 0);
         setRot('head', 0.3);
       } else if (pose === 'lie') {
         // Lying flat on the back: the whole body is tipped over at the hips.
@@ -662,7 +661,7 @@ export class Character {
     for (let i = 0; i < 2; i++) {
       const arm = this.arms[i];
       if (arm.hand.children.some((child) => child !== arm.palm && child.visible)) {
-        targets['ha' + i] = [0, 0, 0];
+        targets['ha' + i] = [0, arm.side * palmHold, 0];
       }
     }
     // Look-at overrides whatever the pose wanted for head and neck. Yaw is

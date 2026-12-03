@@ -24,6 +24,9 @@ import { rng, clamp, lerp, smoothstep, noise2 } from '../core/utils.js';
 //   cx = centre line (between the eyes), eye / mouth = height of the eye line and of the mouth
 //   line measured from the TOP, roll = tilt of the head in the photo (radians, positive when the
 //   character's left eye is lower in the picture).
+//   cut = [uTop, vTop, uBottom, vBottom] (optional): a line in the photo beyond which (towards
+//   the right of the picture, below vTop) there is no face any more — the photo is a
+//   three-quarter view — so the baked skin colour is used there instead.
 // headW: skull width factor. hairline: height of the front hairline above the head joint (m).
 // hair: { count, size, lift, top } for the clumps (see buildHairGeometry).
 // girth / belly: torso build.
@@ -38,7 +41,7 @@ const DEFAULT_LOOK = {
   belly: 0,
 };
 const LOOK = {
-  yiftach: { face: { cx: 0.6, eye: 0.33, mouth: 0.66, roll: 0 }, headW: 0.97, hairline: 0.06, hair: { count: 84, size: 1, lift: 1, top: 1 }, fringeSide: -1, girth: 0.97 },
+  yiftach: { face: { cx: 0.6, eye: 0.33, mouth: 0.66, roll: 0, cut: [0.8, 0.42, 0.63, 0.8] }, headW: 0.97, hairline: 0.06, hair: { count: 84, size: 1, lift: 1, top: 1 }, fringeSide: -1, girth: 0.97 },
   gal: { face: { cx: 0.5, eye: 0.34, mouth: 0.6, roll: 0 }, hairline: 0.058, hair: { count: 88, size: 1.08, lift: 1.25, top: 1.5 } },
   omer: { face: { cx: 0.548, eye: 0.345, mouth: 0.62, roll: 0.11 }, headW: 1.05, hairline: 0.074, hair: { count: 88, size: 1.05, lift: 1.1, top: 1.2 }, girth: 1.07, belly: 0.014 },
   yoav: { face: { cx: 0.52, eye: 0.35, mouth: 0.612, roll: -0.03 }, hairline: 0.084, hair: { count: 92, size: 0.8, lift: 0.6, top: 0.6 }, girth: 1.02 },
@@ -73,9 +76,13 @@ export function rigLayout(def) {
     head: [0, 0.15, 0.014], // above neck: the centre of the head
     breath: [0, 0.27, 0], // above spine: helper bone that pushes the chest out when breathing
     shoulderX: 0.195,
-    shoulderY: 0.02, // above chest
+    shoulderY: -0.015, // relative to the chest joint: the arm pivots a little below the shoulder line
     upperArm: 0.3,
     forearm: 0.27,
+    // The hand is modelled relaxed, its palm turned this far (radians, about the forearm) from
+    // facing straight ahead towards the thigh; Character.js turns the palm joint back by the same
+    // amount when the hand holds something.
+    palmTurn: 1.35,
     hipX: 0.095,
     hipDrop: 0.05, // hip joints below the hips joint
     thigh: 0.44 * hs,
@@ -498,8 +505,8 @@ const ARM = curve([
 ]);
 // Leg radii by normalised position: 0..1 down the thigh, 1..2 down the shin.
 const LEG = curve([
-  [0, 0.09, 0.092, 0],
-  [0.14, 0.088, 0.09, 0],
+  [0, 0.079, 0.086, 0],
+  [0.14, 0.079, 0.085, 0],
   [0.45, 0.076, 0.079, 0],
   [0.78, 0.063, 0.065, 0.002],
   [1, 0.055, 0.058, 0.004], // knee
@@ -550,6 +557,8 @@ export function buildBody(def, low = false) {
   // waist (a T-shirt falls straight from the chest, a tank top hugs).
   const fit = { tee: { ease: 0.01, drape: 0.955 }, hood: { ease: 0.02, drape: 0.985 }, shirt: { ease: 0.008, drape: 0.9 }, tank: { ease: 0.004, drape: 0 } }[style];
   const chest = bodyAt(1.31);
+  // Half width of the legs at the hip joints (thigh radius plus the trouser cloth), with some air.
+  const HIP_CLEAR = L.hipX + LEG(0)[0] + 0.008 + 0.007;
   const shirtAt = (y, extra = 0) => {
     const b = bodyAt(y);
     let rx = b.rx + fit.ease + extra;
@@ -558,6 +567,8 @@ export function buildBody(def, low = false) {
       rx = Math.max(rx, (chest.rx + fit.ease) * fit.drape + extra);
       rz = Math.max(rz, (chest.rz + fit.ease) * fit.drape * 0.97 + extra);
     }
+    // Below the waist the cloth hangs over the top of the thighs (wider than the pelvis section).
+    if (y < 0.97) rx = Math.max(rx, lerp(HIP_CLEAR, HIP_CLEAR - 0.013, smoothstep(0.9, 0.96, y)) + extra);
     return { rx, rz, cz: b.cz, n: b.n };
   };
   // Front / back surface of an elliptical section at lateral position x.
@@ -892,15 +903,17 @@ export function buildBody(def, low = false) {
   ]) {
     const ax = s * L.shoulderX;
     const armBones = (d) =>
-      d < 0.47 ? [BONE.sh[ai], BONE.el[ai], smoothstep(L.upperArm - 0.065, L.upperArm + 0.065, d)] : [BONE.el[ai], BONE.palm[ai], 0.85 * smoothstep(0.47, 0.6, d)];
+      // Below the elbow the skin follows the palm more and more, so that turning the hand twists
+      // the whole forearm instead of wringing the wrist.
+      d < 0.37 ? [BONE.sh[ai], BONE.el[ai], smoothstep(L.upperArm - 0.065, L.upperArm + 0.065, d)] : [BONE.el[ai], BONE.palm[ai], 0.85 * smoothstep(0.37, 0.6, d)];
     // The side of the upper arm that touches the torso is shaded.
     const armAo = (d) => (d > 0.24 ? 1 : (j, px) => 1 - 0.22 * smoothstep(0.2, 1, (-s * (px - ax)) / 0.05));
     const armRing = (d, extra, color, surf, ao = null) => {
       const [rx, rz, cz] = ARM(d);
       return { p: ring(ax, shY - d, cz, rx + extra, rz + extra, segA, 2), color, surf, bones: armBones(d), ao: ao ?? armAo(d) };
     };
-    // Rounded deltoid: a (slightly flattened) dome centred on the joint so it stays put when the
-    // arm swings.
+    // Rounded deltoid: a flattened dome centred on the joint so it stays put when the arm swings
+    // and tops out level with the shoulder line of the torso.
     const dome = (extra, color, surf) => {
       const [rx, rz] = ARM(0);
       return [
@@ -908,21 +921,21 @@ export function buildBody(def, low = false) {
         [35, 0],
       ].map(([deg]) => {
         const a = (deg * Math.PI) / 180;
-        return { p: ring(ax, shY + (rx + extra) * 0.8 * Math.sin(a), 0, (rx + extra) * Math.cos(a), (rz + extra) * Math.cos(a), segA, 2), color, surf, bones: [BONE.sh[ai], BONE.el[ai], 0], ao: 1 };
+        return { p: ring(ax, shY + (rx + extra) * 0.5 * Math.sin(a), 0, (rx + extra) * Math.cos(a), (rz + extra) * Math.cos(a), segA, 2), color, surf, bones: [BONE.sh[ai], BONE.el[ai], 0], ao: 1 };
       });
     };
     const hem = (d, extraOuter, color, surf) => {
       // Dark ring closing the gap between a sleeve and the arm inside it.
       B.loft([armRing(d, extraOuter, mul(color, 0.4), surf, 1), armRing(d, 0.001, mul(color, 0.18), surf, 1)], { flat: [0, -1, 0] });
     };
-    const skinStations = (from) => (low ? [0.2, 0.3, 0.35, 0.42, 0.5, 0.555, 0.59] : [0.2, 0.25, 0.28, 0.3, 0.32, 0.35, 0.42, 0.5, 0.555, 0.59]).filter((d) => d > from + 0.015);
+    const skinStations = (from) => (low ? [0.2, 0.3, 0.35, 0.42, 0.5, 0.555] : [0.2, 0.25, 0.28, 0.3, 0.32, 0.35, 0.42, 0.5, 0.555]).filter((d) => d > from + 0.015);
     const skinArm = (from) => {
       B.loft(
         [from, ...skinStations(from)].map((d) => armRing(d, 0, skin, SURF.skin)),
         { uRep: 1 },
       );
     };
-    const capBulge = 0.012;
+    const capBulge = 0.008;
     if (style === 'tank') {
       B.loft([...dome(0, skin, SURF.skin), ...[0, 0.05, 0.1, 0.15, ...skinStations(0.15)].map((d) => armRing(d, 0, skin, SURF.skin))], { capStart: capBulge });
     } else if (style === 'tee') {
@@ -978,12 +991,16 @@ export function buildBody(def, low = false) {
       );
     }
 
-    // Hand, modelled with the palm facing +Z and the thumb pointing away from the body; the
-    // palm bone turns it into place (see Character.animate). Everything follows the palm bone.
+    // Hand, modelled with the palm facing +Z and the thumb pointing away from the body, then
+    // turned about the forearm into its relaxed position (palm towards the thigh). Everything
+    // follows the palm bone, which Character.animate turns when the hand holds or greets.
+    const handStart = B.count;
     const hy = shY - wristD;
     const palmBones = [BONE.el[ai], BONE.palm[ai], 1];
-    const handRing = (y, rx, rz, cz) => ({ p: ring(ax, hy + y, cz, rx, rz, low ? 6 : 8, 2.6), color: skin, surf: SURF.skin, bones: palmBones, ao: 1 });
-    B.loft([handRing(0.012, 0.027, 0.02, 0), handRing(-0.022, 0.035, 0.017, 0.001), handRing(-0.06, 0.041, 0.0145, 0.002), handRing(-0.09, 0.04, 0.012, 0.003)], { capEnd: 0.004 });
+    const handRing = (y, rx, rz, cz, n = 2.6) => ({ p: ring(ax, hy + y, cz, rx, rz, low ? 6 : 8, n), color: skin, surf: SURF.skin, bones: palmBones, ao: 1 });
+    // The first ring is the round section of the wrist, where the forearm ends, so that the
+    // joint stays seamless however the palm is turned.
+    B.loft([handRing(0.014, 0.0255, 0.0255, 0, 2), handRing(-0.008, 0.0285, 0.0225, 0, 2.2), handRing(-0.032, 0.036, 0.0165, 0.001), handRing(-0.06, 0.041, 0.0145, 0.002), handRing(-0.09, 0.04, 0.012, 0.003)], { capEnd: 0.004 });
     const digit = (base, dir, len, r0, r1, curl, sides, segs) => {
       // Polyline that bends progressively towards the palm (+Z).
       const path = [base];
@@ -1028,6 +1045,18 @@ export function buildBody(def, low = false) {
       const l = Math.hypot(...d);
       digit([ax + s * 0.03, hy - 0.022, 0.006], [d[0] / l, d[1] / l, d[2] / l], 0.062, 0.0118, 0.0092, 0.22, fSides, 2);
     }
+    {
+      const co = Math.cos(-s * L.palmTurn);
+      const si = Math.sin(-s * L.palmTurn);
+      for (let v = handStart; v < B.count; v++) {
+        for (const A of [B.pos, B.nor]) {
+          const x = A[v * 3] - (A === B.pos ? ax : 0);
+          const z = A[v * 3 + 2];
+          A[v * 3] = x * co + z * si + (A === B.pos ? ax : 0);
+          A[v * 3 + 2] = -x * si + z * co;
+        }
+      }
+    }
   }
 
   // --- Legs ------------------------------------------------------------------------------------
@@ -1044,8 +1073,9 @@ export function buildBody(def, low = false) {
     // q: 0..1 down the thigh, 1..2 down the shin.
     const legY = (q) => thY - (q <= 1 ? q * LT : LT + (q - 1) * LS);
     const legBones = (q) => (q < 1.3 ? [BONE.th[li], BONE.kn[li], smoothstep(1 - 0.17, 1 + 0.19, q)] : [BONE.kn[li], BONE.an[li], 0]);
-    // Inner thighs shade each other.
-    const legAo = (q) => (q > 0.7 ? 1 : (j, px) => 1 - 0.25 * (1 - q / 0.7) * smoothstep(0.1, 1, (-s * (px - lx)) / 0.08));
+    // Inner thighs shade each other (not at the very top, where the legs merge into the evenly
+    // lit pelvis).
+    const legAo = (q) => (q > 0.7 || q < 0.1 ? 1 : (j, px) => 1 - 0.25 * smoothstep(0.1, 0.3, q) * (1 - q / 0.7) * smoothstep(0.1, 1, (-s * (px - lx)) / 0.08));
     const legRing = (q, extra, color, surf, ao = null, minR = 0) => {
       const [rx, rz, cz] = LEG(q);
       return { p: ring(lx, legY(q), cz, Math.max(rx + extra, minR), Math.max(rz + extra, minR), segL, 2), color, surf, bones: legBones(q), ao: ao ?? legAo(q) };
@@ -1065,8 +1095,9 @@ export function buildBody(def, low = false) {
     const sockRing = (q, extra, color = sockCol) => legRing(q, extra, color, SURF.cloth, 1);
     if (shorts) {
       const hemQ = 0.83;
-      const qs = (low ? [0, 0.3, 0.62, hemQ] : [0, 0.14, 0.3, 0.45, 0.62, 0.74, hemQ]).map((q) => legRing(q, 0.016, pants, pantsSurf, null, 0.083));
-      B.loft([...hipDome(0.016), ...qs], { capStart: 0.012, uRep: 2 });
+      // Snug at the waistband, baggy towards the hem.
+      const qs = (low ? [0, 0.3, 0.62, hemQ] : [0, 0.14, 0.3, 0.45, 0.62, 0.74, hemQ]).map((q) => legRing(q, lerp(0.008, 0.016, smoothstep(0, 0.3, q)), pants, pantsSurf, null, 0.083));
+      B.loft([...hipDome(0.008), ...qs], { capStart: 0.012, uRep: 2 });
       hem(hemQ, 0.016, 0.083, LEG(hemQ)[0] + 0.001);
       // Bare knee and calf.
       B.loft(
@@ -1467,7 +1498,12 @@ export function buildHeadGeometry(def, low = false, fallbackFace = false) {
       // Photo weight: full on surfaces that face forward, fading on the turn of the cheeks, under
       // the jaw, above the hairline and towards the edge of the picture.
       const edge = smoothstep(0, 0.06, Math.min(u, 1 - u, vImg, 1 - vImg));
-      const wf = smoothstep(0.3, 0.62, nz) * smoothstep(-0.8, -0.35, ny) * smoothstep(hlFront + 0.036, hlFront + 0.012, y) * edge;
+      let wf = smoothstep(0.3, 0.62, nz) * smoothstep(-0.8, -0.35, ny) * smoothstep(hlFront + 0.036, hlFront + 0.012, y) * edge;
+      if (f.cut) {
+        const [uTop, vTop, uBottom, vBottom] = f.cut;
+        const uLine = lerp(uTop, uBottom, clamp((vImg - vTop) / (vBottom - vTop), 0, 1));
+        wf *= 1 - smoothstep(uLine - 0.035, uLine + 0.035, u) * smoothstep(vTop - 0.08, vTop, vImg);
+      }
 
       // Baked skin colour for everything the photo does not cover.
       let c = skin;
