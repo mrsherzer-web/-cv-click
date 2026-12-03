@@ -7,15 +7,17 @@
  *                              loungers, umbrellas, cabanas under a pergola, the bar, the DJ booth, palms + planters, festoon
  *                              lights, floats, the towel cart and the party crowd. Registers itself in H.mods (update).
  *  HPool.clear()               removes everything (and every runtime patch: HX.groundY / HX.deckY / Heist.walk).
- *  HPool.open(H, { car, from: 'jump' | 'pool', onJump, onLanded, onSpotted, onCaught, onExit, clearPolice: true })
+ *  HPool.open(H, { from: 'jump' | 'pool', car, onJump, onLanded, onSpotted, onCaught, onExit, autoJump: true, music: true,
+ *                   cops: 4 (3 on low), copDelay: 9 })
  *                              starts the section. from 'jump' (default): the jump trigger is armed (HPool.jumpZone) and fires
  *                              by itself when the player's car comes through the gate at speed; from 'pool' (the checkpoint):
  *                              the NOX already lies on the pool floor and Gefen surfaces next to it. Then: swim -> climb out ->
  *                              the police arrive and search -> robe + shades at the towel cart (E) -> the exit -> onExit(r).
- *                              r = { disguised, spotted, time, wet }. onSpotted(n) when a cop recognises him (a foot chase
+ *                              r = { disguised, spotted, chased, time, wet }. onSpotted() when a cop recognises him (a foot chase
  *                              starts), onCaught() when a cop gets him. The story reacts (retry = HPool.open(H, {from:'pool'})).
  *  HPool.close()               ends the section (the cops leave, the patches go), the club stays.
- *  HPool.jump(car, onLanded)   the scripted launch (also callable directly): ramp, slow motion, splash, the car sinks.
+ *  HPool.jump(car, onLanded, { clearPolice: true })  the scripted launch (also callable directly): ramp, slow motion,
+ *                              splash, the car sinks, Gefen swims up (onLanded when he surfaces and control returns).
  *  HPool.jumpZone              {x0, z0, x1, z1, minSpeed}: where the trigger fires (the entry court behind the gate).
  *  HPool.inJumpZone(car)       true when the car is in the zone, moving into the club fast enough.
  *  HPool.pickup                {x, z, h}: Ido's lux at the kerb outside the north-west exit (h = car heading).
@@ -23,8 +25,9 @@
  *  HPool.exit                  {x0, z0, x1, z1}: the pedestrian exit (reaching it = onExit).
  *  HPool.cover                 {x0, z0, x1, z1}: the pergola (HBeach.addCover is called with it when HBeach exists).
  *  HPool.swim                  { on, depth, wading, climbing }: the swim state (read-only).
- *  HPool.phase                 'idle' | 'armed' | 'jump' | 'sink' | 'swim' | 'search' | 'chase' | 'exit' | 'caught'.
- *  HPool.update(dt)            driven by H.mods (a second call in the same frame is ignored).
+ *  HPool.phase                 'idle' | 'approach' | 'jump' | 'swim' | 'search' | 'caught' | 'done' (cop states: enter / patrol /
+ *                              guard / investigate / chase).
+ *  HPool.update(dt)            driven by H.mods.
  *  HPool.shots                 camera setups {x,y,z,lx,ly,lz,fov} for tests / the story: gate, pool, party, deck, under.
  *  HPool.wet(rig, k)           helper: wet + drip on an HHD rig (no-op on stock rigs).
  *  HPool.stop()                = clear() (for Heist.stop()).
@@ -541,7 +544,7 @@ Object.assign(HPool, {
       vec3 Tr = exp(-uSig * L);
       col = col * Tr + uScat * (1.0 - Tr);
       // bodies (not the tiles): a turquoise cast that deepens with the path (multiplicative: it keeps their shading)
-      if (caus < 0.9 && above > 0.5) { float k = 1.0 - exp(-L * 0.6); col *= mix(vec3(1.0), vec3(0.3, 0.85, 0.95), k); col += uSunCol * vec3(0.002, 0.014, 0.016) * k; }
+      if (caus < 0.9 && above > 0.5) { float k = 1.0 - exp(-L * 1.0); col *= mix(vec3(1.0), vec3(0.3, 0.85, 0.95), k); col += uSunCol * vec3(0.002, 0.014, 0.016) * k; }
       return col;
     }`,
   // the basin: refraction of the tiles through the waves, caustics, pool lights, absorption along the view path
@@ -1110,8 +1113,29 @@ Object.assign(HPool, {
     if (this.cb.music !== false) this.playMusic(true);
     const p = H.player; if (p && p.rig) this.submerge(p.rig.group);
     if (p && p.inCar) this.submerge(p.inCar.rig.group);
+    if (this.cb.from === 'pool') this.atPool();
     return true;
   },
+  // the retry checkpoint: the NOX already rests on the deep end's floor, Gefen treads water beside it
+  atPool() {
+    const H = this.H, p = H.player, x = 325.9, z = 165, h = Math.PI / 2;
+    let car = this.sunk || this.cb.car || (p && p.inCar) || null;
+    if (!car) { try { car = HVehicle.make('nox', x, z, h); } catch (e) { console.warn(e); car = null; } }
+    if (car) {
+      if (H.car === car) H.car = null; if (HVehicle.player === car) HVehicle.player = null; if (H.cars) { const i = H.cars.indexOf(car); if (i >= 0) H.cars.splice(i, 1); }
+      const g = car.rig.group; g.position.set(x, this.floorY(x, z), z); g.rotation.set(0, h, 0); g.visible = true; if (car.rig.body) car.rig.body.rotation.set(0, 0, 0);
+      car.x = x; car.z = z; car.h = h; car.vx = car.vz = car.vF = 0; if (car.inp) { car.inp.throttle = 0; car.inp.handbrake = true; }
+      if (car.rig.setLights) car.rig.setLights(false); this.submerge(g); this.sunk = car;
+    }
+    if (p) { p.inCar = null; p.x = 323.2; p.z = 162.8; p.y = 0; p.vx = p.vz = 0; p.h = 0; p.anim = 'idle'; p.rig.group.visible = true; if (p.rig.setWet) p.rig.setWet(1);
+      if (p.rig.outfitHD === 'robe' && p.rig.setOutfit) p.rig.setOutfit('hoodie'); if (p.rig.setShades) p.rig.setShades(false); this.submerge(p.rig.group); }
+    this.phase = 'swim'; this.swim.on = true; this.swim.prone = 0; this.tLand = this.t; this.wetK = 1;
+    H.state = 'play'; H.timeScale = 1; if (H.cam) { H.cam.yaw = 0; H.cam.pitch = 0.18; }
+    this._camMine = (dt, cam) => this.playCam(dt, cam); H.camOverride = this._camMine;
+    if (p) this.poke(p.x, p.z, 0.08, 0.9, 0.5);
+    this.say('pl_swim'); this.objective();
+  },
+  wet(rig, k) { if (rig && rig.setWet) rig.setWet(k); },
   close() {
     const H = this.H; if (!H) return;
     this.active = false; this.phase = 'idle'; this.patchWalk(false); this.hud(false);
@@ -1210,6 +1234,7 @@ Object.assign(HPool, {
   jump(car, onLanded, o) {
     const H = this.H; if (!car || this.J) return false; o = o || {};
     if (!this.active) this.open(H, { onLanded, autoJump: false }); else if (onLanded) this.cb.onLanded = onLanded;
+    if (this.cb.onJump) { try { this.cb.onJump(); } catch (e) { console.error(e); } }
     const sp = Math.max(15, Math.hypot(car.vx, car.vz)), x0 = car.x, z0 = car.z, pts = [];
     if (x0 < 292) { const fx = Math.sin(car.h), fz = Math.cos(car.h), x1 = 293.2, z1 = 165, L = Math.max(2, Math.hypot(x1 - x0, z1 - z0)) * 1.05;
       for (let i = 0; i <= 20; i++) { const s = i / 20, a = 2 * s * s * s - 3 * s * s + 1, b = s * s * s - 2 * s * s + s, c = -2 * s * s * s + 3 * s * s, d = s * s * s - s * s;
