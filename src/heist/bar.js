@@ -201,6 +201,7 @@ const HBar = {
       rig.base = undefined; rig.reach = undefined;
       try { rig.setPose('idle', 0, 1); } catch (e) {}
       if (!m.mine && p.parent && p.parent !== this.scene) p.parent.add(g);
+      else if (m.mine && rig.mesh && rig.mesh.skeleton) { try { rig.mesh.skeleton.dispose(); } catch (e) {} } // a rig built here (no crew lent, the lab) is dropped: free its bone texture
     }
     if (H.extraScenes) { const i = H.extraScenes.indexOf(this.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     for (const l of this._lights) { if (l.shadow && l.shadow.map) { try { l.shadow.map.dispose(); } catch (e) {} } }
