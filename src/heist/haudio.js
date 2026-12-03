@@ -371,6 +371,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function engine(p) {
     if (!ready()) return;
     p = p || {};
+    if (engVoice === 'hyper' || p.voice === 'hyper') { var fv = S.voices.engine; if (fv && !fv.dead && !fv.killAt) { holdAt(fv.out.gain, now()); vrelease(fv, now(), 0.05, 0.5); fv.override = 0; } hyper(p); return; }   // mission 3: the NOX
     var v = S.voices.engine, t = now();
     var on = !!p.on && enabled(), rpm = clamp(p.rpm != null ? p.rpm : 800, 300, 9000), thr = clamp(p.throttle, 0, 1), spd = Math.abs(num(p.speed, 0));
     var gear = p.gear != null ? (p.gear | 0) : null;
@@ -559,8 +560,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function ambience(level, opts) {
     if (!ready()) return;
     if (opts && (opts.crowd != null || opts.suburb != null) && scene(level, opts)) return;
+    if (bed3Has(opts)) { bed3(level, opts); return; }     // mission 3: { beach, apartment, sea, airfield }
     var l = enabled() ? clamp(level, 0, 1) : 0, v = S.voices.amb, t = now(), fresh = false;
     if (l >= 0.01) sceneOff(t);            // the city bed is back: a scene bed gives way
+    if (l >= 0.01) bed3City(t);            // ...and so do mission 3's apartment / sea / airfield (the beach stays)
     if (!v) { if (l < 0.01) return; v = ambBuild(); fresh = true; }
     v.seen = t;
     if (l < 0.01) { if (!v.killAt) vrelease(v, t, 0.4, 3); v.level = 0; return; }
@@ -870,8 +873,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function mufGlide(p, f, t, dur) { holdAt(p, t); p.exponentialRampToValueAtTime(f, t + dur); }
   function muffle(k, fade) { if (ready()) mufSet(clamp(k, 0, 1), clamp(fade != null ? fade : 0.25, 0.01, 8)); }
   function mufSet(k, dur) {
-    var t = now(), f = mufF(k), g = 1 - 0.4 * k, m = S.muf;
-    if (!m && k < 0.001) { S.mufK = 0; return; }
+    var ke = Math.max(k, (S.uwK || 0) * 0.95);   // under water (mission 3) the music sinks with everything else: the deeper of the two wins
+    var t = now(), f = mufF(ke), g = 1 - 0.4 * ke, m = S.muf;
+    if (!m && ke < 0.001) { S.mufK = 0; return; }
     if (!m) {
       var c = S.ctx; m = S.muf = { a: c.createBiquadFilter(), b: c.createBiquadFilter(), g: c.createGain() };
       m.a.type = m.b.type = 'lowpass'; m.a.Q.value = 0.55; m.b.Q.value = 0.8; m.a.frequency.value = m.b.frequency.value = mufF(S.mufK || 0);
@@ -950,8 +954,19 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (name === 'alarm') { alarmStart(o.level != null ? clamp(o.level, 0, 1) : 0.8); return; }
     if (name === 'alarmHouse') { alarmHouseStart(o.level != null ? clamp(o.level, 0, 1) : 0.8); return; }
     if (name === 'alarmStop') { var al = S.voices.alarm; if (al) vrelease(al, t, 0.08, 0.6); var ah = S.voices.alarmH; if (ah) vrelease(ah, t, 0.08, 0.6); return; }
+    // mission 3's states: the chopper and the water (like the alarm, they start and stop even while muted)
+    if (name === 'underwater') { underwater(o.level != null ? o.level : 1, o.fade, o.bubbles); return; }
+    if (name === 'heliLoop') { heli(o, true); return; }
+    if (name === 'heliStop') { var hl = S.voices.heli; if (hl && !hl.dead) { hl.held = false; if (!hl.killAt) vrelease(hl, t, o.fade != null ? clamp(o.fade, 0.05, 8) / 3 : 0.4, 3); } return; }
     if (!enabled()) return;
-    if (name === 'engineStart') { if (lastSfx[name] && t - lastSfx[name] < gap) return; lastSfx[name] = t; engineStart(); return; }
+    if (name === 'engineStart' || name === 'hyperStart') {
+      if (lastSfx.engineStart && t - lastSfx.engineStart < GAP.engineStart) return;
+      lastSfx.engineStart = t;
+      if (name === 'hyperStart') { lastStartT = -9; engineVoice('hyper'); }
+      lastStartT = t;
+      if (engVoice === 'hyper') hyperStart(); else engineStart();
+      return;
+    }
     var inten = clamp(o.intensity != null ? o.intensity : 0.7, 0, 1);
     if (gap && lastSfx[name] != null && t - lastSfx[name] < gap && t >= lastSfx[name]) {
       if (!(name === 'crash' && inten > (lastSfx._crashI || 0) + 0.25)) return;
@@ -961,7 +976,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (name === 'crash') lastSfx._crashI = inten;
     var fn = SFX[name];
     shotName = name;
-    zg = !!C3B[name];
+    zg = !!(C3B[name] || C3G[name]);
     if (fn) fn(t, o, inten, o.pan != null ? clamp(o.pan, -1, 1) : 0, (o.vol != null ? clamp(o.vol, 0, 2) : 1) * (TRIM[name] || 1));
     zg = false;
   }
@@ -2178,6 +2193,1040 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     tone({ t: t + 0.018, f: 1300 * k, d: 0.02, a: 0.0004, v: 0.03 * vol, pan: p });
   };
 
+  /* ================================================================ chapter 3 mission 3 (GEFEN): sounds, voices, beds */
+
+  /* ---------------------------------------------------------------- chapter 3, mission 3 "GEFEN": the news on the couch (the TV, the
+     remote, static, the crew cracking up, a pillow, the phone call), the switch, the NOX (a V12 hypercar voice: engineVoice('hyper'),
+     its start, the scissor doors), the news chopper (heli(): positional - distance, air absorption, doppler, cover), the police PA, the
+     pool (the big splash, under water, swimming, dripping, the party screaming, the robe), the villa (champagne) and the jet (the
+     door, the spool-up, the take-off roll over the runway lights, the cabin chime, the seat belt; jet(): the same engines from the
+     cabin or from outside). Same primitives, level targets and [gap, trim, class] table as mission 2. Everything new is built lazily
+     and seeded, so the older chapters render sample-for-sample as before. o.far (0..1) = farther away (one lowpass for every layer);
+     o.tv (0..1) = heard through the living-room TV (a band-limited speaker in a small room: the news sounds default to it). */
+  var C3G = {
+    newsSting: [0.8, 0.66, 2], newsWhoosh: [0.12, 2.5, 1], tvClick: [0.05, 2.15, 2], channelStatic: [0.1, 0.75, 1], laughCrew: [0.6, 1.2, 2],
+    pillowThud: [0.15, 1.05, 2], phoneRing: [0.3, 1.7, 2], phoneDial: [0.5, 1.55, 2], phoneHangup: [0.4, 2.75, 2], callTone: [0.5, 2.9, 2],
+    phoneSirens: [0.5, 0.95, 1], skyWhoosh: [0.6, 0.95, 2], scissorDoor: [0.4, 1.65, 2], hyperStart: [1, 1, 2], carDoorThunk: [0.15, 1, 2],
+    megaphone: [0.6, 0.85, 2], splashBig: [1, 0.9, 2], swimStroke: [0.12, 2.15, 1], dripping: [0.4, 1.55, 1], poolCrowdScream: [1, 1.1, 2],
+    robeRustle: [0.3, 1.8], champagnePop: [0.5, 1.95, 2], jetDoor: [0.8, 0.92, 2], jetSpool: [1, 1, 2], jetTakeoff: [2, 1, 2],
+    cabinDing: [0.4, 2.3, 2], seatbeltClick: [0.08, 2.3, 2], airfieldWind: [0.6, 1.4, 1]
+  };
+  for (var c3g in C3G) { GAP[c3g] = C3G[c3g][0]; TRIM[c3g] = C3G[c3g][1]; if (C3G[c3g][2] === 1) LOWPRIO[c3g] = 1; else if (C3G[c3g][2] === 2) CRIT[c3g] = 1; }
+  var TVDEF = { newsSting: 1, newsWhoosh: 1, channelStatic: 1 };   // the TV's own sounds: o.tv defaults to 1 (pass tv: 0 for a dry sting)
+  // where a sound is heard: o.tv (the TV speaker + a small room) and / or o.far (distance lowpass). Returns the destination for all of its
+  // layers (undefined = the normal dry path); torn down by the housekeeping tick after d seconds
+  function hearIn(t, o, d, name) {
+    var tv = clamp(o.tv != null ? o.tv : (TVDEF[name] ? 1 : 0), 0, 1), far = clamp(o.far, 0, 1);
+    if (tv < 0.02 && far < 0.02) return undefined;
+    var c = S.ctx, nodes = [], inp = c.createGain(), head = inp; nodes.push(inp);
+    if (tv >= 0.02) {
+      var hp = c.createBiquadFilter(), pk = c.createBiquadFilter(), lp = c.createBiquadFilter(), rd = c.createDelay(0.05), rg = c.createGain(), vs = c.createGain();
+      hp.type = 'highpass'; hp.frequency.value = 20 + 170 * tv; hp.Q.value = 0.9;
+      pk.type = 'peaking'; pk.frequency.value = 2700; pk.Q.value = 1; pk.gain.value = 4 * tv;
+      lp.type = 'lowpass'; lp.frequency.value = 20000 * Math.pow(0.33, tv); lp.Q.value = 0.7;
+      rd.delayTime.value = 0.0095; rg.gain.value = 0.28 * tv; vs.gain.value = 0.3 * tv;      // the wall behind the couch, the room
+      head.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(rd); rd.connect(rg); head = c.createGain(); lp.connect(head); rg.connect(head);
+      head.connect(vs); vs.connect(S.gen.verb);
+      nodes.push(hp, pk, lp, rd, rg, vs, head);
+    }
+    if (far >= 0.02) { var f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.6; f.frequency.value = 9000 * Math.pow(0.07, far); head.connect(f); head = f; nodes.push(f); }
+    head.connect(S.gen.dry);
+    S.reap.push({ at: t + d + 1.5, fn: function () { nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} }); } }); wake();
+    return inp;
+  }
+  // a small one-shot chain for o.dest (a phone earpiece, the police horn...): [[type, f, q, gain]] filters + optional shaper curve
+  function chainIn(t, d, spec, curve, verb, echo, og) {   // og: the output level (after a curve the input level only sets the drive)
+    var c = S.ctx, nodes = [], inp = c.createGain(), head = inp; nodes.push(inp);
+    if (curve) { var sh = c.createWaveShaper(); sh.curve = curve; head.connect(sh); head = sh; nodes.push(sh); }
+    spec.forEach(function (s) { var f = c.createBiquadFilter(); f.type = s[0]; f.frequency.value = s[1]; f.Q.value = s[2] != null ? s[2] : 0.7; if (s[3] != null) f.gain.value = s[3]; head.connect(f); head = f; nodes.push(f); });
+    var out = c.createGain(); if (og != null) out.gain.value = og; head.connect(out); out.connect(S.gen.dry); nodes.push(out);
+    if (verb) { var vs = c.createGain(); vs.gain.value = verb; out.connect(vs); vs.connect(S.gen.verb); nodes.push(vs); }
+    if (echo) { var es = c.createGain(); es.gain.value = echo; out.connect(es); es.connect(echoIn()); nodes.push(es); }
+    S.reap.push({ at: t + d + 1.5, fn: function () { nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} }); } }); wake();
+    return inp;
+  }
+  // a voice: a glottal buzz (saw) and breath (noise), each gated per syllable, through a cascade of formant peaks (spectral tilt +
+  // F1..F3). syl: [[at, dur, k0, k1, amp, breath]] (pitch f0*k0 -> f0*k1 across the syllable, breath = the "h" at its onset).
+  // o: f0, form [[f, q, dB] x3], form2 (the vowel the formants glide to over each syllable), tilt (lowpass Hz), rough (jitter cents),
+  // vib [Hz, cents], v, pan, dest, verb. 9 nodes (+2 rough, +2 vib, +1 pan) for any number of syllables
+  function vox(t, o) {
+    var c = S.ctx, src = c.createOscillator(), og = c.createGain(), nz = c.createBufferSource(), ng = c.createGain(), tl = c.createBiquadFilter(), g = c.createGain(), nodes = [src, og, nz, ng, tl, g];
+    var f0 = o.f0, syl = o.syl, F = o.form, F2 = o.form2 || null, i, end = t;
+    src.type = 'sawtooth'; og.gain.value = 0; ng.gain.value = 0; g.gain.value = 0;
+    nz.buffer = S.white; nz.loop = true;
+    tl.type = 'lowpass'; tl.frequency.value = o.tilt || 3800; tl.Q.value = 0.5;
+    src.connect(og); nz.connect(ng); og.connect(tl); ng.connect(tl);
+    var pk = [], head = tl;
+    for (i = 0; i < 3; i++) { var p = c.createBiquadFilter(); p.type = 'peaking'; p.frequency.value = F[i][0]; p.Q.value = F[i][1]; p.gain.value = F[i][2]; head.connect(p); head = p; pk.push(p); nodes.push(p); }
+    head.connect(g);
+    for (i = 0; i < syl.length; i++) {
+      var s = syl[i], a = t + s[0], d = Math.max(0.03, s[1]), amp = s[4], br = s[5] || 0, h = br > 0 ? Math.min(0.06, d * 0.3) : 0;
+      src.frequency.setValueAtTime(f0 * s[2], a); src.frequency.exponentialRampToValueAtTime(f0 * s[3], a + d);
+      if (h) { ng.gain.setTargetAtTime(amp * br, a, 0.006); ng.gain.setTargetAtTime(amp * br * 0.12, a + h, 0.02); }
+      else ng.gain.setTargetAtTime(amp * 0.06, a, 0.01);
+      og.gain.setTargetAtTime(amp, a + h * 0.7, o.atk || 0.012);
+      og.gain.setTargetAtTime(0, a + d * 0.72, d * 0.12); ng.gain.setTargetAtTime(0, a + d * 0.8, d * 0.1);
+      if (F2) for (var k = 0; k < 3; k++) { pk[k].frequency.setValueAtTime(F[k][0], a); pk[k].frequency.linearRampToValueAtTime(F2[k][0], a + d); }
+      if (a + d > end) end = a + d;
+    }
+    if (o.rough) { var j = c.createBufferSource(), jg = c.createGain(); j.buffer = S.smooth; j.loop = true; j.playbackRate.value = o.roughRate || 9; jg.gain.value = o.rough; j.connect(jg); jg.connect(src.detune); j.start(t, Math.random() * 3); j.stop(end + 0.3); nodes.push(j, jg); }
+    if (o.vib) { var l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1]; l.connect(lg); lg.connect(src.detune); l.start(t); l.stop(end + 0.3); nodes.push(l, lg); }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v, t + 0.01); g.gain.setValueAtTime(o.v, end); g.gain.linearRampToValueAtTime(0, end + 0.2);
+    route(g, o, nodes);
+    src.start(t); nz.start(t, Math.random() * 1.5); src.stop(end + 0.3); nz.stop(end + 0.3); finish(src, nodes);
+    return end;
+  }
+  // syllables of a laugh: n "ha"s, fast then tiring, each a little lower; an inhale at the end
+  function haSyl(n, rate, k0, fall) {
+    var s = [], at = 0, k = k0;
+    for (var i = 0; i < n; i++) { var d = (0.11 + 0.03 * Math.random()) * (5 / rate) * (1 + i * 0.04); s.push([at, d, k * 1.04, k * (0.93 - 0.03 * Math.random()), (1 - i * 0.5 / n) * rnd(0.75, 1), 0.7]); at += d + rnd(0.015, 0.05); k *= fall; }
+    s.push([at + 0.05, 0.28, 0.9, 1.15, 0.22, 1]);
+    return s;
+  }
+  // DTMF keypad pairs and a phone's earpiece / small speaker
+  var DTMF = [[941, 1336], [697, 1209], [697, 1336], [697, 1477], [770, 1209], [770, 1336], [770, 1477], [852, 1209], [852, 1336], [852, 1477]];
+  function phoneIn(t, d, o) { return chainIn(t, d, [['highpass', 330, 0.8], ['peaking', 1800, 1.1, 4], ['lowpass', 3300, 1]], S.cSoft, (o && o.room) || 0.05, 0); }
+  // one water droplet: a bubble's upward chirp (the Minnaert resonance as the cavity collapses) and a tiny click
+  function drop(t, f, v, p, dest) {
+    tone({ t: t, f: f, f1: f * rnd(1.35, 1.7), sweep: rnd(0.012, 0.03), d: rnd(0.035, 0.07), a: 0.0015, v: v, pan: p, dest: dest });
+    if (Math.random() < 0.5) noise({ t: t, d: 0.004, a: 0.0005, v: v * 0.5, flt: { type: 'highpass', f: 5000 }, pan: p, dest: dest });
+  }
+
+  /* ---- the news on the couch */
+  SFX.newsSting = function (t, o, I, p, vol) {
+    // CHANNEL 99's ident: three staccato pickups, the big hit (brass + strings + timpani + sub), a glockenspiel motif and a ticking pulse
+    var dest = hearIn(t, o, 3.5, 'newsSting'), st = [0, 0.107, 0.214], hit = t + 0.43, i;
+    noise({ t: t, buf: S.pink, d: 0.03, a: 0.42, v: 0.14 * vol, flt: { type: 'bandpass', f: 600, f1: 5200, q: 1.6, dur: 0.42 }, dest: dest });
+    st.forEach(function (x, j) {
+      brass(t + x, [38, 50, 57], 0.09, (0.22 + j * 0.05) * vol, { cut0: 500, cut1: 2600, open: 0.012, hold: 0.02, dest: dest });
+      tone({ t: t + x, f: 98, f1: 72, d: 0.12, a: 0.002, v: 0.3 * vol, dest: dest });
+    });
+    laterZ(hit, function (hit) {           // the hit is built when due (the pickups have let their nodes go by then)
+    brass(hit, [38, 50, 57, 62, 64, 69], 2.1, 0.55 * vol, { cut0: 700, cut1: 4200, open: 0.04, hold: 0.5, cutEnd: 500, spread: 11, verb: 0.5, dest: dest });
+    chord({ t: hit, notes: [62, 69, 74, 76], type: 'sawtooth', det: 7, a: 0.03, hold: 0.6, d: 1.6, v: 0.11 * vol, flt: { type: 'lowpass', f: 3200, f1: 900, dur: 2 }, verb: 0.6, dest: dest });
+    tone({ t: hit, f: 92, f1: 68, sweep: 0.12, d: 0.9, a: 0.002, v: 0.7 * vol, dest: dest });                        // timpani
+    noise({ t: hit, d: 0.5, a: 0.002, v: 0.22 * vol, flt: { type: 'lowpass', f: 700, f1: 160, dur: 0.4 }, dest: dest, verb: 0.4 });
+    tone({ t: hit, f: 58, f1: 30, d: 1.1, a: 0.003, v: 0.6 * vol, dest: dest });                                     // sub
+    noise({ t: hit, d: 1.6, a: 0.004, v: 0.1 * vol, flt: { type: 'highpass', f: 5200 }, flt2: { type: 'peaking', f: 8000, q: 1, g: 4 }, dest: dest, verb: 0.4 });
+    });
+    laterZ(hit + 0.12, function (x) {
+      [81, 86, 88, 93].forEach(function (m, j) { bell(x + j * 0.135, mtof(m), [[1, 1, 1], [2.76, 0.3, 0.4], [5.4, 0.12, 0.25]], 0.9, 0.06 * vol, { dest: dest, verb: 0.5 }); });
+      for (i = 0; i < 8; i++) noise({ t: x + 0.09 + i * 0.214, d: 0.012, a: 0.0005, v: (0.07 - i * 0.006) * vol, flt: { type: 'bandpass', f: 4200, q: 5 }, dest: dest });
+    });
+  };
+  SFX.newsWhoosh = function (t, o, I, p, vol) {
+    // a graphics transition: an airy swish across the screen into a soft low thud, a glassy shimmer on top
+    var d = clamp(o.duration || 0.5, 0.2, 2), dest = hearIn(t, o, d + 1, 'newsWhoosh'), sw = sweepPan(t, d, -0.7, 0.7);
+    noise({ t: t, buf: S.pink, d: d * 0.4, a: d * 0.6, v: 0.3 * vol, flt: { type: 'bandpass', f: 350, f1: 4200, q: 1.3, dur: d * 0.6 }, flt2: { type: 'lowpass', f: 9000 }, dest: dest || sw || undefined });
+    tone({ t: t + d * 0.2, f: 2600, f1: 3900, sweep: d * 0.5, d: d * 0.5, a: d * 0.3, v: 0.018 * vol, verb: 0.5, dest: dest });
+    tone({ t: t + d * 0.62, f: 110, f1: 42, d: 0.32, a: 0.003, v: 0.4 * vol, dest: dest });
+    noise({ t: t + d * 0.62, d: 0.16, a: 0.002, v: 0.08 * vol, flt: { type: 'lowpass', f: 900 }, dest: dest });
+  };
+  SFX.tvClick = function (t, o, I, p, vol) {
+    // the remote's rubber button (click + dome), then the set switching over: a relay tick and the audio's tiny pop
+    noise({ t: t, d: 0.005, a: 0.0004, v: 0.22 * vol, flt: { type: 'bandpass', f: 4300, q: 2 }, pan: p });
+    tone({ t: t + 0.003, f: 620, f1: 380, d: 0.02, a: 0.0006, v: 0.1 * vol, pan: p });
+    noise({ t: t + 0.07, d: 0.006, a: 0.0005, v: 0.1 * vol, flt: { type: 'bandpass', f: 2400, q: 3 } });
+    tone({ t: t + 0.072, f: 140, f1: 70, d: 0.05, a: 0.001, v: 0.18 * vol });
+  };
+  SFX.channelStatic = function (t, o, I, p, vol) {
+    // between channels: a burst of bright static with crackle and a digital stutter (o.duration)
+    var d = clamp(o.duration || 0.35, 0.08, 3), dest = hearIn(t, o, d + 0.5, 'channelStatic');
+    noise({ t: t, d: 0.04, hold: d - 0.06, a: 0.004, v: 0.24 * vol, flt: { type: 'highpass', f: 900 }, flt2: { type: 'peaking', f: 5500, q: 0.8, g: 5 }, dest: dest });
+    arc(t, d, 3000, 0.4 * vol, { rate: 26, q: 0.7, hold: d * 0.5, dest: dest });
+    for (var i = 0; i < Math.min(6, 2 + d * 8); i++) tone({ t: t + rnd(0, d * 0.8), type: 'square', f: rnd(300, 2400), d: 0.018, a: 0.001, v: 0.04 * vol, flt: { type: 'lowpass', f: 5000 }, dest: dest });
+  };
+  SFX.laughCrew = function (t, o, I, p, vol) {
+    // the friends cracking up on the couch: 2-5 men's laughs (o.intensity), each its own voice and timing, a slap on a thigh
+    var n = 2 + Math.round(I * 3), dest = hearIn(t, o, 3.5, 'laughCrew');
+    var vowels = [[[720, 4, 15], [1150, 5, 12], [2500, 7, 8]], [[520, 4, 15], [1650, 6, 11], [2550, 7, 8]], [[600, 4, 14], [950, 5, 12], [2400, 7, 7]]];
+    for (var i = 0; i < n; i++) {
+      var at = t + (i ? rnd(0.05, 0.45) : 0), f0 = rnd(102, 150), F = vowels[i % 3], rate = rnd(4.5, 6);
+      var syl = haSyl(3 + Math.round(rnd(1, 4) * (0.6 + 0.6 * I)), rate, rnd(1.05, 1.25), rnd(0.95, 0.985));
+      vox(at, { f0: f0, syl: syl, form: F, tilt: 3200, rough: 30, v: rnd(0.16, 0.24) * vol, pan: clamp(p + (i - (n - 1) / 2) * 0.32, -1, 1), dest: dest, verb: 0.12 });
+    }
+    if (I > 0.5) { var s = t + rnd(0.2, 0.5); noise({ t: s, d: 0.04, a: 0.001, v: 0.32 * vol, flt: { type: 'bandpass', f: 1300, q: 1 }, pan: rnd(-0.5, 0.5), dest: dest }); tone({ t: s, f: 160, f1: 90, d: 0.05, a: 0.001, v: 0.2 * vol, dest: dest }); }
+  };
+  SFX.pillowThud = function (t, o, I, p, vol) {
+    // a pillow landing on someone: a fluffy air "fwump", a dull body thump, the fabric settling
+    var v = (0.55 + 0.45 * I) * vol;
+    noise({ t: t, buf: S.pink, d: 0.17, a: 0.008, v: 0.55 * v, flt: { type: 'lowpass', f: 1100, f1: 260, dur: 0.15 }, pan: p, verb: 0.08 });
+    tone({ t: t + 0.004, f: 92, f1: 52, d: 0.14, a: 0.003, v: 0.55 * v, pan: p });
+    noise({ t: t + 0.03, d: 0.26, a: 0.02, v: 0.06 * v, flt: { type: 'bandpass', f: 2600, q: 0.9 }, pan: p });
+  };
+  SFX.phoneRing = function (t, o, I, p, vol) {
+    // one cycle of an (original) marimba ringtone from a phone's small speaker, optionally buzzing on a table (o.vibrate)
+    var dest = phoneIn(t, 2.2, { room: 0.12 }), mel = [[0, 88], [0.13, 83], [0.26, 80], [0.39, 83], [0.65, 88], [0.78, 90], [0.91, 87], [1.04, 83]];
+    if (o.far) dest = hearIn(t, o, 2.5) || dest;
+    mel.forEach(function (n) { var f = mtof(n[1]); bell(t + n[0], f, [[1, 1, 1], [3.93, 0.32, 0.18], [9.2, 0.1, 0.07]], 0.32, 0.12 * vol, { pan: p, dest: dest }); });
+    if (o.vibrate) for (var k = 0; k < 2; k++) { var b = t + k * 0.6; tone({ t: b, type: 'square', f: 165, d: 0.05, hold: 0.35, a: 0.01, v: 0.05 * vol, flt: { type: 'bandpass', f: 330, q: 2 }, pan: p }); noise({ t: b, d: 0.05, hold: 0.35, a: 0.01, v: 0.04 * vol, flt: { type: 'bandpass', f: 2200, q: 2 }, pan: p }); }
+  };
+  SFX.phoneDial = function (t, o, I, p, vol) {
+    // tapping a number: o.n (7) keypad tones, a little uneven, then the call connecting (a soft rising two-note)
+    var n = clamp(o.n || 7, 1, 12) | 0, at = t, dest = phoneIn(t, n * 0.2 + 1, { room: 0.08 });
+    for (var i = 0; i < n; i++) {
+      var dt = DTMF[(Math.random() * 10) | 0];
+      noise({ t: at, d: 0.006, a: 0.0005, v: 0.05 * vol, flt: { type: 'bandpass', f: 3800, q: 2 }, pan: p });
+      tone({ t: at, f: dt[0], d: 0.03, hold: 0.06, a: 0.003, v: 0.05 * vol, dest: dest });
+      tone({ t: at, f: dt[1], d: 0.03, hold: 0.06, a: 0.003, v: 0.045 * vol, dest: dest });
+      at += rnd(0.13, 0.24);
+    }
+    tone({ t: at + 0.15, f: mtof(76), d: 0.12, a: 0.004, v: 0.05 * vol, dest: dest }); tone({ t: at + 0.27, f: mtof(83), d: 0.2, a: 0.004, v: 0.05 * vol, dest: dest });
+  };
+  SFX.phoneHangup = function (t, o, I, p, vol) {
+    // the call ends: a tap on the glass, then the falling two-tone "call ended"
+    noise({ t: t, d: 0.006, a: 0.0005, v: 0.06 * vol, flt: { type: 'bandpass', f: 3500, q: 2 }, pan: p });
+    var dest = phoneIn(t, 0.8);
+    [[0.08, 84], [0.22, 79], [0.36, 79]].forEach(function (n, i) { tone({ t: t + n[0], f: mtof(n[1]), d: 0.06, hold: i === 2 ? 0.05 : 0.03, a: 0.004, v: 0.07 * vol, dest: dest }); });
+  };
+  SFX.callTone = function (t, o, I, p, vol) {
+    // ringback in the earpiece / on speaker: a 425 Hz "tuuut" (o.count rings, 4 s apart), on the faint hiss of the line
+    var cnt = clamp(o.count || 1, 1, 8) | 0, d = clamp(o.duration || 1, 0.3, 2);
+    for (var i = 0; i < cnt; i++) {
+      var at = t + i * 4, go = function (x) {
+        var dest = phoneIn(x, d + 0.3);
+        tone({ t: x, f: 425, d: 0.02, hold: d, a: 0.012, v: 0.05 * vol, dest: dest });
+        tone({ t: x, f: 850, d: 0.02, hold: d, a: 0.012, v: 0.004 * vol, dest: dest });
+        noise({ t: x, d: 0.1, hold: d, a: 0.04, v: 0.006 * vol, flt: { type: 'bandpass', f: 1500, q: 0.4 }, dest: dest });
+      };
+      if (i === 0) go(at); else laterZ(at, go);
+    }
+  };
+  SFX.phoneSirens = function (t, o, I, p, vol) {
+    // the other end of the call: sirens wailing and the wind of a fast car, squashed through a phone line with codec dropouts
+    var d = clamp(o.duration || 3, 0.8, 8), c = S.ctx, dest = chainIn(t, d, [['highpass', 380, 0.8], ['peaking', 1500, 1, 5], ['lowpass', 3200, 1.2]], S.cHard, 0, 0, 0.37 * vol);
+    var am = c.createGain(), mod = c.createBufferSource(), sh = c.createWaveShaper(), nodes = [am, mod, sh];
+    if (!S.cDrop) { var nn = 256, cv = new Float32Array(nn); for (var i = 0; i < nn; i++) { var x = i / (nn - 1) * 2 - 1; cv[i] = x < -0.55 ? 0.15 : 1; } S.cDrop = cv; }
+    mod.buffer = S.smooth; mod.loop = true; mod.playbackRate.value = 3.2; sh.curve = S.cDrop; am.gain.value = 0; mod.connect(sh); sh.connect(am.gain); am.connect(dest);
+    mod.start(t, Math.random() * 3); mod.stop(t + d + 0.2); finish(mod, nodes);
+    tone({ t: t, wave: S.wSiren, f: 640, f1: 1400, sweep: d * 0.45, d: d * 0.45, hold: 0.1, a: d * 0.1, v: 0.16 * vol, dest: am });
+    tone({ t: t + d * 0.3, wave: S.wSiren, f: 760, f1: 1300, sweep: d * 0.5, d: d * 0.5, a: d * 0.2, v: 0.1 * vol, dest: am });
+    noise({ t: t, buf: S.pink, d: d * 0.3, hold: d * 0.5, a: 0.2, v: 0.25 * vol, flt: { type: 'lowpass', f: 900 }, dest: am });
+  };
+
+  /* ---- the switch */
+  SFX.skyWhoosh = function (t, o, I, p, vol) {
+    // the camera tears up out of the apartment, rushes across the city and drops onto Gefen (o.duration, the drop lands at the end)
+    var d = clamp(o.duration || 2.6, 1, 8), up = Math.min(0.9, d * 0.35), dn = Math.min(0.8, d * 0.3);
+    noise({ t: t, buf: S.pink, d: 0.25, a: up, v: 0.4 * vol, flt: { type: 'bandpass', f: 260, f1: 3600, q: 1.1, dur: up }, flt2: { type: 'lowpass', f: 9000 }, verb: 0.35 });
+    tone({ t: t + up * 0.2, type: 'triangle', f: 330, f1: 990, sweep: up, d: up * 0.8, a: up * 0.6, v: 0.03 * vol, verb: 0.6 });
+    tone({ t: t + up * 0.2, type: 'triangle', f: 334, f1: 1002, sweep: up, d: up * 0.8, a: up * 0.6, v: 0.025 * vol, verb: 0.6, pan: 0.4 });
+    tone({ t: t, f: 45, f1: 70, sweep: up, d: up * 0.6, a: up * 0.5, v: 0.4 * vol });
+    noise({ t: t + up * 0.7, buf: S.pink, d: 0.4, hold: Math.max(0, d - up - dn - 0.2), a: 0.3, v: 0.16 * vol, flt: { type: 'lowpass', f: 1500 }, flt2: { type: 'peaking', f: 600, q: 0.7, g: 4 } });
+    laterZ(t + d - dn, function (x) {
+      noise({ t: x, buf: S.pink, d: 0.08, a: dn, v: 0.34 * vol, flt: { type: 'bandpass', f: 3400, f1: 420, q: 1.2, dur: dn }, verb: 0.3 });
+      var h = x + dn;
+      tone({ t: h, f: 105, f1: 32, d: 0.7, a: 0.002, v: 0.95 * vol });
+      tone({ t: h, type: 'triangle', f: 230, f1: 85, d: 0.14, a: 0.001, v: 0.25 * vol });
+      noise({ t: h, buf: S.brown, d: 0.6, a: 0.002, v: 0.6 * vol, flt: { type: 'lowpass', f: 1200, f1: 90, dur: 0.5 }, verb: 0.5 });
+    });
+  };
+
+  /* ---- the NOX (the doors; the engine voice is further down) */
+  SFX.scissorDoor = function (t, o, I, p, vol) {
+    // up: the latch lets go, the seal peels, the electro-hydraulic strut lifts it with a rising hiss and a motor whine, damped at the top.
+    // o.close: the strut hisses it down and the latch catches with a heavy, carbon-dull thunk
+    var close = !!o.close, d = 1.05;
+    if (!close) {
+      noise({ t: t, d: 0.014, a: 0.0006, v: 0.3 * vol, flt: { type: 'bandpass', f: 2300, q: 2.5 }, pan: p });
+      tone({ t: t + 0.002, f: 170, f1: 110, d: 0.05, a: 0.001, v: 0.25 * vol, pan: p });
+      noise({ t: t + 0.02, d: 0.09, a: 0.004, v: 0.08 * vol, flt: { type: 'bandpass', f: 620, q: 1.6 }, pan: p });            // the seal
+      noise({ t: t + 0.06, buf: S.pink, d: 0.35, hold: d * 0.55, a: 0.12, v: 0.07 * vol, flt: { type: 'bandpass', f: 700, f1: 1700, q: 2.2, dur: d }, pan: p });
+      tone({ t: t + 0.06, type: 'sawtooth', f: 132, f1: 176, sweep: d, d: 0.25, hold: d * 0.6, a: 0.1, v: 0.03 * vol, flt: { type: 'bandpass', f: 640, q: 1.6 }, pan: p });
+      tone({ t: t + 0.06, f: 1180, f1: 1460, sweep: d, d: 0.25, hold: d * 0.6, a: 0.1, v: 0.006 * vol, pan: p });
+      tone({ t: t + d + 0.1, f: 118, f1: 78, d: 0.12, a: 0.01, v: 0.22 * vol, pan: p });
+      noise({ t: t + d + 0.14, d: 0.01, a: 0.0006, v: 0.06 * vol, flt: { type: 'bandpass', f: 3200, q: 3 }, pan: p });
+      return;
+    }
+    noise({ t: t, buf: S.pink, d: 0.2, hold: d * 0.55, a: 0.08, v: 0.06 * vol, flt: { type: 'bandpass', f: 1500, f1: 650, q: 2, dur: d }, pan: p });
+    tone({ t: t, type: 'sawtooth', f: 168, f1: 128, sweep: d, d: 0.2, hold: d * 0.55, a: 0.08, v: 0.026 * vol, flt: { type: 'bandpass', f: 600, q: 1.6 }, pan: p });
+    var h = t + d;
+    tone({ t: h, f: 76, f1: 44, d: 0.16, a: 0.002, v: 0.9 * vol, pan: p });
+    noise({ t: h, d: 0.1, a: 0.002, v: 0.5 * vol, flt: { type: 'lowpass', f: 700, f1: 220, dur: 0.08 }, pan: p, verb: 0.08 });
+    noise({ t: h + 0.006, d: 0.012, a: 0.0006, v: 0.16 * vol, flt: { type: 'bandpass', f: 2900, q: 3 }, pan: p });
+    noise({ t: h + 0.03, d: 0.012, a: 0.0006, v: 0.12 * vol, flt: { type: 'bandpass', f: 3600, q: 3 }, pan: p });
+  };
+  SFX.carDoorThunk = function (t, o, I, p, vol) {
+    // a well-built door: a deep, short, damped thunk and a double latch click, no ring. o.open: the handle and the latch letting go
+    if (o.open) {
+      noise({ t: t, d: 0.01, a: 0.0006, v: 0.2 * vol, flt: { type: 'bandpass', f: 2600, q: 2 }, pan: p });
+      noise({ t: t + 0.05, d: 0.016, a: 0.0006, v: 0.24 * vol, flt: { type: 'bandpass', f: 1700, q: 2 }, pan: p });
+      tone({ t: t + 0.05, f: 150, f1: 95, d: 0.06, a: 0.001, v: 0.2 * vol, pan: p });
+      noise({ t: t + 0.07, d: 0.08, a: 0.005, v: 0.05 * vol, flt: { type: 'bandpass', f: 700, q: 1.5 }, pan: p });
+      return;
+    }
+    noise({ t: t, d: 0.004, a: 0.0004, v: 0.06 * vol, flt: { type: 'highpass', f: 3000 }, pan: p });
+    tone({ t: t + 0.004, f: 74, f1: 46, d: 0.13, a: 0.002, v: 0.95 * vol, pan: p });
+    tone({ t: t + 0.004, type: 'triangle', f: 210, f1: 140, d: 0.05, a: 0.001, v: 0.14 * vol, pan: p });
+    noise({ t: t + 0.004, d: 0.08, a: 0.002, v: 0.45 * vol, flt: { type: 'lowpass', f: 650, f1: 200, dur: 0.07 }, pan: p, verb: 0.06 });
+    noise({ t: t + 0.012, d: 0.01, a: 0.0006, v: 0.12 * vol, flt: { type: 'bandpass', f: 2800, q: 3 }, pan: p });
+    noise({ t: t + 0.03, d: 0.01, a: 0.0006, v: 0.09 * vol, flt: { type: 'bandpass', f: 3500, q: 3 }, pan: p });
+  };
+
+  /* ---- the police */
+  SFX.megaphone = function (t, o, I, p, vol) {
+    // the cruiser's PA: a yelp to get attention (o.yelp !== false), the key click, then a shouted line through a horn speaker,
+    // slapping back off the hotels (o.duration of talking; o.far)
+    var d = clamp(o.duration || 1.7, 0.4, 5), at = t, c = S.ctx, far = clamp(o.far, 0, 1);
+    var dest = chainIn(t, d + 1, [['highpass', 480, 0.9], ['peaking', 1250, 2, 9], ['peaking', 2500, 3, 6], ['lowpass', 3600 * Math.pow(0.5, far), 1.2]], S.cHard, 0.25, 0.4, 0.3 * vol);
+    if (o.yelp !== false) { tone({ t: at, wave: S.wSiren, f: 700, f1: 1500, sweep: 0.14, d: 0.16, hold: 0.04, a: 0.005, v: 0.08 * vol, flt: { type: 'lowpass', f: 3500 }, pan: p, echo: 0.4 }); at += 0.42; }
+    noise({ t: at, d: 0.012, a: 0.0006, v: 0.12 * vol, dest: dest });
+    noise({ t: at + 0.01, d: 0.1, hold: d, a: 0.02, v: 0.012 * vol, flt: { type: 'bandpass', f: 2000, q: 0.5 }, dest: dest });   // the amp's hiss
+    var syl = [], x = 0.12, k = 1.15, vw = [[[700, 3, 16], [1200, 4, 12], [2500, 6, 8]], [[480, 3, 14], [1800, 5, 12], [2600, 6, 8]], [[420, 3, 14], [900, 4, 12], [2400, 6, 8]], [[320, 3, 14], [2200, 5, 12], [2900, 6, 8]]];
+    while (x < d) { var sd = rnd(0.09, 0.2); syl.push([x, sd, k, k * rnd(0.9, 1.02), rnd(0.7, 1), Math.random() < 0.4 ? 0.8 : 0.2]); x += sd + (Math.random() < 0.18 ? rnd(0.12, 0.25) : rnd(0.01, 0.04)); k *= rnd(0.97, 1.01); }
+    var vi = (Math.random() * 4) | 0;
+    vox(at, { f0: rnd(150, 175), syl: syl, form: vw[vi], form2: vw[(vi + 1 + ((Math.random() * 3) | 0)) % 4], tilt: 4000, rough: 40, v: 0.32 * vol, dest: dest, pan: p });
+  };
+
+  /* ---- the pool */
+  SFX.splashBig = function (t, o, I, p, vol) {
+    // a car hitting the pool: the slam (sub + body), the surface cracking open, the water thrown up and raining back down,
+    // the waves slopping against the edges, the car glugging as it sinks
+    var v = (0.6 + 0.4 * I) * vol, dest = hearIn(t, o, 4.5);
+    tone({ t: t, f: 58, f1: 26, d: 0.9, a: 0.003, v: 0.9 * v, dest: dest });
+    noise({ t: t, buf: S.brown, d: 1.2, a: 0.004, v: 0.8 * v, flt: { type: 'lowpass', f: 320, f1: 80, dur: 1 }, dest: dest, verb: 0.3 });
+    noise({ t: t, d: 0.35, a: 0.002, v: 0.75 * v, flt: { type: 'highpass', f: 260 }, flt2: { type: 'lowpass', f: 7000, f1: 1500, dur: 0.3 }, pan: p, dest: dest });
+    noise({ t: t + 0.015, buf: S.pink, d: 1.4, a: 0.01, v: 0.9 * v, flt: { type: 'bandpass', f: 850, f1: 280, q: 0.5, dur: 1.2 }, pan: p * 0.5, dest: dest, verb: 0.35 });
+    bell(t + 0.01, 186, [[1, 1, 1], [2.21, 0.5, 0.6], [3.7, 0.25, 0.4]], 0.45, 0.06 * v, { pan: p, dest: dest });
+    noise({ t: t + 0.25, d: 0.5, hold: 0.7, a: 0.3, v: 0.22 * v, flt: { type: 'highpass', f: 2200 }, flt2: { type: 'lowpass', f: 9000 }, dest: dest, verb: 0.2 });   // the spray up
+    arc(t + 0.6, 2.2, 3200, 0.55 * v, { rate: 40, q: 0.6, a: 0.25, hold: 0.7, dest: dest });                                                                      // raining back down
+    laterZ(t + 1, function (x) {
+      for (var i = 0; i < 4; i++) noise({ t: x + 0.1 + i * rnd(0.35, 0.6), buf: S.pink, d: rnd(0.25, 0.45), a: 0.04, v: rnd(0.12, 0.2) * v, flt: { type: 'lowpass', f: rnd(700, 1100) }, pan: rnd(-0.7, 0.7), dest: dest, verb: 0.2 });
+      for (var k = 0; k < 7; k++) { var b = x + 0.3 + rnd(0, 2.4), f = rnd(110, 260); tone({ t: b, f: f, f1: f * 1.8, sweep: 0.06, d: 0.1, a: 0.004, v: rnd(0.08, 0.16) * v, flt: { type: 'lowpass', f: 600 }, dest: dest }); }
+    });
+  };
+  SFX.swimStroke = function (t, o, I, p, vol) {
+    // an arm going in (a splash with a bubble), the pull (a gurgle), the kicks. o.under (0..1): heard with the head under
+    var u = clamp(o.under, 0, 1), k = rnd(0.9, 1.1), v = (0.6 + 0.4 * I) * vol, dest = u > 0.05 ? chainIn(t, 1, [['lowpass', 2200 * Math.pow(0.25, u), 0.7]], null, 0, 0) : undefined;
+    noise({ t: t, d: 0.13, a: 0.005, v: 0.32 * v, flt: { type: 'bandpass', f: 1900 * k, q: 1.1 }, pan: p, dest: dest });
+    drop(t + 0.01, rnd(600, 900), 0.06 * v, p, dest);
+    noise({ t: t + 0.08, buf: S.pink, d: 0.22, a: 0.05, v: 0.14 * v, flt: { type: 'lowpass', f: 600 }, pan: p, dest: dest });
+    for (var i = 0; i < 2; i++) noise({ t: t + 0.25 + i * rnd(0.12, 0.18), d: 0.06, a: 0.004, v: 0.1 * v, flt: { type: 'highpass', f: 2500 * k }, pan: clamp(p + rnd(-0.3, 0.3), -1, 1), dest: dest });
+    if (u > 0.3) for (var b = 0; b < 4; b++) drop(t + rnd(0.05, 0.4), rnd(300, 700), 0.05 * v, p, dest);
+  };
+  SFX.dripping = function (t, o, I, p, vol) {
+    // water running off soaked clothes onto stone: a trickle, then drops thinning out over o.duration
+    var d = clamp(o.duration || 2.5, 0.5, 8), n = Math.round((6 + 10 * I) * Math.min(2, d / 2.5)), dest = hearIn(t, o, d + 0.5);
+    arc(t, Math.min(0.7, d * 0.3), 3200, 0.1 * vol, { rate: 34, q: 1.2, hold: 0.1, pan: p, dest: dest });
+    for (var i = 0; i < n; i++) {
+      var at = t + Math.pow(Math.random(), 1.7) * d, f = rnd(1100, 2600), dv = rnd(0.05, 0.1) * vol, dp = clamp(p + rnd(-0.2, 0.2), -1, 1), sp = Math.random() < 0.3;
+      var one = function (x, f, dv, dp, sp) { drop(x, f, dv, dp, dest); if (sp) tone({ t: x, f: rnd(240, 380), f1: 180, d: 0.025, a: 0.001, v: 0.04 * vol, pan: p, dest: dest }); };
+      if (at < t + 0.4) one(at, f, dv, dp, sp); else (function (f, dv, dp, sp) { laterZ(at, function (x) { one(x, f, dv, dp, sp); }); })(f, dv, dp, sp);   // the late drops are built when due
+    }
+  };
+  SFX.poolCrowdScream = function (t, o, I, p, vol) {
+    // the party as the car comes flying in: screams and shouts in every direction, a wave of commotion, a tray of glasses going down
+    var n = 3 + Math.round(I * 2.5), dest = hearIn(t, o, 3.5);
+    noise({ t: t, buf: S.pink, d: 1.6, hold: 0.3, a: 0.15, v: 0.2 * vol, flt: { type: 'bandpass', f: 900, q: 0.9 }, flt2: { type: 'peaking', f: 2000, q: 1, g: 5 }, dest: dest, verb: 0.2 });
+    var sc = function (x, i) {
+      var fem = i % 3 !== 2, f0 = fem ? rnd(620, 1050) : rnd(210, 320), d = fem ? rnd(0.6, 1.3) : rnd(0.3, 0.55);
+      var F = fem ? [[950, 3, 16], [1650, 4, 12], [3000, 5, 9]] : [[680, 3, 15], [1150, 4, 12], [2500, 5, 8]];
+      vox(x, { f0: f0, syl: [[0, d, 0.92, fem ? 0.85 : 0.8, 1, 0.5]], form: F, form2: [[F[0][0] * 0.92], [F[1][0] * 1.08], [F[2][0]]], tilt: 5200, atk: 0.04, rough: fem ? 55 : 35, roughRate: 14, vib: [rnd(5, 7), fem ? 45 : 20], v: (fem ? 0.075 : 0.13) * vol, pan: rnd(-0.9, 0.9), dest: dest, verb: 0.25 });
+    };
+    for (var i = 0; i < n; i++) { var at = t + rnd(0, 0.5); if (at - t < 0.15 || i < 3) sc(at, i); else (function (j) { laterZ(at, function (x) { sc(x, j); }); })(i); }
+    laterZ(t + 0.45, function (x) {
+      noise({ t: x, d: 0.3, a: 0.002, v: 0.18 * vol, flt: { type: 'highpass', f: 3500 }, pan: rnd(-0.6, 0.6), dest: dest, verb: 0.2 });
+      for (var k = 0; k < 5; k++) tone({ t: x + rnd(0, 0.35), f: rnd(2600, 6000), d: rnd(0.05, 0.15), a: 0.001, v: rnd(0.02, 0.04) * vol, pan: rnd(-0.6, 0.6), dest: dest });
+    });
+  };
+  SFX.robeRustle = function (t, o, I, p, vol) {
+    // a thick terry bathrobe: swung round the shoulders (a soft flap), the arms in, the belt pulled tight
+    var d = clamp(o.duration || 1.1, 0.4, 3);
+    [[0, 0.3, 1400, 0.16], [0.28, 0.2, 2200, 0.1], [0.5, 0.25, 1700, 0.12], [d - 0.2, 0.12, 2600, 0.08]].forEach(function (r) {
+      arc(t + r[0], r[1], r[2], r[3] * vol * 3, { rate: 11, q: 0.8, a: r[1] * 0.4, hold: r[1] * 0.3, pan: p });
+    });
+    noise({ t: t + 0.05, buf: S.pink, d: 0.18, a: 0.04, v: 0.12 * vol, flt: { type: 'lowpass', f: 700 }, pan: p });
+    tone({ t: t + 0.08, f: 110, f1: 70, d: 0.08, a: 0.01, v: 0.06 * vol, pan: p });
+  };
+  SFX.champagnePop = function (t, o, I, p, vol) {
+    // the cork: a hollow "pop", the gas rushing out, the foam fizzing up and settling
+    tone({ t: t, f: 560, f1: 360, d: 0.07, a: 0.0008, v: 0.32 * vol, pan: p });
+    noise({ t: t, d: 0.025, a: 0.0006, v: 0.4 * vol, flt: { type: 'bandpass', f: 1300, q: 1.2 }, pan: p, verb: 0.15 });
+    tone({ t: t, f: 150, f1: 70, d: 0.08, a: 0.001, v: 0.3 * vol, pan: p });
+    noise({ t: t + 0.01, d: 0.35, a: 0.004, v: 0.14 * vol, flt: { type: 'highpass', f: 3000 }, pan: p });
+    arc(t + 0.05, 2.4, 5200, 0.2 * vol, { rate: 44, q: 0.6, a: 0.08, hold: 0.4, pan: p });
+    if (o.cheer !== false && I > 0.6) bell(t + 0.9, 2700, [[1, 1, 1], [2.32, 0.4, 0.5]], 0.4, 0.04 * vol, { pan: -p, verb: 0.2 });
+  };
+
+  /* ---- the jet (the voice is further down) */
+  SFX.jetDoor = function (t, o, I, p, vol) {
+    // the airstair door: the motor runs, the steps fold with a clank each, the door swings up and the latch seals with a thunk and a
+    // "pfff". o.open: the latch lets go, the seal sighs, the motor lowers the stairs onto the apron
+    var open = !!o.open, d = 2.2, i;
+    tone({ t: t + (open ? 0.25 : 0), type: 'sawtooth', f: 96, f1: open ? 88 : 104, sweep: d, d: 0.2, hold: d - 0.2, a: 0.08, v: 0.05 * vol, flt: { type: 'bandpass', f: 320, q: 1.4 }, pan: p, verb: 0.15 });
+    tone({ t: t + (open ? 0.25 : 0), f: 1240, f1: 1180, sweep: d, d: 0.2, hold: d - 0.2, a: 0.08, v: 0.006 * vol, pan: p });
+    var clank = function (k, f) { bell(k, f, [[1, 1, 1], [2.4, 0.5, 0.5], [4.1, 0.2, 0.3]], 0.18, 0.05 * vol, { pan: p, verb: 0.2 }); noise({ t: k, d: 0.02, a: 0.001, v: 0.12 * vol, flt: { type: 'bandpass', f: 1500, q: 1.5 }, pan: p }); };
+    for (i = 0; i < 4; i++) { var k = t + (open ? 0.5 : 0.25) + i * 0.42, cf = rnd(560, 680); if (i === 0) clank(k, cf); else (function (cf) { laterZ(k, function (x) { clank(x, cf); }); })(cf); }
+    if (open) {
+      noise({ t: t, d: 0.016, a: 0.0006, v: 0.24 * vol, flt: { type: 'bandpass', f: 1900, q: 2 }, pan: p }); tone({ t: t, f: 120, f1: 80, d: 0.08, a: 0.001, v: 0.3 * vol, pan: p });
+      noise({ t: t + 0.04, d: 0.3, a: 0.01, v: 0.05 * vol, flt: { type: 'highpass', f: 2500 }, pan: p });
+      tone({ t: t + d + 0.3, f: 85, f1: 50, d: 0.18, a: 0.002, v: 0.55 * vol, pan: p }); noise({ t: t + d + 0.3, d: 0.1, a: 0.002, v: 0.2 * vol, flt: { type: 'lowpass', f: 900 }, pan: p, verb: 0.2 });
+      return;
+    }
+    laterZ(t + d + 0.05, function (h) {
+      tone({ t: h, f: 72, f1: 44, d: 0.2, a: 0.002, v: 0.85 * vol, pan: p });
+      noise({ t: h, d: 0.12, a: 0.002, v: 0.4 * vol, flt: { type: 'lowpass', f: 800, f1: 220, dur: 0.1 }, pan: p, verb: 0.15 });
+      noise({ t: h + 0.02, d: 0.014, a: 0.0006, v: 0.14 * vol, flt: { type: 'bandpass', f: 3000, q: 3 }, pan: p });
+      noise({ t: h + 0.12, d: 0.45, a: 0.02, v: 0.05 * vol, flt: { type: 'highpass', f: 2200 }, pan: p });
+    });
+  };
+  SFX.cabinDing = function (t, o, I, p, vol) {
+    // the cabin chime from the ceiling speaker: "ding-dong" (o.n: 1 = a single ding)
+    var dest = chainIn(t, 2.5, [['highpass', 280, 0.7], ['lowpass', 6500, 0.7]], null, 0.35, 0), n = o.n === 1 ? 1 : 2;
+    bell(t, mtof(88), [[1, 1, 1], [2, 0.18, 0.5], [3.01, 0.08, 0.3]], 1.6, 0.12 * vol, { dest: dest });
+    if (n > 1) bell(t + 0.62, mtof(84), [[1, 1, 1], [2, 0.18, 0.5], [3.01, 0.08, 0.3]], 1.9, 0.12 * vol, { dest: dest });
+  };
+  SFX.seatbeltClick = function (t, o, I, p, vol) {
+    // the strap pulled across, the tongue sliding in, the latch: a crisp metal "clack"
+    noise({ t: t, d: 0.12, a: 0.03, v: 0.05 * vol, flt: { type: 'bandpass', f: 1800, q: 0.8 }, pan: p });
+    noise({ t: t + 0.14, d: 0.025, a: 0.004, v: 0.08 * vol, flt: { type: 'bandpass', f: 3600, q: 2 }, pan: p });
+    noise({ t: t + 0.17, d: 0.006, a: 0.0004, v: 0.3 * vol, flt: { type: 'bandpass', f: 2600, q: 2.5 }, pan: p });
+    bell(t + 0.17, 2950, [[1, 1, 1], [1.49, 0.6, 0.7], [2.7, 0.3, 0.4]], 0.07, 0.05 * vol, { pan: p });
+    tone({ t: t + 0.17, f: 260, f1: 180, d: 0.03, a: 0.0006, v: 0.1 * vol, pan: p });
+  };
+  SFX.airfieldWind = function (t, o, I, p, vol) {
+    // a gust across the open apron: it swells and lets go, a whistle round the stairs, a flag snapping
+    var d = clamp(o.duration || 4, 1, 10), v = (0.6 + 0.4 * I) * vol;
+    noise({ t: t, buf: S.pink, d: d * 0.55, hold: d * 0.1, a: d * 0.35, v: 0.3 * v, flt: { type: 'lowpass', f: 400, f1: 1500, dur: d * 0.4 }, flt2: { type: 'peaking', f: 700, q: 0.7, g: 3 }, pan: p });
+    noise({ t: t + d * 0.1, d: d * 0.5, hold: d * 0.1, a: d * 0.3, v: 0.03 * v, flt: { type: 'bandpass', f: 820, f1: 1150, q: 14, dur: d * 0.6 }, pan: -p });
+    arc(t + d * 0.25, d * 0.45, 600, 0.35 * v, { rate: 9, q: 0.7, a: d * 0.12, hold: d * 0.1, pan: p * 0.5 });
+  };
+
+
+  /* ---------------------------------------------------------------- the NOX: a naturally aspirated V12 hypercar
+     engineVoice('hyper') swaps the engine() voice (the stock flat-12 is untouched and comes back with engineVoice(null) or stopAll).
+     The game's generic rpm is only used to rev it in place: the NOX runs its own 7-speed dual-clutch box from the road speed and the
+     throttle (quick shifts with an ignition-cut crack on the way up, a throttle blip and burble on the way down). Layers: the 720-degree
+     pulse train of twelve cylinders firing every 60 degrees (two banks, each with its own small character) driven harder with load,
+     the bank note (half the firing order: the deep burble at idle), the howl (the firing order itself, the shriek past 7000), the
+     intake roar, a cam-drive whine, and the overrun crackle when you lift. engineVoice('hyper', { cabin: 0..1 }) moves the listener
+     into the cockpit (the exhaust through the bulkhead, the intake and the whine right behind your head, a little cabin boom). */
+  var engVoice = null, engCabin = 0, lastStartT = -9;
+  var V12G = [16, 26, 37, 48, 60, 74, 96];         // road speed (m/s) at 9000 rpm in each gear
+  function v12Wave(c) {
+    var N = 2048, H = 240, x = new Float32Array(N), r = seeded(9012), cyl = 12, wid = 0.22 / cyl, k, i, h;
+    for (k = 0; k < cyl; k++) {
+      var bank = k & 1, amp = (bank ? 0.86 : 1) * (0.9 + 0.2 * r()), pos = (k + (r() - 0.5) * 0.06) / cyl;
+      var i0 = Math.floor(pos * N), span = Math.ceil(wid * 3.2 * N) + 2;
+      for (var q = 0; q < span; q++) {
+        i = (i0 + q) % N;
+        var dd = i / N - pos; dd -= Math.floor(dd); var u = dd / wid;
+        if (u < 1) { var sn = Math.sin(Math.PI * Math.pow(u, 0.45)); x[i] += amp * sn * sn * (bank ? 1 : 0.92); }
+        else if (u < 3.2) x[i] -= amp * 0.2 * Math.sin(Math.PI * (u - 1) / 2.2) * (1 + 0.15 * bank);
+      }
+    }
+    var re = new Float32Array(H + 1), im = new Float32Array(H + 1);
+    for (h = 1; h <= H; h++) {
+      var sr = 0, si = 0, cr = 1, ci = 0, wr = Math.cos(TAU * h / N), wi = Math.sin(TAU * h / N);
+      for (i = 0; i < N; i++) { sr += x[i] * cr; si += x[i] * ci; var nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; }
+      re[h] = 2 * sr / N; im[h] = 2 * si / N;
+    }
+    return c.createPeriodicWave(re, im);
+  }
+  function hyperBuild() {
+    var v = V('hyper'), c = S.ctx;
+    v.out = vg(v, 0, S.contBus);
+    v.cabPk = vf(v, 'peaking', 115, 1.1, v.out); v.cabPk.gain.value = 0;    // cockpit boom
+    v.cab = vf(v, 'lowpass', 20000, 0.5, v.cabPk);                          // the bulkhead between you and the exhaust
+    v.eng = vg(v, 0, v.cab);                                                 // engine on/off (to LV.engine)
+    v.shift = vg(v, 1, v.eng);                                               // ignition cut, limiter
+    if (!S.wV12) S.wV12 = v12Wave(c);
+    if (!S.cRasp) S.cRasp = shapeCurve(2.4, 0.1);
+    v.osc = vo(v, S.wV12, 1050 / 120);
+    v.drive = vg(v, 1); v.osc.connect(v.drive);
+    v.shaper = vn(v, c.createWaveShaper()); v.shaper.curve = S.cRasp; v.shaper.oversample = '2x'; v.drive.connect(v.shaper);
+    v.am = vg(v, 1); v.shaper.connect(v.am);
+    v.lp = vf(v, 'lowpass', 1400, 0.75); v.am.connect(v.lp);
+    v.pk1 = vf(v, 'peaking', 165, 0.9); v.pk1.gain.value = 4.5; v.lp.connect(v.pk1);
+    v.pk2 = vf(v, 'peaking', 1250, 1.5); v.pk2.gain.value = 3.5; v.pk1.connect(v.pk2);
+    v.ex = vg(v, 0.3, v.shift); v.pk2.connect(v.ex);
+    v.howl = vo(v, 'sawtooth', 105); v.hBp = vf(v, 'bandpass', 600, 2.4); v.howl.connect(v.hBp); v.hG = vg(v, 0, v.shift); v.hBp.connect(v.hG);
+    v.bank = vo(v, 'triangle', 52); v.bankLp = vf(v, 'lowpass', 400, 0.7); v.bank.connect(v.bankLp); v.bankG = vg(v, 0.2, v.shift); v.bankLp.connect(v.bankG);
+    v.jit = vnoise(v, S.smooth, 1.4); v.jitP = vg(v, 8); v.jit.connect(v.jitP); v.jitP.connect(v.osc.detune); v.jitP.connect(v.bank.detune); v.jitP.connect(v.howl.detune);
+    v.jitA = vg(v, 0.08); v.jit.connect(v.jitA); v.jitA.connect(v.am.gain);
+    v.nz = vnoise(v, S.pink, 1);
+    v.inBp = vf(v, 'bandpass', 700, 3.2); v.nz.connect(v.inBp); v.inG = vg(v, 0, v.shift); v.inBp.connect(v.inG);
+    v.mech = vo(v, 'sine', 600); v.mG = vg(v, 0, v.eng); v.mech.connect(v.mG);
+    v.road = vg(v, LV.road, v.cab);
+    v.tyBp = vf(v, 'bandpass', 300, 1.1); v.nz.connect(v.tyBp); v.tyG = vg(v, 0, v.road); v.tyBp.connect(v.tyG);
+    v.wetHp = vf(v, 'highpass', 2400, 0.6); v.nz.connect(v.wetHp); v.wetG = vg(v, 0, v.road); v.wetHp.connect(v.wetG);
+    v.wBp = vf(v, 'bandpass', 700, 0.5); v.nz.connect(v.wBp); v.wG = vg(v, 0, v.road); v.wBp.connect(v.wG);
+    vstart(v, now());
+    v.gear = 1; v.rpm = 1050; v.thr = 0; v.on = false; v.override = 0; v.popT = 0; v.shiftT = 0; v.cabK = -1;
+    return v;
+  }
+  // a crack from the exhaust: big = a bang (the upshift cut at full load, the first catch), else a crackle pop
+  function v12Pop(t, big, k) {
+    k = k == null ? 1 : k;
+    noise({ t: t, d: big ? 0.06 : rnd(0.018, 0.04), a: 0.0006, v: (big ? 0.55 : rnd(0.14, 0.32)) * k, flt: { type: 'bandpass', f: big ? rnd(900, 1300) : rnd(1100, 2800), q: 0.8 }, verb: 0.15, echo: big ? 0.3 : 0.18 });
+    tone({ t: t, f: big ? rnd(85, 105) : rnd(95, 150), f1: 38, d: big ? 0.09 : 0.04, a: 0.0008, v: (big ? 0.55 : 0.2) * k });
+  }
+  function hyperCabin(v, t) {
+    var k = engCabin; if (k === v.cabK) return; v.cabK = k;
+    glide(v.cab.frequency, 20000 * Math.pow(1700 / 20000, k), t, 0.08); glide(v.cabPk.gain, 7 * k, t, 0.08);
+  }
+  function hyper(p) {
+    var v = S.voices.hyper, t = now();
+    var on = !!p.on && enabled(), thr = clamp(p.throttle, 0, 1), spd = Math.abs(num(p.speed, 0)), rIn = clamp(p.rpm != null ? p.rpm : 800, 300, 9000);
+    if (!v) { if (!on && spd < 0.5) return; v = hyperBuild(); }
+    v.seen = t;
+    if (on || (spd >= 0.5 && enabled())) v.killAt = 0; else if (!v.killAt) v.killAt = t + 1.5;
+    glide(v.out.gain, 1, t, 0.05);
+    hyperCabin(v, t);
+    var sp = Math.min(1, spd / 50), en = enabled() ? 1 : 0;
+    glide(v.road.gain, LV.road, t, 0.05);
+    glide(v.tyBp.frequency, 170 + spd * 7, t, 0.08); glide(v.tyG.gain, en * sp * 0.2, t, 0.08);
+    glide(v.wetHp.frequency, 2000 + spd * 22, t, 0.1); glide(v.wetG.gain, en * Math.min(1, spd / 30) * 0.075, t, 0.1);
+    glide(v.wBp.frequency, 480 + spd * 12, t, 0.15); glide(v.wG.gain, en * Math.min(0.36, Math.pow(spd / 75, 2) * 0.3), t, 0.15);
+    if (t < v.override) { v.on = on; v.thr = thr; return; }
+    // the gearbox
+    var g = v.gear, rpm = 9000 * spd / V12G[g - 1], up = 3300 + 5500 * thr, dn = 1500 + 2700 * thr, shifted = 0;
+    if (rpm > up && g < 7 && t > v.shiftT + 0.22) { g++; shifted = 1; }
+    else if (g > 1 && rpm < dn && 9000 * spd / V12G[g - 2] < up * 0.9 && t > v.shiftT + 0.22) { g--; shifted = -1; }
+    rpm = 9000 * spd / V12G[g - 1];
+    var floor = 1050 + thr * 2600 * clamp(1 - (spd - 9) / 6, 0, 1);          // idle; off the line the clutch slips at ~3600 until the road catches up
+    if (spd < 3 && rIn > 3000) floor = Math.max(floor, 1000 + (rIn - 800) * 1.15);   // the game revs it in place (launch, burnout)
+    rpm = clamp(Math.max(rpm, floor), 700, 9400);
+    if (!on) {
+      if (v.on) { glide(v.osc.frequency, 300 / 120, t, 0.3); glide(v.bank.frequency, 300 / 20, t, 0.3); glide(v.howl.frequency, 30, t, 0.3); }
+      v.on = false; glide(v.eng.gain, 0, t, 0.15); return;
+    }
+    if (!v.on) glide(v.eng.gain, LV.engine * 1.05, t, 0.05);
+    v.on = true;
+    var tc = shifted ? 0.018 : rpm >= v.rpm ? 0.035 : 0.07, r = rpm / 9000, r2 = r * r, cab = engCabin;
+    glide(v.osc.frequency, rpm / 120, t, tc); glide(v.bank.frequency, rpm / 20, t, tc); glide(v.howl.frequency, rpm / 10, t, tc);
+    glide(v.drive.gain, 0.8 + thr * 2.3 + r * 1.3, t, 0.05);
+    glide(v.jitP.gain, 3 + 18 * (1 - Math.min(1, r * 1.6)) * (0.5 + 0.5 * thr), t, 0.1);
+    glide(v.jitA.gain, 0.05 + 0.16 * thr * (1 - r * 0.5) + 0.12 * Math.max(0, 1 - r * 4), t, 0.1);
+    glide(v.lp.frequency, 480 + rpm * 0.45 + thr * (500 + rpm * 0.5), t, 0.05);
+    glide(v.ex.gain, 0.14 + 0.24 * thr + 0.16 * r, t, 0.04);
+    glide(v.bankG.gain, (0.2 + 0.1 * thr) * Math.max(0.15, 1 - r * 1.1), t, 0.05);
+    glide(v.bankLp.frequency, 180 + rpm * 0.06, t, 0.05);
+    glide(v.hBp.frequency, Math.min(7000, rpm / 10 * 2.5 + 200), t, 0.04);
+    glide(v.hG.gain, (thr * r2 * 0.16 + r2 * r * 0.05) * (1 + cab * 0.5), t, 0.05);
+    glide(v.inBp.frequency, Math.min(6000, rpm / 10 * 3 + 300), t, 0.04);
+    glide(v.inG.gain, thr * (0.03 + 0.13 * Math.pow(r, 1.5)) * (1 + 1.6 * cab), t, 0.05);
+    glide(v.mech.frequency, rpm * 0.6, t, tc); glide(v.mG.gain, (0.003 + 0.016 * r2) * (1 + 2 * cab), t, 0.1);
+    if (rpm > 9100 && thr > 0.8) glide(v.shift.gain, (Math.floor(t * 18) & 1) ? 0.5 : 1, t, 0.006);
+    else if (t > (v.shiftUntil || 0)) glide(v.shift.gain, 1, t, 0.02);
+    if (shifted > 0) {               // DCT upshift: the cut, a crack at full load
+      v.shift.gain.cancelScheduledValues(t); glide(v.shift.gain, 0.32, t, 0.006); glide(v.shift.gain, 1, t + 0.055, 0.025); v.shiftUntil = t + 0.15;
+      if (thr > 0.6 && room()) v12Pop(t + 0.02, Math.random() < 0.6, 0.9);
+      gearClunk(t, 0.35);
+    } else if (shifted < 0) {        // downshift: the throttle blip and a burble
+      holdAt(v.osc.frequency, t); v.osc.frequency.linearRampToValueAtTime(rpm * 1.12 / 120, t + 0.06); v.osc.frequency.setTargetAtTime(rpm / 120, t + 0.07, 0.06);
+      if (room()) for (var i = 0; i < 3; i++) v12Pop(t + 0.07 + i * rnd(0.04, 0.08), false, 0.8);
+      gearClunk(t, 0.3);
+    }
+    if (shifted) { v.gear = g; v.shiftT = t; }
+    // the overrun crackle: off the throttle from high revs it spits and bangs for a moment, then pops now and then on the way down
+    if (v.thr > 0.5 && thr < 0.15 && rpm > 3500 && room()) {
+      var n = 5 + ((Math.random() * 7) | 0), tt = t + 0.04;
+      for (var k = 0; k < n; k++) { tt += rnd(0.025, 0.11); v12Pop(tt, Math.random() < 0.15, 1 - k * 0.05); }
+    } else if (thr < 0.12 && rpm > 3800 && t > v.popT && Math.random() < 0.05 && room()) { v12Pop(t, false, 0.8); v.popT = t + 0.07; }
+    v.thr = thr; v.rpm = rpm;
+  }
+  // the NOX waking up: the fuel pumps prime, a quick high starter, the catch: a bark past 6500 with a bang, settling to a lumpy idle
+  // from: the time the stock start began (its starter is already turning): only the catch is replayed, on the stock timing
+  function hyperStart(from) {
+    var v = S.voices.hyper || hyperBuild(), t = now(), c = S.ctx;
+    if (v.killAt) v.killAt = 0;
+    var s = from != null ? from + 0.11 : t + 0.3;
+    if (from == null) tone({ t: t, f: 920, f1: 980, d: 0.08, hold: 0.25, a: 0.02, v: 0.012 });
+    if (from == null) {
+    var st = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain(), am = c.createOscillator(), amg = c.createGain();
+    st.type = 'sawtooth'; st.frequency.setValueAtTime(115, s); st.frequency.linearRampToValueAtTime(175, s + 0.42);
+    lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = 2;
+    am.type = 'square'; am.frequency.setValueAtTime(13, s); am.frequency.linearRampToValueAtTime(21, s + 0.42); amg.gain.value = 0.1;
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.12, s + 0.03); g.gain.setValueAtTime(0.12, s + 0.42); g.gain.linearRampToValueAtTime(0, s + 0.5);
+    am.connect(amg); amg.connect(g.gain); st.connect(lp); lp.connect(g); g.connect(S.gen.dry);
+    st.start(s); am.start(s); st.stop(s + 0.55); am.stop(s + 0.55); finish(st, [st, lp, g, am, amg]);
+    }
+    var tc = Math.max(t + 0.02, s + 0.44), o = v.osc.frequency, b = v.bank.frequency, h = v.howl.frequency;
+    [o, b, h, v.eng.gain, v.lp.frequency, v.drive.gain, v.ex.gain, v.shift.gain, v.hG.gain].forEach(function (pp) { holdAt(pp, t); });
+    v.eng.gain.linearRampToValueAtTime(0, t + 0.03); v.eng.gain.setValueAtTime(0, tc - 0.01); v.eng.gain.linearRampToValueAtTime(LV.engine * 1.05, tc + 0.02);
+    v.shift.gain.linearRampToValueAtTime(1, t + 0.03);
+    [[o, 120], [b, 20], [h, 10]].forEach(function (x) { var pp = x[0], dv = x[1]; pp.setValueAtTime(380 / dv, tc); pp.exponentialRampToValueAtTime(6600 / dv, tc + 0.19); pp.setTargetAtTime(1500 / dv, tc + 0.21, 0.16); pp.setTargetAtTime(1080 / dv, tc + 0.9, 0.35); });
+    v.lp.frequency.setValueAtTime(900, tc); v.lp.frequency.linearRampToValueAtTime(7000, tc + 0.19); v.lp.frequency.setTargetAtTime(1000, tc + 0.22, 0.25);
+    v.drive.gain.setValueAtTime(4, tc); v.drive.gain.setTargetAtTime(1.2, tc + 0.25, 0.3);
+    v.ex.gain.setValueAtTime(0.5, tc); v.ex.gain.setTargetAtTime(0.18, tc + 0.25, 0.3);
+    v.hG.gain.setValueAtTime(0, tc); v.hG.gain.linearRampToValueAtTime(0.09, tc + 0.19); v.hG.gain.setTargetAtTime(0, tc + 0.22, 0.12);
+    v12Pop(tc + 0.2, true); v12Pop(tc + 0.29, false); v12Pop(tc + 0.36, false, 0.7);
+    v.override = tc + 1.2; v.on = true; v.seen = tc + 1.2; v.thr = 0; v.rpm = 1080; v.gear = 1;
+  }
+  // which engine voice engine() drives: null / 'flat12' (stock) or 'hyper' (the NOX). opts.cabin 0..1 = the listener in the cockpit.
+  // Switching to 'hyper' right after the stock start (heist.js plays 'engineStart' before the story's onEnterCar) replays the start on it
+  function engineVoice(name, opts) {
+    var nv = name === 'hyper' ? 'hyper' : null;
+    if (opts && opts.cabin != null) engCabin = clamp(opts.cabin, 0, 1);
+    if (!ready()) { engVoice = nv; return engVoice || 'flat12'; }
+    var t = now();
+    if (nv !== engVoice) {
+      var old = S.voices[engVoice === 'hyper' ? 'hyper' : 'engine'];
+      if (old && !old.dead) { holdAt(old.out.gain, t); vrelease(old, t, 0.03, 0.4); old.override = 0; }
+      engVoice = nv;
+      if (nv === 'hyper' && t - lastStartT < 0.4 && enabled()) hyperStart(lastStartT);
+    }
+    var hv = S.voices.hyper; if (hv && !hv.dead) hyperCabin(hv, t);
+    return engVoice || 'flat12';
+  }
+
+  /* ---------------------------------------------------------------- the news chopper: heli(p), every frame (it fades out on its own when
+     not fed; sfx('heliLoop', {...}) holds it until sfx('heliLoop', { level: 0 }) / 'heliStop' / stopAll).
+     p: { dist (m), pan (-1..1), vel (closing speed m/s, + = coming closer), level (0..1, default from dist), occl (0..1: under a roof),
+     load (0..1: blade slap in hard turns / descents) } or world coordinates { x, y, z, vx, vy, vz } (the listener = Heist's camera).
+     Layers: the main rotor's thump (a 4-blade pulse train ~25 Hz), the blade chop (broadband noise gated by the same pulses), the tail
+     rotor's buzz, the turbine whine and roar, the gearbox. Distance: 1/r level (a ground bounce keeps it from vanishing), air soaks up
+     the highs (the whine goes first, the thump carries), a roof muffles it; doppler shifts every layer. */
+  function rotorWave(c) {
+    var H = 48, re = new Float32Array(H + 1), im = new Float32Array(H + 1), r = seeded(4242);
+    for (var k = 1; k <= H; k++) re[k] = Math.exp(-k / 13) * (0.85 + 0.3 * r()) * (k & 1 ? 1 : 0.8);
+    return c.createPeriodicWave(re, im);
+  }
+  function heliBuild() {
+    var v = V('heli'), c = S.ctx;
+    if (!S.wRotor) S.wRotor = rotorWave(c);
+    if (!S.cChop) { var n = 256, cv = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = x > 0.1 ? Math.pow((x - 0.1) / 0.9, 2.2) : 0; } S.cChop = cv; }
+    v.out = vg(v, 0); v.pan = vn(v, mkPan(c, 0)); v.out.connect(v.pan); v.pan.connect(S.contBus);
+    v.occ = vf(v, 'lowpass', 20000, 0.6, v.out);
+    v.air = vf(v, 'lowpass', 16000, 0.6, v.occ);
+    v.rot = vo(v, S.wRotor, 25);
+    v.thLp = vf(v, 'lowpass', 240, 0.8); v.rot.connect(v.thLp); v.thG = vg(v, 0.75, v.air); v.thLp.connect(v.thG);
+    v.ch = vnoise(v, S.pink, 1); v.chBp = vf(v, 'bandpass', 950, 0.65); v.ch.connect(v.chBp);
+    v.chAm = vg(v, 0); v.chBp.connect(v.chAm); v.chG = vg(v, 0.9, v.air); v.chAm.connect(v.chG);
+    v.chSh = vn(v, c.createWaveShaper()); v.chSh.curve = S.cChop; v.rot.connect(v.chSh); v.chSh.connect(v.chAm.gain);
+    v.tail = vo(v, 'sawtooth', 96); v.tBp = vf(v, 'bandpass', 460, 1.3); v.tail.connect(v.tBp); v.tG = vg(v, 0.07, v.air); v.tBp.connect(v.tG);
+    v.tAm = vg(v, 0.25); v.rot.connect(v.tAm); v.tAm.connect(v.tG.gain);
+    v.wh1 = vo(v, 'sine', 6150); v.wh2 = vo(v, 'sine', 3075); v.whG = vg(v, 0.006, v.air); v.wh1.connect(v.whG); v.wh2G = vg(v, 0.5, v.whG); v.wh2.connect(v.wh2G);
+    v.tn = vnoise(v, S.white, 1); v.tnBp = vf(v, 'bandpass', 3400, 1.6); v.tn.connect(v.tnBp); v.tnG = vg(v, 0.02, v.air); v.tnBp.connect(v.tnG);
+    v.rb = vnoise(v, S.brown, 1); v.rbLp = vf(v, 'lowpass', 170, 0.7); v.rb.connect(v.rbLp); v.rbG = vg(v, 0.3, v.air); v.rbLp.connect(v.rbG);
+    v.gb = vo(v, 'sine', 1340); v.gbG = vg(v, 0.004, v.air); v.gb.connect(v.gbG);
+    vstart(v, now());
+    v.held = false; v.lx = null;
+    return v;
+  }
+  // world position -> { dist, pan, vel } against Heist's camera (its velocity from the last call)
+  function heliRel(p, v, t) {
+    var H = (typeof window !== 'undefined' && window.Heist) || null, cam = H && H.camera; if (!cam || !cam.matrixWorld) return null;
+    var e = cam.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], dx = num(p.x, 0) - cx, dy = num(p.y, 60) - cy, dz = num(p.z, 0) - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    var lvx = 0, lvy = 0, lvz = 0;
+    if (v.lx != null && t > v.lt + 0.001) { var dt = t - v.lt; lvx = (cx - v.lx) / dt; lvy = (cy - v.ly) / dt; lvz = (cz - v.lz) / dt; if (Math.abs(lvx) + Math.abs(lvz) > 150) lvx = lvy = lvz = 0; }
+    v.lx = cx; v.ly = cy; v.lz = cz; v.lt = t;
+    var ux = dx / d, uy = dy / d, uz = dz / d, rl = Math.hypot(e[0], e[1], e[2]) || 1;
+    return { dist: d, pan: (ux * e[0] + uy * e[1] + uz * e[2]) / rl, vel: -((num(p.vx, 0) - lvx) * ux + (num(p.vy, 0) - lvy) * uy + (num(p.vz, 0) - lvz) * uz) };
+  }
+  function heli(p, held) {
+    if (!ready()) return;
+    if (typeof p === 'number') p = { level: p };
+    p = p || {};
+    var v = S.voices.heli, t = now();
+    var lv0 = p.level != null ? clamp(p.level, 0, 1) : 1;
+    if (lv0 < 0.005 || p.on === false) { if (v && !v.dead && !v.killAt) vrelease(v, t, 0.4, 2.5); return; }
+    if (!v || v.dead) v = heliBuild();
+    v.seen = t; v.killAt = 0; if (held != null) v.held = held;
+    var rel = (p.x != null && p.dist == null) ? heliRel(p, v, t) : null;
+    var dist = Math.max(4, num(rel ? rel.dist : p.dist, 70)), pan = clamp(rel ? rel.pan : num(p.pan, 0), -1, 1), vel = clamp(rel ? rel.vel : num(p.vel, 0), -120, 120);
+    var occl = clamp(p.occl, 0, 1), load = clamp(p.load != null ? p.load : 0.3, 0, 1), en = enabled() ? 1 : 0;
+    var g = lv0 * Math.min(1.4, 32 / dist + 0.06) * (1 - 0.45 * occl);
+    glide(v.out.gain, en * Math.min(0.8, g * 0.75), t, 0.08);
+    glide(v.pan.pan, pan * 0.8, t, 0.08);
+    glide(v.air.frequency, 900 + 15000 * Math.exp(-dist / 210), t, 0.15);
+    glide(v.occ.frequency, 20000 * Math.pow(0.035, occl), t, 0.2);
+    var cents = 1200 * Math.log(343 / (343 - vel)) / Math.LN2, kk = 343 / (343 - vel);
+    [v.rot, v.tail, v.wh1, v.wh2, v.gb].forEach(function (o) { glide(o.detune, cents, t, 0.12); });
+    [v.ch, v.tn, v.rb].forEach(function (s) { glide(s.playbackRate, kk, t, 0.12); });
+    glide(v.chG.gain, 0.55 + 0.9 * load, t, 0.2); glide(v.chBp.frequency, 800 + 500 * load, t, 0.2);
+    glide(v.thG.gain, 0.7 + 0.3 * load, t, 0.2);
+    glide(v.whG.gain, 0.006 * Math.min(1, 50 / dist), t, 0.2);
+  }
+
+  /* ---------------------------------------------------------------- under water: underwater(k, fade) / sfx('underwater', { level })
+     Everything heard through the water: two lowpasses on the whole SFX bus (inserted on first use only) and the music pushed into
+     muffle() (the larger of the two wins), plus a bed of its own that bypasses them: the pressure rumble, the pool pump through the
+     water, the return jets, bubbles (more right after going under; o.bubbles 0..1). k 0 opens it all again (stopAll too). */
+  function uwF(k) { return 20000 * Math.pow(0.019, clamp(k, 0, 1)); }
+  function uwSet(k, dur, bub) {
+    var t = now(), m = S.uw, a = AS();
+    if (!m && k < 0.001) { S.uwK = 0; return; }
+    if (!m) {
+      var c = S.ctx; m = S.uw = { a: c.createBiquadFilter(), b: c.createBiquadFilter(), g: c.createGain(), by: c.createGain() };
+      m.a.type = m.b.type = 'lowpass'; m.a.Q.value = 0.6; m.b.Q.value = 0.9; m.a.frequency.value = m.b.frequency.value = 20000;
+      S.sfxOut.disconnect(); S.sfxOut.connect(m.a); m.a.connect(m.b); m.b.connect(m.g); m.g.connect(a.sfxBus);
+      m.by.gain.value = S.duck ? 0.22 : 1; m.by.connect(a.sfxBus);
+      S.pn += 4;
+    }
+    var was = S.uwK || 0;
+    S.uwK = k;
+    mufGlide(m.a.frequency, uwF(k), t, dur); mufGlide(m.b.frequency, uwF(k), t, dur);
+    holdAt(m.g.gain, t); m.g.gain.linearRampToValueAtTime(1 - 0.3 * k, t + dur);
+    mufSet(S.mufK || 0, dur);
+    var v = S.voices.uw;
+    if (k < 0.02) { if (v && !v.dead && !v.killAt) vrelease(v, t, Math.max(0.05, dur / 3), 2); return; }
+    if (!v || v.dead) v = uwBuild();
+    v.killAt = 0; v.seen = t; v.k = k; v.bub = bub != null ? clamp(bub, 0, 1) : 0.5;
+    if (k > 0.5 && was < 0.5) v.burst = t + 0.8;                // just went under: the air comes off you in a rush of bubbles
+    glide(v.out.gain, enabled() ? k : 0, t, Math.max(0.03, dur / 3));
+  }
+  function uwBuild() {
+    var v = V('uw');
+    v.out = vg(v, 0, S.uw.by);
+    var rb = vnoise(v, S.brown, 0.8), rl = vf(v, 'lowpass', 150, 0.7), rg = vg(v, 0.55, v.out); rb.connect(rl); rl.connect(rg);
+    var am = vnoise(v, S.smooth, 0.08), amg = vg(v, 0.25); am.connect(amg); amg.connect(rg.gain);
+    var h1 = vo(v, 'sine', 100), h2 = vo(v, 'sine', 150), hg = vg(v, 0.03, v.out), h2g = vg(v, 0.4, hg); h1.connect(hg); h2.connect(h2g);
+    var jn = vnoise(v, S.pink, 1), jb = vf(v, 'bandpass', 900, 0.8), jg = vg(v, 0.06, v.out); jn.connect(jb); jb.connect(jg);
+    v.bus = vg(v, 1, v.out);
+    vstart(v, now());
+    v.next = now() + 0.1; v.burst = 0;
+    return v;
+  }
+  function uwEvents(t) {
+    var v = S.voices.uw; if (!v || v.dead || v.killAt || !enabled()) return;
+    if (v.next < t - 0.5) v.next = t;
+    while (v.next < t + 0.1) {
+      var b = v.next < v.burst;
+      if (room()) {
+        zg = true;
+        var f = b ? rnd(350, 1300) : rnd(500, 1800);
+        drop(v.next, f, (b ? rnd(0.08, 0.16) : rnd(0.02, 0.06)) * v.k, rnd(-0.6, 0.6), v.bus);
+        zg = false;
+      }
+      v.next += b ? rnd(0.02, 0.07) : rnd(0.15, 0.9) / (0.3 + v.bub);
+    }
+  }
+  function underwater(k, fade, bub) { if (ready()) uwSet(clamp(k, 0, 1), clamp(fade != null ? fade : 0.15, 0.01, 8), bub); }
+
+  /* ---------------------------------------------------------------- the jet: jet(p) every frame, or the jetSpool / jetTakeoff programs
+     p: { thrust (0 off, 0.25 idle .. 1 take-off power), speed (m/s), ground (wheels on the runway), inside (0..1: in the cabin),
+     dist (m; 0 = right by it), pan, vel (closing m/s: doppler), level }. A program (the one-shots) drives thrust / speed / ground on
+     its own; per-frame calls with only the listener keys (inside / dist / pan / vel) keep it running and just move you around it
+     (an exterior shot, a cut to the cabin); a call with thrust or speed takes over from the program. Layers: the fan's buzz-saw tones
+     (shaft orders, only near full power), the fan whine (blade pass) and the HP compressor whine, the exhaust roar with its crackle
+     from behind, the runway rumble and the nose gear over the centreline lights, the slipstream hiss and the A/C packs in the cabin. */
+  function fanWave(c) {
+    var H = 40, re = new Float32Array(H + 1), im = new Float32Array(H + 1), r = seeded(7070);
+    for (var k = 1; k <= H; k++) im[k] = (0.3 + r() * 0.9) / Math.pow(k, 0.55);
+    return c.createPeriodicWave(re, im);
+  }
+  function jetBuild() {
+    var v = V('jet'), c = S.ctx;
+    if (!S.wFan) S.wFan = fanWave(c);
+    if (!S.cSpike) { var n = 256, cv = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = x > 0.22 ? Math.pow((x - 0.22) / 0.78, 1.4) * 2.2 : 0; } S.cSpike = cv; }
+    v.out = vg(v, 0); v.pan = vn(v, mkPan(c, 0)); v.out.connect(v.pan); v.pan.connect(S.contBus);
+    v.cabPk = vf(v, 'peaking', 120, 1, v.out); v.cabPk.gain.value = 0;
+    v.air = vf(v, 'lowpass', 18000, 0.6, v.cabPk);
+    v.mix = vg(v, 1, v.air);
+    v.fan = vo(v, S.wFan, 60); v.fanBp = vf(v, 'bandpass', 900, 0.7); v.fan.connect(v.fanBp); v.fanG = vg(v, 0, v.mix); v.fanBp.connect(v.fanG);
+    v.bpf = vo(v, 'triangle', 1300); v.bpfG = vg(v, 0, v.mix); v.bpf.connect(v.bpfG);
+    v.hp = vo(v, 'sine', 6000); v.hpG = vg(v, 0, v.mix); v.hp.connect(v.hpG);
+    v.nz = vnoise(v, S.pink, 1);
+    v.roarLp = vf(v, 'lowpass', 900, 0.7); v.nz.connect(v.roarLp); v.roarPk = vf(v, 'peaking', 330, 0.8); v.roarPk.gain.value = 6; v.roarLp.connect(v.roarPk);
+    v.roarG = vg(v, 0, v.mix); v.roarPk.connect(v.roarG);
+    v.wn = vnoise(v, S.white, 1); v.crBp = vf(v, 'bandpass', 1400, 0.6); v.wn.connect(v.crBp); v.crAm = vg(v, 0); v.crBp.connect(v.crAm); v.crG = vg(v, 0, v.mix); v.crAm.connect(v.crG);
+    v.crM = vnoise(v, S.smooth, 22); v.crSh = vn(v, c.createWaveShaper()); v.crSh.curve = S.cSpike; v.crM.connect(v.crSh); v.crSh.connect(v.crAm.gain);
+    v.rb = vnoise(v, S.brown, 1); v.rumLp = vf(v, 'lowpass', 140, 0.8); v.rb.connect(v.rumLp); v.rumG = vg(v, 0, v.out); v.rumLp.connect(v.rumG);
+    v.flBp = vf(v, 'bandpass', 1500, 0.55); v.nz.connect(v.flBp); v.flG = vg(v, 0, v.out); v.flBp.connect(v.flG);
+    v.acHp = vf(v, 'highpass', 400, 0.6); v.nz.connect(v.acHp); v.acG = vg(v, 0, v.out); v.acHp.connect(v.acG);
+    v.thIn = vg(v, 1, v.out);
+    vstart(v, now());
+    v.th = 0; v.spd = 0; v.gnd = true; v.inside = 0; v.dist = 0; v.panV = 0; v.vel = 0; v.lv = 1; v.prog = null; v.held = false; v.thump = 0; v.gearUp = false;
+    return v;
+  }
+  function jetApply(v, t, tc) {
+    var en = enabled() ? 1 : 0, k = v.th, ins = v.inside, s = v.spd, d = v.dist, kk = 343 / (343 - clamp(v.vel, -150, 150)), cents = 1200 * Math.log(kk) / Math.LN2;
+    var g = v.lv * (d > 0.5 ? Math.min(1, 45 / Math.max(12, d) + 0.03) : 1);
+    glide(v.out.gain, en * g * (1 - 0.25 * ins), t, tc);
+    glide(v.pan.pan, clamp(v.panV, -1, 1) * 0.8 * (1 - ins), t, tc);
+    var airF = Math.min(18000 * Math.pow(950 / 18000, ins), d > 0.5 ? 900 + 17000 * Math.exp(-d / 260) : 18000);
+    glide(v.air.frequency, airF, t, tc); glide(v.cabPk.gain, 6 * ins, t, tc);
+    var n1 = 20 + 150 * k, on = k > 0.02 ? 1 : 0;
+    glide(v.fan.frequency, n1, t, tc); glide(v.fanBp.frequency, 500 + 1600 * k, t, tc);
+    glide(v.fanG.gain, on * Math.max(0, k - 0.55) * 0.35, t, tc);
+    glide(v.bpf.frequency, n1 * 22, t, tc); glide(v.bpfG.gain, on * (0.008 + 0.02 * k) * (1 + 3 * ins), t, tc);
+    glide(v.hp.frequency, 3600 + 5600 * Math.pow(k, 0.7), t, tc); glide(v.hpG.gain, on * (0.004 + 0.006 * k) * (1 - 0.6 * ins), t, tc);
+    glide(v.roarG.gain, on * (0.05 + 0.75 * Math.pow(k, 2.2)), t, tc); glide(v.roarLp.frequency, 600 + 2200 * k, t, tc);
+    glide(v.crG.gain, on * Math.max(0, k - 0.6) * 1.1 * (1 - ins) * Math.min(1, d / 30 + 0.3), t, tc);
+    [v.fan, v.bpf, v.hp].forEach(function (o) { glide(o.detune, cents, t, tc); });
+    [v.nz, v.wn].forEach(function (sx) { glide(sx.playbackRate, kk, t, tc); });
+    var rum = v.gnd ? Math.min(1, s / 45) : 0;
+    glide(v.rumG.gain, en * rum * (0.25 + 0.35 * ins), t, 0.15);
+    glide(v.flG.gain, en * ins * Math.min(0.12, Math.pow(s / 90, 2) * 0.12), t, 0.3); glide(v.flBp.frequency, 900 + s * 12, t, 0.3);
+    glide(v.acG.gain, en * ins * 0.014, t, 0.5);
+  }
+  // the program: [[at, thrust, speed, ground], ...] (times from t0); between keys thrust and speed move linearly
+  function jetProgram(v, t) {
+    var P = v.prog; if (!P) return;
+    var x = t - P.t0, K = P.keys, i = 0;
+    while (i < K.length - 1 && K[i + 1][0] <= x) i++;
+    var a = K[i], b = K[Math.min(K.length - 1, i + 1)], u = b[0] > a[0] ? clamp((x - a[0]) / (b[0] - a[0]), 0, 1) : 1;
+    v.th = a[1] + (b[1] - a[1]) * u; v.spd = a[2] + (b[2] - a[2]) * u; v.gnd = a[3];
+    if (P.gearAt && x >= P.gearAt && !v.gearUp) { v.gearUp = true; jetGear(t, v.inside); }
+    if (x > P.end) { v.prog = null; if (!v.held) { v.th = 0; } }
+  }
+  function jetGear(t, ins) {     // the gear coming up: the unlock clunk, the hydraulic pumps, the doors, the uplock
+    var k = 0.5 + 0.8 * ins;
+    tone({ t: t, f: 95, f1: 55, d: 0.12, a: 0.002, v: 0.35 * k });
+    noise({ t: t, d: 0.05, a: 0.001, v: 0.12 * k, flt: { type: 'bandpass', f: 900, q: 1.5 } });
+    tone({ t: t + 0.1, type: 'sawtooth', f: 360, f1: 430, sweep: 2, d: 0.4, hold: 1.4, a: 0.2, v: 0.02 * k, flt: { type: 'bandpass', f: 800, q: 2 } });
+    tone({ t: t + 2.1, f: 80, f1: 45, d: 0.16, a: 0.002, v: 0.45 * k }); noise({ t: t + 2.1, d: 0.06, a: 0.001, v: 0.14 * k, flt: { type: 'bandpass', f: 1200, q: 1.5 } });
+  }
+  function jetThumps(v, t) {
+    if (!v.gnd || v.spd < 3 || v.th < 0.02 || !enabled()) { v.thump = 0; return; }
+    if (!v.thump || v.thump < t - 0.5) v.thump = t + 0.05;
+    while (v.thump < t + 0.1) {
+      var k = Math.min(1, v.spd / 50) * (0.35 + 0.65 * v.inside) * (v.dist > 30 ? 0.3 : 1);
+      if (room()) { zg = true; tone({ t: v.thump, f: 68, f1: 44, d: 0.07, a: 0.002, v: 0.4 * k, dest: v.thIn }); noise({ t: v.thump, d: 0.03, a: 0.001, v: 0.1 * k, flt: { type: 'lowpass', f: 500 }, dest: v.thIn }); zg = false; }
+      v.thump += 15 / Math.max(3, v.spd);                 // a centreline light every 15 m
+    }
+  }
+  function jet(p) {
+    if (!ready()) return;
+    p = p || {};
+    var v = S.voices.jet, t = now();
+    if (p.on === false || (p.thrust != null && +p.thrust <= 0.001 && !(v && v.prog))) { if (v && !v.dead && !v.killAt) { v.th = 0; v.prog = null; v.held = false; vrelease(v, t, 0.6, 4); } return; }
+    if (!v || v.dead) v = jetBuild();
+    v.seen = t; v.killAt = 0;
+    if (p.thrust != null) { v.prog = null; v.th = clamp(p.thrust, 0, 1); }
+    if (p.speed != null) { v.prog = null; v.spd = Math.max(0, num(p.speed, 0)); }
+    if (p.ground != null) v.gnd = !!p.ground;
+    if (p.inside != null) v.inside = clamp(p.inside, 0, 1);
+    if (p.dist != null) v.dist = Math.max(0, num(p.dist, 0));
+    if (p.pan != null) v.panV = clamp(p.pan, -1, 1);
+    if (p.vel != null) v.vel = num(p.vel, 0);
+    if (p.level != null) v.lv = clamp(p.level, 0, 1.5);
+    jetApply(v, t, 0.08);
+  }
+  function jetStartProg(o, keys, end, gearAt) {
+    var v = S.voices.jet; if (!v || v.dead) v = jetBuild();
+    var t = now();
+    v.killAt = 0; v.seen = t; v.held = true; v.gearUp = false;
+    if (o.inside != null) v.inside = clamp(o.inside, 0, 1);
+    if (o.dist != null) v.dist = Math.max(0, num(o.dist, 0));
+    if (o.pan != null) v.panV = clamp(o.pan, -1, 1);
+    v.prog = { t0: t, keys: keys, end: end, gearAt: gearAt || 0 };
+    v.holdUntil = t + end + clamp(o.hold != null ? o.hold : 25, 0, 600);
+    return v;
+  }
+  // the engines coming to life on the apron: the air starter's rising whine, light-off ("whoomp"), N1 winding up to idle (o.duration)
+  SFX.jetSpool = function (t, o, I, p, vol) {
+    var d = clamp(o.duration || 7, 3, 20), v = jetStartProg(o, [[0, 0, 0, true], [d * 0.32, 0.02, 0, true], [d * 0.38, 0.12, 0, true], [d * 0.9, 0.25, 0, true], [d, 0.25, 0, true]], d, 0), ins = v.inside;
+    var k = (1 - 0.5 * ins) * vol;
+    tone({ t: t, type: 'triangle', f: 240, f1: 2600, sweep: d * 0.7, d: d * 0.4, hold: d * 0.3, a: d * 0.3, v: 0.03 * k, flt: { type: 'lowpass', f: 9000 * Math.pow(0.12, ins) }, pan: p });
+    tone({ t: t, f: 480, f1: 5200, sweep: d * 0.7, d: d * 0.4, hold: d * 0.3, a: d * 0.3, v: 0.008 * k, pan: p });
+    noise({ t: t, d: d * 0.3, hold: d * 0.2, a: d * 0.3, v: 0.05 * k, flt: { type: 'bandpass', f: 1800, f1: 4200, q: 1.4, dur: d * 0.6 }, pan: p });
+    var lo = t + d * 0.34;
+    noise({ t: lo, buf: S.brown, d: 0.7, a: 0.03, v: 0.4 * vol, flt: { type: 'lowpass', f: 600, f1: 150, dur: 0.6 }, pan: p, verb: 0.2 });
+    tone({ t: lo, f: 64, f1: 34, d: 0.6, a: 0.01, v: 0.45 * vol, pan: p });
+  };
+  // the take-off: spool to take-off power on the brakes, release, the roll with the runway lights thumping faster and faster,
+  // rotate, the rumble stops, the gear comes up, the climb (o.duration ~16 s; o.inside / dist / pan; the jet holds the climb after)
+  SFX.jetTakeoff = function (t, o, I, p, vol) {
+    var d = clamp(o.duration || 16, 8, 40), r = d / 16;
+    var v = jetStartProg(o, [[0, 0.28, 0, true], [2.4 * r, 1, 0, true], [3 * r, 1, 0.5, true], [6 * r, 1, 18, true], [9 * r, 1, 42, true], [11.4 * r, 1, 66, true], [11.6 * r, 1, 68, false], [d, 0.92, 88, false]], d, 13 * r);
+    var k = (1 - 0.4 * v.inside) * vol;
+    tone({ t: t + 3 * r, f: 120, f1: 70, d: 0.1, a: 0.002, v: 0.3 * k });                                                      // the brakes let go
+    noise({ t: t + 3 * r, d: 0.05, a: 0.001, v: 0.06 * k, flt: { type: 'bandpass', f: 700, q: 1.5 } });
+    tone({ t: t + 11.5 * r, f: 90, f1: 50, d: 0.25, a: 0.01, v: 0.25 * k * (0.4 + v.inside) });                                  // the nose wheel leaves (a last thud)
+    if (v.inside > 0.3) creak(t + 11.8 * r, 0.8, 320, 0.05 * vol, 0, { r0: 22, r1: 16, verb: 0.05 });                             // the cabin flexes as it rotates
+  };
+  function jetTick(t) {
+    var v = S.voices.jet; if (!v || v.dead || v.killAt) return;
+    jetProgram(v, t);
+    if (v.held && !v.prog && v.holdUntil && t > v.holdUntil) { v.held = false; vrelease(v, t, 2, 7); return; }
+    jetApply(v, t, 0.06);
+    jetThumps(v, t);
+  }
+
+
+  /* ---------------------------------------------------------------- mission 3 scene beds: ambience(level, { beach, apartment, sea, airfield })
+     A voice of its own ('bed3'), one layer per place, built when first asked for. A call with any of the four keys sets all four (a key
+     left out = 0; all 0 lets the voice go). The beach lies along the city, so it plays over the city bed and survives the engine's
+     plain ambience() calls; the apartment, the night sea at the villa and the airfield are scenes of their own: they let the city bed
+     go, and a plain ambience(level > 0) (the city is back) lets them go. While muted the bed holds at zero (no events).
+     beach: the surf (a swell building, the break, the wash fizzing back), gulls, the crowd on the sand and the café, a volleyball,
+     palms in the breeze. apartment: the street below through the window, the AC, a car or a scooter going by, swifts at sunset, a bus.
+     sea: the night surf booming against the rocks below the cliff, the wind, crickets, a far boat. airfield: wind across the apron, a
+     halyard ringing on the flagpole, the ground power unit, a far APU whine, crickets in the grass, a far take-off, a walkie-talkie. */
+  var B3K = ['beach', 'apartment', 'sea', 'airfield'];
+  function bed3Has(o) { return !!o && (o.beach != null || o.apartment != null || o.sea != null || o.airfield != null); }
+  function bed3(level, opts) {
+    var L = clamp(level, 0, 1), t = now(), v = S.voices.bed3, want = {}, any = false, own = false, i;
+    for (i = 0; i < 4; i++) { var k = B3K[i]; want[k] = clamp(opts[k], 0, 1) * L * BED3G[k]; if (want[k] > 0.01) { any = true; if (k !== 'beach') own = true; } }
+    if (!any) { if (v && !v.dead && !v.killAt) { vrelease(v, t, 0.6, 3); v.lv = {}; } return; }
+    if (own) { var a = S.voices.amb; if (a && !a.killAt) { vrelease(a, t, 0.6, 3); a.level = 0; } }
+    sceneOff(t);
+    if (!v || v.dead) v = bed3Build();
+    v.killAt = 0; v.seen = t;
+    var i0 = v.srcs.length;
+    for (i = 0; i < 4; i++) { var n = B3K[i]; if (want[n] > 0.01 && !v.L[n]) BED3[n](v); }
+    for (i = i0; i < v.srcs.length; i++) v.srcs[i].start(t, v.srcs[i]._off || 0);
+    if ((want.sea > 0.01 || want.airfield > 0.01) && !v.cG) cricketsBuild(v, t);
+    for (i = 0; i < 4; i++) { var m = B3K[i]; if (v.L[m]) glide(v.L[m].gain, want[m], t, 0.6); }
+    if (v.cG) glide(v.cG.gain, Math.max(want.sea * 0.07, want.airfield * 0.05), t, 0.6);
+    v.lv = want;
+    v.audible = enabled(); glide(v.out.gain, v.audible ? 1 : 0, t, 0.3);
+  }
+  // the engine's plain city call: the city is back -> the apartment / sea / airfield go, the beach stays
+  function bed3City(t) {
+    var v = S.voices.bed3; if (!v || v.dead || v.killAt || !v.lv) return;
+    var keep = v.lv.beach || 0;
+    if (keep < 0.01) { vrelease(v, t, 0.6, 3); v.lv = {}; return; }
+    ['apartment', 'sea', 'airfield'].forEach(function (k) { if (v.L[k]) glide(v.L[k].gain, 0, t, 0.6); v.lv[k] = 0; });
+    if (v.cG) glide(v.cG.gain, 0, t, 0.6);
+  }
+  var BED3G = { beach: 0.6, apartment: 0.5, sea: 0.55, airfield: 1 };   // each place's level at ambience(1, { place: 1 })
+  function bed3Build() {
+    var v = V('bed3');
+    v.out = vg(v, 0, S.contBus);
+    v.ev = vg(v, 1, v.out);
+    v.L = {}; v.lv = {};
+    return v;
+  }
+  var BED3 = {
+    beach: function (v) {
+      var L = v.L.beach = vg(v, 0, v.out), c = S.ctx;
+      var sb = vnoise(v, S.brown, 0.9), sl = vf(v, 'lowpass', 420, 0.5), sg = vg(v, 0.2, L); sb.connect(sl); sl.connect(sg);   // the sea's steady wash
+      var sm = vnoise(v, S.smooth, 0.04), smg = vg(v, 0.12); sm.connect(smg); smg.connect(sg.gain);
+      var sp = vnoise(v, S.pink, 1);
+      v.swLp = vf(v, 'lowpass', 300, 0.6); sp.connect(v.swLp); v.swG = vg(v, 0, L); v.swLp.connect(v.swG);                      // the swell building
+      v.brBp = vf(v, 'bandpass', 1100, 0.6); sp.connect(v.brBp); v.brG = vg(v, 0, L); v.brBp.connect(v.brG);                     // the break
+      var wn = vnoise(v, S.white, 1), wh = vf(v, 'highpass', 2600, 0.6); wn.connect(wh); v.waAm = vg(v, 0); wh.connect(v.waAm);   // the wash fizzing back
+      v.waG = vg(v, 0, L); v.waAm.connect(v.waG);
+      if (!S.cSpike) { var n = 256, cv = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = x > 0.22 ? Math.pow((x - 0.22) / 0.78, 1.4) * 2.2 : 0; } S.cSpike = cv; }
+      var wm = vnoise(v, S.smooth, 30), ws = vn(v, c.createWaveShaper()); ws.curve = S.cSpike; wm.connect(ws); ws.connect(v.waAm.gain);
+      var cn = vnoise(v, S.pink, 1), c1 = vf(v, 'bandpass', 480, 1.1), c2 = vf(v, 'bandpass', 1400, 1.5), ca = vg(v, 0.045, L), c2g = vg(v, 0.6, ca);   // the crowd
+      cn.connect(c1); cn.connect(c2); c1.connect(ca); c2.connect(c2g);
+      var cm = vnoise(v, S.smooth, 0.25), cmg = vg(v, 0.02); cm.connect(cmg); cmg.connect(ca.gain);
+      var pa = vf(v, 'highpass', 3800, 0.5), pg = vg(v, 0.012, L); sp.connect(pa); pa.connect(pg);                                // palms in the breeze
+      var pm = vnoise(v, S.smooth, 0.07), pmg = vg(v, 0.01); pm.connect(pmg); pmg.connect(pg.gain);
+      v.wave = -1e9; v.gull = v.ball = v.kid = -1e9;
+    },
+    apartment: function (v) {
+      var L = v.L.apartment = vg(v, 0, v.out);
+      var st = vnoise(v, S.brown, 1), sl = vf(v, 'lowpass', 320, 0.6), sg = vg(v, 0.3, L); st.connect(sl); sl.connect(sg);        // the street, four floors down
+      var sm = vnoise(v, S.smooth, 0.06), smg = vg(v, 0.1); sm.connect(smg); smg.connect(sg.gain);
+      var an = vnoise(v, S.pink, 1), ab = vf(v, 'bandpass', 360, 0.7), ag = vg(v, 0.05, L); an.connect(ab); ab.connect(ag);         // the AC's fan
+      var ah = vf(v, 'highpass', 1800, 0.6), ahg = vg(v, 0.008, L); an.connect(ah); ah.connect(ahg);
+      var h1 = vo(v, 'sine', 100), h2 = vo(v, 'sine', 300), hg = vg(v, 0.004, L), h2g = vg(v, 0.3, hg); h1.connect(hg); h2.connect(h2g);
+      v.aCar = v.aSwift = v.aHorn = -1e9;
+    },
+    sea: function (v) {
+      var L = v.L.sea = vg(v, 0, v.out);
+      var sb = vnoise(v, S.brown, 0.7), sl = vf(v, 'lowpass', 260, 0.6), sg = vg(v, 0.35, L); sb.connect(sl); sl.connect(sg);
+      var sp = vnoise(v, S.pink, 0.9);
+      v.sBoomLp = vf(v, 'lowpass', 240, 0.7); sb.connect(v.sBoomLp); v.sBoom = vg(v, 0, L); v.sBoomLp.connect(v.sBoom);
+      v.sWashBp = vf(v, 'bandpass', 700, 0.5); sp.connect(v.sWashBp); v.sWash = vg(v, 0, L); v.sWashBp.connect(v.sWash);
+      var wb = vf(v, 'bandpass', 560, 0.6), wg = vg(v, 0.05, L); sp.connect(wb); wb.connect(wg);                                   // the wind
+      var wm = vnoise(v, S.smooth, 0.05), wmg = vg(v, 0.04), wmf = vg(v, 240); wm.connect(wmg); wmg.connect(wg.gain); wm.connect(wmf); wmf.connect(wb.frequency);
+      var ws = vf(v, 'bandpass', 1150, 16), wsg = vg(v, 0.012, L); sp.connect(ws); ws.connect(wsg); wm.connect(wmf);                // the wind finding an edge
+      var wsf = vg(v, 160); wm.connect(wsf); wsf.connect(ws.frequency);
+      v.sWave = -1e9; v.sBird = v.sBoat = -1e9;
+    },
+    airfield: function (v) {
+      var L = v.L.airfield = vg(v, 0, v.out);
+      var wn = vnoise(v, S.pink, 1), wl = vf(v, 'lowpass', 1100, 0.5), wg = vg(v, 0.09, L); wn.connect(wl); wl.connect(wg);       // wind over the apron
+      var wm = vnoise(v, S.smooth, 0.07), wmg = vg(v, 0.07); wm.connect(wmg); wmg.connect(wg.gain);
+      var hh = vf(v, 'highpass', 3600, 0.6), hg = vg(v, 0.012, L); wn.connect(hh); hh.connect(hg); wm.connect(wmg);
+      var gp = vo(v, 'sawtooth', 25), gl = vf(v, 'lowpass', 170, 0.9), gg = vg(v, 0.035, L); gp.connect(gl); gl.connect(gg);        // the GPU's diesel
+      var gj = vnoise(v, S.smooth, 3), gjg = vg(v, 30); gj.connect(gjg); gjg.connect(gp.detune);
+      var ap = vo(v, 'sine', 1130), ap2 = vo(v, 'sine', 2265), apg = vg(v, 0.0035, L), ap2g = vg(v, 0.5, apg); ap.connect(apg); ap2.connect(ap2g);   // an APU far off
+      v.fHal = v.fJet = v.fRadio = v.fBeep = -1e9; v.gust = 0;
+    }
+  };
+  function gullCall(t, p, k, dest) {    // a herring gull: "kyow" x n, rough, bright
+    var n = 1 + ((Math.random() * 4) | 0), f0 = rnd(680, 900);
+    for (var i = 0; i < n; i++) {
+      var x = t + i * rnd(0.24, 0.34), syl = [[0, rnd(0.16, 0.24), 0.75, 1.0, 1, 0.3]];
+      vox(x, { f0: f0 * rnd(0.97, 1.03), syl: syl, form: [[1800, 2, 10], [2900, 3, 8], [4200, 4, 4]], form2: [[1500], [2600], [4000]], tilt: 6000, rough: 70, roughRate: 30, atk: 0.008, v: 0.035 * k, pan: p, dest: dest, verb: 0.2 });
+    }
+  }
+  function bed3Events(t) {
+    var v = S.voices.bed3; if (!v || v.dead || v.killAt) return;
+    var on = enabled();
+    if (on !== v.audible) { v.audible = on; glide(v.out.gain, on ? 1 : 0, t, 0.3); }
+    if (!on || !v.lv) return;
+    zg = true;
+    try {
+      var B = v.lv.beach || 0, A = v.lv.apartment || 0, Se = v.lv.sea || 0, F = v.lv.airfield || 0, d = v.ev, p, i;
+      if (B > 0.01 && v.swG) {
+        if (v.wave < t - 12) v.wave = t + 0.5;
+        if (t >= v.wave - 0.1) {           // one wave: the swell rises, breaks, washes up the sand and fizzes back
+          var s = rnd(0.55, 1), w = Math.max(t, v.wave), br = w + rnd(1.6, 2.4);
+          v.swG.gain.setTargetAtTime(0.3 * s, w, 0.7); v.swLp.frequency.setTargetAtTime(900, w, 0.9);
+          v.swG.gain.setTargetAtTime(0, br, 0.5); v.swLp.frequency.setTargetAtTime(320, br + 0.3, 1);
+          v.brG.gain.setTargetAtTime(0.75 * s, br, 0.05); v.brG.gain.setTargetAtTime(0, br + 0.22, 0.75);
+          v.brBp.frequency.setTargetAtTime(1300, br, 0.02); v.brBp.frequency.setTargetAtTime(480, br + 0.1, 0.8);
+          v.waG.gain.setTargetAtTime(0.24 * s, br + 0.3, 0.3); v.waG.gain.setTargetAtTime(0, br + 1, 1.3);
+          v.wave = w + rnd(5.5, 10);
+        }
+        if (v.gull < t - 20) v.gull = t + rnd(2, 6);
+        if (t >= v.gull) { if (room()) gullCall(t, rnd(-0.9, 0.9), B, d); v.gull = t + rnd(5, 15) / Math.max(0.4, B); }
+        if (v.ball < t - 30) v.ball = t + rnd(4, 10);
+        if (t >= v.ball) {                 // the volleyball game down the beach: set, spike, someone laughs
+          if (room()) { p = rnd(-0.6, 0.6); for (i = 0; i < 2; i++) { var x = t + i * rnd(0.9, 1.3); tone({ t: x, f: rnd(330, 420), f1: 260, d: 0.06, a: 0.001, v: 0.06 * B, pan: p, dest: d, verb: 0.15 }); noise({ t: x, d: 0.02, a: 0.0006, v: 0.05 * B, flt: { type: 'bandpass', f: 1500, q: 1.5 }, pan: p, dest: d }); } if (Math.random() < 0.5) laugh(t + 2.6, rnd(220, 300), 3 + ((Math.random() * 3) | 0), 0.06 * B, p, d); }
+          v.ball = t + rnd(9, 20);
+        }
+        if (v.kid < t - 30) v.kid = t + rnd(6, 14);
+        if (t >= v.kid) { if (room()) laugh(t, rnd(300, 380), 3 + ((Math.random() * 4) | 0), 0.05 * B, rnd(-0.8, 0.8), d); v.kid = t + rnd(10, 24); }
+      }
+      if (A > 0.01) {
+        if (v.aCar < t - 30) v.aCar = t + rnd(2, 6);
+        if (t >= v.aCar) {                 // a car (or a scooter) going by below the window
+          if (room()) {
+            var dir = Math.random() < 0.5 ? 1 : -1, pn = sweepPan(t, 4.5, -0.7 * dir, 0.7 * dir) || d;
+            if (Math.random() < 0.65) { noise({ t: t, buf: S.pink, d: 2, a: 2, v: 0.09 * A, flt: { type: 'bandpass', f: 380, f1: 800, q: 0.7, dur: 2 }, flt2: { type: 'lowpass', f: 1600 }, dest: pn }); tone({ t: t + 0.5, f: rnd(70, 90), f1: rnd(55, 65), d: 2, a: 1.5, v: 0.04 * A, flt: { type: 'lowpass', f: 260 }, dest: pn }); }
+            else { var f = rnd(95, 120); tone({ t: t, type: 'sawtooth', f: f, f1: f * 1.45, sweep: 2.2, d: 1.8, hold: 0.4, a: 1.6, v: 0.025 * A, flt: { type: 'bandpass', f: 700, q: 1.5 }, dest: pn }); noise({ t: t, d: 1.8, hold: 0.4, a: 1.6, v: 0.03 * A, flt: { type: 'bandpass', f: 1600, q: 1 }, dest: pn }); }
+          }
+          v.aCar = t + rnd(4, 11);
+        }
+        if (v.aSwift < t - 30) v.aSwift = t + rnd(3, 9);
+        if (t >= v.aSwift) {               // swifts screaming past at sunset
+          if (room()) { p = rnd(-0.9, 0.9); var m = 2 + ((Math.random() * 4) | 0); for (i = 0; i < m; i++) wob({ t: t + i * rnd(0.12, 0.3), type: 'sawtooth', f: rnd(3600, 4600), f1: rnd(3000, 3600), sweep: 0.3, d: 0.28, a: 0.03, v: 0.006 * A, lfo: rnd(28, 40), depth: 180, flt: { type: 'bandpass', f: 4200, q: 2 }, pan: clamp(p + i * 0.15, -1, 1), dest: d }); }
+          v.aSwift = t + rnd(6, 16);
+        }
+        if (v.aHorn < t - 40) v.aHorn = t + rnd(8, 20);
+        if (t >= v.aHorn) {                // a horn, or a bus's air brakes sighing at the stop
+          if (room()) { p = rnd(-0.8, 0.8); if (Math.random() < 0.6) { var hf = rnd(330, 440); tone({ t: t, wave: S.wSoft, f: hf, d: 0.2, hold: 0.18, a: 0.02, v: 0.03 * A, flt: { type: 'lowpass', f: 1100 }, pan: p, dest: d, verb: 0.6 }); tone({ t: t, wave: S.wSoft, f: hf * 1.26, d: 0.2, hold: 0.18, a: 0.02, v: 0.02 * A, flt: { type: 'lowpass', f: 1100 }, pan: p, dest: d }); }
+            else noise({ t: t, d: 0.6, a: 0.02, v: 0.04 * A, flt: { type: 'highpass', f: 2500 }, flt2: { type: 'lowpass', f: 6000 }, pan: p, dest: d }); }
+          v.aHorn = t + rnd(12, 30);
+        }
+      }
+      if (Se > 0.01 && v.sBoom) {
+        if (v.sWave < t - 15) v.sWave = t + 0.5;
+        if (t >= v.sWave - 0.1) {          // a swell booming into the rocks below, the water draining off them
+          var sz = rnd(0.5, 1), h = Math.max(t, v.sWave);
+          v.sBoom.gain.setTargetAtTime(0.5 * sz, h, 0.12); v.sBoom.gain.setTargetAtTime(0, h + 0.4, 1.2);
+          v.sWash.gain.setTargetAtTime(0.1 * sz, h + 0.2, 0.3); v.sWash.gain.setTargetAtTime(0, h + 1.2, 1.8);
+          v.sWashBp.frequency.setTargetAtTime(900, h, 0.1); v.sWashBp.frequency.setTargetAtTime(400, h + 0.5, 2);
+          v.sWave = h + rnd(8, 14);
+        }
+        if (v.sBird < t - 40) v.sBird = t + rnd(6, 15);
+        if (t >= v.sBird) {                // a scops owl's soft "tyoo" (sometimes a far boat's horn instead)
+          if (room()) { p = rnd(-0.9, 0.9); if (Math.random() < 0.75) { for (i = 0; i < 3; i++) tone({ t: t + i * 2.4, f: 1180, f1: 1120, d: 0.16, a: 0.02, v: 0.02 * Se, flt: { type: 'lowpass', f: 2000 }, pan: p, dest: d, verb: 0.5 }); }
+            else tone({ t: t, wave: S.wSoft, f: 110, d: 1.2, hold: 1.5, a: 0.3, v: 0.03 * Se, flt: { type: 'lowpass', f: 500 }, pan: p, dest: d, verb: 1 }); }
+          v.sBird = t + rnd(14, 30);
+        }
+      }
+      if (F > 0.01) {
+        if (v.fHal < t - 20) v.fHal = t + rnd(1, 4);
+        if (t >= v.fHal) {                 // the halyard slapping the flagpole in the gusts
+          if (room()) { p = rnd(-0.5, 0.5); var nn = 1 + ((Math.random() * 3) | 0); for (i = 0; i < nn; i++) bell(t + i * rnd(0.15, 0.4), rnd(1850, 2150), [[1, 1, 1], [2.71, 0.4, 0.5], [5.2, 0.15, 0.3]], 0.6, 0.012 * F, { pan: p, dest: d, verb: 0.3 }); }
+          v.fHal = t + rnd(2, 7);
+        }
+        if (v.fBeep < t - 60) v.fBeep = t + rnd(10, 20);
+        if (t >= v.fBeep) {                // the fuel truck backing up across the apron (or a crew radio crackling)
+          if (room()) { p = rnd(-0.8, 0.8); if (Math.random() < 0.5) { for (i = 0; i < 5; i++) tone({ t: t + i * 0.9, type: 'square', f: 1040, d: 0.02, hold: 0.45, a: 0.005, v: 0.006 * F, flt: { type: 'lowpass', f: 2500 }, pan: p, dest: d, verb: 0.6 }); }
+            else { var rd = chainIn(t, 1.6, [['highpass', 500, 0.8], ['lowpass', 2800, 1]], S.cHard, 0.3, 0, 0.12 * F); noise({ t: t, d: 0.06, a: 0.002, v: 0.02 * F, dest: rd }); vox(t + 0.08, { f0: rnd(110, 140), syl: [[0, 0.16, 1, 0.95, 1, 0.5], [0.2, 0.12, 1.05, 1, 0.9, 0.3], [0.36, 0.2, 1, 0.9, 1, 0.4], [0.62, 0.14, 0.95, 0.9, 0.8, 0.5]], form: [[650, 3, 12], [1200, 4, 10], [2500, 5, 6]], form2: [[450], [1700], [2500]], rough: 40, v: 0.05 * F, dest: rd }); noise({ t: t + 0.9, d: 0.1, a: 0.002, v: 0.03 * F, dest: rd }); } }
+          v.fBeep = t + rnd(18, 40);
+        }
+        if (v.fJet < t - 120) v.fJet = t + rnd(15, 30);
+        if (t >= v.fJet) {                 // a far jet taking off: the roar rolls in, peaks and drifts away over the field
+          if (room()) { var dr = Math.random() < 0.5 ? 1 : -1, jp = sweepPan(t, 14, -0.6 * dr, 0.7 * dr) || d; noise({ t: t, buf: S.pink, d: 7, hold: 2, a: 4, v: 0.11 * F, flt: { type: 'lowpass', f: 500, f1: 900, dur: 6 }, flt2: { type: 'peaking', f: 250, q: 0.7, g: 5 }, dest: jp }); tone({ t: t + 1, type: 'triangle', f: 1900, f1: 2100, sweep: 8, d: 5, hold: 1, a: 4, v: 0.004 * F, dest: jp }); }
+          v.fJet = t + rnd(50, 90);
+        }
+      }
+    } finally { zg = false; }
+  }
+
   /* ================================================================ music */
   // shared music FX: dry, Juno-style stereo chorus, ping-pong delay, hall reverb
   function musFX() {
@@ -2714,6 +3763,172 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     }
   };
 
+  /* ---- chapter 3 mission 3 (GEFEN) scores ---------------------------------------------------------------------------------------- */
+  // 'golden': the sunset chase down the coast road - D major synthwave at 108: Gmaj7 - A(add9) - F#m7 - Bm9, pumping pads, a gated
+  // snare, a bass in 8ths with octave pops, sparkle bells. 1: + four on the floor, a 16th arp, 8th hats, a crash every 8 bars;
+  // 2: + the lead sings the 8-bar hook, open hats, a riser into the top; 3: + 16th bass, bells doubling the hook, toms into the turn
+  TRACKS.golden = {
+    bpm: 108,
+    ch: [{ b: 43, p: [55, 59, 62, 66] }, { b: 45, p: [57, 61, 64, 71] }, { b: 42, p: [54, 57, 61, 64] }, { b: 47, p: [57, 61, 62, 66] }],
+    lead: [[[0, 74, 4], [4, 76, 2], [6, 78, 6], [12, 81, 4]], [[0, 79, 3], [3, 78, 1], [4, 76, 4], [8, 73, 4], [12, 76, 4]],
+      [[0, 78, 6], [6, 76, 2], [8, 73, 4], [12, 69, 4]], [[0, 71, 8], [8, 73, 4], [12, 74, 4]],
+      [[0, 83, 6], [6, 81, 2], [8, 78, 4], [12, 79, 4]], [[0, 81, 6], [6, 76, 2], [8, 85, 8]],
+      [[0, 81, 4], [4, 78, 4], [8, 76, 4], [12, 73, 4]], [[0, 74, 10], [10, 76, 2], [12, 78, 4]]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, cut: 1700, q: 0.9, lvl: 0.06, spread: 1.1, dest: [[tr.cho, 1], [tr.verb, 0.4]] });
+      tr.bass = Mono(tr, { osc: [['sawtooth', 0, -5, 1], ['square', -12, 4, 0.35]], cut: 500, q: 4, lvl: 0.22, dest: [[tr.out, 1]] });
+      tr.arp = Mono(tr, { osc: [['square', 12, 0, 1], ['sawtooth', 12, 7, 0.4]], cut: 2300, q: 2.5, lvl: 0.065, dest: [[tr.out, 0.9], [tr.dly, 0.7], [tr.verb, 0.25]] });
+      tr.lead = Mono(tr, { osc: [['sawtooth', 0, -8, 1], ['sawtooth', 0, 9, 1], ['square', 12, 0, 0.16]], cut: 2700, q: 1.4, vib: 15, lvl: 0.064, dest: [[tr.cho, 1], [tr.dly, 0.5], [tr.verb, 0.55]] });
+      tr.bell = Mono(tr, { osc: [['sine', 0, 0, 1], ['sine', 19, 0, 0.18]], cut: 7000, q: 0.5, lvl: 0.055, dest: [[tr.out, 0.6], [tr.dly, 0.9], [tr.verb, 0.8]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4, i;
+      if (st === 0) {
+        tr.pad.chord(ch.p, t); tr.pad.cutoff(1400 + I * 500 + (bar >= 4 ? 300 : 0), t, 0.7);
+        if (I >= 1 && bar === 0) crash(tr, t, I >= 3 ? 0.8 : 0.55);
+        if (I >= 3 && bar === 4) crash(tr, t, 0.6);
+      }
+      if ((st & 3) === 0) tr.pad.pump(t, beat, I >= 1 ? 0.7 : 0.5);
+      if (tr.late) return;
+      if (st === 0 || st === 8 || (I >= 1 && (st === 4 || st === 12)) || (I >= 3 && st === 14 && (bar & 1))) kick(tr, t, 0.95);
+      if (st === 4 || st === 12) snare(tr, t, I >= 1 ? 0.75 : 0.55, I >= 2 ? 'both' : 'gated');
+      if (I === 0) { if ((st & 3) === 2) hat(tr, t, 0.26); }
+      else { if ((st & 1) === 0) hat(tr, t, (st & 3) === 2 ? 0.32 : 0.16); else if (I >= 3) hat(tr, t, 0.08); }
+      if (I >= 2 && (st === 14 || (I >= 3 && st === 6))) hat(tr, t, 0.2, true);
+      var root = ch.b;
+      if ((bar & 3) === 3 && st >= 12) root = [45, 45, 44, 44][st - 12];      // B - A - G# - G walking into the top
+      if ((st & 1) === 0 || I >= 3) {
+        var acc = [1, 0.55, 0.85, 0.6][st & 3], oct = (st & 3) === 2 ? 12 : 0;
+        tr.bass.note(root + oct, t, sp * (I >= 3 ? 0.6 : 1.4), acc, { fenv: 3 + acc * 3, fdec: 0.11, sus: 0.55, rel: 0.035, cut: 420 + I * 100 });
+      }
+      if (I >= 1) {
+        var seq = [0, 1, 2, 3, 4, 3, 2, 1, 0, 2, 1, 3, 2, 4, 3, 1], idx = seq[st], m = idx === 4 ? ch.p[0] + 12 : ch.p[idx];
+        tr.arp.note(m, t, sp * 0.55, (st & 3) === 0 ? 1 : 0.7, { fenv: 2.4, fdec: 0.09, sus: 0.3, rel: 0.05, cut: 1500 + I * 350 });
+      }
+      var ph = this.lead[bar];
+      if (I >= 2) for (i = 0; i < ph.length; i++) if (ph[i][0] === st) {
+        tr.lead.note(ph[i][1], t, ph[i][2] * sp * 0.9, 1, { glide: 0.02, fenv: 1.7, fdec: 0.3, sus: 0.75, atk: 0.01, rel: 0.14, vib: true });
+        if (I >= 3) tr.bell.note(ph[i][1] + 12, t, sp * 2, 0.7, { atk: 0.002, dec: 0.5, sus: 0.1, rel: 0.4 });
+      }
+      if (I <= 1 && ((st === 0 && !(bar & 1)) || (st === 10 && (bar & 1)))) tr.bell.note(ch.p[(bar + (st ? 2 : 3)) & 3] + 24, t, sp * 3, 1, { atk: 0.002, dec: 0.7, sus: 0.12, rel: 0.6 });
+      if (I >= 2 && bar === 7 && st === 0) riserTr(tr, t, beat * 4);
+      if (I >= 3 && bar === 7 && st >= 12) tom(tr, t, [196, 165, 147, 110][st - 12], 0.8);
+    }
+  };
+  // 'party': the pool club at the villa - A minor house at 124: Am9 - Fmaj9 - Cmaj7 - G6/9, four on the floor, a clap on the 2 and
+  // the 4, the offbeat open hat, an offbeat bass. 1: + 16th hats, a bass pick-up, the stabs every other bar; 2: + piano stabs every
+  // bar, a shaker, a riser into the top; 3: + a filtered vocal chop. Under water it comes through HAudio.muffle(k).
+  TRACKS.party = {
+    bpm: 124,
+    ch: [{ b: 45, p: [60, 64, 67, 71] }, { b: 41, p: [57, 60, 64, 67] }, { b: 48, p: [59, 64, 67, 72] }, { b: 43, p: [59, 62, 64, 69] }],
+    chop: [[0, 76, 2], [3, 79, 1], [6, 76, 2], [8, 81, 2], [11, 79, 1], [14, 76, 2]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, cut: 1300, q: 0.8, lvl: 0.042, spread: 1.2, dest: [[tr.cho, 1], [tr.verb, 0.5]] });
+      tr.keys = Pad(tr, { n: 4, type: 'square', cut: 2600, q: 1.1, lvl: 0.1, spread: 0.5, dest: [[tr.cho, 1], [tr.dly, 0.28], [tr.verb, 0.25]] });
+      tr.bass = Mono(tr, { osc: [['sawtooth', 0, 0, 0.7], ['sine', -12, 0, 0.9]], cut: 400, q: 2.5, lvl: 0.21, dest: [[tr.out, 1]] });
+      tr.vox = Mono(tr, { osc: [['sawtooth', 0, -6, 1], ['sawtooth', 0, 6, 1]], cut: 1300, q: 7, vib: 10, lvl: 0.045, dest: [[tr.cho, 1], [tr.dly, 0.5], [tr.verb, 0.5]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4, i;
+      if (st === 0) {
+        tr.pad.chord(ch.p, t); tr.keys.chord([ch.p[0] + 12, ch.p[1] + 12, ch.p[2] + 12, ch.p[3] + 12], t);
+        tr.pad.cutoff(1000 + I * 400, t, 0.8); tr.keys.cutoff(2000 + I * 400, t, 0.3);
+        if (I >= 1 && bar === 0) crash(tr, t, 0.5);
+      }
+      if ((st & 3) === 0) tr.pad.pump(t, beat, 0.78);
+      if (tr.late) return;
+      var drop = I >= 2 && bar === 7 && st >= 12;                       // the kick drops out for the last beat before the top
+      if ((st & 3) === 0 && !drop) kick(tr, t, 0.82);
+      if (st === 4 || st === 12) snare(tr, t, I >= 1 ? 0.6 : 0.45, 'clap');
+      if ((st & 3) === 2) hat(tr, t, 0.26, true);
+      if (I >= 1 && (st & 1)) hat(tr, t, 0.07);
+      if (I >= 2 && (st & 3) === 0) shaker(tr, t, 0.05);
+      if ((st & 3) === 2) tr.bass.note(ch.b + (st === 14 && I >= 1 ? 12 : 0), t, sp * 1.5, 1, { fenv: 3, fdec: 0.12, sus: 0.6, rel: 0.04, cut: 360 + I * 80 });
+      if (I >= 1 && st === 15 && (bar & 1)) tr.bass.note(ch.b + 7, t, sp * 0.8, 0.6, { fenv: 2.5, fdec: 0.1, sus: 0.5, rel: 0.03 });
+      if ((I >= 2 || (I === 1 && (bar & 1))) && (st === 3 || st === 6 || st === 10 || st === 13)) stab(tr.keys, t, sp * 0.7, st === 6 ? 1 : 0.8);
+      if (I >= 3) for (i = 0; i < this.chop.length; i++) if (this.chop[i][0] === st) tr.vox.note(this.chop[i][1], t, this.chop[i][2] * sp * 0.8, 1, { glide: 0.025, atk: 0.008, dec: 0.15, sus: 0.6, rel: 0.06, fenv: 1.8, fdec: 0.18, vib: true });
+      if (I >= 2 && bar === 7 && st === 0) riserTr(tr, t, beat * 4);
+    }
+  };
+  // 'villa': late night at the villa - D minor deep house at 118 with a lazy swing: Dm9 - Gm9 - Bbmaj9 - A7b9, a soft kick, Rhodes
+  // stabs into the echo, a round sub bass, rims, brushed hats. The lead sings every 4th pass at 0-1, always from 2; 3: + claps
+  TRACKS.villa = {
+    bpm: 118, swing: 0.08, calm: true,
+    ch: [{ b: 38, p: [53, 57, 60, 64] }, { b: 43, p: [58, 62, 65, 69] }, { b: 46, p: [57, 60, 62, 65] }, { b: 45, p: [55, 61, 64, 70] }],
+    bl: [[0, 0, 3], [6, 0, 1], [7, 12, 1], [10, 0, 2], [14, 7, 2]],
+    mel: [[[4, 72, 2], [6, 74, 4], [12, 77, 4]], [[0, 77, 6], [8, 74, 4], [12, 70, 4]], [[0, 72, 8], [10, 69, 2], [12, 74, 4]], [[0, 73, 6], [8, 70, 4], [12, 69, 4]],
+      [[0, 81, 6], [6, 79, 2], [8, 77, 4], [12, 76, 4]], [[0, 74, 8], [8, 77, 4], [12, 79, 4]], [[0, 81, 4], [4, 77, 4], [8, 74, 8]], [[0, 76, 6], [6, 73, 2], [8, 70, 4], [12, 69, 4]]],
+    build: function (tr) {
+      tr.keys = Pad(tr, { n: 4, type: 'triangle', cut: 1900, q: 0.8, lvl: 0.14, spread: 0.6, dest: [[tr.cho, 1], [tr.dly, 0.6], [tr.verb, 0.35]] });
+      tr.pad = Pad(tr, { n: 4, type: 'sawtooth', cut: 850, q: 0.6, lvl: 0.035, spread: 1.4, dest: [[tr.cho, 1], [tr.verb, 0.6]] });
+      tr.bass = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 0, 0, 0.35]], cut: 420, q: 0.7, lvl: 0.24, dest: [[tr.out, 1]] });
+      tr.lead = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 12, 3, 0.15]], cut: 3000, q: 0.5, vib: 10, lvl: 0.08, dest: [[tr.cho, 1], [tr.dly, 0.7], [tr.verb, 0.7]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4, i, pass = s >> 7;
+      if (st === 0) {
+        tr.keys.chord(ch.p, t); tr.pad.chord(ch.p, t);
+        tr.keys.cutoff(1500 + I * 300, t, 0.5); tr.pad.swell(t, beat * 2, beat, beat, 0.7 + I * 0.1);
+      }
+      if (tr.late) return;
+      if ((st & 3) === 0 && (I >= 1 || st === 0 || st === 8)) kick(tr, t, 0.48 + I * 0.06);
+      if ((st & 3) === 2) hat(tr, t, I >= 2 ? 0.14 : 0.1, I >= 2);
+      if (I >= 1 && (st & 1)) shaker(tr, t, 0.035);
+      if (st === 12 || (I >= 1 && st === 7 && (bar & 1))) rim(tr, t, 0.16, st === 7);
+      if (I >= 3 && (st === 4 || st === 12)) snare(tr, t, 0.35, 'clap');
+      if (st === 3 || st === 10 || (I >= 1 && st === 14 && !(bar & 1))) stab(tr.keys, t, sp * (st === 10 ? 1.6 : 1.1), st === 3 ? 1 : 0.8);
+      for (i = 0; i < this.bl.length; i++) if (this.bl[i][0] === st) tr.bass.note(ch.b + this.bl[i][1], t, this.bl[i][2] * sp * 0.9, st === 0 ? 1 : 0.75, { glide: 0.01, atk: 0.006, dec: 0.25, sus: 0.7, rel: 0.07 });
+      if (I >= 2 || pass % 4 === 3) {
+        var ph = this.mel[bar];
+        for (i = 0; i < ph.length; i++) if (ph[i][0] === st) tr.lead.note(ph[i][1], t, ph[i][2] * sp * 0.9, 1, { glide: 0.03, atk: 0.02, dec: 0.5, sus: 0.7, rel: 0.3, vib: true });
+      }
+    }
+  };
+  // 'flight': take-off and the title - E major ambient at 72: Emaj9 - C#m11 - Amaj7#11 - Bsus4, a wide pad that breathes, a
+  // shimmer an octave up, a sub drone, bells into the echo. 1: + a soft 8th pulse; 2: + a heartbeat kick and a shaker; 3: + the lead,
+  // a half-time snare, a riser into the top
+  TRACKS.flight = {
+    bpm: 72, calm: true,
+    ch: [{ b: 40, p: [56, 59, 63, 66] }, { b: 37, p: [56, 59, 61, 66] }, { b: 45, p: [57, 61, 63, 68] }, { b: 47, p: [59, 64, 66, 71] }],
+    mel: [[[0, 71, 8], [8, 75, 4], [12, 78, 4]], [[0, 80, 12], [12, 78, 4]], [[0, 76, 8], [8, 75, 4], [12, 73, 4]], [[0, 76, 8], [8, 78, 8]],
+      [[0, 78, 6], [6, 80, 2], [8, 83, 8]], [[0, 85, 8], [8, 83, 4], [12, 80, 4]], [[0, 81, 8], [8, 80, 4], [12, 78, 4]], [[0, 76, 12], [12, 78, 4]]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 5, type: 'sawtooth', cut: 1000, q: 0.5, lvl: 0.048, spread: 1.6, dest: [[tr.cho, 1], [tr.verb, 0.9]] });
+      tr.pad2 = Pad(tr, { n: 3, type: 'sine', cut: 4000, q: 0.5, lvl: 0.04, spread: 0.8, dest: [[tr.cho, 1], [tr.verb, 0.9]] });
+      tr.sub = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 12, 0, 0.12]], cut: 300, q: 0.5, lvl: 0.22, dest: [[tr.out, 1]] });
+      tr.bell = Mono(tr, { osc: [['sine', 0, 0, 1], ['sine', 12, 4, 0.25], ['sine', 24, -3, 0.08]], cut: 8000, q: 0.5, lvl: 0.06, dest: [[tr.out, 0.5], [tr.dly, 0.9], [tr.verb, 0.9]] });
+      tr.arp = Mono(tr, { osc: [['triangle', 0, 0, 1]], cut: 1700, q: 1.5, lvl: 0.06, dest: [[tr.out, 0.7], [tr.dly, 0.7], [tr.verb, 0.5]] });
+      tr.lead = Mono(tr, { osc: [['sawtooth', 0, -6, 0.5], ['triangle', 0, 5, 1]], cut: 2000, q: 0.8, vib: 14, lvl: 0.058, dest: [[tr.cho, 1], [tr.dly, 0.6], [tr.verb, 0.8]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar & 3], beat = sp * 4, i;
+      if (st === 0) {
+        tr.pad.chord(ch.p, t); tr.pad2.chord([ch.p[1] + 12, ch.p[2] + 12, ch.p[3] + 12], t);
+        tr.pad.swell(t, beat * 2, beat * 1.5, beat * 1.5, 0.8 + I * 0.12); tr.pad2.swell(t, beat * 3, beat * 0.5, beat * 2, 0.5 + I * 0.2);
+        tr.pad.cutoff(850 + I * 350 + (bar >= 4 ? 200 : 0), t, 2);
+        tr.sub.note(ch.b, t, beat * 3.8, 1, { atk: 0.6, dec: 1.5, sus: 0.8, rel: 1 });
+      }
+      if (tr.late) return;
+      if ((st === 0 && !(bar & 1)) || st === 6 || (st === 10 && (bar & 1))) tr.bell.note(ch.p[st === 0 ? 3 : st === 6 ? 2 : 1] + 12 + (st === 10 ? 12 : 0), t, sp * 3, st ? 0.7 : 1, { atk: 0.002, dec: 0.9, sus: 0.1, rel: 0.8 });
+      if (I >= 1 && (st & 1) === 0) {
+        var seq = [0, 2, 1, 3, 2, 1, 3, 2];
+        tr.arp.note(ch.p[seq[st >> 1]] + 12, t, sp * 0.9, (st & 3) === 0 ? 0.9 : 0.6, { fenv: 1.8, fdec: 0.15, atk: 0.004, dec: 0.25, sus: 0.2, rel: 0.15, cut: 1300 + I * 300 });
+      }
+      if (I >= 2 && (st === 0 || st === 3)) kick(tr, t, st === 0 ? 0.5 : 0.35);
+      if (I >= 2 && (st & 1) === 0) shaker(tr, t, (st & 3) === 2 ? 0.05 : 0.03);
+      if (I >= 3) {
+        var ph = this.mel[bar];
+        for (i = 0; i < ph.length; i++) if (ph[i][0] === st) tr.lead.note(ph[i][1], t, ph[i][2] * sp * 0.92, 1, { glide: 0.04, atk: 0.06, dec: 0.6, sus: 0.8, rel: 0.4, fenv: 1.3, fdec: 0.5, vib: true });
+        if (st === 8) snare(tr, t, 0.35, 'gated');
+        if (bar === 7 && st === 0) riserTr(tr, t, beat * 4);
+      }
+    }
+  };
+
   function Track(name, t0) {
     var def = TRACKS[name], f = musFX(), c = S.ctx;
     f.idleAt = 0;
@@ -2802,10 +4017,11 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     sirenSchedule(t);
     ambEvents(t);
     sceneEvents(t);
+    bed3Events(t); uwEvents(t); jetTick(t);
     for (var k in S.voices) {
       var v = S.voices[k];
       // watchdog: a moving-object voice the game stopped feeding fades out by itself
-      if ((k === 'engine' || k === 'skid' || k === 'siren') && !v.killAt && t - v.seen > 0.35 && t > (v.override || 0)) vrelease(v, t, 0.1, 1);
+      if ((k === 'engine' || k === 'skid' || k === 'siren' || k === 'hyper' || ((k === 'heli' || k === 'jet') && !v.held)) && !v.killAt && t - v.seen > 0.35 && t > (v.override || 0)) vrelease(v, t, k === 'heli' || k === 'jet' ? 0.5 : 0.1, k === 'heli' || k === 'jet' ? 3 : 1);
       if (v.killAt && t > v.killAt) vkill(v);
     }
     for (var i = S.reap.length - 1; i >= 0; i--) if (t > S.reap[i].at) { S.reap[i].fn(); S.reap.splice(i, 1); }
@@ -2837,7 +4053,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     newGen();
     S.step.ph = 0; S.step.last = -1;
     S.musI = pendingI = 0;            // a fresh chapter starts calm
+    if (S.uw || S.uwK) uwSet(0, 0.05);      // ...not under water
     if (S.muf || S.mufK) mufSet(0, 0.05);   // ...and not behind a door
+    engVoice = null; engCabin = 0;          // the stock engine again
     duck(false);
     wake();
   }
@@ -2848,6 +4066,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     var t = now();
     glide(S.musOut.gain, on ? 0.16 : 1, t, on ? 0.12 : 0.35);
     glide(S.sfxOut.gain, on ? 0.22 : 1, t, on ? 0.1 : 0.3);
+    if (S.uw) glide(S.uw.by.gain, on ? 0.22 : 1, t, on ? 0.1 : 0.3);
   }
   // call once when the chapter loads (after AudioSys.init): pre-computes the engine wave and reverb
   // impulse responses so the first engine()/music() call never hitches a frame
@@ -2863,7 +4082,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (!S) return { ready: false };
     var vs = []; for (var k in S.voices) vs.push(k);
     return { ready: true, persistentNodes: S.pn, oneShotNodes: S.on, voices: vs, track: S.cur ? S.cur.name : null,
-      tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, muffle: S.mufK || 0, timer: !!timer, refused: S.refused || 0 };
+      tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, muffle: S.mufK || 0, timer: !!timer, refused: S.refused || 0, engineVoice: engVoice || 'flat12', underwater: S.uwK || 0 };
   }
 
   return {
@@ -2882,8 +4101,13 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     duck: duck,
     stats: stats,
     muffle: muffle,
-    tracks: ['drive', 'stealth', 'free', 'village', 'rift', 'battle', 'triumph', 'lounge', 'creep'],
-    sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop', 'alarmHouse']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
+    // mission 3 (GEFEN)
+    engineVoice: engineVoice,
+    heli: heli,
+    underwater: underwater,
+    jet: jet,
+    tracks: ['drive', 'stealth', 'free', 'village', 'rift', 'battle', 'triumph', 'lounge', 'creep', 'golden', 'party', 'villa', 'flight'],
+    sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop', 'alarmHouse', 'underwater', 'heliLoop', 'heliStop']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
     // test hooks: drive housekeeping by hand (OfflineAudioContext renders)
     _test: { manual: function (on) { manual = !!on; if (manual) stopTimer(); }, tick: tick, reset: hardReset,
       attr: function () { if (!S) return null; if (!S.byName) S.byName = {}; return S.byName; } }
