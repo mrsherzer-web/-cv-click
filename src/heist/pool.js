@@ -287,7 +287,7 @@ const HPool = {
       this.buildFurniture(); this.buildPergola(); this.buildBarDj(); this.buildPlants(); this.buildLights();
       this.buildFloats(); this.buildCrowd();
     } catch (e) { console.error(e); }
-    this.patchGround(true);
+    this.patchGround(true); this.hookRefl(true);
     if (window.HBeach && HBeach.addCover) { try { this._coverId = HBeach.addCover(this.cover.x0, this.cover.z0, this.cover.x1, this.cover.z1); } catch (e) { /* */ } }
     this.built = true; this.hookMods(H);
     return true;
@@ -314,6 +314,30 @@ const HPool = {
       HX.groundY = function (x, z) { if (P.built && x >= 290.6 && x <= P.X1 && z >= P.Z0 && z <= P.Z1) { const y = P.hY(x, z); if (y !== null) return y; } return og.call(this, x, z); };
       HX.deckY = function (x, z) { if (P.built && x > 290.6 && x < 293 && z > 157.6 && z < 172.4) return 0.07; return od.call(this, x, z); };
     } else if (!on && this._gy) { HX.groundY = this._gy; HX.deckY = this._dy; this._gy = this._dy = null; }
+  },
+  // the engine's planar reflection mirrors the street at y 0.02. Near the club its near plane is moved up to the water
+  // line, so the mirror camera (below ground) cannot see the basin, the drowned car or legs in the water; the surface
+  // then reads that image shifted by the 0.31 m difference. Only with HReal's sky in the image (else the sky is black).
+  hookRefl(on) {
+    const H = this.H; if (!H || !H.reflect || !H.reflRT) return;
+    if (on && !this._rfl) {
+      const P = this, T = this.T, orig = H.updateReflection, n = new T.Vector3(0, 1, 0), pt = new T.Vector3(), pl = new T.Plane(), cl = new T.Vector4(), q = new T.Vector4();
+      this._rfl = orig;
+      H.updateReflection = function () {
+        const r = orig.apply(this, arguments), U = P._wu; if (U) U.uReflOn.value = 0;
+        if (r !== true || !P.built || !U) return r;
+        const c = this.camera.position;
+        if (!(c.x > 262 && c.x < 352 && c.z > 135 && c.z < 230 && c.y > P.WY + 0.03 && window.HReal && HReal.on && HReal.outdoor)) return r;
+        const rc = this.reflCam; rc.projectionMatrix.copy(this.camera.projectionMatrix);
+        pt.set(0, P.WY + 0.003, 0); pl.setFromNormalAndCoplanarPoint(n, pt); pl.applyMatrix4(rc.matrixWorldInverse);
+        cl.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant);
+        const E = rc.projectionMatrix.elements;
+        q.x = (Math.sign(cl.x) + E[8]) / E[0]; q.y = (Math.sign(cl.y) + E[9]) / E[5]; q.z = -1.0; q.w = (1.0 + E[10]) / E[14];
+        cl.multiplyScalar(2.0 / cl.dot(q));
+        E[2] = cl.x; E[6] = cl.y; E[10] = cl.z + 1.0 - 0.003; E[14] = cl.w;
+        U.uReflOn.value = 1; return r;
+      };
+    } else if (!on && this._rfl) { H.updateReflection = this._rfl; this._rfl = null; }
   },
 
   /* ---------- the deck: travertine pavers on a raised slab, a stone skirt down to the sand ---------- */
@@ -474,16 +498,22 @@ Object.assign(HPool, {
       uSig: { value: new T.Vector3(0.42, 0.085, 0.07) }, uScat: { value: new T.Vector3(0.012, 0.075, 0.085) },
       uSunDir: { value: new T.Vector3(0.9, 0.12, -0.4).normalize() }, uSunCol: { value: new T.Color(1, 0.75, 0.55) }, uCaus: { value: 1.0 },
       uLightK: { value: 0.25 }, uWav: { value: this.waveTex() }, uDetail: { value: 1.0 },
+      // the engine's planar reflection (mirror at y 0.02, re-clipped at the water line by hookRefl): uRC = 1 while it renders
+      tRefl: { value: this.H.reflRT ? this.H.reflRT.texture : null }, uReflMat: { value: this.H.reflMat || new T.Matrix4() }, uReflOn: { value: 0 }, uRC: { value: 0 },
     };
     return this._wu;
   },
   // vertex side: what lies under the surface looks shallower from above (apparent depth ~ real / 1.33: the bent-straw
   // look that tells water from glass); the true position stays in vPlW for the absorption + caustics
   GLSLV: `
-    uniform float uWY; uniform vec4 uRect; varying vec3 vPlW;
-    void plApparent(vec3 w, inout vec4 mv, inout vec4 pos) {
+    uniform float uWY; uniform vec4 uRect; uniform sampler2D uRip; varying vec3 vPlW;
+    // wob: how much the waves bend what lies under them sideways (a body in the water wobbles; the tiled basin does that
+    // per pixel in its own fragment shader instead)
+    void plApparent(vec3 w, inout vec4 mv, inout vec4 pos, float wob) {
       if (cameraPosition.y > uWY && w.y < uWY && w.x > uRect.x - 0.02 && w.z > uRect.y - 0.02 && w.x < uRect.x + uRect.z + 0.02 && w.z < uRect.y + uRect.w + 0.02) {
-        w.y = uWY - (uWY - w.y) * 0.76; mv = viewMatrix * vec4(w, 1.0); pos = projectionMatrix * mv; }
+        float d = uWY - w.y; w.y = uWY - d * 0.76;
+        if (wob > 0.0) { vec2 sl = (texture2D(uRip, (w.xz - uRect.xy) / uRect.zw).gb - 0.5) * 1.6; w.xz += sl * min(d, 1.2) * wob; }
+        mv = viewMatrix * vec4(w, 1.0); pos = projectionMatrix * mv; }
     }`,
   // GLSL shared by the basin, the surface and submerged objects
   GLSL: `
@@ -509,7 +539,10 @@ Object.assign(HPool, {
       float up = clamp(nW.y * 0.75 + 0.35, 0.0, 1.0);
       col += col * uSunCol * c * caus * uCaus * up * exp(-dep * 0.3) * smoothstep(0.0, 0.12, dep);
       vec3 Tr = exp(-uSig * L);
-      return col * Tr + uScat * (1.0 - Tr);
+      col = col * Tr + uScat * (1.0 - Tr);
+      // bodies (not the tiles): the lit pool's turquoise veil over them, thicker with the path
+      if (caus < 0.9) col = mix(col, uScat * 3.2 + uSunCol * vec3(0.01, 0.05, 0.055), (1.0 - exp(-L * 0.7)) * 0.75);
+      return col;
     }`,
   // the basin: refraction of the tiles through the waves, caustics, pool lights, absorption along the view path
   patchBasin(m) {
@@ -517,7 +550,7 @@ Object.assign(HPool, {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U); sh.uniforms.uPL = PL;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + this.GLSLV)
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position);');
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position, 0.0);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G + `
         uniform vec3 uPL[6];`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -548,7 +581,7 @@ Object.assign(HPool, {
           if (prev) prev.call(this, sh, r);
           Object.assign(sh.uniforms, U);
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + P.GLSLV)
-            .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position);');
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position, 0.45);');
           if (sh.fragmentShader.indexOf('gl_FragColor = vec4( outgoingLight, diffuseColor.a );') < 0) return;
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G)
             .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = plUnder(outgoingLight, vPlW, inverseTransformDirection(normal, viewMatrix), 0.7);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
@@ -634,19 +667,30 @@ Object.assign(HPool, {
           vec4 plW0 = modelMatrix * vec4(transformed, 1.0); vec4 plR = texture2D(uRip, (plW0.xz - uRect.xy) / uRect.zw);
           transformed.y += (plR.r - 0.5) * 0.64;`)
         .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G + '\nuniform sampler2D tRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform float uRC;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           vec2 plRu = (vPlW.xz - uRect.xy) / uRect.zw; vec4 plR = texture2D(uRip, plRu);
           vec2 plS = (plR.gb - 0.5) * 1.6;
           vec2 plD1 = texture2D(uWav, vPlW.xz * 0.23 + vec2(uT * 0.021, uT * 0.013)).xy - 0.5;
           vec2 plD2 = texture2D(uWav, vPlW.xz * 0.61 - vec2(uT * 0.017, -uT * 0.024)).xy - 0.5;
           vec2 plD3 = texture2D(uWav, vPlW.xz * 1.7 + vec2(-uT * 0.05, uT * 0.041)).xy - 0.5;
-          plS += (plD1 * 0.10 + plD2 * 0.07 + plD3 * 0.035) * uDetail;
+          plS += (plD1 * 0.10 + plD2 * 0.07 + plD3 * 0.035) * uDetail; plS /= max(1.0, length(plS) / 0.5);
           vec3 plNW = normalize(vec3(-plS.x, 1.0, -plS.y));
           float plFoam = clamp(plR.a * 1.4 - 0.05, 0.0, 1.0) * (0.75 + 0.25 * texture2D(uWav, vPlW.xz * 1.3).z);
           normal = normalize((viewMatrix * vec4(gl_FrontFacing ? plNW : -plNW, 0.0)).xyz);`)
         .replace('#include <lights_physical_fragment>', `diffuseColor.rgb = vec3(0.92) * plFoam; 
           #include <lights_physical_fragment>`)
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uRC > 0.5) discard;')
+        .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+          #ifdef RE_IndirectSpecular
+          if (uReflOn > 0.5 && gl_FrontFacing) {
+            // the club mirrored in the water: the engine mirrors about y 0.02, so look 2 x (WY - 0.02) lower for the true image
+            vec4 plQ = uReflMat * vec4(vPlW.x, 0.04 - uWY, vPlW.z, 1.0);
+            plQ.xy += vec2(plNW.x, plNW.z) * 0.085 * plQ.w;
+            vec3 plRc = texture2DProj(tRefl, plQ).rgb;
+            radiance = mix(radiance, plRc, uReflOn * (1.0 - plFoam));
+          }
+          #endif`)
         .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
           vec3 plV = normalize(cameraPosition - vPlW);
           float plF = 0.02 + 0.98 * pow(1.0 - clamp(dot(plNW, plV), 0.0, 1.0), 5.0);
@@ -666,6 +710,9 @@ Object.assign(HPool, {
     };
     m.customProgramCacheKey = () => 'plWater'; m.userData.plOwn = true;
     const w = new T.Mesh(geo, m); w.position.set((P.x0 + P.x1) / 2, this.WY, (P.z0 + P.z1) / 2); w.renderOrder = 3; w.name = 'pl-water'; w.userData.rlNoCast = true; w.frustumCulled = false;
+    // in the reflection pass the surface is discarded, and must not sample the target it is drawing into
+    const H = this.H, dummy = new T.DataTexture(new Uint8Array(4), 1, 1, T.RGBAFormat); dummy.needsUpdate = true; this._own.push(dummy);
+    w.onBeforeRender = (r, s, cam) => { const rp = cam === H.reflCam; U.uRC.value = rp ? 1 : 0; U.tRefl.value = rp || !H.reflRT ? dummy : H.reflRT.texture; };
     this.root.add(w); this.water = w; this.waterMat = m;
   },
 });
@@ -1074,7 +1121,7 @@ Object.assign(HPool, {
     const H = this.H;
     if (this.active) this.close();
     if (this._mod && H && H.mods) { const i = H.mods.indexOf(this._mod); if (i >= 0) H.mods.splice(i, 1); }
-    this.dropCops(); this.dropCols(); this.patchGround(false); this.unsubmerge();
+    this.dropCops(); this.dropCols(); this.patchGround(false); this.hookRefl(false); this.unsubmerge();
     if (this.sunk) { try { HVehicle.remove(this.sunk); } catch (e) { /* */ } this.sunk = null; }
     if (this._coverId !== undefined && window.HBeach && HBeach.removeCover) { try { HBeach.removeCover(this._coverId); } catch (e) { /* */ } } this._coverId = undefined;
     for (const G of this.crowd || []) if (G.rig.mesh && G.rig.mesh.skeleton) G.rig.mesh.skeleton.dispose();
@@ -1220,7 +1267,7 @@ Object.assign(HPool, {
     const J = this.J, H = this.H, x = J.x, z = J.z;
     J.ph = 'water'; J.tw = 0; J.vyw = J.vy; J.vy = 0; this.tSplash = this.t; this.lookTarget = { x, z };
     // the water: a crater along the car's length + a foam field, then the wave equation does the rest
-    for (let s = -2.2; s <= 2.2; s += 0.55) this.poke(x + s, z, -0.3, 1.9, 1); this.poke(x + 2.6, z, 0.22, 1.6, 0.8);
+    for (let s = -2.2; s <= 2.2; s += 0.55) this.poke(x + s, z, -0.075, 1.9, 1); this.poke(x + 2.6, z, 0.12, 1.6, 0.8);
     this.splash(x, z, J.vx, 1); this.alarm(x, z, true);
     if (this.floats) for (const f of this.floats) { const d = Math.hypot(f.x - x, f.z - z); if (d < 9) { f.vx += (f.x - x) / d * 5; f.vz += (f.z - z) / d * 5; f.y0 = f.y0 === undefined ? f.y : f.y0; f.y = Math.max(f.y, 0.4); f.vy = 6 - d * 0.5; } }
     this.sfx('splashBig', 'splash', { intensity: 1 }); this.sfx('crash', null, { intensity: 0.8 }); this.sfx('impact');
@@ -1241,7 +1288,9 @@ Object.assign(HPool, {
     J.pitch = HX.damp(J.pitch, pitchT + 0.05 * Math.sin(J.tw * 2.6) * Math.exp(-J.tw * 0.6), onFloor ? 3 : J.tw < 0.4 ? 5 : 2, dt);
     J.roll = HX.damp(J.roll, 0.04 * Math.sin(J.tw * 1.7) * (onFloor ? 0 : 1), 3, dt);
     // the water it pushes + the air leaving the cabin
-    if (J.y > -1.1 && J.tw > 0.5) { J.rk = (J.rk || 0) + dt; if (J.rk > 0.18) { J.rk = 0; this.poke(J.x + (Math.random() - 0.5) * 3.6, J.z + (Math.random() - 0.5) * 1.8, -0.025, 0.9, 0.25); } }
+    if (J.y > -1.1 && J.tw > 0.5) { J.rk = (J.rk || 0) + dt; if (J.rk > 0.18) { J.rk = 0; this.poke(J.x + (Math.random() - 0.5) * 3.6, J.z + (Math.random() - 0.5) * 1.8, -0.02, 0.9, 0.25); } }
+    // aerated whitewater over the car while the cabin empties: it hides the car first, then thins out to clear water
+    if (J.tw < 6) { J.fk = (J.fk || 0) + dt; if (J.fk > 0.05) { J.fk = 0; const k = Math.max(0, 1 - J.tw / 6); this.poke(J.x + (Math.random() - 0.5) * 4.4, J.z + (Math.random() - 0.5) * 2.4, 0.004, 0.8 + Math.random() * 0.6, 0.55 * k * k + 0.05); } }
     const rate = J.tw < 1.8 ? 30 : J.tw < 7 ? 70 : J.tw < 12 ? 14 : 3;
     this.bubbleAt(car, rate * dt);
     // Gefen: the driver's scissor door rises under water, he pushes out and swims for the light
@@ -1308,39 +1357,73 @@ Object.assign(HPool, {
 Object.assign(HPool, {
   fxInit() {
     if (this.fx) return this.fx;
-    const T = this.T, N = this.q === 'high' ? 1400 : this.q === 'med' ? 700 : 340;
-    const geo = new T.BufferGeometry(), pos = new Float32Array(N * 3), aS = new Float32Array(N), aA = new Float32Array(N), aK = new Float32Array(N);
+    const T = this.T, N = this.q === 'high' ? 1600 : this.q === 'med' ? 800 : 380, NB = Math.round(N * 0.28);
+    // one pool of particles in two draw ranges: [0, NB) bubbles (drawn before the surface, seen through it),
+    // [NB, N) spray / mist / drips (after it). The attributes are shared by the two geometries.
+    const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), aS = new Float32Array(N), aA = new Float32Array(N), aK = new Float32Array(N);
     for (let i = 0; i < N; i++) pos[i * 3 + 1] = -99;
-    geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('aS', new T.BufferAttribute(aS, 1)); geo.setAttribute('aA', new T.BufferAttribute(aA, 1)); geo.setAttribute('aK', new T.BufferAttribute(aK, 1));
+    const A = { position: new T.BufferAttribute(pos, 3), aV: new T.BufferAttribute(vel, 3), aS: new T.BufferAttribute(aS, 1), aA: new T.BufferAttribute(aA, 1), aK: new T.BufferAttribute(aK, 1) };
+    const mk = (a, n) => { const g = new T.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); g.setDrawRange(a, n); this._own.push(g); return g; };
+    const geoB = mk(0, NB), geo = mk(NB, N - NB);
     const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { uScale: { value: 600 }, uCol: { value: new T.Color(0.72, 0.86, 0.9) }, uSky: { value: new T.Color(0.95, 0.97, 1.0) } },
-      vertexShader: `attribute float aS; attribute float aA; attribute float aK; uniform float uScale; varying float vA; varying float vK;
-        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aS * uScale / max(0.1, -mv.z), 0.0, 300.0); vA = aA; vK = aK; }`,
-      fragmentShader: `varying float vA; varying float vK; uniform vec3 uCol; uniform vec3 uSky;
-        void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0 || vA < 0.003) discard; float a; vec3 c; vec2 h = q - vec2(-0.32, -0.36);
-          if (vK < 0.5) { a = smoothstep(1.0, 0.45, r); c = mix(uCol, uSky, 0.55 + 0.45 * r) + vec3(0.35) * smoothstep(0.16, 0.0, dot(h, h)); }
-          else if (vK < 1.5) { a = smoothstep(1.0, 0.82, r) * (0.25 + 0.75 * smoothstep(0.35, 0.92, r)); c = uSky * 1.05 + vec3(0.4) * smoothstep(0.1, 0.0, dot(h, h)); }
-          else if (vK < 2.5) { a = (1.0 - r) * (1.0 - r) * 0.55; c = uSky * 0.98; }
-          else { a = smoothstep(1.0, 0.3, r); c = mix(uCol, uSky, 0.6) + vec3(0.3) * smoothstep(0.2, 0.0, dot(h, h)); }
-          gl_FragColor = vec4(c, a * vA); }` });
-    const pts = new T.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; pts.userData.rlSkip = true; this.root.add(pts); this._own.push(geo, mat);
-    // the crown sheet thrown up around the car (a lathe shell with torn streaks)
-    const [cc, cx] = this.canvas(256, 128); const gr = cx.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    cx.fillStyle = gr; cx.fillRect(0, 0, 256, 128); cx.globalCompositeOperation = 'destination-out'; const R = this.rng(5);
-    for (let k = 0; k < 70; k++) { const x = R() * 256, w = 1 + R() * 5, h = 20 + R() * 90; cx.fillStyle = 'rgba(0,0,0,' + (0.3 + R() * 0.6) + ')'; cx.fillRect(x, 0, w, h); }
-    cx.globalCompositeOperation = 'source-over'; for (let k = 0; k < 90; k++) { cx.fillStyle = 'rgba(255,255,255,' + (0.4 + R() * 0.5) + ')'; cx.beginPath(); cx.arc(R() * 256, R() * 50, 1 + R() * 2.5, 0, 6.3); cx.fill(); }
+      uniforms: { uScale: { value: 600 }, uRes: { value: new T.Vector2(1280, 720) }, uShut: { value: 0.022 }, uWY: { value: this.WY },
+        uCol: { value: new T.Color(0.72, 0.86, 0.9) }, uSky: { value: new T.Color(0.95, 0.97, 1.0) }, uDeep: { value: new T.Color(0.05, 0.32, 0.36) }, uGain: { value: 2.2 } },
+      // drops are drawn as motion-blurred streaks: the sprite stretches along the screen-space velocity over the shutter
+      vertexShader: `attribute float aS; attribute float aA; attribute float aK; attribute vec3 aV; uniform float uScale; uniform vec2 uRes; uniform float uShut; uniform float uWY;
+        varying float vA; varying float vK; varying vec2 vDir; varying float vR; varying float vDep;
+        void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv;
+          float s = clamp(aS * uScale / max(0.1, -mv.z), 0.0, 300.0); vDir = vec2(1.0, 0.0); vR = 1.0;
+          if ((aK < 0.5 || aK > 2.5) && gl_Position.w > 0.1) {
+            vec4 p2 = projectionMatrix * (viewMatrix * vec4(wp.xyz + aV * uShut, 1.0));
+            vec2 d = (p2.xy / max(p2.w, 0.05) - gl_Position.xy / gl_Position.w) * uRes * 0.5; float L = length(d);
+            if (L > 0.75) { vDir = d / L; float ps = min(s + L, 300.0); vR = max(s / ps, 0.04); s = ps; } }
+          gl_PointSize = s; vA = aA; vK = aK; vDep = uWY - wp.y; }`,
+      fragmentShader: `varying float vA; varying float vK; varying vec2 vDir; varying float vR; varying float vDep; uniform vec3 uCol; uniform vec3 uSky; uniform vec3 uDeep; uniform float uGain;
+        void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y; float al = dot(q, vDir), ac = dot(q, vec2(-vDir.y, vDir.x)) / vR; float r = al * al + ac * ac;
+          if (r > 1.0 || vA < 0.003) discard; float a; vec3 c; vec2 h = q - vec2(-0.32, 0.36) * vR;
+          if (vK < 0.5) { a = smoothstep(1.0, 0.35, r) * mix(0.55, 1.0, vR); c = mix(uCol, uSky, 0.6 + 0.4 * r) + vec3(0.35) * smoothstep(0.16, 0.0, dot(h, h)) * vR; }
+          else if (vK < 1.5) { // bubble: a bright rim and a hot spot; deeper ones fade into the water colour
+            a = smoothstep(1.0, 0.82, r) * (0.25 + 0.75 * smoothstep(0.35, 0.92, r)); c = uSky * 1.05 + vec3(0.4) * smoothstep(0.1, 0.0, dot(h, h));
+            float f = exp(-max(vDep, 0.0) * 0.75); c = mix(uDeep, c, f); a *= 0.35 + 0.65 * f; }
+          else if (vK < 2.5) { a = (1.0 - r) * (1.0 - r) * 0.5; c = uSky; }
+          else { a = smoothstep(1.0, 0.3, r) * mix(0.6, 1.0, vR); c = mix(uCol, uSky, 0.6) + vec3(0.3) * smoothstep(0.2, 0.0, dot(h, h)); }
+          gl_FragColor = vec4(c * (vK > 0.5 && vK < 1.5 ? mix(1.0, uGain, step(vDep, 0.0)) : uGain), a * vA); }` });
+    this._own.push(mat);
+    const pts = new T.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; pts.userData.rlSkip = true; pts.userData.rlNoCast = true; this.root.add(pts);
+    const ptsB = new T.Points(geoB, mat); ptsB.frustumCulled = false; ptsB.renderOrder = 2; ptsB.userData.rlSkip = true; ptsB.userData.rlNoCast = true; this.root.add(ptsB);
+    // the crown sheet thrown up around the car: a lathe shell textured as fibrous, torn white water (jagged top, droplets
+    // above it), lit bright like sunlit spray and more opaque at grazing angles
+    const [cc, cx] = this.canvas(512, 256), R = this.rng(5), img = cx.createImageData(512, 256), D8 = img.data;
+    const cut = new Float32Array(512); let cv = 0.3; for (let x = 0; x < 512; x++) { cv += (R() - 0.5) * 0.18; cv = Math.max(0.05, Math.min(0.55, cv)); cut[x] = cv + (R() < 0.08 ? R() * 0.3 : 0); }
+    const fib = new Float32Array(512); for (let x = 0; x < 512; x++) fib[x] = 0.45 + 0.55 * Math.pow(R(), 0.6);
+    for (let x = 1; x < 511; x++) fib[x] = (fib[x - 1] + fib[x] * 2 + fib[x + 1]) / 4;
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 512; x++) {
+      const v = y / 255, top = cut[x]; // v 0 = top edge
+      let a = v < top ? 0 : Math.min(1, (v - top) / 0.12) * fib[x] * (0.55 + 0.45 * v);
+      a *= 0.75 + 0.25 * Math.sin(y * 0.21 + x * 0.05 + fib[x] * 9);
+      const q = (y * 512 + x) * 4; D8[q] = D8[q + 1] = D8[q + 2] = 255; D8[q + 3] = Math.max(0, Math.min(255, a * 255));
+    }
+    cx.putImageData(img, 0, 0);
+    for (let k = 0; k < 260; k++) { const x = R() * 512, y = cut[Math.floor(x)] * 255 - R() * 70; cx.fillStyle = 'rgba(255,255,255,' + (0.5 + R() * 0.5) + ')'; cx.beginPath(); cx.arc(x, y, 0.8 + R() * 2.2, 0, 6.3); cx.fill(); }
     const ct = this.ctex(cc, false, true); ct.wrapT = T.ClampToEdgeWrapping;
-    const cm = new T.MeshBasicMaterial({ map: ct, color: new T.Color(0.9, 0.95, 0.98), transparent: true, depthWrite: false, side: T.DoubleSide, opacity: 0 }); this._own.push(cm);
-    const lg = new T.LatheGeometry([new T.Vector2(1.0, 0), new T.Vector2(1.06, 0.25), new T.Vector2(1.16, 0.5), new T.Vector2(1.32, 0.78), new T.Vector2(1.55, 1.0)], 32); this._own.push(lg);
+    const cm = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide,
+      uniforms: { map: { value: ct }, opacity: { value: 0 }, uGain: { value: 2.2 }, uOff: { value: 0 } },
+      vertexShader: `varying vec2 vUv; varying float vF; void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vec3 n = normalize(mat3(modelMatrix) * normal);
+        vF = 1.0 - abs(dot(n, normalize(cameraPosition - wp.xyz))); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float uGain; uniform float uOff; varying vec2 vUv; varying float vF;
+        void main() { float a = texture2D(map, vec2(vUv.x * 2.0, 1.0 - vUv.y + uOff)).a * opacity * (0.45 + 0.55 * vF); if (a < 0.01) discard;
+          gl_FragColor = vec4(vec3(0.93, 0.97, 1.0) * uGain * (0.75 + 0.35 * vF), a); }` });
+    this._own.push(cm);
+    const lg = new T.LatheGeometry([new T.Vector2(1.0, 0), new T.Vector2(1.06, 0.25), new T.Vector2(1.16, 0.5), new T.Vector2(1.32, 0.78), new T.Vector2(1.55, 1.0)], 40); this._own.push(lg);
     const crown = new T.Mesh(lg, cm); crown.visible = false; crown.renderOrder = 5; crown.userData.rlSkip = true; this.root.add(crown);
-    this.fx = { N, pos, vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), aS, aA, aK, geo, mat, pts, next: 0, live: 0, crown, cm, ct: 0, cx: 0, cz: 0 };
+    this.fx = { N, NB, A, pos, vel, life: new Float32Array(N), max: new Float32Array(N), aS, aA, aK, geo, mat, pts, ptsB, next: NB, nextB: 0, live: 0, crown, cm, ct: 0, cx: 0, cz: 0 };
     this.wetInit();
     return this.fx;
   },
   emit(kind, x, y, z, vx, vy, vz, size, life) {
-    const F = this.fx || this.fxInit(); let i = F.next, tries = 0;
-    while (F.life[i] > 0 && tries < F.N) { i = (i + 1) % F.N; tries++; } if (tries >= F.N) i = F.next;
-    F.next = (i + 1) % F.N; const k = i * 3;
+    const F = this.fx || this.fxInit(), bub = kind === 1, a = bub ? 0 : F.NB, n = bub ? F.NB : F.N - F.NB; let j = (bub ? F.nextB : F.next) - a, tries = 0;
+    while (F.life[a + j] > 0 && tries < n) { j = (j + 1) % n; tries++; }
+    const i = a + j; if (bub) F.nextB = a + (j + 1) % n; else F.next = a + (j + 1) % n; const k = i * 3;
     F.pos[k] = x; F.pos[k + 1] = y; F.pos[k + 2] = z; F.vel[k] = vx; F.vel[k + 1] = vy; F.vel[k + 2] = vz; F.aS[i] = size; F.aK[i] = kind; F.life[i] = life; F.max[i] = life; F.aA[i] = 1;
   },
   // big = 1 for the car (crater + crown + spray + mist), small values for a person
@@ -1349,22 +1432,24 @@ Object.assign(HPool, {
     for (let k = 0; k < n; k++) {
       const a = R() * 6.283, el = big >= 1 ? 1 : 0.25, rx = (2.3 * el + 0.2) * (0.8 + R() * 0.3), rz = (1.25 * el + 0.2) * (0.8 + R() * 0.3), ca = Math.cos(a), sa = Math.sin(a);
       const col = R() < 0.18 * big, up = col ? 8 + R() * 6 : (2.5 + R() * 8.5) * (0.4 + 0.6 * big), out = col ? 0.6 : 1.2 + R() * 5 * big;
-      this.emit(0, x + ca * rx, W + 0.05, z + sa * rz, ca * out + vx * (0.12 + R() * 0.2), up, sa * out * 0.85, (0.035 + R() * 0.13) * (0.5 + 0.5 * big), 2.5);
+      const sz = 0.011 + R() * R() * R() * 0.07; this.emit(0, x + ca * rx, W + 0.05, z + sa * rz, ca * out + vx * (0.12 + R() * 0.2), up, sa * out * 0.85, sz * (0.6 + 0.4 * Math.min(1, big)), 2.5);
     }
     if (big >= 1) {
-      for (let k = 0; k < 28; k++) { const a = R() * 6.283; this.emit(2, x + Math.cos(a) * 2, W + 0.6 + R() * 1.8, z + Math.sin(a) * 1.2, Math.cos(a) * (0.8 + R()), 0.5 + R() * 0.8, Math.sin(a) * (0.8 + R()), 1.4 + R() * 2.2, 3 + R() * 1.5); }
+      for (let k = 0; k < 18; k++) { const a = R() * 6.283; this.emit(2, x + Math.cos(a) * 2.2, W + 0.8 + R() * 2.2, z + Math.sin(a) * 1.3, Math.cos(a) * (1.2 + R() * 1.5), 0.8 + R() * 1.2, Math.sin(a) * (1.2 + R() * 1.5), 0.9 + R() * 1.4, 1.4 + R() * 1.2); }
       F.ct = 0.001; F.cx = x; F.cz = z; F.crown.visible = true;
     }
   },
-  bubble(x, y, z, s) { this.emit(1, x, y, z, (Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.3, (Math.random() - 0.5) * 0.2, (0.025 + Math.random() * 0.07) * (s || 1), 7); },
+  bubble(x, y, z, s) { const r = Math.random(); this.emit(1, x, y, z, (Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.3, (Math.random() - 0.5) * 0.2, (0.008 + r * r * 0.03) * (s || 1), 7); },
   bubbleAt(car, n) {
     n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); if (!n) return; const v = this._bv || (this._bv = new this.T.Vector3());
     for (let k = 0; k < n; k++) { v.set((Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 2.6); car.rig.group.localToWorld(v); if (v.y < this.WY - 0.05) this.bubble(v.x, v.y, v.z, 1 + Math.random()); }
   },
   updateFx(dt) {
     const F = this.fx; if (!F) return; const H = this.H, W = this.WY, D = this.DECK, P = this.POOL;
-    F.mat.uniforms.uScale.value = (H.H || 720) / (2 * Math.tan(H.camera.fov * Math.PI / 360));
-    const day = 1 - (this.dark || 0) * 0.8; F.mat.uniforms.uSky.value.setRGB(0.95 * day, 0.97 * day, day); F.mat.uniforms.uCol.value.setRGB(0.7 * day, 0.85 * day, 0.9 * day);
+    const U = F.mat.uniforms; U.uScale.value = (H.H || 720) / (2 * Math.tan(H.camera.fov * Math.PI / 360)); U.uRes.value.set(H.W || 1280, H.H || 720);
+    U.uShut.value = 0.022 * Math.max(0.15, H.timeScale || 1); // the shutter follows the slow motion
+    F.ptsB.renderOrder = this._under ? 7 : 2;
+    const day = 1 - (this.dark || 0) * 0.8; U.uSky.value.setRGB(0.95, 0.97, 1); U.uCol.value.setRGB(0.7, 0.85, 0.9); U.uGain.value = 0.35 + 1.9 * day;
     let live = 0; const pos = F.pos, vel = F.vel;
     for (let i = 0; i < F.N; i++) {
       if (F.life[i] <= 0) continue; const k = i * 3, kind = F.aK[i];
@@ -1375,7 +1460,7 @@ Object.assign(HPool, {
         F.aS[i] += dt * 0.006; F.aA[i] = Math.min(1, F.life[i] * 2) * 0.85;
       } else if (kind === 2) { // mist: drifts, swells, fades
         vel[k] *= 1 - dt * 0.8; vel[k + 1] = vel[k + 1] * (1 - dt * 0.9) - 0.2 * dt; vel[k + 2] *= 1 - dt * 0.8; pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt;
-        F.aS[i] += dt * 1.1; F.aA[i] = Math.min(1, (F.max[i] - F.life[i]) * 4) * Math.min(1, F.life[i] / F.max[i] * 1.6) * 0.42;
+        F.aS[i] += dt * 1.6; F.aA[i] = Math.min(1, (F.max[i] - F.life[i]) * 5) * Math.pow(Math.max(0, F.life[i] / F.max[i]), 1.5) * 0.2;
       } else { // spray / drips: ballistic with drag; they land on the water (rings) or the deck (wet marks)
         vel[k + 1] -= 9.81 * dt; const dr = 1 - dt * (kind === 3 ? 0.1 : 0.35); vel[k] *= dr; vel[k + 2] *= dr;
         pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt;
@@ -1386,11 +1471,16 @@ Object.assign(HPool, {
         F.aA[i] = Math.min(1, F.life[i] * 3);
       }
     }
-    F.live = live; F.geo.attributes.position.needsUpdate = true; F.geo.attributes.aS.needsUpdate = true; F.geo.attributes.aA.needsUpdate = true; F.geo.attributes.aK.needsUpdate = true;
+    F.live = live; for (const k in F.A) F.A[k].needsUpdate = true;
     // the crown: up fast, hangs, collapses back into the pool
     if (F.ct > 0) {
       F.ct += dt; const t = F.ct, up = Math.min(1, t / 0.32), hgt = (t < 0.75 ? 3.2 * (1 - Math.pow(1 - up, 2)) : 3.2 * Math.max(0, 1 - (t - 0.75) / 0.9)) + 0.05, rad = 1.0 + 0.9 * Math.min(1, t / 0.9);
-      F.crown.position.set(F.cx, W - 0.15, F.cz); F.crown.scale.set(1.75 * rad, hgt, 1.05 * rad); F.cm.opacity = Math.max(0, Math.min(0.85, (1.7 - t) / 0.9)); F.cm.map.offset.y = -Math.max(0, t - 0.6) * 0.25;
+      F.crown.position.set(F.cx, W - 0.15, F.cz); F.crown.scale.set(1.75 * rad, hgt, 1.05 * rad); F.cm.uniforms.opacity.value = Math.max(0, Math.min(0.95, (1.7 - t) / 0.9)); F.cm.uniforms.uOff.value = Math.max(0, t - 0.6) * 0.25; F.cm.uniforms.uGain.value = U.uGain.value;
+      if (t < 0.75) { // the rim tears into droplets as it climbs
+        const rimR = 1.55 * rad, ny = Math.round(260 * dt * (this.q === 'low' ? 0.4 : 1)), R = Math.random;
+        for (let k = 0; k < ny; k++) { const a = R() * 6.283, ca = Math.cos(a), sa = Math.sin(a), ry = W - 0.15 + hgt;
+          this.emit(0, F.cx + ca * rimR * 1.75, ry, F.cz + sa * rimR * 1.05, ca * (1.2 + R() * 2.4), 1.5 + R() * 4.5 * (1 - t), sa * (0.8 + R() * 1.6), 0.012 + R() * R() * 0.04, 2); }
+      }
       if (t > 1.75) { F.ct = 0; F.crown.visible = false; }
     }
     this.wetDry(dt);
@@ -1481,10 +1571,11 @@ Object.assign(HPool, {
       rig.group.position.set(p.x, fy, p.z); rig.group.rotation.y = p.h; S.prone = 0;
       if (spd > 0.4) { S.rp = (S.rp || 0) + dt; if (S.rp > 0.3) { S.rp = 0; this.poke(p.x + Math.sin(p.h) * 0.4, p.z + Math.cos(p.h) * 0.4, 0.025, 0.55, 0.12); } }
     } else {
-      S.prone = HX.damp(S.prone || 0, spd > 0.35 && inMag > 0.1 ? 1 : 0, 3, dt);
+      const wallAhead = !this.inPool(p.x + Math.sin(p.h) * 1.25, p.z + Math.cos(p.h) * 1.25, 0.05) && !steps; // head up before the wall
+      S.prone = HX.damp(S.prone || 0, spd > 0.35 && inMag > 0.1 && !wallAhead ? 1 : 0, wallAhead ? 5 : 3, dt);
       const hips = this.swimPose(rig, S.t, S.prone, u, false), bob = 0.035 * Math.sin(S.t * 2.1) * (1 - S.prone) + (u > 0.3 && u < 0.55 ? 0.05 * Math.sin((u - 0.3) / 0.25 * Math.PI) : 0) * S.prone;
       const fallY = S.fall > 0 ? -0.5 * (S.fall / 0.45) : 0;
-      rig.group.position.set(p.x, W + hips + bob + fallY - 0.95 + this.heightAt(p.x, p.z) * 0.8, p.z); rig.group.rotation.y = p.h;
+      rig.group.position.set(p.x, W - 1.9 + hips + bob + fallY + this.heightAt(p.x, p.z) * 0.8, p.z); rig.group.rotation.y = p.h; // hips sit 0.95 above the rig origin
       S.rp = (S.rp || 0) + dt; if (S.rp > (S.prone > 0.5 ? 0.45 : 0.7)) { S.rp = 0; this.poke(p.x + Math.sin(p.h) * 0.5, p.z + Math.cos(p.h) * 0.5, S.prone > 0.5 ? 0.04 : 0.012, 0.6, S.prone > 0.5 ? 0.18 : 0.05); if (S.prone > 0.5) this.sfx('swimStroke', null, { intensity: 0.4 }); }
     }
     if (rig.setWet && rig.wet < 1) rig.setWet(1);
@@ -1513,15 +1604,15 @@ Object.assign(HPool, {
     else { const s = s01((u - 0.62) / 0.16); tx = -0.55 + 0.6 * s; tz = 0.28 + 0.25 * Math.sin(s * Math.PI) - 0.24 * s; sx = 1.9 * (1 - s) + 0.05 * s; }
     const br = u > 0.28 && u < 0.58 ? Math.sin((u - 0.28) / 0.3 * Math.PI) : 0; head = -0.45 - 0.55 * br; sp = -0.22 * br;
     // treading water: sculling hands, an eggbeater kick
-    const w = t * 3.4, ta = { ax: -0.45, fx: -1.0 + 0.3 * Math.sin(w), tx: -0.75, sx0: 1.15 };
+    const w = t * 3.4, ta = { ax: -0.62, fx: -1.3 + 0.3 * Math.sin(w), tx: -0.75, sx0: 1.15 };
     for (let sd = -1; sd <= 1; sd += 2) {
       const ua = sd > 0 ? 4 : 6, th = sd > 0 ? 8 : 10, ph = sd > 0 ? 0 : Math.PI;
-      const tAz = 1.05 + 0.25 * Math.sin(w + ph), tSx = ta.sx0 + 0.35 * Math.sin(t * 3.9 + ph);
+      const tAz = 0.72 + 0.2 * Math.sin(w + ph), tSx = ta.sx0 + 0.35 * Math.sin(t * 3.9 + ph);
       B[ua].rotation.set(HX.lerp(ta.ax, ax, prone), 0, sd * HX.lerp(tAz, az, prone)); B[ua + 1].rotation.set(HX.lerp(ta.fx, fx, prone), 0, 0);
       B[th].rotation.set(HX.lerp(ta.tx, tx, prone), 0, sd * HX.lerp(0.35, tz, prone)); B[th + 1].rotation.set(HX.lerp(tSx, sx, prone), 0, 0);
     }
     B[2].rotation.set(HX.lerp(0.05, sp, prone), 0, 0); B[3].rotation.set(HX.lerp(-0.05, head, prone), 0.15 * Math.sin(t * 0.7) * (1 - prone), 0);
-    return HX.lerp(-0.52, -0.2, prone) + 0.95 + 0.04 * br * prone;
+    return HX.lerp(-0.62, -0.3, prone) + 0.95 + 0.05 * br * prone;
   },
   startClimb(e) {
     const p = this.H.player, S = this.swim; HHud.prompt();
