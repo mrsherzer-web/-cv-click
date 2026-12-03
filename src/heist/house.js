@@ -1361,14 +1361,15 @@ const HHouse = {
     return cand.length ? cand[0][1] : -1;
   },
   // -> [{x, z, L}] or null. Nodes are L * cells + cell; a step into or out of the stairs may change the level
-  findPath(x0, z0, L0, x1, z1, L1) {
+  // near: when the goal cannot be reached, a path to the reachable cell closest to it (Sami walks up to a locked door)
+  findPath(x0, z0, L0, x1, z1, L1, near) {
     const N = this.NAV, nav = this.nav, cells = N.nx * N.nz;
     const s = this.nearCell(x0, z0, L0), g = this.nearCell(x1, z1, L1); if (s < 0 || g < 0) return null;
     const S = L0 * cells + s, Gn = L1 * cells + g;
     nav.stamp = (nav.stamp + 1) & 0xffff; if (!nav.stamp) { nav.seen.fill(0); nav.stamp = 1; }
     const st = nav.stamp, q = nav.q, prev = nav.prev, seen = nav.seen;
     let qh = 0, qt = 0; q[qt++] = S; seen[S] = st; prev[S] = -1;
-    let found = S === Gn;
+    let found = S === Gn, best = S, bd = 1e9; const gIn = this.inHouse(x1, z1);
     while (qh < qt && !found) {
       const n = q[qh++], L = n >= cells ? 1 : 0, c = n - L * cells, i = c % N.nx, j = (c / N.nx) | 0;
       for (let d = 0; d < 8; d++) {
@@ -1378,21 +1379,31 @@ const HHouse = {
         let LL = L;
         if (this.inStair(x, z)) LL = this.stairH(z) > 1.5 ? 1 : 0;
         if (!nav.ok[LL][cc]) continue;
-        if (d >= 4 && (!nav.ok[L][j * N.nx + ii] || !nav.ok[L][jj * N.nx + i])) continue;
+        // a step nobody can take: the standing heights differ by more than one stair step (an upper-floor cell beside the
+        // stairwell is not linked to the low steps below it, nor a mid-flight step to the hall floor beside it)
+        const h0 = this.navH(N.x0 + (i + 0.5) * N.cs, N.z0 + (j + 0.5) * N.cs, L);
+        if (Math.abs(this.navH(x, z, LL) - h0) > 0.45) continue;
+        if (d >= 4 && (!this.navOk(ii, j, L, h0) || !this.navOk(i, jj, L, h0))) continue;
         const nn = LL * cells + cc; if (seen[nn] === st) continue;
         seen[nn] = st; prev[nn] = n; q[qt++] = nn; if (nn === Gn) { found = true; break; }
+        if (near) { const dy = this.navH(x, z, LL) - L1 * this.C.FH, e = (x - x1) * (x - x1) + (z - z1) * (z - z1) + dy * dy * 4 + (this.inHouse(x, z) !== gIn ? 30 : 0); if (e < bd) { bd = e; best = nn; } }
       }
     }
-    if (!found) return null;
-    const out = []; let n = Gn;
+    if (!found && !(near && best !== S)) return null;
+    const end = found ? Gn : best, out = []; let n = end;
     while (n >= 0) { const L = n >= cells ? 1 : 0, c = n - L * cells; out.push({ x: N.x0 + (c % N.nx + 0.5) * N.cs, z: N.z0 + (((c / N.nx) | 0) + 0.5) * N.cs, L }); n = prev[n]; }
     out.reverse();
     // string-pull on one level (never across the stairs)
     const sm = [out[0]]; let a = 0;
     for (let k = 2; k < out.length; k++) { const A = out[a], B = out[k]; if (A.L !== B.L || this.inStair(B.x, B.z) || this.inStair(A.x, A.z) || !this.gridLos(A, B)) { sm.push(out[k - 1]); a = k - 1; } }
     if (out.length > 1) sm.push(out[out.length - 1]);
-    sm.push({ x: x1, z: z1, L: L1, end: true });
+    if (found) sm.push({ x: x1, z: z1, L: L1, end: true }); else sm[sm.length - 1].end = true;
     return sm;
+  },
+  navH(x, z, L) { return this.inStair(x, z) ? this.stairH(z) : L * this.C.FH; },   // the standing height of a nav cell
+  navOk(i, j, L, h) { // is grid cell (i, j) walkable within a step of height h (a diagonal's corner cells; a stair cell is at its own level)
+    const N = this.NAV, x = N.x0 + (i + 0.5) * N.cs, z = N.z0 + (j + 0.5) * N.cs, LL = this.inStair(x, z) ? (this.stairH(z) > 1.5 ? 1 : 0) : L;
+    return !!this.nav.ok[LL][j * N.nx + i] && Math.abs(this.navH(x, z, LL) - h) <= 0.45;
   },
   gridLos(A, B) { const n = Math.ceil(Math.hypot(B.x - A.x, B.z - A.z) / 0.25), ok = this.nav.ok[A.L]; for (let i = 1; i < n; i++) { const c = this.cellOf(A.x + (B.x - A.x) * i / n, A.z + (B.z - A.z) * i / n); if (c < 0 || !ok[c]) return false; } return true; },
 
@@ -1613,6 +1624,7 @@ const HHouse = {
     if (ai.mode === 'follow') {
       if (A.role !== 'in') { gx = m.x; gz = m.z; gL = m.L; }
       else { const bx = A.x - Math.sin(A.h) * (1.1 + m.k * 0.5), bz = A.z - Math.cos(A.h) * (1.1 + m.k * 0.5); gx = bx; gz = bz; gL = A.L; stop = 0.6;
+        if (this.inStair(bx, bz)) gL = this.stairH(bz) > 1.5 ? 1 : 0; else if (this.inStair(A.x, A.z)) { gx = A.x; gz = A.z; }
         if (Math.hypot(m.x - A.x, m.z - A.z) < 1.9 + m.k * 0.4 && m.L === A.L) { gx = m.x; gz = m.z; } }
     }
     if (ai.mode === 'wait') { gx = m.x; gz = m.z; gL = m.L; }
@@ -1630,10 +1642,25 @@ const HHouse = {
     const ox = m.x, oz = m.z;
     // a partner opens a closed (unlocked) door in the way, silently
     for (const dd of this.doors) if (dd.L === m.L && !dd.locked && dd.target < 0.5 && Math.hypot(dd.x - m.x, dd.z - m.z) < 0.9) dd.target = 1;
-    if (!this.moveBy(m, dx * sp * dt, dz * sp * dt)) { ai.stuck = (ai.stuck || 0) + dt; } else ai.stuck = 0;
-    if (ai.stuck > 1.2) { ai.path = null; ai.stuck = 0; const f = this.nearCell(m.x, m.z, m.L); if (f >= 0) { const N = this.NAV; m.x = N.x0 + (f % N.nx + 0.5) * N.cs; m.z = N.z0 + (((f / N.nx) | 0) + 0.5) * N.cs; } }
+    const ok = this.moveBy(m, dx * sp * dt, dz * sp * dt);
+    if (!ok || Math.hypot(m.x - ox, m.z - oz) < sp * dt * 0.25) ai.stuck = (ai.stuck || 0) + dt; else ai.stuck = 0;
+    if (ai.stuck > 1.2) { ai.path = null; ai.stuck = 0; ai.replan = 0; this.unstick(m, w); }
     m.spd = Math.hypot(m.x - ox, m.z - oz) / dt; m.vx = (m.x - ox) / dt; m.vz = (m.z - oz) / dt;
     if (m.spd > 0.1) m.h = this.turn(m.h, Math.atan2(dx, dz), 8 * dt);
+  },
+
+  // an actor that has not got anywhere for a while: put it on the nearest free nav cell, or on the waypoint it was heading
+  // for, but never back onto the spot it is stuck on, and only where it can stand at its height
+  unstick(a, w) {
+    const N = this.NAV, cand = [], f = this.nearCell(a.x, a.z, a.L);
+    if (f >= 0) cand.push([N.x0 + (f % N.nx + 0.5) * N.cs, N.z0 + (((f / N.nx) | 0) + 0.5) * N.cs]);
+    if (w && w.L === a.L && Math.hypot(w.x - a.x, w.z - a.z) < 1.2) cand.push([w.x, w.z]);
+    for (const [x, z] of cand) {
+      if (Math.hypot(x - a.x, z - a.z) < 0.1) continue;
+      const p = this.probe(x, z, a.L, a.y); if (!p) continue;
+      a.x = x; a.z = z; a.y = p.h; a.L = p.L; return true;
+    }
+    return false;
   },
 
   /* ---------------------------------------------------------------- Sami: asleep -> stirring -> sitting up -> searching -> back to bed; the chase */
@@ -1678,7 +1705,7 @@ const HHouse = {
     let gx, gz, gL;
     if (O.st === 'back') { gx = -5.4; gz = this.BED.z + 1.3; gL = 1; if (Math.hypot(O.x - gx, O.z - gz) < 0.4 && O.L === 1) { O.st = 'sleep'; O.t = 0; O.sus = C.STIR * 0.5; O.x = -6.0; O.z = this.BED.z + 0.25; O.y = 3; this.ownerTell('sleep'); return; } }
     else { const n = O.lastN || { x: -2, z: -0.5, L: 1 }; gx = HX.clamp(n.x, -7.6, 7.6); gz = HX.clamp(n.z, -5.6, 4.6); gL = n.L; }
-    if (!O.path || Math.hypot((O.gx || 0) - gx, (O.gz || 0) - gz) > 1 || O.repl <= 0) { O.path = this.findPath(O.x, O.z, O.L, gx, gz, gL); O.pi = 1; O.gx = gx; O.gz = gz; O.repl = 2; }
+    if (!O.path || Math.hypot((O.gx || 0) - gx, (O.gz || 0) - gz) > 1 || O.repl <= 0) { O.path = this.findPath(O.x, O.z, O.L, gx, gz, gL, true); O.pi = 1; O.gx = gx; O.gz = gz; O.repl = 2; }
     O.repl -= dt;
     const P = O.path;
     if (!P || O.pi >= P.length) { O.h += dt * 1.2 * Math.sin(O.t * 0.7); O.sp = 0; return; }
@@ -1689,6 +1716,8 @@ const HHouse = {
     for (const d of this.doors) if (d.L === O.L && !d.locked && d.target < 0.5 && Math.hypot(d.x - O.x, d.z - O.z) < 1.0) { d.target = 1; this.sfx('doorCreak', 'door', { vol: 0.35 }); }
     const ox = O.x, oz = O.z; this.moveBy(O, dx * C.OWNER_WALK * dt, dz * C.OWNER_WALK * dt, 0.3);
     O.sp = Math.hypot(O.x - ox, O.z - oz) / dt; if (O.sp > 0.1) O.h = this.turn(O.h, Math.atan2(dx, dz), 6 * dt);
+    O.stuck = O.sp < C.OWNER_WALK * 0.25 ? (O.stuck || 0) + dt : 0;
+    if (O.stuck > 1.5) { O.stuck = 0; O.path = null; this.unstick(O, w); }
     if (O.st === 'search' && O.sp > 0.3) { O.stepT = (O.stepT || 0) - dt; if (O.stepT <= 0) { O.stepT = 0.62; const A = this.cur(); const dd = Math.hypot(A.x - O.x, A.z - O.z) + Math.abs(A.L - O.L) * 3; if (dd < 12) this.sfx('footSoft', null, { vol: HX.clamp(1 - dd / 12, 0.05, 0.7) }); } }
   },
   // can Sami see the active member? (the partners never give you away)
@@ -1717,7 +1746,7 @@ const HHouse = {
     if (!A || A.role !== 'in' || A.inCar) { O.sp = 0; return; }
     const inLot = A.z < this.C.LOT.z1 - 0.3, gx = inLot ? A.x : HX.clamp(A.x, -0.4, 0.4), gz = inLot ? A.z : this.C.LOT.z1 - 0.8;
     O.repl = (O.repl || 0) - dt;
-    if (!O.path || O.repl <= 0) { O.path = this.findPath(O.x, O.z, O.L, gx, gz, inLot ? A.L : 0); O.pi = 1; O.repl = 0.5; }
+    if (!O.path || O.repl <= 0) { O.path = this.findPath(O.x, O.z, O.L, gx, gz, inLot ? A.L : 0, true); O.pi = 1; O.repl = 0.5; }
     const P = O.path; let dx, dz;
     if (P && O.pi < P.length) { while (O.pi < P.length - 1 && Math.hypot(P[O.pi].x - O.x, P[O.pi].z - O.z) < 0.3) O.pi++; const w = P[O.pi]; dx = w.x - O.x; dz = w.z - O.z; }
     else { dx = gx - O.x; dz = gz - O.z; }
@@ -1726,6 +1755,8 @@ const HHouse = {
     const ox = O.x, oz = O.z, sp = C.OWNER_RUN * (1 - O.tired);
     this.moveBy(O, dx * sp * dt, dz * sp * dt, 0.3);
     O.sp = Math.hypot(O.x - ox, O.z - oz) / dt; O.h = this.turn(O.h, Math.atan2(dx, dz), 8 * dt);
+    O.stuck = O.sp < sp * 0.25 ? (O.stuck || 0) + dt : 0;
+    if (O.stuck > 1.2) { O.stuck = 0; O.path = null; O.repl = 0; this.unstick(O, P && O.pi < P.length ? P[O.pi] : null); }
     if (Math.hypot(A.x - O.x, A.z - O.z) < C.CATCH && Math.abs(A.y - O.y) < 1) this.fail('caught');
   },
   goLoud(why) {
