@@ -274,20 +274,21 @@ const HBeach = {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
         vec4 texelColor = texture2D( map, vUv ); texelColor = mapTexelToLinear( texelColor );
         float bcL = dot( texelColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-        diffuseColor.rgb *= clamp( bcL * 2.05, 0.55, 1.35 );`);
+        diffuseColor.rgb *= clamp( bcL * 1.75, 0.62, 1.1 );`);
     };
     M.stucco.customProgramCacheKey = () => 'bcStucco';
     // painted trim / smooth render: same paint, finer (no photo texture)
     M.paint = lin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, envMap: env, envMapIntensity: 0.8 }));
     M.metal = lin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.75, envMap: env, envMapIntensity: 1 }));
     M.chrome = lin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 1, envMap: env, envMapIntensity: 1.2 }));
-    M.fabric = lin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: T.DoubleSide, envMap: env, envMapIntensity: 0.45 }));
+    M.fabric = lin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: T.DoubleSide, envMap: env, envMapIntensity: 0.18 }));
     // canvas lit from behind by the low sun: a little translucency (sun-facing back sides glow through)
     M.fabric.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
-        { float bcBack = max( dot( -normal, directionalLights[ 0 ].direction ), 0.0 ); reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[ 0 ].color * bcBack * 0.22; }
-        #endif`);
+        { float bcBack = max( dot( -normal, directionalLights[ 0 ].direction ), 0.0 ); reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[ 0 ].color * (bcBack * 0.22 + 0.07); }
+        #endif
+        { float bcDn = max( -dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), 0.0 ); reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, diffuseColor.rgb * vec3( 0.42, 0.3, 0.24 ), bcDn * 0.7 ); }`);
     };
     M.fabric.customProgramCacheKey = () => 'bcFabric';
     const teak = this.loadTex('tex_teak', true), marble = this.loadTex('tex_marble', true), trav = this.loadTex('tex_travertine', true), nTrav = this.loadTex('nrm_travertine', false);
@@ -484,7 +485,7 @@ const HBeach = {
   // flat roof inside a footprint + inner parapet faces + rooftop clutter (AC units, a water tank, railings, dishes)
   roof(x0, z0, x1, z1, y, para, seed, opt) {
     opt = opt || {};
-    const g = this.G('paint', (z0 + z1) / 2), R = this.rng(seed), rc = this.lin(0x5d5a58), pc = this.lin(opt.para || 0xe9e3d8);
+    const g = this.G('paint', (z0 + z1) / 2), R = this.rng(seed), rc = this.lin(0xaaa49c), pc = this.lin(opt.para || 0xe9e3d8);
     this.quad(g, [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], rc);
     const t = 0.28;
     this.quadN(g, [x0 + t, y, z0 + t], [x1 - t, y, z0 + t], [x1 - t, y + para, z0 + t], [x0 + t, y + para, z0 + t], [0, 0, 1], pc);
@@ -516,7 +517,7 @@ const HBeach = {
     const L = (h) => this.lin(h), fl = (y) => [y];
     const holesRow = (u0s, w, ya, yb, eb, dep) => u0s.map(u => ({ ua: u, ub: u + w, ya, yb, eb, dep }));
     /* ---------- B: BELLAMAR ---------- */
-    const bW = L(0xf3c4bd), bC = L(0xfbe1d2), bT = 0xf8f4ee, bA = L(0x6fcac0), bP = 0xc98f88;
+    const bW = L(0xeda79c), bC = L(0xf7cfbd), bT = 0xf8f4ee, bA = L(0x6fcac0), bP = 0xc98f88;
     const fB = this.F('x', 262.6, 1), floorsB = [4.4, 7.8, 11.2], top = 14.6, par = 15.9;
     const hb = [];
     for (const y of floorsB) {
@@ -593,7 +594,7 @@ const HBeach = {
     this.glowsList.push(...glows);
 
     /* ---------- A: MARISOL (south corner) ---------- */
-    const aW = L(0xbfe6d8), aT = 0xf6f3ec, aA = L(0xf28e7f), aP = 0x7fb5a6;
+    const aW = L(0xa3dbc6), aT = 0xf6f3ec, aA = L(0xf28e7f), aP = 0x7fb5a6;
     const fA = this.F('x', 266.6, 1), floorsA = [4.25, 7.6], parA = 12.25, topA = 10.95;
     const ha = [];
     for (const y of floorsA) ha.push({ ua: 187.3, ub: 198.8, ya: y + 0.95, yb: y + 2.45, kind: 'ribbon', dep: 0.16 });
@@ -633,7 +634,7 @@ const HBeach = {
     HX.addBox(223, -203, 266.6, -186.6, parA, 'building');
 
     /* ---------- C: ATLÁNTICO (north corner) ---------- */
-    const cW = L(0xf5e3a9), cT = 0xf8f5ee, cA = L(0xa996e0), cP = 0xb69c62;
+    const cW = L(0xf1d687), cT = 0xf8f5ee, cA = L(0xa996e0), cP = 0xb69c62;
     const fCc = this.F('x', 265.8, 1), floorsC = [4.25, 7.55, 10.85], parC = 15.35, topC = 14.15;
     const hcc = [];
     for (const y of floorsC) hcc.push(...holesRow([152.1, 155.0, 157.9], 1.7, y + 0.95, y + 2.55, 0.5));
@@ -746,7 +747,8 @@ const HBeach = {
     opt = opt || {};
     const t = this.tpl(), gf = this.G('fabric', z), gw = this.G('wood', z), gm = this.G('metal', z), r = opt.r || 1, hh = opt.h || 2.55, ry = R() * 0.8;
     this.put(gf, t.canopy, x, hh, z, ry, [r, 1, r], col, 's', 0, 0, 1);
-    this.put(gf, t.valance, x, hh - 0.3, z, ry, [r, 1, r], trim || col, 's', 0, 0, 1);
+    this.put(gf, t.valance, x, hh - 0.3, z, ry, [r, 1, r], [col[0] * 0.94, col[1] * 0.94, col[2] * 0.94], 's', 0, 0, 1);
+    if (trim) this.put(gf, t.valance, x, hh - 0.375, z, ry, [r * 1.004, 0.14, r * 1.004], trim, 's', 0, 0, 1);   // a piping along the hem
     this.put(gw, t.cyl6, x, hh / 2 + 0.2, z, 0, [0.026, hh + 0.12, 0.026], this.lin(0xc9a77a), 's');
     this.put(gw, t.sph, x, hh + 0.28, z, 0, 0.045, this.lin(0xc9a77a), 's');
     for (let k = 0; k < 8; k++) { const a = ry + k * Math.PI / 4 + Math.PI / 8; this.put(gw, t.box, x + Math.sin(a) * 0.66 * r, hh - 0.04, z + Math.cos(a) * 0.66 * r, a, [0.018, 0.018, 1.32 * r], this.lin(0xb58f60), 's', 0.31); }
@@ -934,6 +936,550 @@ const HBeach = {
     pm[0].frustumCulled = false; pm[1].frustumCulled = false;
   },
 
+  /* ================================================================= the crowd ========================================= */
+  // ~110 people on 'high' (60 % on 'med', 35 % on 'low'): café diners (seated, talking / sipping / laughing), two waiters,
+  // strollers and couples on both sidewalks, chatting groups, phone filmers, sunbathers, people sitting on towels,
+  // joggers on the wet sand, a volleyball game. Distance LOD: hidden past 150 m, posed every 4th frame past 55 m.
+  beachY(x) { return x < 330 ? 0.05 : 0.05 - (x - 330) / 34 * 3.05; },
+  mkRig(seed) {
+    if (!window.HModels || !HModels.person) return null;
+    const rig = HModels.person('civ', { seed: seed % 32 }); this.dyn.add(rig.group); return rig;
+  },
+  addP(o) {
+    if (!o.rig) return null;
+    o.t = o.t || 0; o.k = o.k === undefined ? 1 : o.k; o.ph = Math.random() * 10; o.tick = (this.people.length % 4);
+    o.y0 = o.y0 || 0; this.place(o); this.people.push(o); return o;
+  },
+  place(o) { const g = o.rig.group; g.position.set(o.x, (o.beach ? this.beachY(o.x) : HX.groundY(o.x, o.z)) + o.y0, o.z); g.rotation.y = o.h; },
+  crowd() {
+    const R = this.rng(2024), q = this.q, dens = q === 'low' ? 0.35 : q === 'med' ? 0.6 : 1;
+    let sd = 1; const seed = () => (sd = (sd * 7 + 3) % 97);
+    // diners
+    for (const s of this.seats) {
+      s.used = false;
+      if (R() > 0.74 * dens + (dens < 1 ? 0.1 : 0)) continue;
+      const rig = this.mkRig(seed()); if (!rig) return;
+      rig.base = s.high ? 'stool' : 'sitLow'; rig.seatY = s.y; rig.surfY = s.high ? 1.07 : 0.76; rig.surfZ = s.high ? 0.42 : 0.46;
+      if (rig.glass) rig.glass.visible = R() < 0.5;
+      s.used = true; this.addP({ kind: 'diner', rig, x: s.x, z: s.z, h: s.h, seat: s, pose: rig.base, k: 0.5 + R() * 0.5, t: R() * 9, next: 2 + R() * 6 });
+    }
+    // waiters (white shirts: the 'civ' seeds with light tops are fine), from the hotel door to the tables and back
+    for (let k = 0; k < (dens < 0.5 ? 1 : 2); k++) { const rig = this.mkRig(11 + k * 13); if (!rig) return; this.addP({ kind: 'waiter', rig, x: 266.6, z: -173.5 + k * 4, h: 0, pose: 'idle', speed: 1.25, wait: 1 + k * 3, route: null }); }
+    // strollers: west sidewalk lanes (x 270.95 south / 272.25 north), the east promenade (x 289.3 / 290.6)
+    const lanes = [[270.95, -1, -262, -96], [272.25, 1, -262, -96], [289.3, -1, -262, -14], [290.6, 1, -262, -14]];
+    const nW = Math.round(26 * dens);
+    for (let k = 0; k < nW; k++) {
+      const L = lanes[k % 4], z = HX.lerp(L[2] + 4, L[3] - 4, R()), sp = 1.15 + R() * 0.45;
+      if (Math.abs(z - this.start.z) < 6 && L[0] < 280) continue;
+      const rig = this.mkRig(seed()); if (!rig) return;
+      this.addP({ kind: 'walk', rig, x: L[0], z, h: L[1] > 0 ? 0 : Math.PI, dir: L[1], lane: L[0], z0: L[2], z1: L[3], speed: sp, pose: 'walk', k: sp / 1.4 });
+      if (R() < 0.35) { const r2 = this.mkRig(seed()); this.addP({ kind: 'walk', rig: r2, x: L[0] + (L[1] > 0 ? 0.62 : -0.62), z: z + 0.15, h: L[1] > 0 ? 0 : Math.PI, dir: L[1], lane: L[0] + (L[1] > 0 ? 0.62 : -0.62), z0: L[2], z1: L[3], speed: sp, pose: 'walk', k: sp / 1.4 }); }
+    }
+    // chatting groups (a circle of 2-4, facing its centre)
+    const groups = [[271.6, -153.2, 3], [271.2, -197.5, 2], [290.0, -186.0, 3], [289.8, -158.0, 2], [300.5, -205, 3], [298.0, -141.0, 4]];
+    for (const [gx, gz, n] of groups) {
+      if (R() > dens + 0.15) continue;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2 + R() * 0.4, x = gx + Math.sin(a) * 0.62, z = gz + Math.cos(a) * 0.62, rig = this.mkRig(seed()); if (!rig) return;
+        this.addP({ kind: 'chat', rig, x, z, h: a + Math.PI, beach: gx > 292, pose: 'talk', k: 0.4, t: R() * 9, next: 2 + R() * 5 });
+      }
+    }
+    // phone filmers by the café (they turn and film whatever the commotion is - the NOX, the cruisers, the chopper)
+    for (const [x, z] of [[270.2, -168.2], [270.5, -183.4], [272.6, -165.0]]) { const rig = this.mkRig(seed()); if (!rig) return; this.addP({ kind: 'film', rig, x, z, h: Math.PI / 2, pose: 'idle', k: 1, film: 0 }); this.phone(rig); }
+    // the beach: sunbathers on towels, people sitting, joggers, a volleyball game
+    const nB = Math.round(16 * dens);
+    for (let k = 0; k < nB; k++) {
+      const x = 297 + R() * 30, z = -250 + R() * 190; if (Math.abs(x - 306) < 7 && Math.abs(z + 168) < 6) continue;
+      const rig = this.mkRig(seed()); if (!rig) return;
+      const lie = R() < 0.6, h = R() * 0.6 - 0.3 + (lie ? 0 : Math.PI);
+      this.towel(x, z, h, R);
+      if (lie) this.addP({ kind: 'sun', rig, x, z, h, beach: true, y0: 0.02, pose: 'sleep', k: 0.8 + R() * 0.2 });
+      else { rig.base = 'sitLow'; rig.seatY = 0.12; rig.surfY = 0.1; this.addP({ kind: 'sit', rig, x, z, h, beach: true, y0: 0, pose: 'sitLow', k: 0.2 + R() * 0.8, t: R() * 9, next: 3 }); }
+    }
+    for (let k = 0; k < Math.round(4 * dens); k++) { const rig = this.mkRig(seed()); if (!rig) return; const dir = k % 2 ? 1 : -1; this.addP({ kind: 'jog', rig, x: 349 + k * 0.7, z: -250 + R() * 200, h: dir > 0 ? 0 : Math.PI, dir, lane: 349 + k * 0.7, z0: -270, z1: -20, speed: 3.0 + R() * 0.6, beach: true, pose: 'run', k: 0.8 }); }
+    if (dens > 0.5 || q !== 'low') {
+      const vb = this.volley = { x: 306, z: -168, ball: null, t: 0, from: 0, to: 2, players: [] };
+      const spots = [[301.5, -170.2], [301.8, -165.6], [310.4, -170.0], [310.2, -165.8]];
+      spots.forEach(([x, z], k) => { const rig = this.mkRig(seed()); if (!rig) return; vb.players.push(this.addP({ kind: 'volley', rig, x, z, h: x < 306 ? Math.PI / 2 : -Math.PI / 2, beach: true, pose: 'idle', k: 1, hx: x, hz: z })); });
+      const T = this.T, ball = new T.Mesh(new T.SphereGeometry(0.11, 12, 8), new T.MeshStandardMaterial({ color: 0xf6f2e6, roughness: 0.6 }));
+      ball.material.userData.lin = true; this.dyn.add(ball); vb.ball = ball;
+    }
+  },
+  // a towel on the sand under a person
+  towel(x, z, h, R) {
+    const T = this.T, k = R() < 0.5 ? 'towel1' : 'towel2', [u0, v0, u1, v1] = this.propUV(k);
+    const g = this._towelG || (this._towelG = new T.PlaneGeometry(0.9, 1.8)), m = this.M.props;
+    const mesh = new T.Mesh(g.clone(), m); const uv = mesh.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+    mesh.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(uv.count * 3).fill(1), 3));
+    mesh.rotation.set(-Math.PI / 2, 0, h); mesh.position.set(x, this.beachY(x) + 0.012, z - 0.25 * Math.cos(h)); mesh.receiveShadow = true; this.dyn.add(mesh);
+  },
+  // a phone in the right hand, its screen lit
+  phone(rig) {
+    const T = this.T; if (!rig.handR) return;
+    const m = new T.Mesh(this._phG || (this._phG = new T.BoxGeometry(0.075, 0.15, 0.009)), this._phM || (this._phM = (() => { const x = new T.MeshStandardMaterial({ color: 0x111215, roughness: 0.3, emissive: 0x9fc6ff, emissiveIntensity: 0.35 }); x.userData.lin = true; return x; })()));
+    m.position.set(0, 0.02, 0.05); rig.handR.add(m); rig.phoneM = m;
+  },
+  // per frame: LOD, behaviours, reactions to cars
+  updCrowd(dt) {
+    const H = this.H, cam = H.camera; if (!cam || !this.people.length) return;
+    const cx = cam.position.x, cz = cam.position.z, t = this.time, fr = (this._fr = (this._fr || 0) + 1);
+    const cars = this._cars || (this._cars = []); cars.length = 0;
+    try { for (const v of (H.allCars ? H.allCars() : [])) { const sp = HVehicle.speed(v); if (sp > 4) cars.push(v); } } catch (e) { }
+    const pl = H.player;
+    for (const o of this.people) {
+      const g = o.rig.group, d = Math.hypot(o.x - cx, o.z - cz);
+      // reactions: a car coming at speed -> run (walkers, chatters) / duck (diners) / stagger + fall when hit
+      if (cars.length && d < 120 && o.kind !== 'sun' && o.kind !== 'jog') {
+        for (const v of cars) {
+          const dx = o.x - v.x, dz = o.z - v.z, dd = Math.hypot(dx, dz); if (dd > 11) continue;
+          const sp = HVehicle.speed(v), fx = Math.sin(v.h), fz = Math.cos(v.h), ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+          if (dd < 1.4 && sp > 5 && !o.down) { o.down = 1.6; o.fvx = fx * Math.min(sp, 14) * 0.6; o.fvz = fz * Math.min(sp, 14) * 0.6; if (window.HAudio && HAudio.sfx) try { HAudio.sfx('hit'); } catch (e) { } break; }
+          if (ahead > -1 && side < 3.2 && !o.flee && !o.down) this.spook(o, v.x, v.z);
+        }
+      }
+      if (o.down > 0) { o.down -= dt; o.x += o.fvx * dt; o.z += o.fvz * dt; o.fvx *= 0.9; o.fvz *= 0.9; o.pose = 'fall'; o.k = HX.clamp(1 - o.down / 1.6, 0, 1); if (o.down <= 0) { o.down = 0; o.flee = 0; o.after = 'cover'; o.coverT = 4; } }
+      else if (o.flee > 0) {
+        o.flee -= dt; const sp = 4.2; o.x += Math.sin(o.h) * sp * dt; o.z += Math.cos(o.h) * sp * dt; o.pose = 'run'; o.k = 1;
+        const r = HX.resolveCircle(o.x, o.z, 0.35); o.x = r.x; o.z = r.z;
+        if (o.flee <= 0) { o.flee = 0; o.coverT = 2.5 + Math.random() * 3; o.after = Math.random() < 0.5 ? 'cover' : 'film'; }
+      } else if (o.coverT > 0) {
+        o.coverT -= dt; o.pose = o.after === 'film' ? 'idle' : 'cover'; o.k = 1;
+        if (o.after === 'film') this.faceFilm(o);
+        if (o.coverT <= 0) { o.coverT = 0; if (o.seat) { o.x = o.seat.x; o.z = o.seat.z; o.h = o.seat.h; o.pose = o.rig.base; } else if (o.kind === 'walk') { o.lane = o.lane; } }
+      } else this.behave(o, dt, t);
+      // LOD
+      const vis = d < (this.q === 'high' ? 150 : 105); if (g.visible !== vis) g.visible = vis; if (!vis) continue;
+      if (d > 55 && ((fr + o.tick) & 3)) { this.place(o); continue; }
+      this.place(o);
+      try { o.rig.setPose(o.pose, t + o.ph, o.k); if (o.blend && o.rig.blendPose) o.rig.blendPose(o.blend, t + o.ph, o.bk || 1, 1, 'upper'); } catch (e) { o.pose = 'idle'; }
+    }
+    if (this.volley) this.updVolley(dt);
+  },
+  spook(o, sx, sz) {
+    if (o.kind === 'diner') { o.coverT = 2.5 + Math.random() * 2; o.after = 'cover'; o.rig.base = undefined; return; }
+    let a = Math.atan2(o.x - sx, o.z - sz); a += (Math.random() - 0.5) * 0.8; o.h = a; o.flee = 1.6 + Math.random() * 1.2;
+  },
+  // the commotion to film: the box-in, the player's car, the chopper
+  faceFilm(o) {
+    const H = this.H, tgt = (this.heli && this.heli.active && Math.hypot(this.heli.x - o.x, this.heli.z - o.z) < 140) ? this.heli : (H.car || H.player);
+    if (!tgt) return; o.h = Math.atan2(tgt.x - o.x, tgt.z - o.z);
+    o.blend = 'aim'; o.bk = 0.85; if (o.rig) o.rig.aimPitch = this.heli && tgt === this.heli ? 0.6 : 0.12;
+  },
+  behave(o, dt, t) {
+    o.blend = null;
+    if (o.kind === 'diner') {
+      if (o.rig.base === undefined) o.rig.base = o.seat.high ? 'stool' : 'sitLow';
+      o.x = o.seat.x; o.z = o.seat.z; o.h = o.seat.h;
+      o.next -= dt; if (o.next <= 0) { const r = Math.random(); o.pose = r < 0.4 ? 'talk' : r < 0.55 ? 'laugh' : r < 0.72 && o.rig.glass && o.rig.glass.visible ? 'sip' : o.rig.base; o.k = o.pose === 'talk' ? 0.3 + Math.random() * 0.7 : o.pose === o.rig.base ? 0.4 + Math.random() * 0.7 : 0.7; o.next = 3 + Math.random() * 7; }
+    } else if (o.kind === 'walk' || o.kind === 'jog') {
+      o.pose = o.kind === 'jog' ? 'run' : 'walk';
+      // back to the lane, along it, turn at the ends; step around the player and obstacles
+      o.x += (o.lane - o.x) * Math.min(1, dt * 1.5);
+      o.z += o.dir * o.speed * dt; o.h = o.dir > 0 ? 0 : Math.PI;
+      const pl = this.H.player; if (pl && Math.abs(pl.z - o.z) < 1.6 && Math.abs(pl.x - o.x) < 0.8 && !pl.inCar) o.x += (o.x >= pl.x ? 1 : -1) * dt * 2.2;
+      if (!o.beach) { const r = HX.resolveCircle(o.x, o.z, 0.3); o.x = r.x; o.z = r.z; }
+      if (o.z > o.z1) { o.dir = -1; o.z = o.z1; } else if (o.z < o.z0) { o.dir = 1; o.z = o.z0; }
+      o.k = o.speed / (o.kind === 'jog' ? 3.2 : 1.4);
+    } else if (o.kind === 'chat' || o.kind === 'sit') {
+      o.next -= dt; if (o.next <= 0) { const r = Math.random(); o.pose = o.kind === 'sit' ? (r < 0.5 ? 'talk' : 'sitLow') : (r < 0.6 ? 'talk' : r < 0.75 ? 'laugh' : 'idle'); o.k = 0.2 + Math.random() * 0.8; o.next = 3 + Math.random() * 6; }
+    } else if (o.kind === 'film') {
+      o.film = (o.film || 0) + dt; if (this.filming || (this.heli && this.heli.active)) { this.faceFilm(o); o.pose = 'idle'; } else { o.pose = 'idle'; o.h = Math.PI / 2 + Math.sin(t * 0.2 + o.ph) * 0.4; if (o.rig.phoneM) { o.blend = 'aim'; o.bk = 0.35; o.rig.aimPitch = -0.35; } }
+    } else if (o.kind === 'waiter') this.waiter(o, dt);
+    else if (o.kind === 'sun') { o.pose = 'sleep'; }
+  },
+  waiter(o, dt) {
+    if (o.wait > 0) { o.wait -= dt; o.pose = 'idle'; return; }
+    if (!o.route) {
+      const used = this.seats.filter(s => s.used && s.cafe === 'bellamar'); const s = used[Math.floor(Math.random() * used.length)] || { tx: 266.6, tz: -170 };
+      const lane = 266.6, tz = s.tz, back = Math.random() < 0.5;
+      o.route = [[263.9, -173.5], [lane, -173.5], [lane, tz], [s.tx < 266 ? s.tx + 0.95 : s.tx - 0.95, tz], [lane, tz], [lane, -173.5], [263.9, -173.5], [261.2, -173.5]]; o.ri = 0; o.stay = back ? 4 : 2.5;
+    }
+    const [tx, tz] = o.route[o.ri], dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
+    if (d < 0.08) { o.ri++; if (o.ri === 4) o.wait = o.stay; if (o.ri >= o.route.length) { o.route = null; o.wait = 3 + Math.random() * 4; } return; }
+    const st = Math.min(d, o.speed * dt); o.x += dx / d * st; o.z += dz / d * st; o.h = Math.atan2(dx, dz); o.pose = 'walk'; o.k = o.speed / 1.4;
+  },
+  updVolley(dt) {
+    const v = this.volley, b = v.ball, P = v.players; if (!b || P.length < 4) return;
+    v.t += dt; const dur = 1.55, u = Math.min(1, v.t / dur), A = P[v.from], B = P[v.to];
+    const ax = A.x, az = A.z, bx = B.x, bz = B.z;
+    b.position.set(HX.lerp(ax, bx, u), 2.1 + Math.sin(u * Math.PI) * 4.6, HX.lerp(az, bz, u));
+    for (const p of P) { p.pose = 'idle'; p.h = p.hx < v.x ? Math.PI / 2 : -Math.PI / 2; p.x += (p.hx - p.x) * Math.min(1, dt * 2); p.z += (p.hz - p.z) * Math.min(1, dt * 2); }
+    B.pose = u > 0.6 ? 'cheer' : 'idle'; B.k = u > 0.6 ? (u - 0.6) * 2.5 : 1;
+    if (u >= 1) { v.from = v.to; const side = P[v.from].hx < v.x; const opts = [0, 1, 2, 3].filter(k => (P[k].hx < v.x) !== side); v.to = opts[Math.floor(Math.random() * opts.length)]; v.t = 0; }
+  },
+  // public: the people near (x, z) react (run / duck / film)
+  scatter(x, z, r) { r = r || 12; for (const o of this.people) if (Math.hypot(o.x - x, o.z - z) < r && !o.down && o.kind !== 'sun') this.spook(o, x, z); },
+
+  /* ================================================================= police set-pieces ================================= */
+  tr(k) { return typeof window.t === 'function' ? window.t(k) : k; },
+  cop(x, z, h) {
+    if (!window.HModels || !HModels.person) return null;
+    const rig = HModels.person('cop', { seed: (this.cops.length * 5 + 1) % 32 }); this.dyn.add(rig.group);
+    const o = { kind: 'cop', rig, x, z, h, y0: 0, pose: 'idle', k: 1, t: 0, ph: Math.random() * 5 };
+    this.place(o); this.cops.push(o); return o;
+  },
+  // a cruiser for a set-piece: made through HVehicle (same physics, lights, sirens), kept out of HAI until it is placed
+  cruiser(x, z, h) {
+    const v = HVehicle.make('police', x, z, h); v.sirenOn = true; if (v.rig.setLights) v.rig.setLights(true);
+    v.ai = { type: 'police', node: HX.nearestNode(x, z), mode: 'block', stuck: 0, revT: 0, revSteer: 1, retire: false };
+    return v;
+  },
+  toHAI(v) { if (window.HAI && HAI.police.indexOf(v) < 0) HAI.police.push(v); v.vx = v.vz = 0; v.vF = v.vR = 0; v.w = 0; v.inp.handbrake = true; v.inp.throttle = 0; },
+  // the video's moment: two cruisers slide in and box the NOX in (A across its front from the north, B at its side from
+  // behind), sirens, smoke, skids; then the cops jump out and aim. The NOX can still reverse out (the gap behind it).
+  boxIn(car, opts) {
+    opts = opts || {}; const H = this.H || window.Heist; if (!this.built) this.build(H, { force: true });
+    car = car || H.car || { x: this.carSpot.x, z: this.carSpot.z, h: this.carSpot.h };
+    const ch = car.h || 0, fx = Math.sin(ch), fz = Math.cos(ch), rx = -Math.cos(ch), rz = Math.sin(ch);
+    // car-local (right +, forward +) -> world; the road side of a kerb-parked car is its left (-right)
+    const W = (r, f) => [car.x + rx * r + fx * f, car.z + rz * r + fz * f];
+    const pA = W(-1.9, 6.1), pB = W(-3.85, -2.2);
+    const plan = [
+      { from: W(-9.0, 58), via: W(-7.5, 22), to: pA, h0: ch + Math.PI, h1: ch - 2.15, t0: 0, dur: 1.75 },
+      { from: W(-2.1, -48), via: W(-4.4, -16), to: pB, h0: ch, h1: ch - 0.45, t0: 0.45, dur: 1.6 },
+    ];
+    const run = { cars: [], cops: [], done: false, t: 0, plan, onDone: opts.onDone, car, wantCops: opts.cops !== false };
+    for (const P of plan) { const v = this.cruiser(P.from[0], P.from[1], P.h0); v.rig.group.visible = false; run.cars.push(v); this.copCars.push(v); }
+    this._box = run; this.filming = true;
+    // the people around stop and look, a few step back
+    for (const o of this.people) if (Math.hypot(o.x - car.x, o.z - car.z) < 14 && o.kind === 'walk' && Math.random() < 0.6) { o.flee = 0.7; o.h = Math.atan2(o.x - car.x, o.z - car.z); }
+    return run;
+  },
+  bez(a, b, c, u) { const k = 1 - u; return [k * k * a[0] + 2 * k * u * b[0] + u * u * c[0], k * k * a[1] + 2 * k * u * b[1] + u * u * c[1]]; },
+  updCops(dt) {
+    const run = this._box;
+    if (run && !run.done) {
+      run.t += dt; let all = true;
+      run.cars.forEach((v, i) => {
+        const P = run.plan[i], lt = run.t - P.t0;
+        if (lt < 0) { all = false; return; }
+        if (v.placed) return;
+        v.rig.group.visible = true;
+        const u = Math.min(1, lt / P.dur), s = 1 - (1 - u) * (1 - u);                // constant deceleration
+        const p = this.bez(P.from, P.via, P.to, s), q = this.bez(P.from, P.via, P.to, Math.min(1, s + 0.01));
+        const ox = v.x, oz = v.z; v.x = p[0]; v.z = p[1];
+        const travel = Math.atan2(q[0] - p[0], q[1] - p[1]);
+        // the body yaws ahead of the travel direction in the last 60 %: a handbrake slide
+        const yk = HX.clamp((u - 0.35) / 0.6, 0, 1), ys = yk * yk * (3 - 2 * yk);
+        v.h = u < 0.999 ? HX.wrapAngle(travel + HX.wrapAngle(P.h1 - travel) * ys) : P.h1;
+        const sp = Math.hypot(v.x - ox, v.z - oz) / Math.max(dt, 1e-3);
+        v.vx = (v.x - ox) / Math.max(dt, 1e-3); v.vz = (v.z - oz) / Math.max(dt, 1e-3);
+        const f = [Math.sin(v.h), Math.cos(v.h)]; v.vF = v.vx * f[0] + v.vz * f[1]; v.vR = Math.hypot(v.vx, v.vz) * Math.sin(Math.abs(HX.wrapAngle(travel - v.h)));
+        v.slip = Math.abs(v.vR) * (u > 0.3 ? 1.4 : 0.3); v.inp.handbrake = u > 0.3; v.inp.throttle = 0; v.roll = HX.damp(v.roll, -0.06 * ys * Math.sign(HX.wrapAngle(P.h1 - travel)) * (1 - u), 8, dt); v.pitch = HX.damp(v.pitch, u > 0.3 ? 0.035 * (1 - u) : 0, 8, dt);
+        v.wheelSpin += v.vF / 0.34 * dt; v.steerVis = HX.damp(v.steerVis, u > 0.3 ? -0.4 * Math.sign(HX.wrapAngle(P.h1 - travel)) : 0, 6, dt);
+        HVehicle.sync(v, dt);
+        if (u >= 1) { v.placed = true; v.slip = 0; this.toHAI(v); if (run.wantCops) this.copsOut(v, run); if (window.HFX3 && HFX3.puff) for (let k = 0; k < 6; k++) HFX3.puff(v.x + (Math.random() - 0.5) * 3, 0.3, v.z + (Math.random() - 0.5) * 3, 0, 0, 1.1); }
+        if (sp < 0.01) { }
+      });
+      run.cars.forEach(v => { if (!v.placed) all = false; });
+      if (all && !run.done) { run.done = true; if (run.onDone) try { run.onDone(run); } catch (e) { console.error(e); } }
+    }
+    // the cops: out of the door, a step, then aim at the player (or their car); they dive aside from a car coming at them
+    const H = this.H, pl = H && H.player; if (!pl) return;
+    const tx = pl.inCar ? pl.inCar.x : pl.x, tz = pl.inCar ? pl.inCar.z : pl.z;
+    for (const c of this.cops) {
+      c.t += dt;
+      if (c.walk && c.t < c.walk.dur) { const u = c.t / c.walk.dur; c.x = HX.lerp(c.walk.a[0], c.walk.b[0], u); c.z = HX.lerp(c.walk.a[1], c.walk.b[1], u); c.h = Math.atan2(c.walk.b[0] - c.walk.a[0], c.walk.b[1] - c.walk.a[1]); c.pose = 'run'; c.k = 0.7; }
+      else if (c.dive > 0) { c.dive -= dt; c.x += c.dvx * dt; c.z += c.dvz * dt; c.pose = 'cover'; }
+      else {
+        c.h = Math.atan2(tx - c.x, tz - c.z); c.pose = 'aim'; c.k = 1; c.rig.aimPitch = -0.05;
+        if (H.car && pl.inCar && HVehicle.speed(pl.inCar) > 5 && Math.hypot(pl.inCar.x - c.x, pl.inCar.z - c.z) < 7) { c.dive = 1.2; const a = c.h + Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1); c.dvx = Math.sin(a) * 3.5; c.dvz = Math.cos(a) * 3.5; }
+      }
+      this.place(c);
+      try { c.rig.setPose(c.pose, c.t + c.ph, c.k); } catch (e) { try { c.rig.setPose('point', c.t, 1); } catch (e2) { } }
+    }
+  },
+  copsOut(v, run) {
+    const fx = Math.sin(v.h), fz = Math.cos(v.h), lx = Math.cos(v.h), lz = -Math.sin(v.h);      // the driver door is on the car's left (+x local)
+    const a = [v.x + lx * 1.25 + fx * 0.3, v.z + lz * 1.25 + fz * 0.3], b = [a[0] + lx * 0.9 + fx * 1.3, a[1] + lz * 0.9 + fz * 1.3];
+    const c = this.cop(a[0], a[1], v.h); if (!c) return; c.walk = { a, b, dur: 0.7 }; run.cops.push(c);
+    if (v.rig.door) { }
+  },
+  // a roadblock: two cruisers in a V across the road (noses in), sawhorse barriers with flashers, road flares, cops behind
+  roadblock(x, z, h, opts) {
+    opts = opts || {}; const H = this.H || window.Heist; if (!this.built) this.build(H, { force: true });
+    const T = this.T, fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h), w = opts.width || 7;
+    const g = new T.Group(); g.name = 'bc_roadblock'; this.dyn.add(g);
+    const cars = [], cops = [];
+    for (const s of [-1, 1]) {
+      const v = this.cruiser(x + rx * s * w * 0.32 - fx * 0.6, z + rz * s * w * 0.32 - fz * 0.6, h + Math.PI / 2 * s - s * 0.55);
+      this.toHAI(v); cars.push(v); this.copCars.push(v);
+      const c = this.cop(x + rx * s * w * 0.3 - fx * 3.4, z + rz * s * w * 0.3 - fz * 3.4, h); if (c) { c.t = 1; cops.push(c); }
+    }
+    // barriers: white/red striped boards on A-legs, an amber flasher on each; flares on the asphalt
+    const stripe = this._stripeTex || (this._stripeTex = (() => { const [c, x2] = this.canvas(128, 32); for (let k = 0; k < 8; k++) { x2.fillStyle = k % 2 ? '#d8202a' : '#f4f1ea'; x2.beginPath(); x2.moveTo(k * 20 - 16, 32); x2.lineTo(k * 20 + 4, 0); x2.lineTo(k * 20 + 24, 0); x2.lineTo(k * 20 + 4, 32); x2.fill(); } return this.ctex(c, true); })());
+    const bm = new T.MeshStandardMaterial({ map: stripe, roughness: 0.5 }), lm = new T.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 }), am = new T.MeshBasicMaterial({ color: 0xffa020, toneMapped: false });
+    bm.userData.lin = lm.userData.lin = am.userData.lin = true; am.color.setRGB(6, 2.2, 0.2);
+    const flashers = [], circles = [];
+    for (const s of [-1.55, 0, 1.55]) {
+      const b = new T.Group(), bx = x + rx * s * w * 0.42 + fx * 1.6, bz = z + rz * s * w * 0.42 + fz * 1.6;
+      const board = new T.Mesh(new T.BoxGeometry(2.2, 0.28, 0.04), bm); board.position.y = 0.95; b.add(board);
+      const board2 = board.clone(); board2.position.y = 0.55; b.add(board2);
+      for (const e of [-0.95, 0.95]) for (const d of [-0.22, 0.22]) { const l = new T.Mesh(new T.BoxGeometry(0.05, 1.15, 0.05), lm); l.position.set(e, 0.55, d * 0.6); l.rotation.x = d > 0 ? 0.32 : -0.32; b.add(l); }
+      const fl = new T.Mesh(new T.SphereGeometry(0.07, 8, 6), am); fl.position.set(0.9, 1.15, 0); b.add(fl); flashers.push(fl);
+      b.position.set(bx, 0, bz); b.rotation.y = h; g.add(b); b.userData.lin = true;
+      circles.push(HX.addCircle(bx, bz, 0.5, 'cone', { g: b }));
+    }
+    const flares = [];
+    for (let k = 0; k < 5; k++) { const px = x + rx * (k - 2) * w * 0.22 + fx * 5, pz = z + rz * (k - 2) * w * 0.22 + fz * 5; flares.push([px, 0.06, pz, '#ff3a2a']); }
+    const pts = window.HWorld && HWorld.addGlows ? HWorld.addGlows(flares, 1.1, 0.9, true) : null;
+    if (pts && pts.parent) { pts.parent.remove(pts); g.add(pts); }
+    const rb = { cars, cops, group: g, flashers, t: 0, remove: () => {
+      for (const v of cars) { const i = HAI.police.indexOf(v); if (i >= 0) HAI.police.splice(i, 1); HVehicle.remove(v); const j = this.copCars.indexOf(v); if (j >= 0) this.copCars.splice(j, 1); }
+      for (const c of cops) { if (c.rig.group.parent) c.rig.group.parent.remove(c.rig.group); const i = this.cops.indexOf(c); if (i >= 0) this.cops.splice(i, 1); }
+      for (const c of circles) c.down = true;
+      if (g.parent) g.parent.remove(g); const i = this.blocks.indexOf(rb); if (i >= 0) this.blocks.splice(i, 1);
+    } };
+    this.blocks.push(rb);
+    return rb;
+  },
+  updBlocks(dt) {
+    for (const b of this.blocks) { b.t += dt; b.flashers.forEach((f, i) => { f.visible = ((b.t * 2.2 + i * 0.5) % 1) < 0.5; }); }
+  },
+
+  /* ================================================================= the news helicopter =============================== */
+  heliModel() {
+    const T = this.T, g = new T.Group(); g.name = 'bc_heli';
+    const lin = (m) => { m.userData.lin = true; return m; }, env = (window.HWorld && HWorld.envMap) || (this.H && this.H.env) || null;
+    // livery: white body, a deep blue belly band, a red pinstripe, CHANNEL 99 on both sides
+    const [cv, x] = this.canvas(1024, 256);
+    x.fillStyle = '#f3f4f6'; x.fillRect(0, 0, 1024, 256);
+    x.fillStyle = '#11264d'; x.fillRect(0, 150, 1024, 106); x.fillStyle = '#d61f2c'; x.fillRect(0, 138, 1024, 10);
+    x.fillStyle = '#11264d'; x.font = '900 96px Rubik, Arial, sans-serif'; x.textAlign = 'left'; x.fillText('99', 300, 118);
+    x.font = '700 40px Rubik, Arial, sans-serif'; x.fillText('CHANNEL', 430, 76); x.fillStyle = '#d61f2c'; x.fillText('NEWS', 430, 118);
+    x.fillStyle = '#ffffff'; x.font = '700 30px Rubik, Arial, sans-serif'; x.fillText('SKY 99  ·  LIVE', 330, 215);
+    const liv = this.ctex(cv);
+    const body = lin(new T.MeshStandardMaterial({ map: liv, roughness: 0.32, metalness: 0.1, envMap: env, envMapIntensity: 1.1 }));
+    const dark = lin(new T.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.5, metalness: 0.4, envMap: env }));
+    const glass = lin(new T.MeshStandardMaterial({ color: 0x0a1220, roughness: 0.05, metalness: 0.2, envMap: env, envMapIntensity: 1.6 }));
+    const metal = lin(new T.MeshStandardMaterial({ color: 0x9da2a8, roughness: 0.35, metalness: 0.9, envMap: env }));
+    // fuselage: a lathe along z (nose +z), squashed in width
+    const prof = [[0.02, -2.6], [0.55, -2.3], [0.85, -1.6], [0.98, -0.6], [1.0, 0.4], [0.92, 1.3], [0.72, 2.0], [0.42, 2.45], [0.05, 2.62]].map(([r, y]) => new T.Vector2(r, y));
+    const fg = new T.LatheGeometry(prof, 20); fg.rotateX(Math.PI / 2); fg.scale(0.82, 1, 1);
+    { const p = fg.attributes.position, uv = fg.attributes.uv; for (let k = 0; k < p.count; k++) { uv.setXY(k, (p.getZ(k) + 2.7) / 5.4, (p.getY(k) + 1.0) / 2.0); } }
+    const fus = new T.Mesh(fg, body); fus.position.y = 1.55; g.add(fus);
+    const canopy = new T.Mesh(new T.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), glass); canopy.scale.set(0.8, 0.78, 1.25); canopy.rotation.x = Math.PI / 2 - 0.35; canopy.position.set(0, 1.62, 1.35); g.add(canopy);
+    const boom = new T.Mesh(new T.CylinderGeometry(0.16, 0.36, 5.2, 12), body); boom.rotation.x = Math.PI / 2; boom.position.set(0, 1.85, -4.6); g.add(boom);
+    const fin = new T.Mesh(new T.BoxGeometry(0.07, 1.4, 0.9), body); fin.position.set(0, 2.45, -6.95); fin.rotation.x = -0.35; g.add(fin);
+    const stab = new T.Mesh(new T.BoxGeometry(1.8, 0.05, 0.45), body); stab.position.set(0, 1.9, -6.2); g.add(stab);
+    const eng = new T.Mesh(new T.BoxGeometry(0.95, 0.5, 1.8), body); eng.position.set(0, 2.55, -0.4); g.add(eng);
+    const mast = new T.Mesh(new T.CylinderGeometry(0.09, 0.12, 0.5, 8), metal); mast.position.set(0, 3.0, 0); g.add(mast);
+    for (const s of [-1, 1]) {
+      const skid = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 3.6, 8), metal); skid.rotation.x = Math.PI / 2; skid.position.set(s * 1.05, 0.05, 0.1); g.add(skid);
+      for (const zz of [-0.8, 1.0]) { const st = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 1.05, 6), metal); st.position.set(s * 0.85, 0.5, zz); st.rotation.z = s * 0.45; g.add(st); }
+    }
+    // the camera ball under the nose (gimbal + lens)
+    const ball = new T.Mesh(new T.SphereGeometry(0.26, 14, 10), dark); ball.position.set(0, 0.62, 1.9); g.add(ball);
+    const lens = new T.Mesh(new T.CylinderGeometry(0.09, 0.11, 0.08, 12), glass); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0.6, 2.15); g.add(lens);
+    // rotors: blades + a motion-blur disc (alpha radial streaks), the tail rotor as a blurred disc
+    const rotor = new T.Group(); rotor.position.set(0, 3.28, 0); g.add(rotor);
+    for (let k = 0; k < 3; k++) { const b = new T.Mesh(new T.BoxGeometry(0.28, 0.035, 5.3), dark); b.position.z = 2.65; const arm = new T.Group(); arm.rotation.y = k * Math.PI * 2 / 3; arm.add(b); rotor.add(arm); b.rotation.z = 0.06; }
+    const [bc, bx] = this.canvas(256, 256), gr = bx.createRadialGradient(128, 128, 10, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(30,30,34,0.0)'); gr.addColorStop(0.15, 'rgba(30,30,34,0.5)'); gr.addColorStop(0.85, 'rgba(30,30,34,0.32)'); gr.addColorStop(0.97, 'rgba(30,30,34,0.55)'); gr.addColorStop(1, 'rgba(30,30,34,0)');
+    bx.fillStyle = gr; bx.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 3; k++) { bx.save(); bx.translate(128, 128); bx.rotate(k * 2.094); const lg = bx.createLinearGradient(0, 0, 128, 0); lg.addColorStop(0, 'rgba(20,20,24,0.35)'); lg.addColorStop(1, 'rgba(20,20,24,0)'); bx.fillStyle = lg; bx.beginPath(); bx.moveTo(0, 0); bx.arc(0, 0, 124, -0.5, 0.0); bx.fill(); bx.restore(); }
+    const blurM = lin(new T.MeshBasicMaterial({ map: this.ctex(bc), transparent: true, depthWrite: false, side: T.DoubleSide }));
+    const disc = new T.Mesh(new T.CircleGeometry(5.35, 40), blurM); disc.rotation.x = -Math.PI / 2; disc.position.y = 3.3; g.add(disc);
+    const tdisc = new T.Mesh(new T.CircleGeometry(0.75, 20), blurM); tdisc.rotation.y = Math.PI / 2; tdisc.position.set(0.12, 2.6, -7.05); g.add(tdisc);
+    // nav lights: red port (left = +x), green starboard, white tail, a red beacon on top + one under the belly
+    const em = (c) => { const m = new T.MeshBasicMaterial({ toneMapped: false }); m.color.setRGB(c[0], c[1], c[2]); m.userData.lin = true; return m; };
+    const nav = new T.SphereGeometry(0.06, 8, 6);
+    const red = new T.Mesh(nav, em([9, 0.3, 0.3])); red.position.set(0.88, 1.7, 0.3); g.add(red);
+    const grn = new T.Mesh(nav, em([0.3, 9, 1.2])); grn.position.set(-0.88, 1.7, 0.3); g.add(grn);
+    const wht = new T.Mesh(nav, em([6, 6, 6])); wht.position.set(0, 2.3, -7.3); g.add(wht);
+    const bcn = new T.Mesh(nav, em([12, 0.4, 0.3])); bcn.position.set(0, 2.85, -1.2); bcn.scale.setScalar(1.4); g.add(bcn);
+    const bcn2 = bcn.clone(); bcn2.position.set(0, 0.7, -0.4); g.add(bcn2);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = o.material !== blurM; o.userData.rlNoCast = o.material === blurM; } });
+    disc.userData.rlSkip = true; tdisc.userData.rlSkip = true;
+    g.scale.setScalar(1.0);
+    return { g, rotor, disc, tdisc, beacons: [bcn, bcn2], blades: rotor.children };
+  },
+  // HBeach.heliTarget(obj | null, { keepWanted, pip }): the CHANNEL 99 chopper follows obj (or leaves when null)
+  heliTarget(obj, opts) {
+    opts = opts || {}; const H = this.H || window.Heist; if (!this.built) this.build(H, { force: true });
+    if (!obj) { if (this.heli) { this.heli.leave = true; this.heli.target = null; } if (this.pip) this.pip(false); return this.heli; }
+    if (!this.heli || !this.heli.group) {
+      const m = this.heliModel(), self = this;
+      const tp = this.tpos(obj), a = Math.atan2(1, -0.42) + (Math.random() - 0.5) * 0.6;
+      const he = this.heli = { group: m.g, m, x: tp.x + Math.sin(a) * 520, y: 75, z: tp.z + Math.cos(a) * 520, vx: 0, vy: 0, vz: 0, h: a + Math.PI, bank: 0, pitch: 0,
+        active: true, spotting: false, leave: false, target: obj, orbitA: a, orbitR: 75, alt: 55, t: 0, seenT: 0, keepWanted: opts.keepWanted !== false,
+        sees(x, z) { return self.heliSees(x, z); } };
+      m.g.position.set(he.x, he.y, he.z); (this.dyn || H.scene).add(m.g);
+    }
+    const he = this.heli; he.target = obj; he.leave = false; he.active = true; he.keepWanted = opts.keepWanted !== false;
+    if (opts.pip !== false && this.pip) this.pip(true);
+    return he;
+  },
+  tpos(o) {
+    if (!o) return null;
+    if (o.isObject3D) return { x: o.position.x, z: o.position.z, vx: 0, vz: 0 };
+    if (o.inCar) return { x: o.inCar.x, z: o.inCar.z, vx: o.inCar.vx || 0, vz: o.inCar.vz || 0 };
+    return { x: o.x, z: o.z, vx: o.vx || 0, vz: o.vz || 0 };
+  },
+  addCover(x0, z0, x1, z1) { const c = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), id: (this._cid = (this._cid || 0) + 1) }; this.covers.push(c); return c.id; },
+  removeCover(id) { this.covers = this.covers.filter(c => c.id !== id); },
+  // the tallest building box at (x, z) (0 when open)
+  boxH(x, z) {
+    const a = HX.cells.get(Math.floor(x / HX.CELL) + ',' + Math.floor(z / HX.CELL)); if (!a) return 0;
+    let h = 0; for (const b of a.b) if (b.kind === 'building' && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.h > h) h = b.h;
+    return h;
+  },
+  heliSees(x, z) {
+    const he = this.heli; if (!he || !he.active || he.leave) return false;
+    for (const c of this.covers) if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1) return false;
+    if (HX.deckY && HX.groundY(x, z) < -0.5) return false;                                   // a tunnel / underpass
+    const dx = x - he.x, dz = z - he.z, dy = 1.2 - he.y, d = Math.hypot(dx, dz);
+    if (Math.hypot(d, dy) > 300) return false;
+    const n = Math.max(4, Math.ceil(d / 2.5));
+    for (let k = 1; k < n; k++) { const u = k / n, y = he.y + dy * u; if (y > 80) continue; if (this.boxH(he.x + dx * u, he.z + dz * u) > y) return false; }
+    return true;
+  },
+  updHeli(dt) {
+    const he = this.heli; if (!he || !he.group) return;
+    const H = this.H; he.t += dt;
+    let tp = he.target ? this.tpos(he.target) : null;
+    let dx, dy, dz;
+    if (he.leave || !tp) {                       // climb away over the sea, then go
+      dx = he.x + 400 - he.x; dz = he.z - 120 - he.z; dy = 95 - he.y;
+      if (Math.hypot(he.x - (H.camera ? H.camera.position.x : 0), he.z - (H.camera ? H.camera.position.z : 0)) > 650) { he.group.parent && he.group.parent.remove(he.group); this.heli = null; if (this.pip) this.pip(false); return; }
+    } else {
+      // orbit the target at 60-90 m, leading it by its velocity; the radius and altitude breathe slowly
+      const sp = Math.hypot(tp.vx, tp.vz); he.orbitA += dt * (sp > 8 ? 0.03 : 0.085); he.orbitR = 75 + Math.sin(he.t * 0.11) * 14;
+      const lead = Math.min(2.2, 1 + sp / 30);
+      const gx = tp.x + tp.vx * lead + Math.sin(he.orbitA) * he.orbitR, gz = tp.z + tp.vz * lead + Math.cos(he.orbitA) * he.orbitR;
+      let roof = 0; for (let k = 0; k <= 4; k++) roof = Math.max(roof, this.boxH(HX.lerp(he.x, gx, k / 4), HX.lerp(he.z, gz, k / 4)));
+      const alt = Math.max(48 + Math.sin(he.t * 0.07) * 8, roof + 25);
+      dx = gx - he.x; dz = gz - he.z; dy = alt - he.y;
+    }
+    // steer: a velocity target capped at 70 m/s, accelerations capped (it banks into turns, noses down to speed up)
+    const dist = Math.hypot(dx, dz), want = Math.min(70, dist * 0.6), tvx = dist > 0.01 ? dx / dist * want : 0, tvz = dist > 0.01 ? dz / dist * want : 0;
+    const ax = HX.clamp((tvx - he.vx) * 1.2, -14, 14), az = HX.clamp((tvz - he.vz) * 1.2, -14, 14);
+    he.vx += ax * dt; he.vz += az * dt; he.vy = HX.damp(he.vy, HX.clamp(dy * 0.5, -8, 10), 2, dt);
+    he.x += he.vx * dt; he.z += he.vz * dt; he.y += he.vy * dt;
+    // heading: nose toward the target (the camera side), or along the flight when fast / leaving
+    const sp2 = Math.hypot(he.vx, he.vz), look = tp && !he.leave ? Math.atan2(tp.x - he.x, tp.z - he.z) : Math.atan2(he.vx, he.vz);
+    const hd = sp2 > 30 && !(tp && Math.hypot(tp.x - he.x, tp.z - he.z) < 110) ? Math.atan2(he.vx, he.vz) : look;
+    he.h += HX.clamp(HX.wrapAngle(hd - he.h), -0.9 * dt, 0.9 * dt);
+    const fwd = he.vx * Math.sin(he.h) + he.vz * Math.cos(he.h), side = he.vx * Math.cos(he.h) - he.vz * Math.sin(he.h), sideA = ax * Math.cos(he.h) - az * Math.sin(he.h);
+    he.pitch = HX.damp(he.pitch, HX.clamp(fwd * 0.006, -0.12, 0.25), 2.5, dt);
+    he.bank = HX.damp(he.bank, HX.clamp(-sideA * 0.025 + Math.sin(he.t * 0.9) * 0.015, -0.4, 0.4), 2.5, dt);
+    const g = he.group; g.position.set(he.x, he.y, he.z); g.rotation.set(he.pitch, he.h, he.bank, 'YXZ');
+    const m = he.m; m.rotor.rotation.y += dt * 29; m.tdisc.rotation.x += dt * 60; m.disc.rotation.z += dt * 3.1;
+    const bl = (he.t % 1.1) < 0.09; for (const b of m.beacons) b.visible = bl;
+    // spotting the target -> the cops keep the stars (the evasion timer does not run while it sees you)
+    if (tp && !he.leave) {
+      he._chk = (he._chk || 0) - dt;
+      if (he._chk <= 0) { he._chk = 0.12; he.spotting = this.heliSees(tp.x, tp.z); }
+      if (he.spotting) { he.seenT += dt; if (he.keepWanted && window.HAI && HAI.wanted > 0) { HAI.lastSeen = HAI.t; HAI.seen = true; } } else he.seenT = 0;
+    } else he.spotting = false;
+    // rotor sound: level by distance, pan by bearing from the camera
+    if (H.camera) {
+      const c = H.camera, ddx = he.x - c.position.x, ddz = he.z - c.position.z, dd = Math.hypot(ddx, ddz, he.y - c.position.y);
+      const level = HX.clamp(1.4 / (1 + dd / 45), 0, 1), cy = c.rotation ? (() => { const e = this._ce || (this._ce = new this.T.Euler()); e.setFromQuaternion(c.quaternion, 'YXZ'); return e.y; })() : 0;
+      const rel = Math.atan2(ddx, ddz) - (cy + Math.PI), pan = HX.clamp(-Math.sin(rel), -1, 1);
+      he._snd = (he._snd || 0) - dt; if (he._snd <= 0) { he._snd = 0.1; this.rotorSound(level, pan, 1 + HX.clamp((he.vy) * 0.01 + sp2 * 0.002, -0.1, 0.2)); }
+    }
+  },
+  // the hook (audio section): HAudio.heli(level, pan, pitch) when it exists, else HAudio.sfx('heliLoop', {level, pan, pitch})
+  rotorSound(level, pan, pitch) {
+    const A = window.HAudio; if (!A) return;
+    try { if (typeof A.heli === 'function') A.heli(level, pan, pitch); else if (A.sfxNames && A.sfxNames.indexOf('heliLoop') >= 0) { this._sfxT = (this._sfxT || 0) + 1; if (this._sfxT % 20 === 1) A.sfx('heliLoop', { level, pan, pitch }); } } catch (e) { }
+  },
+
+  /* ================================================================= the live picture-in-picture ======================= */
+  pip(on) {
+    const H = this.H || window.Heist, T = this.T; if (!H || !T) return false;
+    if (!on) {
+      const P = this._pip; if (!P) return false;
+      if (P.el && P.el.parentNode) P.el.parentNode.removeChild(P.el);
+      if (P.origRender && H.render === P.wrap) H.render = P.origRender;
+      P.rt.dispose(); P.qm.dispose(); this._pip = null; return false;
+    }
+    if (this._pip || this.q === 'low' || !H.renderer) return !!this._pip;
+    const med = this.q !== 'high', w = med ? 256 : 384, hh = Math.round(w * 9 / 16);
+    const rt = new T.WebGLRenderTarget(w, hh, { type: T.HalfFloatType, depthBuffer: true });
+    const cam = new T.PerspectiveCamera(24, 16 / 9, 2, 1800);
+    const qm = new T.ShaderMaterial({ uniforms: { tD: { value: rt.texture }, uT: { value: 0 }, uTM: { value: 1 } }, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tD; uniform float uT, uTM;
+        float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uT * 7.0) * 43758.5453); }
+        vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+        void main(){
+          vec2 uv = vUv, c = uv - 0.5;
+          vec3 col = vec3(texture2D(tD, uv + c * 0.004).r, texture2D(tD, uv).g, texture2D(tD, uv - c * 0.004).b);  // a cheap lens: a hint of colour fringing
+          if (uTM > 0.5) col = aces(col * 0.95);
+          col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+          col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.86);       // broadcast video: a little less saturated,
+          col = col * 1.06 - 0.03;                                                // more contrast,
+          col += (hs(floor(uv * vec2(384.0, 216.0))) - 0.5) * 0.045;             // sensor noise,
+          col *= 0.94 + 0.06 * sin(uv.y * 216.0 * 3.14159);                      // interlace lines,
+          col *= 1.0 - dot(c, c) * 0.55;                                          // vignette
+          gl_FragColor = vec4(col, 1.0);
+        }` });
+    const qs = new T.Scene(), qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2), qm); quad.frustumCulled = false; qs.add(quad);
+    // the frame: CHANNEL 99 bug, LIVE, the lower third
+    if (!document.getElementById('bc-css')) {
+      const st = document.createElement('style'); st.id = 'bc-css';
+      st.textContent = `.bc-pip{position:absolute;inset-inline-end:22px;bottom:118px;width:clamp(150px,24vw,300px);aspect-ratio:16/9;border:2px solid rgba(255,255,255,.85);border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.6);overflow:hidden;pointer-events:none;font-family:Rubik,Arial,sans-serif;direction:ltr;opacity:0;transition:opacity .4s}
+        .bc-pip.bc-on{opacity:1}
+        .bc-pip .bc-live{position:absolute;left:6px;top:6px;background:#d61f2c;color:#fff;font:800 10px/1 Rubik,Arial;letter-spacing:.06em;padding:3px 6px 3px 14px;border-radius:3px}
+        .bc-pip .bc-live:before{content:'';position:absolute;left:5px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#fff;animation:bc-blink 1s steps(2) infinite}
+        @keyframes bc-blink{50%{opacity:0}}
+        .bc-pip .bc-bug{position:absolute;right:6px;top:5px;color:#fff;font:900 15px/1 Rubik,Arial;text-shadow:0 1px 3px rgba(0,0,0,.8);opacity:.92}
+        .bc-pip .bc-bug small{display:block;font:700 6px/1 Rubik,Arial;letter-spacing:.12em;text-align:right;margin-top:1px}
+        .bc-pip .bc-l3{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(90deg,#11264d 0,#11264d 72%,rgba(17,38,77,.85));color:#fff;padding:3px 7px 4px;font:800 9px/1.15 Rubik,Arial;text-transform:uppercase;border-top:2px solid #d61f2c;white-space:nowrap;overflow:hidden}
+        .bc-pip .bc-l3 i{display:block;font:500 7.5px/1.2 Rubik,Arial;font-style:normal;opacity:.85;text-transform:none}
+        .bc-pip .bc-lost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:800 11px/1 Rubik,Arial;letter-spacing:.1em;background:rgba(10,12,20,.55);opacity:0;transition:opacity .3s}
+        .bc-pip.bc-blind .bc-lost{opacity:1}
+        [dir=rtl] .bc-pip .bc-l3{direction:rtl;text-align:right}`;
+      document.head.appendChild(st);
+    }
+    const el = document.createElement('div'); el.className = 'bc-pip';
+    el.innerHTML = `<div class="bc-live">${this.tr('bc_live')}</div><div class="bc-bug">99<small>${this.tr('bc_ch')}</small></div><div class="bc-l3"><span class="bc-t1">${this.tr('bc_chase')}</span><i class="bc-t2">${this.tr('bc_chase2')}</i></div><div class="bc-lost">${this.tr('bc_lost')}</div>`;
+    const host = (window.HHud && HHud.el) || document.body; host.appendChild(el);
+    const P = this._pip = { rt, cam, qm, qs, qc, el, fps: med ? 10 : 15, last: -1, rect: null, rectT: -1, v4: new T.Vector4(), s4: new T.Vector4(), sz: new T.Vector2() };
+    const self = this; P.origRender = H.render; P.wrap = function (dt) { const r = P.origRender.apply(this, arguments); try { self.pipDraw(); } catch (e) { console.error(e); self.pip(false); } return r; };
+    H.render = P.wrap;
+    requestAnimationFrame(() => el.classList.add('bc-on'));
+    return true;
+  },
+  pipDraw() {
+    const P = this._pip, he = this.heli, H = this.H; if (!P) return;
+    const vis = !!(he && he.active && !he.leave && (!window.HHud || !HHud.el || !HHud.el.hidden)) && H.state !== 'cut';
+    P.el.style.display = vis ? '' : 'none'; if (!vis) return;
+    P.el.classList.toggle('bc-blind', !he.spotting && he.t > 3);
+    const r = H.renderer, cam = P.cam, tp = this.tpos(he.target);
+    if (this.time - P.last >= 1 / P.fps || P.last < 0) {
+      P.last = this.time;
+      // the camera ball: under the nose, locked on the target, zoomed so a car fills about a third of the frame
+      const g = he.group, bp = this._bp || (this._bp = new this.T.Vector3()); bp.set(0, 0.6, 2.1); g.localToWorld(bp);
+      cam.position.copy(bp);
+      const d = tp ? Math.hypot(tp.x - bp.x, tp.z - bp.z, bp.y) : 80;
+      cam.fov = HX.clamp(2 * Math.atan(9 / d) * 180 / Math.PI, 5, 35); cam.updateProjectionMatrix();
+      if (tp) cam.lookAt(tp.x + Math.sin(this.time * 1.7) * 0.25, 0.8 + Math.sin(this.time * 2.3) * 0.15, tp.z + Math.cos(this.time * 1.3) * 0.25);
+      cam.updateMatrixWorld();
+      const sm = r.shadowMap.autoUpdate, rk = H.reflK ? H.reflK.value : 0, rt0 = r.getRenderTarget();
+      r.shadowMap.autoUpdate = false; if (H.reflK) H.reflK.value = 0;
+      he.group.visible = false;
+      r.setRenderTarget(P.rt); r.clear(); r.render(H.scene, cam);
+      he.group.visible = true;
+      r.setRenderTarget(rt0); r.shadowMap.autoUpdate = sm; if (H.reflK) H.reflK.value = rk;
+    }
+    // blit into the frame's rectangle of the canvas
+    if (this.time - P.rectT > 0.5 || !P.rect) {
+      P.rectT = this.time; const cr = r.domElement.getBoundingClientRect(), er = P.el.getBoundingClientRect(); r.getSize(P.sz);
+      const sx = P.sz.x / Math.max(1, cr.width), sy = P.sz.y / Math.max(1, cr.height), b = 2;
+      P.rect = [(er.left - cr.left + b) * sx, (cr.bottom - er.bottom + b) * sy, (er.width - 2 * b) * sx, (er.height - 2 * b) * sy];
+    }
+    const [x, y, w, hh] = P.rect; if (w < 4 || hh < 4) return;
+    P.qm.uniforms.uT.value = this.time; P.qm.uniforms.uTM.value = r.toneMapping === this.T.NoToneMapping ? 1 : 0;
+    r.getViewport(P.v4); r.getScissor(P.s4); const st = r.getScissorTest(), ac = r.autoClear, rt0 = r.getRenderTarget();
+    r.setRenderTarget(null); r.setViewport(x, y, w, hh); r.setScissor(x, y, w, hh); r.setScissorTest(true); r.autoClear = false;
+    r.render(P.qs, P.qc);
+    r.autoClear = ac; r.setScissorTest(st); r.setViewport(P.v4); r.setScissor(P.s4); r.setRenderTarget(rt0);
+  },
+
   /* ================================================================= world / build / update / clear ===================== */
   world(HW) {
     const H = window.Heist, T = this.T = HW.T;
@@ -964,18 +1510,20 @@ const HBeach = {
     this.dyn = new this.T.Group(); this.dyn.name = 'bc_dyn'; H.scene.add(this.dyn);
     try { this.crowd && this.crowd(); } catch (e) { console.error('HBeach.crowd', e); }
     const self = this;
-    this._mod = { update(dt) { self.update(dt); } };
+    this._mod = { update(dt) { self.update(dt, 'mod'); } };
     if (H.mods && H.mods.indexOf(this._mod) < 0) H.mods.push(this._mod);
     this.built = true; this._builtScene = H.scene;
     return true;
   },
-  update(dt) {
-    const H = this.H; if (!this.built || !H) return;
-    const t = H.time !== undefined ? H.time : this.time + dt; if (t === this._lastT) return; this._lastT = t;
+  update(dt, src) {
+    const H = this.H; if (!this.built || !H || !(dt > 0)) return;
+    // driven by H.mods ('mod'); a story calling it too in the same frame (same H.time) is ignored
+    src = src || 'ext'; const t = H.time !== undefined ? H.time : this.time + dt; if (t === this._lastT && src !== this._lastSrc) return; this._lastT = t; this._lastSrc = src;
     this.time += dt;
     if (this.palmU) this.palmU.uTime.value = this.time;
     if (this.updCrowd) this.updCrowd(dt);
     if (this.updCops) this.updCops(dt);
+    if (this.blocks.length) this.updBlocks(dt);
     if (this.updHeli) this.updHeli(dt);
   },
   stop() { this.clear(); },
