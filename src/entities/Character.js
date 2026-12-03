@@ -2,14 +2,17 @@
  * Procedural jointed human used for the whole cast (the four friends, the
  * player's third-person body and the frozen "echo" figures of the past).
  *
- * A Character is a hierarchy of pivot Groups (hips → spine → chest → neck →
- * head, two arms, two legs) with primitive meshes hung off them. The outfit is
- * driven by the cast definition (`def`, see game/Cast.js) and the face is a
- * photo texture projected onto the front of the head.
+ * A Character is a hierarchy of joints (hips → spine → chest → neck → head,
+ * two arms, two legs). The joints are THREE.Bone objects and double as the
+ * skeleton of one skinned body mesh; the head and the hair are rigid meshes
+ * on the head joint. All the geometry comes from CharacterMesh.js, which
+ * shares the rig layout (joint offsets) with this file. The outfit is driven
+ * by the cast definition (`def`, see game/Cast.js) and the face is a photo
+ * texture projected onto the front of the head.
  *
- * There is no skeleton or clip animation: every frame `animate()` writes a
- * target Euler rotation per joint from the current pose / gait and damps the
- * joints towards it.
+ * There is no clip animation: every frame `animate()` writes a target Euler
+ * rotation per joint from the current pose / gait and damps the joints
+ * towards it; the skin simply follows the bones.
  *
  * Conventions
  *  - Units are metres and radians. The root origin is at the feet.
@@ -18,46 +21,23 @@
  *    index 1 the -X (right) limb.
  *  - Limbs hang along -Y. A negative rotation.x swings a limb forward, a
  *    positive one backward (knees bend with positive x).
+ *  - `arms[i].hand` is the wrist joint. It keeps the orientation of the
+ *    forearm (props are parented to it and sit at its +Z side); the hand
+ *    itself is skinned to its child `arms[i].palm`, which turns the palm
+ *    towards a prop or opens it for a wave.
  */
 import * as THREE from 'three';
-import { rng, damp, dampAngle, clamp, wrapAngle } from '../core/utils.js';
+import { damp, dampAngle, clamp, wrapAngle } from '../core/utils.js';
+import { BONE, rigLayout, buildBody, buildHeadGeometry, buildHairGeometry, bodyMaterials, sockMaterial, hairMaterial, faceMaterial, echoMaterial } from './CharacterMesh.js';
 
-// Shared MeshStandardMaterials, keyed by colour|roughness|metalness, so all
-// characters reuse the same skin / cloth materials.
-const matCache = new Map();
-function mat(color, roughness = 0.85, metalness = 0) {
-  const key = `${color}|${roughness}|${metalness}`;
-  if (!matCache.has(key)) {
-    matCache.set(
-      key,
-      new THREE.MeshStandardMaterial({
-        color,
-        roughness,
-        metalness,
-      }),
-    );
-  }
-  return matCache.get(key);
-}
-
-// Limb segment: a capsule whose top sits on the origin and which hangs down
-// -Y, so it can be parented directly to a joint pivot. `length` is the
-// cylindrical part only (total height = length + 2 * radius).
-function capsule(radius, length, material, radialSegments = 10) {
-  const geo = new THREE.CapsuleGeometry(radius, length, 4, radialSegments);
-  geo.translate(0, -length / 2 - radius, 0);
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.castShadow = true;
-  return mesh;
-}
+// Extra turn of the palm about the forearm when it is shown open (waving,
+// pushing): rotation.y of the left palm joint, the right one is mirrored.
+// Kept moderate, because a twist is blended linearly along the forearm.
+const PALM_OPEN = -1;
 
 // Canvas texture with one or more centred lines of text (tattoo, shirt
-// prints). Transparent background unless `bg` is given; `rotate` (radians)
-// turns the text around the canvas centre.
-function textTexture(
-  lines,
-  { w: width = 256, h: height = 64, font = '700 30px "Frank Ruhl Libre", serif', color = '#141414', bg = null, rotate = 0 } = {},
-) {
+// prints). Transparent background unless `bg` is given.
+function textTexture(lines, { w: width = 256, h: height = 64, font = '700 30px "Frank Ruhl Libre", serif', color = '#141414', bg = null } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -72,164 +52,66 @@ function textTexture(
   g.font = font;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  if (rotate) {
-    g.translate(width / 2, height / 2);
-    g.rotate(rotate);
-    g.translate(-width / 2, -height / 2);
-  }
   // Lines are spread evenly over the canvas height.
   lines.forEach((line, lineIndex) => g.fillText(line, width / 2, (height / (lines.length + 1)) * (lineIndex + 1)));
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
-/**
- * Builds the head group (origin at the head centre, facing +Z): skull, photo
- * face, ears, hair and glasses temples.
- *
- * The head is one sphere split into two longitude wedges: a 2.4 rad wide
- * front wedge carrying the face photo and the remaining back part in plain
- * skin colour. Both are squashed by the same non-uniform scale.
- */
-function buildHead(def, faceTex) {
-  const headR = 0.118;
-  const headGroup = new THREE.Group();
-  const skinMat = mat(def.skin, 0.66);
-  // Back and sides of the head (everything except the face wedge around +Z).
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(headR, 28, 20, Math.PI / 2 + 1.2, Math.PI * 2 - 2.4, 0, Math.PI), skinMat);
-  skull.scale.set(0.9, 1.1, 0.98);
-  skull.castShadow = true;
-  headGroup.add(skull);
-  // Face wedge. Its UVs are replaced by a planar projection along Z so the
-  // photo is not stretched by the sphere's default mapping; the photo's
-  // centre line is u = 0.5 and its eye-ish level v = 0.62.
-  const faceGeo = new THREE.SphereGeometry(headR, 40, 34, Math.PI / 2 - 1.2, 2.4, 0, Math.PI);
-  const facePos = faceGeo.attributes.position;
-  const faceUv = faceGeo.attributes.uv;
-  for (let i = 0; i < facePos.count; i++) {
-    const x = facePos.getX(i);
-    const y = facePos.getY(i);
-    faceUv.setXY(i, 0.5 + x / (headR * 2.6), 0.62 + (y - headR * 0.08) / (headR * 2.19));
+// Materials of the printed details (tattoo, chest prints), shared by every
+// character that wears them. They sit a hair above the skin / cloth, so they
+// are alpha blended without writing depth.
+const decalCache = new Map();
+function decalMaterial(kind) {
+  if (!decalCache.has(kind)) {
+    const map =
+      kind === 'tattoo'
+        ? textTexture(['ONE & ONLY GIRL'], { w: 512, h: 64, font: '700 44px "Frank Ruhl Libre", Georgia, serif', color: '#151515' })
+        : kind === 'fume'
+          ? textTexture(['FUME'], { w: 256, h: 96, font: '900 64px Impact, "Arial Black", sans-serif', color: '#e8752a' })
+          : textTexture(['⌒⌒⌒'], { w: 128, h: 128, font: '400 40px sans-serif', color: '#e9e9e9' });
+    decalCache.set(kind, new THREE.MeshStandardMaterial({ map, transparent: true, roughness: kind === 'tattoo' ? 0.7 : 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   }
-  faceUv.needsUpdate = true;
-  const faceMesh = new THREE.Mesh(
-    faceGeo,
-    new THREE.MeshStandardMaterial({
-      map: faceTex,
-      roughness: 0.66,
-    }),
-  );
-  faceMesh.scale.copy(skull.scale);
-  headGroup.add(faceMesh);
-  headGroup.userData.faceMat = faceMesh.material;
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), skinMat);
-    ear.scale.set(0.45, 1, 0.8);
-    ear.position.set(side * headR * 0.92, -0.005, -0.005);
-    headGroup.add(ear);
-  }
+  return decalCache.get(kind);
+}
 
-  // --- Hair ---------------------------------------------------------------
-  // Positions below use spherical coordinates on the head: `polar` is the
-  // angle down from the crown, `azimuth` the angle around Y measured from the
-  // front (+Z). The seed only depends on the id length, so the layout is
-  // stable between runs.
-  const hairMat = mat(def.hair, 0.95);
-  const rand = rng(def.id.length * 97 + 3);
-  const hairGroup = new THREE.Group();
-  if (def.hairStyle === 'straight') {
-    // Smooth cap on top, a band around the back, and a fringe of small
-    // tilted boxes along the hairline above the forehead.
-    const topCap = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.04, 26, 12, 0, Math.PI * 2, 0, 0.95), hairMat);
-    topCap.scale.copy(skull.scale);
-    topCap.position.y = 0.006;
-    hairGroup.add(topCap);
-    const backCap = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.035, 24, 10, Math.PI / 2 + 1.3, Math.PI * 2 - 2.6, 0.9, 1.05), hairMat);
-    backCap.scale.copy(skull.scale);
-    hairGroup.add(backCap);
-    for (let i = 0; i < 11; i++) {
-      const azimuth = -0.75 + (1.5 / 10) * i;
-      // The hairline dips slightly towards the temples.
-      const polar = 0.88 + Math.abs(azimuth) * 0.12;
-      const shellR = headR * 1.05;
-      const fringeLock = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.045, 0.01), hairMat);
-      fringeLock.position.set(
-        Math.sin(polar) * Math.sin(azimuth) * shellR * 0.9,
-        Math.cos(polar) * shellR * 1.1 + 0.002,
-        Math.sin(polar) * Math.cos(azimuth) * shellR * 0.98,
-      );
-      fringeLock.rotation.set(0.55, azimuth, (i - 5) * 0.07);
-      hairGroup.add(fringeLock);
-    }
-  } else {
-    // 'curly' (any other value) and 'curlyFade': a base cap plus a cloud of small
-    // icosahedron curls. The fade variant is shorter on top, has fewer curls
-    // and its side band is tinted halfway towards the skin colour.
-    const isFade = def.hairStyle === 'curlyFade';
-    const capPolar = isFade ? 0.82 : 0.98;
-    const topCap = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.03, 24, 10, 0, Math.PI * 2, 0, capPolar), hairMat);
-    topCap.scale.copy(skull.scale);
-    topCap.position.y = 0.004;
-    hairGroup.add(topCap);
-    const sideBand = new THREE.Mesh(
-      new THREE.SphereGeometry(headR * 1.02, 22, 10, Math.PI / 2 + 1.3, Math.PI * 2 - 2.6, capPolar - 0.05, isFade ? 0.75 : 1),
-      isFade ? mat(new THREE.Color(def.hair).lerp(new THREE.Color(def.skin), 0.45).getStyle(), 1) : hairMat,
-    );
-    sideBand.scale.copy(skull.scale);
-    hairGroup.add(sideBand);
-    const curlCount = isFade ? 120 : 210;
-    const curlGeo = new THREE.IcosahedronGeometry(0.019, 1);
-    // Base colour plus a lighter and a darker shade for variation.
-    const curlMats = [
-      hairMat,
-      mat(new THREE.Color(def.hair).multiplyScalar(1.6).getStyle(), 0.95),
-      mat(new THREE.Color(def.hair).multiplyScalar(0.65).getStyle(), 0.95),
-    ];
-    const maxPolar = isFade ? 0.85 : 1.25;
-    for (let i = 0; i < curlCount; i++) {
-      // Uniform-by-area sample on the spherical cap [0, maxPolar].
-      const polar = Math.acos(1 - rand() * (1 - Math.cos(maxPolar)));
-      const azimuth = rand.range(0, Math.PI * 2);
-      // 1 = straight ahead, -1 = back of the head.
-      const frontness = Math.cos(azimuth);
-      // Keep the forehead and face clear of curls.
-      if ((frontness > 0.3 && polar > 0.6) || (frontness > -0.1 && polar > 0.95)) {
-        continue;
-      }
-      const shellR = headR * (1.02 + rand.range(0.03, 0.17) * (isFade ? 0.8 : 1));
-      const curl = new THREE.Mesh(curlGeo, rand.pick(curlMats));
-      curl.position.set(
-        Math.sin(polar) * Math.sin(azimuth) * shellR * 0.92,
-        Math.cos(polar) * shellR * 1.08 + 0.01,
-        Math.sin(polar) * frontness * shellR * 0.99,
-      );
-      curl.scale.setScalar(rand.range(0.85, 1.4));
-      curl.rotation.set(rand() * 3, rand() * 3, 0);
-      hairGroup.add(curl);
-    }
-  }
-  headGroup.add(hairGroup);
-  // Only the temple arms of the glasses are modelled; the lenses and frame
-  // front are part of the face photo.
-  if (def.glasses) {
-    const frameMat = mat('#6d6d72', 0.5, 0.4);
-    for (const side of [-1, 1]) {
-      const templeArm = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.085), frameMat);
-      templeArm.position.set(side * headR * 0.9, 0.012, 0.02);
-      headGroup.add(templeArm);
-    }
-  }
-  headGroup.userData.R = headR;
-  return headGroup;
+// Geometry and materials of the filming phone, shared by all characters.
+let phoneParts = null;
+function buildPhone() {
+  phoneParts ||= {
+    body: new THREE.BoxGeometry(0.072, 0.15, 0.009),
+    bodyMat: new THREE.MeshStandardMaterial({ color: '#111114', roughness: 0.35, metalness: 0.3 }),
+    screen: new THREE.PlaneGeometry(0.064, 0.135),
+    screenMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.58, 0.72) }),
+    dot: new THREE.CircleGeometry(0.006, 10),
+    // HDR red (channel > 1) so the dot reads as a glowing light.
+    dotMat: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.2, 0.15) }),
+  };
+  const phone = new THREE.Group();
+  const body = new THREE.Mesh(phoneParts.body, phoneParts.bodyMat);
+  body.castShadow = true;
+  phone.add(body);
+  // The screen and the red REC dot are unlit so they glow.
+  const screen = new THREE.Mesh(phoneParts.screen, phoneParts.screenMat);
+  screen.position.z = 0.0047;
+  phone.add(screen);
+  const recDot = new THREE.Mesh(phoneParts.dot, phoneParts.dotMat);
+  recDot.position.set(0.02, 0.055, 0.0049);
+  phone.add(recDot);
+  return phone;
 }
 
 export class Character {
   /**
    * @param def     cast entry from game/Cast.js (colours, outfit flags, height)
-   * @param faceTex face photo texture (cast.faces[id])
+   * @param faceTex face photo texture (cast.faces[id]); a canvas texture means
+   *                the photos are missing and Cast.js drew a stand-in face
    * @param opts    { world?: World used for ground/collision when update() is
-   *                  called without one, noPhone?: skip the filming phone prop }
+   *                  called without one (its quality tier also picks the mesh
+   *                  detail), noPhone?: skip the filming phone prop,
+   *                  fallbackFace?: override the stand-in face detection }
    */
   constructor(def, faceTex, opts = {}) {
     this.def = def;
@@ -260,309 +142,122 @@ export class Character {
     this.build(faceTex);
   }
 
-  // Assembles the joint hierarchy and all body / outfit meshes.
+  // Assembles the joint hierarchy (the skeleton) and the meshes skinned or
+  // attached to it.
   build(faceTex) {
     const def = this.def;
-    const height = def.height || 1.78;
-    // Only the hip height scales with body height; limb lengths are fixed.
-    const heightScale = height / 1.78;
-    const skinMat = mat(def.skin, 0.7);
-    const shirtMat = mat(def.shirt, def.buttoned ? 0.8 : 0.9);
-    const pantsMat = mat(def.pants, 0.9);
-    const shoeMat = mat(def.shoes, 0.6);
-    // Adds an empty pivot Group (a joint) at an offset inside its parent.
-    const addJoint = (parent, x, y, z) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, y, z);
-      parent.add(pivot);
-      return pivot;
-    };
-    // Adds a body mesh that casts but does not receive shadows.
-    const addMesh = (parent, mesh) => {
-      mesh.castShadow = true;
-      mesh.receiveShadow = false;
-      parent.add(mesh);
-      return mesh;
+    const opts = this.opts;
+    // Joint offsets; the body mesh is modelled around the same layout.
+    const rig = (this.rig = rigLayout(def));
+    // The low tier gets lighter meshes (there can be ten characters alive).
+    const low = (opts.world ? opts.world.qualityName : opts.quality) === 'low';
+    // Without photos the face texture is the canvas drawing of Cast.js, whose
+    // features sit elsewhere in the image.
+    const fallbackFace = opts.fallbackFace ?? !!(faceTex && faceTex.isCanvasTexture);
+
+    // Joints are bones, listed in the order the skin weights refer to them.
+    const bones = new Array(BONE.count);
+    const addJoint = (parent, index, x, y, z) => {
+      const bone = new THREE.Bone();
+      bone.position.set(x, y, z);
+      parent.add(bone);
+      bones[index] = bone;
+      return bone;
     };
 
     // --- Torso: hips → spine → chest → neck → head -------------------------
-    const hips = (this.hips = addJoint(this.root, 0, heightScale * 0.95, 0));
-    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.16, 0.2, 14), pantsMat);
-    pelvis.scale.set(1, 1, 0.66);
-    addMesh(hips, pelvis);
-    const spine = (this.spine = addJoint(hips, 0, 0.07, 0));
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(def.tank ? 0.175 : 0.19, 0.165, 0.46, 16), shirtMat);
-    torso.scale.set(1, 1, 0.62);
-    torso.position.y = 0.21;
-    addMesh(spine, torso);
-    const chest = (this.chest = addJoint(spine, 0, 0.42, 0));
-    // Flattened half sphere closing the top of the torso (bare skin for a
-    // tank top, shirt cloth otherwise).
-    const shoulderDome = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), def.tank ? skinMat : shirtMat);
-    shoulderDome.scale.set(1.08, 0.42, 0.66);
-    addMesh(chest, shoulderDome);
-    if (def.tank) {
-      // Tank top: two shoulder straps and a smaller cloth dome over the chest.
-      for (const side of [-1, 1]) {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.24), shirtMat);
-        strap.position.set(side * 0.085, 0.075, 0);
-        addMesh(chest, strap);
-      }
-      const tankTop = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), shirtMat);
-      tankTop.scale.set(0.82, 0.3, 0.62);
-      tankTop.position.y = -0.02;
-      addMesh(chest, tankTop);
-    }
-    const neck = (this.neck = addJoint(chest, 0, 0.06, 0.005));
-    addMesh(neck, new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.12, 10), skinMat)).position.y = 0.04;
-    const headJoint = (this.head = addJoint(neck, 0, 0.15, 0.014));
-    this.headMesh = buildHead(def, faceTex);
-    headJoint.add(this.headMesh);
+    const hips = (this.hips = addJoint(this.root, BONE.hips, 0, rig.hipY, 0));
+    const spine = (this.spine = addJoint(hips, BONE.spine, 0, rig.spineY, 0));
+    const chest = (this.chest = addJoint(spine, BONE.chest, 0, rig.chestY, 0));
+    const neck = (this.neck = addJoint(chest, BONE.neck, ...rig.neck));
+    const headJoint = (this.head = addJoint(neck, BONE.head, ...rig.head));
+    // Helper bone in front of the ribs: sliding it forward swells the chest.
+    this.breath = addJoint(spine, BONE.breath, ...rig.breath);
 
-    // --- Arms: shoulder → elbow → hand -------------------------------------
+    // --- Arms: shoulder → elbow → wrist → palm -----------------------------
     // arms[0] is the +X (left) arm, arms[1] the -X (right) arm.
     this.arms = [];
-    for (const side of [1, -1]) {
-      const shoulder = addJoint(chest, side * 0.205, 0.02, 0);
-      // A hoodie has full-length sleeves.
-      const longSleeve = !!def.hood;
-      const sleeveMat = def.tank ? skinMat : shirtMat;
-      // Bare upper arm (the comma expression always yields skinMat); the
-      // sleeve capsule below covers it unless the character wears a tank top.
-      addMesh(shoulder, capsule(0.052, 0.2, (def.tank, skinMat)));
-      if (!def.tank) {
-        addMesh(shoulder, capsule(0.062, longSleeve ? 0.2 : def.buttoned ? 0.17 : 0.08, sleeveMat));
-      }
-      const elbow = addJoint(shoulder, 0, -0.3, 0);
-      const forearm = capsule(0.045, 0.19, longSleeve ? shirtMat : skinMat);
-      addMesh(elbow, forearm);
-      if (def.buttoned) {
-        // Sleeve cuff wrapped around the elbow (sleeves rolled up).
-        const cuff = capsule(0.053, 0.03, shirtMat);
-        cuff.position.y = 0.02;
-        addMesh(elbow, cuff);
-      }
-      const hand = addJoint(elbow, 0, -0.27, 0);
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.1, 0.035), skinMat);
-      palm.position.y = -0.04;
-      addMesh(hand, palm);
-      const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.05, 0.022), skinMat);
-      thumb.position.set(-side * 0.04, -0.02, 0.015);
-      thumb.rotation.z = side * 0.5;
-      addMesh(hand, thumb);
-      this.arms.push({
-        sh: shoulder,
-        el: elbow,
-        hand,
-        side,
-        fa: forearm,
-      });
-    }
-
-    // --- Props and outfit details ------------------------------------------
-    if (!this.opts.noPhone) {
-      // Phone in the left hand, only shown while standing in the 'film' pose
-      // (see animate). The screen and the red REC dot are unlit so they glow.
-      const phone = new THREE.Group();
-      phone.add(new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.15, 0.009), mat('#111114', 0.35, 0.3)));
-      const screen = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.064, 0.135),
-        new THREE.MeshBasicMaterial({
-          color: new THREE.Color(0.5, 0.58, 0.72),
-        }),
-      );
-      screen.position.z = 0.0047;
-      phone.add(screen);
-      const recDot = new THREE.Mesh(
-        new THREE.CircleGeometry(0.006, 10),
-        new THREE.MeshBasicMaterial({
-          // HDR red (channel > 1) so the dot reads as a glowing light.
-          color: new THREE.Color(3, 0.2, 0.15),
-        }),
-      );
-      recDot.position.set(0.02, 0.055, 0.0049);
-      phone.add(recDot);
-      phone.position.set(0, -0.11, 0.02);
-      phone.rotation.x = -0.2;
-      phone.visible = false;
-      this.arms[0].hand.add(phone);
-      this.phone = phone;
-    }
-    if (def.tattoo) {
-      // Text tattoo running down the right forearm (texture turned 90°).
-      const tattooTex = textTexture(['ONE & ONLY GIRL'], {
-        w: 512,
-        h: 64,
-        font: '700 44px "Frank Ruhl Libre", Georgia, serif',
-        color: '#151515',
-      });
-      const tattooMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.035, 0.17),
-        new THREE.MeshStandardMaterial({
-          map: tattooTex,
-          transparent: true,
-          roughness: 0.7,
-          depthWrite: false,
-        }),
-      );
-      tattooTex.center.set(0.5, 0.5);
-      tattooTex.rotation = Math.PI / 2;
-      tattooMesh.position.set(0, -0.12, 0.047);
-      this.arms[1].el.add(tattooMesh);
-    }
-    if (def.chain) {
-      // Black watch on the left wrist plus a silver necklace with a
-      // hexagonal (Star of David) pendant.
-      const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), mat('#0d0d0d', 0.4));
-      watch.position.y = -0.24;
-      this.arms[0].el.add(watch);
-      const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.004, 6, 24, Math.PI), mat('#d6d6d6', 0.25, 0.9));
-      necklace.rotation.x = Math.PI / 2 + 0.5;
-      necklace.rotation.z = Math.PI;
-      necklace.position.set(0, 0.03, 0.035);
-      chest.add(necklace);
-      const pendant = new THREE.Mesh(new THREE.CircleGeometry(0.014, 6), mat('#e0e0e0', 0.2, 0.9));
-      pendant.position.set(0, -0.06, 0.12);
-      chest.add(pendant);
-    }
-    if (def.hood) {
-      // Hoodie: hood bunched behind the neck, a rim in the hood's lining
-      // colour (def.hood) and two white drawstrings on the chest.
-      const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(def.shirt, 0.95));
-      hoodBack.scale.set(1.1, 0.7, 0.75);
-      hoodBack.rotation.x = -1.9;
-      hoodBack.position.set(0, 0.04, -0.1);
-      chest.add(hoodBack);
-      const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 6, 18, Math.PI * 1.25), mat(def.hood, 0.9));
-      hoodRim.rotation.x = Math.PI / 2;
-      hoodRim.rotation.z = Math.PI * 0.875 + Math.PI;
-      hoodRim.position.set(0, 0.07, -0.01);
-      chest.add(hoodRim);
-      for (const side of [-1, 1]) {
-        const drawstring = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.22, 4), mat('#f2f2f2', 0.9));
-        drawstring.position.set(side * 0.04, -0.08, 0.125);
-        chest.add(drawstring);
-      }
-    }
-    if (def.buttoned) {
-      // Button-up shirt: open collar ring and a patch of skin showing at
-      // the neckline.
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 14, Math.PI * 1.5), shirtMat);
-      collar.rotation.x = Math.PI / 2;
-      collar.rotation.z = Math.PI * 0.25 + Math.PI / 2;
-      collar.position.set(0, 0.075, 0.01);
-      chest.add(collar);
-      const collarGap = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.1), skinMat);
-      collarGap.position.set(0, 0, 0.122);
-      chest.add(collarGap);
-    }
-    if (def.shirtPrint) {
-      // Chest print: the orange 'FUME' wordmark, or (any other value, e.g.
-      // 'pocket') a small light logo on the opposite side of the chest.
-      const printTex =
-        def.shirtPrint === 'fume'
-          ? textTexture(['FUME'], {
-              w: 256,
-              h: 96,
-              font: '900 64px Impact, "Arial Black", sans-serif',
-              color: '#e8752a',
-            })
-          : textTexture(['⌒⌒⌒'], {
-              w: 128,
-              h: 128,
-              font: '400 40px sans-serif',
-              color: '#e9e9e9',
-            });
-      const printMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(def.shirtPrint === 'fume' ? 0.11 : 0.07, def.shirtPrint === 'fume' ? 0.04 : 0.07),
-        new THREE.MeshStandardMaterial({
-          map: printTex,
-          transparent: true,
-          roughness: 0.9,
-          depthWrite: false,
-        }),
-      );
-      printMesh.position.set(def.shirtPrint === 'fume' ? 0.07 : -0.07, -0.08, 0.12);
-      chest.add(printMesh);
-    }
+    [1, -1].forEach((side, i) => {
+      const shoulder = addJoint(chest, BONE.sh[i], side * rig.shoulderX, rig.shoulderY, 0);
+      const elbow = addJoint(shoulder, BONE.el[i], 0, -rig.upperArm, 0);
+      const hand = addJoint(elbow, BONE.hand[i], 0, -rig.forearm, 0);
+      const palm = addJoint(hand, BONE.palm[i], 0, 0, 0);
+      this.arms.push({ sh: shoulder, el: elbow, hand, palm, side });
+    });
 
     // --- Legs: thigh (hip joint) → knee → ankle -----------------------------
     // legs[0] is the +X (left) leg, legs[1] the -X (right) leg.
     this.legs = [];
-    for (const side of [1, -1]) {
-      const thigh = addJoint(hips, side * 0.095, -0.05, 0);
-      addMesh(thigh, capsule(0.078, 0.33, pantsMat));
-      const knee = addJoint(thigh, 0, -0.46, 0);
-      addMesh(knee, capsule(0.062, 0.32, def.shorts ? skinMat : pantsMat));
-      if (def.shorts) {
-        const shortsHem = capsule(0.08, 0.02, pantsMat);
-        shortsHem.position.y = 0.06;
-        addMesh(knee, shortsHem);
-      }
-      const ankle = addJoint(knee, 0, -0.44, 0);
-      // Socks are only visible with shorts, or when they are the patterned
-      // 'kitty' pair.
-      const sockTex = def.socks === 'kitty' ? this.kittySock() : null;
-      const sock = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.052, 0.05, 0.12, 10),
-        sockTex
-          ? new THREE.MeshStandardMaterial({
-              map: sockTex,
-              roughness: 0.9,
-            })
-          : mat(def.socks || '#ffffff', 0.9),
-      );
-      sock.position.y = 0.055;
-      if (def.shorts || def.socks === 'kitty') {
-        addMesh(ankle, sock);
-      }
-      // Shoe upper pointing towards +Z, a light sole, and a white side
-      // stripe on black shoes.
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.075, 0.27), shoeMat);
-      shoe.position.set(0, -0.03, 0.06);
-      addMesh(ankle, shoe);
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.025, 0.28), mat(def.shoes === '#111111' ? '#f0f0f0' : '#dcdcdc', 0.8));
-      sole.position.set(0, -0.07, 0.06);
-      addMesh(ankle, sole);
-      if (def.shoes === '#111111') {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.02, 0.15), mat('#f0f0f0', 0.7));
-        stripe.position.set(0, -0.02, 0.07);
-        addMesh(ankle, stripe);
-      }
-      this.legs.push({
-        th: thigh,
-        kn: knee,
-        an: ankle,
-        side,
-      });
-    }
-    this.root.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.castShadow = true;
-      }
+    [1, -1].forEach((side, i) => {
+      const thigh = addJoint(hips, BONE.th[i], side * rig.hipX, -rig.hipDrop, 0);
+      const knee = addJoint(thigh, BONE.kn[i], 0, -rig.thigh, 0);
+      const ankle = addJoint(knee, BONE.an[i], 0, -rig.shin, 0);
+      this.legs.push({ th: thigh, kn: knee, an: ankle, side });
     });
-    this.height = height;
+
+    // --- Body: one skinned mesh (torso, limbs, hands, shoes, clothes) -------
+    // Its geometry is in root space in the rest pose the joints are in right
+    // now, so the bind matrices are taken here, before anything moves.
+    const body = buildBody(def, low);
+    const bodyMesh = new THREE.SkinnedMesh(body.geometry, body.hasSockGroup ? [bodyMaterials(low), sockMaterial()] : bodyMaterials(low));
+    bodyMesh.name = 'body';
+    this.root.add(bodyMesh);
+    this.root.updateMatrixWorld(true);
+    bodyMesh.bind(new THREE.Skeleton(bones));
+    // Culling a skinned mesh by its rest pose would make it pop out while
+    // lying or crouching: use the fixed sphere that contains every pose.
+    bodyMesh.boundingSphere = body.geometry.boundingSphere.clone();
+    bodyMesh.boundingBox = body.geometry.boundingBox.clone();
+    this.bodyMesh = bodyMesh;
+
+    // --- Head and hair: rigid meshes around the head joint ------------------
+    this.headMesh = new THREE.Mesh(buildHeadGeometry(def, low, fallbackFace), faceMaterial(faceTex));
+    this.headMesh.name = 'head';
+    this.headMesh.userData.faceMat = this.headMesh.material;
+    this.hairMesh = new THREE.Mesh(buildHairGeometry(def, low), hairMaterial());
+    this.hairMesh.name = 'hair';
+    headJoint.add(this.headMesh, this.hairMesh);
+    // Like the old meshes, the cast throws shadows but does not receive them.
+    for (const mesh of [bodyMesh, this.headMesh, this.hairMesh]) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = false;
+    }
+
+    // --- Props and printed details -----------------------------------------
+    if (!opts.noPhone) {
+      // Phone in the left hand, only shown while standing in the 'film' pose
+      // (see animate). It leans on the palm with the screen towards the face.
+      const phone = buildPhone();
+      phone.position.set(0, -0.105, 0.034);
+      phone.rotation.x = -0.32;
+      phone.visible = false;
+      this.arms[0].hand.add(phone);
+      this.phone = phone;
+    }
+    // The decals are modelled in root space on the rest pose; each one rides
+    // rigidly on the joint that carries the surface under it.
+    const chestY = rig.hipY + rig.spineY + rig.chestY;
+    if (def.tattoo) {
+      // Text tattoo running down the front of the right forearm.
+      const tattoo = new THREE.Mesh(body.forearmPatch(), decalMaterial('tattoo'));
+      tattoo.position.set(rig.shoulderX, -(chestY + rig.shoulderY - rig.upperArm), 0);
+      this.arms[1].el.add(tattoo);
+    }
+    if (def.shirtPrint) {
+      // Chest print: the orange 'FUME' wordmark, or (any other value, e.g.
+      // 'pocket') a small light logo on the opposite side of the chest.
+      // Patch bounds are in the body tables' frame (chest joint at 1.44 m).
+      const fume = def.shirtPrint === 'fume';
+      const print = new THREE.Mesh(fume ? body.chestPatch(0.015, 0.125, 1.34, 1.38) : body.chestPatch(-0.105, -0.035, 1.325, 1.395), decalMaterial(fume ? 'fume' : 'pocket'));
+      print.position.set(0, -(rig.hipY + rig.spineY), 0);
+      spine.add(print);
+    }
+    this.height = def.height || 1.78;
   }
 
-  // 64x64 sock texture: white with a teal band and a row of pink dots.
+  // Texture of the patterned 'kitty' socks.
   kittySock() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
-    const g = canvas.getContext('2d');
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#5fd0c9';
-    g.fillRect(0, 24, 64, 16);
-    g.fillStyle = '#ff7eb6';
-    for (let i = 0; i < 4; i++) {
-      g.beginPath();
-      g.arc(8 + i * 16, 12, 4, 0, Math.PI * 2);
-      g.fill();
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+    return sockMaterial().map;
   }
 
   // World position of the feet.
@@ -690,8 +385,8 @@ export class Character {
    *
    * Joint keys: hips, spine, chest, neck, head, sh0/sh1 (shoulders),
    * el0/el1 (elbows), th0/th1 (thighs), kn0/kn1 (knees), an0/an1 (ankles);
-   * suffix 0 = left (+X) limb, 1 = right. ha0/ha1 (hands) get targets but
-   * are never applied.
+   * suffix 0 = left (+X) limb, 1 = right; ha0/ha1 turn the palms (the wrist
+   * joints themselves never rotate, so props keep the forearm's frame).
    *
    * Uses this.time and this.speed but does not advance time itself (update()
    * does; callers that drive animate() directly must do it themselves).
@@ -699,6 +394,9 @@ export class Character {
   animate(dt) {
     const time = this.time;
     const speed = this.speed;
+    // Turn of the left palm joint that brings the palm from its relaxed
+    // position round to +Z, facing whatever the wrist carries.
+    const palmHold = this.rig.palmTurn;
     const targets = {};
     const setRot = (joint, rx = 0, ry = 0, rz = 0) => {
       targets[joint] = [rx, ry, rz];
@@ -725,9 +423,13 @@ export class Character {
       setRot(joint);
     }
     // Height of the hip joint above the root; poses lower or replace it.
-    let hipY = (this.height / 1.78) * 0.95;
-    // Neutral stance: slow breathing, arms slightly away from the body.
+    let hipY = this.rig.hipY;
+    // Neutral stance: slow breathing, arms slightly away from the body, hands
+    // relaxed (palms towards the thighs, as they are modelled).
     const breath = Math.sin(time * 1.6) * 0.02;
+    // How far the ribs are pushed out (metres), in step with the chest tilt.
+    // Kept to a few millimetres: prints and straps lie that close to the skin.
+    let chestSwell = 0.003 + breath * 0.15;
     setRot('chest', breath, 0, 0);
     setRot('sh0', 0.05, 0, 0.12);
     setRot('sh1', 0.05, 0, -0.12);
@@ -858,6 +560,9 @@ export class Character {
         setRot('sh1', -1.5, 0, -0.1);
         setRot('el0', -0.15);
         setRot('el1', -0.15);
+        // Palms against whatever is pushed, wrists bent back.
+        setRot('ha0', -0.7, PALM_OPEN, 0);
+        setRot('ha1', -0.7, -PALM_OPEN, 0);
         setRot('th0', 0.4);
         setRot('th1', -0.3);
         setRot('kn1', 0.3);
@@ -873,6 +578,7 @@ export class Character {
         // Holding the phone up in the left hand to film.
         setRot('sh0', -1.35, 0.25, 0.25);
         setRot('el0', -1.2);
+        setRot('ha0', 0, palmHold, 0);
         setRot('sh1', -0.4, 0, -0.2);
         setRot('el1', -1.2);
         setRot('head', 0.08, 0.1, 0);
@@ -895,6 +601,8 @@ export class Character {
       } else if (pose === 'wave') {
         setRot('sh0', -2.7, 0, 0.3);
         setRot('el0', -0.4 + Math.sin(time * 9) * 0.35);
+        // Open palm towards whoever is greeted.
+        setRot('ha0', 0, PALM_OPEN, 0);
       } else if (pose === 'bar') {
         // Tending the bar: forearms forward over the counter, scanning the room.
         setRot('spine', 0.15);
@@ -924,12 +632,15 @@ export class Character {
         setRot('el0', -0.2);
         setRot('el1', -0.2);
         setRot('head', -0.5);
+        chestSwell = 0.004 + Math.sin(time * 7) * 0.004;
       } else if (pose === 'hold') {
         // Holding something in both hands in front and looking down at it.
         setRot('sh0', -0.9, 0, 0.1);
         setRot('el0', -0.9);
+        setRot('ha0', 0, palmHold, 0);
         setRot('sh1', -0.9, 0, -0.1);
         setRot('el1', -0.9);
+        setRot('ha1', 0, -palmHold, 0);
         setRot('head', 0.3);
       } else if (pose === 'lie') {
         // Lying flat on the back: the whole body is tipped over at the hips.
@@ -945,6 +656,14 @@ export class Character {
     }
     if (this.phone) {
       this.phone.visible = this.pose === 'film' && speed <= 0.15;
+    }
+    // A hand that carries something (phone, lamp, ember…) presents its palm to
+    // it: props are parented to the wrist joint, in front of the palm.
+    for (let i = 0; i < 2; i++) {
+      const arm = this.arms[i];
+      if (arm.hand.children.some((child) => child !== arm.palm && child.visible)) {
+        targets['ha' + i] = [0, arm.side * palmHold, 0];
+      }
     }
     // Look-at overrides whatever the pose wanted for head and neck. Yaw is
     // relative to the body and limited to ±1.1 rad, pitch (measured from an
@@ -983,6 +702,8 @@ export class Character {
     applyJoint('sh1', arms[1].sh);
     applyJoint('el0', arms[0].el);
     applyJoint('el1', arms[1].el);
+    applyJoint('ha0', arms[0].palm);
+    applyJoint('ha1', arms[1].palm);
     applyJoint('th0', legs[0].th);
     applyJoint('th1', legs[1].th);
     applyJoint('kn0', legs[0].kn);
@@ -992,6 +713,7 @@ export class Character {
     // Hip height is damped too (starting at the target on the first frame).
     this.cur.hipY = damp(this.cur.hipY ?? hipY, hipY, 12, dt);
     this.hips.position.y = this.cur.hipY;
+    this.breath.position.z = this.rig.breath[2] + chestSwell;
   }
 
   // World position of a hand joint (0 = left, 1 = right), written into `out`.
@@ -1006,23 +728,27 @@ export class Character {
     this.root.visible = visible;
   }
 
-  // "Echo" look for the memory figures of the past: every mesh gets a private
-  // clone of its material with a faint warm emissive glow. Passing false
-  // restores the original (shared) materials.
+  // "Echo" look for the memory figures of the past: every mesh (props in the
+  // hands included) gets a private copy of its material with a faint warm
+  // emissive glow. Passing false restores the original (shared) materials and
+  // frees the copies.
   setEcho(enabled) {
     this.root.traverse((obj) => {
-      if (obj.isMesh) {
-        if (enabled) {
-          obj.userData.origMat ||= obj.material;
-          const echoMat = obj.userData.origMat.clone();
-          if (echoMat.isMeshStandardMaterial) {
-            echoMat.emissive = new THREE.Color(0x3a2a18);
-            echoMat.emissiveIntensity = 0.35;
-          }
-          obj.material = echoMat;
-        } else if (obj.userData.origMat) {
-          obj.material = obj.userData.origMat;
+      if (!obj.isMesh) {
+        return;
+      }
+      const data = obj.userData;
+      if (enabled) {
+        data.origMat ||= obj.material;
+        if (obj.material === data.origMat) {
+          // The body is drawn with an array of materials when it has socks.
+          obj.material = Array.isArray(data.origMat) ? data.origMat.map(echoMaterial) : echoMaterial(data.origMat);
         }
+      } else if (data.origMat && obj.material !== data.origMat) {
+        for (const copy of [].concat(obj.material)) {
+          copy.dispose();
+        }
+        obj.material = data.origMat;
       }
     });
   }
