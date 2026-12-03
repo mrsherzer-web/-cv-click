@@ -433,7 +433,7 @@ const Heist = {
       }
     }
     for (const m of this.mods || []) if (m.update) m.update(dt);
-    if (this.aiCtx && this.state !== 'interior') HExtras.update(dt, this.aiCtx);
+    if (this.aiCtx && this.state !== 'interior') { HExtras.update(dt, this.aiCtx); if (HWorld.dry && HExtras.rain) HExtras.rain.visible = false; } // a dry night: no streaks (HExtras derives its rain from tod)
     HWorld.update(dt);
     this.updateCamera(dt);
     HFX3.update(dt, this.camera, this.H / (2 * Math.tan(this.camera.fov * Math.PI / 360)));
@@ -476,7 +476,7 @@ const Heist = {
     p.anim = spd > 5.5 ? 'run' : spd > 0.4 ? 'walk' : 'idle';
     p.at += dt * (spd > 0.4 ? spd / (p.anim === 'run' ? 7.6 : 4.2) : 1);
     p.rig.setPose(p.anim, p.at, p.anim === 'idle' ? 1 : HX.clamp(spd / (p.anim === 'run' ? 7.6 : 4.2), 0.3, 1));
-    if (window.HAudio && spd > 0.5) { p.stepT = (p.stepT || 0) - dt * spd * 0.42; if (p.stepT < 0) { p.stepT = 1; HAudio.step({ surface: this.tod < 0.7 ? 'wet' : 'concrete', vol: p.anim === 'run' ? 1.1 : 0.8 }); } }
+    if (window.HAudio && spd > 0.5) { p.stepT = (p.stepT || 0) - dt * spd * 0.42; if (p.stepT < 0) { p.stepT = 1; HAudio.step({ surface: this.tod < 0.7 && !HWorld.dry ? 'wet' : 'concrete', vol: p.anim === 'run' ? 1.1 : 0.8 }); } }
     this.syncPlayer();
     // get into a car
     const near = this.nearestCar(3.6);
@@ -655,7 +655,7 @@ const Heist = {
   },
 
   /* ---------- lights / tod ---------- */
-  applyTod() { HWorld.setTimeOfDay(this.tod, this.lights); if (this.reflK) this.reflK.value = HX.clamp(0.55 - this.tod * 0.22, 0.1, 0.55); const lightsOn = this.tod < 1.45; if (this._lightsOn !== lightsOn) { this._lightsOn = lightsOn; HAI.setLights(lightsOn); if (this.car && this.car.rig.setLights) this.car.rig.setLights(lightsOn); } },
+  applyTod() { HWorld.setTimeOfDay(this.tod, this.lights); if (this.reflK) this.reflK.value = HWorld.dry ? 0.1 : HX.clamp(0.55 - this.tod * 0.22, 0.1, 0.55); const lightsOn = this.tod < 1.45; if (this._lightsOn !== lightsOn) { this._lightsOn = lightsOn; HAI.setLights(lightsOn); if (this.car && this.car.rig.setLights) this.car.rig.setLights(lightsOn); } },
   updateLights(dt) {
     const s = this.lights.sun, f = this.player && this.player.inCar ? this.player.inCar : null, p = this.player;
     const cx = f ? f.x : p ? p.x : 0, cz = f ? f.z : p ? p.z : 0;
@@ -688,7 +688,7 @@ const Heist = {
     for (const c of HAI.police) { if (!c.sirenOn) continue; const dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz), l = HX.clamp(1 - d / 160, 0, 1); if (l > lvl) { lvl = l; const right = -Math.cos(this.cam.yaw) * dx + Math.sin(this.cam.yaw) * dz; pan = HX.clamp(right / (d || 1), -1, 1); const rel = ((c.vx - (v ? v.vx : 0)) * dx + (c.vz - (v ? v.vz : 0)) * dz) / (d || 1); pitch = HX.clamp(1 - rel / 340, 0.9, 1.1); } }
     HAudio.siren(lvl * lvl, pan, pitch);
     // night city bed: rain at night, dry at dawn/day (only re-sent when it changes)
-    const amb = this.state === 'play' ? 0.55 : this.state === 'vault' || this.state === 'interior' ? 0 : 0.3, rain = HX.clamp(1 - this.tod * 1.6, 0, 1), key = amb.toFixed(2) + '|' + rain.toFixed(1);
+    const amb = this.state === 'play' ? 0.55 : this.state === 'vault' || this.state === 'interior' ? 0 : 0.3, rain = HWorld.dry ? 0 : HX.clamp(1 - this.tod * 1.6, 0, 1), key = amb.toFixed(2) + '|' + rain.toFixed(1);
     if (key !== this._ambKey && this.opts.story !== 'multi') { this._ambKey = key; HAudio.ambience(amb, { rain, wind: 0.5, club: this.state === 'play' && this.tod < 0.5 ? 0.25 : 0 }); }
   },
 

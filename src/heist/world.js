@@ -238,7 +238,7 @@ const HWorld = {
     tx.glow = this.makeGlowTex(); tx.signs = this.makeSignAtlas(); tx.hotelSign = this.makeHotelSign(); tx.leaf = this.makeLeafTex();
     tx.facades = { deco: [1, 2, 3].map(s => this.makeFacade('deco', s * 17)), glass: [1, 2].map(s => this.makeFacade('glass', s * 31)), concrete: [1, 2].map(s => this.makeFacade('concrete', s * 43)), tower: [1, 2].map(s => this.makeFacade('tower', s * 59)) };
 
-    this.todHooks = [];
+    this.todHooks = []; this.dry = false; // dry: a clear, dry night (chapter 3, mission 2 sets it; Heist reads it for rain, wet roads, ambience)
     this.planCrewBlocks();
     this.buildGround();
     this.buildBlocks();
@@ -1561,10 +1561,13 @@ const HWorld = {
     { top: '#232a68', hor: '#ff6a2a', fog: '#b8634e', fogD: 0.0011, hemiS: '#ffc49a', hemiG: '#3a2234', hemiI: 0.75, sun: '#ffa45c', sunI: 1.8, sunY: 0.13, win: 0.35, neon: 0.55, lamps: 0.45, stars: 0.05, sunK: 1.25, cloud: '#ff6f8f', deep: '#120a24', wHor: '#ff9a5a', exp: 0.92 },
     { top: '#2f7fd8', hor: '#bfe3ff', fog: '#a9c9e6', fogD: 0.0012, hemiS: '#dff0ff', hemiG: '#5a5660', hemiI: 1.0, sun: '#fff4e0', sunI: 2.4, sunY: 0.75, win: 0.08, neon: 0.18, lamps: 0.0, stars: 0, sunK: 0.25, cloud: '#ffffff', deep: '#0b3550', wHor: '#bfe3ff', exp: 0.9 },
   ],
+  // the dry, clear night (HWorld.dry): the same city, no rain haze: a navy sky with stars over the neon, like the villa's street
+  PAL_DRY: { top: '#030716', hor: '#1b2150', fog: '#0c1027', fogD: 0.0026, hemiS: '#3f4ba6', hemiG: '#100b14', hemiI: 0.34, sun: '#9fb4ff', sunI: 0.2, sunY: -0.15, win: 1.0, neon: 1.0, lamps: 1.0, stars: 1.25, sunK: 0, cloud: '#8a8fb8', deep: '#03050d', wHor: '#2a3468', exp: 1.05 },
   setTimeOfDay(t, lights) {
     const T = this.T; if (!T) return;
     t = HX.clamp(t, 0, 2); this.tod = t;
-    const a = this.PALETTES[Math.floor(Math.min(t, 1.999))], b = this.PALETTES[Math.min(2, Math.floor(Math.min(t, 1.999)) + 1)], k = t - Math.floor(Math.min(t, 1.999));
+    const PS = this.dry ? [this.PAL_DRY, this.PALETTES[1], this.PALETTES[2]] : this.PALETTES;
+    const a = PS[Math.floor(Math.min(t, 1.999))], b = PS[Math.min(2, Math.floor(Math.min(t, 1.999)) + 1)], k = t - Math.floor(Math.min(t, 1.999));
     const C = (p, q) => new T.Color(p).convertSRGBToLinear().lerp(new T.Color(q).convertSRGBToLinear(), k), N = (p, q) => p + (q - p) * k;
     const pal = this.todPal = {
       top: C(a.top, b.top), hor: C(a.hor, b.hor), fog: C(a.fog, b.fog), fogD: N(a.fogD, b.fogD), hemiS: C(a.hemiS, b.hemiS), hemiG: C(a.hemiG, b.hemiG), hemiI: N(a.hemiI, b.hemiI),
@@ -1584,7 +1587,7 @@ const HWorld = {
     if (this.mats.pool) this.mats.pool.opacity = 0.32 * pal.lamps;
     if (this.mats.hotelWin) this.mats.hotelWin.opacity = 0.35 + 0.55 * pal.win;
     // the rain stops at dawn: the asphalt dries (rougher), so the low sun gives a soft sheen instead of a blown-out glare spot
-    for (const m of [this.mats.road, this.mats.cross]) if (m) m.roughness = 0.42 + 0.3 * HX.clamp(t - 0.3, 0, 1);
+    for (const m of [this.mats.road, this.mats.cross]) if (m) m.roughness = this.dry ? 0.74 : 0.42 + 0.3 * HX.clamp(t - 0.3, 0, 1);
     if (this.skyline) this.skyline.material.opacity = 1 - 0.85 * HX.clamp(t - 1, 0, 1); // the night skyline fades into the day haze
     if (this.skylineHaze) { // chapter 3 only (chapter 2 keeps its sky): HWorld.hazeSkyline = true / false overrides
       const on = this.hazeSkyline !== undefined && this.hazeSkyline !== null ? !!this.hazeSkyline : typeof HMission !== 'undefined' && (HMission.story === 'crew' || HMission.story === 'crew2');

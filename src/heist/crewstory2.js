@@ -54,9 +54,11 @@
     c2_s_win: 'שישים־ארבעים לכם. הקוביות דיברו.', c2_s_win2: 'אמרתי לך, הקוביות אוהבות אותנו.',
     c2_s_lose: 'ארבעים לכם. שש־בש זה כבוד, אחי.', c2_s_lose2: 'בפעם הבאה אני זורק.',
     c2_s_skip: 'חצי־חצי. כמו ג׳נטלמנים.', c2_s_skip2: 'ג׳נטלמנים בכפכפים.',
+    c2_s0: 'סך הכול… אפס. אף לא דולר אחד.', c2_s0b: 'תחלקו איך שבא לכם. אפס זה אפס.', c2_s0c: 'יצאתי בכפכפים בשביל זה?', c2_s0d: 'החסכונות של אמא שלי נשארים אצל סמי. בינתיים.',
+    c2_g_q2e: 'התיק קל. ממש קל.', c2_g_q3e: 'לסמטה מאחורי הבר. לא שיש מה לספור.',
     c2_s3: 'ואמא שלי מקבלת את החסכונות בחזרה. במעטפה, בלי שם.', c2_s4: 'אז מי קונה את הסיבוב הבא?', c2_s5: 'אני נוהג.',
     c2_passed: 'המשימה הושלמה', c2_respect: 'כבוד',
-    c2_resTitle: 'החלוקה', c2_resText: 'הכסף חזר לשכונה. בערך.',
+    c2_resTitle: 'החלוקה', c2_resText: 'הכסף חזר לשכונה. בערך.', c2_resText0: 'הלילה אין מה לחלק.',
     c2_r_take: 'שלל מהווילה', c2_r_split: 'החלוקה', c2_r_splitV: 'הצוות {a}% · נהוראי ודולב {b}%', c2_r_stealth: 'התגנבות', c2_r_shots: 'צ׳ייסרים',
     c2_r_dice: 'שש־בש', c2_r_getaway: 'בריחה', c2_r_retries: 'ניסיונות חוזרים',
     c2_dice_win: 'ניצחתם את נהוראי', c2_dice_lose: 'נהוראי ניצח', c2_dice_skip: 'בלי קוביות · חצי־חצי',
@@ -65,6 +67,7 @@
     c2_end_drunk: 'הדר לא זוכר את העבודה. חשבון הבנק זוכר בשבילו.', c2_end_loud: 'סמי קריפטו הגיש תלונה. בסמיקוין.',
     c2_end_lose: 'בפעם הבאה דולב זורק את הקוביות. בכפכפים.', c2_end_ghost: 'סמי יתעורר בבוקר, יבדוק את הכספת ויחשוב שזה באג בבלוקצ׳יין.',
     c2_end_def: 'השכונה קיבלה את הכסף בחזרה. סמי קיבל שיעור בקריפטו: מה שעולה, יורד.',
+    c2_end_empty: 'לא לקחנו כלום, לא הפסדנו כלום. סמי ישן על המטבעות שלו עוד לילה אחד.', c2_end_emptyLoud: 'כל הרעש הזה בשביל תיק ריק. סמי הגיש תלונה בכל זאת. בסמיקוין.',
     c2_free: 'שוטטו חופשי עם הצוות',
     c2_p_phase: 'שלב', c2_p_shots: 'צ׳ייסרים', c2_p_take: 'שלל',
     c2_ph_drive: 'בדרך לבר', c2_ph_bar: 'בבר', c2_ph_villa: 'בדרך לווילה', c2_ph_house: 'בווילה', c2_ph_chase: 'מרדף', c2_ph_alley: 'בדרך לסמטה', c2_ph_split: 'החלוקה',
@@ -97,9 +100,11 @@
     c2_s_win: 'Sixty-forty to you. The dice have spoken.', c2_s_win2: 'Told you, the dice love us.',
     c2_s_lose: 'Forty to you. Shesh-besh is respect, bro.', c2_s_lose2: "Next time I'm throwing.",
     c2_s_skip: 'Fifty-fifty. Like gentlemen.', c2_s_skip2: 'Gentlemen in flip-flops.',
+    c2_s0: 'That makes… zero. Not one dollar.', c2_s0b: 'Split it any way you like. Zero is zero.', c2_s0c: 'I came out in flip-flops for this?', c2_s0d: "My mom's savings stay with Sami. For now.",
+    c2_g_q2e: "The bag's light. Really light.", c2_g_q3e: "To the alley behind the bar. Not that there's anything to count.",
     c2_s3: 'And my mom gets her savings back. In an envelope, no name.', c2_s4: "So who's buying the next round?", c2_s5: "I'm driving.",
     c2_passed: 'MISSION PASSED', c2_respect: 'RESPECT',
-    c2_resTitle: 'THE SPLIT', c2_resText: 'The money went back to the neighbourhood. More or less.',
+    c2_resTitle: 'THE SPLIT', c2_resText: 'The money went back to the neighbourhood. More or less.', c2_resText0: 'Nothing to split tonight.',
     c2_r_take: 'Villa take', c2_r_split: 'Split', c2_r_splitV: 'crew {a}% · Nehorai & Dolev {b}%', c2_r_stealth: 'Stealth', c2_r_shots: 'Shots',
     c2_r_dice: 'Shesh-besh', c2_r_getaway: 'Getaway', c2_r_retries: 'Retries',
     c2_dice_win: 'You beat Nehorai', c2_dice_lose: 'Nehorai won', c2_dice_skip: 'No dice · fifty-fifty',
@@ -108,6 +113,7 @@
     c2_end_drunk: "Hadar doesn't remember the job. His bank account remembers for him.", c2_end_loud: 'Sami Crypto filed a complaint. In Samicoin.',
     c2_end_lose: 'Next time Dolev throws the dice. In flip-flops.', c2_end_ghost: 'Sami will wake up, check the safe and blame a bug in the blockchain.',
     c2_end_def: 'The neighbourhood got its money back. Sami got a crypto lesson: what goes up comes down.',
+    c2_end_empty: 'Nothing taken, nothing lost. Sami sleeps on his coins for one more night.', c2_end_emptyLoud: 'All that noise for an empty bag. Sami filed a complaint anyway. In Samicoin.',
     c2_free: 'Free roam with the crew',
     c2_p_phase: 'Phase', c2_p_shots: 'Shots', c2_p_take: 'Take',
     c2_ph_drive: 'on the way to the bar', c2_ph_bar: 'in the bar', c2_ph_villa: 'on the way to the villa', c2_ph_house: 'at the villa', c2_ph_chase: 'the chase', c2_ph_alley: 'on the way to the alley', c2_ph_split: 'the split',
@@ -149,6 +155,7 @@ const HCrewStory2 = {
     (H.mods || (H.mods = [])).unshift(this.mod); // first: a staged shot swallows the input before HCrew reads it
     HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
     if (this.lab) { this.startLab(); return; }
+    if (!free) HWorld.dry = true; // one dry, clear night from the first shot to the split: the city, the bar's street and the villa's agree
     this.ui();
     this.light = null; // the alley bulb / neon spill for the staged shots (added now: no shader hitch later; not on 'low')
     if (H.q !== 'low') { this.light = new H.T.PointLight(0xffb070, 0, 16, 2); this.light.position.set(0, -50, 0); H.scene.add(this.light); }
@@ -173,6 +180,7 @@ const HCrewStory2 = {
     this.light = null; this.shotS = null; this.mod = null; this.sp = null;
     this.dropExtras(); this.dropProps();
     if (H) H.pausable = false;
+    if (typeof HWorld !== 'undefined' && HWorld.dry) { HWorld.dry = false; if (H && H.active && H.applyTod) H.applyTod(); } // free roam's own weather from here
     if (HHud.el) HHud.el.classList.remove('c2-cine');
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this._objSig = ''; this._mk = '';
@@ -579,7 +587,8 @@ const HCrewStory2 = {
       this.music('free', 0);
       // a quiet exit: lights off to the end of Sami's street, then on (Ido's "engine running, lights off")
       const car = this.car; if (car && car.rig.setLights) { car.rig.setLights(false); this.at(this.C.DARK, () => { if (this.car === car && car.rig.setLights && car.rig.group.parent) { car.rig.setLights(true); this.sfx('lockTick', { vol: 0.4 }); } }); }
-      this.say('ido', 'c2_g_q1', 1.2); this.say('dolev', 'c2_g_q2', 2); this.say('yoav', 'c2_g_q3', 2);
+      const empty = !(r.value > 0); // (a job can end with an empty bag: no talk of cash then)
+      this.say('ido', 'c2_g_q1', 1.2); this.say('dolev', empty ? 'c2_g_q2e' : 'c2_g_q2', 2); this.say('yoav', empty ? 'c2_g_q3e' : 'c2_g_q3', 2);
     }
     HHud.fade(0, 0.8);
   },
@@ -621,6 +630,15 @@ const HCrewStory2 = {
       const r = this.houseRes || {}, dice = (this.barRes && this.barRes.dice) || 'skip', key = dice === 'win' ? 'win' : dice === 'lose' ? 'lose' : 'skip';
       const a = key === 'lose' ? 'dolev' : 'nehorai', b = key === 'skip' ? 'dolev' : 'hadar';
       this.say('yoav', 'c2_s1', 0.8, () => this.spPose('yoav', 'talk'));
+      if (!(r.value > 0)) { // empty-handed (a loud job that ended with nothing in the bags): nothing to deal, no dice talk
+        this.say('hadar', 'c2_s0', 0, () => this.spPose('hadar', 'talk'));
+        this.say('nehorai', 'c2_s0b', 0.4, () => { this.spPose('nehorai', 'talk'); if (this.step === 'split') this.shot(sp.shotB); });
+        this.say('dolev', 'c2_s0c', 0, () => this.spPose('dolev', 'laugh'));
+        this.say('nehorai', 'c2_s0d', 0.3, () => this.spPose('nehorai', 'talk'));
+        this.say('dolev', 'c2_s4', 0.3, () => { this.spPose('dolev', 'talk'); if (this.step === 'split') this.shot(sp.shotC); });
+        this.say('ido', 'c2_s5', 0, () => { this.spPose('ido', 'talk'); this.sp.slap = this.sp.t + 1.6; });
+        return;
+      }
       this.say('hadar', 'c2_s2', 0, () => { this.spPose('hadar', 'talk'); this.sp.deal = this.sp.t; this.sfx('cash'); }, { v: this.ltr(this.money(r.value || 0)) });
       // the dice talk and the envelope: closer, on Nehorai and Dolev over the crate; then wide again for Ido's punchline
       this.say(a, 'c2_s_' + key, 0.4, () => { this.spPose(a, 'talk'); if (this.step === 'split') this.shot(sp.shotB); });
@@ -668,10 +686,10 @@ const HCrewStory2 = {
     const wood = new T.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.85 }), green = new T.MeshStandardMaterial({ color: 0x3f7d4a, roughness: 0.8 });
     const crate = new T.Mesh(new T.BoxGeometry(0.62, 0.46, 0.5), wood); crate.position.y = 0.23; g.add(crate);
     try { this.alleyDressing(g, sp); } catch (e) { console.error(e); }
-    let proto = null;
-    try { if (window.HModels && HModels.cashStack) proto = H.markLinear(HModels.cashStack({ single: true })); } catch (e) { proto = null; }
+    let proto = null; const empty = !((this.houseRes || {}).value > 0);
+    try { if (!empty && window.HModels && HModels.cashStack) proto = H.markLinear(HModels.cashStack({ single: true })); } catch (e) { proto = null; }
     const piles = [];
-    ['ido', 'hadar', 'yoav', 'nehorai', 'dolev'].forEach((id, k) => {
+    if (!empty) ['ido', 'hadar', 'yoav', 'nehorai', 'dolev'].forEach((id, k) => {
       const s = proto ? proto.clone(true) : new T.Mesh(new T.BoxGeometry(0.16, 0.08, 0.07), green);
       s.scale.setScalar(1.7); s.position.set(-0.2 + (k % 3) * 0.2, 0.47 + Math.floor(k / 3) * 0.12, -0.1 + Math.floor(k / 3) * 0.18); g.add(s);
       const q = sp.pos[id], to = new T.Vector3((q.x - sp.c.x) * 0.55, 0.98, (q.z - sp.c.z) * 0.55);
@@ -718,10 +736,11 @@ const HCrewStory2 = {
   },
   closingLine() {
     const r = this.houseRes || {}, b = this.barRes || {}, s = b.shots || {};
+    if (!(r.value > 0)) return r.loud ? 'c2_end_emptyLoud' : 'c2_end_empty';
     if ((s.hadar || 0) >= 4) return 'c2_end_drunk';
     if (r.loud) return 'c2_end_loud';
     if (b.dice === 'lose') return 'c2_end_lose';
-    if ((r.stealth || 0) >= 0.9) return 'c2_end_ghost';
+    if ((r.stealth || 0) >= 0.9 && r.safe) return 'c2_end_ghost'; // (the safe opened: there is something for Sami to check)
     return 'c2_end_def';
   },
   results() {
@@ -738,7 +757,7 @@ const HCrewStory2 = {
       const f = this.FACE[id], pos = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0, role = this.IDS.indexOf(id) >= 0 ? t('cr_r_' + id) : t('c2_r_' + id);
       return `<div class="c2-card" style="--ac:${this.ACC[id]}"><i style="background-image:url(assets/${f[0]}.jpg);background-size:${f[2] * 100}% 100%;background-position:${pos}% 0%"></i><div><b>${this.nameOf(id)}</b><small>${role}</small><em dir="ltr">${this.money(sh.each[id])}</em></div></div>`;
     };
-    el.innerHTML = `<div class="panel"><h2 class="c2-rt">${t('c2_resTitle')}</h2><p>${t('c2_resText')}</p>
+    el.innerHTML = `<div class="panel"><h2 class="c2-rt">${t('c2_resTitle')}</h2><p>${t(sh.take > 0 ? 'c2_resText' : 'c2_resText0')}</p>
       <div class="c2-crew">${['hadar', 'ido', 'yoav', 'nehorai', 'dolev'].map(card).join('')}</div>
       <div class="statlist"><div><span>${t('c2_r_take')}</span><b dir="ltr">${this.money(sh.take)}</b></div><div><span>${t('c2_r_split')}</span><b>${t('c2_r_splitV', { a: this.ltr(Math.round(sh.cut * 100)), b: this.ltr(Math.round((1 - sh.cut) * 100)) })}</b></div>
       <div><span>${t('c2_r_stealth')}</span><b><span class="c2-stars" dir="ltr">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span> ${t('c2_st' + stl)}</b></div><div><span>${t('s_time')}</span><b dir="ltr">${mm}:${ss}</b></div>
