@@ -9,7 +9,9 @@
    API
    HVilla.open(H, { members: [{ id, rig }] (yoav hadar ido nehorai dolev gefen; missing ones are built here — Gefen through
                     HModels.person('gefen') = the HD scan when HHD is ready), active = 'gefen', skipArrive = false,
-                    ownSwitch = true, onSwitch(id), onDone(result) -> 'keep' keeps the villa open }) -> true
+                    ownSwitch = true, onSwitch(id), onDone(result) }) -> true
+       onDone(result) is called once after the hands-in, with the villa already closed and the screen black (HHud.fade(1)):
+       the story fades back in from whatever it opens next (HAir.open does that itself).
        Builds the villa in its own scene and takes over Heist.interior (state 'interior'); the given rigs are moved in and
        handed back on close (parent, position, rotation, visibility, cast flag), props hidden, pose idle.
        With HReal loaded it switches to the 'interior' preset (+ a room probe and the moon as its one shadow light) and puts

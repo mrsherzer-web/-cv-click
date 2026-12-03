@@ -9,8 +9,8 @@
      -> true when it opened. Its own scene (H.interior + H.extraScenes), so it needs no city coordinates.
      The member rigs are borrowed: on close each goes back to the parent / position / pose it had.
      onDone(result) is called once, after the title card, with the screen faded to black (HHud.fade(1)); the scene is
-     already closed by then, so the story continues straight into the results. result = { time, seated: true,
-     skippedTakeoff, talked: [...] }.
+     already closed by then, so the story continues straight into the results. result = { time (s), seated: true,
+     skippedTakeoff, talked: [act kinds: 'pilot' | 'tail' | 'fuel' | 'wave' | 'board'], done: true }.
    HAir.close() / stop() -> result (no onDone); HAir.active, HAir.phase ('arrive' | 'walk' | 'board' | 'cabin' | 'fly' |
      'title' | 'off'), HAir.setActive(id) (switch on the apron and in the cabin), HAir.skip() (cut to the next beat),
      HAir.result().
@@ -24,9 +24,9 @@
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, {
     ai3_where: 'שדה תעופה פרטי · 02:00', ai3_whereSub: 'קי איילנד · טרמינל פרטי',
-    ai3_n_pilot: 'הקברניט', ai3_n_ground: 'צוות הקרקע', ai3_n_fuel: 'התדלק', ai3_n_pa: 'כריזה',
+    ai3_n_pilot: 'הקברניט', ai3_n_ground: 'צוות הקרקע', ai3_n_fuel: 'המתדלק', ai3_n_pa: 'כריזה',
     ai3_o_board: 'עלו למטוס', ai3_o_boardSub: 'המדרגות מצד שמאל של המטוס', ai3_o_seat: 'שבו במקום', ai3_o_seatSub: 'המושב המסומן',
-    ai3_p_board: 'לעלות למטוס', ai3_p_seat: 'לשבת', ai3_p_pilot: 'להגיד שלום לקברניט', ai3_p_tail: 'להסתכל על הזנב', ai3_p_fuel: 'לשאול את התדלק',
+    ai3_p_board: 'לעלות למטוס', ai3_p_seat: 'לשבת', ai3_p_pilot: 'להגיד שלום לקברניט', ai3_p_tail: 'להסתכל על הזנב', ai3_p_fuel: 'לשאול את המתדלק',
     ai3_p_wave: 'לנופף למכוון', ai3_p_bar: 'לקחת כוס שמפניה',
     ai3_skip: 'דלג ⏭', ai3_switchNo: 'לא עכשיו', ai3_wait: 'רגע, כולם עולים',
     // the arrival
@@ -44,7 +44,7 @@
     ai3_tail: 'ארבע איקס זה ישראל. ג׳י־אי־אף זה אני. פשוט.',
     ai3_tailX: 'אפילו על הזנב יש לו את השם שלו. אני לא מצליח שיהיה לי שם על כוס בבית קפה.',
     ai3_fuel: 'מלא?', ai3_fuelR: 'מלא, עד לוס אנג׳לס. ובחזרה, אם יהיה בחזרה.',
-    ai3_wave: 'הוא מנופף לך עם המקלות הזוהרים. אתה מנופף בחזרה. אתם חברים עכשיו.',
+    ai3_wave: 'ערב טוב! טיסה נעימה. ותגיד לקברניט שאני רוצה גלויה מלוס אנג׳לס.',
     ai3_wet: 'זהירות, הרצפה רטובה. ירד גשם עד חצות.',
     ai3_b_hurry: 'נו, הטייס מחכה. המטוס לא ימריא לבד.',
     // aboard
@@ -82,7 +82,7 @@
     ai3_tail: '4X is Israel. GEF is me. Simple.',
     ai3_tailX: "He has his name on the tail. I can't even get mine spelled right on a coffee cup.",
     ai3_fuel: 'Full?', ai3_fuelR: 'Full, all the way to Los Angeles. And back, if there is a back.',
-    ai3_wave: 'He waves the glowing wands at you. You wave back. You are friends now.',
+    ai3_wave: 'Evening! Have a good flight. And tell the captain I want a postcard from L.A.',
     ai3_wet: 'Careful, the ground is wet. It rained until midnight.',
     ai3_b_hurry: "Come on, the pilot is waiting. The plane won't take off by itself.",
     ai3_c1: 'Leather, walnut and champagne. I feel like I should change my shirt.',
@@ -1114,9 +1114,9 @@
             float fr = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
             vec3 nW = inverseTransformDirection(normal, viewMatrix);
             vec2 rip = vec2(sin(vWp.x * 2.3 + uT * 1.7 + vWp.z * 0.7), cos(vWp.z * 2.1 - uT * 1.3 + vWp.x * 0.5)) * 0.0025;
-            vec4 ruv = vRP; ruv.xy += (nW.xz * (1.0 - pud) * 0.06 + rip * pud) * ruv.w;
+            vec4 ruv = vRP; ruv.xy += (nW.xz * (1.0 - pud) * 0.02 + rip * pud) * ruv.w;
             float jt = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-            float bias = (1.0 - pud) * 2.6, strk = mix(0.05, 0.012, pud);
+            float bias = 0.9 + (1.0 - pud) * 2.0, strk = mix(0.06, 0.03, pud);
             vec3 rc = vec3(0.0); float ws = 0.0;
             for (int i = 0; i < 6; i++) { float fi = (float(i) + jt) / 6.0; float w = 1.0 - fi * 0.7; rc += texture2DProj(tRefl, ruv + vec4(0.0, (fi * fi - 0.12) * strk, 0.0, 0.0) * ruv.w, bias).rgb * w; ws += w; }
             rc = min(rc / ws, vec3(6.0));
@@ -1289,7 +1289,7 @@
       for (const [x, z] of this._masts) { B.cyl('mast', x, 0, z, 0.32, 23.5, 12, { r2: 0.2 }); B.box('mast', x - 1.6, 23.4, z - 0.25, x + 1.6, 23.6, z + 0.25, {});
         const ang = Math.atan2(-x, -z); for (let k = 0; k < 4; k++) { const ox = (k - 1.5) * 0.8; B.box('panelBack', x + ox - 0.33, 23.0, z - 0.25, x + ox + 0.33, 23.42, z + 0.25, { ry: ang }); } }
       const mats = {
-        stucco: K.std({ color: '#d8d4cc', map: 'stucco', tile: 2.5, nrm: 'stucco', ns: 0.5, rough: 0.85 }), roof: K.std({ color: '#d9d7d2', rough: 0.7 }), fascia: K.std({ color: '#25272b', rough: 0.4, metal: 0.4 }),
+        stucco: K.std({ color: '#d8d4cc', map: 'stucco', tile: 2.5, nrm: 'stucco', ns: 0.5, rough: 0.85 }), roof: K.std({ color: '#5d5f63', rough: 0.82 }), fascia: K.std({ color: '#25272b', rough: 0.4, metal: 0.4 }),
         stone: K.std({ phys: true, color: '#e9e4da', map: 'marble', tile: 1.6, rough: 0.18, cc: 1, ccr: 0.05 }), mull: K.std({ color: '#1d1f23', rough: 0.35, metal: 0.7 }),
         walnut: K.std({ phys: true, color: '#ffffff', map: 'walnut', tile: 1.4, rough: 0.35, cc: 0.8 }), ceil: K.std({ color: '#efe9de', rough: 0.85 }),
         sofa: K.std({ color: '#cbbfa8', map: 'leather', tile: 0.6, rough: 0.6 }), planter: K.std({ color: '#2b2b2d', rough: 0.5, metal: 0.3 }), screenFrame: K.std({ color: '#0d0e10', rough: 0.3 }),
