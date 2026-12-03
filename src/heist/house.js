@@ -41,7 +41,7 @@
     hs_ov_title: 'תצפית', hs_ov_floor0: 'קומת קרקע', hs_ov_floor1: 'קומה שנייה',
     hs_help: 'WASD תנועה · Shift ריצה · רווח/C התגנבות · T פנס · E פעולה · Q שותף ייקח / חכו־בואו · R חטיף לכלב · 1–4 / Tab החלפה',
     hs_helpT: 'שמאל: תנועה · ימין: מבט · צהוב: פעולה · לבן: התגנבות',
-    hs_helpO: 'W/S קומה · E ניתוק חשמל · 1–4 / Tab חזרה לצוות', hs_helpOT: 'צהוב: ניתוק חשמל · לבן: קומה',
+    hs_helpO: 'יואב בתצפית ולא זז · WASD חזרה לפנים · רווח קומה · E ניתוק חשמל · 1–4 / Tab החלפה', hs_helpOT: 'יואב בתצפית ולא זז · ג׳ויסטיק: חזרה לפנים · צהוב: ניתוק חשמל · לבן: קומה', hs_ov_back: 'חזרה ל{n}', hs_ov_in: 'יואב רק צופה · WASD מחזיר לבית', hs_ov_inT: 'יואב רק צופה · הג׳ויסטיק מחזיר לבית',
     hs_noise: 'רעש', hs_creak: 'מדרגה חורקת!', hs_cash: 'שלל',
     hs_n_yoav: 'יואב', hs_n_hadar: 'הדר', hs_n_ido: 'עידו', hs_n_nehorai: 'נהוראי', hs_n_dolev: 'דולב', hs_n_sami: 'סמי',
     hs_l_keys: 'ארנק ומפתחות', hs_l_sneak1: 'סניקרס "אייר־מון"', hs_l_console: 'קונסולת משחקים', hs_l_trophy: 'פסל "יזם השנה"', hs_l_tablet: 'טאבלט', hs_l_laptop1: 'לפטופ',
@@ -78,7 +78,7 @@
     hs_ov_title: 'OVERWATCH', hs_ov_floor0: 'Ground floor', hs_ov_floor1: 'Upper floor',
     hs_help: 'WASD move · Shift run · Space/C sneak · T torch · E action · Q partner grabs it / wait–follow · R dog treat · 1–4 / Tab switch',
     hs_helpT: 'Left: move · Right: look · Yellow: action · White: sneak',
-    hs_helpO: 'W/S floor · E cut the power · 1–4 / Tab back to the team', hs_helpOT: 'Yellow: cut the power · White: floor',
+    hs_helpO: 'Yoav watches, he does not move · WASD back inside · Space floor · E cut the power · 1–4 / Tab switch', hs_helpOT: 'Yoav watches, he does not move · Stick: back inside · Yellow: cut the power · White: floor', hs_ov_back: 'Back to {n}', hs_ov_in: 'Yoav only watches · WASD takes you back', hs_ov_inT: 'Yoav only watches · the stick takes you back',
     hs_noise: 'NOISE', hs_creak: 'Creaky step!', hs_cash: 'LOOT',
     hs_n_yoav: 'Yoav', hs_n_hadar: 'Hadar', hs_n_ido: 'Ido', hs_n_nehorai: 'Nehorai', hs_n_dolev: 'Dolev', hs_n_sami: 'Sami',
     hs_l_keys: 'Wallet and keys', hs_l_sneak1: '"Air-Moon" sneakers', hs_l_console: 'Game console', hs_l_trophy: '"Founder of the Year" statue', hs_l_tablet: 'Tablet', hs_l_laptop1: 'Laptop',
@@ -2214,7 +2214,7 @@ const HHouse = {
     if (D.inCar) return false;
     if (F) { F.vx = F.vz = 0; F.spd = 0; F.run = false; if (F.role === 'in') { F.ai.mode = this.S.loud ? 'exit' : 'follow'; F.ai.path = null; this.lastIn = this.ci; } }
     this.ci = k; D.ai.path = null; D.busy = 0; D.after = null;
-    this.ovView(D.role === 'ov');
+    this.ovView(D.role === 'ov'); if (D.role === 'ov') { this._ovArm = false; this.toast(t(Input.touchMode ? 'hs_ov_inT' : 'hs_ov_in'), '#7fd4ff'); }
     if (this.fp && D.role === 'in') { this.fp.x0 = this.fp.x; this.fp.y0 = this.fp.y; this.fp.z0 = this.fp.z; this.fp.t = 0; this.fp.d = 0.5; }
     else this.fp = null;
     this.cp = null; this.cs = null; if (D.role === 'in') { this.H.cam.yaw = D.h; this.H.cam.pitch = 0.2; }
@@ -2236,7 +2236,12 @@ const HHouse = {
   },
   overwatchStep(A, dt) {
     const H = this.H, S = this.S;
-    if (H.pressed('KeyW', 'ArrowUp') || H.pressed('KeyS', 'ArrowDown') || H.pressed('Space')) { S.ovFloor = S.ovFloor ? 0 : 1; this.ovView(true); this.sfx('ui', null, { vol: 0.5 }); }
+    // Yoav cannot walk: pushing the stick / WASD means "I want to walk", so hand control back to the inside member you played
+    // last (armed only after the move input has been let go once, so a held key from the switch does not bounce you back)
+    const mv = H.moveInput();
+    if (!this._ovArm) { if (mv.mag < 0.1) this._ovArm = true; }
+    else if (mv.mag > 0.35) { const W = this.watched(); if (W && this.setActive(W.id)) { this.toast(t('hs_ov_back', { n: this.nameOf(W.id) }), '#7fd4ff'); return; } }
+    if (H.pressed('Space', 'PageUp', 'PageDown')) { S.ovFloor = S.ovFloor ? 0 : 1; this.ovView(true); this.sfx('ui', null, { vol: 0.5 }); }
     if (H.actionPressed()) { if (!this.cutPower()) this.sfx('ui', null, { vol: 0.3 }); }
     HHud.prompt(Input.touchMode ? '⚡' : 'E', S.power > 0 ? t('hs_pw_on', { n: Math.ceil(S.power) }) : S.powerCd > 0 ? t('hs_pw_cd', { n: Math.ceil(S.powerCd) }) : t('hs_p_cut'));
     const fl = S.ovFloor, O = this.owner, D = this.dog;
