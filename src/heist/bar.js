@@ -123,7 +123,7 @@ const HBar = {
     ROOM: { x0: -8, x1: 8, z0: -13, z1: 0, h: 3.4 }, DOOR: { x0: 3.9, x1: 5.1, h: 2.3 },
     BARX: -5.0, BARZ0: -9.6, BARZ1: -1.9, ORDER: [-4.3, -6.4],
     TABLE: { x: 6.5, z: -10.7, w: 1.15, d: 0.62 }, NEH: { x: 7.3, z: -10.7 }, DOL: { x: 5.7, z: -10.7 }, POUF: { x: 6.5, z: -9.62 },
-    POOL: { x: 1.4, z: -4.1, w: 2.3, d: 1.3 }, JUKE: { x: 7.6, z: -0.75 }, DJ: { x: 0, z: -11.4 }, WC: { x: -5.6, z: -12.75 }, LAVA: { x: 7.45, z: -3.6 },
+    POOL: { x: 1.4, z: -4.1, w: 2.3, d: 1.3 }, JUKE: { x: 7.6, z: -0.75 }, DJ: { x: 0, z: -11.4 }, WC: { x: -5.6, z: -12.75 }, LAVA: { x: 6.72, z: -2.98 },
     STRANGERS: { x: -2.6, z: -2.9 }, EXIT: { x: 4.5, z: -0.55 },
     CROWD: { high: 34, med: 25, low: 13 },
   },
@@ -304,6 +304,39 @@ const HBar = {
         const U = uv === 'w' ? [x0 * s, -z1 * s, x1 * s, -z0 * s] : (uv || [0, 0, 1, 1]);
         const V = rot ? [[x0, z1, U[0], U[3]], [x1, z1, U[0], U[1]], [x1, z0, U[2], U[1]], [x0, z0, U[2], U[3]]] : [[x0, z1, U[0], U[1]], [x1, z1, U[2], U[1]], [x1, z0, U[2], U[3]], [x0, z0, U[0], U[3]]];
         for (const i of TRI) { const q = V[i]; a.p.push(q[0], y, q[1]); a.n.push(0, 1, 0); a.c.push(c.r * kk, c.g * kk, c.b * kk); a.u.push(q[2], q[3]); }
+      },
+      // a loose cushion / pillow: a rounded-square face (w x h) that is d thick in the middle and pinches to a seam at the rim;
+      // its front faces local +z, rx tilts the top back, ry turns it about y; lump = a little crush so no two look the same
+      pil(key, x, y, z, w, h, d, col, ry, rx, lump) {
+        const a = A(key), c = lin(col), kk = this.k, s = self.UVS[key] || 1, N = 12, n = 4, cs = Math.cos(ry || 0), sn = Math.sin(ry || 0), ct = Math.cos(rx || 0), st = Math.sin(rx || 0), lp = lump || 0, ph = x * 3.1 + z * 1.7;
+        const G = []; // (N+1)^2 samples: [lx, ly, lz(front), nx, ny, nz(front), r]
+        for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+          let u = i / N * 2 - 1, v = j / N * 2 - 1; let r = Math.pow(Math.pow(Math.abs(u), n) + Math.pow(Math.abs(v), n), 1 / n); if (r > 1) { u /= r; v /= r; r = 1; }
+          const q = Math.max(0, 1 - Math.pow(r, 6)), th = d / 2 * Math.sqrt(q) * (1 + lp * Math.sin(u * 2.3 + v * 1.7 + ph)) * (1 - 0.12 * Math.exp(-(u * u + v * v) * 3) * (lp ? 1 : 0));
+          const g = r > 1e-4 ? Math.max(-60, -3 * Math.pow(r, 5) / Math.max(0.03, Math.sqrt(q)) * d / 2) : 0, ru = r > 1e-4 ? Math.sign(u) * Math.pow(Math.abs(u), n - 1) * Math.pow(r, 1 - n) : 0, rv = r > 1e-4 ? Math.sign(v) * Math.pow(Math.abs(v), n - 1) * Math.pow(r, 1 - n) : 0;
+          let nx = -g * ru / (w / 2), ny = -g * rv / (h / 2), nz = 1; const nl = Math.hypot(nx, ny, nz); G.push([u * w / 2, v * h / 2 - 0.04 * h * (1 - u * u) * (v < 0 ? 1 : 0), th, nx / nl, ny / nl, nz / nl, r]); }
+        const put = (q, back) => { const lx = q[0], ly = q[1], lz = back ? -q[2] : q[2], nx = q[3], ny = q[4], nz = back ? -q[5] : q[5];
+          const y2 = ly * ct + lz * st, z2 = -ly * st + lz * ct, ny2 = ny * ct + nz * st, nz2 = -ny * st + nz * ct;
+          a.p.push(x + lx * cs + z2 * sn, y + y2, z - lx * sn + z2 * cs); a.n.push(nx * cs + nz2 * sn, ny2, -nx * sn + nz2 * cs);
+          const sh = (0.7 + 0.3 * Math.max(0, ny2 * 0.7 + 0.35)) * (0.82 + 0.18 * (1 - Math.pow(q[6], 10))) * kk; a.c.push(c.r * sh, c.g * sh, c.b * sh); a.u.push((lx + x * 1.7) * s, (ly + z * 1.3 + (back ? 0.37 : 0)) * s); };
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q00 = G[j * (N + 1) + i], q10 = G[j * (N + 1) + i + 1], q11 = G[(j + 1) * (N + 1) + i + 1], q01 = G[(j + 1) * (N + 1) + i];
+          put(q00); put(q10); put(q11); put(q00); put(q11); put(q01); put(q00, 1); put(q11, 1); put(q10, 1); put(q00, 1); put(q01, 1); put(q11, 1); }
+      },
+      // a tufted seat cushion (axis-aligned): a quilted top of puffy cells (cx x cz) with the seams and buttons sunk `puff`
+      // below the crowns, edges rounded off, straight sides down to y0
+      tuft(key, x0, z0, x1, z1, y0, y1, col, cx, cz, puff) {
+        const a = A(key), c = lin(col), kk = this.k, s = self.UVS[key] || 1, rr = Math.min(0.055, (y1 - y0) * 0.45), RES = 5;
+        const H = (px, pz) => { const fu = (px - x0) / (x1 - x0) * cx, fv = (pz - z0) / (z1 - z0) * cz, su = Math.abs(Math.sin(Math.PI * fu)), sv = Math.abs(Math.sin(Math.PI * fv));
+          const e = Math.min(px - x0, x1 - px, pz - z0, z1 - pz), drop = e < rr ? rr - Math.sqrt(Math.max(0, rr * rr - (rr - e) * (rr - e))) : 0;
+          return y1 + puff * (Math.pow(su, 0.55) * Math.pow(sv, 0.55) - 1) - drop; };
+        const nxs = Math.max(2, Math.round(cx * RES)), nzs = Math.max(2, Math.round(cz * RES)), E = 0.004;
+        const P = (i, k) => { const px = x0 + (x1 - x0) * i / nxs, pz = z0 + (z1 - z0) * k / nzs, py = H(px, pz); let nx = -(H(Math.min(x1, px + E), pz) - H(Math.max(x0, px - E), pz)) / (2 * E), nz = -(H(px, Math.min(z1, pz + E)) - H(px, Math.max(z0, pz - E))) / (2 * E); const l = Math.hypot(nx, 1, nz); return [px, py, pz, nx / l, 1 / l, nz / l]; };
+        const put = q => { a.p.push(q[0], q[1], q[2]); a.n.push(q[3], q[4], q[5]); const sh = (0.62 + 0.38 * Math.pow(Math.max(0, (q[1] - (y1 - puff)) / puff), 0.8)) * kk; a.c.push(c.r * sh, c.g * sh, c.b * sh); a.u.push(q[0] * s * 1.3 + q[2] * 0.2, q[2] * s * 1.3); };
+        const rows = []; for (let k = 0; k <= nzs; k++) { const r = []; for (let i = 0; i <= nxs; i++) r.push(P(i, k)); rows.push(r); }
+        for (let k = 0; k < nzs; k++) for (let i = 0; i < nxs; i++) { const q00 = rows[k][i], q10 = rows[k][i + 1], q01 = rows[k + 1][i], q11 = rows[k + 1][i + 1]; put(q00); put(q01); put(q11); put(q00); put(q11); put(q10); }
+        const side = (qa, qb, nx, nz) => { const lo = (q, y) => [q[0], y, q[2], nx, 0, nz]; const A0 = [qa[0], qa[1], qa[2], nx, 0, nz], B0 = [qb[0], qb[1], qb[2], nx, 0, nz]; put(lo(qa, y0)); put(lo(qb, y0)); put(B0); put(lo(qa, y0)); put(B0); put(A0); };
+        for (let i = 0; i < nxs; i++) { side(rows[nzs][i], rows[nzs][i + 1], 0, 1); side(rows[0][i + 1], rows[0][i], 0, -1); }
+        for (let k = 0; k < nzs; k++) { side(rows[k][0], rows[k + 1][0], -1, 0); side(rows[k + 1][nxs], rows[k][nxs], 1, 0); }
       },
       // a sagging cable / rope between two points (catenary-ish), radius r
       cable(key, x0, y0, z0, x1, y1, z1, sag, r, col, n) {
@@ -1224,7 +1257,8 @@ const HBar = {
     HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
     if (skipped) HHud.banner(t('br_title'), t('br_sub'), '', 2.4);
   },
-  HANG: { hadar: [[3.0, -2.0], [-1.0, -2.0], [-4.05, -1.6], [-4.05, -4.3], [-4.85, -4.3, -Math.PI / 2, 'lean']], yoav: [[5.4, -2.0, -2.6, 'idle']], ido: [[3.6, -5.6], [3.0, -6.4, 2.4, 'idle']] },
+  // where the others hang out (Hadar leans at the bar beside order gap 1, never on it)
+  HANG: { hadar: [[3.0, -2.0], [-1.0, -2.0], [-4.05, -1.6], [-4.05, -3.8], [-4.85, -3.76, -Math.PI / 2, 'lean']], yoav: [[5.4, -2.0, -2.6, 'idle']], ido: [[3.6, -5.6], [3.0, -6.4, 2.4, 'idle']] },
   goHang(m) { const p = this.HANG[m.id]; if (!p) return; m.walk = { pts: p.map(q => q.slice()), i: 0, stuck: 0 }; m.spot = null; },
   lightsInside() {
     const S = this.S, L = this.L; if (S.lightsIn) return; S.lightsIn = true;
@@ -1545,11 +1579,11 @@ const HBar = {
     const C = this.C, S = this.S, H = this.H; let best = null, bd = 99;
     const cand = (kind, x, z, r, label, d0) => { const d = d0 !== undefined ? d0 : Math.hypot(A.x - x, A.z - z); if (d < r && d < bd) { best = { kind, x, z, label }; bd = d; } };
     if (this.phase === 'play') {
-      if (A.x < C.BARX + 0.95 && A.z > C.BARZ0 + 0.25 && A.z < C.BARZ1 - 0.15) cand('order', C.BARX + 0.15, A.z, 1.2, A.id === 'yoav' ? 'br_p_water' : 'br_p_order', A.x - C.BARX - 0.2);
+      if (A.x < C.BARX + 0.95 && C.ORDER.some(z => Math.abs(A.z - z) < 1.15)) cand('order', C.BARX + 0.15, A.z, 1.2, A.id === 'yoav' ? 'br_p_water' : 'br_p_order', A.x - C.BARX - 0.2);
       const P = C.POOL, pdx = Math.max(Math.abs(A.x - P.x) - P.w / 2, 0), pdz = Math.max(Math.abs(A.z - P.z) - P.d / 2, 0); cand('pool', P.x, P.z, 0.75, 'br_p_pool', Math.hypot(pdx, pdz) + 0.05);
       cand('juke', C.JUKE.x - 0.6, C.JUKE.z, 1.1, 'br_p_juke');
       if (!(S.cool.toast > S.time)) cand('toast', C.STRANGERS.x, C.STRANGERS.z, 1.55, 'br_p_toast');
-      cand('dj', C.DJ.x, -11.15, 1.7, 'br_p_dj'); cand('toilet', -6.75, -12.6, 1.25, 'br_p_toilet'); cand('lava', C.LAVA.x - 0.6, C.LAVA.z, 1.0, 'br_p_lava');
+      cand('dj', C.DJ.x, -11.15, 1.7, 'br_p_dj'); cand('toilet', -6.75, -12.6, 1.25, 'br_p_toilet'); cand('lava', C.LAVA.x - 0.75, C.LAVA.z, 1.0, 'br_p_lava'); // from the open side of the coffee table (the lamp stands on it)
       cand('sit', C.POUF.x, C.POUF.z + 0.15, 1.75, 'br_p_sit'); cand('door', C.EXIT.x, C.EXIT.z, 1.0, 'br_p_door');
     } else if (this.phase === 'out') cand('leave', C.EXIT.x, C.EXIT.z, 1.3, 'br_p_leave');
     S.act = best;
@@ -1574,15 +1608,20 @@ const HBar = {
     switch (s.kind) {
       case 'order': {
         const B = this.bartender;
-        if (s.st === 0) { // step up to the counter, catch the bartender's eye
-          if (s.slot === undefined) { s.slot = C.ORDER.reduce((a, z) => Math.abs(z - m.z) < Math.abs(a - m.z) ? z : a, C.ORDER[0]); s.kind2 = this.drinkKind(m); if (B) B.serve = { z: s.slot, player: true, k: 0.8, t: 99 }; }
-          glide(C.BARX + 0.15, s.slot); m.h = this.turn(m.h, -Math.PI / 2, 8 * dt); s.pose = [this.pose('barLean', 'lean'), undefined, 1]; s.cam = [C.BARX + 1.45, 1.52, s.slot + 0.5, C.BARX - 0.45, 1.18, s.slot - 0.25];
+        if (s.st === 0) { // step up to a free gap at the counter, catch the bartender's eye
+          if (s.slot === undefined) { s.slot = this.orderSlot(m); s.kind2 = this.drinkKind(m); if (B) B.serve = { z: s.slot, player: true, k: 0.8, t: 99 }; }
+          const gx = C.BARX + 0.15, d = this.stepTo(m, gx, s.slot, 1.5, dt);
+          if (d > 0.06) { m.h = this.turn(m.h, Math.atan2(gx - m.x, s.slot - m.z), 9 * dt); s.pose = ['walk', m.at, 1]; } else { m.h = this.turn(m.h, -Math.PI / 2, 8 * dt); m.spd = 0; s.pose = [this.pose('barLean', 'lean'), undefined, 1]; }
+          s.cam = [C.BARX + 1.45, 1.52, s.slot + 0.5, C.BARX - 0.45, 1.18, s.slot - 0.25];
           const ready = !B || (Math.abs(B.z - s.slot) < 0.15 && B.spd < 0.1);
-          if ((ready && s.t > 0.5) || s.t > 4) { s.st = 1; s.t0 = s.t;
-            const n = m.shots, k2 = s.kind2, line = m.id === 'yoav' ? 'br_b_yoav' : k2 === 'lemon' ? 'br_b_driver' : (k2 === 'water' ? 'br_b_cut' : n === C.WARN - 1 ? 'br_b_warn' : ['br_b_hi1', 'br_b_hi2', 'br_b_hi3', 'br_b_hi4'][(S.said.hi = ((S.said.hi || 0) + 1)) % 4]);
+          if ((ready && d < 0.06 && s.t > 0.5) || s.t > 5) { s.st = 1; s.t0 = s.t; m.spd = 0;
+            if (d >= 0.06) { s.slot = HX.clamp(m.z, C.BARZ0 + 0.4, C.BARZ1 - 0.4); if (B && B.serve) B.serve.z = s.slot; } // blocked: the pour comes to where they stand
+            // the reverse shot: from behind the counter, past the bartender's shoulder, onto the drinker's face, the glass, the gulp
+            s.cam2 = [C.BARX - 1.25, 1.62, s.slot - 0.95, C.BARX + 0.1, 1.28, s.slot + 0.12];
+            const n = m.shots, k2 = s.kind2, hi = (S.said.hi = (S.said.hi || 0) + 1) - 1, line = m.id === 'yoav' ? 'br_b_yoav' : k2 === 'lemon' ? 'br_b_driver' : (k2 === 'water' ? 'br_b_cut' : n === C.WARN - 1 ? 'br_b_warn' : (n === 0 ? ['br_b_hi1', 'br_b_hi4', 'br_b_hi3'] : ['br_b_hi2', 'br_b_hi3', 'br_b_hi1'])[hi % 3]);
             this.sayNow('bar', line, 2.2); if (k2 === 'water' && m.id !== 'yoav') HHud.toast(t('br_cut'), '#ffb46a'); }
         } else if (s.st === 1) { // the pour
-          const u = s.t - s.t0; if (!N.served.visible) { N.served.visible = true; N.served.position.set(C.BARX - 0.14, 1.11, s.slot); N.servedLiq.material = s.kind2 === 'shot' ? N.arak : s.kind2 === 'lemon' ? N.lemon : N.water; N.servedLiq.visible = false; this.sfx('pour', 'pop', { vol: 0.5 }); }
+          const u = s.t - s.t0; if (s.cam2) s.cam = s.cam2; if (!N.served.visible) { N.served.visible = true; N.served.position.set(C.BARX - 0.14, 1.11, s.slot); N.servedLiq.material = s.kind2 === 'shot' ? N.arak : s.kind2 === 'lemon' ? N.lemon : N.water; N.servedLiq.visible = false; this.sfx('pour', 'pop', { vol: 0.5 }); }
           if (B) { B.pour = u > 0.08 && u < 1.25 ? 1 : 0; B.pourAt = { x: C.BARX - 0.14, z: s.slot, liq: N.servedLiq.material }; }
           if (u > 0.75) N.servedLiq.visible = true;
           if (u > 1.4) { s.st = 2; s.t0 = s.t; N.served.visible = false; if (B) B.pour = 0; this.showProp(m.rig, 'glass', true); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = true; this.sfx('glassClink', 'coin', { vol: 0.35 }); }
@@ -1620,6 +1659,24 @@ const HBar = {
       case 'lava': face(C.LAVA.x, C.LAVA.z, 4); s.pose = ['idle', undefined, 1]; s.low = true; if (!s.said) { s.said = true; this.say(m.id, 'br_lava2', 2.2); this.sayNow(this.members.find(o => o !== m).id, 'br_lava1', 2.0); } if (s.t > 3.0) done(); break;
       default: done();
     }
+  },
+  // the order gap for m: the nearest one nobody of the crew stands in (if both are taken, the nearest one's occupant steps back)
+  orderSlot(m) {
+    const C = this.C, gx = C.BARX + 0.15, by = C.ORDER.slice().sort((a, b) => Math.abs(a - m.z) - Math.abs(b - m.z));
+    const who = z => this.members.find(o => o !== m && Math.hypot(o.x - gx, o.z - z) < 0.5);
+    const free = by.find(z => !who(z)); if (free !== undefined) return free;
+    const z = by[0], o = who(z); if (o && !o.seq) { o.walk = { pts: [[C.BARX + 1.0, z + (z > -5.35 ? 0.5 : -0.5), Math.PI / 2, 'idle']], i: 0, stuck: 0 }; o.spot = null; }
+    return z;
+  },
+  // walk toward (x, z): other people and the crew block the way (pushed around them), the counter does not (they lean on it)
+  stepTo(m, x, z, sp, dt) {
+    const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz); if (d <= 0.02) { m.spd = 0; return d; }
+    const st = Math.min(d, sp * dt), ox = m.x, oz = m.z; m.x += dx / d * st; m.z += dz / d * st;
+    const R = this.C.R;
+    for (const c of this.circles) { const p = c[3]; if (!p || p.out || !p.rig.group.visible) continue; const ex = m.x - p.x, ez = m.z - p.z, e = Math.hypot(ex, ez), rr = c[2] + R * 0.8; if (e < rr && e > 1e-5) { m.x = p.x + ex / e * rr; m.z = p.z + ez / e * rr; } }
+    for (const o of this.members) { if (o === m) continue; const ex = m.x - o.x, ez = m.z - o.z, e = Math.hypot(ex, ez), rr = R * 1.6; if (e < rr && e > 1e-5) { m.x = o.x + ex / e * rr; m.z = o.z + ez / e * rr; } }
+    m.spd = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, 1e-4);
+    return Math.hypot(x - m.x, z - m.z);
   },
   putEmpty(z) { const N = this.N, m = N.empties[N.ei++ % N.empties.length]; m.visible = true; m.position.set(this.C.BARX - 0.1 - Math.random() * 0.12, 1.11, z + (Math.random() - 0.5) * 0.3); },
   // a drink went down: shots, buzz (absorbed over a few seconds), funny reactions, the crew's comments
