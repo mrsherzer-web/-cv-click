@@ -190,7 +190,7 @@ const HCrewStory2 = {
   },
 
   /* ======================================================================= helpers */
-  at(sec, fn) { this.jobs.push({ t: sec, fn, run: this.run }); },
+  at(sec, fn) { const j = { t: sec, fn, run: this.run }; this.jobs.push(j); return j; },
   sfx(name, o) { if (window.HAudio) { try { HAudio.sfx(name, o); } catch (e) {} } },
   music(track, k) { if (!window.HAudio) return; try { if (track !== undefined) HAudio.music(track); if (k !== undefined) HAudio.musicIntensity(k); } catch (e) {} },
   hasTrack(n) { return !!(window.HAudio && HAudio.tracks && HAudio.tracks.indexOf(n) >= 0); },
@@ -287,7 +287,13 @@ const HCrewStory2 = {
     }
     this.ex = [];
   },
-  dropProps() { for (const o of this.props || []) if (o.parent) o.parent.remove(o); this.props = []; this.loot = null; },
+  dropProps() { // the split's crate, stacks and lane dressing: detached and freed (not HModels' shared cash geometry / material)
+    for (const o of this.props || []) {
+      if (o.parent) o.parent.remove(o);
+      o.traverse(m => { if (!m.isMesh || m.userData.shared) return; if (m.geometry) m.geometry.dispose(); for (const q of [].concat(m.material || [])) q.dispose(); });
+    }
+    this.props = []; this.loot = null;
+  },
 
   /* ---------- GPS + objectives ---------- */
   updateRoute(pos) { const G = this.goal; if (!G) { HMission.route = null; return; } HMission.route = HMission.computeRoute(pos.x, pos.z, G.x, G.z) || [{ x: pos.x, z: pos.z }, G]; },
@@ -344,11 +350,39 @@ const HCrewStory2 = {
   },
 
   /* ======================================================================= the frame */
-  pre() { // mods.preUpdate: a staged shot swallows the player's input
+  pre() { // mods.preUpdate: a staged shot swallows the player's input (Space / E / F / Enter / a tap on Skip skip it)
+    if (!this.active || this.freeze !== 1) { this._skipReq = false; return; }
+    const P = Input.pressed;
+    if ((this._skipReq || P.has('Space') || P.has('KeyE') || P.has('KeyF') || P.has('Enter') || P.has('NumpadEnter') || P.has('touchSpecial')) && this.skippable()) {
+      for (const k of ['Space', 'KeyE', 'KeyF', 'Enter', 'NumpadEnter', 'touchSpecial']) P.delete(k); // (spent: not the car's door once the shot is over)
+      this.skipShot();
+    }
+    this._skipReq = false;
     if (!this.active || this.freeze !== 1) return;
     const st = this._st = [];
     for (const k of this.KEYS) { if (Input.keys.has(k)) { st.push(k); Input.keys.delete(k); } Input.pressed.delete(k); }
     if (Input.sticks && Input.sticks.move) { this._stm = Input.sticks.move; Input.sticks.move = null; }
+  },
+  // a staged shot can be skipped once it has played a moment (the key that started it is not a skip): the opening shot,
+  // the lux under the LAVA LOUNGE neon, the villa's establishing shot (their closing job runs now, with any earlier one),
+  // and the split in the lane (straight to the cheer and the results)
+  skippable() {
+    if (this.step === 'split' && this.sp) return !this.sp.end && this.sp.t > 0.8;
+    const j = this._skip; return !!(j && j.run === this.run && this.jobs.indexOf(j) >= 0 && this.shotS && this.shotS.t > 0.4);
+  },
+  skipShot() {
+    const S = this.sp;
+    if (this.step === 'split' && S) {
+      if (S.end) return;
+      this.subClear(); if (S.deal < 0 && this.loot && this.loot.piles.length) S.deal = S.t; // (the stacks still go round)
+      S.slap = S.t + 0.25; return;
+    }
+    const end = this._skip; this._skip = null;
+    if (!end || end.run !== this.run || this.jobs.indexOf(end) < 0) return;
+    this.subClear(); // (the shot's lines; the closing job queues the drive's own)
+    const due = this.jobs.filter(j => j.run === this.run && j.t <= end.t).sort((a, b) => a.t - b.t);
+    this.jobs = this.jobs.filter(j => due.indexOf(j) < 0);
+    for (const j of due) { if (!this.active || j.run !== this.run) break; try { j.fn(); } catch (e) { console.error(e); } }
   },
   _unstash() {
     if (this._st) { for (const k of this._st) Input.keys.add(k); this._st = null; }
@@ -372,6 +406,7 @@ const HCrewStory2 = {
       HVehicle.sync(v, 0);
     }
     if (this.freeze && H.state === 'play') HHud.prompt();
+    if (this.$ && this.$.skip) { const on = this.freeze === 1 && this.skippable(); if (this.$.skip.hidden === on) this.$.skip.hidden = !on; }
     if (this.ex.length) this.exTick();
     if (this.step === 'split' && this.sp && !H.paused) this.splitTick(rdt);
     this.subTick(rdt);
@@ -431,7 +466,7 @@ const HCrewStory2 = {
     this.shot({ from: P(8.5, 3.2, 0.9), to: P(6.0, 2.3, 1.5), look: P(0, 0, 0.9), look2: P(-1, 0, 1.1), dur: this.C.INTRO, fov: 44, fov2: 41 });
     this.at(0.5, () => { HHud.banner(t('c2_title'), t('c2_titleSub'), '', 3.4); this.sfx('whoosh'); });
     this.say('ido', 'c2_l_i1', 0.9); this.say('hadar', 'c2_l_i2');
-    this.at(this.C.INTRO, () => {
+    this._skip = this.at(this.C.INTRO, () => { // (Space / E / tap / the Skip button: skipShot() runs it now)
       this.endShot(true); this.freeze = 0; this.hold = null;
       if (this.car) this.car.inp.handbrake = false;
       this.setStep('toBar');
@@ -481,7 +516,7 @@ const HCrewStory2 = {
     this.music('drive', 0);
     HHud.fade(0, 0.7);
     this.say('dolev', 'c2_v1', 0.5); this.say('nehorai', 'c2_v2');
-    this.at(this.C.BARFRONT, () => {
+    this._skip = this.at(this.C.BARFRONT, () => { // (skippable: skipShot)
       if (this.light) this.light.intensity = 0;
       this.endShot(true); this.freeze = 0; this.hold = null; if (this.car) this.car.inp.handbrake = false;
       this.setStep('toVilla');
@@ -542,7 +577,7 @@ const HCrewStory2 = {
     // from the far kerb, low, past the lux's tail toward the villa's lit front; easing in toward the gate
     this.shot({ from: { x: C.x + 15.5, y: 1.2, z: C.z + 8.2 }, to: { x: C.x + 13.2, y: 1.65, z: C.z + 6.4 }, look: { x: C.x + 4.5, y: 3.4, z: C.z - 15 },
       look2: { x: C.x + 3.5, y: 2.1, z: C.z - 9 }, dur: this.C.EST, fov: 47, fov2: 43 });
-    this.at(this.C.EST, () => { if (this.step !== step || !this._icam) return; this.endShot(false); this.freeze = 0; });
+    this._skip = this.at(this.C.EST, () => { if (this.step !== step || !this._icam) return; this.endShot(false); this.freeze = 0; }); // (skippable)
   },
   afterHouse(r) {
     if (!this.active || this.step !== 'house') return;
@@ -689,7 +724,7 @@ const HCrewStory2 = {
     const crate = new T.Mesh(new T.BoxGeometry(0.62, 0.46, 0.5), wood); crate.position.y = 0.23; g.add(crate);
     try { this.alleyDressing(g, sp); } catch (e) { console.error(e); }
     let proto = null; const empty = !((this.houseRes || {}).value > 0);
-    try { if (!empty && window.HModels && HModels.cashStack) proto = H.markLinear(HModels.cashStack({ single: true })); } catch (e) { proto = null; }
+    try { if (!empty && window.HModels && HModels.cashStack) { proto = H.markLinear(HModels.cashStack({ single: true })); proto.userData.shared = true; } } catch (e) { proto = null; }
     const piles = [];
     if (!empty) ['ido', 'hadar', 'yoav', 'nehorai', 'dolev'].forEach((id, k) => {
       const s = proto ? proto.clone(true) : new T.Mesh(new T.BoxGeometry(0.16, 0.08, 0.07), green);
@@ -877,6 +912,9 @@ const HCrewStory2 = {
   #hhud.cr-sky #c2-ui .c2-sub { opacity:0; }
   #c2-ui .c2-pass { position:absolute; left:0; right:0; top:64%; display:flex; justify-content:center; opacity:0; transition:opacity .3s; }
   #c2-ui .c2-pass.on { opacity:1; }
+  #c2-ui .c2-skip { position:absolute; right:24px; bottom:12px; pointer-events:auto; font:800 15px/1 var(--body, system-ui); color:#fff; padding:9px 18px; border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.6); cursor:pointer; }
+  [dir="rtl"] #c2-ui .c2-skip { right:auto; left:24px; }
+  #hhud.touch #c2-ui .c2-skip { bottom:6px; padding:13px 26px; font-size:19px; }
   #c2-ui .c2-band { position:relative; padding:12px 110px 14px; text-align:center; transform:scaleX(.05); transition:transform .55s cubic-bezier(.2,1,.25,1);
     background:linear-gradient(90deg, rgba(14,5,3,0), rgba(14,5,3,.86) 16%, rgba(14,5,3,.86) 84%, rgba(14,5,3,0)); }
   #c2-ui .c2-band::before, #c2-ui .c2-band::after { content:''; position:absolute; left:12%; right:12%; height:2px; background:linear-gradient(90deg, rgba(255,138,60,0), #ff8a3d, rgba(255,138,60,0)); }
@@ -908,10 +946,12 @@ const HCrewStory2 = {
     if (this.$ && this.$.root) this.$.root.remove();
     const root = document.createElement('div'); root.id = 'c2-ui';
     root.innerHTML = `<div class="c2-lb t"></div><div class="c2-lb b"></div><div class="c2-sub"><i></i><span><b></b><span></span></span></div>
-      <div class="c2-pass" hidden><div class="c2-band"><span class="c2-pt"></span><span class="c2-rl"></span></div></div>`;
+      <div class="c2-pass" hidden><div class="c2-band"><span class="c2-pt"></span><span class="c2-rl"></span></div></div><button class="c2-skip" type="button" hidden></button>`;
     HHud.el.appendChild(root);
     const q = s => root.querySelector(s);
-    this.$ = { root, sub: q('.c2-sub'), subF: q('.c2-sub i'), subN: q('.c2-sub b'), subT: q('.c2-sub span span'), pass: q('.c2-pass') };
+    this.$ = { root, sub: q('.c2-sub'), subF: q('.c2-sub i'), subN: q('.c2-sub b'), subT: q('.c2-sub span span'), pass: q('.c2-pass'), skip: q('.c2-skip') };
+    this.$.skip.textContent = t('skip');
+    this.$.skip.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); this._skipReq = true; });
   },
 };
 window.HCrewStory2 = HCrewStory2;
