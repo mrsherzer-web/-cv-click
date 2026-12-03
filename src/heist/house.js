@@ -727,12 +727,12 @@ const HHouse = {
     this.nightInterior(T);
     H.linearize(sc);
     // the interior is darker than the night outside: the hemisphere (and, on low, the moon) are scaled down inside the walls
-    this.nightU = { box: { value: new T.Vector4(C.HOUSE.x0 + 0.06, C.HOUSE.z0 + 0.06, C.HOUSE.x1 - 0.06, C.HOUSE.z1 - 0.06) }, k: { value: new T.Vector3(this.q === 'high' ? 1 : 0, this.AMB_IN, 0) } };
+    this.nightU = { box: { value: new T.Vector4(C.HOUSE.x0 + 0.06, C.HOUSE.z0 + 0.06, C.HOUSE.x1 - 0.06, C.HOUSE.z1 - 0.06) }, k: { value: new T.Vector3(this.q === 'high' ? 1 : 0, this.AMB_IN, this.q === 'low' ? this.AMB_UP_LOW : 0) } };
     for (const k in G) G[k].traverse(o => { if (o.isMesh) this.nightPatch(o.material); });
     if (this._moonP) for (const m of this._moonP) m.visible = this.q !== 'high';   // high: the real moon shadow draws the window patches
   },
   /* ---------------------------------------------------------------- the night: neighbours, standby lights, the interior's glow */
-  HEMI: 0.2, AMB_IN: 0.7, EXP: { out: 1.2, in: 1.65, ov: 1.15 },
+  HEMI: 0.2, AMB_IN: 0.7, AMB_UP_LOW: 2.2, EXP: { out: 1.2, in: 1.65, ov: 1.15 },
   hoodWindows(b, hood) {
     const R = HX.rng(321), P = this.P;
     const win = (x, y, z, w, h, ry, r) => {
@@ -819,9 +819,9 @@ const HHouse = {
       sh.uniforms.hsBox = U.box; sh.uniforms.hsK = U.k;
       sh.vertexShader = 'varying vec3 vHsW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvHsW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'varying vec3 vHsW;\nuniform vec4 hsBox;\nuniform vec3 hsK;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>',
-        'float hsIn = step(hsBox.x, vHsW.x) * step(vHsW.x, hsBox.z) * step(hsBox.y, vHsW.z) * step(vHsW.z, hsBox.w) * step(vHsW.y, 5.9);\n\tfloat hsMoonK = mix(1.0, hsK.x, hsIn), hsAmbK = mix(1.0, hsK.y, hsIn);\n' + chunk);
+        'float hsIn = step(hsBox.x, vHsW.x) * step(vHsW.x, hsBox.z) * step(hsBox.y, vHsW.z) * step(vHsW.z, hsBox.w) * step(vHsW.y, 5.9);\n\tfloat hsMoonK = mix(1.0, hsK.x, hsIn), hsAmbK = mix(1.0, hsK.y + hsK.z * step(2.98, vHsW.y), hsIn);\n' + chunk);
     };
-    mat.customProgramCacheKey = () => 'hsNight1';
+    mat.customProgramCacheKey = () => 'hsNight2';
     mat.needsUpdate = true;
   },
   // the torch's dusty beam (med/high): brighter along the axis, motes drifting through it
