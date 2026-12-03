@@ -216,6 +216,7 @@ const HNews = {
       noSticks: () => true, pointerLock: false, exposure: 0.92, grade: 0.12, bloomTh: 1.25 };
     (H.extraScenes || (H.extraScenes = [])).push(this.scene, this.tv.comp, ...this.tv.scenes);
     H.interior = this._int; H.state = 'interior';
+    this._camNF = { near: H.camera.near, far: H.camera.far }; // camera() below narrows the planes to the room: the city gets its own back on close
     // lighting pipeline: HReal (interior preset + a probe of this room + the sun as the one shadow light), else our own
     this._hr = null;
     if (window.HReal && HReal.enable) {
@@ -249,6 +250,7 @@ const HNews = {
     if (this._shadow) { try { this._shadow.release(); } catch (e) {} this._shadow = null; }
     if (this._hr) { try { if (this._hr.was) HReal.enable(H, this._hr.was); else HReal.disable(); } catch (e) { console.error(e); } this._hr = null; }
     if (H.interior === this._int) { H.interior = null; if (H.state === 'interior') H.state = 'play'; }
+    if (this._camNF && H.camera) { H.camera.near = this._camNF.near; H.camera.far = this._camNF.far; H.camera.updateProjectionMatrix(); } this._camNF = null;
     if (H.renderer && this._sm) { const sm = H.renderer.shadowMap; sm.enabled = this._sm.on; sm.type = this._sm.type; sm.autoUpdate = this._sm.auto; sm.needsUpdate = true; }
     if (HHud.ready !== false && HHud.$) { HHud.prompt(); HHud.setObjective('', []); HHud.help(''); if (HHud.$.obj) HHud.$.obj.style.visibility = ''; }
     for (const m of this.members) {

@@ -635,7 +635,7 @@ const HCrewStory3 = {
   startEnter() {
     const H = this.H, v = this.car, p = H.player, rig = this.gef, C = this.C;
     if (!v || this.step !== 'toCar') return;
-    this.step = 'enter'; this.freeze = 1; this.subClear(); this.marker(null); HHud.prompt(); HHud.help('');
+    this.step = 'enter'; this.freeze = 1; this.subClear(); this.marker(null); HHud.prompt(); HHud.help(''); if (HHud.hideBanner) HHud.hideBanner();
     this.poseAs(null); try { if (rig.setPhone) rig.setPhone(false); } catch (e) {}
     this.holdCar(v);
     // (cut on action) he stands at the driver's door, a step back from the door's swing

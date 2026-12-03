@@ -711,9 +711,9 @@
     const env = U.envTex();
     const carbonMap = carbonTex(); carbonMap.repeat.set(12.5, 12.5);
     const M = {
-      carbon: U.track(new T.MeshPhysicalMaterial({ map: carbonMap, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 0.9 })),
+      carbon: U.track(new T.MeshPhysicalMaterial({ map: carbonMap, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.24, envMap: env, envMapIntensity: 0.9 })), // satin lacquer: the cabin has no roof shadow, a mirror coat turned the low sun into bloom blobs on the wheel
       suede: U.track(new T.MeshStandardMaterial({ map: suedeTex(), roughness: 0.96, metalness: 0, envMap: env, envMapIntensity: 0.35 })),
-      metal: U.track(new T.MeshStandardMaterial({ color: 0x9ea2a8, roughness: 0.28, metalness: 1, envMap: env })),
+      metal: U.track(new T.MeshStandardMaterial({ color: 0x9ea2a8, roughness: 0.42, metalness: 1, envMap: env })),
       red: U.track(new T.MeshStandardMaterial({ color: 0x8a0a14, roughness: 0.55, metalness: 0.05, envMap: env, envMapIntensity: 0.5 })),
       caliper: U.track(new T.MeshPhysicalMaterial({ color: 0xa00d18, roughness: 0.3, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.1, envMap: env })),
       disc: U.track(new T.MeshStandardMaterial({ color: 0x2b2c2f, roughness: 0.6, metalness: 0.7, envMap: env })),
