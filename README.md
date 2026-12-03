@@ -78,7 +78,11 @@ npm run build      # dist/index.html: כל המשחק בקובץ אחד
 ## מבנה הקוד
 
 - `src/world`: יצירת העולם (גובה הקרקע, כבישים, בתים, צמחייה, תאורה, שמיים, נקודות ציון, הבית של יפתח, האש)
+  - `Vegetation.js` + `Foliage.js`: אורנים, זיתים, ברושים, דקלים ושיחים עם ענפים, קליפה ועלווה; `GroundCover.js`: עשב יבש וקוצים שנעים עם המצלמה
+  - `Materials.js`, `Terrain.js`: תבליט (bump) לטיח, לאבן, לרעפים, לעץ ולקרקע
 - `src/entities`: השחקן, הדמויות, השרוף והווספה
+  - `CharacterMesh.js`: גוף עם שלד (skinning), ראש עם תמונת הפנים, שיער ובגדים; `Character.js`: השלד והאנימציה
+- `tools/charview`: מציג דמויות מהיר לבדיקת המראה והתנוחות (`npx vite build --config tools/charview/vite.config.js` ואז `node tools/charview/shoot.cjs --out <תיקייה>`)
 - `src/story`: כל הטקסט (`Script.js`, `Script2.js`) והבמאים של הסיפור (`Story.js`, ופרק 2 ב־`Chapter2.js`)
 - `src/game`: לולאת המשחק, אינטראקציות, ניווט, הדמויות והתמונות
 - `src/ui`, `src/audio`, `src/core`: ממשק, סאונד, רינדור ואפקט המצלמה
