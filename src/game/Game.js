@@ -15,6 +15,7 @@ import { Interactables } from './Interact.js';
 import { NavGraph } from './Nav.js';
 import { Story } from '../story/Story.js';
 import { TouchControls } from '../ui/TouchControls.js';
+import { T2 } from '../story/Script2.js';
 const SAVE_KEY = 'habayit-hasaruf.save.v1';
 const delay = (e) => new Promise((t) => setTimeout(t, e));
 export class Game {
@@ -62,6 +63,7 @@ export class Game {
     this.ui = new UI(this);
     this.ui.on('new', () => this.newGame());
     this.ui.on('continue', () => this.continueGame());
+    this.ui.on('chapter2', () => this.startChapter2());
     this.ui.on('cast', () => {
       this.ui.buildCast();
       this.openPanel('castscreen');
@@ -228,6 +230,13 @@ export class Game {
     this.audio.stopMusic();
     this.clearSave();
     this.story.begin(null);
+  }
+  // Chapter 2 keeps its own progress; the chapter-1 save slot stays as it is.
+  startChapter2() {
+    this.ui.hide('menu');
+    this.ui.embers(false);
+    this.audio.stopMusic();
+    this.story.begin(null, 'ch2');
   }
   continueGame() {
     let e = this.loadSave();
@@ -523,7 +532,7 @@ export class Game {
     return this.story.markers();
   }
   saveData() {
-    if (!this.story || !this.player || !this.respawnPoint) {
+    if (!this.story || !this.player || !this.respawnPoint || this.story.flags.stage === 'ch2') {
       return null;
     } else {
       return {
@@ -672,7 +681,7 @@ export class Game {
     }
     let i = n.era === 'past';
     for (let t of Object.values(this.chars)) {
-      t.frozen = i && t.freezeInPast !== false;
+      t.frozen = (i && t.freezeInPast !== false) || !!t.held;
       if (t.root.visible) {
         t.update(e, n);
       }
@@ -709,7 +718,7 @@ export class Game {
       },
       {
         fear: this.fear,
-        fire: n.era === 'present' ? clamp(1 - s / 35, 0, 1) : 0,
+        fire: n.era === 'present' && !this.story.quietFire ? clamp(1 - s / 35, 0, 1) : 0,
       },
     );
     let c = this.story.target();
@@ -729,6 +738,8 @@ export class Game {
     this.ui.updateHUD({
       date: n.era === 'past' ? '08.08.2024' : this.date,
       clock: n.era === 'past' ? 86287 : this.clock,
+      timeText: this.story.hudTime(),
+      pastTag: this.story.chapter2.active ? T2.ruleTag : null,
       battery: t.battery,
       stamina: t.stamina,
       oil: t.oil,

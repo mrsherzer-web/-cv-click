@@ -1502,3 +1502,75 @@ body.touch.dlg #subtitle {
   }
 }
 /*$vite$:1*/
+
+/* ---- chapter 2 ---- */
+.new-badge {
+  background: #ff7a1f;
+  color: #140a04;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font: 700 11px var(--sans);
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+#btn-ch2 {
+  border-color: #ff7a1f99;
+}
+/* danger labels over the friends' heads in "the second" */
+#c2-tags {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.c2-tag {
+  background: #0a0a0ec7;
+  border: 1px solid #ffaa5ab3;
+  border-radius: 999px;
+  color: #ffd9b0;
+  direction: rtl;
+  font: 600 13px/1.25 var(--sans);
+  padding: 3px 10px;
+  white-space: nowrap;
+  display: none;
+  position: absolute;
+  transform: translate(-50%, -100%);
+}
+.c2-tag.on {
+  display: block;
+}
+.c2-tag b {
+  color: #fff;
+  margin-inline-end: 6px;
+}
+.c2-tag i {
+  font: 700 13px var(--mono);
+  font-style: normal;
+}
+.c2-tag.hot {
+  border-color: #ff4a2a;
+  color: #ff8a6a;
+  animation: c2-pulse 0.45s infinite alternate;
+}
+.c2-tag.with {
+  border-color: #6fa8ff;
+  color: #bcd6ff;
+}
+.c2-tag.safe {
+  border-color: #6adf8a;
+  color: #b9f5c8;
+}
+@keyframes c2-pulse {
+  to {
+    background: #5a1206d9;
+  }
+}
+#titlecard s {
+  text-decoration-color: #ff7a1f;
+  text-decoration-thickness: 3px;
+  opacity: 0.75;
+}
+@media (max-height: 520px) {
+  #btn-ch2 {
+    grid-column: 1 / -1;
+  }
+}

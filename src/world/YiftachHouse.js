@@ -1106,6 +1106,10 @@ export class YiftachHouse {
     this.fireLight.intensity = visible ? 34 : 0;
     for (const ball of this.fireballs) {
       ball.frozen = true;
+      // undo what setExplosionTime (chapter 2) changed
+      if (ball.baseFrozenTime !== undefined) ball.frozenTime = ball.baseFrozenTime;
+      ball.mesh.visible = true;
+      ball.mat.side = THREE.FrontSide;
     }
     this.fireballs[0].mesh.scale.setScalar(0.62);
     // Same [x, y, z] scales as the satellite table in explosion().
@@ -1136,6 +1140,41 @@ export class YiftachHouse {
     });
     this.debris.setProgress(Math.min(1, elapsed / 2.5));
     this.fireLight.intensity = Math.min(1, elapsed * 3) * 150;
+  }
+
+  /**
+   * The explosion as a function of time, for chapter 2 where the player's own steps move the
+   * clock: `tx` = seconds since ignition (0 .. about 3.2). Returns one circle per fireball, in
+   * the order of this.fireballs: { x, z } world centre, r = radius of the fire front on the
+   * ground (0 = not born yet), ground = false for the jet through the ceiling (no hazard).
+   */
+  fireZones(tx) {
+    const radii = [
+      3.2 * Math.min(1.55, 0.2 + 0.42 * tx), // core over the coffee table
+      Math.min(9.2, 3.4 * Math.max(0, tx - 0.25)), // out of the patio opening, across the deck
+      Math.min(3.2, 1.6 * Math.max(0, tx - 0.3)), // living-room window
+      Math.min(2.8, 1.4 * Math.max(0, tx - 0.35)), // front window
+      Math.min(4.5, 2.2 * Math.max(0, tx - 0.2)), // through the ceiling
+    ];
+    return this.fireballs.map((ball, i) => ({ x: ball.mesh.position.x, z: ball.mesh.position.z, r: radii[i], ground: i !== 4 }));
+  }
+
+  /** Show the explosion as it is `tx` seconds after ignition (see fireZones). */
+  setExplosionTime(tx) {
+    this.fireGroup.visible = true;
+    this.fireCollider.enabled = false; // chapter 2 tests the fire itself (the lamp lets you in)
+    const zones = this.fireZones(tx);
+    this.fireballs.forEach((ball, i) => {
+      ball.baseFrozenTime ??= ball.frozenTime;
+      ball.frozen = true;
+      ball.frozenTime = ball.baseFrozenTime + tx * 0.9; // the flames boil forward with the clock
+      ball.mat.side = THREE.DoubleSide; // the player may stand inside
+      const scale = zones[i].r / ball.mesh.geometry.parameters.radius;
+      ball.mesh.visible = scale > 0.02;
+      ball.mesh.scale.setScalar(Math.max(0.001, scale));
+    });
+    this.debris.setProgress(Math.min(1, 0.02 + tx * 0.22));
+    this.fireLight.intensity = 24 + Math.min(1, tx * 2) * 50 + tx * 22;
   }
 
   /** Per-frame update; `time` is the world clock in seconds (drives the fireball shaders). */
