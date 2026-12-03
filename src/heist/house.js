@@ -165,7 +165,7 @@ const HHouse = {
     this.navBuild();
     this.reset(true);
     const self = this;
-    this._int = { scene: this.scene, update: dt => self.update(dt), camera: (dt, c, m) => self.camera(dt, c, m), touchButtons: () => self.touchButtons(), noSticks: () => !!self.mg,
+    this._int = { scene: this.scene, update: dt => self.update(dt), camera: (dt, c, m) => { self.camera(dt, c, m); self.cull(c); }, touchButtons: () => self.touchButtons(), noSticks: () => !!self.mg,
       pointerLock: true, exposure: this.EXP.out, grade: 0.32, bloomTh: 0.78 };
     (H.extraScenes || (H.extraScenes = [])).push(this.scene);
     H.interior = this._int; H.state = 'interior';
@@ -217,6 +217,7 @@ const HHouse = {
     for (const l of this._lights || []) { if (l.shadow && l.shadow.map) { try { l.shadow.map.dispose(); } catch (e) {} } }
     for (const c of this._cars) { try { if (c.dispose) c.dispose(); } catch (e) {} }
     if (this.scene) this.scene.traverse(o2 => { if (o2.isMesh && !o2.isSkinnedMesh && o2.geometry && o2.userData.hs) o2.geometry.dispose(); });
+    this._fl = null; this._layM = []; this._lootR = null;
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
     // the rigs the house made itself (Sami, a lab crew, a fallback driver): free their skeletons' bone textures (lent rigs go back untouched)
     const made = back.filter(m => m.mine).map(m => m.rig).concat(this.owner ? [this.owner.rig] : []);
@@ -266,11 +267,12 @@ const HHouse = {
 
   /* ======================================================================= geometry builder
      Static geometry is accumulated per "layer|material" and merged into one mesh each. Layers: y yard + street, g ground
-     floor, u upper floor, r roof. Boxes get world-planar UVs (textures tile in metres) and a baked face shade. */
+     floor (merged into y: neither is ever hidden), u upper floor, r roof. Boxes get world-planar UVs (textures tile in metres) and a baked face shade. */
   builder() {
     const T = this.H.T, acc = {}, cc = this._cc || (this._cc = new Map()), self = this;
     const lin = hex => { let c = cc.get(hex); if (!c) { c = new T.Color(hex).convertSRGBToLinear(); cc.set(hex, c); } return c; };
-    const A = key => acc[key] || (acc[key] = { p: [], n: [], u: [], c: [] });
+    // the ground floor and the yard are never hidden (only the upper floor + roof, in the overwatch view): one mesh per material for both
+    const A = key => { if (key.charCodeAt(0) === 103) key = 'y' + key.slice(1); return acc[key] || (acc[key] = { p: [], n: [], u: [], c: [] }); };
     const F = [[1, 0, 0, [1, -1, 1, 1, -1, -1, 1, 1, -1, 1, 1, 1], 0.78], [-1, 0, 0, [-1, -1, -1, -1, -1, 1, -1, 1, 1, -1, 1, -1], 0.74], [0, 1, 0, [-1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1], 1],
       [0, -1, 0, [-1, -1, -1, 1, -1, -1, 1, -1, 1, -1, -1, 1], 0.5], [0, 0, 1, [-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1], 0.9], [0, 0, -1, [1, -1, -1, -1, -1, -1, -1, 1, -1, 1, 1, -1], 0.84]];
     const TRI = [0, 1, 2, 0, 2, 3];
@@ -331,20 +333,40 @@ const HHouse = {
         const a = A(key), c = lin(col === undefined ? 0xffffff : col), kk = this.k, U = [[0, 0], [1, 0], [1, 1], [0, 1]];
         for (const i of TRI) { const q = P4[i]; a.p.push(q[0], q[1], q[2]); a.n.push(0, 1, 0); a.c.push(c.r * kk, c.g * kk, c.b * kk); a.u.push(U[i][0], U[i][1]); }
       },
-      // -> meshes: into the layer groups (static world) or one Group (props)
+      // append another builder's vertices (a prop built at the origin), turned by ry and moved to x, y, z -> [first vertex, count]
+      put(key, s, x, y, z, ry) {
+        const a = A(key), st = a.p.length / 3, cs = Math.cos(ry || 0), sn = Math.sin(ry || 0), P = s.p, N = s.n;
+        for (let i = 0; i < P.length; i += 3) { const px = P[i], pz = P[i + 2], nx = N[i], nz = N[i + 2]; a.p.push(x + px * cs + pz * sn, y + P[i + 1], z - px * sn + pz * cs); a.n.push(nx * cs + nz * sn, N[i + 1], -nx * sn + nz * cs); }
+        for (const v of s.u) a.u.push(v); for (const v of s.c) a.c.push(v);
+        return [st, P.length / 3];
+      },
+      // -> meshes. Props: one Group, a mesh per material. The static world (groups): ONE mesh per material for all the layers, its
+      // vertices in layer order y (yard + ground floor), u (upper floor), r (roof); the overwatch view hides the upper floor / the roof
+      // with the draw range (ovView). self._fl['layer|mat'] = { m, base } says where each layer's vertices start.
       flush(groups) {
-        const out = groups ? null : new T.Group();
-        for (const key in acc) {
-          const a = acc[key], k = key.split('|'), mat = self.M[k[1]]; if (!a.p.length || !mat) continue;
+        const out = groups ? null : new T.Group(), mk = (mat, name, P, N, U, Cc) => {
           const g = new T.BufferGeometry();
-          g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3));
-          g.setAttribute('uv', new T.Float32BufferAttribute(a.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(a.c, 3));
-          const m = new T.Mesh(g, mat); m.userData.hs = true; m.name = 'hs-' + key;
-          const soft = ['gl', 'emi', 'artE', 'water', 'glow', 'pwr', 'pwrG', 'pwrA', 'moonP', 'wash'].indexOf(k[1]) >= 0;
-          m.castShadow = !soft && k[1] !== 'pud' && self.q !== 'low'; m.receiveShadow = !soft && self.q !== 'low'; if (['gl', 'water', 'glow', 'pwrG', 'moonP', 'wash'].indexOf(k[1]) >= 0) m.renderOrder = 2;
-          if (k[1] === 'moonP') self._moonP = (self._moonP || []).concat([m]);
-          (groups ? (groups[k[0]] || groups.y) : out).add(m);
-          delete acc[key];
+          g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+          g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(Cc, 3));
+          const m = new T.Mesh(g, self.M[mat]); m.userData.hs = true; m.name = 'hs-' + name;
+          const soft = ['gl', 'emi', 'artE', 'water', 'glow', 'pwr', 'pwrG', 'pwrA', 'moonP', 'wash'].indexOf(mat) >= 0;
+          m.castShadow = !soft && mat !== 'pud' && self.q !== 'low'; m.receiveShadow = !soft && self.q !== 'low'; if (['gl', 'water', 'glow', 'pwrG', 'moonP', 'wash'].indexOf(mat) >= 0) m.renderOrder = 2;
+          if (mat === 'moonP') self._moonP = (self._moonP || []).concat([m]);
+          return m;
+        };
+        if (!groups) {
+          for (const key in acc) { const a = acc[key], k = key.split('|'); if (a.p.length && self.M[k[1]]) out.add(mk(k[1], key, a.p, a.n, a.u, a.c)); delete acc[key]; }
+          return out;
+        }
+        const byMat = {};
+        for (const key in acc) { const k = key.split('|'); if (acc[key].p.length && self.M[k[1]]) (byMat[k[1]] || (byMat[k[1]] = {}))[k[0]] = acc[key]; delete acc[key]; }
+        self._fl = self._fl || {}; self._layM = self._layM || [];
+        for (const mat in byMat) {
+          const Ls = byMat[mat], P = [], N = [], U = [], Cc = [], lay = [0, 0, 0];
+          ['y', 'u', 'r'].forEach((l, i) => { const a = Ls[l]; if (!a) return; self._fl[l + '|' + mat] = { base: P.length / 3 }; lay[i] = a.p.length / 3;
+            for (const v of a.p) P.push(v); for (const v of a.n) N.push(v); for (const v of a.u) U.push(v); for (const v of a.c) Cc.push(v); });
+          const m = mk(mat, mat, P, N, U, Cc); m.userData.lay = lay; groups.y.add(m); self._layM.push(m);
+          for (const l of ['y', 'u', 'r']) if (self._fl[l + '|' + mat] && !self._fl[l + '|' + mat].m) self._fl[l + '|' + mat].m = m;
         }
         return out;
       },
@@ -710,8 +732,6 @@ const HHouse = {
     D('gate', 0, 'x', FZ, -0.65, 0.65, 'gate');
     this.doors.find(d => d.id === 'guest').open = 1; this.doors.find(d => d.id === 'guest').target = 1;
     for (const d of this.doors) this.makeDoor(T, d);
-    // static meshes out of the builder
-    b.flush(G);
     // ---- sky: gradient dome, the moon, stars ----
     const sky = new T.Mesh(this.own(new T.SphereGeometry(180, 24, 12)), this.own(new T.MeshBasicMaterial({ map: this.X.sky, side: T.BackSide, fog: false, depthWrite: false })));
     sky.renderOrder = -10; sc.add(sky);
@@ -727,14 +747,45 @@ const HHouse = {
     const car = HModels.car('lux', {}); car.group.position.set(this.CAR.x, 0, this.CAR.z); car.group.rotation.y = this.CAR.h; sc.add(car.group); this._cars.push(car); this.carRig = car;
     try { car.setLights && car.setLights(false); } catch (e) {}
     const sami = HModels.car('sports', { color: 0xe9e6df }); sami.group.position.set(6.5, 0, 8.2); sami.group.rotation.y = Math.PI; sc.add(sami.group); this._cars.push(sami);
+    for (const c of this._cars) this.parkWheels(c);
     solid(0, 5.45, 5.9, 7.55, 10.5, 1.3, false);
     { const cx = this.CAR.x, cz = this.CAR.z; solid(0, cx - 2.5, cz - 0.95, cx + 2.5, cz + 0.95, 1.4, false); }
     this.nightInterior(T);
+    // the loot props go into the static meshes too (a taken one is collapsed to a point, see lootSync)
+    this._lootR = this.LOOT.map(r => { const raw = this.prop(r[1], true), ry = r[0] === 'cold' || r[0] === 'phone' ? 0.4 : 0, rs = [];
+      for (const key in raw) { const k = (r[2] ? 'u' : 'y') + key.slice(1); rs.push([k].concat(b.put(k, raw[key], r[3], r[2] * 3 + r[4], r[5], ry))); } return rs; });
+    // the static world out of the builder: one mesh per material (the street lamps, the night dressing and the loot included)
+    this._fl = {}; this._layM = [];
+    b.flush(G);
+    for (const rs of this._lootR) for (const q of rs) { const f = this._fl[q[0]], o = (f.base + q[1]) * 3; q.push(f.m.geometry.attributes.position.array.slice(o, o + q[2] * 3)); }
     H.linearize(sc);
     // the interior is darker than the night outside: the hemisphere (and, on low, the moon) are scaled down inside the walls
     this.nightU = { box: { value: new T.Vector4(C.HOUSE.x0 + 0.06, C.HOUSE.z0 + 0.06, C.HOUSE.x1 - 0.06, C.HOUSE.z1 - 0.06) }, k: { value: new T.Vector3(this.q === 'high' ? 1 : 0, this.AMB_IN, this.q === 'low' ? this.AMB_UP_LOW : 0) } };
     for (const k in G) G[k].traverse(o => { if (o.isMesh) this.nightPatch(o.material); });
     if (this._moonP) for (const m of this._moonP) m.visible = this.q !== 'high';   // high: the real moon shadow draws the window patches
+  },
+  // a parked car's wheels (+ brake calipers) never turn here: draw them as one mesh per material in the car's frame
+  parkWheels(car) {
+    const T = this.H.T; if (!car || !car.group || !car.wheels || !car.wheels.length) return;
+    const g = car.group; g.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(g.matrixWorld).invert(), rel = new T.Matrix4(), by = new Map(), src = [];
+    for (const w of car.wheels) w.pivot.traverse(o => { if (o.isMesh && o.visible && o.geometry && !Array.isArray(o.material)) src.push(o); });
+    const names = src.length ? Object.keys(src[0].geometry.attributes).filter(n => ['position', 'normal', 'uv', 'color'].indexOf(n) >= 0) : [];
+    if (!src.length || names.indexOf('position') < 0 || src.some(o => names.some(n => !o.geometry.attributes[n]) || o.geometry.morphAttributes.position)) return;
+    for (const o of src) {
+      rel.multiplyMatrices(inv, o.matrixWorld);
+      const gg = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); gg.applyMatrix4(rel);
+      const flip = rel.determinant() < 0, a = by.get(o.material) || { mesh: o, d: {} }; by.set(o.material, a);
+      for (const n of names) { const at = gg.attributes[n], k = at.itemSize, arr = at.array, out = a.d[n] || (a.d[n] = []);
+        for (let t = 0; t < at.count; t += 3) for (const j of flip ? [0, 2, 1] : [0, 1, 2]) for (let c = 0; c < k; c++) out.push(arr[(t + j) * k + c]); }
+      gg.dispose();
+    }
+    for (const [mat, a] of by) {
+      const geo = this.own(new T.BufferGeometry());
+      for (const n of names) geo.setAttribute(n, new T.Float32BufferAttribute(a.d[n], src[0].geometry.attributes[n].itemSize));
+      const m = new T.Mesh(geo, mat); m.name = 'wheels'; m.castShadow = a.mesh.castShadow; m.receiveShadow = a.mesh.receiveShadow; m.renderOrder = a.mesh.renderOrder; g.add(m);
+    }
+    for (const w of car.wheels) w.pivot.visible = false;
   },
   /* ---------------------------------------------------------------- the night: neighbours, standby lights, the interior's glow */
   HEMI: 0.2, AMB_IN: 0.7, AMB_UP_LOW: 2.2, EXP: { out: 1.2, in: 1.65, ov: 1.15 },
@@ -786,7 +837,7 @@ const HHouse = {
   },
   // the master bedroom TV left on (crypto news), its light leaking under the door; on low, the moon's window patches
   nightInterior(T) {
-    const C = this.C, MO = this.MOON, b = this.builder(); b.k = 1;
+    const C = this.C, MO = this.MOON, b = this._b; b.k = 1;
     const scr = new T.Mesh(this.own(new T.PlaneGeometry(1.3, 0.72)), this.own(new T.MeshBasicMaterial({ map: this.X.atlas, color: 0xffffff })));
     const ch = this.P.chart, uv = scr.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) > 0.5 ? ch[2] : ch[0], uv.getY(i) > 0.5 ? ch[3] : ch[1]);
     scr.rotation.y = -Math.PI / 2; scr.position.set(-1.645, 4.325, -2.5); this.G.u.add(scr); this.tvScr = scr;
@@ -810,7 +861,6 @@ const HHouse = {
       if (e1z * e2x - e1x * e2z < 0) P4.reverse();
       b.q4((L ? 'u' : 'g') + '|moonP', P4, 0x9fb4ff);
     }
-    b.flush(this.G);
   },
   // scale the hemisphere (and, on low, the moon) down inside the house: a shader patch on the house's own materials
   nightPatch(mat) {
@@ -863,15 +913,24 @@ const HHouse = {
     const C = this.C, y0 = d.L * C.FH, w = d.a1 - d.a0, lay = d.id === 'gate' ? 'y' : d.L ? 'u' : 'g';
     const piv = new T.Group(), mats = this.M;
     const leaf = (mat, col, ww, hh, th, ox) => { const m = new T.Mesh(this.own(new T.BoxGeometry(ww, hh, th)), mat === 'gl' ? mats.gl : this.own(new T.MeshStandardMaterial({ color: col, roughness: 0.6, metalness: mat === 'metal' ? 0.6 : 0 }))); m.position.set(ox, hh / 2, 0); m.castShadow = this.q !== 'low'; m.receiveShadow = this.q !== 'low'; return m; };
+    // several metal bars of one colour as one mesh (one draw call): [w, h, d, centre x, centre y]
+    const bars = (col, list) => {
+      const P = [], N = [], U = [];
+      for (const [ww, hh, th, x, y] of list) { const g0 = new T.BoxGeometry(ww, hh, th), g = g0.toNonIndexed(), at = g.attributes; g0.dispose();
+        for (let i = 0; i < at.position.count; i++) { P.push(at.position.getX(i) + x, at.position.getY(i) + y, at.position.getZ(i)); N.push(at.normal.getX(i), at.normal.getY(i), at.normal.getZ(i)); U.push(at.uv.getX(i), at.uv.getY(i)); }
+        g.dispose(); }
+      const geo = this.own(new T.BufferGeometry()); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2));
+      const m = new T.Mesh(geo, this.own(new T.MeshStandardMaterial({ color: col, roughness: 0.6, metalness: 0.6 }))); m.castShadow = this.q !== 'low'; m.receiveShadow = this.q !== 'low'; return m;
+    };
     if (d.kind === 'slide') {
       const hw = w / 2, gp = new T.Mesh(this.own(new T.BoxGeometry(hw - 0.08, 2.05, 0.03)), mats.gl); gp.position.set(hw / 2, 1.075, 0); piv.add(gp);
-      for (const [x, y, ww, hh] of [[0.02, 1.075, 0.05, 2.15], [hw - 0.02, 1.075, 0.05, 2.15], [hw / 2, 0.025, hw, 0.05], [hw / 2, 2.125, hw, 0.05]]) { const f = leaf('metal', 0x3a3d42, ww, hh, 0.07, x); f.position.y = y - hh / 2; piv.add(f); }
+      piv.add(bars(0x3a3d42, [[0.05, 2.15, 0.07, 0.02, 1.075], [0.05, 2.15, 0.07, hw - 0.02, 1.075], [hw, 0.05, 0.07, hw / 2, 0.025], [hw, 0.05, 0.07, hw / 2, 2.125]]));   // the frame
       piv.position.set(d.a0 + hw, y0, d.c); // the moving half slides over the fixed one
       const fixed = new T.Mesh(this.own(new T.BoxGeometry(hw - 0.08, 2.05, 0.03)), mats.gl); fixed.position.set(d.a0 + hw / 2, y0 + 1.075, d.c - 0.06); this.G.g.add(fixed);
       d.slide = hw;
     } else if (d.kind === 'gate') {
-      for (let i = 0; i < 8; i++) piv.add(leaf('metal', 0x2c2e32, 0.06, 1.5, 0.05, 0.08 + i * (w - 0.12) / 7));
-      const bar = leaf('metal', 0x2c2e32, w, 0.06, 0.06, w / 2); bar.position.y = 1.45; piv.add(bar); const bar2 = leaf('metal', 0x2c2e32, w, 0.06, 0.06, w / 2); bar2.position.y = 0.15; piv.add(bar2);
+      const L8 = []; for (let i = 0; i < 8; i++) L8.push([0.06, 1.5, 0.05, 0.08 + i * (w - 0.12) / 7, 0.75]);
+      piv.add(bars(0x2c2e32, L8.concat([[w, 0.06, 0.06, w / 2, 1.45], [w, 0.06, 0.06, w / 2, 0.15]])));   // the bars + two rails
       piv.position.set(d.a0, 0, d.c);
     } else {
       const ext = d.id === 'front' || d.id === 'back', col = d.id === 'front' ? 0x2b2522 : ext ? 0x6d6a66 : 0xf1eee8;
@@ -1056,7 +1115,7 @@ const HHouse = {
     b.fq('y|glow', -8.2, -10.2, -0.8, -7.6, 0.015, 0x6a4a20);
   },
   /* ---------------------------------------------------------------- loot props (each its own small group: it vanishes when taken) */
-  prop(kind) {
+  prop(kind, raw) {
     const b = this.builder(), P = this.P; b.k = 0.9;
     switch (kind) {
       case 'bowl': b.cy('y|vcg', 0, 0, 0, 0.13, 0.05, 0x2a2a2a, 10, 0.16); b.bx('y|vc', 0.02, 0.05, 0, 0.12, 0.02, 0.09, 0x6a4a2a); b.bx('y|vcg', -0.05, 0.06, 0.02, 0.06, 0.01, 0.025, 0xd0d4d8); break;
@@ -1086,7 +1145,27 @@ const HHouse = {
       case 'brush': b.bx('y|vcg', 0, 0, 0, 0.02, 0.02, 0.19, 0xf0c24a); b.bx('y|vc', 0, 0.02, 0.08, 0.018, 0.02, 0.03, 0xf4f4f4); break;
       default: b.bx('y|vc', 0, 0, 0, 0.2, 0.2, 0.2, 0x888888);
     }
-    return b.flush();
+    return raw ? b.acc : b.flush();
+  },
+
+  // the loot props are part of the static meshes (no draw call of their own): a taken one has its vertices collapsed to one
+  // point (nothing is drawn), a restored one gets them back; only the changed span of the position buffer is re-uploaded
+  lootSync() {
+    if (!this.loot || !this._fl) return;
+    const dirty = new Map();
+    for (const it of this.loot) {
+      const show = !it.taken; if (it.shown === show) continue; it.shown = show;
+      for (const [key, st, n, save] of it.rng) {
+        const f = this._fl[key]; if (!f || !f.m) continue;
+        const at = f.m.geometry.attributes.position, arr = at.array, o = (f.base + st) * 3;
+        if (show) arr.set(save, o); else for (let i = o; i < o + n * 3; i += 3) { arr[i] = save[0]; arr[i + 1] = save[1]; arr[i + 2] = save[2]; }
+        const d = dirty.get(at) || [Infinity, 0]; d[0] = Math.min(d[0], o); d[1] = Math.max(d[1], o + n * 3); dirty.set(at, d);
+      }
+    }
+    for (const [at, d] of dirty) {
+      const r = at.updateRange; if (r.count > 0) { const e = Math.max(r.offset + r.count, d[1]); r.offset = Math.min(r.offset, d[0]); r.count = e - r.offset; } else { r.offset = d[0]; r.count = d[1] - d[0]; }   // a span not uploaded yet: grow it
+      at.needsUpdate = true;
+    }
   },
 
   /* ---------------------------------------------------------------- lights (a fixed set: counts never change, so no shader recompiles) */
@@ -1122,7 +1201,7 @@ const HHouse = {
       L.tv = add(new T.SpotLight(0x7f9cff, 1.1, 7.5, 1.2, 1.0, 1.6)); L.tv.position.set(-1.8, 4.3, -2.5); L.tv.target.position.set(-6.5, 3.3, -2.5);  // Sami fell asleep with the TV on
     }
     // the street lamps (poles, sodium heads, the pools on the asphalt), their halos
-    const b = this.builder(); b.k = 1;
+    const b = this._b; b.k = 1;
     for (const [x, z, f] of this.LAMPS) {
       b.cy('y|vcg', x, 0, z, 0.09, 5.3, 0x34373c, 8); b.cy('y|vcg', x, 0, z, 0.16, 0.5, 0x34373c, 8);
       b.bx('y|vcg', x, 5.1, z + f * 0.45, 0.07, 0.07, 0.9, 0x34373c); b.bx('y|vcg', x, 4.98, z + f * 0.85, 0.34, 0.14, 0.62, 0x2c2f34);
@@ -1132,7 +1211,6 @@ const HHouse = {
       const h = new T.Sprite(this.M.halo); h.position.set(x, 4.9, z + f * 0.85); h.scale.setScalar(1.35); h.renderOrder = 3; sc.add(h);
       this.solid(0, x - 0.18, z - 0.18, x + 0.18, z + 0.18, 5, false);
     }
-    b.flush(this.G);
   },
 
   /* ======================================================================= actors: the owner, the dog, the camera, the fixtures, overlays */
@@ -1172,10 +1250,10 @@ const HHouse = {
     const cg = this.own(new T.CylinderGeometry(0.06, 1.7, 6, 18, 1, true)); cg.translate(0, -3, 0); cg.rotateX(-Math.PI / 2);
     this.beamU = null; this.beam = new T.Mesh(cg, low ? M.cone : this.beamMat(T)); this.beam.renderOrder = 5; this.beam.visible = false; sc.add(this.beam);
     this.obeam = new T.Mesh(cg, M.cone); this.obeam.renderOrder = 5; this.obeam.visible = false; sc.add(this.obeam);
-    this.loot = this.LOOT.map(r => {
-      const g = this.prop(r[1]); g.position.set(r[3], r[2] * 3 + r[4], r[5]); if (r[0] === 'cold' || r[0] === 'phone') g.rotation.y = 0.4; this.G[r[2] ? 'u' : 'g'].add(g);
+    this.loot = this.LOOT.map((r, i) => {
+      const rng = this._lootR[i];   // its vertices in the static meshes: [layer|material, first vertex, count, the positions]
       const gl = new T.Sprite(M.glint); gl.scale.setScalar(0.3); gl.position.set(r[3], r[2] * 3 + r[4] + 0.2, r[5]); gl.renderOrder = 6; sc.add(gl);
-      return { id: r[0], kind: r[1], L: r[2], x: r[3], y: r[2] * 3 + r[4], z: r[5], value: r[6], kg: r[7], gate: r[8] || null, g, gl, taken: false, by: null, mark: null, ph: Math.random() * 6 };
+      return { id: r[0], kind: r[1], L: r[2], x: r[3], y: r[2] * 3 + r[4], z: r[5], value: r[6], kg: r[7], gate: r[8] || null, rng, shown: true, gl, taken: false, by: null, mark: null, ph: Math.random() * 6 };
     });
     // the painting over the safe + the safe door
     { const b = this.builder(); b.k = 0.8; b.qd('y|art', 0, 0, 0, 0.9, 0.9, Math.PI / 2, this.P.logo); b.bx('y|vc', -0.02, -0.5, 0, 0.03, 1.0, 1.0, 0xc9a24a); const pg = b.flush(); pg.position.set(2.82, 1.45, 2.55); this.G.g.add(pg); this.painting = pg; }
@@ -1207,7 +1285,8 @@ const HHouse = {
     this.S = { t: 0, loud: false, spotted: false, alarmOn: false, police: -1, power: 0, powerCd: 0, key: false, gnome: false, painting: false, safe: false, safeT: 0, treats: C.TREATS, phone: false,
       inside: false, cpIn: false, camHits: 0, maxSus: 0, msg: [], ovFloor: 0, failT: 0, outT: 0, said: {}, creakI: -1 };
     for (const d of this.doors) { d.locked = !!d.lock; d.open = d.target = d.id === 'guest' ? 1 : 0; this.doorPose(d); }
-    for (const it of this.loot) { it.taken = false; it.by = null; it.mark = null; it.g.visible = true; }
+    for (const it of this.loot) { it.taken = false; it.by = null; it.mark = null; }
+    this.lootSync();
     this.painting.position.z = 2.55; this.safeDoor.rotation.y = 0;
     const st = this.START;
     this.members.forEach((m, k) => {
@@ -1247,7 +1326,7 @@ const HHouse = {
     if (!cp) { this.reset(false); this.retries++; this.phase = 'play'; this.lightsLoud(false); this.powerOn(); return; }
     const s = this.S; s.loud = false; s.spotted = false; s.alarmOn = false; s.police = -1; s.powerCd = 0; s.failT = 0; s.outT = 0; this.powerOn();
     s.key = cp.key; s.gnome = cp.gnome; s.painting = cp.painting; s.safe = cp.safe; s.treats = cp.treats; s.phone = cp.phone; s.camHits = cp.camHits;
-    this.loot.forEach((it, i) => { it.taken = cp.loot[i][0]; it.by = cp.loot[i][1]; it.g.visible = !it.taken; it.mark = null; });
+    this.loot.forEach((it, i) => { it.taken = cp.loot[i][0]; it.by = cp.loot[i][1]; it.mark = null; }); this.lootSync();
     this.members.forEach((m, i) => { const q = cp.mem[i]; Object.assign(m, { x: q.x, z: q.z, y: q.y, L: q.L, h: q.h, w: q.w, v: q.v, torch: q.torch }); m.items = q.items.slice(); m.vx = m.vz = 0; m.busy = 0; m.inCar = false; m.ai.mode = 'follow'; m.ai.path = null; m.ai.loot = null; if (m.bag) m.bag.visible = m.w > 0; });
     this.doors.forEach((d, i) => { d.locked = cp.doors[i][0]; d.target = d.open = cp.doors[i][1]; this.doorPose(d); });
     this.painting.position.z = s.painting ? 3.45 : 2.55; this.safeDoor.rotation.y = s.safe ? -1.9 : 0;
@@ -1592,7 +1671,7 @@ const HHouse = {
   take(id, mid) {
     const it = this.loot.find(l => l.id === id), m = this.member(mid); if (!it || it.taken || !m) return false;
     if (m.w + it.kg > m.cap) return false;
-    it.taken = true; it.by = mid; it.g.visible = false; it.gl.visible = false; it.mark = null;
+    it.taken = true; it.by = mid; it.gl.visible = false; it.mark = null; this.lootSync();
     m.items.push(id); m.w += it.kg; m.v += it.value; if (m.bag) m.bag.visible = true;
     this.sfx('lootGrab', 'coin', { vol: 0.6 }); this.sfx('zipBag', null, { vol: 0.4 });
     if (m === this.cur()) { this.noise(it.x, it.z, it.L, 1.4, this.C.WAKE.take, 'step'); this.toast('+' + this.money(it.value) + ' · ' + t('hs_l_' + id), '#7dffb0'); }
@@ -1978,6 +2057,7 @@ const HHouse = {
     this.placeRigs();
     const tOn = A && A.role === 'in' && A.torch && !A.inCar;
     L.torch.intensity = tOn ? 2.4 : 0; this.beam.visible = !!tOn;
+    if (L.torch.castShadow) L.torch.shadow.autoUpdate = !!tOn;      // off: no shadow pass (the light stays in the scene: no shader recompiles)
     if (tOn) {
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), py = -0.18 - Math.max(0, cam.pitch - 0.2) * 0.6, an = A.rig.flashAnchor, v = this._v;
       let hx = A.x + Math.sin(A.h) * 0.3 + Math.cos(A.h) * 0.16, hz = A.z + Math.cos(A.h) * 0.3 - Math.sin(A.h) * 0.16, hy = A.y + 1.2;
@@ -2025,6 +2105,22 @@ const HHouse = {
   },
 
   /* ======================================================================= the camera */
+  // the house hides the dog from a camera on its other side: then its eleven parts are not drawn at all (nor cast a moon shadow
+  // there). The box is the house shrunk by more than the dog's size, so no part of it can show past a corner or over the parapet.
+  cull(c) {
+    const D = this.dog; if (!D || !D.g || !c) return;
+    const B = this.C.HOUSE, p = c.position, g = D.g.position, m = 0.65;
+    const hits = y => { // the segment camera -> (dog x, y, dog z) through the box (slab test)
+      let t0 = 0, t1 = 1; const o = [p.x, p.y, p.z], d = [g.x - p.x, y - p.y, g.z - p.z], lo = [B.x0 + m, 0, B.z0 + m], hi = [B.x1 - m, 5.8, B.z1 - m];
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(d[i]) < 1e-6) { if (o[i] < lo[i] || o[i] > hi[i]) return false; continue; }
+        let a = (lo[i] - o[i]) / d[i], b = (hi[i] - o[i]) / d[i]; if (a > b) { const t = a; a = b; b = t; }
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return false;
+      }
+      return true;
+    };
+    D.g.visible = !!this.ov || this.inHouse(p.x, p.z, -0.3) || !(hits(g.y + 0.02) && hits(g.y + 1.0));   // overwatch: the upper floor may be hidden
+  },
   camera(dt, c, mouse) {
     if (!this.active) return;
     const H = this.H, cam = H.cam, A = this.cur(), rdt = H.realDt || dt; if (!A) return;
@@ -2131,7 +2227,7 @@ const HHouse = {
   ovView(on) {
     this.ov = on; const G = this.G, fl = this.S.ovFloor;
     G.r.visible = !on; G.u.visible = !on || fl === 1;
-    for (const it of this.loot) if (it.L === 1) it.g.visible = !it.taken && (!on || fl === 1);
+    for (const m of this._layM || []) { const c = m.userData.lay; m.geometry.setDrawRange(0, on ? (fl === 1 ? c[0] + c[1] : c[0]) : Infinity); }   // the static world: upper floor / roof by draw range
     this.xOwner.visible = this.xDog.visible = on;
     for (const m of this.members) if (m.dot) m.dot.visible = false;
     for (const mk of this.marks) mk.m.visible = false;
