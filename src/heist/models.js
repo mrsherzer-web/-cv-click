@@ -1237,6 +1237,10 @@
   function car(kind, opts) {
     if (!T) throw new Error('HModels.init(THREE) first');
     opts = opts || {};
+    if (kind === 'nox') { // chapter 3, mission 3: the HD hypercar (hd.js) once HHD.load is done, else a black 'sports'
+      if (window.HHD && HHD.ready && HHD.car) { const hn = HHD.car('nox', opts); if (hn) return hn; }
+      kind = 'sports'; opts = Object.assign({}, opts, { color: opts.color === undefined ? 0x111114 : opts.color });
+    }
     if (['sports', 'police', 'sedan', 'taxi', 'van', 'coupe', 'lux'].indexOf(kind) < 0) kind = 'sedan';
     if (kind === 'lux') { // the crew car: never consumes the traffic colour sequence
       const rl = assemble(kind, carGeometry(kind, 0).spec, carGeometry(kind, 0).G, opts.color === undefined ? 0x15161a : opts.color);
@@ -1771,6 +1775,10 @@
   function person(kind, opts) {
     if (!T) throw new Error('HModels.init(THREE) first');
     opts = opts || {};
+    if (kind === 'gefen') { // chapter 3, mission 3: the HD scan (hd.js) once HHD.load is done, else a dark-clothed civilian
+      if (window.HHD && HHD.ready && HHD.person) { const hg = HHD.person('gefen', opts); if (hg) return hg; }
+      kind = 'civ'; opts = Object.assign({}, opts, { seed: 7 });
+    }
     if (MULTI_BUILD[kind] && (kind !== 'ido' || opts.outfit === 'white')) return multiPerson(kind, opts); // chapter 4
     if (CREW2_KINDS.indexOf(kind) >= 0 || (opts.outfit === 'night' && CREW_KINDS.indexOf(kind) >= 0)) return crew2Person(kind, opts); // chapter 3, mission 2
     kind = ['hero', 'hacker', 'civ', 'cop', 'yoav', 'hadar', 'ido'].indexOf(kind) >= 0 ? kind : 'civ';

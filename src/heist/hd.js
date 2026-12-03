@@ -236,6 +236,9 @@
       height: geo.height, seatHeight: (HModels.SEAT_SURF || 0.44) * geo.S, outfit: proxy.outfit, masked: false, bag: null, laptop: null,
       pose: 'idle', fade: 0.22, wet: 0, drip: 0, blink: null, shadow,
     };
+    group.userData.hdRig = rig;
+    // the in-car camera sits in his head: fold the head away (head-bone scale; the hood stays)
+    rig.setHeadHidden = (on) => { bones[J.Head].scale.setScalar(on ? 0.001 : 1); rig.headHidden = !!on; return rig; };
     ['steer', 'reach', 'aimPitch', 'lefty', 'base'].forEach((k) => Object.defineProperty(rig, k, { enumerable: true, get: () => proxy[k], set: (v) => { proxy[k] = v; } }));
     // locomotion mixer
     const L = G.loco ? { mixer: new T.AnimationMixer(root), info: G.loco, act: {}, w: { idle: 1, walk: 0, run: 0 }, spd: 0, phase: 0, idleT: Math.random() * 3, lastAt: null, lastName: '' } : null;
@@ -497,8 +500,509 @@
   }
 
   HHD.GJ = GJ; HHD.J = J;
-  // the NOX is appended below
-  HHD._noxParts = {};
-  function prepNox(n) { HHD._nox = { gltf: n }; if (HHD._prepNox) HHD._prepNox(n); }
+  // the NOX lives in the second block below (shares these helpers)
+  function prepNox(n) { if (HHD._prepNox) HHD._prepNox(n); }
   HHD._T = () => T;
+  HHD._u = { clamp, lerp, smooth, envTex, track, shrink, blob };
+})();
+
+/* ======================================================================================================== the NOX */
+(function () {
+  'use strict';
+  const HHD = window.HHD, U = HHD._u, clamp = U.clamp, lerp = U.lerp;
+  let T = null;
+  // body space (metres, +z forward, driver side +x), measured on the model: roof 1.16 over z -0.2..0 (inside ~1.11), the
+  // windscreen base z 1.0 / y 0.87, the cabin ~0.72 half-width inside, axles z 1.212 / -1.548, door hinges (+-0.9, 0.674, 0.825).
+  // A 1.13 m car: the seats sit on the floor pan and lean back (the occupants are reclined with them, any rig).
+  const LAY = {
+    seat: [0.40, 0.11, 0.0], recline: 0.18,
+    eye: [0.40, 0.945, -0.12],
+    wheel: [0.40, 0.762, 0.275], wheelR: 0.165, wheelTilt: 0.42,
+    hinge: [0.9, 0.674, 0.825], doorUp: 1.31, doorOut: 0.13,
+  };
+  HHD.NOX = LAY;
+  const V = (x, y, z) => new T.Vector3(x, y, z);
+
+  // ---------------------------------------------------------------- geometry helpers
+  function deq(attr) { // quantized / interleaved attribute -> plain Float32 (r128 getX returns the raw stored value)
+    const arr = attr.isInterleavedBufferAttribute ? attr.data.array : attr.array, n = attr.count, k = attr.itemSize, o = new Float32Array(n * k);
+    const d = !attr.normalized ? 1 : arr instanceof Int16Array ? 32767 : arr instanceof Uint16Array ? 65535 : arr instanceof Int8Array ? 127 : arr instanceof Uint8Array ? 255 : 1;
+    const get = [attr.getX, attr.getY, attr.getZ, attr.getW];
+    for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) { const v = get[c].call(attr, i); o[i * k + c] = d === 1 ? v : Math.max(-1, v / d); }
+    return new T.BufferAttribute(o, k);
+  }
+  function bake(mesh) { // a GLTF part -> float geometry in car space
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', deq(mesh.geometry.attributes.position));
+    if (mesh.geometry.attributes.normal) g.setAttribute('normal', deq(mesh.geometry.attributes.normal));
+    g.setAttribute('uv', mesh.geometry.attributes.uv);
+    g.setIndex(mesh.geometry.index);
+    g.applyMatrix4(mesh.matrixWorld);
+    return g;
+  }
+  // box-projected uvs in metres (interior materials tile by world size)
+  function boxUV(g, s) {
+    const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      if (ax >= ay && ax >= az) { uv[i * 2] = p.getZ(i) * s; uv[i * 2 + 1] = p.getY(i) * s; }
+      else if (ay >= az) { uv[i * 2] = p.getX(i) * s; uv[i * 2 + 1] = p.getZ(i) * s; }
+      else { uv[i * 2] = p.getX(i) * s; uv[i * 2 + 1] = p.getY(i) * s; }
+    }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2)); return g;
+  }
+  function merge(list) {
+    const gs = list.filter(Boolean).map((g) => (g.index ? g.toNonIndexed() : g));
+    let n = 0; gs.forEach((g) => { n += g.attributes.position.count; });
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2); let o = 0;
+    gs.forEach((g) => {
+      if (!g.attributes.uv) boxUV(g, 1);
+      P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); UV.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count;
+    });
+    const m = new T.BufferGeometry();
+    m.setAttribute('position', new T.BufferAttribute(P, 3)); m.setAttribute('normal', new T.BufferAttribute(N, 3)); m.setAttribute('uv', new T.BufferAttribute(UV, 2));
+    smoothN(m, 0.6); m.computeBoundingSphere(); return m;
+  }
+  // soft edges: average the normals of coincident vertices whose faces meet at < ~53 deg (extrude bevels come out faceted)
+  function smoothN(g, cosA) {
+    const p = g.attributes.position.array, n = g.attributes.normal.array, cnt = p.length / 3, map = new Map(), out = new Float32Array(n.length);
+    for (let i = 0; i < cnt; i++) {
+      const k = Math.round(p[i * 3] * 2000) + ',' + Math.round(p[i * 3 + 1] * 2000) + ',' + Math.round(p[i * 3 + 2] * 2000);
+      let a = map.get(k); if (!a) map.set(k, a = []); a.push(i);
+    }
+    for (const a of map.values()) for (const i of a) {
+      let x = 0, y = 0, z = 0;
+      for (const j of a) { const d = n[i * 3] * n[j * 3] + n[i * 3 + 1] * n[j * 3 + 1] + n[i * 3 + 2] * n[j * 3 + 2]; if (d > cosA) { x += n[j * 3]; y += n[j * 3 + 1]; z += n[j * 3 + 2]; } }
+      const l = Math.hypot(x, y, z) || 1; out[i * 3] = x / l; out[i * 3 + 1] = y / l; out[i * 3 + 2] = z / l;
+    }
+    g.attributes.normal.array.set(out); g.attributes.normal.needsUpdate = true; return g;
+  }
+  // rounded box w x h x d (corner radius r), centred; then rotated (x, y, z) and moved to p
+  function rbox(w, h, d, r, p, rot) {
+    r = Math.max(0.002, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+    const s = new T.Shape(), x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
+    s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
+    s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+    const b = Math.min(r, d / 2 - 0.001);
+    const g = new T.ExtrudeGeometry(s, { depth: Math.max(0.001, d - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2, curveSegments: 3 });
+    g.translate(0, 0, -(d - 2 * b) / 2);
+    return place(g, p, rot);
+  }
+  function place(g, p, rot) {
+    if (rot) g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rot[0] || 0, rot[1] || 0, rot[2] || 0)));
+    if (p) g.translate(p[0], p[1], p[2]);
+    g.computeVertexNormals(); return g;
+  }
+  // a side profile [(z, y)...] extruded across x0..x1 (dash, visors)
+  function prof(pts, x0, x1, b) {
+    const s = new T.Shape(); pts.forEach((q, i) => (i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])));
+    b = b || 0.01;
+    const D = x1 - x0, g = new T.ExtrudeGeometry(s, { depth: Math.max(0.001, D - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2, curveSegments: 4 });
+    g.translate(0, 0, b);
+    g.applyMatrix4(new T.Matrix4().set(0, 0, -1, x1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
+    g.computeVertexNormals(); return g;
+  }
+  function tube(pts, r, seg) {
+    const c = new T.CatmullRomCurve3(pts.map((q) => V(q[0], q[1], q[2])), false, 'centripetal');
+    return new T.TubeGeometry(c, seg || pts.length * 8, r, 6, false);
+  }
+  function mirrorX(g) {
+    const m = g.clone(); m.applyMatrix4(new T.Matrix4().makeScale(-1, 1, 1));
+    const ix = m.index; if (ix) { const a = ix.array; for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } }
+    else { const p = m.attributes.position.array, n = m.attributes.normal && m.attributes.normal.array; for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { let t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; if (n) { t = n[i + 3 + k]; n[i + 3 + k] = n[i + 6 + k]; n[i + 6 + k] = t; } } }
+    return m;
+  }
+  const both = (g) => [g, mirrorX(g)];
+
+  // ---------------------------------------------------------------- procedural textures
+  function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function carbonTex() { // 2x2 twill, 256 px = 8 cm
+    const c = canvas(256, 256), x = c.getContext('2d'), n = 16, s = 256 / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const hor = ((i + j) % 4) < 2, g = hor ? x.createLinearGradient(0, j * s, 0, j * s + s) : x.createLinearGradient(i * s, 0, i * s + s, 0);
+      g.addColorStop(0, '#08090b'); g.addColorStop(0.5, hor ? '#26282d' : '#1a1c20'); g.addColorStop(1, '#08090b');
+      x.fillStyle = g; x.fillRect(i * s, j * s, s, s);
+      x.fillStyle = 'rgba(0,0,0,0.35)'; if (hor) x.fillRect(i * s, j * s, 1, s); else x.fillRect(i * s, j * s, s, 1);
+    }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  function suedeTex() {
+    const c = canvas(128, 128), x = c.getContext('2d'), d = x.createImageData(128, 128);
+    for (let i = 0; i < d.data.length; i += 4) { const v = 24 + Math.random() * 14; d.data[i] = v; d.data[i + 1] = v; d.data[i + 2] = v + 2; d.data[i + 3] = 255; }
+    x.putImageData(d, 0, 0);
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; return t;
+  }
+  function screenTex() { // the centre screen: dark UI, a track map, a telemetry strip
+    const c = canvas(256, 160), x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#0b0f16'); g.addColorStop(1, '#030507'); x.fillStyle = g; x.fillRect(0, 0, 256, 160);
+    x.strokeStyle = '#1c2633'; x.lineWidth = 1; for (let i = 0; i < 256; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 160); x.stroke(); }
+    for (let j = 0; j < 160; j += 16) { x.beginPath(); x.moveTo(0, j); x.lineTo(256, j); x.stroke(); }
+    x.strokeStyle = '#ffc94a'; x.lineWidth = 3; x.beginPath(); x.moveTo(20, 130); x.bezierCurveTo(60, 60, 110, 150, 150, 80); x.bezierCurveTo(175, 40, 210, 60, 236, 24); x.stroke();
+    x.fillStyle = '#ff3346'; x.beginPath(); x.arc(150, 80, 6, 0, 7); x.fill();
+    x.fillStyle = '#8aa0b8'; x.font = '600 13px Arial'; x.fillText('COASTAL RD  4.2 km', 12, 20); x.fillStyle = '#e8f0ff'; x.font = 'bold 15px Arial'; x.fillText('NOX', 210, 150);
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+  }
+  const GEARS = [14, 24, 34, 45, 57, 72, 999];
+  function drawCluster(c, spd, rpm, gear) {
+    const x = c.getContext('2d'), W = c.width, H = c.height;
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05070b'); g.addColorStop(1, '#010203'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const n = 36, w = (W - 40) / n;
+    for (let i = 0; i < n; i++) {
+      const on = i / n < rpm, hot = i >= n * 0.83, warm = i >= n * 0.66;
+      x.fillStyle = on ? (hot ? '#ff2b2b' : warm ? '#ffb020' : '#dff3ff') : '#121820';
+      const h = 10 + i * 0.5; x.fillRect(20 + i * w, 40 - h, w - 3, h);
+    }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#f4f8ff'; x.font = 'bold 86px Arial, sans-serif'; x.fillText(String(Math.round(Math.abs(spd) * 3.6)), W * 0.5, H * 0.63);
+    x.fillStyle = '#7c8aa0'; x.font = '600 17px Arial'; x.fillText('KM/H', W * 0.5, H * 0.92);
+    x.fillStyle = rpm > 0.83 ? '#ff2b2b' : '#ffc94a'; x.font = 'bold 64px Arial'; x.fillText(gear, W * 0.86, H * 0.63);
+    x.textAlign = 'left'; x.fillStyle = '#7c8aa0'; x.font = '600 15px Arial'; x.fillText('TRACK', 18, H * 0.58); x.fillStyle = '#3fd0ff'; x.fillText('ESC SPORT', 18, H * 0.76);
+  }
+
+  // ---------------------------------------------------------------- prepare (once, at HHD.load)
+  HHD._prepNox = function (gl) {
+    T = HHD._T();
+    gl.scene.updateMatrixWorld(true);
+    const P = {}; gl.scene.traverse((o) => { if (o.isMesh) P[o.name] = o; });
+    if (!P.body || !P.wheel_FL || !P.door_L) throw new Error('nox: parts missing');
+    const src = P.body.material, low = HHD.q === 'low';
+    if (low) { U.shrink(src.map, 1024); U.shrink(src.normalMap, 1024); }
+    // the shell: clear-coated paint (ORM: r = clear coat, g = roughness, b = metal), carbon, rubber, rims share one material
+    const mat = new T.MeshPhysicalMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap,
+      clearcoatMap: src.roughnessMap, clearcoat: 1, clearcoatRoughness: 0.03, roughness: 1, metalness: 1, envMapIntensity: 1.0 });
+    mat.normalScale.copy(src.normalScale);
+    const geo = { body: bake(P.body), wheels: {}, cal: {}, doors: {} };
+    const H = V(LAY.hinge[0], LAY.hinge[1], LAY.hinge[2]);
+    for (const [k, sd] of [['L', 1], ['R', -1]]) { const g = bake(P['door_' + k]); g.translate(-H.x * sd, -H.y, -H.z); geo.doors[k] = { g, p: V(H.x * sd, H.y, H.z) }; }
+    let wr = 0;
+    for (const k of ['FL', 'FR', 'RL', 'RR']) {
+      const g = bake(P['wheel_' + k]); g.computeBoundingBox(); const b = g.boundingBox, c = b.getCenter(V(0, 0, 0));
+      wr = Math.max(wr, (b.max.y - b.min.y) / 2);
+      g.translate(-c.x, -c.y, -c.z); geo.wheels[k] = { g, p: c };
+      const cm = P['cal_' + k]; if (cm) { const cg = bake(cm); cg.translate(-c.x, -c.y, -c.z); geo.cal[k] = cg; }
+    }
+    geo.body.computeBoundingBox();
+    const bb = geo.body.boundingBox;
+    HHD._nox = { mat, geo, wr, L: bb.max.z - bb.min.z, H: bb.max.y, W: 2.05, gltf: gl };
+  };
+
+  // shared interior geometry + materials (built on the first car)
+  function cabinKit() {
+    if (HHD._noxCab) return HHD._noxCab;
+    const env = U.envTex();
+    const carbonMap = carbonTex(); carbonMap.repeat.set(12.5, 12.5);
+    const M = {
+      carbon: U.track(new T.MeshPhysicalMaterial({ map: carbonMap, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 0.9 })),
+      suede: U.track(new T.MeshStandardMaterial({ map: suedeTex(), roughness: 0.96, metalness: 0, envMap: env, envMapIntensity: 0.35 })),
+      metal: U.track(new T.MeshStandardMaterial({ color: 0x9ea2a8, roughness: 0.28, metalness: 1, envMap: env })),
+      red: U.track(new T.MeshStandardMaterial({ color: 0x8a0a14, roughness: 0.55, metalness: 0.05, envMap: env, envMapIntensity: 0.5 })),
+      caliper: U.track(new T.MeshPhysicalMaterial({ color: 0xa00d18, roughness: 0.3, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.1, envMap: env })),
+      disc: U.track(new T.MeshStandardMaterial({ color: 0x2b2c2f, roughness: 0.6, metalness: 0.7, envMap: env })),
+      glass: U.track(new T.MeshStandardMaterial({ color: 0x06080b, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, envMap: env, envMapIntensity: 1.4 })),
+      screen: U.track(new T.MeshBasicMaterial({ map: screenTex() })),
+    };
+    const S = LAY.seat, th = LAY.recline;
+    // ---- the tub: floor, sills, the tunnel + centre stack, the rear bulkhead
+    const carbon = [], suede = [], metal = [], red = [];
+    carbon.push(rbox(1.42, 0.03, 1.5, 0.01, [0, 0.095, 0.24]));
+    carbon.push(rbox(0.26, 0.27, 1.12, 0.05, [0, 0.235, 0.16]));                      // tunnel
+    carbon.push(rbox(0.24, 0.34, 0.16, 0.04, [0, 0.52, 0.62], [0.42, 0, 0]));          // centre stack
+    carbon.push(rbox(1.42, 0.9, 0.03, 0.01, [0, 0.56, -0.47]));                        // bulkhead
+    // ---- the dash: one carbon sweep across the cabin, the column pod in front of the driver, the cowl
+    carbon.push(prof([[0.47, 0.70], [0.50, 0.80], [0.66, 0.845], [0.98, 0.862], [1.04, 0.84], [1.04, 0.44], [0.66, 0.40], [0.53, 0.52]], -0.71, 0.71, 0.02));
+    suede.push(prof([[0.50, 0.80], [0.66, 0.848], [0.98, 0.866], [0.98, 0.855], [0.66, 0.838], [0.505, 0.79]], -0.70, 0.70, 0.003));
+    // ---- the seats (carbon shells, suede cushions, red piping), in the occupant's frame: hip pivot at 0, reclined by th
+    const seat = (sx) => {
+      const p = [], q = [], r = [];
+      p.push(rbox(0.52, 0.86, 0.035, 0.015, [0, 0.41, -0.245], [-0.1, 0, 0]));          // shell back
+      p.push(rbox(0.50, 0.05, 0.50, 0.02, [0, -0.06, 0.11], [-0.12, 0, 0]));           // pan
+      for (const s of [-1, 1]) {
+        p.push(rbox(0.07, 0.6, 0.17, 0.03, [s * 0.255, 0.33, -0.15], [-0.1, s * 0.28, 0])); // back wings
+        p.push(rbox(0.07, 0.13, 0.44, 0.03, [s * 0.245, 0.0, 0.1], [-0.12, 0, 0]));       // cushion bolsters
+        q.push(rbox(0.13, 0.42, 0.05, 0.02, [s * 0.165, 0.5, -0.185], [-0.1, s * 0.22, 0]));
+        r.push(rbox(0.012, 0.6, 0.012, 0.004, [s * 0.105, 0.42, -0.158], [-0.1, 0, 0]));   // piping
+      }
+      q.push(rbox(0.34, 0.66, 0.06, 0.025, [0, 0.39, -0.19], [-0.1, 0, 0]));             // back cushion
+      q.push(rbox(0.40, 0.06, 0.44, 0.025, [0, -0.025, 0.1], [-0.12, 0, 0]));             // seat cushion
+      p.push(rbox(0.09, 0.03, 0.05, 0.01, [-0.09, 0.69, -0.17], [-0.1, 0, 0]), rbox(0.09, 0.03, 0.05, 0.01, [0.09, 0.69, -0.17], [-0.1, 0, 0])); // harness slots
+      const m = new T.Matrix4().makeRotationX(-th).premultiply(new T.Matrix4().makeTranslation(sx, S[1], S[2]));
+      [p, q, r].forEach((a) => a.forEach((g) => g.applyMatrix4(m)));
+      carbon.push(...p); suede.push(...q); red.push(...r);
+    };
+    seat(S[0]); seat(-S[0]);
+    // ---- pedals + footrest (driver), the start button, the drive-mode buttons
+    for (const [x, w] of [[0.33, 0.07], [0.47, 0.05]]) metal.push(rbox(w, 0.13, 0.012, 0.005, [x, 0.27, 0.80], [-0.75, 0, 0]));
+    metal.push(rbox(0.09, 0.14, 0.012, 0.005, [0.22, 0.25, 0.78], [-0.8, 0, 0]));
+    red.push(place(new T.CylinderGeometry(0.018, 0.018, 0.012, 20), [0, 0.375, 0.47]));
+    for (let i = 0; i < 3; i++) metal.push(rbox(0.035, 0.012, 0.022, 0.004, [-0.05 + i * 0.05, 0.372, 0.36]));
+    // ---- the column pod (cluster behind the wheel's top opening)
+    carbon.push(rbox(0.29, 0.09, 0.12, 0.03, [S[0], 0.865, 0.505], [0.32, 0, 0]));
+    carbon.push(place(new T.CylinderGeometry(0.032, 0.04, 0.24, 14), [S[0], 0.70, 0.40], [Math.PI / 2 - LAY.wheelTilt, 0, 0]));
+    const geo = { carbon: merge(carbon), suede: merge(suede), metal: merge(metal), red: merge(red) };
+    [geo.carbon, geo.suede, geo.metal, geo.red].forEach((g) => boxUV(g, 1));
+    // ---- the steering wheel: D-shaped suede rim, carbon spokes + hub, a red 12 o'clock band, aluminium shift paddles
+    const R = LAY.wheelR, rim = new T.TorusGeometry(R, 0.016, 10, 48);
+    const rp = rim.attributes.position; for (let i = 0; i < rp.count; i++) { const y = rp.getY(i); if (y < -0.11) rp.setY(i, -0.11 + (y + 0.11) * 0.3); }
+    rim.computeVertexNormals();
+    const band = new T.TorusGeometry(R, 0.0168, 8, 6, 0.16); band.rotateZ(Math.PI / 2 - 0.08);
+    const wc = [rbox(0.09, 0.06, 0.04, 0.018, [0, -0.02, 0.01]), rbox(0.33, 0.026, 0.018, 0.009, [0, -0.012, 0.004]), rbox(0.026, 0.1, 0.018, 0.009, [0, -0.075, 0.004])];
+    const pad = [rbox(0.045, 0.1, 0.008, 0.004, [0.13, 0.03, -0.05], [0, 0, -0.3]), rbox(0.045, 0.1, 0.008, 0.004, [-0.13, 0.03, -0.05], [0, 0, 0.3])]; // behind the rim (the rim group is flipped)
+    geo.wheel = { rim: boxUV(rim, 1), band, spokes: boxUV(merge(wc), 1), pads: merge(pad) };
+    // ---- the brakes: a ceramic disc + a red six-piston caliper (steers with the pivot, does not spin)
+    const disc = new T.CylinderGeometry(0.205, 0.205, 0.032, 40); disc.rotateZ(Math.PI / 2);
+    const cal = new T.ExtrudeGeometry(new T.Shape().absarc(0, 0, 0.245, -0.55, 0.55, false).lineTo(0.17 * Math.cos(0.55), 0.17 * Math.sin(0.55)).absarc(0, 0, 0.17, 0.55, -0.55, true),
+      { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 10 });
+    cal.translate(0, 0, -0.035); cal.rotateY(Math.PI / 2); cal.computeVertexNormals();
+    geo.brake = { disc, cal };
+    // ---- the cockpit-only inner shell: A-pillars, the header, the windscreen frame + glass, the rear-view mirror
+    const shell = [];
+    for (const s of [-1, 1]) shell.push(tube([[s * 0.69, 0.868, 0.975], [s * 0.655, 0.975, 0.66], [s * 0.6, 1.075, 0.33]], 0.03, 16));
+    shell.push(tube([[-0.6, 1.08, 0.31], [0, 1.1, 0.34], [0.6, 1.08, 0.31]], 0.026, 20));
+    shell.push(rbox(0.2, 0.06, 0.018, 0.012, [0, 1.025, 0.36], [0.12, 0, 0]), place(new T.CylinderGeometry(0.007, 0.007, 0.06, 6), [0, 1.065, 0.37]));
+    for (const s of [-1, 1]) shell.push(rbox(0.05, 0.3, 0.86, 0.02, [s * 0.69, 1.0, -0.12], [0, 0, s * 0.35]));   // roof rails
+    for (const s of [-1, 1]) shell.push(rbox(0.06, 0.42, 0.08, 0.025, [s * 0.7, 0.96, -0.6], [0.3, 0, s * 0.3]));   // B-pillars
+    geo.shell = boxUV(merge(shell), 1);
+    geo.liner = boxUV(merge([rbox(1.3, 0.02, 0.98, 0.01, [0, 1.112, -0.16])]), 1);
+    const gl = new T.BufferGeometry(), gv = [[-0.665, 0.875, 0.965], [0.665, 0.875, 0.965], [0.585, 1.07, 0.335], [-0.585, 1.07, 0.335]];
+    gl.setAttribute('position', new T.Float32BufferAttribute([].concat(gv[0], gv[1], gv[2], gv[0], gv[2], gv[3]), 3)); gl.computeVertexNormals();
+    geo.glass = gl;
+    // ---- door cards (in door space: built at car space, moved by the hinge)
+    const dc = (sd) => {
+      const H = V(LAY.hinge[0] * sd, LAY.hinge[1], LAY.hinge[2]);
+      const c = [rbox(0.035, 0.44, 0.98, 0.015, [sd * 0.745, 0.46, 0.22])], q = [rbox(0.012, 0.18, 0.62, 0.008, [sd * 0.726, 0.48, 0.2])];
+      const m = new T.Matrix4().makeTranslation(-H.x, -H.y, -H.z);
+      return { carbon: merge(c).applyMatrix4(m), suede: merge(q).applyMatrix4(m), strip: tube([[sd * 0.725, 0.615, -0.2], [sd * 0.722, 0.62, 0.3], [sd * 0.724, 0.6, 0.62]], 0.0035, 20).applyMatrix4(m) };
+    };
+    geo.doorL = dc(1); geo.doorR = dc(-1);
+    [geo.doorL, geo.doorR].forEach((d) => { boxUV(d.carbon, 1); boxUV(d.suede, 1); });
+    // ---- ambient strip along the dash face
+    geo.strip = tube([[-0.62, 0.705, 0.468], [-0.3, 0.712, 0.472], [0, 0.714, 0.474], [0.3, 0.712, 0.472], [0.62, 0.705, 0.468]], 0.0035, 40);
+    // ---- the LED light signatures (front: twin-blade DRL chevrons; rear: a full-width bar + C-lamps; reverse strips)
+    const head = [], tail = [], rev = [];
+    head.push(...both(tube([[0.733, 0.588, 1.905], [0.78, 0.607, 1.805], [0.84, 0.644, 1.722], [0.872, 0.674, 1.678]], 0.0065)));
+    head.push(...both(tube([[0.716, 0.428, 1.966], [0.746, 0.449, 1.954], [0.786, 0.463, 1.89], [0.84, 0.461, 1.843], [0.873, 0.431, 1.838]], 0.006)));
+    tail.push(tube([[-0.6, 0.649, -2.272], [-0.3, 0.65, -2.268], [0, 0.65, -2.266], [0.3, 0.65, -2.268], [0.6, 0.649, -2.272]], 0.0065, 40));
+    tail.push(...both(tube([[0.72, 0.79, -1.982], [0.85, 0.785, -1.94], [0.925, 0.73, -1.962], [0.945, 0.62, -2.018], [0.905, 0.55, -2.045]], 0.008)));
+    rev.push(rbox(0.16, 0.012, 0.01, 0.004, [0.3, 0.632, -2.214]), rbox(0.16, 0.012, 0.01, 0.004, [-0.3, 0.632, -2.214]));
+    geo.leds = { head: merge(head), tail: merge(tail), rev: merge(rev) };
+    HHD._noxCab = { M, geo };
+    return HHD._noxCab;
+  }
+
+  // ---------------------------------------------------------------- HHD.car
+  HHD.car = function (kind, opts) {
+    if (kind !== 'nox' || !HHD._nox) return null;
+    try { return makeNox(opts || {}); } catch (e) { console.error('HHD.car', e); return null; }
+  };
+  const CPAINT = 'uniform vec3 hdPaint; uniform float hdMix, hdDmg, hdCut; uniform mat4 hdInv; varying vec3 hdW;\n';
+  function makeNox(opts) {
+    T = HHD._T();
+    const N = HHD._nox, K = cabinKit(), M = K.M, G = K.geo, env = U.envTex();
+    const group = new T.Group(); group.name = 'car-nox';
+    const body = new T.Group(); body.name = 'body'; group.add(body);
+    // per-car paint: the shell material + a tint / damage pass on the clear-coated texels only
+    const paint = U.track(N.mat.clone()); paint.envMap = env; paint.name = 'nox-paint';
+    const uni = { hdPaint: { value: new T.Color(0, 0, 0) }, hdMix: { value: 0 }, hdDmg: { value: 0 }, hdCut: { value: 0 }, hdInv: { value: new T.Matrix4() } };
+    paint.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uni);
+      sh.vertexShader = 'varying vec3 hdW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  hdW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = CPAINT + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (hdCut > 0.5) { vec3 hdB = (hdInv * vec4(hdW, 1.0)).xyz; if (abs(hdB.x) < 0.86 && hdB.y > 0.8 && hdB.z > -0.78 && hdB.z < 1.05) discard; }`).replace('#include <map_fragment>', `#include <map_fragment>
+  #ifdef USE_CLEARCOATMAP
+    float hdP = step(0.85, texture2D(clearcoatMap, vUv).r);
+    float hdL = clamp((sqrt(dot(diffuseColor.rgb, vec3(0.3333))) - 0.035) / 0.035, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, hdPaint * (0.55 + 0.45 * hdL), hdMix * hdP);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.075, 0.062), hdDmg * 0.6 * hdP);
+  #endif`);
+    };
+    paint.customProgramCacheKey = () => 'hd-nox-paint';
+    const own = new Set();
+    const add = (geo, mat, name, par, cast) => { const m = new T.Mesh(geo, mat); m.name = name; m.castShadow = !!cast; (par || body).add(m); if (!par || par === body) own.add(m); return m; };
+    const shellMesh = add(N.geo.body, paint, 'shell', body, true);
+    // doors (scissor: hinge at the front-bottom corner, up ~75 deg and slightly out)
+    const doors = { L: 0, R: 0 }, doorNode = {};
+    for (const [k, sd] of [['L', 1], ['R', -1]]) {
+      const d = new T.Group(); d.name = 'door_' + k; d.position.copy(N.geo.doors[k].p); body.add(d); own.add(d);
+      add(N.geo.doors[k].g, paint, 'doorSkin', d, true);
+      const cg = sd > 0 ? G.doorL : G.doorR;
+      add(cg.carbon, M.carbon, 'doorCard', d); add(cg.suede, M.suede, 'doorSuede', d);
+      doorNode[k] = d; d.userData.strip = add(cg.strip, null, 'doorStrip', d);
+    }
+    // the cabin
+    const cabin = new T.Group(); cabin.name = 'cockpit'; body.add(cabin); own.add(cabin);
+    add(G.carbon, M.carbon, 'tub', cabin); add(G.suede, M.suede, 'trim', cabin); add(G.metal, M.metal, 'metal', cabin); add(G.red, M.red, 'piping', cabin);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+    const clusterTex = new T.CanvasTexture(cv); clusterTex.encoding = T.sRGBEncoding; clusterTex.anisotropy = 4;
+    const clusterMat = U.track(new T.MeshBasicMaterial({ map: clusterTex }));
+    const cl = add(new T.PlaneGeometry(0.235, 0.0735), clusterMat, 'cluster', cabin);
+    cl.position.set(LAY.seat[0], 0.873, 0.442); cl.rotation.set(-0.32, Math.PI, 0);
+    const scr = add(new T.PlaneGeometry(0.2, 0.125), M.screen, 'screen', cabin);
+    scr.position.set(0, 0.62, 0.548); scr.rotation.set(-0.42, Math.PI, 0); scr.translateZ(0.006);
+    const stripMat = U.track(new T.MeshBasicMaterial({ color: new T.Color(1.6, 0.12, 0.18) }));
+    add(G.strip, stripMat, 'ambient', cabin);
+    doorNode.L.userData.strip.material = stripMat; doorNode.R.userData.strip.material = stripMat;
+    // steering wheel (turns with rig.setSteer) + paddles
+    const sw = new T.Group(); sw.name = 'steeringWheel'; sw.position.set(LAY.wheel[0], LAY.wheel[1], LAY.wheel[2]); sw.rotation.x = LAY.wheelTilt; cabin.add(sw);
+    const swRim = new T.Group(); swRim.rotation.y = Math.PI; sw.add(swRim);
+    add(G.wheel.rim, M.suede, 'wheelRim', swRim); add(G.wheel.band, M.red, 'wheelBand', swRim); add(G.wheel.spokes, M.carbon, 'wheelSpokes', swRim); add(G.wheel.pads, M.metal, 'paddles', swRim);
+    sw.userData.rim = swRim;
+    // the cockpit-only inner shell
+    const shellIn = new T.Group(); shellIn.name = 'shellIn'; shellIn.visible = false; body.add(shellIn); own.add(shellIn);
+    add(G.shell, M.carbon, 'pillars', shellIn); add(G.liner, M.suede, 'liner', shellIn);
+    const wsg = add(G.glass, M.glass, 'windscreen', shellIn); wsg.renderOrder = 3;
+    // lights
+    const ledHead = U.track(new T.MeshBasicMaterial({ color: 0xffffff })), ledTail = U.track(new T.MeshBasicMaterial({ color: 0xffffff })), ledRev = U.track(new T.MeshBasicMaterial({ color: 0xffffff }));
+    add(G.leds.head, ledHead, 'ledHead'); add(G.leds.tail, ledTail, 'ledTail'); add(G.leds.rev, ledRev, 'ledRev');
+    // wheels: pivot (steers) > spin (rolls) > the model's wheel; calipers + discs on the pivot
+    const wheels = [];
+    for (const k of ['FL', 'FR', 'RL', 'RR']) {
+      const w = N.geo.wheels[k], sd = k[1] === 'L' ? 1 : -1;
+      const pivot = new T.Object3D(); pivot.name = k.toLowerCase(); pivot.position.copy(w.p); group.add(pivot);
+      const spin = new T.Object3D(); pivot.add(spin);
+      const mesh = new T.Mesh(w.g, paint); mesh.name = 'wheel_' + k; mesh.castShadow = true; spin.add(mesh);
+      const disc = new T.Mesh(G.brake.disc, M.disc); disc.position.x = -sd * 0.05; spin.add(disc);
+      const cal = new T.Mesh(G.brake.cal, M.caliper); cal.position.x = -sd * 0.045; cal.rotation.x = k[0] === 'F' ? -0.35 : Math.PI + 0.35; pivot.add(cal);
+      if (N.geo.cal[k]) pivot.add(new T.Mesh(N.geo.cal[k], paint));
+      wheels.push({ pivot, spin, mesh });
+    }
+    const sh = U.blob(2.35, 5.2, 0.95); group.add(sh);
+    const st = { lights: false, brake: false, rev: false, dmg: 0, cockpit: false, gauge: { s: -1, r: -1, g: '', t: -1 } };
+    const sync = () => {
+      const h = st.lights ? 3.2 : 1.15; ledHead.color.setRGB(h * 0.92, h * 0.96, h);
+      const t = (st.lights ? 1.5 : 0.22) + (st.brake ? 2.8 : 0); ledTail.color.setRGB(t, t * 0.03, t * 0.04);
+      const r = st.rev ? 2.4 : 0.05; ledRev.color.setRGB(r, r, r);
+    };
+    // occupants (any rig parented to the body at a seat) recline with the seat: a 1.13 m roof
+    const fitOccupants = () => {
+      for (const o of body.children) {
+        if (own.has(o) || o.rotation.x !== 0 || o.userData.hdUpright) continue;
+        const sx = o.position.x >= 0 ? LAY.seat[0] : -LAY.seat[0];
+        if (Math.abs(o.position.x - sx) > 0.22 || Math.abs(o.position.z - LAY.seat[2]) > 0.35) continue;
+        const shh = LAY.seat[1] - o.position.y; if (shh < 0.15 || shh > 0.75) continue;
+        o.rotation.x = -LAY.recline; o.position.y = LAY.seat[1] - shh * Math.cos(LAY.recline); o.position.z += shh * Math.sin(LAY.recline);
+      }
+    };
+    const umw = body.updateMatrixWorld;
+    body.updateMatrixWorld = function (f) { fitOccupants(); voice(); expire(); return umw.call(this, f); };
+    let voiced = false;
+    const voice = () => {
+      const me = !!(window.HVehicle && HVehicle.player && HVehicle.player.rig === rig);
+      if (me !== voiced) { voiced = me; if (window.HAudio && HAudio.engineVoice) try { HAudio.engineVoice(me ? 'hyper' : null); } catch (e) { /* audio is optional */ } }
+    };
+    const expire = () => { if (st.cockpit && HHD.now() - (rig._cockT || 0) > 0.35 && !rig._cockHold) endCockpit(rig); };
+    const C = new T.Color();
+    const rig = {
+      kind: 'nox', hd: true, isNox: true, group, body, wheels, paint, shell: shellMesh, cockpit: cabin, shellIn, cluster: clusterTex, shadow: sh,
+      meshes: { paint: shellMesh }, lampMaterial: ledHead, glowMaterial: ledTail, engineVoice: 'hyper', doors, steeringWheel: sw,
+      dims: { length: 4.75, width: 2.05, height: Math.round(N.H * 100) / 100, wheelBase: wheels[0].pivot.position.z - wheels[2].pivot.position.z,
+        track: wheels[0].pivot.position.x - wheels[1].pivot.position.x, trackRear: wheels[2].pivot.position.x - wheels[3].pivot.position.x, wheelRadius: N.wr },
+      door: { x: 2.05 / 2 + 0.55, z: 0.2 },
+      seats: { driver: LAY.seat.slice(), passenger: [-LAY.seat[0], LAY.seat[1], LAY.seat[2]] },
+      layout: LAY,
+      setSteer(a) { swRim.rotation.z = clamp(a || 0, -1.2, 1.2) * 2.2; return rig; },
+      setLights(on) { st.lights = !!on; sync(); return rig; },
+      setBrake(on) { st.brake = !!on; sync(); return rig; },
+      setReverse(on) { st.rev = !!on; sync(); return rig; },
+      setSiren() { return rig; },
+      setDamage(d) { st.dmg = d = clamp(d || 0, 0, 1); uni.hdDmg.value = d; paint.roughness = 1 + d * 0.7; paint.clearcoat = 1 - d * 0.75; paint.clearcoatRoughness = 0.03 + d * 0.3; return rig; },
+      setColor(hex) {
+        C.set(hex === undefined ? 0x050506 : hex).convertSRGBToLinear();
+        uni.hdPaint.value.copy(C); uni.hdMix.value = Math.max(C.r, C.g, C.b) > 0.012 ? 1 : 0; return rig;
+      },
+      // k: 0 shut .. 1 open (scissor: up ~75 deg about the hinge + a little outward)
+      setDoor(side, k) {
+        const s = side === 'R' ? 'R' : 'L', d = doorNode[s]; k = clamp(+k || 0, 0, 1); doors[s] = k;
+        const e = k * k * (3 - 2 * k);
+        d.rotation.set(e * LAY.doorUp, 0, (s === 'L' ? -1 : 1) * e * LAY.doorOut);
+        return rig;
+      },
+      setCockpit(on) { st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); return rig; },
+      // speed m/s, rpm 0..1, gear label; throttled redraw
+      setGauges(spd, rpm, gear) {
+        spd = Math.abs(spd || 0);
+        if (rpm === undefined || gear === undefined) {
+          let gi = 0; while (spd > GEARS[gi]) gi++;
+          const lo = gi ? GEARS[gi - 1] : 0, hi = GEARS[gi] > 900 ? 95 : GEARS[gi];
+          if (rpm === undefined) rpm = spd < 0.3 ? 0.12 : clamp(0.28 + 0.66 * (spd - lo) / (hi - lo), 0, 1);
+          if (gear === undefined) gear = spd < 0.3 ? 'N' : String(gi + 1);
+        }
+        const g = st.gauge, now = HHD.now(), sk = Math.round(spd * 3.6), rk = Math.round(rpm * 36);
+        if ((sk === g.s && rk === g.r && gear === g.g) || (now - g.t < 0.06 && now >= g.t)) return rig;
+        g.s = sk; g.r = rk; g.g = gear; g.t = now; drawCluster(cv, spd, rpm, gear); clusterTex.needsUpdate = true; return rig;
+      },
+      dispose() {
+        [paint, clusterMat, stripMat, ledHead, ledTail, ledRev].forEach((m) => { HHD.live.delete(m); m.dispose(); });
+        clusterTex.dispose(); body.updateMatrixWorld = umw;
+        if (voiced && window.HAudio && HAudio.engineVoice) try { HAudio.engineVoice(null); } catch (e) { /* optional */ }
+        if (st.cockpit) endCockpit(rig);
+      },
+    };
+    rig._uni = uni; rig._own = own;
+    // the driver's head in the POV shot: an HD rig folds its head, any other rig hides
+    let hidden = null;
+    const occupantHead = (o) => {
+      if (hidden && hidden !== o) { const r = hidden.userData.hdRig; if (r && r.setHeadHidden) r.setHeadHidden(false); else hidden.visible = true; hidden = null; }
+      if (o && hidden !== o) { const r = o.userData.hdRig; if (r && r.setHeadHidden) r.setHeadHidden(true); else o.visible = false; hidden = o; }
+    };
+    rig._occupantHead = occupantHead;
+    rig.driver = () => { for (const o of body.children) if (!own.has(o) && o.position.x > 0.2 && Math.abs(o.position.z - LAY.seat[2]) < 0.5) return o; return null; };
+    rig.setColor(opts.color); sync(); rig.setGauges(0);
+    return rig;
+  }
+
+  // ---------------------------------------------------------------- the in-car camera
+  // HHD.cockpitCam(car | rig, camera, dt, { mode: 'pov' | 'face' | 'wheel' | 'side', look: -1..1, hold }) - call each frame
+  // after the game's own camera update; the inner shell + the cluster show, the camera sits in the car (follows its pitch /
+  // roll, sways with the lateral load); not calling it for ~0.35 s (or passing camera = null) restores the camera.
+  const CV = {};
+  function endCockpit(rig) {
+    rig.setCockpit(false);
+    const c = rig._cockCam; if (c && c.userData.hdSaved) { const s = c.userData.hdSaved; c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); delete c.userData.hdSaved; }
+    rig._cockCam = null;
+  }
+  // the driver's eye in body space: an HD driver's head bone (+ eye offset), else the layout's
+  function eyeOf(rig) {
+    const d = rig.driver(), r = d && d.userData.hdRig, L = LAY.eye;
+    if (!r || !r.boneWorld) return CV.e.set(L[0], L[1], L[2]);
+    if (r.update) r.update();
+    rig.body.updateMatrixWorld(true); r.boneWorld('Head', CV.e); rig.body.worldToLocal(CV.e);
+    return CV.e.set(CV.e.x, CV.e.y + 0.075, CV.e.z + 0.085);
+  }
+  HHD.cockpitCam = function (car, cam, dt, o) {
+    const rig = car && (car.rig || car);
+    if (!rig || !rig.isNox) return false;
+    if (!cam) { endCockpit(rig); return false; }
+    T = HHD._T(); o = o || {};
+    if (!CV.a) { CV.a = new T.Vector3(); CV.b = new T.Vector3(); CV.u = new T.Vector3(); CV.e = new T.Vector3(); CV.q = new T.Quaternion(); }
+    if (rig._cockCam && rig._cockCam !== cam) endCockpit(rig);
+    if (!cam.userData.hdSaved) cam.userData.hdSaved = { fov: cam.fov, near: cam.near };
+    rig._cockCam = cam; rig._cockT = HHD.now(); rig._cockHold = !!o.hold;
+    if (!rig.shellIn.visible) rig.setCockpit(true);
+    dt = clamp(dt || 0, 0, 0.1);
+    // lateral load -> head sway, speed -> a little shake
+    let sway = 0, spd = 0;
+    if (car.rig) {
+      spd = Math.abs(car.vF || 0);
+      const lat = (car.vR || 0) * 0.02 + (car.steerVis || 0) * spd * 0.012;
+      rig._sway = lerp(rig._sway || 0, clamp(lat, -0.05, 0.05), clamp(dt * 3, 0, 1)); sway = rig._sway;
+      rig.setGauges(spd);
+    }
+    const tt = HHD.now(), sh = Math.min(spd / 60, 1) * 0.0025, L = LAY, mode = o.mode || 'pov';
+    let e, t, fov;
+    if (mode === 'face') { e = [0.16, 0.975, 0.6]; t = [L.seat[0] + sway, 0.9, -0.15]; fov = 50; }
+    else if (mode === 'wheel') { e = [-0.02, 0.98, 0.1]; t = [L.wheel[0], L.wheel[1] + 0.02, L.wheel[2] + 0.05]; fov = 44; }
+    else if (mode === 'side') { e = [-0.38, 0.96, -0.2]; t = [0.55, 0.86, 0.75]; fov = 58; }
+    else {
+      const lk = clamp(o.look || 0, -1, 1), ey = eyeOf(rig);
+      e = [ey.x - sway * 0.5, ey.y + Math.sin(tt * 31) * sh, ey.z]; t = [ey.x - lk * 1.4 - sway * 4, ey.y - 0.2, ey.z + 4]; fov = 66;
+    }
+    rig._occupantHead(mode === 'pov' ? rig.driver() : null);
+    rig.body.updateMatrixWorld(true);
+    rig._uni.hdInv.value.copy(rig.body.matrixWorld).invert();
+    CV.a.set(e[0], e[1], e[2]).applyMatrix4(rig.body.matrixWorld); CV.b.set(t[0], t[1], t[2]).applyMatrix4(rig.body.matrixWorld);
+    rig.body.getWorldQuaternion(CV.q); CV.u.set(0, 1, 0).applyQuaternion(CV.q);
+    cam.position.copy(CV.a); cam.up.copy(CV.u); cam.lookAt(CV.b); cam.up.set(0, 1, 0);
+    if (cam.fov !== (o.fov || fov) || cam.near !== 0.03) { cam.fov = o.fov || fov; cam.near = 0.03; cam.updateProjectionMatrix(); }
+    return true;
+  };
 })();

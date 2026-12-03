@@ -102,9 +102,12 @@ const HVehicle = {
     van: { max: 36, accel: 7, brake: 18, rev: 8, grip: 6.0, drift: 2.0, steer: 0.55, mass: 2.1, hp: 110 },
     // chapter 3 crew car: quicker than the sedans, heavy and planted, long controllable handbrake slides
     lux: { max: 56, accel: 13.5, brake: 29, rev: 11, grip: 8.6, drift: 1.45, steer: 0.6, mass: 1.5, hp: 120 },
+    // chapter 3 mission 3: the NOX hypercar - faster than 'sports', glued to the road, slides that stay catchable
+    nox: { max: 68, accel: 18, brake: 34, rev: 13, grip: 9.4, drift: 1.35, steer: 0.62, mass: 1.25, hp: 110 },
   },
   // build a rig: HModels if present, else a simple fallback so the chapter still runs
   rig(kind, opts) {
+    if (kind === 'nox' && window.HHD && HHD.ready && HHD.car) { try { const r = HHD.car('nox', opts || {}); if (r) { r.fromModels = true; return r; } } catch (e) { console.error(e); } }
     if (window.HModels && HModels.car) { try { const r = HModels.car(kind, opts || {}); if (r) { r.fromModels = true; return r; } } catch (e) { console.error(e); } }
     return this.fallbackRig(kind, opts);
   },
