@@ -69,7 +69,7 @@ const HBeach = {
     let g = s.get(key); if (!g) { g = { p: [], n: [], u: [], c: [], w: [], i: [], key }; s.set(key, g); }
     return g;
   },
-  chunk(z) { return Math.max(0, Math.min(9, Math.floor((z + 300) / 70))); },
+  chunk(z) { return Math.max(0, Math.min(4, Math.floor((z + 300) / 140))); },   // 140 m slices: frustum culling vs draw calls
   G(mat, z) { return this.sink(mat + '|' + this.chunk(z === undefined ? -175 : z)); },
   // append any (indexed or not) BufferGeometry transformed by m4, with a flat colour; uvMode: 'w' = world planar metres / sc
   addGeo(g, geo, m4, col, uvMode, sc, win) {
@@ -1131,7 +1131,7 @@ const HBeach = {
     let sd = 1; const seed = () => (sd = (sd * 7 + 3) % 97);
     // diners
     // diners: the café BELLAMAR first (the video's terrace is full), then the other terraces, up to a cap per quality
-    const cap = q === 'low' ? 16 : q === 'med' ? 34 : 62, order = this.seats.slice().sort((a, b) => (a.cafe === 'bellamar' ? 0 : 1) - (b.cafe === 'bellamar' ? 0 : 1) + (R() - 0.5) * 0.5);
+    const cap = q === 'low' ? 14 : q === 'med' ? 26 : 56, order = this.seats.slice().sort((a, b) => (a.cafe === 'bellamar' ? 0 : 1) - (b.cafe === 'bellamar' ? 0 : 1) + (R() - 0.5) * 0.5);
     let nd = 0;
     for (const s of this.seats) s.used = false;
     for (const s of order) {
@@ -1145,7 +1145,7 @@ const HBeach = {
     for (let k = 0; k < (dens < 0.5 ? 1 : 2); k++) { const rig = this.mkRig(11 + k * 13); if (!rig) return; this.addP({ kind: 'waiter', rig, x: 266.6, z: -173.5 + k * 4, h: 0, pose: 'idle', speed: 1.25, wait: 1 + k * 3, route: null }); }
     // strollers: west sidewalk lanes (x 270.95 south / 272.25 north), the east promenade (x 289.3 / 290.6)
     const lanes = [[271.2, -1, -262, -96], [272.35, 1, -262, -96], [289.1, -1, -262, -14], [290.2, 1, -262, -14]];
-    const nW = Math.round(26 * dens);
+    const nW = Math.round(24 * dens);
     for (let k = 0; k < nW; k++) {
       const L = lanes[k % 4], z = HX.lerp(L[2] + 4, L[3] - 4, R()), sp = 1.15 + R() * 0.45;
       if (Math.abs(z - this.start.z) < 6 && L[0] < 280) continue;
@@ -1165,7 +1165,7 @@ const HBeach = {
     // phone filmers by the café (they turn and film whatever the commotion is - the NOX, the cruisers, the chopper)
     for (const [x, z] of [[270.2, -168.2], [270.5, -183.4], [272.6, -165.0]]) { const rig = this.mkRig(seed()); if (!rig) return; this.addP({ kind: 'film', rig, x, z, h: Math.PI / 2, pose: 'idle', k: 1, film: 0 }); this.phone(rig); }
     // the beach: sunbathers on towels, people sitting, joggers, a volleyball game
-    const nB = Math.round(16 * dens);
+    const nB = Math.round((q === 'high' ? 16 : 11) * dens);
     for (let k = 0; k < nB; k++) {
       const x = 297 + R() * 30, z = -250 + R() * 190; if (Math.abs(x - 306) < 7 && Math.abs(z + 168) < 6) continue;
       const rig = this.mkRig(seed()); if (!rig) return;
@@ -1227,10 +1227,13 @@ const HBeach = {
         if (o.coverT <= 0) { o.coverT = 0; if (o.seat) { o.x = o.seat.x; o.z = o.seat.z; o.h = o.seat.h; o.pose = o.rig.base; } else if (o.kind === 'walk') { o.lane = o.lane; } }
       } else this.behave(o, dt, t);
       // LOD
-      const vis = d < (this.q === 'high' ? 150 : 105); if (g.visible !== vis) g.visible = vis; if (!vis) continue;
+      const vis = d < (this.q === 'high' ? 100 : 75); if (g.visible !== vis) g.visible = vis; if (!vis) continue;
+      // shadows: real shadow-map casters only close by (draw calls), the blob further out, nothing past 60 m
+      const cast = d < (this.q === 'high' ? 28 : 18); if (o.rig.mesh && o.rig.mesh.castShadow !== cast && (window.HReal && HReal.on)) o.rig.mesh.castShadow = cast;
       if (d > 55 && ((fr + o.tick) & 3)) { this.place(o); continue; }
       this.place(o);
       try { o.rig.setPose(o.pose, t + o.ph, o.k); if (o.blend && o.rig.blendPose) o.rig.blendPose(o.blend, t + o.ph, o.bk || 1, 1, 'upper'); } catch (e) { o.pose = 'idle'; }
+      if (d > 40 && o.rig.shadow) o.rig.shadow.visible = false;
     }
     if (this.volley) this.updVolley(dt);
   },
@@ -1302,10 +1305,11 @@ const HBeach = {
       if (z > -12 && z < 12) continue;
       if ((z > -210 && z < -140) ? R() < 0.7 : R() < 0.3) spots.push([285.65, z, Math.PI]);
     }
-    const n = q === 'low' ? 6 : q === 'med' ? 12 : 22, near = spots.sort((a, b) => Math.abs(a[1] + 176) - Math.abs(b[1] + 176)).slice(0, n);
+    const n = q === 'low' ? 4 : q === 'med' ? 8 : 15, near = spots.sort((a, b) => Math.abs(a[1] + 176) - Math.abs(b[1] + 176)).slice(0, n);
     for (const [x, z, h] of near) {
       const v = HVehicle.make(kinds[Math.floor(R() * kinds.length)], x, z + (R() - 0.5) * 0.6, h + (R() - 0.5) * 0.03, { color: cols[Math.floor(R() * cols.length)], seed: Math.floor(R() * 99) });
       v.inp.handbrake = true; v.parked = true; v.bcParked = true; if (v.rig.setLights) v.rig.setLights(false);
+      v.bcMeshes = []; v.rig.group.traverse(o => { if (o.isMesh) v.bcMeshes.push(o); });
       this.parkedCars.push(v);
     }
   },
@@ -1315,7 +1319,9 @@ const HBeach = {
     const movers = this._mv || (this._mv = []); movers.length = 0;
     if (pl.inCar) movers.push(pl.inCar);
     if (window.HAI) { for (const v of HAI.police) if (Math.abs(v.x - px) < 90 && Math.abs(v.z - pz) < 90) movers.push(v); for (const v of HAI.traffic) if (Math.abs(v.x - px) < 90 && Math.abs(v.z - pz) < 90) movers.push(v); }
+    const cam = H.camera, lod = ((this._pf = (this._pf || 0) + 1) % 20) === 0;
     for (const v of this.parkedCars) {
+      if (lod && cam && window.HReal && HReal.on) { const d = Math.hypot(v.x - cam.position.x, v.z - cam.position.z), c = d < 32; if (v.bcCast !== c) { v.bcCast = c; for (const m of v.bcMeshes) if (m.material && !m.material.transparent) m.castShadow = c; } v.rig.group.visible = d < 140; }
       if (Math.abs(v.x - px) > 90 || Math.abs(v.z - pz) > 90) continue;
       for (const o of movers) if (o !== v && Math.abs(o.x - v.x) < 6.5 && Math.abs(o.z - v.z) < 6.5) HVehicle.collidePair(o, v, H.events || []);
       if (Math.hypot(v.vx, v.vz) > 0.05 || v.wrecked) { v.inp.throttle = 0; v.inp.handbrake = true; HVehicle.step(v, dt, H.events || []); HVehicle.sync(v, dt); }
