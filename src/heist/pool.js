@@ -327,7 +327,7 @@ const HPool = {
         const r = orig.apply(this, arguments), U = P._wu; if (U) U.uReflOn.value = 0;
         if (r !== true || !P.built || !U) return r;
         const c = this.camera.position;
-        if (!(c.x > 262 && c.x < 352 && c.z > 135 && c.z < 230 && c.y > P.WY + 0.03 && window.HReal && HReal.on && HReal.outdoor)) return r;
+        if (!(c.x > 262 && c.x < 352 && c.z > 135 && c.z < 230 && c.y > P.WY + 0.03 && window.HReal && HReal.on && HReal.outdoor && HReal.reflMask)) return r; // med: no club in the image
         const rc = this.reflCam; rc.projectionMatrix.copy(this.camera.projectionMatrix);
         pt.set(0, P.WY + 0.003, 0); pl.setFromNormalAndCoplanarPoint(n, pt); pl.applyMatrix4(rc.matrixWorldInverse);
         cl.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant);
@@ -540,8 +540,8 @@ Object.assign(HPool, {
       col += col * uSunCol * c * caus * uCaus * up * exp(-dep * 0.3) * smoothstep(0.0, 0.12, dep);
       vec3 Tr = exp(-uSig * L);
       col = col * Tr + uScat * (1.0 - Tr);
-      // bodies (not the tiles): the lit pool's turquoise veil over them, thicker with the path
-      if (caus < 0.9 && above > 0.5) col = mix(col, uScat * 2.6 + uSunCol * vec3(0.006, 0.035, 0.04), (1.0 - exp(-L * 0.6)) * 0.5);
+      // bodies (not the tiles): a turquoise cast that deepens with the path (multiplicative: it keeps their shading)
+      if (caus < 0.9 && above > 0.5) { float k = 1.0 - exp(-L * 0.6); col *= mix(vec3(1.0), vec3(0.3, 0.85, 0.95), k); col += uSunCol * vec3(0.002, 0.014, 0.016) * k; }
       return col;
     }`,
   // the basin: refraction of the tiles through the waves, caustics, pool lights, absorption along the view path
