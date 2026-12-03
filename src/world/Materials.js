@@ -126,7 +126,7 @@ totalEmissiveRadiance *= vLit * uLights;`,
     this.charred = n({
       map: e.get('charred'),
       bumpMap: e.get('charred'),
-      bumpScale: 6,
+      bumpScale: 3,
       emissiveMap: e.get('charredEmissive'),
       emissive: 16734740,
       emissiveIntensity: 1.6,

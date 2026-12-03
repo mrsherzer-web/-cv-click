@@ -16,6 +16,7 @@ import { Flames } from './Fire.js';
 import { YiftachHouse } from './YiftachHouse.js';
 import { Sky } from './Sky.js';
 import { Particles } from './Particles.js';
+import { GroundCover } from './GroundCover.js';
 const nextFrame = () => new Promise((e) => requestAnimationFrame(() => e()));
 const PRESETS = {
   prologue: {
@@ -96,11 +97,11 @@ const PRESETS = {
     density: 0.0028,
     hemiSky: 10466008,
     hemiGround: 4865072,
-    hemi: 1.1,
-    moon: 0.9,
+    hemi: 1.7,
+    moon: 2.3,
     moonColor: 16762010,
-    moonDir: [0.9, 0.12, -0.2],
-    exposure: 1,
+    moonDir: [0.9, 0.24, -0.2],
+    exposure: 1.1,
     stars: 0,
     moonVis: 0,
     farVis: 0.6,
@@ -138,7 +139,7 @@ const PRESETS = {
     pastGrade: 0,
     ember: 0.15,
     lights: 0,
-    burn: 1,
+    burn: 0.55, // a week of wind and ash: scorched earth, not the fresh black of that night
   },
 };
 export class World {
@@ -352,6 +353,16 @@ export class World {
       ...this.landmarks.spots,
       ...this.yiftach.spots,
     };
+    // Dry weeds around the camera (built last: it asks the finished colliders where it may grow).
+    this.groundCover = new GroundCover(
+      r,
+      c,
+      i,
+      p.kinds.thistle.map((e) => e.geometry),
+      p.material,
+      this.qualityName,
+    );
+    this.scene.add(this.groundCover.group);
     this.setEra('prologue');
     await n('מוכן.', 1);
   }
@@ -360,6 +371,7 @@ export class World {
     let t = PRESETS[e];
     this.frozen = e === 'past';
     this.colliders.era = e === 'present' ? 'present' : 'past';
+    this.groundCover?.center.set(Infinity, Infinity); // the colliders differ per era: replant
     this.groups.past.visible = e !== 'present';
     this.groups.present.visible = e === 'present';
     this.yiftach.setFrozenExplosion(e === 'past');
@@ -374,6 +386,7 @@ export class World {
     for (let e of this.smoulderFlames);
     this.flames.mesh.visible = e === 'present';
     this.applyPreset(t);
+    this.mats.charred.color.setScalar(1);
     this.basePreset = t;
     if (this.dawn > 0) {
       this.setDawn(this.dawn, this.dawnTarget);
@@ -440,6 +453,8 @@ export class World {
     }
     this.applyPreset(r);
     let dusk = target === 'dusk';
+    // In daylight charred wood is grey-brown ash, not the pure black it is at night.
+    this.mats.charred.color.setScalar(1 + (dusk ? 1.7 : 0.9) * e);
     this.sky.uniforms.uDawn.value = dusk ? e * 0.3 : e;
     this.sky.uniforms.uSun.value = dusk ? e : Math.max(0, (e - 0.75) / 0.25);
     this.sky.uniforms.uSunDir.value.set(dusk ? -0.96 : 0.95, dusk ? 0.085 : 0.04, dusk ? 0.2 : -0.2).normalize();
@@ -459,6 +474,7 @@ export class World {
     this.flames.update(t);
     this.particles.update(e, t, n.position, this.frozen);
     this.vegetation.updateCulling(n.position, this.renderer.q.drawDist);
+    this.groundCover.update(n.position);
     let a = r || n.position;
     if (this.moon.castShadow) {
       let e = 140 / this.renderer.q.shadowSize;
