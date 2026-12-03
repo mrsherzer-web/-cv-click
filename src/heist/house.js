@@ -37,7 +37,7 @@
     hs_loud: 'הלך השקט!', hs_loudSub: 'רוצו לרכב!', hs_done: 'יצאתם נקי!', hs_doneSub: 'סמי לא יבין מה קרה עד הבוקר', hs_doneLoud: 'יצאתם ברעש',
     hs_mg_lock: 'מנעול', hs_mg_lockH: 'לחצו כשהמחוג על הקשת הירוקה', hs_mg_safe: 'כספת', hs_mg_safeH: 'סובבו לאט · כשהחוגה ירוקה — נעלו',
     hs_mg_miss: 'פספוס! זה עשה רעש', hs_mg_ok: 'נפתח!', hs_mg_set: 'נעל', hs_mg_pin: 'פין {n}/{m}', hs_mg_num: 'מספר {n}/{m}', hs_mg_dolev: 'דולב היה עושה את זה מהר יותר',
-    hs_sw_wait: 'מחכים כאן', hs_sw_follow: 'באים אחריכם', hs_marked: '{n} ייקח את זה', hs_noone: 'אין מי שפנוי עם מקום בתיק', hs_keyGot: 'מפתח לדלת הראשית!',
+    hs_sw_wait: 'מחכים כאן', hs_sw_follow: 'באים אחריכם', hs_marked: '{n} ייקח את זה', hs_noone: 'אין מי שפנוי עם מקום בתיק', hs_noReach: 'אף אחד לא יכול להגיע לזה עכשיו', hs_gaveUp: '{n}: אין לי איך להגיע לשם', hs_p_heavy: 'כבד מדי · נשארו {n} ק״ג בתיק', hs_heavy: 'כבד מדי! נשארו רק {n} ק״ג בתיק', hs_p_empty: 'התיקים עוד ריקים', hs_empty: 'לא נוסעים עם תיקים ריקים — קחו משהו קודם', hs_keyGot: 'מפתח לדלת הראשית!',
     hs_ov_title: 'תצפית', hs_ov_floor0: 'קומת קרקע', hs_ov_floor1: 'קומה שנייה',
     hs_help: 'WASD תנועה · Shift ריצה · רווח/C התגנבות · T פנס · E פעולה · Q שותף ייקח / חכו־בואו · R חטיף לכלב · 1–4 / Tab החלפה',
     hs_helpT: 'שמאל: תנועה · ימין: מבט · צהוב: פעולה · לבן: התגנבות',
@@ -74,7 +74,7 @@
     hs_loud: 'IT WENT LOUD!', hs_loudSub: 'Run for the car!', hs_done: 'OUT CLEAN!', hs_doneSub: "Sami won't know what happened until morning", hs_doneLoud: 'OUT — LOUDLY',
     hs_mg_lock: 'LOCK', hs_mg_lockH: 'Press when the needle is on the green arc', hs_mg_safe: 'SAFE', hs_mg_safeH: 'Turn slowly · when the dial glows green, lock it in',
     hs_mg_miss: 'Miss! That made noise', hs_mg_ok: 'Open!', hs_mg_set: 'LOCK IN', hs_mg_pin: 'Pin {n}/{m}', hs_mg_num: 'Number {n}/{m}', hs_mg_dolev: 'Dolev would be faster at this',
-    hs_sw_wait: 'Holding here', hs_sw_follow: 'Right behind you', hs_marked: '{n} will grab it', hs_noone: 'Nobody free with room in the bag', hs_keyGot: 'A key to the front door!',
+    hs_sw_wait: 'Holding here', hs_sw_follow: 'Right behind you', hs_marked: '{n} will grab it', hs_noone: 'Nobody free with room in the bag', hs_noReach: 'Nobody can get to that right now', hs_gaveUp: "{n}: I can't get there", hs_p_heavy: 'Too heavy · {n} kg left in the bag', hs_heavy: 'Too heavy! Only {n} kg left in the bag', hs_p_empty: 'The bags are still empty', hs_empty: "We don't drive off with empty bags. Take something first", hs_keyGot: 'A key to the front door!',
     hs_ov_title: 'OVERWATCH', hs_ov_floor0: 'Ground floor', hs_ov_floor1: 'Upper floor',
     hs_help: 'WASD move · Shift run · Space/C sneak · T torch · E action · Q partner grabs it / wait–follow · R dog treat · 1–4 / Tab switch',
     hs_helpT: 'Left: move · Right: look · Yellow: action · White: sneak',
@@ -1594,23 +1594,27 @@ const HHouse = {
 
   /* ---------------------------------------------------------------- partners: follow, wait, loot what you mark, run to the car */
   command() {
-    const A = this.cur(), it = this.act && this.act.kind === 'loot' ? this.act.it : this.lookLoot(A);
+    const A = this.cur(), it = this.act && this.act.kind === 'loot' && !this.act.it.mark ? this.act.it : this.lookLoot(A);
     if (it) {
-      let best = null, bd = 1e9;
-      for (const m of this.members) { if (m === A || m.role !== 'in' || m.inCar || m.ai.mode === 'loot') continue; if (m.w + it.kg > m.cap) continue; const d = Math.hypot(m.x - it.x, m.z - it.z) + Math.abs(m.L - it.L) * 6; if (d < bd) { bd = d; best = m; } }
-      if (!best) { this.toast(t('hs_noone'), '#ff8a5c'); return; }
-      best.ai.mode = 'loot'; best.ai.loot = it.id; best.ai.path = null; it.mark = best.id;
+      let best = null, bd = 1e9, room = false;
+      for (const m of this.members) { if (m === A || m.role !== 'in' || m.inCar || m.ai.mode === 'loot' || m.ai.mode === 'exit') continue; if (m.w + it.kg > m.cap) continue; room = true;
+        const p = this.findPath(m.x, m.z, m.L, it.x, it.z, it.L); if (!p) continue;   // a locked door / another floor with no way round
+        let d = 0; for (let k = 1; k < p.length; k++) d += Math.hypot(p[k].x - p[k - 1].x, p[k].z - p[k - 1].z); if (d < bd) { bd = d; best = m; } }
+      if (!best) { this.toast(t(room ? 'hs_noReach' : 'hs_noone'), '#ff8a5c'); return; }
+      best.ai.mode = 'loot'; best.ai.loot = it.id; best.ai.path = null; best.ai.fails = 0; it.mark = best.id;
       this.toast(t('hs_marked', { n: this.nameOf(best.id) }), best.acc); this.sfx('whisper', 'ui', { vol: 0.5 }); return;
     }
+    // no item: wait here / follow me; it also calls back a partner sent for loot
     const wait = !this.members.some(m => m !== A && m.role === 'in' && m.ai.mode === 'wait');
-    for (const m of this.members) if (m !== A && m.role === 'in' && m.ai.mode !== 'loot' && m.ai.mode !== 'exit') { m.ai.mode = wait ? 'wait' : 'follow'; m.ai.path = null; }
+    for (const m of this.members) if (m !== A && m.role === 'in' && !m.inCar && m.ai.mode !== 'exit') { this.dropLoot(m); m.ai.mode = wait ? 'wait' : 'follow'; m.ai.path = null; }
     this.toast(t(wait ? 'hs_sw_wait' : 'hs_sw_follow'), '#cfe3ff'); this.sfx('whisper', 'ui', { vol: 0.5 });
   },
-  lookLoot(A) { // the item the torch / the camera points at, within 7 m on this floor
+  lookLoot(A) { // the item the torch / the camera points at, within 7 m on this floor, that you can see (no wall or closed door between)
     const cam = this.H.cam, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); let best = null, bs = 0.93;
-    for (const it of this.loot) { if (it.taken || it.mark || it.L !== A.L || (it.gate === 'safe' && !this.S.safe)) continue; const dx = it.x - A.x, dz = it.z - A.z, d = Math.hypot(dx, dz); if (d > 7 || d < 0.01) continue; const c = (dx * fx + dz * fz) / d; if (c > bs) { bs = c; best = it; } }
+    for (const it of this.loot) { if (it.taken || it.mark || it.L !== A.L || (it.gate === 'safe' && !this.S.safe)) continue; const dx = it.x - A.x, dz = it.z - A.z, d = Math.hypot(dx, dz); if (d > 7 || d < 0.01) continue; const c = (dx * fx + dz * fz) / d; if (c > bs && this.seg(A.L, A.x, A.z, it.x - dx / d * 0.25, it.z - dz / d * 0.25, 'wall') >= 0.999) { bs = c; best = it; } }
     return best;
   },
+  dropLoot(m) { if (m.ai.mode !== 'loot') return; const it = this.loot.find(l => l.id === m.ai.loot); if (it && it.mark === m.id) it.mark = null; m.ai.loot = null; },
   aiStep(m, dt) {
     const A = this.cur(), C = this.C, ai = m.ai, S = this.S;
     if (m.inCar) return;
@@ -1635,7 +1639,13 @@ const HHouse = {
     ai.replan -= dt;
     if (!ai.path || ai.replan <= 0 || Math.hypot(ai.gx - gx, ai.gz - gz) > 1.5 || ai.gl !== gL) {
       ai.path = this.findPath(m.x, m.z, m.L, gx, gz, gL); ai.pi = 1; ai.replan = 1.2 + m.k * 0.2; ai.gx = gx; ai.gz = gz; ai.gl = gL;
-      if (!ai.path) { m.spd = 0; ai.replan = 1.5; return; }
+      if (!ai.path) {
+        m.spd = 0; ai.replan = 1.5;
+        // sent for an item nobody can reach any more (a door was shut behind it): give up and come back
+        if (ai.mode === 'loot' && (ai.fails = (ai.fails || 0) + 1) >= 2) { this.dropLoot(m); ai.mode = 'follow'; ai.replan = 0; this.toast(t('hs_gaveUp', { n: this.nameOf(m.id) }), m.acc || '#ff8a5c'); }
+        return;
+      }
+      ai.fails = 0;
     }
     const P = ai.path; while (ai.pi < P.length - 1 && Math.hypot(P[ai.pi].x - m.x, P[ai.pi].z - m.z) < 0.35) ai.pi++;
     const w = P[Math.min(ai.pi, P.length - 1)]; let dx = w.x - m.x, dz = w.z - m.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
