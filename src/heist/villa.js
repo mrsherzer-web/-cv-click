@@ -1609,8 +1609,9 @@
       pl('pool', '#5fe3ff', this._poolLightPos.x, 0.35, this._poolLightPos.z, 1.35, 12, 'hml');
       pl('vest', '#ffcf9e', 7.1, 2.8, -10.3, 0.85, 7.5, 'hm');
       pl('garage', '#e4ecff', 15, 3.2, -11.7, 0.95, 10.5, 'hm');
-      pl('cine', '#ffc08a', 14.2, 2.9, -3.2, 0.55, 9, 'hml');
-      pl('screen', '#8aa8ff', 16.4, 1.6, -3.25, 0.0, 8, 'hml');
+      pl('cine', '#ffc08a', 13.6, 2.9, -3.2, 1.0, 9, 'hml');
+      pl('screen', '#8aa8ff', 16.2, 1.5, -3.25, 0.0, 10, 'hml');
+      pl('pin', '#ffd9b0', 16.0, 2.95, -0.45, 0.0, 4.6, 'hm'); // the presenter's key light (pitch only)
       pl('firetable', '#ff8a3a', -12, 0.85, 3.4, 0.9, 6, 'h');
       pl('court', '#ffcf9e', 7.0, 3.0, -14.6, 0.9, 11, 'hm');
       pl('palm', '#ffb36a', -0.9, 0.6, -32.6, 0.6, 9, 'h');
@@ -1633,7 +1634,8 @@
       if (L.fire) L.fire.intensity = L.fire.userData.I * fk * fl;
       if (L.firetable) L.firetable.intensity = L.firetable.userData.I * (0.85 + 0.15 * Math.sin(t * 11.3 + 2));
       const dim = S.dim; // 0 = lights up .. 1 = the pitch (the cinema goes dark, the screen lights the room)
-      if (L.cine) L.cine.intensity = L.cine.userData.I * (1 - 0.88 * dim);
+      if (L.cine) L.cine.intensity = L.cine.userData.I * (1 - 0.6 * dim);
+      if (L.pin) L.pin.intensity = 1.25 * dim;
       if (this.cineStars) this.cineStars.material.uniforms.uDim.value = 1 + dim * 0.6;
       if (this._probeT > 0) { this._probeT -= dt; if (this._probeT <= 0) this.probe(); }
       if (this._probeT2 !== undefined && this._probeT2 > 0) { this._probeT2 -= dt; if (this._probeT2 <= 0) this.probe(); }
@@ -1785,7 +1787,7 @@
       for (const f of this.fires || []) if (f.material.uniforms) f.material.uniforms.uOn.value = S.fire; else f.visible = S.fire > 0.08;
       S.dim += (S.dimT - S.dim) * Math.min(1, dt * 0.9);
       this.lightTick(dt); this.shoreTick(dt);
-      if (this.slides) { this.slides.update(dt); const L = this.L; if (L && L.screen) { const b = this.slides.bright(); L.screen.color.copy(this.slides.glow()); L.screen.intensity = 1.4 * b; } if (this.beam) this.beam.material.uniforms.uK.value = this.slides.bright(); if (this.haloPts) { const c = this.haloPts.geometry.attributes.color; const b = this.slides.bright() * 0.9; c.setXYZ(this._projHalo, b, b, b * 1.05); c.needsUpdate = true; } }
+      if (this.slides) { this.slides.update(dt); const L = this.L; if (L && L.screen) { const b = this.slides.bright(); L.screen.color.copy(this.slides.glow()); L.screen.intensity = 2.0 * b; } if (this.beam) this.beam.material.uniforms.uK.value = this.slides.bright(); if (this.haloPts) { const c = this.haloPts.geometry.attributes.color; const b = this.slides.bright() * 0.9; c.setXYZ(this._projHalo, b, b, b * 1.05); c.needsUpdate = true; } }
       if (this.phase === 'arrive') this.arriveTick(dt);
       else if (this.phase === 'roam') this.roamTick(dt);
       else if (this.phase === 'pitch' || this.phase === 'vote') this.pitchTick(dt);
@@ -2031,13 +2033,13 @@
     // named framings: [px, py, pz, lx, ly, lz, fov] + a second pose the camera drifts to over the shot
     SHOTS: {
       establish: { a: [30, 16, 44, 4, 1.5, -5, 40], b: [19, 10, 31, 5, 1.2, -6, 40], dur: 4.8, dof: 34 },
-      court: { a: [5.0, 0.95, -15.1, 7.6, 1.45, -19.5, 44], b: [5.35, 1.0, -15.5, 7.3, 1.45, -17.8, 44], dur: 7.6, dofOn: 'gefen' },
-      vest: { a: [5.0, 1.5, -12.0, 12.5, 1.0, -11.0, 50], b: [5.3, 1.5, -11.7, 12.4, 1.0, -11.2, 50], dur: 5.4, dofOn: 'ido' },
+      court: { a: [4.8, 1.3, -14.3, 7.9, 1.35, -19.2, 44], b: [4.95, 1.32, -14.6, 7.6, 1.4, -17.2, 42], dur: 7.6, dofOn: 'gefen' },
+      vest: { a: [12.5, 1.22, -11.75, 7.4, 1.45, -10.4, 46], b: [12.05, 1.25, -11.75, 7.4, 1.45, -10.4, 45], dur: 5.4, dofOn: 'ido' },
       grArrive: { a: [8.6, 1.65, 1.3, 5.2, 1.35, -5.0, 48], b: [7.9, 1.6, 0.5, 5.2, 1.3, -5.0, 48], dur: 10.5, dofOn: 'gefen' },
       // screenshot framings (HVilla.shot(name))
       gr: { a: [8.6, 1.7, 1.4, -3.5, 1.4, -5.5, 62] }, grBack: { a: [-4.8, 1.7, -6.9, 8.0, 1.2, 1.5, 62] }, lounge: { a: [3.6, 1.2, 0.9, -3.0, 0.4, -3.6, 58] },
       kitchen: { a: [-7.2, 1.65, 1.2, -13.5, 1.1, -5.5, 60] }, bar: { a: [1.6, 1.5, -2.6, -2.6, 1.3, -6.9, 56] }, garage: { a: [8.2, 1.55, -8.8, 15.5, 0.8, -12.2, 56] },
-      court: { a: [3.5, 1.4, -29.5, 9.5, 2.2, -12.0, 56] }, house: { a: [14.5, 2.6, -30.5, 4.0, 3.2, -10.0, 56] },
+      courtW: { a: [3.5, 1.4, -29.5, 9.5, 2.2, -12.0, 56] }, house: { a: [14.5, 2.6, -30.5, 4.0, 3.2, -10.0, 56] },
       terrace: { a: [16.5, 1.8, 11.5, -2.0, 1.0, 2.5, 58] }, pool: { a: [-2.6, 1.7, 5.2, 12.0, -1.0, 12.6, 58] }, view: { a: [17.4, 1.9, 10.6, -60, -18, 80, 54] },
       sea: { a: [3.0, 1.6, 4.0, 40, -6, 100, 60] }, cinema: { a: [11.0, 1.9, -0.6, 17.7, 1.4, -3.6, 58] }, cliff: { a: [45, 6, 48, 2, -6, 0, 50] }, aerial: { a: [32, 26, 40, 2, 0, -8, 46] },
     },
@@ -2230,13 +2232,13 @@
         m.scene = { kind: 'circle', in: false, k: 0, reach: { x: 0.03, y: 1.0, z: 0.5 } }; });
       const auto = ids.filter(id => id !== 'gefen' && id !== A.id);
       this.vt = { t: 0, auto, ai: 0, order: 0, need: false, step: 0 };
-      this.slides.set(9, 8); S.dimT = 0.65;
+      this.slides.set(9, 8); S.dimT = 0.3;
       this.shotTo(this.voteShot('wide'));
       HHud.help(''); this.objective();
     },
     voteShot(n) {
       const [cx, cz] = this.CIRCLE;
-      if (n === 'top') return { a: [cx - 0.55, 2.75, cz + 0.35, cx, 1.02, cz, 50], b: [cx - 0.45, 2.55, cz + 0.28, cx, 1.04, cz, 48], dur: 6, dof: 1.6 };
+      if (n === 'top') return { a: [cx - 0.3, 2.25, cz + 0.22, cx + 0.05, 1.0, cz, 58], b: [cx - 0.26, 2.1, cz + 0.18, cx + 0.05, 1.02, cz, 56], dur: 6, dof: 1.2 };
       if (n === 'low') return { a: [cx - 2.6, 0.75, cz + 1.0, cx + 0.6, 1.35, cz - 0.2, 46], b: [cx - 2.3, 0.7, cz + 0.85, cx + 0.6, 1.4, cz - 0.2, 44], dur: 6 };
       return { a: [12.1, 1.85, -0.7, cx + 0.4, 1.15, cz - 0.3, 52], b: [12.6, 1.8, -1.0, cx + 0.4, 1.15, cz - 0.3, 50], dur: 10 };
     },
