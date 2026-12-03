@@ -153,7 +153,7 @@ const HNews = {
     TV: { x: 0, y: 1.27, z: -2.905, w: 1.652, h: 0.93 }, // 75": the screen (the bezel adds ~1 cm)
     SEAT: 0.45, // couch seat surface
     SPOTS: { hadar: [-0.93, 1.16, Math.PI - 0.06, 0.45], yoav: [0.0, 1.13, Math.PI, 0.45], ido: [0.93, 1.16, Math.PI + 0.05, 0.45], dolev: [1.86, 0.02, Math.PI + 0.4, 0.45], nehorai: [-1.62, -0.42, Math.PI - 0.5, 0.36] },
-    SUN: [-0.80, 0.165, 0.577], // toward the sun (low over the sea, beyond the window wall, a little to the left looking out): the light rakes toward the TV wall
+    SUN: [-0.87, 0.16, 0.47], // toward the sun (low over the sea, beyond the window wall, a little to the left looking out): the light rakes toward the TV wall
   },
   FACES: { yoav: ['crew_faces', 0, 3], hadar: ['crew_faces', 1, 3], ido: ['crew_faces', 2, 3], nehorai: ['crew2_faces', 0, 2], dolev: ['crew2_faces', 1, 2], gefen: ['crew3_faces', 0, 1] },
   ACC: { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', gefen: '#ffc94a', anchor: '#ff4d64', rep: '#ff4d64', tv: '#c8d2e6', all: '#ffffff' },
@@ -228,7 +228,7 @@ const HNews = {
     this.ui();
     HHud.prompt(); if (H.setMarker && H.marker) H.setMarker(null);
     if (HHud.setObjective) HHud.setObjective(t('nw_title'), [{ t: t('nw_o_watch'), cur: true }]);
-    if (HHud.help) HHud.help(Input.touchMode ? t('nw_helpT') : t('nw_help'));
+    this._tm = Input.touchMode; if (HHud.help) HHud.help(Input.touchMode ? t('nw_helpT') : t('nw_help'));
     this._wd = setInterval(() => { if (this.active && (!this.H.active || this.H.interior !== this._int)) this.close(); else if (this.active) this.pauseCheck(); }, 250);
     this.audioStart();
     this._probeT = 0.15; // the room probe waits for the first lit frame
@@ -1933,9 +1933,9 @@ const HNews = {
     $.subN.textContent = this.nameOf(who); $.subT.textContent = txt; $.sub.classList.add('on');
   },
   choiceUI(J) {
-    const $ = this.$; if (!$) return; if (!J) { $.choice.classList.remove('on'); $.choice.innerHTML = ''; return; }
+    const $ = this.$; if (!$) return; if (!J) { $.choice.classList.remove('on'); $.root.classList.remove('choosing'); $.choice.innerHTML = ''; return; }
     $.choice.innerHTML = J.opts.map((o, i) => { const f = this.face(o[0]); return `<button data-c="${i}" style="--ac:${this.ACC[o[0]]};--img:${f.img};--fx:${f.fx};--fs:${f.fs}"><kbd>${i + 1}</kbd><i class="pf"></i><div><b>${this.nameOf(o[0])}</b><span>${t(o[1])}</span></div></button>`; }).join('');
-    $.choice.classList.add('on'); this.sfx('uiPop', null);
+    $.choice.classList.add('on'); $.root.classList.add('choosing'); this.sfx('uiPop', null);
   },
   scoreUI(landed) { const $ = this.$; if (!$) return; $.scoreN.textContent = this.S.landed; $.scoreE.textContent = landed ? t('nw_landed') : t('nw_flop'); $.score.classList.remove('pop', 'flop'); void $.score.offsetWidth; $.score.classList.add(landed ? 'pop' : 'flop'); },
   phoneUI(st) {
@@ -1947,6 +1947,7 @@ const HNews = {
     if (st === 'end') { $.pst.textContent = t('nw_ph_ended'); this._callT0 = null; }
   },
   uiTick(dt) {
+    if (window.Input && Input.touchMode !== this._tm) { this._tm = Input.touchMode; if (HHud.help) HHud.help(this._tm ? t('nw_helpT') : t('nw_help')); }
     const $ = this.$; if (!$) return;
     if (this._callT0 !== null && this._callT0 !== undefined) { const s = Math.floor(this.S.time - this._callT0), v = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; if ($.pst.textContent !== v) $.pst.textContent = v; }
     const lb = this.cam && (this.cam.shot === 'freeze' || this.cam.shot.indexOf('react:') === 0 || this.cam.shot === 'tv') ? 1 : 0; if (this._lbOn !== lb) { this._lbOn = lb; $.root.classList.toggle('cine', !!lb); }
@@ -2019,7 +2020,7 @@ const HNews = {
   #nw-ui .nw-phone .home { position:absolute; bottom:9px; left:50%; width:110px; height:4px; margin-left:-55px; border-radius:2px; background: rgba(255,255,255,.7); z-index:2; }
   #nw-ui .nw-phone[data-st="end"] .scr { filter: brightness(.6); }
   #stage.compact #nw-ui .nw-sub { bottom:20vh; max-width:86%; padding:6px 12px 6px 6px; } #stage.compact #nw-ui .nw-sub span { font-size:15px; } #stage.compact #nw-ui .nw-sub .pf { width:38px; height:38px; }
-  #stage.compact #nw-ui .nw-choice { bottom:auto; top:12px; gap:6px; width:96%; } #stage.compact #nw-ui .nw-choice button { padding:7px 8px; gap:6px; } #stage.compact #nw-ui .nw-choice .pf { width:30px; height:30px; } #stage.compact #nw-ui .nw-choice span { font-size:12.5px; }
+  #stage.compact #nw-ui .nw-choice { bottom:30px; gap:6px; width:96%; } #stage.compact #nw-ui.choosing .nw-sub { bottom: calc(30px + 62px); } #stage.compact #nw-ui .nw-score { top:50px; left:10px; padding:4px 9px; } #stage.compact #nw-ui .nw-lb { display:none; } #stage.compact #nw-ui .nw-choice button { padding:7px 8px; gap:6px; } #stage.compact #nw-ui .nw-choice .pf { width:30px; height:30px; } #stage.compact #nw-ui .nw-choice span { font-size:12.5px; }
   #stage.compact #nw-ui .nw-phone { width:150px; height:310px; border-radius:28px; padding:6px; inset-inline-start:3%; } #stage.compact #nw-ui .nw-phone .scr { border-radius:23px; }
   #stage.compact #nw-ui .nw-phone .who { top:40px; } #stage.compact #nw-ui .nw-phone .av { width:56px; height:56px; margin-bottom:6px; } #stage.compact #nw-ui .nw-phone .who b { font-size:17px; } #stage.compact #nw-ui .nw-phone .who small { font-size:11px; margin-top:3px; }
   #stage.compact #nw-ui .nw-phone .wave { top:150px; } #stage.compact #nw-ui .nw-phone .grid { bottom:70px; gap:6px 4px; left:8px; right:8px; } #stage.compact #nw-ui .nw-phone .grid i { width:32px; height:32px; } #stage.compact #nw-ui .nw-phone .grid svg { width:16px; height:16px; margin-top:8px; } #stage.compact #nw-ui .nw-phone .grid span { font-size:8px; }
