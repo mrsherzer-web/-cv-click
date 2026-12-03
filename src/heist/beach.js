@@ -17,7 +17,8 @@
                               scene) and restores what it touched. Heist.stop() may call stop().
    HBeach.update(dt)          per frame (also driven through H.mods; a second call in the same frame is ignored).
    HBeach.start = {x, z, h}   Gefen's spot (west curb, in front of the café); HBeach.carSpot = {x, z, h} the NOX at the kerb.
-   HBeach.shots               suggested camera setups {x,y,z,lx,ly,lz,fov}: opening (the video's first shot), cafe, boxin, beach.
+   HBeach.shots               suggested camera setups {x,y,z,lx,ly,lz,fov}: opening (the video's first shot), cafe, boxin, beach,
+                              sunset.
    HBeach.boxIn(car, { onDone, cops: true })   the video's moment: two cruisers (sirens) slide in and box the NOX in (one
                               across the front, one at the side), cops jump out and aim; they become HAI police in 'block' mode
                               (they give chase when the player gets past them). Returns { cars, cops, done }.
@@ -28,7 +29,8 @@
    HBeach.heli                { group, x, y, z, active, spotting, sees(x, z) -> bool (3D line of sight past buildings; covered
                               places break it) }. keepWanted: while it sees the target, HAI.lastSeen is refreshed (the cops
                               keep the stars).
-   HBeach.addCover(x0, z0, x1, z1) -> id   a covered area (pergola, carport, tunnel): the helicopter cannot see into it.
+   HBeach.addCover(x0, z0, x1, z1) -> id   a covered area (pergola, carport, tunnel): the helicopter cannot see into it;
+                              HBeach.removeCover(id). HBeach.heliSees(x, z) works before the helicopter exists (null-safe).
    HBeach.pip(on)             the live picture-in-picture of the helicopter's broadcast (a second camera at low res, framed
                               with CHANNEL 99 graphics in the HUD); off on 'low'. HBeach.rotorSound hook: HAudio.heli(level,
                               pan, pitch) if present, else HAudio.sfx('heliLoop', {level, pan, pitch}) when that name exists.
