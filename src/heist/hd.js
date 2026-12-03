@@ -22,12 +22,22 @@
  *    rig.lookAt(target | null, weight?) (Vector3 world point or Object3D; head + neck turn, eased), rig.blink = null (no
  *    face rig), rig.update() (force the retarget now, e.g. before reading bone world positions), rig.boneWorld(name, v3).
  *    rig.drip (0..1, read by a drip particle emitter: rig.dripPoints() -> world points to emit from).
- *  HHD.car('nox', { color }) -> car rig with the HModels.car interface (group, body, wheels[{pivot, spin, mesh}], paint, dims,
- *    door, seats, steeringWheel, setLights, setBrake, setReverse, setSiren (no-op), setDamage, setColor, setSteer, dispose)
- *    + setDoor('L' | 'R', k 0..1), doors { L, R } (k), setCockpit(on), cockpit (interior group), cluster (canvas texture),
- *    setGauges(speed m/s, rpm 0..1), engineVoice 'hyper'.
- *  HHD.cockpitCam(car | rig, camera, dt, { mode: 'pov' | 'face' | 'wheel', look: -1..1 }) the in-car shots of the video; call
- *    every frame while active (the shell hides, the interior shows); HHD.cockpitCam(car, null) ends it.
+ *    rig.setHeadHidden(on) folds the head away (used by the POV camera).
+ *  HHD.car('nox', { color }) -> car rig with the HModels.car interface (group, body, wheels[{pivot, spin, mesh}] FL FR RL RR,
+ *    paint, dims, door, seats { driver, passenger }, steeringWheel, setLights, setBrake, setReverse, setSiren (no-op),
+ *    setDamage, setColor (omit / near-black = the jet-black factory paint; any colour tints the clear-coated panels only),
+ *    setSteer, dispose) + setDoor('L' | 'R', k 0..1) (scissor: up ~75 deg + out), doors { L, R }, setCockpit(on), cockpit
+ *    (the cabin group), shellIn (cockpit-only pillars / header / roof liner / windscreen), cluster (canvas texture),
+ *    setGauges(speed m/s, rpm 0..1?, gear?) (auto gearbox when rpm / gear are omitted), engineVoice 'hyper', driver() (the
+ *    rig group in the driver's seat), layout (HHD.NOX: seat, eye, wheel, hinge). Anything parented to rig.body at a seat
+ *    (crew.js _seatRig) is reclined with the seat back (a 1.13 m roof). While the NOX is HVehicle.player the rig calls
+ *    HAudio.engineVoice('hyper') once (and engineVoice(null) when it stops being the player car), if that seam exists.
+ *    The cabin is only drawn while a door is open or the camera is inside (19 draw calls on the road, ~40 with the cabin).
+ *  HHD.cockpitCam(car | rig, camera, dt, { mode: 'pov' | 'face' | 'wheel' | 'side', look: -1..1, fov, hold }) the in-car
+ *    shots of the video: call every frame after the game's camera update (before render); the canopy is cut away from
+ *    inside (shader discard in the cabin box), the inner shell + cluster show, the camera follows the body's pitch / roll,
+ *    sways with the lateral load; 'pov' sits at the driver's eyes (an HD driver's head folds away, any other rig hides).
+ *    Not calling it for 0.35 s (unless hold) or HHD.cockpitCam(car, null) restores the camera's fov / near.
  *  HHD.setEnv(texture) re-points every live HD material's envMap (HReal swaps the sky).
  * Conventions: metres, y up, people and cars face +z, the car's driver side (left) is +x. Materials are linear already
  * (userData.lin = true: H.linearize skips them). */
@@ -1119,7 +1129,7 @@
     rig.wet = 0; rig.drip = 0;
     rig.setWet = (k) => {
       k = clamp(+k || 0, 0, 1); rig.wet = k; rig.drip = k;
-      mat.color.copy(base.color).multiplyScalar(lerp(1, 0.6, k)); mat.roughness = lerp(base.rough, 0.5, k); mat.envMapIntensity = lerp(base.env, 0.95, k);
+      mat.color.copy(base.color).multiplyScalar(lerp(1, 0.62, k)); mat.roughness = lerp(base.rough, 1.1, k); mat.envMapIntensity = lerp(base.env, 0.62, k); // soaked cotton: darker, a dull sheen (not leather)
       if (robe) { robe.material[0].color.setRGB(1, 1, 1).multiplyScalar(lerp(0.93, 0.74, k)); robe.material[0].roughness = lerp(0.96, 0.82, k); }
       return rig;
     };
