@@ -36,7 +36,7 @@ export class BuildCtx {
     return this.colliders.box(e, t, n, r, i, a, o, s);
   }
   boxLocal(t, n, r, i, a, o, s, c = {}) {
-    let [l, u] = e.local(t.x, t.z, t.rot, n, r);
+    let [l, u] = BuildCtx.local(t.x, t.z, t.rot, n, r);
     return this.colliders.box(l, u, i / 2, a / 2, t.rot + (c.yaw || 0), t.y + o, t.y + s, c);
   }
   addMesh(e, t = "both") {

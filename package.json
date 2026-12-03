@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "build:test": "vite build --minify false --outDir dist-test --emptyOutDir"
   },
   "dependencies": {
     "@fontsource/amatic-sc": "^5.3.0",
