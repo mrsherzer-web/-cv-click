@@ -36,7 +36,7 @@
     br_deal: 'יש עסקה!', br_dealSub: 'הווילה של סמי קריפטו',
     br_switchNo: 'לא עכשיו — אתם באמצע משהו', br_cut: 'הברמן הפסיק לכם', br_hic: 'היק!',
     br_help: 'WASD תנועה · Shift מהר · E פעולה · עכבר מבט · 1–3 / Tab החלפה', br_helpT: 'שמאל: תנועה · ימין: מבט · צהוב: פעולה',
-    br_helpSeat: 'E / רווח / לחיצה — המשך', br_helpDuel: 'E / רווח — לגלגל',
+    br_helpSeat: 'E / רווח / לחיצה — המשך', br_helpDuel: 'E / רווח — לגלגל', br_helpWalk: 'רווח / E — דילוג',
     // the walk-in
     br_w1: 'רגע, רגע. לאן?', br_w2: 'אנחנו עם נהוראי.', br_w3: 'נהוראי… יאללה, תיכנסו. בלי בלגן.', br_w4: 'אחי! אנחנו מחכים פה שעה!', br_w5: 'תחכה עוד אחת.',
     br_in1: 'וואו. אפשר לחתוך פה את העשן בסכין.', br_in2: 'נהוראי ודולב בפינה. אני מריח נרגילה.',
@@ -82,7 +82,7 @@
     br_deal: "IT'S A DEAL!", br_dealSub: "Sami Crypto's villa",
     br_switchNo: "Not now — you're in the middle of something", br_cut: 'The bartender cut you off', br_hic: 'Hic!',
     br_help: 'WASD move · Shift hurry · E action · mouse look · 1–3 / Tab switch', br_helpT: 'Left: move · Right: look · Yellow: action',
-    br_helpSeat: 'E / Space / click — next', br_helpDuel: 'E / Space — roll',
+    br_helpSeat: 'E / Space / click — next', br_helpDuel: 'E / Space — roll', br_helpWalk: 'Space / E — skip',
     br_w1: 'Wait, wait. Where to?', br_w2: "We're with Nehorai.", br_w3: 'Nehorai… go on in. No trouble.', br_w4: "Bro! We've been waiting an hour!", br_w5: 'Wait another one.',
     br_in1: 'Wow. You could cut this smoke with a knife.', br_in2: 'Nehorai and Dolev are in the corner. I can smell the hookah.',
     br_b_hi1: "What'll it be?", br_b_hi2: 'Another one?', br_b_hi3: "Arak. Cold as your ex's heart.", br_b_hi4: 'House special: "the Lava". Don\'t ask what\'s in it.',
@@ -117,8 +117,9 @@ const HBar = {
   /* ---------------------------------------------------------------- tuning */
   C: {
     R: 0.27, WALK: 1.85, RUN: 3.4, ACC: 10, TURN: 9,
-    // drinking: a shot adds SHOT buzz, absorbed over ABSORB s; buzz decays DECAY/s; the bartender warns at WARN, cuts off at CAP
-    SHOT: 0.21, ABSORB: 6, DECAY: 0.006, CAP: 6, WARN: 5, DRIVER_REAL: 1, MAXBUZZ: 1.3,
+    // drinking: a shot adds SHOT buzz, absorbed over ABSORB s; buzz decays DECAY/s; the bartender warns as he pours shot no. WARN
+    // (= CAP: "that's your last one" comes with the last real shot), then it is water
+    SHOT: 0.21, ABSORB: 6, DECAY: 0.006, CAP: 6, WARN: 6, DRIVER_REAL: 1, MAXBUZZ: 1.3,
     ROOM: { x0: -8, x1: 8, z0: -13, z1: 0, h: 3.4 }, DOOR: { x0: 3.9, x1: 5.1, h: 2.3 },
     BARX: -5.0, BARZ0: -9.6, BARZ1: -1.9, ORDER: [-4.3, -6.4],
     TABLE: { x: 6.5, z: -10.7, w: 1.15, d: 0.62 }, NEH: { x: 7.3, z: -10.7 }, DOL: { x: 5.7, z: -10.7 }, POUF: { x: 6.5, z: -9.62 },
@@ -189,7 +190,7 @@ const HBar = {
     if (this._slow) { H.timeScale = 1; this._slow = false; }
     if (H.renderer && this._sm) { const sm = H.renderer.shadowMap; sm.enabled = this._sm.on; sm.type = this._sm.type; sm.autoUpdate = this._sm.auto; }
     if (window.HAudio) { try { if (HAudio.muffle) HAudio.muffle(0); HAudio.musicIntensity(0); } catch (e) {} }
-    if (HHud.ready !== false && HHud.$) { HHud.prompt(); HHud.setObjective('', []); HHud.help(''); HHud.fade(0, 0.3); }
+    if (HHud.ready !== false && HHud.$) { HHud.prompt(); HHud.setObjective('', []); HHud.help(''); HHud.fade(0, 0.3); if (HHud.$.obj) HHud.$.obj.style.visibility = ''; }
     for (const m of this.members) {
       const rig = m.rig, g = rig.group, p = m.prev;
       this.hideProps(rig);
@@ -536,7 +537,7 @@ const HBar = {
     b.bb('wood', -8, 0, -13, 3.4, 0.12, -12.96, 0x2a1a12); b.bb('wood', 7.96, 0, -8.4, 8, 0.12, 0, 0x2a1a12); b.bb('wood', -8, 0, -0.04, 8, 0.12, 0, 0x2a1a12);
     b.bb('wood', -8, 0.95, -13, 3.4, 1.0, -12.96, 0x3a2416); b.bb('wood', 7.96, 0.95, -8.4, 8, 1.0, 0, 0x3a2416);
     // ceiling clutter: ducts, a cable tray, beams, cables
-    b.cy('metal', -7.6, 3.05, -6.2, 0.2, 15.2, 0x6c6e72, 12, undefined, 'x'); b.cy('metal', 5.6, 3.1, -0.6, 0.14, 11.8, 0x6c6e72, 10, undefined, 'z');
+    b.cy('metal', -7.6, 3.05, -6.2, 0.2, 15.2, 0x6c6e72, 12, undefined, 'x'); b.cy('metal', 5.6, 3.1, -12.4, 0.14, 11.8, 0x6c6e72, 10, undefined, 'z'); // 'z' runs from the base toward +z: -12.4..-0.6, inside the room
     for (let x = -7; x <= 7; x += 2.8) b.bb('wood', x - 0.09, 3.12, -13, x + 0.09, RM.h, 0, 0x1c1410);
     b.bb('metal', -7.6, 2.86, -12.6, -7.3, 2.9, -0.4, 0x3a3a3c);
     for (let i = 0; i < 9; i++) { const z0 = -1 - i * 1.4; b.cable('vc', -7.45, 2.9, z0, -7.45 + R() * 0.2, 2.9, z0 - 1.4, 0.1 + R() * 0.12, 0.012, 0x101010, 6); }
@@ -1158,11 +1159,14 @@ const HBar = {
     this.H.cam.yaw = Math.PI; this.fogK(0); this._int.exposure = 1.0; S.door = 0; S.doorTo = 0;
     HHud.banner(t('br_title'), t('br_sub'), '', 3.2);
     if (this.$) this.$.skip.hidden = false;
-    HHud.help('');
+    HHud.help(Input.touchMode ? '' : t('br_helpWalk'));
+    this.cursor(true);
   },
+  // the scripted parts have buttons (Skip, the lines, the choice, ROLL!): no pointer lock there (as house.js does for its mini-games)
+  cursor(on) { if (this._int) this._int.pointerLock = !on; if (on && document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} } },
   walkinStep(dt, rdt) {
     const S = this.S, wk = (S.wk += dt), H = this.H;
-    if (H.actionPressed() || H.pressed('Escape', 'Space') || this._skipReq) { this._skipReq = false; if (wk > 0.4) { this.skipWalkIn(); return; } }
+    if (H.actionPressed() || H.pressed('Space') || this._skipReq) { this._skipReq = false; if (wk > 0.4) { this.skipWalkIn(); return; } }
     // the crew walks: hold at the bouncer until the release time, then in through the door
     for (const m of this.members) {
       const w = this.WALK_PATH[m.id], tgt = w.p[m.wp]; if (!tgt) { m.spd = 0; continue; }
@@ -1209,7 +1213,7 @@ const HBar = {
   skipWalkIn() { if (this.phase === 'walkin') { this.muffleTo(0, 0.3); this.startPlay(true); } },
   startPlay(skipped) {
     const S = this.S, C = this.C;
-    this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0; S.doorTo = 0; if (skipped) S.door = 0;
+    this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0; S.doorTo = 0; if (skipped) S.door = 0; S.playT0 = S.time; this.cursor(false);
     if (this.$) this.$.skip.hidden = true;
     this.lightsInside(); this.fogK(1); this._int.exposure = 1.1; this.muffleTo(0, skipped ? 0.2 : 0.8);
     const spots = { ido: [4.4, -3.4], hadar: [3.4, -3.6], yoav: [5.5, -3.7] };
@@ -1556,7 +1560,7 @@ const HBar = {
     const S = this.S; HHud.prompt(); S.act = null;
     if (a.kind === 'sit') { this.sit(); return; }
     if (a.kind === 'leave') { this.leave(); return; }
-    if (a.kind === 'door') { this.sayNow('bouncer', 'br_door_early', 2); return; }
+    if (a.kind === 'door') { if (S.time - (S.playT0 || 0) < 20) this.sayNow('bouncer', 'br_door_early', 2); else { const o = this.members.find(m => m !== A && m.id === 'yoav') || this.members.find(m => m !== A); this.sayNow(o ? o.id : A.id, 'br_door_wait', 2); } return; }
     A.seq = { kind: a.kind, t: 0, st: 0, a, pose: ['idle', undefined, 1] }; A.vx = A.vz = 0; A.spd = 0;
     if (a.kind === 'toast') S.cool.toast = S.time + 25;
   },
@@ -1649,11 +1653,17 @@ const HBar = {
   /* ---------------------------------------------------------------- switching */
   grabKeys() { // before HCrew sees them: the bar owns 1-3 / Tab while it is open
     const P = Input.pressed, k = this._keys || (this._keys = { tab: false, n: 0 });
+    k.tab = false; k.n = 0; // only this frame's press counts: switchKeys() runs later in this same update (a press in the walk-in is dropped)
     if (!this.ownSwitch) return;
     if (P.has('Tab')) { k.tab = true; P.delete('Tab'); }
     for (let i = 1; i <= 3; i++) if (P.has('Digit' + i)) { k.n = i; P.delete('Digit' + i); }
   },
-  switchKeys() { const k = this._keys; if (!k) return; if (k.tab) this.setActive(this.members[(this.ci + 1) % this.members.length].id, true); else if (k.n) { const m = this.members[k.n - 1]; if (m) this.setActive(m.id, true); } k.tab = false; k.n = 0; },
+  // 1-3 pick the same member as everywhere else in chapter 3 (HCrew's order: 1 Yoav, 2 Hadar, 3 Ido); Tab = the next one in that order
+  keyIds() { const ids = window.HCrew && Array.isArray(HCrew.IDS) && HCrew.IDS.length === 3 ? HCrew.IDS : ['yoav', 'hadar', 'ido']; return ids; },
+  switchKeys() { const k = this._keys; if (!k) return; const ids = this.keyIds();
+    if (k.tab) { const ks = ids.filter(id => this.member(id)), i = ks.indexOf(this.curId); if (ks.length > 1) this.setActive(ks[(i + 1) % ks.length], true); }
+    else if (k.n) { const id = ids[k.n - 1]; if (id && this.member(id)) this.setActive(id, true); }
+    k.tab = false; k.n = 0; },
   setActive(id, user) {
     if (!this.active) return false;
     const k = this.members.findIndex(m => m.id === id); if (k < 0 || k === this.ci) return false;
@@ -1674,7 +1684,7 @@ const HBar = {
   sit() {
     if (!this.active || this.phase !== 'play') return false;
     const A = this.cur(), S = this.S; A.seq = null; A.walk = null; for (const m of this.members) { m.seq = null; m.walk = null; this.hideProps(m.rig); }
-    this.phase = 'seat'; S.act = null; HHud.prompt(); HHud.help(Input.touchMode ? '' : t('br_helpSeat'));
+    this.phase = 'seat'; S.act = null; HHud.prompt(); HHud.help(Input.touchMode ? '' : t('br_helpSeat')); this.cursor(true);
     this.sc = { i: -1, t: 0, steps: this.script(A), cam: 'wide', camT: 0, spk: null };
     this.layout('talk'); this.H.renderer.shadowMap.needsUpdate = true;
     // the shadow light follows the scene (moving a light never recompiles)
@@ -1697,7 +1707,7 @@ const HBar = {
     const S = this.S, sc = this.sc, Y = !!this.member('yoav'), A = this.cur(), more = [];
     if (roll) more.push({ cut: () => this.layout('duel') }, { cam: 'neh', say: ['nehorai', 'br_s_09'] }, { cam: 'dol', say: ['dolev', 'br_s_10'] }, { cam: 'board', duel: true },
       { cam: 'neh', say: ['nehorai', 'win'] });
-    else { S.dice = 'skip'; S.cut = 0.5; more.push({ cam: 'neh', say: ['nehorai', 'br_s_h'] }); }
+    else { S.dice = 'skip'; S.cut = 0.5; HHud.banner(t('br_half'), t('br_halfSub'), '', 2.4); more.push({ cam: 'neh', say: ['nehorai', 'br_s_h'] }); }
     more.push({ cam: 'wide', drink: true }, { cam: 'dol', say: ['dolev', 'br_s_cheers'] });
     if (Y) more.push({ cam: 'crew', say: ['yoav', 'br_s_cheersY'] });
     more.push({ cut: () => this.layout('deal') }, { cam: 'neh', say: ['nehorai', 'br_s_11'] }, { cam: 'dol', say: ['dolev', 'br_s_12'] }, { cam: 'neh', say: ['nehorai', 'br_s_13'] },
@@ -1716,7 +1726,7 @@ const HBar = {
       let key = st.say[1]; if (key === 'win') key = this.S.dice === 'win' ? 'br_s_w' : 'br_s_l';
       const txt = t(key); sc.dur = this.T.fast ? 0.05 : Math.max(1.6, 1.3 + txt.length * 0.055); sc.spk = st.say[0]; this.subtitle(st.say[0], txt, sc.dur + 0.3);
     } else sc.spk = null;
-    if (st.choice) this.showChoice(st.choice);
+    if (st.choice) { this.subtitle(null); this.showChoice(st.choice); } // the two options replace the last line (on a phone they would sit on it)
     if (st.duel) this.duelStart();
     if (st.shake) this.S.shakeT = 0;
     if (st.drink) this.roundStart();
@@ -1729,7 +1739,8 @@ const HBar = {
     this.switchKeys();
     if (st.cut) { if (!sc.cutDone && sc.t >= 0.22) { sc.cutDone = true; st.cut(); HHud.fade(0, 0.3); } if (sc.t >= 0.45) this.nextStep(); }
     else if (st.choice) {
-      let c = this._choice; if (H.actionPressed() || H.pressed('Space') || this.T.fast) c = 0; else if (H.pressed('KeyQ', 'Backspace', 'Escape')) c = 1;
+      let c = this._choice; const ok = sc.t > 0.5 || this.T.fast; // a beat to read the two options (mashing E through the lines must not pick one)
+      if (this.T.fast || (ok && (H.actionPressed() || H.pressed('Space')))) c = 0; else if (ok && H.pressed('KeyQ', 'Backspace')) c = 1;
       if (c >= 0) { this.hideChoice(); this.sfx('ui', null, { vol: 0.4 }); this.afterChoice(c === 0); this.nextStep(); }
     } else if (st.duel) { if (this.duelStep(dt, rdt)) this.nextStep(); }
     else if (st.drink) { if (this.roundStep(rdt)) this.nextStep(); }
@@ -1757,7 +1768,7 @@ const HBar = {
       put(D, couch[2][0], couch[2][1], 0, 'sitLow', 0.5, 'sitLow', 0.37);
       put(N, C.NEH.x, C.NEH.z, -PI / 2, 'sitLow', 1, 'sitLow', 0.37); this.setReach(N, 0.06);
     } else if (kind === 'stand') {
-      for (const p of this.members.concat([N, D])) this.hideProps(p.rig);
+      for (const p of this.members.concat([N, D])) { this.hideProps(p.rig); p.rig.reach = undefined; } // no board to reach for: the handshake pose meets at chest height
       put(A, 6.03, -9.1, PI / 2, 'handshake', 0); put(N, 6.97, -9.1, -PI / 2, 'handshake', 0);
       put(D, 7.45, -8.75, -2.3, 'idle', 1); others.forEach((m, i) => put(m, [5.45, 5.05][i], [-8.75, -9.25][i], [2.2, 1.9][i], 'idle', 1));
     }
@@ -1804,8 +1815,8 @@ const HBar = {
     for (const d of this.N.dice) d.m.visible = false;
     const sp = this.L.pool, P = this.C.POOL; sp.color.setHex(0xffe2b0); sp.position.set(P.x, 1.7, P.z); sp.target.position.set(P.x, 0, P.z); sp.angle = 0.95; sp.intensity = 2.4; this._nookI = 0;
     this.fp = null; this.cp = null; this.H.cam.yaw = A.h; this._yaw = A.h; this.H.cam.pitch = 0.16;
+    S.dealt = true; this.cursor(false);
     this.objective(); HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
-    S.dealt = true;
   },
   leave() { // through the door: fade out, report, close (unless the story keeps it)
     if (!this.active || this.phase === 'leaving') return;
@@ -1818,7 +1829,7 @@ const HBar = {
     if (keep) { this.phase = 'out'; HHud.fade(0, 0.4); this.muffleTo(0, 0.4); } else { this.close(); }
   },
   /* ---------------------------------------------------------------- the dice duel: 3 rounds against Nehorai */
-  duelStart() { this.duel = { round: 1, w: [0, 0], st: 'ready', t: 0, you: null, him: null, thrown: false }; this.duelUi(true); this.S.rounds = []; },
+  duelStart() { this.duel = { round: 1, w: [0, 0], st: 'ready', t: 0, you: null, him: null, thrown: false, dec: false }; this.duelUi(true); this.S.rounds = []; HHud.help(Input.touchMode ? '' : t('br_helpDuel')); },
   duelStep(dt, rdt) {
     const D = this.duel, A = this.cur(), N = this.nd.neh, rel = (window.HModels && HModels.DICE_RELEASE) || 0.58; D.t += rdt;
     this.dicePlay(rdt);
@@ -1834,6 +1845,7 @@ const HBar = {
         break; }
       case 'result':
         if (D.t > (this.T.fast ? 0.05 : 2.4) || (D.t > 0.8 && this.advancePressed())) {
+          if (D.dec) { D.dec = false; D.round++; }
           if (D.round > 3) D.st = 'done';
           else { D.st = 'ready'; D.t = 0; }
           this.duelUiUpdate();
@@ -1842,7 +1854,7 @@ const HBar = {
       case 'done': {
         const win = D.w[0] > D.w[1]; this.S.dice = win ? 'win' : 'lose'; this.S.cut = win ? 0.6 : 0.4;
         HHud.banner(t(win ? 'br_win' : 'br_lose'), t(win ? 'br_winSub' : 'br_loseSub'), '', 2.4); this.sfx(win ? 'crowdCheer' : 'pop', win ? 'cheer' : null, { vol: 0.5 });
-        this.duelUi(false); return true; }
+        this.duelUi(false); HHud.help(Input.touchMode ? '' : t('br_helpSeat')); return true; }
     }
     this.duelUiUpdate();
     return false;
@@ -1853,8 +1865,8 @@ const HBar = {
     S.rounds.push([D.you.slice(), D.him.slice()]);
     let key, msg;
     if (a === b) { key = 'br_d_tie'; msg = 'br_tie'; }
-    else if (a > b) { D.w[0]++; D.round++; key = a === 100 ? 'br_d_sb' : 'br_d_lose'; msg = a === 100 ? 'br_sb' : 'br_rWin'; N.scene.laugh = 0; }
-    else { D.w[1]++; D.round++; key = b === 100 ? 'br_d_sb' : 'br_d_win'; msg = b === 100 ? 'br_sb' : 'br_rLose'; N.scene.laugh = 0; }
+    else if (a > b) { D.w[0]++; D.dec = true; key = a === 100 ? 'br_d_sb' : 'br_d_lose'; msg = a === 100 ? 'br_sb' : 'br_rWin'; N.scene.laugh = 0; }
+    else { D.w[1]++; D.dec = true; key = b === 100 ? 'br_d_sb' : 'br_d_win'; msg = b === 100 ? 'br_sb' : 'br_rLose'; N.scene.laugh = 0; }
     D.msg = t(msg) + ((a !== 100 && b !== 100 && (D.you[0] === D.you[1] || D.him[0] === D.him[1])) ? ' · ' + t('br_dbl') : '');
     this.subtitle('nehorai', t(key), 2.2); this.sc.spk = 'nehorai';
     this.sfx(a > b ? 'crowdCheer' : 'pop', a > b ? null : null, { vol: 0.35 });
@@ -1941,7 +1953,7 @@ const HBar = {
   ui() {
     if (!document.getElementById('br-style')) { const st = document.createElement('style'); st.id = 'br-style'; st.textContent = this.CSS + this.dieCss(); document.head.appendChild(st); }
     const root = document.createElement('div'); root.id = 'br-ui';
-    const crew = this.members.map((m, k) => { const f = this.FACES[m.id], fx = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0;
+    const crew = this.keyIds().map((id, k) => { const m = this.member(id); if (!m) return ''; const f = this.FACES[m.id], fx = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0; // in key order, labelled with the key
       return `<div class="br-m" data-id="${m.id}" style="--ac:${m.acc};--img:url(assets/${f[0]}.jpg);--fx:${fx}%;--fs:${f[2] * 100}%"><i></i><div><b>${this.nameOf(m.id)}</b><small></small><em><u></u></em></div><kbd>${k + 1}</kbd></div>`; }).join('');
     const die = '<span class="br-die" data-v="0">' + '<i></i>'.repeat(9) + '</span>';
     const side = (cls, id) => { const f = this.FACES[id] || this.FACES.nehorai, fx = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0; return `<div class="br-side ${cls}"><i class="pf" style="--img:url(assets/${f[0]}.jpg);--fx:${fx}%;--fs:${f[2] * 100}%;--ac:${this.ACC[id]}"></i><b></b><div class="dd">${die}${die}</div><em>–</em><u class="w"><s></s><s></s><s></s></u></div>`; };
@@ -1954,7 +1966,7 @@ const HBar = {
     const q = s => root.querySelector(s);
     this.$ = { root, crew: q('.br-crew'), sub: q('.br-sub'), subP: q('.br-sub .pf'), subN: q('.br-sub b'), subT: q('.br-sub span'), choice: q('.br-choice'), duel: q('.br-duel'), dh: q('.br-dh'), msg: q('.br-msg'), roll: q('.br-roll'), skip: q('.br-skip'), tap: q('.br-tap'),
       you: q('.br-side.you'), him: q('.br-side.him'), vig: q('.br-vig') };
-    this.$.skip.textContent = t('br_skip'); this.$.skip.hidden = true; this.$.roll.textContent = t('br_roll');
+    this.$.skip.textContent = t('br_skip'); if (!Input.touchMode) this.$.skip.insertAdjacentHTML('beforeend', '<kbd>Space</kbd>'); this.$.skip.hidden = true; this.$.roll.textContent = t('br_roll');
     this.$.crew.querySelectorAll('.br-m').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); this.setActive(el.dataset.id, true); }));
     this.$.skip.addEventListener('pointerdown', e => { e.stopPropagation(); this._skipReq = true; });
     this.$.roll.addEventListener('pointerdown', e => { e.stopPropagation(); this._roll = true; });
@@ -2003,7 +2015,13 @@ const HBar = {
     { const A0 = this.cur(), bz = A0 && this.phase !== 'walkin' ? HX.clamp(A0.buzz, 0, 1) : 0; this._burn = Math.max(0, (this._burn || 0) - rdt * 0.45); const o = Math.max(this._burn * this._burn * 0.62, (bz - 0.15) * 0.4);
       if (Math.abs(o - (this._vigO || 0)) > 0.01) { this._vigO = o; $.vig.style.opacity = Math.max(0, o).toFixed(3); } }
     this._hudT = (this._hudT || 0) - rdt; if (this._hudT > 0) return; this._hudT = 1 / 15;
-    const A = this.cur();
+    const A = this.cur(), free = this.phase === 'play' || this.phase === 'out';
+    if (HHud.$ && HHud.$.obj) { const v = this.phase === 'seat' ? 'hidden' : ''; if (HHud.$.obj.style.visibility !== v) HHud.$.obj.style.visibility = v; } // the duel panel / the choice own the top
+    { let lift = ''; const pr = HHud.$ && HHud.$.prompt; // a line said in free play sits above the action prompt (and the touch look-stick), never on it
+      if (free && this._sub) { const rr = $.root.getBoundingClientRect(), sk = rr.height / Math.max(1, $.root.offsetHeight) || 1; let b = 0;
+        if (pr && !pr.hidden) { const r = pr.getBoundingClientRect(); if (r.height) b = (rr.bottom - r.top) / sk + 10; }
+        if (Input.touchMode) b = Math.max(b, 142); if (b) lift = Math.round(b) + 'px'; }
+      if ($.sub.style.bottom !== lift) $.sub.style.bottom = lift; }
     $.crew.classList.toggle('hide', this.phase === 'walkin' || this.phase === 'seat');
     $.crew.querySelectorAll('.br-m').forEach(el => { const m = this.member(el.dataset.id); if (!m) return; el.classList.toggle('cur', m === A);
       el.querySelector('em u').style.width = Math.round(HX.clamp(m.buzz, 0, 1) * 100) + '%'; const sm = el.querySelector('small'), s = (m.shots ? '🥃×' + m.shots : '') + (m.water ? (m.shots ? ' · ' : '') + '💧×' + m.water : ''); if (sm.textContent !== s) sm.textContent = s; });
@@ -2071,6 +2089,23 @@ const HBar = {
   @keyframes br-pulse { 50% { transform: scale(1.06); } }
   #br-ui .br-skip { position:absolute; right:24px; bottom:28px; pointer-events:auto; font: 800 15px/1 var(--body, system-ui); color:#fff; padding:10px 18px; border-radius:999px; border:1px solid rgba(255,255,255,.4); background: rgba(10,6,14,.6); cursor:pointer; }
   [dir="rtl"] #br-ui .br-skip { right:auto; left:24px; }
+  #br-ui .br-skip kbd { font: 700 11px/1 monospace; margin-inline-start:9px; padding:2px 6px; border-radius:5px; background: rgba(255,255,255,.16); vertical-align:2px; }
+  #hhud.touch #br-ui .br-skip { font-size:20px; padding:14px 28px; bottom:20px; }
+  /* phones: the duel is a slim strip along the top, so the board, the dice and the throwing hands stay in view */
+  #stage.compact #br-ui .br-duel { top:6px; flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 12px; padding:6px 12px; border-radius:14px; max-width:92%; }
+  #stage.compact #br-ui .br-dh { width:100%; text-align:center; font-size:11px; letter-spacing:2px; }
+  #stage.compact #br-ui .br-row { gap:8px; }
+  #stage.compact #br-ui .br-side { flex-direction:row; min-width:0; gap:6px; padding:3px 6px; }
+  #stage.compact #br-ui .br-side .pf { width:28px; height:28px; }
+  #stage.compact #br-ui .br-side b { display:none; }
+  #stage.compact #br-ui .br-side .dd { gap:4px; }
+  #stage.compact #br-ui .br-die { width:28px; height:28px; padding:4px; border-radius:6px; }
+  #stage.compact #br-ui .br-die i { width:6px; height:6px; }
+  #stage.compact #br-ui .br-side em { font-size:22px; min-height:22px; min-width:26px; text-align:center; }
+  #stage.compact #br-ui .br-side .w { flex-direction:column; gap:3px; } #stage.compact #br-ui .br-side .w s { width:7px; height:7px; }
+  #stage.compact #br-ui .vs { font-size:18px; }
+  #stage.compact #br-ui .br-msg { font-size:13px; min-height:15px; }
+  #stage.compact #br-ui .br-roll { font-size:17px; padding:10px 22px; }
   #stage.compact #br-ui .br-sub span { font-size:17px; } #stage.compact #br-ui .br-sub { bottom:150px; max-width:84%; }
   `,
 };
