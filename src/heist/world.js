@@ -1369,7 +1369,9 @@ const HWorld = {
     // main avenue z = 0 median palms + some sidewalks
     for (let x = -260; x <= 260; x += 35) if (Math.abs(((x + H) % 70) - 35) < 25) palms.push([x, 9.5]);
     // (chapter 3 palms are appended last: every palm before them keeps its random size / turn)
-    this.buildPalms(palms.filter(([x, z]) => !(Math.abs(z) < 10 && x > 285 && x < 340)).concat(this.crewPalms || []));
+    // chapter 3, mission 3: the CORALINA beach club (pool.js) stands on x 290..334, z 150..215 and plants its own palms
+    const c3pool = typeof Heist !== 'undefined' && Heist.opts && Heist.opts.story === 'crew3';
+    this.buildPalms(palms.filter(([x, z]) => !(Math.abs(z) < 10 && x > 285 && x < 340) && !(c3pool && x > 287 && x < 336 && z > 147 && z < 218)).concat(this.crewPalms || []));
     // streetlights: along every road line, both sides, every 35 m (skip intersections)
     const poles = [];
     for (let i = 0; i <= HX.N; i++) {
