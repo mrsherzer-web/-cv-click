@@ -218,6 +218,9 @@ const HHouse = {
     for (const c of this._cars) { try { if (c.dispose) c.dispose(); } catch (e) {} }
     if (this.scene) this.scene.traverse(o2 => { if (o2.isMesh && !o2.isSkinnedMesh && o2.geometry && o2.userData.hs) o2.geometry.dispose(); });
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
+    // the rigs the house made itself (Sami, a lab crew, a fallback driver): free their skeletons' bone textures (lent rigs go back untouched)
+    const made = back.filter(m => m.mine).map(m => m.rig).concat(this.owner ? [this.owner.rig] : []);
+    for (const rig of made) { try { if (rig.dispose) rig.dispose(); else if (rig.mesh && rig.mesh.skeleton) rig.mesh.skeleton.dispose(); if (rig.group && rig.group.parent) rig.group.parent.remove(rig.group); } catch (e) {} }
     this._own = []; this._cars = []; this._lights = [];
     if (this.$) { this.$.root.remove(); this.$ = null; }
     if (HHud.el && HHud.el.classList) HHud.el.classList.remove('hs-open', 'hs-pr', 'hs-ovm');
