@@ -2161,7 +2161,7 @@ const HHouse = {
   miniStep(dt, rdt) {
     const g = this.mg, H = this.H; g.t += rdt; g.shake = Math.max(0, g.shake - rdt * 3);
     const press = H.pressed('KeyE', 'Space', 'Enter', 'KeyF') || Input.pressed.has('touchSpecial') || this._mgTap; this._mgTap = false;
-    if (H.pressed('Escape', 'Backspace') || this._mgCancel || (g.kind === 'lock' && (H.pressed('KeyW', 'KeyS') || (Input.stickVec('move') && Input.stickVec('move').mag > 0.6)))) { this._mgCancel = false; this.endMini(false); return; }
+    if (H.pressed('Backspace') || this._mgCancel || (g.kind === 'lock' && (H.pressed('KeyW', 'KeyS') || (Input.stickVec('move') && Input.stickVec('move').mag > 0.6)))) { this._mgCancel = false; this.endMini(false); return; }
     if (g.kind === 'lock') {
       g.ang += g.spd * g.dir * rdt + (this.buzz ? Math.sin(g.t * 9) * this.buzz * 0.03 : 0);
       if (press) {
@@ -2169,8 +2169,9 @@ const HHouse = {
         else this.mgMiss(g);
       }
     } else {
-      const keys = (H.key('KeyD', 'ArrowRight') ? 1 : 0) - (H.key('KeyA', 'ArrowLeft') ? 1 : 0), st = Input.stickVec('move');
-      const want = keys || (st && Math.abs(st.x) > 0.25 ? st.x : 0);
+      // keys turn it; a finger or the mouse drags it round (the touch move stick is not used here: a drag on the left half
+      // of the screen would also make one, and it kept the dial running after the finger stopped)
+      const want = (H.key('KeyD', 'ArrowRight') ? 1 : 0) - (H.key('KeyA', 'ArrowLeft') ? 1 : 0);
       g.vel = want ? HX.lerp(g.vel, want * (g.hold > 0.6 ? 26 : 9), 1 - Math.exp(-10 * rdt)) : 0; g.hold = want ? (g.hold || 0) + rdt : 0;
       g.val = (g.val + g.vel * rdt + 100) % 100;
       const diff = Math.abs(((g.val - g.nums[g.i] + 150) % 100) - 50), inT = diff <= g.tol;
@@ -2280,7 +2281,7 @@ const HHouse = {
     $.pins.innerHTML = Array.from({ length: g.n }, () => '<i class="pin"></i>').join('');
     let s = '';
     if (g.kind === 'lock') s = '<circle r="100" fill="rgba(10,14,22,.85)" stroke="rgba(255,255,255,.25)" stroke-width="3"/><path class="arc" fill="none" stroke="#7dffb0" stroke-width="16" stroke-linecap="round"/><circle r="14" fill="#c9ccd0"/><line class="nd" x1="0" y1="0" x2="0" y2="-108" stroke="#ffd23f" stroke-width="6" stroke-linecap="round"/>';
-    else { s = '<circle class="rim" r="112" fill="rgba(10,14,22,.9)" stroke="#556" stroke-width="8"/><g class="dl">'; for (let i = 0; i < 100; i += 5) { const a = i / 100 * 6.283, r0 = i % 10 ? 92 : 86; s += `<line x1="${Math.sin(a) * r0}" y1="${-Math.cos(a) * r0}" x2="${Math.sin(a) * 100}" y2="${-Math.cos(a) * 100}" stroke="#ccd" stroke-width="${i % 10 ? 2 : 3}"/>`; if (!(i % 10)) s += `<text x="${Math.sin(a) * 72}" y="${-Math.cos(a) * 72 + 5}" fill="#dde" font-size="14" text-anchor="middle" font-family="monospace">${i}</text>`; } s += '<circle r="40" fill="#2a2d33" stroke="#889" stroke-width="3"/></g><path d="M0,-124 L-9,-138 L9,-138 Z" fill="#ffd23f"/><text class="nv" y="8" fill="#fff" font-size="22" text-anchor="middle" font-family="monospace">00</text>'; }
+    else { s = '<circle class="rim" r="112" fill="rgba(10,14,22,.9)" stroke="#556" stroke-width="8"/><g class="dl">'; for (let i = 0; i < 100; i += 5) { const a = -i / 100 * 6.283, r0 = i % 10 ? 92 : 86; /* numbered anticlockwise: turning the dial clockwise counts up */ s += `<line x1="${Math.sin(a) * r0}" y1="${-Math.cos(a) * r0}" x2="${Math.sin(a) * 100}" y2="${-Math.cos(a) * 100}" stroke="#ccd" stroke-width="${i % 10 ? 2 : 3}"/>`; if (!(i % 10)) s += `<text x="${Math.sin(a) * 72}" y="${-Math.cos(a) * 72 + 5}" fill="#dde" font-size="14" text-anchor="middle" font-family="monospace">${i}</text>`; } s += '<circle r="40" fill="#2a2d33" stroke="#889" stroke-width="3"/></g><path d="M0,-124 L-9,-138 L9,-138 Z" fill="#ffd23f"/><text class="nv" y="8" fill="#fff" font-size="22" text-anchor="middle" font-family="monospace">00</text>'; }
     $.svg.innerHTML = s; $.mg.classList.add('on'); this._mgArc = null;
   },
   mgRender() {
@@ -2292,7 +2293,7 @@ const HHouse = {
       const key = g.arc.toFixed(3) + g.w.toFixed(3);
       if (this._mgArc !== key) { this._mgArc = key; const a0 = g.arc - g.w / 2, a1 = g.arc + g.w / 2, r = 100; $.svg.querySelector('.arc').setAttribute('d', `M${Math.sin(a0) * r},${-Math.cos(a0) * r} A${r},${r} 0 0 1 ${Math.sin(a1) * r},${-Math.cos(a1) * r}`); }
     } else {
-      $.svg.querySelector('.dl').setAttribute('transform', `rotate(${-g.val * 3.6})`);
+      $.svg.querySelector('.dl').setAttribute('transform', `rotate(${g.val * 3.6})`);   // the dial turns with the finger / the D key
       const diff = Math.abs(((g.val - g.nums[g.i] + 150) % 100) - 50), feel = HX.clamp(1 - diff / 14, 0, 1);
       const rim = $.svg.querySelector('.rim'); rim.setAttribute('stroke', g.inTol ? '#7dffb0' : `rgb(${85 + feel * 120 | 0},${85 + feel * 150 | 0},${102 - feel * 30 | 0})`); rim.setAttribute('stroke-width', 8 + feel * 6);
       $.svg.querySelector('.nv').textContent = String(Math.round(g.val) % 100).padStart(2, '0');
