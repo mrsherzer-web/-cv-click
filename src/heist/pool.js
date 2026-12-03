@@ -1923,3 +1923,4 @@ Object.assign(HPool, {
     }
   },
 });
+window.HPool = HPool;

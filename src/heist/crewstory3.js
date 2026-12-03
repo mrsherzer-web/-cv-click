@@ -47,8 +47,8 @@
     c3_helpWalk: 'WASD תנועה · Shift ריצה · E כניסה לרכב · עכבר מבט', c3_helpWalkT: 'ג׳ויסטיק: תנועה · 🚗 כניסה לרכב · גרירה: מבט',
     c3_helpDrive: 'WASD נהיגה · S רוורס · רווח בלם יד · V קוקפיט · Esc הפסקה', c3_helpDriveT: 'ג׳ויסטיק: נהיגה (למטה: רוורס) · ⛔ בלם יד · 👁 קוקפיט',
     c3_helpLux: 'WASD נהיגה · רווח בלם יד · 1 / 2 החלפה בין עידו להדר', c3_helpLuxT: 'ג׳ויסטיק: נהיגה · ⛔ בלם יד · הפרצופים למעלה: החלפה',
-    c3_hintCar: 'הנוקס חונה ליד המדרכה. גשו לדלת הנהג', c3_hintBox: 'רוורס החוצה, ואז סביבם', c3_hintGate: 'השער של הקורלינה מימין: היכנסו בו בגז',
-    c3_block: 'מחסום על השדרה! דרך העיר', c3_timeWarn: 'כל העיר נסגרת עליכם! עוד דקה', c3_lock_car: 'גפן יושב מאחורה. הנוף שלו', c3_lock_now: 'לא עכשיו',
+    c3_hintCar: 'הנוקס חונה ליד המדרכה. גשו לדלת הנהג', c3_hintBox: 'רוורס החוצה, ואז סביבם', c3_hintGate: 'השער של הקורלינה משמאל: היכנסו בו בגז',
+    c3_block: 'מחסום על השדרה! ימינה, דרך העיר', c3_timeWarn: 'כל העיר נסגרת עליכם! עוד דקה', c3_lock_car: 'גפן יושב מאחורה. הנוף שלו', c3_lock_now: 'לא עכשיו',
     c3_f_time: 'סגרו את כל השדרה', c3_f_pool: 'המועדון נסגר. מצאו אותו', c3_caught: 'תפסו את גפן', c3_burn: 'האוטו הזה גמור',
     // the boulevard
     c3_g1: 'שנייה, יואב. מביאים לי קפה.', c3_g2: 'קפה?! יש מעליך מסוק בשידור חי!', c3_g3: 'אז שיצלם את הפרופיל הטוב שלי.',
@@ -59,13 +59,13 @@
     // the chase
     c3_y2: 'המסוק של ערוץ 99 מראה לשוטרים איפה אתה. כל עוד הוא רואה אותך, הם לא עוזבים.',
     c3_h1: 'אחי, אתה נראה מעולה בטלוויזיה! תנופף!',
-    c3_y3: 'יש מחסום על השדרה. שמאלה, לתוך העיר. אני מחזיר אותך לים.',
+    c3_y3: 'יש מחסום על השדרה. ימינה, לתוך העיר. אני מחזיר אותך לים.',
     c3_y4: 'בקצה הצפוני של החוף יש מועדון, הקורלינה. בריכה עם דק מקורה. מתחת לגג המסוק עיוור.',
     c3_g8: 'הקורלינה? יש לי שם שולחן קבוע.',
     c3_d1: 'יש שם בריכה? כי אם יש בריכה, אני בא.',
     c3_n1: 'בשידור כתוב "חשוד מסוכן". גפן, אתה חשוד מסוכן!', c3_g9: 'מסוכן? אני בקושי ער.',
     c3_i1: 'איי! תיזהר על האוטו! …סליחה. רפלקס של נהג.',
-    c3_y5: 'הנה השער של הקורלינה, מימין! אל תאט!', c3_g10: 'רגע. אמרת לא להאט?', c3_y6: 'אמרתי לחנות מתחת לגג! לא לק—',
+    c3_y5: 'הנה השער של הקורלינה, משמאל! אל תאט!', c3_g10: 'רגע. אמרת לא להאט?', c3_y6: 'אמרתי לחנות מתחת לגג! לא לק—',
     c3_tv1: 'הרכב החשוד נוסע צפונה על אושן דרייב, ואנחנו איתו בשידור חי.',
     // the pool
     c3_p1: '…חניתי.', c3_p2: 'הטלפון נרטב. סוף סוף קצת שקט.',
@@ -103,8 +103,8 @@
     c3_helpWalk: 'WASD move · Shift run · E get in · mouse look', c3_helpWalkT: 'Stick: move · 🚗 get in · drag: look',
     c3_helpDrive: 'WASD drive · S reverse · Space handbrake · V cockpit · Esc pause', c3_helpDriveT: 'Stick: drive (down: reverse) · ⛔ handbrake · 👁 cockpit',
     c3_helpLux: 'WASD drive · Space handbrake · 1 / 2 switch between Ido and Hadar', c3_helpLuxT: 'Stick: drive · ⛔ handbrake · the faces up top: switch',
-    c3_hintCar: "The NOX is parked at the kerb. Go to the driver's door", c3_hintBox: 'Reverse out, then around them', c3_hintGate: "The CORALINA's gate is on the right: take it at speed",
-    c3_block: 'Roadblock on the boulevard! Through the city', c3_timeWarn: 'The whole city is closing in! One minute', c3_lock_car: "Gefen's in the back seat. Enjoying the view", c3_lock_now: 'Not now',
+    c3_hintCar: "The NOX is parked at the kerb. Go to the driver's door", c3_hintBox: 'Reverse out, then around them', c3_hintGate: "The CORALINA's gate is on the left: take it at speed",
+    c3_block: 'Roadblock on the boulevard! Right, through the city', c3_timeWarn: 'The whole city is closing in! One minute', c3_lock_car: "Gefen's in the back seat. Enjoying the view", c3_lock_now: 'Not now',
     c3_f_time: 'They sealed the whole boulevard', c3_f_pool: 'They locked the club down and found him', c3_caught: 'They got Gefen', c3_burn: 'This car is done',
     c3_g1: "One sec, Yoav. They're bringing my coffee.", c3_g2: "Coffee?! There's a chopper over you, live on air!", c3_g3: 'Then it can film my good side.',
     c3_g4: 'Gefen. Car. Now.', c3_g5: "You're stressed, bro. It's not healthy.",
@@ -113,13 +113,13 @@
     c3_y1: 'Reverse, Gefen! Reverse, then north!',
     c3_y2: "The Channel 99 chopper shows the cops where you are. As long as it sees you, they won't let go.",
     c3_h1: 'Bro, you look great on TV! Wave!',
-    c3_y3: "There's a roadblock on the boulevard. Left, into the city. I'll bring you back to the sea.",
+    c3_y3: "There's a roadblock on the boulevard. Right, into the city. I'll bring you back to the sea.",
     c3_y4: "North end of the beach there's a club, the CORALINA. A pool with a covered deck. Under a roof the chopper is blind.",
     c3_g8: 'The CORALINA? I have a regular table there.',
     c3_d1: "Is there a pool? Because if there's a pool, I'm coming.",
     c3_n1: 'The caption says "dangerous suspect". Gefen, you\'re a dangerous suspect!', c3_g9: "Dangerous? I'm barely awake.",
     c3_i1: "Ow! Watch the car! …sorry. Driver's reflex.",
-    c3_y5: "That's the CORALINA's gate, on the right! Don't slow down!", c3_g10: "Wait. Did you say don't slow down?", c3_y6: 'I said park under the roof! Not ju—',
+    c3_y5: "That's the CORALINA's gate, on the left! Don't slow down!", c3_g10: "Wait. Did you say don't slow down?", c3_y6: 'I said park under the roof! Not ju—',
     c3_tv1: 'The suspect vehicle is heading north on Ocean Drive, and we are with it live.',
     c3_p1: '…parked.', c3_p2: "My phone's soaked. Finally, some quiet.",
     c3_p3: "Ido and Hadar are waiting at the street exit. Just don't run.", c3_h2: "Ido and I are on our way. We'll wait at the club's street exit, in the black car.",
@@ -157,15 +157,14 @@ const HCrewStory3 = {
   // tuning
   C: {
     APT: { x: -105, z: 35 },          // "Yoav's apartment": where the sky switch climbs out of the city
-    SKY: 5.2, GEFEN: 8.2,             // the sky switch, the staged shot of Gefen at the café (s)
-    ENTER: 10.4,                      // the scissor door, the cockpit, the box-in (s)
-    PICKUP: 12.5,                     // the lux at the CORALINA's street exit (s)
+    SKY: 5.2,                         // the sky switch (s)
+    GEFEN: 18, ENTER: 30, PICKUP: 36, ARRIVE: 12, // the staged scenes cut on their dialogue; these are only the latest they may end (s)
     STARS: 3, GRACE: 4, BOX_SAFE: 12, // the chase: locked stars; seconds nobody can bust you after a retry / in the box
     CHASE_T: 240, POOL_T: 300,        // the limits: the boulevard is sealed / the club is locked down (s)
-    WPS: [{ x: 280, z: -140 }, { x: 140, z: -140 }, { x: 140, z: 70 }, { x: 280, z: 70 }], // the way round the roadblock: into the city and back to the sea
+    WPS: [{ x: 280, z: -140 }, { x: 70, z: -140 }, { x: 70, z: 70 }, { x: 280, z: 70 }], // the way round the roadblock: into the city and back to the sea
     BLOCK: { x: 280, z: -102, h: Math.PI }, // the roadblock on Ocean Drive, facing the NOX
     VILLA: { x: 902, z: 0 }, ARRIVE_R: 15, // the end of the causeway on Key Island
-    SUB_T0: 1.3, SUB_CH: 0.07,        // subtitles: seconds on screen = SUB_T0 + SUB_CH per character (min 2.4 s, touch +10%)
+    SUB_T0: 1.1, SUB_CH: 0.06,        // subtitles: seconds on screen = SUB_T0 + SUB_CH per character (min 2.3 s, touch +10%)
   },
 
   /* ======================================================================= lifecycle */
@@ -182,7 +181,7 @@ const HCrewStory3 = {
     this.stop();
     this.H = H; this.active = true; this.run++;
     this.flags = {}; this.jobs = []; this.subs = []; this.sub = null; this._subGap = 9; this._subLast = null; this.hold = null; this.freeze = 0; this.shotS = null; this.safe = false; this.failing = false;
-    this.cp = null; this.car = null; this.lux = null; this.gef = null; this.goal = null; this.rb = []; this.box = null; this.seated = false; this.cock = null; this.cockView = false; this.doorA = null; this.rider = null;
+    this.cp = null; this.car = null; this.lux = null; this.gef = null; this.goal = null; this.rb = []; this.box = null; this.seated = false; this.cock = null; this.cockView = false; this.doorA = null; this.rider = null; this.pk = null;
     this.newsRes = null; this.poolRes = null; this.villaRes = null; this.airRes = null; this.chase = null;
     this.stats = { retries: 0, chaseT: 0, seenT: 0, cops: 0, jump: 0 };
     this._objSig = ''; this._mk = ''; this._filter = ''; this._camFn = this._camFn || ((dt, c) => this._camApply(dt, c)); this._postFn = this._postFn || ((dt, c) => this.camPost(dt, c));
@@ -219,11 +218,11 @@ const HCrewStory3 = {
     this.cineFx(null);
     for (const k of ['HNews', 'HVilla', 'HAir']) { const M = window[k]; if (M && M.active && M.close) { try { M.close(); } catch (e) { console.error(e); } } }
     for (const k of ['HPool', 'HBeach']) { const M = window[k]; if (M && M.clear && (M.built || M.active)) { try { M.clear(); } catch (e) { console.error(e); } } }
-    if (window.HExtras) HExtras.noHeli = false;
+    if (typeof HExtras !== 'undefined') HExtras.noHeli = false;
     if (window.HAudio) { try { if (HAudio.engineVoice) HAudio.engineVoice(null); if (HAudio.underwater) HAudio.underwater(0, 0); if (HAudio.muffle) HAudio.muffle(0); if (HAudio.jet) HAudio.jet({ on: false }); HAudio.ambience(0, {}); } catch (e) {} }
     this.dropGefen();
-    this.shotS = null; this.mod = null; this.car = null; this.lux = null; this.rb = []; this.box = null; this.chase = null; this.rider = null;
-    if (HHud.el) HHud.el.classList.remove('c3-cine', 'c3-drive');
+    this.shotS = null; this.mod = null; this.car = null; this.lux = null; this.rb = []; this.box = null; this.chase = null; this.rider = null; this.pk = null;
+    if (HHud.el) HHud.el.classList.remove('c3-cine', 'c3-drive', 'c3-quiet', 'c3-sky');
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this._objSig = ''; this._mk = '';
     const r = document.getElementById('hresults'); if (r && r.classList.contains('c3-res')) r.remove();
@@ -351,6 +350,7 @@ const HCrewStory3 = {
   /* ---------- staged shots (Heist.camOverride, function form: a slow dolly between two poses, or a path) ---------- */
   shot(o) { this.stageIn(); this.shotS = Object.assign({ t: 0, dur: 4, fov: 50 }, o); this.H.camOverride = this._camFn; this.cine(true); },
   cine(on) { if (HHud.el) HHud.el.classList.toggle('c3-cine', !!on); },
+  quiet(on) { if (HHud.el) HHud.el.classList.toggle('c3-quiet', !!on); },
   endShot() {
     const H = this.H; this.shotS = null; this.cine(false);
     if (H && H.camOverride === this._camFn) H.camOverride = null;
@@ -376,16 +376,20 @@ const HCrewStory3 = {
 
   /* ---------- named subtitles with the portrait (in-engine dialogue; ph = over the phone's speaker) ---------- */
   say(id, key, delay, fn, o) { this.subs.push(Object.assign({ id, key, delay: delay || 0, fn }, o || {})); },
+  // a cue: runs when the lines before it have been said (the staged shots cut on the dialogue, not on a clock)
+  then(fn, delay) { this.subs.push({ cue: true, delay: delay || 0, fn }); },
   subClear() { this.subs = []; this.sub = null; this._subGap = 9; this._subLast = null; if (this.$) this.$.sub.classList.remove('on'); },
-  subDur(txt) { const n = String(txt || '').replace(/[⁦-⁩]/g, '').length; return Math.max(2.4, this.C.SUB_T0 + n * this.C.SUB_CH) * (Input.touchMode ? 1.1 : 1); },
+  subDur(txt) { const n = String(txt || '').replace(/[⁦-⁩]/g, '').length; return Math.max(2.3, this.C.SUB_T0 + n * this.C.SUB_CH) * (Input.touchMode ? 1.1 : 1); },
   subTick(rdt) {
     if (!this.$) return;
     if (this.sub) { this.sub.t += rdt; if (this.sub.t >= this.sub.dur) { this.sub = null; this.$.sub.classList.remove('on'); this._subGap = 0; } return; }
     const q = this.subs[0]; if (!q) return;
     this._subGap += rdt;
-    if (this._subGap < (q.id === this._subLast ? 0.25 : 0.45)) return;
+    if (this._subGap < (q.cue ? 0.2 : q.id === this._subLast ? 0.25 : 0.45)) return;
     if (q.delay > 0) { q.delay -= rdt; return; }
-    this.subs.shift(); this._subLast = q.id;
+    this.subs.shift();
+    if (q.cue) { try { q.fn(); } catch (e) { console.error(e); } return; }
+    this._subLast = q.id;
     if (q.when && !q.when()) { this._subGap = 9; return; }
     const txt = t(q.key, q.vars) || '', $ = this.$, f = this.FACE[q.id];
     $.sub.style.setProperty('--ac', this.ACC[q.id] || '#fff');
@@ -453,7 +457,7 @@ const HCrewStory3 = {
     if (!this.active || this.lab) return;
     const hd = this.hold;
     if (hd && hd.v && H.state === 'play') {
-      const v = hd.v, k = 1 - Math.exp(-7 * dt);
+      const v = hd.v, k = 1 - Math.exp(-(hd.soft || 7) * dt);
       v.x += (hd.x - v.x) * k; v.z += (hd.z - v.z) * k; v.h += HX.wrapAngle(hd.h - v.h) * k;
       v.vx = v.vz = 0; v.vF = v.vR = 0; v.w = 0; v.inp.throttle = 0; v.inp.handbrake = true;
       HVehicle.sync(v, 0);
@@ -465,6 +469,7 @@ const HCrewStory3 = {
       const e = D.k * D.k * (3 - 2 * D.k); try { D.car.rig.setDoor('L', e); } catch (er) { this.doorA = null; }
     }
     if (this.seated && this.gef) { try { this.gef.setPose(this.drivePose(), H.time, 1); } catch (e) {} }
+    if (this.pk) this.pkTick(rdt);
     if (this.freeze && H.state === 'play') HHud.prompt();
     if (this.$) {
       const sk = this.freeze === 1 && this.skippable(); if (this.$.skip.hidden === sk) this.$.skip.hidden = !sk;
@@ -493,7 +498,7 @@ const HCrewStory3 = {
     const H = this.H, s = this.startPt();
     HWorld.dry = false; H.tod = 1; H.todTarget = null; H.applyTod();
     HAI.reset(); HAI.maxTraffic = 0; HAI.patrols = 0;
-    if (window.HExtras) HExtras.noHeli = true; // the only helicopter in this mission is CHANNEL 99's
+    if (typeof HExtras !== 'undefined') HExtras.noHeli = true; // the only helicopter in this mission is CHANNEL 99's
     this.makeGefen(s.x, s.z, s.h);
     H.state = 'play'; this.freeze = 1;
   },
@@ -531,7 +536,7 @@ const HCrewStory3 = {
     try { if (window.HPool) HPool.build(H); } catch (e) { console.error(e); }
     this.rb = []; this.box = null;
     HAI.reset(); HAI.maxTraffic = 0; HAI.patrols = 0; HAI.lockWanted = 0;
-    if (window.HExtras) HExtras.noHeli = true;
+    if (typeof HExtras !== 'undefined') HExtras.noHeli = true;
     this.cockOff(); this.cockView = false; this.doorA = null;
     if (window.HCrew && HCrew.active) HCrew.stop();
     this.rider = null;
@@ -542,7 +547,7 @@ const HCrewStory3 = {
     if (o.nox !== false) {
       if (!this.car) this.car = H.makeCar('nox', c.x, c.z, c.h);
       const v = this.car; v.x = c.x; v.z = c.z; v.h = c.h; v.vx = v.vz = 0; v.vF = v.vR = 0; v.w = 0; v.inp.throttle = 0; v.inp.steer = 0; v.inp.handbrake = true;
-      if (window.HVehicle && HVehicle.repair) HVehicle.repair(v);
+      if (HVehicle.repair) HVehicle.repair(v);
       HVehicle.sync(v, 0); H.setPlayerCar(v);
       if (v.rig.setDoor) v.rig.setDoor('L', 0);
       if (v.rig.setLights) v.rig.setLights(true);
@@ -602,14 +607,15 @@ const HCrewStory3 = {
     try { if (rig.setPhone) rig.setPhone(true); } catch (e) {}
     this.poseAs('phone');
     // the video's first shot, easing in over his shoulder
-    this.shot({ from: { x: o.x, y: o.y, z: o.z }, to: { x: o.x + 0.3, y: o.y - 0.14, z: o.z - 1.1 }, look: { x: o.lx, y: o.ly, z: o.lz }, look2: { x: o.lx - 0.7, y: o.ly + 0.25, z: o.lz }, dur: this.C.GEFEN, fov: o.fov, fov2: o.fov - 6 });
+    this.shot({ from: { x: o.x, y: o.y, z: o.z }, to: { x: o.x + 0.3, y: o.y - 0.14, z: o.z - 1.1 }, look: { x: o.lx, y: o.ly, z: o.lz }, look2: { x: o.lx - 0.7, y: o.ly + 0.25, z: o.lz }, dur: 10.5, fov: o.fov, fov2: o.fov - 6 });
     this.cineFx({ dof: { focus: rig.group, range: 4.5, max: 6 }, shake: 0.3, ease: 0.6 });
     HHud.banner(t('c3_nameG'), t('c3_whereG'), '', 3.6);
-    this.say('gefen', 'c3_g1', 0.7); this.say('yoav', 'c3_g2', 0, null, { ph: 1 }); this.say('gefen', 'c3_g3');
+    this.say('gefen', 'c3_g1', 0.9); this.say('yoav', 'c3_g2', 0, null, { ph: 1 }); this.say('gefen', 'c3_g3'); this.then(() => this.toCar(), 0.1);
     this._skip = this.at(this.C.GEFEN, () => this.toCar());
   },
   toCar() {
-    const H = this.H;
+    const H = this.H; if (this.step !== 'gefen') return;
+    this.jobs = this.jobs.filter(j => j !== this._skip); this._skip = null;
     this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; this.step = 'toCar';
     H.cam.yaw = Math.PI * 1.11; H.cam.pitch = 0.2; H.cam.manualT = 0; // from the kerb: him, the NOX beyond, the café out of the lens
     this.setObj('car');
@@ -641,30 +647,36 @@ const HCrewStory3 = {
     this.at(1.45, () => { // inside: seated, the door still up behind him
       if (!p.inCar) H.enterCar(v);
       this.seatGef(true); this.cock = 'side';
-      this.say('gefen', 'c3_g6', 0.15); this.say('yoav', 'c3_g6b', 0, null, { ph: 1 });
     });
     this.at(2.0, () => { this.doorA = { car: v, k: 1, from: 1, to: 0, dur: 0.8 }; this.sfx(this.has('scissorDoor') ? 'scissorDoor' : 'door', { close: true }); });
     this.at(2.85, () => this.sfx(this.has('carDoorThunk') ? 'carDoorThunk' : 'door'));
-    this.at(3.5, () => { this.cock = 'face'; });
-    this.at(5.3, () => { this.cock = 'pov'; this.boxIn(); });
-    this.at(7.7, () => { // outside: the box from behind the NOX
+    this.at(3.1, () => this.sfx(this.has('hyperStart') ? 'hyperStart' : 'engineStart'));
+    // the rest cuts on the lines: his face as Yoav answers, the windscreen as the cruisers slide in, the box from outside
+    this.say('gefen', 'c3_g6', 3.7, () => this.at(1.7, () => { if (this.step === 'enter' && this.cock === 'side') this.cock = 'face'; }));
+    this.say('yoav', 'c3_g6b', 0, () => this.at(0.8, () => { if (this.step === 'enter' && this.cock) { this.cock = 'pov'; this.boxIn(); } }), { ph: 1 });
+    this.then(() => { // outside: the box from behind the NOX
+      if (this.step !== 'enter') return;
       this.walkers(false);
+      if (!this.box) this.boxIn();
       this.cock = null; this.cockOff();
       const s = (window.HBeach && HBeach.shots && HBeach.shots.boxin) || this.P(v, -6, 7, 2.1), a = this.P(v, 9.6, 0.5, 0.9);
-      this.shot({ from: { x: s.x, y: s.y, z: s.z }, to: { x: s.x - 0.5, y: s.y - 0.25, z: s.z + 1.2 }, look: { x: a.x, y: 0.9, z: a.z }, dur: C.ENTER - 7.7, fov: 50, fov2: 46 });
+      this.shot({ from: { x: s.x, y: s.y, z: s.z }, to: { x: s.x - 0.5, y: s.y - 0.25, z: s.z + 1.2 }, look: { x: a.x, y: 0.9, z: a.z }, dur: 7.5, fov: 50, fov2: 46 });
       this.cineFx({ dof: { focus: v.rig.group, range: 9, max: 5 }, shake: 0.5, ease: 0.3 });
       this.sfx('megaphone', { vol: 0.9 });
-      this.subClear(); this.say('cop', 'c3_cop1', 0.1); this.say('gefen', 'c3_g7');
-    });
-    this._skip = this.at(C.ENTER, () => {
-      if (!p.inCar) H.enterCar(v);
-      if (!this.box) this.boxIn();
-      this.doorA = null; if (v.rig.setDoor) v.rig.setDoor('L', 0);
-      this.cock = null; this.cockOff(); this.seatGef(false);
-      this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; v.inp.handbrake = false;
-      this.snapCam();
-      this.startChase(false);
-    });
+      this.say('cop', 'c3_cop1', 0.1); this.say('gefen', 'c3_g7'); this.then(() => this.endEnter(), 0.1);
+    }, 1.5);
+    this._skip = this.at(C.ENTER, () => this.endEnter());
+  },
+  endEnter() {
+    const H = this.H, v = this.car, p = H.player; if (this.step !== 'enter' || !v) return;
+    this.jobs = this.jobs.filter(j => j !== this._skip); this._skip = null;
+    if (!p.inCar) H.enterCar(v);
+    if (!this.box) this.boxIn();
+    this.doorA = null; if (v.rig.setDoor) v.rig.setDoor('L', 0);
+    this.cock = null; this.cockOff(); this.seatGef(false);
+    this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; v.inp.handbrake = false;
+    this.snapCam();
+    this.startChase(false);
   },
   boxIn() {
     const v = this.car; if (this.box || !v) return;
@@ -681,17 +693,17 @@ const HCrewStory3 = {
     this.chase = { t: 0, seen: 0, cops: 0, x0: v.x, z0: v.z, wp: 0, said: {}, hits: 0, warn: false, pool: false };
     HAI.maxTraffic = H.q === 'low' ? 5 : 8; HAI.patrols = 0;
     HAI.lockWanted = C.STARS; HAI.setWanted(C.STARS, 'heist');
-    if (window.HExtras) HExtras.noHeli = true;
+    if (typeof HExtras !== 'undefined') HExtras.noHeli = true;
     try { if (window.HBeach && HBeach.heliTarget) HBeach.heliTarget(p, { keepWanted: true, pip: true }); } catch (e) { console.error(e); }
     if (!this.rb.length && window.HBeach && HBeach.roadblock) { try { const B = C.BLOCK, r = HBeach.roadblock(B.x, B.z, B.h, { width: 11 }); if (r) this.rb.push(r); } catch (e) { console.error(e); } }
     this.goal = this.gatePt(); this.routeT = 0;
     this.music('golden', 2);
     HHud.banner(t('h_wanted'), '', 'busted', 2.2);
     if (restored) { // back on the boulevard, rolling north, two cruisers on the tail
-      v.x = 283.2; v.z = -150; v.h = 0; v.vx = 0; v.vz = 14; v.vF = 14; v.inp.handbrake = false; HVehicle.sync(v, 0);
+      v.x = 283.2; v.z = -196; v.h = 0; v.vx = 0; v.vz = 13; v.vF = 13; v.inp.handbrake = false; HVehicle.sync(v, 0);
       if (!p.inCar) { H.enterCar(v); }
       this.seatGef(false); this.snapCam();
-      this.cop(283, -196, 0); this.cop(279.5, -214, 0);
+      this.cop(283, -238, 0); this.cop(279.5, -256, 0);
       this.step = 'chase'; this.chase.x0 = -999; this.grace(C.GRACE, 'chase');
       this.say('yoav', 'c3_y3', 0.6, null, { ph: 1 });
     } else {
@@ -728,7 +740,7 @@ const HCrewStory3 = {
     if (K.wp >= 2 || K.t > 22) once('y4', () => { this.say('yoav', 'c3_y4', 0.5, null, { ph: 1 }); this.say('gefen', 'c3_g8'); this.say('dolev', 'c3_d1', 0.3, null, { ph: 1 }); this.say('hadar', 'c3_h2', 0.6, null, { ph: 1 }); });
     if (K.wp >= 3 || K.t > 48) once('n1', () => { this.say('nehorai', 'c3_n1', 0.5, null, { ph: 1 }); this.say('gefen', 'c3_g9'); });
     if (v.damage > 0.25 && K.t > 6) once('i1', () => this.say('ido', 'c3_i1', 0.2, null, { ph: 1 }));
-    if (dG < 150 && this.inNox()) once('y5', () => { this.subClear(); this.say('yoav', 'c3_y5', 0, null, { ph: 1 }); this.say('gefen', 'c3_g10'); this.say('yoav', 'c3_y6', 0, null, { ph: 1 }); HHud.toast(t('c3_hintGate'), '#ffd23f'); });
+    if (dG < 150 && pos.x > 262 && this.inNox()) once('y5', () => { this.subClear(); this.say('yoav', 'c3_y5', 0, null, { ph: 1 }); this.say('gefen', 'c3_g10'); HHud.toast(t('c3_hintGate'), '#ffd23f'); });
     // the club opens up as he gets near: its gate launches the car by itself (HPool.jump)
     if (dG < 230 && !K.pool) { K.pool = true; this.openPool('jump'); }
     this.music(undefined, HAI.seen ? 3 : 2);
@@ -750,7 +762,9 @@ const HCrewStory3 = {
     if (!this.active || (this.step !== 'chase' && this.step !== 'boxed')) return;
     if (K) { this.stats.chaseT = K.t; this.stats.seenT = K.seen; this.stats.cops = K.cops; }
     this.stats.jump = Math.round(this.spd(v) * 3.6);
-    this.step = 'jump'; this.safe = true; this.subClear(); this.goal = null; HMission.route = null; this.marker(null); HHud.help('');
+    this.step = 'jump'; this.safe = true; this.subClear(); this.say('yoav', 'c3_y6', 0.15, null, { ph: 1 }); this.goal = null; HMission.route = null; this.marker(null); HHud.help('');
+    this.quiet(true);
+    { const ow = HAI.onWanted; HAI.onWanted = null; try { HAI.lockWanted = 0; HAI.setWanted(0, 'pool'); } finally { HAI.onWanted = ow; } }
     this.cockView = false; this.cock = null; this.cockOff(); this.seatGef(false);
     try { if (window.HBeach && HBeach.pip) HBeach.pip(false); } catch (e) {}
     this.dropBlocks();
@@ -760,7 +774,7 @@ const HCrewStory3 = {
   },
   onLanded() {
     const H = this.H; if (!this.active || (this.step !== 'jump' && this.step !== 'chase')) return;
-    this.step = 'pool'; this.safe = false; H.pausable = false;
+    this.step = 'pool'; this.safe = false; H.pausable = false; this.quiet(false);
     this.checkpoint('pool');
     this.pool = this.pool || { t: 0, said: {} };
     try { if (window.HBeach && HBeach.heliTarget) HBeach.heliTarget(null); } catch (e) {}
@@ -799,43 +813,90 @@ const HCrewStory3 = {
     if (window.HPool && HPool.active) HPool.close();
     HHud.fade(1, 0);
     H.state = 'play'; H.interior = null; H.timeScale = 1; H.pausable = false;
-    this.endShot(); this.cineFx(null); this.subClear(); this.dropBlocks();
+    this.endShot(); this.cineFx(null); this.subClear(); this.dropBlocks(); this.quiet(false);
     if (H.camOverride) H.camOverride = null;
     try { if (window.HBeach && HBeach.heliTarget) HBeach.heliTarget(null); } catch (e) {}
     HAI.reset(); HAI.lockWanted = 0; HAI.patrols = 0; HAI.maxTraffic = H.q === 'low' ? 6 : 10;
     this.checkpoint('drive', true);
     const v = this.waitLux(); if (!v) { this.openVilla(false); return; }
     v.x = s.x; v.z = s.z; v.h = s.h; v.vx = v.vz = 0; v.vF = v.vR = 0; v.w = 0; if (HVehicle.repair) HVehicle.repair(v); HVehicle.sync(v, 0);
-    // the cast: Ido at the wheel (the player), Hadar beside him, Gefen in the back in whatever he walked out in
+    // the cast: Ido at the wheel (the player), Hadar beside him; Gefen still on the pavement in whatever he walked out in
     const rig = this.gef;
     if (rig) { try { if (r.disguised === false && rig.outfitHD === 'robe' && rig.setOutfit) { rig.setOutfit('hoodie'); if (rig.setShades) rig.setShades(false); } if (restored && r.disguised && rig.setOutfit) { rig.setOutfit('robe'); if (rig.setShades) rig.setShades(true); } if (rig.setWet) rig.setWet(r.disguised ? 0.25 : 0.7); } catch (e) {} }
     const old = H.player; if (old && old.rig === rig) { old.inCar = null; }
     HCrew.setup(H, { members: { ido: { car: v, seat: 'driver' }, hadar: { car: 'ido', seat: 'passenger' } }, active: 'ido' });
     HCrew.canSwitch = null; HCrew.allow(['ido', 'hadar']); HCrew.lock('c3_lock_now');
     HCrew.onSwitch = (from, to) => this.onSwitch(from, to);
-    this.lux = H.car || v;
-    if (this.lux.rig.setLights) this.lux.rig.setLights(true);
-    if (rig) { try { this.rider = HCrew.ride(rig, this.lux, 'rearR'); } catch (e) { console.error(e); } }
+    const L = this.lux = H.car || v;
+    if (L.rig.setLights) L.rig.setLights(false); // (on again when Ido pulls out; their glow would swim in the shallow focus)
+    this.rider = null; this.pk = null;
+    if (rig) { // he comes out of the club's street exit and walks to the back door on the kerb side
+      const to = this.P(L, -0.75, -1.4, 0), from = { x: to.x + 3.5, z: to.z - 0.25 }, g = rig.group;
+      if (g.parent !== H.scene) H.scene.add(g);
+      g.visible = true; g.rotation.set(0, Math.atan2(to.x - from.x, to.z - from.z), 0); g.position.set(from.x, HX.groundY(from.x, from.z), from.z);
+      if (rig.shadow) rig.shadow.visible = true;
+      try { if (rig.lookAt) rig.lookAt(null); rig.setPose('idle', 0, 1); } catch (e) {}
+      this.pk = { rig, from, to, t: 0, t0: 0.9, dur: 3.2, ph: 0, h: g.rotation.y, in: false };
+    }
     H.todTarget = null; H.tod = 0.94; H.applyTod(); this.dusk = 0;
     this.bed({ beach: 0.7 }); this.music('golden', 0);
-    // staged: across the bonnet, the club's wall behind, the sun low over the city
-    this.step = 'pickup'; this.freeze = 1; this.holdCar(this.lux, s.x, s.z, s.h); this.clearSet(s.x, s.z, 40);
-    const L = this.lux, A = this.P(L, 7.4, -3.4, 0.95), B = this.P(L, 5.6, -2.5, 1.25), K = this.P(L, 0.4, 0, 1.05);
-    this.shot({ from: A, to: B, look: K, dur: C.PICKUP, fov: 42, fov2: 38 });
-    this.cineFx({ dof: { focus: L.rig.group, range: 4, max: 6 }, shake: 0.25, ease: 0.5 });
+    this.step = 'pickup'; this.freeze = 1; this.holdCar(L, s.x, s.z, s.h); this.clearSet(s.x, s.z, 40);
+    // shot 1: low by the front wing, along the kerb: him coming out of the CORALINA
+    const A = this.P(L, 3.7, -2.25, 1.0), B = this.P(L, 3.25, -1.75, 1.1), K = this.pk, tr = { x: 0, z: 0, on: false };
+    this.shot({ dur: 5.5, fov: 34, path: (u, c) => {
+      const e = u * u * (3 - 2 * u), gp = K ? K.rig.group.position : this.P(L, -0.75, -1.4, 0);
+      if (!tr.on) { tr.on = true; tr.x = gp.x; tr.z = gp.z; } else { tr.x += (gp.x - tr.x) * 0.12; tr.z += (gp.z - tr.z) * 0.12; }
+      c.position.set(A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e, A.z + (B.z - A.z) * e); c.fov = 34 - 2 * e; c.updateProjectionMatrix();
+      c.lookAt(tr.x - 0.25, 1.18, tr.z);
+    } });
+    this.cineFx({ dof: { focus: rig ? rig.group : L.rig.group, range: 2.6, max: 6 }, shake: 0.22, ease: 0.3 });
     this.at(0.3, () => HHud.fade(0, 0.8));
-    this.say('ido', 'c3_k1', 0.9); this.say('gefen', r.disguised ? 'c3_k2' : 'c3_k2w'); this.say('hadar', 'c3_k3'); this.say('gefen', 'c3_k4'); this.say('ido', 'c3_k5'); this.say('gefen', 'c3_k6');
-    this._skip = this.at(C.PICKUP + 0.3, () => this.toVilla());
+    this.say('ido', 'c3_k1', 2.3); this.say('gefen', r.disguised ? 'c3_k2' : 'c3_k2w');
+    this.then(() => { // shot 2: through the windscreen: Ido and Hadar, him at the back door
+      if (this.step !== 'pickup') return;
+      const A2 = this.P(L, 3.95, -1.5, 1.3), B2 = this.P(L, 3.5, -1.15, 1.3), K2 = this.P(L, 0.2, -0.1, 1.08);
+      this.shot({ from: A2, to: B2, look: K2, dur: 9, fov: 36, fov2: 34 });
+      this.cineFx({ dof: { focus: L.rig.group, range: 2.6, max: 5 }, shake: 0.2, ease: 0.25 });
+    }, 0.15);
+    this.say('hadar', 'c3_k3', 0.5); this.say('gefen', 'c3_k4'); this.say('ido', 'c3_k5');
+    this.then(() => { // shot 3: he gets in; from behind, the lights come on
+      if (this.step !== 'pickup') return;
+      this.pkIn();
+      const A3 = this.P(L, -6.6, -1.7, 1.55), B3 = this.P(L, -6.9, -0.6, 1.9), K3 = this.P(L, 1.5, 0, 0.9);
+      this.shot({ from: A3, to: B3, look: K3, dur: 5, fov: 44, fov2: 48 });
+      this.cineFx({ dof: { focus: L.rig.group, range: 7, max: 3.5 }, shake: 0.2, ease: 0.25 });
+    }, 0.1);
+    this.say('gefen', 'c3_k6', 0.9);
+    this.then(() => this.toVilla(), 0.15);
+    this._skip = this.at(C.PICKUP, () => this.toVilla());
+  },
+  // Gefen takes the back seat (the cut covers the door)
+  pkIn() {
+    const K = this.pk, L = this.lux; if (K) K.in = true;
+    if (!this.rider && this.gef && L && window.HCrew && HCrew.active) { try { this.rider = HCrew.ride(this.gef, L, 'rearR'); this.sfx(this.has('carDoorThunk') ? 'carDoorThunk' : 'door'); } catch (e) { console.error(e); } }
+  },
+  pkTick(rdt) { // the walk to the car (the rig is nobody's player here)
+    const K = this.pk, H = this.H; if (!K || K.in || this.step !== 'pickup') return;
+    K.t += rdt;
+    const u = HX.clamp((K.t - K.t0) / K.dur, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u), g = K.rig.group, len = Math.hypot(K.to.x - K.from.x, K.to.z - K.from.z);
+    const x = K.from.x + (K.to.x - K.from.x) * e, z = K.from.z + (K.to.z - K.from.z) * e, spd = u > 0 && u < 1 ? 4 * Math.min(u, 1 - u) * len / K.dur : 0;
+    const L = this.lux, want = u >= 1 && L ? Math.atan2(L.x - x, L.z + 0.6 - z) : Math.atan2(K.to.x - K.from.x, K.to.z - K.from.z);
+    K.h += HX.wrapAngle(want - K.h) * Math.min(1, rdt * 5);
+    g.position.set(x, HX.groundY(x, z), z); g.rotation.y = K.h;
+    try { if (spd > 0.25) { K.ph += rdt * spd / 4.2; K.rig.setPose('walk', K.ph, HX.clamp(spd / 4.2, 0.3, 1)); } else K.rig.setPose('idle', H.time, 1); } catch (er) {}
   },
   toVilla() {
-    const H = this.H, v = this.lux;
+    const H = this.H, v = this.lux; if (this.step !== 'pickup') return;
+    this.jobs = this.jobs.filter(j => j !== this._skip); this._skip = null;
+    this.pkIn(); this.pk = null;
+    if (v && v.rig.setLights) v.rig.setLights(true);
     this.endShot(); this.cineFx(null); this.subClear(); this.freeze = 0; this.hold = null; if (v) v.inp.handbrake = false;
     HCrew.lock(null); this.snapCam();
     this.step = 'toVilla'; this.goal = this.C.VILLA; this.routeT = 0; this.setObj('villa');
     this.helpFor(t(Input.touchMode ? 'c3_helpLuxT' : 'c3_helpLux'), 8, 'toVilla');
-    this.say('hadar', 'c3_v1', 2.2); this.say('gefen', 'c3_v2');
-    this.say('ido', 'c3_v3', 2.5); this.say('gefen', 'c3_v4'); this.say('ido', 'c3_v5');
-    this.say('hadar', 'c3_v6', 3); this.say('gefen', 'c3_v7'); this.say('hadar', 'c3_v8'); this.say('gefen', 'c3_v9');
+    // the boulevard: the seats first; who follows in the taxi if the road leaves room for it
+    this.say('ido', 'c3_v3', 1.6); this.say('gefen', 'c3_v4'); this.say('ido', 'c3_v5');
+    this.say('hadar', 'c3_v1', 1.2); this.say('gefen', 'c3_v2');
   },
   onSwitch(from, to) {
     if (this.step !== 'toVilla' || this.flags.swLine) return; this.flags.swLine = true;
@@ -843,25 +904,45 @@ const HCrewStory3 = {
   },
   driveTick(dt, p, pos) {
     const H = this.H, C = this.C; this.lux = (window.HCrew && HCrew.active && HCrew.member('ido') && HCrew.member('ido').seatCar) || this.lux;
-    const v = this.lux; if (!v) return;
+    const v = this.lux, F = this.flags; if (!v) return;
     if (!this.failing && (v.wrecked || !v.rig.group.parent) && p.inCar !== v) { this.fail('wasted'); return; }
     // the sun goes down with the distance covered: south along the boulevard, then east over the causeway
     const k = HX.clamp((205 - pos.z) / 205, 0, 1) * 0.3 + HX.clamp((pos.x - HX.BRIDGE_X0) / 540, 0, 1) * 0.7; this.dusk = Math.max(this.dusk || 0, k);
     H.todTarget = 0.94 - 0.5 * this.dusk; H.todRate = 0.8;
     if (!this.inLux()) {
       this.setObj('villa', 'c3_o_lux'); this.marker(v.x, v.z, 0x4da3ff);
-      if (!this.flags.exitLine && !this.subs.some(q => q.key === 'c3_exit')) { this.flags.exitLine = true; this.subs.unshift({ id: 'gefen', key: 'c3_exit', delay: 0.4, when: () => this.step === 'toVilla' && !this.inLux() }); }
+      if (!F.exitLine && !this.subs.some(q => q.key === 'c3_exit')) { F.exitLine = true; this.subs.unshift({ id: 'gefen', key: 'c3_exit', delay: 0.4, when: () => this.step === 'toVilla' && !this.inLux() }); }
       return;
     }
     this.setObj('villa'); this.marker(C.VILLA.x, C.VILLA.z);
-    if (pos.x > 420 && !this.flags.cause) { this.flags.cause = true; HHud.banner(t('c3_whereD'), '', '', 2.6); this.say('gefen', 'c3_v10', 0.8); this.say('ido', 'c3_v11'); this.say('gefen', 'c3_v12'); this.music(undefined, 1); }
-    if (v.wrecked) { if (!this.flags.burnMsg) { this.flags.burnMsg = true; HHud.toast(t('c3_burn'), '#ff9a8a'); } return; }
+    const onBridge = pos.x > HX.BRIDGE_X0 + 22;
+    if (onBridge && !F.why) { F.why = true; this.dropWaiting(['c3_v1', 'c3_v3']); this.say('hadar', 'c3_v6', 0.6); this.say('gefen', 'c3_v7'); this.say('hadar', 'c3_v8'); this.say('gefen', 'c3_v9'); }
+    if (pos.x > 640 && !F.cause) { // the island in sight (whatever small talk was still waiting gives way)
+      F.cause = true; this.dropWaiting(['c3_v1', 'c3_v3', 'c3_v6']);
+      HHud.banner(t('c3_whereD'), '', '', 2.6); this.say('gefen', 'c3_v10', 0.8); this.say('ido', 'c3_v11'); this.say('gefen', 'c3_v12'); this.music(undefined, 1);
+    }
+    if (v.wrecked) { if (!F.burnMsg) { F.burnMsg = true; HHud.toast(t('c3_burn'), '#ff9a8a'); } return; }
     if (Math.hypot(pos.x - C.VILLA.x, pos.z - C.VILLA.z) < C.ARRIVE_R) this.arriveVilla();
   },
+  // an exchange that has not started yet is dropped whole; one that has, finishes (an answer never loses its question)
+  dropWaiting(firsts) {
+    const G = [['c3_v1', 'c3_v2'], ['c3_v3', 'c3_v4', 'c3_v5'], ['c3_v6', 'c3_v7', 'c3_v8', 'c3_v9']];
+    for (const g of G) if (firsts.indexOf(g[0]) >= 0 && this.subs.some(q => q.key === g[0])) this.subs = this.subs.filter(q => g.indexOf(q.key) < 0);
+  },
+  // the gate of the villa: the lux rolls to a stop, the last lines finish, the night comes down
   arriveVilla() {
-    this.step = 'villaIn'; this.freeze = 1; this.marker(null); this.subClear(); HHud.help(''); this.stageIn();
-    HHud.fade(1, 0.7);
-    this.at(0.9, () => this.openVilla(false));
+    const H = this.H, v = this.lux, C = this.C; if (this.step !== 'toVilla') return;
+    this.step = 'villaIn'; this.freeze = 1; this.marker(null); HHud.help(''); HHud.prompt(); this.stageIn();
+    this.goal = null; HMission.route = null;
+    const sp = this.spd(v), fx = Math.sin(v.h), fz = Math.cos(v.h), d = HX.clamp(sp * 0.45, 1.5, 13);
+    this.holdCar(v, v.x + fx * d, v.z + fz * d, v.h); this.hold.soft = 2.2;
+    const A = this.P(v, -7.5 + d, -3.2, 1.3), B = this.P(v, -9.5 + d, -3.6, 2.2), K = this.P(v, 6 + d, 0, 1.4);
+    this.shot({ from: A, to: B, look: K, dur: 7, fov: 46, fov2: 40 });
+    this.cineFx({ shake: 0.2, ease: 0.5 });
+    H.todTarget = 0.36; H.todRate = 0.25;
+    const out = () => { if (this.step !== 'villaIn' || this.flags.arrOut) return; this.flags.arrOut = true; this.jobs = this.jobs.filter(j => j !== this._skip); this._skip = null; HHud.fade(1, 0.9); this.at(1.1, () => this.openVilla(false)); };
+    this.then(out, 0.6);
+    this._skip = this.at(C.ARRIVE, out);
   },
 
   /* ======================================================================= 7: Gefen's villa, the pitch; 8: the 02:00 jet */
@@ -978,7 +1059,7 @@ const HCrewStory3 = {
     if (['toCar', 'enter', 'boxed', 'chase', 'jump', 'pool', 'pickup', 'toVilla'].indexOf(this.step) < 0) { if (H.state === 'play' && H.player) { H.player.hp = 100; HAI.reset(); } return; }
     if (kind !== 'caught' && H.state !== 'play') return;
     this.failing = true; H.state = 'fail'; H.timeScale = 1; this.stats.retries++; if (HMission.stats) HMission.stats.busted++;
-    this.run++; this.jobs = []; this.subClear(); this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; this.safe = false; this.cockView = false; this.cock = null; this.cockOff();
+    this.run++; this.jobs = []; this.subClear(); this.endShot(); this.cineFx(null); this.quiet(false); this.freeze = 0; this.hold = null; this.safe = false; this.cockView = false; this.cock = null; this.cockOff();
     if (window.HCrew && HCrew.active) HCrew.closeWheel(false);
     const bust = kind !== 'wasted';
     HHud.banner(kind === 'caught' ? t('c3_caught') : bust ? t('h_busted') : t('h_wasted'), why ? t(why) : '', bust ? 'busted' : 'wasted', 2.8); HHud.prompt(); HHud.help('');
@@ -989,11 +1070,11 @@ const HCrewStory3 = {
   },
   restore() {
     const H = this.H, cp = this.cp;
-    this.run++; this.jobs = []; this.subClear(); this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; this.safe = false; this.failing = false; this.cock = null; this.cockView = false; this.doorA = null;
+    this.run++; this.jobs = []; this.subClear(); this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; this.safe = false; this.failing = false; this.cock = null; this.cockView = false; this.doorA = null; this.pk = null;
     for (const k of ['HNews', 'HVilla', 'HAir']) { const M = window[k]; if (M && M.active && M.close) { try { M.close(); } catch (e) { console.error(e); } } }
     if (window.HPool && HPool.active) { try { HPool.close(); } catch (e) { console.error(e); } }
     this.dropBlocks();
-    HHud.fade(1, 0); HHud.prompt(); HHud.help(''); this._objSig = ''; this._mk = ''; this.flags = { newsSkip: this.flags.newsSkip };
+    HHud.fade(1, 0); HHud.prompt(); HHud.help(''); this._objSig = ''; this._mk = ''; this.flags = { newsSkip: this.flags.newsSkip }; this.quiet(false);
     HAI.reset(); HAI.lockWanted = 0;
     if (window.HAudio) { try { HAudio.sfx('alarmStop'); if (HAudio.underwater) HAudio.underwater(0, 0); if (HAudio.muffle) HAudio.muffle(0); } catch (e) {} }
     H.timeScale = 1; H.pausable = false; H.state = 'play'; H.interior = null; if (H.camOverride) H.camOverride = null;
@@ -1041,7 +1122,9 @@ const HCrewStory3 = {
   #c3-ui .c3-lb.t { top:0; transform-origin:top; } #c3-ui .c3-lb.b { bottom:0; transform-origin:bottom; }
   #hhud.c3-cine #c3-ui .c3-lb { transform:scaleY(1); }
   #hhud.c3-sky #c3-ui .c3-lb { transform:scaleY(0); }
-  #hhud.c3-cine > .hh-obj, #hhud.c3-cine > .hh-tr, #hhud.c3-cine > .hh-speed, #hhud.c3-cine > .hh-help, #hhud.c3-cine > .hh-prompt, #hhud.c3-cine > .hh-bl, #hhud.c3-cine > .hh-tl { opacity:0 !important; transition:opacity .3s; }
+  #hhud.c3-cine > .hh-obj, #hhud.c3-cine > .hh-tr, #hhud.c3-cine > .hh-speed, #hhud.c3-cine > .hh-help, #hhud.c3-cine > .hh-prompt, #hhud.c3-cine > .hh-bl, #hhud.c3-cine > .hh-tl,
+  #hhud.c3-quiet > .hh-obj, #hhud.c3-quiet > .hh-tr, #hhud.c3-quiet > .hh-speed, #hhud.c3-quiet > .hh-help, #hhud.c3-quiet > .hh-prompt, #hhud.c3-quiet > .hh-bl, #hhud.c3-quiet > .hh-tl, #hhud.c3-quiet > .hh-toasts { opacity:0 !important; transition:opacity .3s; }
+  #hhud .bc-pip { inset-inline-end:auto; right:auto; left:22px; bottom:118px; } #hhud.c3-cine .bc-pip, #hhud.c3-quiet .bc-pip { visibility:hidden; }
   #c3-ui .c3-sub { position:absolute; left:50%; bottom:64px; max-width:860px; width:max-content; display:flex; align-items:center; gap:12px; padding:7px 18px 8px 8px; border-radius:12px;
     background:rgba(8,6,14,.7); box-shadow:0 6px 18px rgba(0,0,0,.35); font:600 21px/1.3 var(--body); color:#fff; text-shadow:0 2px 3px #000;
     opacity:0; transform:translate(-50%, 8px) scale(var(--u)); transform-origin:bottom center; transition:opacity .25s, transform .25s; }
