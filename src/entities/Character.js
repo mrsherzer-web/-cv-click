@@ -428,7 +428,8 @@ export class Character {
     // relaxed (palms towards the thighs, as they are modelled).
     const breath = Math.sin(time * 1.6) * 0.02;
     // How far the ribs are pushed out (metres), in step with the chest tilt.
-    let chestSwell = 0.004 + breath * 0.3;
+    // Kept to a few millimetres: prints and straps lie that close to the skin.
+    let chestSwell = 0.003 + breath * 0.15;
     setRot('chest', breath, 0, 0);
     setRot('sh0', 0.05, 0, 0.12);
     setRot('sh1', 0.05, 0, -0.12);
@@ -631,7 +632,7 @@ export class Character {
         setRot('el0', -0.2);
         setRot('el1', -0.2);
         setRot('head', -0.5);
-        chestSwell = 0.006 + Math.sin(time * 7) * 0.008;
+        chestSwell = 0.004 + Math.sin(time * 7) * 0.004;
       } else if (pose === 'hold') {
         // Holding something in both hands in front and looking down at it.
         setRot('sh0', -0.9, 0, 0.1);

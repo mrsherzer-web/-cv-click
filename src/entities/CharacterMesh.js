@@ -588,6 +588,13 @@ export function buildBody(def, low = false) {
       return [BONE.spine, BONE.breath, k * f * Math.sqrt(f)];
     };
   };
+  // The same for a point lying on the bare body (straps), so it breathes with the skin under it.
+  const bodyPointBones = (y, pz) => {
+    if (y < 1.1 || y > 1.39) return torsoBones(y);
+    const s = bodyAt(y);
+    const f = Math.max(0, (pz - s.cz) / s.rz);
+    return [BONE.spine, BONE.breath, 0.55 * gauss(y, 1.29, 0.1) * f * Math.sqrt(f)];
+  };
   // Darker flanks where the hanging arms shade the torso.
   const flankAo = (y, s) => {
     const k = 0.22 * smoothstep(1.02, 1.25, y) * smoothstep(1.46, 1.4, y);
@@ -685,7 +692,8 @@ export function buildBody(def, low = false) {
       const strapRow = (y, back) => {
         const b = bodyAt(y);
         const xo = Math.min(0.105, b.rx * 0.9);
-        const xi = Math.min(0.058, b.rx * 0.6);
+        // (clear of the root of the neck)
+        const xi = Math.min(0.066, b.rx * 0.66);
         const off = back ? -0.004 : 0.004;
         return [
           [s * xi, y + dH + 0.002, sectionZ(b, xi, back) + off],
@@ -694,11 +702,11 @@ export function buildBody(def, low = false) {
       };
       const rows = [1.33, 1.385, 1.435, 1.468, 1.497].map((y) => strapRow(y, false));
       rows.push([
-        [s * 0.056, 1.524 + dH, -0.003],
+        [s * 0.066, 1.522 + dH, -0.003],
         [s * 0.088, 1.511 + dH, -0.004],
       ]);
       for (const y of [1.497, 1.468, 1.435, 1.39]) rows.push(strapRow(y, true));
-      B.patch(rows, { color: shirt, surf: shirtSurf, bones: (r, c, x, y) => torsoBones(y - dH), toward: [0, 1, 0], ao: 1 });
+      B.patch(rows, { color: shirt, surf: shirtSurf, bones: (r, c, x, y, z) => bodyPointBones(y - dH, z), toward: [0, 1, 0], ao: 1 });
     }
   } else {
     // Neckline ring (lower at the front).
@@ -929,15 +937,14 @@ export function buildBody(def, low = false) {
       B.loft([armRing(d, extraOuter, mul(color, 0.4), surf, 1), armRing(d, 0.001, mul(color, 0.18), surf, 1)], { flat: [0, -1, 0] });
     };
     const skinStations = (from) => (low ? [0.2, 0.3, 0.35, 0.42, 0.5, 0.555] : [0.2, 0.25, 0.28, 0.3, 0.32, 0.35, 0.42, 0.5, 0.555]).filter((d) => d > from + 0.015);
+    // The forearm ends by tucking into the wrist section of the hand (see below).
+    const wristTuck = () => ({ ...armRing(0.555, 0, skin, SURF.skin, 1), p: ring(ax, shY - 0.567, 0, 0.019, 0.019, segA, 2) });
     const skinArm = (from) => {
-      B.loft(
-        [from, ...skinStations(from)].map((d) => armRing(d, 0, skin, SURF.skin)),
-        { uRep: 1 },
-      );
+      B.loft([...[from, ...skinStations(from)].map((d) => armRing(d, 0, skin, SURF.skin)), wristTuck()], { uRep: 1 });
     };
     const capBulge = 0.008;
     if (style === 'tank') {
-      B.loft([...dome(0, skin, SURF.skin), ...[0, 0.05, 0.1, 0.15, ...skinStations(0.15)].map((d) => armRing(d, 0, skin, SURF.skin))], { capStart: capBulge });
+      B.loft([...dome(0, skin, SURF.skin), ...[0, 0.05, 0.1, 0.15, ...skinStations(0.15)].map((d) => armRing(d, 0, skin, SURF.skin)), wristTuck()], { capStart: capBulge });
     } else if (style === 'tee') {
       const e = 0.011;
       B.loft([...dome(e, shirt, shirtSurf), ...[0, 0.05, 0.1, 0.15].map((d) => armRing(d, e, shirt, shirtSurf)), armRing(0.168, e + 0.002, shirt, shirtSurf)], { capStart: capBulge, uRep: 2 });
@@ -998,9 +1005,9 @@ export function buildBody(def, low = false) {
     const hy = shY - wristD;
     const palmBones = [BONE.el[ai], BONE.palm[ai], 1];
     const handRing = (y, rx, rz, cz, n = 2.6) => ({ p: ring(ax, hy + y, cz, rx, rz, low ? 6 : 8, n), color: skin, surf: SURF.skin, bones: palmBones, ao: 1 });
-    // The first ring is the round section of the wrist, where the forearm ends, so that the
-    // joint stays seamless however the palm is turned.
-    B.loft([handRing(0.014, 0.0255, 0.0255, 0, 2), handRing(-0.008, 0.0285, 0.0225, 0, 2.2), handRing(-0.032, 0.036, 0.0165, 0.001), handRing(-0.06, 0.041, 0.0145, 0.002), handRing(-0.09, 0.04, 0.012, 0.003)], { capEnd: 0.004 });
+    // The hand starts with a round wrist section that sleeves the tucked-in end of the forearm,
+    // so the joint has no gap however the palm is turned.
+    B.loft([handRing(0.013, 0.0275, 0.0272, 0, 2), handRing(-0.008, 0.029, 0.0225, 0, 2.2), handRing(-0.032, 0.036, 0.0165, 0.001), handRing(-0.06, 0.041, 0.0145, 0.002), handRing(-0.09, 0.04, 0.012, 0.003)], { capEnd: 0.004 });
     const digit = (base, dir, len, r0, r1, curl, sides, segs) => {
       // Polyline that bends progressively towards the palm (+Z).
       const path = [base];
@@ -1080,11 +1087,16 @@ export function buildBody(def, low = false) {
       const [rx, rz, cz] = LEG(q);
       return { p: ring(lx, legY(q), cz, Math.max(rx + extra, minR), Math.max(rz + extra, minR), segL, 2), color, surf, bones: legBones(q), ao: ao ?? legAo(q) };
     };
+    // Top of the leg inside the pelvis. It follows the hips more than the thigh, so that a
+    // swinging leg does not push it out through the front of the trousers or the shirt.
     const hipDome = (extra) => {
       const [rx, rz] = LEG(0);
-      return [60, 30].map((deg) => {
+      return [
+        [60, 0.2],
+        [30, 0.65],
+      ].map(([deg, w]) => {
         const a = (deg * Math.PI) / 180;
-        return { p: ring(lx, thY + (rx + extra) * 0.9 * Math.sin(a), 0, (rx + extra) * Math.cos(a), (rz + extra) * Math.cos(a), segL, 2), color: pants, surf: pantsSurf, bones: [BONE.th[li], BONE.kn[li], 0], ao: 1 };
+        return { p: ring(lx, thY + (rx + extra) * 0.9 * Math.sin(a), 0, (rx + extra) * Math.cos(a), (rz + extra) * Math.cos(a), segL, 2), color: pants, surf: pantsSurf, bones: [BONE.hips, BONE.th[li], w], ao: 1 };
       });
     };
     const hem = (q, extra, minR, innerR) => {
