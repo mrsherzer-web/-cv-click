@@ -1238,8 +1238,8 @@ const HHouse = {
     const cp = this.cpSave;
     this.endMini(false, true);
     if (this.S.alarmOn && window.HAudio) { try { HAudio.sfx('alarmStop'); } catch (e) {} }
-    if (!cp) { this.reset(false); this.retries++; this.phase = 'play'; this.lightsLoud(false); return; }
-    const s = this.S; s.loud = false; s.spotted = false; s.alarmOn = false; s.police = -1; s.power = 0; s.powerCd = 0; s.failT = 0; s.outT = 0;
+    if (!cp) { this.reset(false); this.retries++; this.phase = 'play'; this.lightsLoud(false); this.powerOn(); return; }
+    const s = this.S; s.loud = false; s.spotted = false; s.alarmOn = false; s.police = -1; s.powerCd = 0; s.failT = 0; s.outT = 0; this.powerOn();
     s.key = cp.key; s.gnome = cp.gnome; s.painting = cp.painting; s.safe = cp.safe; s.treats = cp.treats; s.phone = cp.phone; s.camHits = cp.camHits;
     this.loot.forEach((it, i) => { it.taken = cp.loot[i][0]; it.by = cp.loot[i][1]; it.g.visible = !it.taken; it.mark = null; });
     this.members.forEach((m, i) => { const q = cp.mem[i]; Object.assign(m, { x: q.x, z: q.z, y: q.y, L: q.L, h: q.h, w: q.w, v: q.v, torch: q.torch }); m.items = q.items.slice(); m.vx = m.vz = 0; m.busy = 0; m.inCar = false; m.ai.mode = 'follow'; m.ai.path = null; m.ai.loot = null; if (m.bag) m.bag.visible = m.w > 0; });
@@ -1881,10 +1881,15 @@ const HHouse = {
     this.M.pwr.color.setScalar(0.04); this.M.pwrG.opacity = 0; this.M.pwrA.color.setScalar(0.04); this.powerLights(false);
     return true;
   },
+  powerOn() { // the power is back (the cut ran out, or a restart): standby LEDs, screens, strips and their glow
+    if (this.S) this.S.power = 0;
+    if (this.M.pwr) { this.M.pwr.color.setScalar(1); this.M.pwrG.opacity = 0.55; this.M.pwrA.color.setScalar(1); }
+    this.powerLights(true);
+  },
   powerLights(on) { const L = this.L; if (L.led) { L.led.intensity = on ? 0.65 : 0; L.led2.intensity = on ? 0.8 : 0; L.fridge.intensity = on ? 0.45 : 0; } },
   timers(dt) {
     const S = this.S;
-    if (S.power > 0) { S.power -= dt; if (S.power <= 0) { S.power = 0; this.M.pwr.color.setScalar(1); this.M.pwrG.opacity = 0.55; this.M.pwrA.color.setScalar(1); this.powerLights(true); } }
+    if (S.power > 0) { S.power -= dt; if (S.power <= 0) this.powerOn(); }
     if (S.powerCd > 0) S.powerCd = Math.max(0, S.powerCd - dt);
     if (S.police > 0) { S.police -= dt; if (S.police <= 0) { S.police = 0; this.fail('busted'); } }
     // the doors swing
