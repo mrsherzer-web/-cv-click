@@ -2301,14 +2301,18 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       brass(t + x, [38, 50, 57], 0.09, (0.22 + j * 0.05) * vol, { cut0: 500, cut1: 2600, open: 0.012, hold: 0.02, dest: dest });
       tone({ t: t + x, f: 98, f1: 72, d: 0.12, a: 0.002, v: 0.3 * vol, dest: dest });
     });
+    laterZ(hit, function (hit) {           // the hit is built when due (the pickups have let their nodes go by then)
     brass(hit, [38, 50, 57, 62, 64, 69], 2.1, 0.55 * vol, { cut0: 700, cut1: 4200, open: 0.04, hold: 0.5, cutEnd: 500, spread: 11, verb: 0.5, dest: dest });
     chord({ t: hit, notes: [62, 69, 74, 76], type: 'sawtooth', det: 7, a: 0.03, hold: 0.6, d: 1.6, v: 0.11 * vol, flt: { type: 'lowpass', f: 3200, f1: 900, dur: 2 }, verb: 0.6, dest: dest });
     tone({ t: hit, f: 92, f1: 68, sweep: 0.12, d: 0.9, a: 0.002, v: 0.7 * vol, dest: dest });                        // timpani
     noise({ t: hit, d: 0.5, a: 0.002, v: 0.22 * vol, flt: { type: 'lowpass', f: 700, f1: 160, dur: 0.4 }, dest: dest, verb: 0.4 });
     tone({ t: hit, f: 58, f1: 30, d: 1.1, a: 0.003, v: 0.6 * vol, dest: dest });                                     // sub
     noise({ t: hit, d: 1.6, a: 0.004, v: 0.1 * vol, flt: { type: 'highpass', f: 5200 }, flt2: { type: 'peaking', f: 8000, q: 1, g: 4 }, dest: dest, verb: 0.4 });
-    [81, 86, 88, 93].forEach(function (m, j) { bell(hit + 0.12 + j * 0.135, mtof(m), [[1, 1, 1], [2.76, 0.3, 0.4], [5.4, 0.12, 0.25]], 0.9, 0.06 * vol, { dest: dest, verb: 0.5 }); });
-    for (i = 0; i < 8; i++) noise({ t: hit + 0.21 + i * 0.214, d: 0.012, a: 0.0005, v: (0.07 - i * 0.006) * vol, flt: { type: 'bandpass', f: 4200, q: 5 }, dest: dest });
+    });
+    laterZ(hit + 0.12, function (x) {
+      [81, 86, 88, 93].forEach(function (m, j) { bell(x + j * 0.135, mtof(m), [[1, 1, 1], [2.76, 0.3, 0.4], [5.4, 0.12, 0.25]], 0.9, 0.06 * vol, { dest: dest, verb: 0.5 }); });
+      for (i = 0; i < 8; i++) noise({ t: x + 0.09 + i * 0.214, d: 0.012, a: 0.0005, v: (0.07 - i * 0.006) * vol, flt: { type: 'bandpass', f: 4200, q: 5 }, dest: dest });
+    });
   };
   SFX.newsWhoosh = function (t, o, I, p, vol) {
     // a graphics transition: an airy swish across the screen into a soft low thud, a glassy shimmer on top
@@ -2512,7 +2516,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   };
   SFX.poolCrowdScream = function (t, o, I, p, vol) {
     // the party as the car comes flying in: screams and shouts in every direction, a wave of commotion, a tray of glasses going down
-    var n = 4 + Math.round(I * 3), dest = hearIn(t, o, 3.5);
+    var n = 3 + Math.round(I * 2.5), dest = hearIn(t, o, 3.5);
     noise({ t: t, buf: S.pink, d: 1.6, hold: 0.3, a: 0.15, v: 0.2 * vol, flt: { type: 'bandpass', f: 900, q: 0.9 }, flt2: { type: 'peaking', f: 2000, q: 1, g: 5 }, dest: dest, verb: 0.2 });
     var sc = function (x, i) {
       var fem = i % 3 !== 2, f0 = fem ? rnd(620, 1050) : rnd(210, 320), d = fem ? rnd(0.6, 1.3) : rnd(0.3, 0.55);
