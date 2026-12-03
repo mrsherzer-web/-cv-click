@@ -153,7 +153,7 @@ const HNews = {
     TV: { x: 0, y: 1.27, z: -2.905, w: 1.652, h: 0.93 }, // 75": the screen (the bezel adds ~1 cm)
     SEAT: 0.45, // couch seat surface
     SPOTS: { hadar: [-0.93, 1.16, Math.PI - 0.06, 0.45], yoav: [0.0, 1.13, Math.PI, 0.45], ido: [0.93, 1.16, Math.PI + 0.05, 0.45], dolev: [1.86, 0.02, Math.PI + 0.4, 0.45], nehorai: [-1.62, -0.42, Math.PI - 0.5, 0.36] },
-    SUN: [-0.80, 0.165, -0.577], // toward the sun (low, over the sea, beyond the window wall)
+    SUN: [-0.80, 0.165, 0.577], // toward the sun (low over the sea, beyond the window wall, a little to the left looking out): the light rakes toward the TV wall
   },
   FACES: { yoav: ['crew_faces', 0, 3], hadar: ['crew_faces', 1, 3], ido: ['crew_faces', 2, 3], nehorai: ['crew2_faces', 0, 2], dolev: ['crew2_faces', 1, 2], gefen: ['crew3_faces', 0, 1] },
   ACC: { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', gefen: '#ffc94a', anchor: '#ff4d64', rep: '#ff4d64', tv: '#c8d2e6', all: '#ffffff' },
@@ -213,7 +213,7 @@ const HNews = {
     this.cam = { shot: 'couch', yaw: 0, pitch: 0, sYaw: 0, sPitch: 0, t: 0, cut: true, p: new T.Vector3(), l: new T.Vector3(), fov: 50, cp: new T.Vector3(), cl: new T.Vector3(), cf: 50, blend: 1, drag: null };
     const self = this;
     this._int = { scene: this.scene, update: dt => self.update(dt), camera: (dt, c, m) => self.camera(dt, c, m), touchButtons: () => self.touchButtons(),
-      noSticks: () => true, pointerLock: false, exposure: 1.0, grade: 0.12, bloomTh: 1.15 };
+      noSticks: () => true, pointerLock: false, exposure: 0.92, grade: 0.12, bloomTh: 1.25 };
     (H.extraScenes || (H.extraScenes = [])).push(this.scene, this.tv.comp, ...this.tv.scenes);
     H.interior = this._int; H.state = 'interior';
     // lighting pipeline: HReal (interior preset + a probe of this room + the sun as the one shadow light), else our own
@@ -600,7 +600,7 @@ const HNews = {
   drawView() {
     const c = this._viewC, x = c.getContext('2d'), W = c.width, Hh = c.height, img = this.tex.i_sky, R = HX.rng(5), he = this.he();
     const yTop = 24, yBot = -32, row = y => (yTop - (y - 1.25)) / (yTop - yBot) * Hh;  // canvas row for a height (eye level y = 1.25 is the horizon)
-    const hor = row(1.25), sunU = 0.5 + 36 / (this._viewArc * 180 / Math.PI || 223), sx = sunU * W;
+    const hor = row(1.25), sunU = 0.5 - 36 / (this._viewArc * 180 / Math.PI || 223), sx = sunU * W;
     // sky
     if (img) { const sc = 1.55, iw = img.width * sc, ih = img.height * sc, ix = sx - 0.5 * img.width * sc, iy = hor - 412 / 720 * img.height * sc; x.drawImage(img, ix, iy, iw, ih); if (ix > 0) x.drawImage(img, ix - iw, iy, iw, ih); if (ix + iw < W) x.drawImage(img, ix + iw, iy, iw, ih); }
     else { const gg = x.createLinearGradient(0, 0, 0, hor); gg.addColorStop(0, '#5a4c7a'); gg.addColorStop(0.6, '#e88a6a'); gg.addColorStop(1, '#ffb070'); x.fillStyle = gg; x.fillRect(0, 0, W, hor + 2); }
@@ -820,9 +820,9 @@ const HNews = {
     const sc = this.scene, L = this._lights, col = h => new T.Color(h).convertSRGBToLinear(), q = this.q;
     const sun = this.sun = new T.DirectionalLight(col('#ffb57e'), 3.6); sun.target.position.set(-0.4, 0.7, 0.4); sun.position.copy(sun.target.position).addScaledVector(this.sunDir, 14); sc.add(sun, sun.target); L.push(sun);
     const s = sun.shadow.camera; s.left = -5.2; s.right = 5.2; s.top = 4.2; s.bottom = -4.2; s.near = 2; s.far = 30; s.updateProjectionMatrix();
-    this.hemi = new T.HemisphereLight(col('#a7b2d4'), col('#7a5a44'), 0.5); sc.add(this.hemi);
-    const sky = this.skyL = new T.SpotLight(col('#aebde6'), 1.3, 11, 1.15, 0.95, 1.4); sky.position.set(-5.4, 2.1, -0.3); sky.target.position.set(0.5, 0.5, 0.2); sc.add(sky, sky.target);
-    const bounce = this.bounce = new T.PointLight(col('#ffb48a'), 0.7, 6.5, 2); bounce.position.set(-1.4, 0.3, 0.9); sc.add(bounce);
+    this.hemi = new T.HemisphereLight(col('#a7b2d4'), col('#7a5a44'), 0.14); sc.add(this.hemi);
+    const sky = this.skyL = new T.SpotLight(col('#aebde6'), 0.55, 11, 1.15, 0.95, 1.4); sky.position.set(-5.4, 2.1, -0.3); sky.target.position.set(0.5, 0.5, 0.2); sc.add(sky, sky.target);
+    const bounce = this.bounce = new T.PointLight(col('#ffb48a'), 0.45, 6.5, 2); bounce.position.set(-1.4, 0.3, 0.9); sc.add(bounce);
     this.tvLight = new T.PointLight(col('#8aa0ff'), 0, 6.5, 2); this.tvLight.position.set(0, 1.25, -2.45); sc.add(this.tvLight);
     this.tvCol = new T.Color(0.4, 0.45, 0.6); this.tvLum = 0.3;
     // practicals: the tripod lamp (a warm drum shade), the lava lamp, the kitchen pendant + under-cabinet strip
@@ -839,7 +839,15 @@ const HNews = {
       sm.enabled = true; sm.type = T.PCFSoftShadowMap; sm.autoUpdate = true; this.sun.castShadow = true; const sz = this.q === 'high' ? 2048 : 1024; this.sun.shadow.mapSize.set(sz, sz); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.012; this.sun.shadow.radius = 2.5;
       this.scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.material && !o.material.transparent && !o.userData.rlNoCast) { o.castShadow = true; o.receiveShadow = true; } else if (o.isMesh) o.receiveShadow = true; });
     }
+    // the ceiling slab is thin and wide, which the shared caster rules treat as 'ground' (receive only): here it has to stop the low sun
+    { const ce = this.scene.getObjectByName('nw-ceil'); if (ce && this.sun.castShadow) ce.castShadow = true; }
+    // + a shadow-only slab straddling its underside (invisible in the main pass, front faces in the map): at this grazing angle the slab's
+    // underside alone leaves a bright seam along the far wall's top; a face 6 cm up gives the depth test real margin
+    if (this.sun.castShadow) { const R = this.C.ROOM, T2 = this.T, g = new T2.BoxGeometry(R.x1 - R.x0 + 0.6, 0.12, R.z1 - R.z0 + 0.6), m = this.own(new T2.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: T2.FrontSide }));
+      const cc = this.ceilCaster = new T2.Mesh(g, m); cc.position.set((R.x0 + R.x1) / 2, R.h, (R.z0 + R.z1) / 2); cc.castShadow = true; cc.receiveShadow = false; cc.userData.nw = true; cc.userData.rlSkip = true; cc.frustumCulled = false; this.scene.add(cc); }
     for (const m of this.members) if (m.rig.mesh) { m.rig.mesh.castShadow = this.q !== 'low'; m.rig.mesh.receiveShadow = true; }
+    // no shadow map (low): an unshadowed sun would light the walls straight through, so it becomes a soft warm fill instead
+    this.sunK = this.sun.castShadow ? 1 : 0.32; if (!this.sun.castShadow) { this.hemi.intensity = 0.3; this.bounce.intensity = 0.7; }
     // glass panes, the curtain, the view plate: never shadow casters
     this.scene.traverse(o => { if (o.isMesh && o.material && (o.material.transparent || o === this.view)) o.castShadow = false; });
   },
@@ -857,7 +865,7 @@ const HNews = {
     const C = this.C, W = C.WIN, D = C.DOOR, R = C.ROOM;
     sh.mat = this.own(new T.ShaderMaterial({
       uniforms: { tDepth: { value: sh.depthRT.texture }, tShadow: { value: null }, tNoise: { value: sh.noise }, uShadowM: { value: new T.Matrix4() }, uHasShadow: { value: 0 },
-        uSun: { value: this.sunDir.clone() }, uCol: { value: new T.Color(1, 0.62, 0.34) }, uDens: { value: 0.085 }, uTime: { value: 0 }, uNear: { value: 0.05 }, uFar: { value: 60 }, uRes: { value: new T.Vector2(1, 1) },
+        uSun: { value: this.sunDir.clone() }, uCol: { value: new T.Color(1, 0.62, 0.34) }, uDens: { value: 0.024 }, uTime: { value: 0 }, uNear: { value: 0.05 }, uFar: { value: 60 }, uRes: { value: new T.Vector2(1, 1) },
         uInvP: { value: new T.Matrix4() }, uCamW: { value: new T.Matrix4() }, uSteps: { value: sh.steps },
         uWin: { value: new T.Vector4(W.z0, W.z1, W.y0, W.y1) }, uDoor: { value: new T.Vector4(D.z0, D.z1, 0.0, D.y1) }, uWallX: { value: R.x0 }, uRoom: { value: new T.Vector4(R.x0, R.x1, R.z0, R.z1) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
@@ -869,7 +877,7 @@ const HNews = {
           float s = (uWallX - p.x) / uSun.x; vec3 q = p + uSun * s;
           float w = step(uWin.x, q.z) * step(q.z, uWin.y) * step(uWin.z, q.y) * step(q.y, uWin.w);
           float d = step(uDoor.x, q.z) * step(q.z, uDoor.y) * step(q.y, uDoor.w);
-          return max(w, d * 0.92);
+          return max(w, d * 0.5);
         }
         float lit(vec3 p) {
           float a = inOpen(p); if (a <= 0.0 || uHasShadow < 0.5) return a;
@@ -909,7 +917,7 @@ const HNews = {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('ph', new T.BufferAttribute(ph, 1));
     const C = this.C, W = C.WIN, D = C.DOOR, sh = this.shafts;
     const m = this.own(new T.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uSun: { value: this.sunDir.clone() }, uWin: { value: new T.Vector4(W.z0, W.z1, W.y0, W.y1) }, uDoor: { value: new T.Vector4(D.z0, D.z1, 0, D.y1) }, uWallX: { value: C.ROOM.x0 },
-        tShadow: { value: null }, uShadowM: { value: new T.Matrix4() }, uHasShadow: { value: 0 }, uCol: { value: new T.Color(1.6, 1.15, 0.75) }, uPx: { value: 1 } },
+        tShadow: { value: null }, uShadowM: { value: new T.Matrix4() }, uHasShadow: { value: 0 }, uCol: { value: new T.Color(1.1, 0.8, 0.52) }, uPx: { value: 1 } },
       vertexShader: `#include <packing>
         attribute float ph; uniform float uTime, uWallX, uHasShadow, uPx; uniform vec3 uSun; uniform vec4 uWin, uDoor; uniform sampler2D tShadow; uniform mat4 uShadowM; varying float vL;
         void main(){
@@ -920,7 +928,7 @@ const HNews = {
           float tw = 0.55 + 0.45 * sin(uTime * 2.3 + ph * 9.0);
           vL = l * tw;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-          gl_PointSize = uPx * (0.9 + fract(ph * 3.7) * 1.4) / max(0.2, -mv.z);
+          gl_PointSize = min(6.0, uPx * (0.9 + fract(ph * 3.7) * 1.4) / max(0.5, -mv.z));
         }`,
       fragmentShader: 'uniform vec3 uCol; varying float vL; void main(){ vec2 c = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.05, length(c)); if (vL * a < 0.01) discard; gl_FragColor = vec4(uCol * vL * a * 0.85, 1.0); }',
       transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }));
@@ -937,7 +945,7 @@ const HNews = {
     const du = this.dust.material.uniforms; du.tShadow.value = smap; du.uHasShadow.value = smap ? 1 : 0; du.uShadowM.value.copy(sun.shadow.matrix);
     // depth: the opaque room (no glass, no haze, no view plate)
     const sc = this.scene, prevO = sc.overrideMaterial, prevRT = r.getRenderTarget(), au = r.shadowMap.autoUpdate, bg = sc.background;
-    const hide = [sh.comp, this.dust, this.view, this.curtain && this.curtain.mesh, this.static && this.static.glass, this.lava && this.lava.g];
+    const hide = [sh.comp, this.dust, this.ceilCaster, this.view, this.curtain && this.curtain.mesh, this.static && this.static.glass, this.lava && this.lava.g];
     const vis = hide.map(o => o ? o.visible : false); hide.forEach(o => { if (o) o.visible = false; });
     sc.overrideMaterial = sh.depthMat; r.shadowMap.autoUpdate = false; sc.background = null;
     r.setRenderTarget(sh.depthRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(sc, cam);
@@ -966,7 +974,7 @@ const HNews = {
       B.box('matte', C.x, C.y - 0.32, z - 0.05, 0.6, 0.64, 0.05, 0x141416, { r: 0.01 });
       B.box('matte', C.x + 0.5, C.y - bh / 2 + 0.01, z - 0.004, 0.06, 0.004, 0.004, 0x2a2a2e); // the IR window strip
       this.tvBody = B.build(this.root); }
-    tv.mat = this.own(new T.MeshStandardMaterial({ color: 0x030305, roughness: 0.16, metalness: 0, emissive: 0xffffff, emissiveMap: tv.rt.texture, emissiveIntensity: 1.3, envMapIntensity: 0.9, envMap: H.env || null }));
+    tv.mat = this.own(new T.MeshStandardMaterial({ color: 0x030305, roughness: 0.16, metalness: 0, emissive: 0xffffff, emissiveMap: tv.rt.texture, emissiveIntensity: 1.12, envMapIntensity: 0.9, envMap: H.env || null }));
     tv.screen = new T.Mesh(new T.PlaneGeometry(C.w, C.h), tv.mat); tv.screen.position.set(C.x, C.y, C.z + 0.0005); tv.screen.userData.nw = true; tv.screen.userData.rlNoCast = true; this.root.add(tv.screen);
     // a standby LED under the panel
     tv.led = new T.Mesh(new T.PlaneGeometry(0.004, 0.003), this.own(new T.MeshBasicMaterial({ color: new T.Color(2.2, 0.25, 0.2) }))); tv.led.position.set(C.x + 0.78, C.y - C.h / 2 - 0.006, C.z + 0.001); tv.led.userData.nw = true; this.root.add(tv.led);
@@ -1050,27 +1058,28 @@ const HNews = {
     sc.background = new T.Color(0x05070c); sc.environment = this.H.env || null;
     const S = o => this.own(new T.MeshStandardMaterial(Object.assign({ envMap: this.H.env || null }, o)));
     // the LED wall: a 7 m curve of panels; the picture is the empty newsroom plate's skyline band
-    tv.wallMat = this.own(new T.MeshBasicMaterial({ color: new T.Color(1.25, 1.25, 1.3), toneMapped: true }));
+    tv.wallMat = this.own(new T.MeshBasicMaterial({ color: new T.Color(1.1, 1.1, 1.15), toneMapped: true, side: T.DoubleSide }));
     { const g = new T.CylinderGeometry(5.2, 5.2, 3.6, 48, 1, true, -0.62, 1.24), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 0.30 + uv.getY(i) * 0.62); // inside view
       const m = new T.Mesh(g, tv.wallMat); m.position.set(0, 1.5, 3.4); m.rotation.y = Math.PI; m.userData.nw = true; sc.add(m);
       // panel seams over it (a faint grid)
       const c = this.cv(256, 128), x = c.getContext('2d'); x.clearRect(0, 0, 256, 128); x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 2; for (let i = 0; i <= 256; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke(); } for (let j = 0; j <= 128; j += 32) { x.beginPath(); x.moveTo(0, j); x.lineTo(256, j); x.stroke(); }
       const gt = this.ctex(c, true, true); gt.repeat.set(5, 2.2);
-      const m2 = new T.Mesh(g.clone(), this.own(new T.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false }))); m2.position.copy(m.position); m2.rotation.y = Math.PI; m2.scale.set(0.998, 1, 0.998); m2.userData.nw = true; sc.add(m2); }
+      const m2 = new T.Mesh(g.clone(), this.own(new T.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, side: T.DoubleSide }))); m2.position.copy(m.position); m2.rotation.y = Math.PI; m2.scale.set(0.998, 1, 0.998); m2.userData.nw = true; sc.add(m2); }
     // floor: dark glossy epoxy with a soft reflection of the wall
     { const m = new T.Mesh(new T.CircleGeometry(8, 48), S({ color: 0x0b0d12, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 })); m.rotation.x = -Math.PI / 2; m.userData.nw = true; sc.add(m);
       const r = new T.Mesh(new T.PlaneGeometry(6.5, 2.2), this.own(new T.MeshBasicMaterial({ color: 0x1b3a66, transparent: true, opacity: 0.18, depthWrite: false }))); r.rotation.x = -Math.PI / 2; r.position.set(0, 0.002, -1.4); r.userData.nw = true; sc.add(r); }
     // the desk: a curved front (white solid surface), a glass top, an LED line, the 99 lightbox
-    { const g = new T.Group(); sc.add(g); g.position.set(0, 0, 0.1);
-      const front = new T.Mesh(new T.CylinderGeometry(1.7, 1.55, 1.02, 40, 1, true, -0.62, 1.24), S({ color: 0xe9ecf1, roughness: 0.32, side: T.DoubleSide, envMapIntensity: 0.8 })); front.position.set(0, 0.51, -1.4); front.userData.nw = true; g.add(front);
-      const top = new T.Mesh(new T.RingGeometry(1.1, 1.78, 40, 1, Math.PI / 2 - 0.66, 1.32), S({ color: 0x10141c, roughness: 0.08, metalness: 0.2, side: T.DoubleSide, envMapIntensity: 1.2 })); top.rotation.x = -Math.PI / 2; top.position.set(0, 1.03, -1.4); top.userData.nw = true; g.add(top);
-      const led = new T.Mesh(new T.CylinderGeometry(1.556, 1.556, 0.025, 40, 1, true, -0.62, 1.24), this.own(new T.MeshBasicMaterial({ color: new T.Color(3.0, 0.35, 0.5), side: T.DoubleSide }))); led.position.set(0, 0.06, -1.4); led.userData.nw = true; g.add(led);
+    { const g = new T.Group(); sc.add(g); const C0 = -2.2, A0 = 0.45; // a curved desk, convex to the camera, its centre of curvature behind her
+      const front = new T.Mesh(new T.CylinderGeometry(2.34, 2.22, 1.0, 48, 1, true, -A0, 2 * A0), S({ color: 0xe9ecf1, roughness: 0.3, side: T.DoubleSide, envMapIntensity: 0.8 })); front.position.set(0, 0.52, C0); front.userData.nw = true; g.add(front);
+      const top = new T.Mesh(new T.RingGeometry(1.78, 2.37, 48, 1, -Math.PI / 2 - A0, 2 * A0), S({ color: 0x0f131b, roughness: 0.07, metalness: 0.25, side: T.DoubleSide, envMapIntensity: 1.2 })); top.rotation.x = -Math.PI / 2; top.position.set(0, 1.03, C0); top.userData.nw = true; g.add(top);
+      const lip = new T.Mesh(new T.CylinderGeometry(2.37, 2.37, 0.03, 48, 1, true, -A0, 2 * A0), S({ color: 0xc0c6d0, roughness: 0.2, metalness: 0.8, side: T.DoubleSide })); lip.position.set(0, 1.03, C0); lip.userData.nw = true; g.add(lip);
+      const led = new T.Mesh(new T.CylinderGeometry(2.226, 2.226, 0.025, 48, 1, true, -A0, 2 * A0), this.own(new T.MeshBasicMaterial({ color: new T.Color(3.0, 0.35, 0.5), side: T.DoubleSide }))); led.position.set(0, 0.06, C0); led.userData.nw = true; g.add(led);
       const lc = this.cv(256, 128), lx = lc.getContext('2d'); this.logo99(lx, 128, 64, 58, 1); const lt = this.ctex(lc, true, false);
-      const logo = new T.Mesh(new T.PlaneGeometry(0.56, 0.28), this.own(new T.MeshBasicMaterial({ map: lt, transparent: true, color: new T.Color(1.6, 1.6, 1.6) }))); logo.position.set(0, 0.62, 0.17); logo.userData.nw = true; g.add(logo);
-      // the anchor's tablet + papers
-      const pap = new T.Mesh(new T.PlaneGeometry(0.21, 0.29), S({ color: 0xf4f4f0, roughness: 0.8 })); pap.rotation.set(-Math.PI / 2, 0, 0.12); pap.position.set(0.18, 1.04, -0.12 - 0.15); pap.userData.nw = true; g.add(pap);
-      const tab = new T.Mesh(new T.BoxGeometry(0.25, 0.008, 0.17), S({ color: 0x15171c, roughness: 0.2 })); tab.position.set(-0.22, 1.045, -0.27); tab.rotation.y = -0.2; tab.userData.nw = true; g.add(tab);
-      const mug = new T.Mesh(new T.CylinderGeometry(0.04, 0.036, 0.1, 18), S({ color: 0xc8102e, roughness: 0.35 })); mug.position.set(0.42, 1.09, -0.24); mug.userData.nw = true; g.add(mug); }
+      const logo = new T.Mesh(new T.PlaneGeometry(0.5, 0.25), this.own(new T.MeshBasicMaterial({ map: lt, transparent: true, color: new T.Color(1.5, 1.5, 1.5) }))); logo.position.set(0, 0.6, C0 + 2.345); logo.userData.nw = true; g.add(logo);
+      // the anchor's papers, tablet, a mug
+      const pap = new T.Mesh(new T.PlaneGeometry(0.21, 0.29), S({ color: 0xf4f4f0, roughness: 0.8 })); pap.rotation.set(-Math.PI / 2, 0, 0.12); pap.position.set(0.16, 1.034, -0.2); pap.userData.nw = true; g.add(pap);
+      const tab = new T.Mesh(new T.BoxGeometry(0.25, 0.008, 0.17), S({ color: 0x15171c, roughness: 0.2 })); tab.position.set(-0.24, 1.036, -0.2); tab.rotation.y = -0.2; tab.userData.nw = true; g.add(tab);
+      const mug = new T.Mesh(new T.CylinderGeometry(0.04, 0.036, 0.1, 18), S({ color: 0xc8102e, roughness: 0.35 })); mug.position.set(0.46, 1.08, -0.12); mug.userData.nw = true; g.add(mug); }
     // ceiling light bars + a few studio monitors at the edges (cheap, read as a real set at TV size)
     for (let i = -3; i <= 3; i++) { const m = new T.Mesh(new T.BoxGeometry(2.6, 0.04, 0.12), this.own(new T.MeshBasicMaterial({ color: new T.Color(2.2, 2.2, 2.3) }))); m.position.set(0, 3.6, -1.6 + i * 0.8); m.userData.nw = true; sc.add(m); }
     // the anchor: a woman in a coral top, on a stool behind the desk, facing the camera (+z)
@@ -1399,7 +1408,7 @@ const HNews = {
     const tv = this.tv, g = tv.g, c = tv.gc, x = tv.gx, s = tv.W / 1024, rtl = this.he(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.setTransform(s, 0, 0, s, 0, 0); x.direction = rtl ? 'rtl' : 'ltr';
     const blink = Math.floor(tv.t * 2) % 2 === 0, ny = '#0c1a3a';
     // OTS box (the studio's 'ots' shot): the story's picture beside Shirly
-    if (g.ots && tv.A === 'studio' && tv.sShot === 'ots') { const p = this.painting(g.ots.p), X = 64, Y = 92, W = 410, Hb = 231;
+    if (g.ots && tv.A === 'studio' && tv.sShot === 'ots') { this.paintTick(g.ots.p, 1); const p = this.painting(g.ots.p), X = 64, Y = 92, W = 410, Hb = 231;
       x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(X + 6, Y + 8, W, Hb); x.drawImage(p.c, X, Y, W, Hb); x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(X, Y, W, Hb);
       x.fillStyle = '#d0102e'; x.fillRect(X, Y + Hb, W, 34); this.txt(x, g.ots.cap || '', X + W / 2, Y + Hb + 17, { font: this.fH(20), max: W - 16 }); }
     // the bug (top right). Live: an opaque block (also hides the clip's own HUD stars)
@@ -1478,7 +1487,7 @@ const HNews = {
     if (m.hand === 'remote' || m.hand === 'phone') { // remote: slim black wand (torch slot); phone: a lit screen toward the face (cig slot)
       const g = new T.Group();
       if (m.hand === 'remote') { const b = new T.Mesh(new T.BoxGeometry(0.042, 0.17, 0.019), S({ color: 0x141416, roughness: 0.45 })); b.position.y = 0.03; g.add(b); add('torch', g); }
-      else { const b = new T.Mesh(new T.BoxGeometry(0.072, 0.152, 0.008), S({ color: 0x0c0c0e, roughness: 0.2 })); const sc = new T.Mesh(new T.PlaneGeometry(0.066, 0.143), this.own(new T.MeshBasicMaterial({ map: this.phoneTex(), color: new T.Color(1.25, 1.25, 1.25) })));
+      else { const b = new T.Mesh(new T.BoxGeometry(0.072, 0.152, 0.008), S({ color: 0x0c0c0e, roughness: 0.2 })); const sc = new T.Mesh(new T.PlaneGeometry(0.066, 0.143), this.own(new T.MeshBasicMaterial({ map: this.phoneTex(), color: new T.Color(0.75, 0.75, 0.75) })));
         sc.rotation.y = Math.PI; sc.position.z = -0.0045; g.add(b, sc); g.position.y = 0.02; add('cig', g); m.phoneP = g; }
     }
   },
@@ -1598,8 +1607,8 @@ const HNews = {
     for (let i = 0; i < s.n; i++) { const p = s.P[i];
       if (p.life >= p.max) { aa[i] = 0; continue; } p.life += dt; const u = p.life / p.max;
       p.v.multiplyScalar(Math.pow(0.35, dt)); p.v.y += dt * 0.035; p.v.x += (Math.sin(t2 * 0.7 + i) * 0.02 - 0.012) * dt; p.v.z += Math.cos(t2 * 0.5 + i * 1.3) * 0.02 * dt;
-      p.p.addScaledVector(p.v, dt); p.s += dt * 0.12;
-      pa[i * 3] = p.p.x; pa[i * 3 + 1] = p.p.y; pa[i * 3 + 2] = p.p.z; aa[i] = Math.min(1, u * 6) * (1 - u) * 0.22; sa[i] = p.s; }
+      p.p.addScaledVector(p.v, dt); p.s += dt * 0.16;
+      pa[i * 3] = p.p.x; pa[i * 3 + 1] = p.p.y; pa[i * 3 + 2] = p.p.z; aa[i] = Math.min(1, u * 4) * (1 - u) * (1 - u) * 0.09; sa[i] = p.s; }
     g.attributes.position.needsUpdate = true; g.attributes.a.needsUpdate = true; g.attributes.s.needsUpdate = true;
     s.pts.material.uniforms.uPx.value = this.H.H * 0.9;
   },
@@ -1679,7 +1688,7 @@ const HNews = {
   *joke(item) {
     const J = this.JOKES.find(j => j.item === item); if (!J) return;
     this._pick = -1; this.choiceUI(J); if (HHud.setObjective) HHud.setObjective(t('nw_title'), [{ t: t('nw_o_jokes'), cur: true }]);
-    const t0 = this.S.time; yield () => this._pick >= 0 || this.dbg.auto || (this.dbg.fast && this.S.time - t0 > 0.2) || this.S.time - t0 > 25;
+    const t0 = this.S.time; yield () => this._pick >= 0 || this.dbg.auto || this.S.time - t0 > 25;
     let i = this._pick >= 0 ? this._pick : 0; if (i >= J.opts.length) i = 0;
     this.choiceUI(null); const [who, key, landed, resp, rkey] = J.opts[i];
     this.S.picks.push({ item, pick: i, who, landed: !!landed });
@@ -1840,14 +1849,15 @@ const HNews = {
   },
   pose(name, P, L) { // -> fov; P = camera position, L = look target
     const tt = this.S.time, cm = this.cam, k = cm.t;
+    if (cm.dbg) { P.fromArray(cm.dbg.p); L.fromArray(cm.dbg.l); return cm.dbg.fov || 50; }
     if (name.indexOf('react:') === 0) { const m = this.member(name.slice(6)); if (m) { const h = this.headPos(m, L), tvp = this.tvPoint(), d = this._v3.subVectors(tvp, h).setY(0).normalize();
-      P.copy(h).addScaledVector(d, 0.95 - Math.min(1, k / 6) * 0.08).add(this._v.set(-d.z, 0, d.x).multiplyScalar(0.22)); P.y += 0.02; L.y -= 0.03; return 30; } }
+      P.copy(h).addScaledVector(d, 1.75 - Math.min(1, k / 6) * 0.12).add(this._v.set(-d.z, 0, d.x).multiplyScalar(0.3)); P.y += 0.08; L.y -= 0.12; return 34; } }
     switch (name) {
       case 'wide': P.set(-2.15 + k * 0.02, 1.58, -2.42); L.set(0.45, 0.86, 1.05); return 50;
       case 'tv': { const u = Math.min(1, k / 8); P.set(0.22 - u * 0.1, 1.3, 0.25 - u * 0.5); L.set(0, 1.25, -2.9); return 40; }
       case 'freeze': { const u = Math.min(1, k / 5), e = u * u * (3 - 2 * u); P.set(0.06, 1.28, -1.05 + (1 - e) * 0.6); L.set(0, 1.27, -2.9); return 38; }
       case 'call': P.set(0.6 - k * 0.01, 1.2, -0.6 + Math.min(0.25, k * 0.02)); L.set(-0.05, 0.98, 1.05); return 46;
-      default: P.set(0.42 + Math.sin(tt * 0.13) * 0.015, 1.37 + Math.sin(tt * 0.21) * 0.008, 2.02); L.set(0.0, 1.02, -2.9); return 52; // 'couch'
+      default: P.set(0.58 + Math.sin(tt * 0.13) * 0.015, 1.52 + Math.sin(tt * 0.21) * 0.008, 2.62); L.set(-0.12, 0.98, -2.9); return 48; // 'couch'
     }
   },
   camera(dt, c, mouse) {
@@ -1870,7 +1880,7 @@ const HNews = {
     c.position.copy(cm.cp); c.up.set(0, 1, 0); c.lookAt(cm.cl); c.fov = cm.cf; c.near = 0.05; c.far = 120; c.updateProjectionMatrix(); c.updateMatrixWorld();
     // the haze needs this frame's camera
     this.shaftPass();
-    if (this.dust) this.dust.material.uniforms.uPx.value = this.H.H * 0.032;
+    if (this.dust) this.dust.material.uniforms.uPx.value = this.H.H * 0.0055;
   },
 
   /* ======================================================================= the DOM: subtitles with portraits, joke cards, the laugh count,
@@ -1972,7 +1982,7 @@ const HNews = {
   #nw-ui .nw-choice kbd { flex:none; width:22px; height:22px; border-radius:6px; background: var(--ac); color:#111; font: 800 13px/22px "JetBrains Mono", monospace; text-align:center; }
   #nw-ui .nw-choice b { display:block; font: 800 13px/1.1 var(--body); color: var(--ac); margin-bottom:4px; }
   #nw-ui .nw-choice span { display:block; font: 500 15.5px/1.35 var(--body); }
-  #nw-ui .nw-score { position:absolute; top:14px; inset-inline-start:16px; display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:12px; background: rgba(8,8,14,.6); opacity:0; transition: opacity .3s; }
+  #nw-ui .nw-score { position:absolute; top:58px; left:14px; display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:12px; background: rgba(8,8,14,.6); opacity:0; transition: opacity .3s; }
   #nw-ui .nw-score.show { opacity:1; }
   #nw-ui .nw-score b { font: 700 12px/1 var(--body); letter-spacing:.5px; color:#ffd23f; } #nw-ui .nw-score span { font: 800 20px/1 "JetBrains Mono", monospace; }
   #nw-ui .nw-score em { font: 600 12px/1 var(--body); font-style:normal; opacity:0; }
@@ -2023,7 +2033,7 @@ const HNews = {
     this.peopleUpdate(dt); this.pillowUpdate(dt); this.hoseUpdate(); this.smokeUpdate(dt); this.roomLife(dt);
     if (this.loopLive && this.tv && this.tv.vPlaying && this.vTime() > 13.1) this.vPlay(7.0, 1);
     this.tvUpdate(dt); this.lightTick(dt); this.uiTick(dt); this.audioTick(dt);
-    if (this._probeT > 0) { this._probeT -= dt; if (this._probeT <= 0 && this._hr && HReal.room) { try { this._room = HReal.room(this.scene, { probe: new this.T.Vector3(0.1, 1.35, 0.3), intensity: 0.7, size: 7 }); } catch (e) { console.error(e); } } }
+    if (this._probeT > 0) { this._probeT -= dt; if (this._probeT <= 0 && this._hr && HReal.room) { try { this._room = HReal.room(this.scene, { probe: new this.T.Vector3(0.1, 1.35, 0.3), intensity: 0.45, size: 7 }); } catch (e) { console.error(e); } } }
   },
   lightTick(dt) {
     const tv = this.tv, L = this.tvLight; if (!tv || !L) return;
@@ -2033,7 +2043,7 @@ const HNews = {
     L.color.setRGB(tv.col.r * 0.9 + 0.1, tv.col.g * 0.9 + 0.1, tv.col.b * 0.9 + 0.1); L.intensity = on ? 0.25 + Math.min(1.6, tv.lum * 5.5) : 0;
     if (tv.led) tv.led.visible = !on;
     // the sun goes down while they watch: a little lower, warmer, dimmer
-    const s = Math.min(1, this.S.time / 360), sun = this.sun; if (sun) { sun.intensity = 3.6 - s * 0.9; sun.color.setRGB(1.0, 0.62 - s * 0.08, 0.38 - s * 0.1); }
+    const s = Math.min(1, this.S.time / 360), sun = this.sun; if (sun) { sun.intensity = (3.6 - s * 0.9) * (this.sunK || 1); sun.color.setRGB(1.0, 0.62 - s * 0.08, 0.38 - s * 0.1); }
     if (this.shafts) { this.shafts.k = 1 - s * 0.25; this.shafts.mat.uniforms.uCol.value.setRGB(1, 0.6 - s * 0.06, 0.32 - s * 0.08); }
   },
   pauseCheck() { // the game's pause menu: freeze the clip + the beds
