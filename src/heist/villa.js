@@ -743,7 +743,7 @@
       M.rug = K.std({ map: rug, rough: 1, envI: 0.1 });
       M.fabric = K.std({ map: fab, rough: 0.97, envI: 0.1 });
       M.carpet = K.std({ color: '#1b1920', rough: 1, envI: 0.1 });
-      M.cineCeil = K.std({ color: '#121116', rough: 0.95, envI: 0.1 });
+      M.cineCeil = K.std({ color: '#09090c', rough: 1, envI: 0.05 });
       M.velvet = K.std({ color: '#050506', rough: 1, envI: 0 });
       M.gconc = K.std({ map: 'concrete', nrm: 'concrete', tile: 3.2, color: '#8d8a86', rough: 0.32, ns: 0.25, envI: 0.9 }); // polished garage slab
       M.fridgeIn = K.basic({ color: '#e8f2ff' }); M.fridgeIn.color.multiplyScalar(1.6);
@@ -954,20 +954,33 @@
       for (let y = 0; y <= 3.25; y += 0.65) b.box('bronze', GA.x0, y - 0.02, GA.z0 - 0.06, GA.x1, y + 0.02, GA.z0 + 0.06);
       b.box('glass', GA.x0, 0, GA.z0 - 0.01, GA.x1, 3.25, GA.z0 + 0.01); b.box('concrete', GA.x0, 3.25, GA.z0 - 0.06, GA.x1 + 0.3, GA.h, GA.z0 + 0.06);
       wall(GA.x0, GA.z0 - 0.1, GA.x1, GA.z0 + 0.1, 0, GA.h);
-      b.box('concrete', GA.x0, 0, GA.z1, GA.x1 + 0.3, GA.h, GA.z1 + 0.3); wall(GA.x0, GA.z1, GA.x1 + 0.3, GA.z1 + 0.3, 0, GA.h);
+      b.box('concrete', GA.x0, 0, GA.z1, GA.x1 + 0.3, GA.h, GA.z1 + 0.26); wall(GA.x0, GA.z1, GA.x1 + 0.3, GA.z1 + 0.3, 0, GA.h);
       // a tool wall: perforated black panel with a few objects; a wall-mounted charger with a blue LED
       b.box('black', 19.95, 0.9, -14.2, 20.0, 2.4, -10.2); b.box('ledC', 19.94, 0.9, -12.95, 19.96, 2.4, -12.9);
       /* ---- the cinema: acoustic fabric, a black-velvet screen wall, the star ceiling, six recliners, the projector ---- */
       const CI = C.CI;
       b.box('fabric', 10.2, 0, CI.z0, 10.45, CI.h, D.z0); b.box('fabric', 10.2, 0, D.z1, 10.45, CI.h, CI.z1); b.box('fabric', 10.2, 3.0, D.z0, 10.45, CI.h, D.z1);
       b.box('fabric', CI.x0, 0, CI.z1, CI.x1 + 0.3, CI.h, CI.z1 + 0.3); wall(CI.x0, CI.z1, CI.x1 + 0.3, CI.z1 + 0.3, 0, CI.h);
-      b.box('fabric', CI.x0, 0, CI.z0 - 0.3, CI.x1 + 0.3, CI.h, CI.z0); wall(CI.x0, CI.z0 - 0.3, CI.x1 + 0.3, CI.z0, 0, CI.h);
+      b.box('fabric', CI.x0, 0, CI.z0 - 0.04, CI.x1 + 0.3, CI.h, CI.z0, { skip: 'nz' }); wall(CI.x0, CI.z0 - 0.3, CI.x1 + 0.3, CI.z0, 0, CI.h);
       b.box('velvet', CI.x1 - 0.3, 0, CI.z0, CI.x1 + 0.3, CI.h, CI.z1); wall(CI.x1 - 0.3, CI.z0, CI.x1 + 0.3, CI.z1, 0, CI.h);
       slab('cineCeil', CI.x0, CI.z0 - 0.3, CI.x1 + 0.3, CI.z1 + 0.3, CI.h, CI.h + 0.3);
       // the exterior of the cinema box + its roof edge (seen from the terrace)
       b.box('concrete', CI.x0 - 0.2, 0, CI.z1 + 0.3, CI.x1 + 0.3, CI.h + 0.3, CI.z1 + 0.32, { skip: 'nz' });
+      b.box('concrete', CI.x1 + 0.3, 0, CI.z0 - 0.3, CI.x1 + 0.32, CI.h + 0.3, CI.z1 + 0.32, { skip: 'nx' });
       b.box('render', 10.0, CI.h + 0.3, CI.z0 - 0.3, CI.x1 + 0.35, CI.h + 0.55, CI.z1 + 0.4);
-      for (const z of [-7.6, 1.1]) for (let x = 11; x < 17.5; x += 1.6) { b.box('ledA', x - 0.12, 2.35, z > 0 ? z + 0.08 : z - 0.06, x + 0.12, 2.5, z > 0 ? z + 0.1 : z - 0.04); }
+      // wall sconces on both side walls: a bronze blade with a light slot up and down (their washes are decals, dimmed for the pitch)
+      this.N.sconce = [];
+      for (const [zw, s] of [[CI.z0, 1], [CI.z1, -1]]) for (const x of [11.7, 13.5, 15.3, 16.9]) {
+        b.box('bronze', x - 0.05, 1.82, s > 0 ? zw : zw - 0.07, x + 0.05, 2.18, s > 0 ? zw + 0.07 : zw);
+        b.box('ledA', x - 0.04, 2.18, s > 0 ? zw + 0.012 : zw - 0.058, x + 0.04, 2.187, s > 0 ? zw + 0.058 : zw - 0.012);
+        b.box('ledA', x - 0.04, 1.813, s > 0 ? zw + 0.012 : zw - 0.058, x + 0.04, 1.82, s > 0 ? zw + 0.058 : zw - 0.012);
+        this.N.sconce.push([x, zw + s * 0.004, s]);
+      }
+      // a recessed cove where the side walls meet the star ceiling (a warm line of light grazing the fabric)
+      for (const [zw, s] of [[CI.z0, 1], [CI.z1, -1]]) {
+        b.box('cineCeil', CI.x0 + 0.05, CI.h - 0.16, s > 0 ? zw : zw - 0.16, CI.x1 - 0.3, CI.h, s > 0 ? zw + 0.16 : zw);
+        b.box('ledA', CI.x0 + 0.1, CI.h - 0.168, s > 0 ? zw + 0.11 : zw - 0.14, CI.x1 - 0.35, CI.h - 0.16, s > 0 ? zw + 0.14 : zw - 0.11);
+      }
       // the riser front LED + aisle step lights are in the floors above; the seats
       this.N.seats = [];
       for (const [sx, sz, sy2] of C.SEATS) this.recliner(b, T, sx, sz, sy2 - 0.44);
@@ -1228,6 +1241,14 @@
       for (let z = -11.2; z < -8.5; z += 1.3) ww.add(4.41, 2.2, z, 1.0, 1.6, 0.2, 0, '#ffd3a0', 'x');
       this.washDecals = ww.finish();
       if (this.washDecals) this.washDecals.material.side = T.DoubleSide;
+      // the cinema's house lights: each sconce washes the fabric up and down, the cove grazes it from the ceiling (one set, dimmed for the pitch)
+      const cw = K.decals(sc, 'light', K.scallop());
+      for (const [x, z] of this.N.sconce) { cw.add(x, 1.813 - 0.95, z, 1.7, 1.9, 0.26, 0, '#ffc892', 'z'); cw.add(x, 2.187 + 0.6, z, 1.5, -1.2, 0.22, 0, '#ffc892', 'z'); }
+      for (const zw of [C.CI.z0 + 0.004, C.CI.z1 - 0.004]) for (let x = C.CI.x0 + 0.9; x < C.CI.x1 - 0.6; x += 1.25) cw.add(x, C.CI.h - 0.16 - 0.55, zw, 1.6, 1.1, 0.07, 0, '#ffc892', 'z');
+      this.cineWash = cw.finish();
+      // the pool the presenter's spot throws on the carpet (pitch only)
+      const pp = K.decals(sc, 'light'); pp.add(this.PRESENT[0] - 0.25, 0.006, this.PRESENT[1] - 0.2, 2.6, 2.6, 0.34, 0, '#ffdcb0');
+      this.pinPool = pp.finish(); if (this.pinPool) this.pinPool.material.color.setScalar(0);
     },
     starPoints(T, pts, size, bright) {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
@@ -1611,9 +1632,10 @@
       pl('pool', '#5fe3ff', this._poolLightPos.x, 0.35, this._poolLightPos.z, 1.35, 12, 'hml');
       pl('vest', '#ffcf9e', 7.1, 2.8, -10.3, 0.85, 7.5, 'hm');
       pl('garage', '#e4ecff', 15, 3.2, -11.7, 0.95, 10.5, 'hm');
-      pl('cine', '#ffc08a', 13.6, 2.9, -3.2, 1.0, 9, 'hml');
+      pl('cine', '#ffc08a', 13.6, 2.9, -3.2, 1.5, 14, 'hml');
       pl('screen', '#8aa8ff', 16.2, 1.5, -3.25, 0.0, 10, 'hml');
-      pl('pin', '#ffd9b0', 16.0, 2.95, -0.45, 0.0, 4.6, 'hm'); // the presenter's key light (pitch only)
+      { // the presenter's key light (pitch only): a ceiling pin spot, so it lights Gefen and the carpet and not the star ceiling
+        const sp = new T.SpotLight(K.lin('#ffd9b0').getHex(), 0, 7.5, 0.5, 0.75, 1.2); sp.position.set(15.45, 3.3, -1.5); sp.target.position.set(this.PRESENT[0] - 0.1, 1.15, this.PRESENT[1] - 0.05); sc.add(sp); sc.add(sp.target); L.pin = sp; }
       pl('firetable', '#ff8a3a', -12, 0.85, 3.4, 0.9, 6, 'h');
       pl('court', '#ffcf9e', 7.0, 3.0, -14.6, 0.9, 11, 'hm');
       pl('palm', '#ffb36a', -0.9, 0.6, -32.6, 0.6, 9, 'h');
@@ -1636,8 +1658,10 @@
       if (L.fire) L.fire.intensity = L.fire.userData.I * fk * fl;
       if (L.firetable) L.firetable.intensity = L.firetable.userData.I * (0.85 + 0.15 * Math.sin(t * 11.3 + 2));
       const dim = S.dim; // 0 = lights up .. 1 = the pitch (the cinema goes dark, the screen lights the room)
-      if (L.cine) L.cine.intensity = L.cine.userData.I * (1 - 0.6 * dim);
-      if (L.pin) L.pin.intensity = 1.25 * dim;
+      if (L.cine) L.cine.intensity = L.cine.userData.I * (1 - 0.5 * dim);
+      if (L.pin) L.pin.intensity = 2.1 * dim;
+      if (this.cineWash) this.cineWash.material.color.setScalar(1 - 0.45 * dim);
+      if (this.pinPool) this.pinPool.material.color.setScalar(dim);
       if (this.cineStars) this.cineStars.material.uniforms.uDim.value = 1 + dim * 0.6;
       if (this._probeT > 0) { this._probeT -= dt; if (this._probeT <= 0) this.probe(); }
       if (this._probeT2 !== undefined && this._probeT2 > 0) { this._probeT2 -= dt; if (this._probeT2 <= 0) this.probe(); }
@@ -1789,7 +1813,7 @@
       for (const f of this.fires || []) if (f.material.uniforms) f.material.uniforms.uOn.value = S.fire; else f.visible = S.fire > 0.08;
       S.dim += (S.dimT - S.dim) * Math.min(1, dt * 0.9);
       this.lightTick(dt); this.shoreTick(dt);
-      if (this.slides) { this.slides.update(dt); const L = this.L; if (L && L.screen) { const b = this.slides.bright(); L.screen.color.copy(this.slides.glow()); L.screen.intensity = 2.0 * b; } if (this.beam) this.beam.material.uniforms.uK.value = this.slides.bright(); if (this.haloPts) { const c = this.haloPts.geometry.attributes.color; const b = this.slides.bright() * 0.9; c.setXYZ(this._projHalo, b, b, b * 1.05); c.needsUpdate = true; } }
+      if (this.slides) { this.slides.update(dt); const L = this.L; if (L && L.screen) { const b = this.slides.bright(); L.screen.color.copy(this.slides.glow()).lerp(this._scrW || (this._scrW = new this.H.T.Color(0.62, 0.66, 0.8)), 0.42); L.screen.intensity = 2.3 * b; } if (this.beam) this.beam.material.uniforms.uK.value = this.slides.bright(); if (this.haloPts) { const c = this.haloPts.geometry.attributes.color; const b = this.slides.bright() * 0.9; c.setXYZ(this._projHalo, b, b, b * 1.05); c.needsUpdate = true; } }
       if (this.phase === 'arrive') this.arriveTick(dt);
       else if (this.phase === 'roam') this.roamTick(dt);
       else if (this.phase === 'pitch' || this.phase === 'vote') this.pitchTick(dt);
@@ -2003,6 +2027,9 @@
       const t = this.S.t, A = this.cur();
       for (const m of this.members) {
         const r = m.rig; m.at += dt * (m.spd > 0.2 ? m.spd / (m.spd > 2.6 ? 4.0 : 1.35) : 1);
+        // the HD scan: keep its joint quaternions unit length (its mocap layer reads them back when the clip time stands still)
+        if (m.hdB === undefined) { m.hdB = null; if (r.crew === 'gefen') r.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton) m.hdB = o.skeleton.bones; }); }
+        if (m.hdB) for (const bn of m.hdB) bn.quaternion.normalize();
         if (m.talkT > 0) m.talkT -= dt;
         const talk = m.talkT > 0 ? Math.min(1, m.talkT * 2) : 0;
         try {
@@ -2046,7 +2073,7 @@
       sea: { a: [3.0, 1.6, 4.0, 40, -6, 100, 60] }, cinema: { a: [11.0, 1.9, -0.6, 17.7, 1.4, -3.6, 58] }, cliff: { a: [45, 6, 48, 2, -6, 0, 50] }, aerial: { a: [32, 26, 40, 2, 0, -8, 46] },
     },
     shotTo(name, o) { const S = this.SHOTS[name] || name; this.cshot = { def: S, t: 0, dur: S.dur || 6 }; this.camHide(null);
-      if (window.HReal && this._real) { if (S.dofOn) HReal.cine({ letterbox: 0, dof: { focus: this.member(S.dofOn) ? this.member(S.dofOn).rig.group : 6, range: 1.6, max: 7 }, shake: 0.5 }); else if (S.dof) HReal.cine({ dof: { focus: S.dof, range: 14, max: 5 }, shake: 0.3 }); } },
+      if (window.HReal && this._real) { if (S.dofOn) HReal.cine({ letterbox: 0, dof: { focus: this.member(S.dofOn) ? this.member(S.dofOn).rig.group : 6, range: 1.6, max: 7 }, shake: 0.5 }); else if (S.dof) HReal.cine({ dof: { focus: S.dof, range: S.dofR || 14, max: 5 }, shake: 0.3 }); else if (o !== 'keep') HReal.cine({ letterbox: 0, shake: 0.25 }); } },
     shot(name) { const S = this.SHOTS[name]; if (!S) return false; this.forceShot = S; return true; },
     applyShot(c, S, k) {
       const a = S.a, b = S.b || S.a, e = k * k * (3 - 2 * k);
@@ -2194,10 +2221,11 @@
         const st = C.SEATS[C.SEAT_OF[m.id]], hy = st[2] + 0.78, side = st[1] > -3.25 ? 1 : -1;
         return { a: [st[0] + 1.75, hy + 0.12, st[1] + 0.55 * side, st[0] + 0.1, hy, st[1], 36], b: [st[0] + 1.6, hy + 0.1, st[1] + 0.5 * side, st[0] + 0.1, hy, st[1], 35], dur: 6, dofOn: m.id }; }
       if (name === 'gefen') return { a: [14.7, 1.45, -1.75, g.x, 1.55, g.z, 38], b: [14.95, 1.47, -1.6, g.x, 1.56, g.z, 37], dur: 7, dofOn: 'gefen' };
-      if (name === 'screen') return { a: [12.6, 1.72, -3.25, 17.7, 1.6, -3.25, 50], b: [13.3, 1.7, -3.25, 17.7, 1.62, -3.25, 49], dur: 9 };
-      if (name === 'screenSide') return { a: [15.3, 1.42, -0.65, 17.7, 1.55, -4.2, 52], b: [15.5, 1.42, -0.85, 17.7, 1.55, -4.0, 51], dur: 8 };
-      if (name === 'crew') return { a: [17.15, 1.5, -4.75, 12.6, 0.95, -2.9, 54], b: [17.15, 1.52, -4.55, 12.6, 0.95, -3.0, 53], dur: 8 };
-      return { a: [11.0, 2.05, -0.75, 17.4, 1.45, -3.6, 56], b: [11.15, 2.0, -0.95, 17.4, 1.45, -3.5, 55], dur: 9 };
+      if (name === 'screen') return { a: [12.6, 1.72, -3.25, 17.7, 1.6, -3.25, 50], b: [13.3, 1.7, -3.25, 17.7, 1.62, -3.25, 49], dur: 9, dof: this.screenPt(), dofR: 3.5 };
+      if (name === 'screenSide') return { a: [15.3, 1.42, -0.65, 17.7, 1.55, -4.2, 52], b: [15.5, 1.42, -0.85, 17.7, 1.55, -4.0, 51], dur: 8, dof: this.screenPt(), dofR: 4 };
+      if (name === 'crew') return { a: [17.15, 1.5, -4.75, 12.6, 0.95, -2.9, 54], b: [17.15, 1.52, -4.55, 12.6, 0.95, -3.0, 53], dur: 8, dof: 3.6, dofR: 3.2 };
+      // the wide: from the back corner over the riser: the two rows, the screen, Gefen beside it
+      return { a: [10.8, 2.42, -0.85, 17.6, 1.2, -4.0, 60], b: [10.98, 2.34, -1.1, 17.6, 1.26, -3.9, 58], dur: 9, dof: 6.5, dofR: 8 };
     },
     scenePose(m, t) {
       const r = m.rig, sc = m.scene, talk = m.talkT > 0 ? Math.min(1, m.talkT * 2) : 0;

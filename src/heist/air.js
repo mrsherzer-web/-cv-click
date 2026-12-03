@@ -344,6 +344,9 @@
       const t = this.S.t;
       for (const m of this.members) {
         const r = m.rig; m.at += dt * (m.spd > 0.2 ? m.spd / (m.spd > 2.6 ? 4.0 : 1.35) : 1);
+        // the HD scan: keep its joint quaternions unit length (its mocap layer reads them back when the clip time stands still)
+        if (m.hdB === undefined) { m.hdB = null; if (r.crew === 'gefen') r.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton) m.hdB = o.skeleton.bones; }); }
+        if (m.hdB) for (const bn of m.hdB) bn.quaternion.normalize();
         if (m.talkT > 0) m.talkT -= dt;
         const talk = m.talkT > 0 ? Math.min(1, m.talkT * 2) : 0;
         try {
