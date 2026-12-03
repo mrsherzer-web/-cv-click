@@ -736,7 +736,11 @@
       M.steel = K.std({ color: '#a7acb2', metal: 1, rough: 0.22, envI: 1.0 });
       M.lacquer = K.std({ color: '#060607', rough: 0.07, phys: true, cc: 1, ccr: 0.04, envI: 1.2 });
       M.nero = K.std({ map: black, rough: 0.1, envI: 1.1 });
-      M.pave = K.std({ map: 'concrete', nrm: 'concrete', tile: 1.8, color: '#76726c', rough: 0.72, ns: 0.8, envI: 0.6 });
+      // the motor court: honed basalt slabs 1.2 x 0.6 m in a running bond, tight dark joints, a little tone variation
+      const paver = K.ctex(512, 512, (c, im, w, h) => { const R = K.rng(77); c.fillStyle = '#1a1a1c'; c.fillRect(0, 0, w, h);
+        for (let r = 0; r < 4; r++) for (let k = -1; k < 2; k++) { const x = (k + (r % 2) * 0.5) * 256, y = r * 128, v = 96 + R() * 34; c.fillStyle = `rgb(${v},${v - 2},${v - 5})`; c.fillRect(x + 2, y + 2, 252, 124);
+          for (let i = 0; i < 260; i++) { const g = v + (R() - 0.5) * 34; c.fillStyle = `rgba(${g},${g},${g - 3},0.35)`; c.fillRect(x + 2 + R() * 250, y + 2 + R() * 122, 1 + R() * 3, 1 + R() * 2); } } }, { tile: 2.4 });
+      M.pave = K.std({ map: paver, nrm: 'concrete', tile: 2.4, color: '#9a968f', rough: 0.5, ns: 0.55, envI: 0.7 });
       M.rock = K.std({ map: 'concrete', nrm: 'concrete', tile: 9, color: '#a39888', rough: 0.96, ns: 1.4, envI: 0.25 });
       M.soil = K.std({ map: grass, rough: 1, envI: 0.15 });
       M.render = K.std({ map: render, nrm: 'stucco', tile: 3, rough: 0.9, ns: 0.25, envI: 0.4 });
@@ -1219,14 +1223,14 @@
       for (let x = C.UP.x0 + 1.2; x < C.UP.x1 - 0.8; x += 2.2) for (const z of [3.2, 4.7]) lp.add(x, 0.008, z, 1.6, 1.6, 0.1, 0, '#ffd2a0');
       for (const [x, z] of this.N.stepL) lp.add(x, 0.006, z, 0.9, 0.6, 0.28, 0, '#ffc888');
       for (const z of [-13.8, -11.6, -9.4]) lp.add(15, 0.006, z, 9.0, 1.6, 0.1, 0, '#dfe9ff');
-      lp.add(15, 0.006, -16.6, 10.5, 3.6, 0.22, 0, '#dce6ff'); // the garage glass spilling onto the court
-      lp.add(7.0, 0.006, -14.0, 7.0, 3.2, 0.14, 0, '#ffd09a'); // under the entry canopy
+      lp.add(15, 0.006, -17.6, 12.5, 7.5, 0.34, 0, '#dce6ff'); // the garage glass spilling onto the court
+      lp.add(7.0, 0.006, -14.4, 8.0, 5.0, 0.3, 0, '#ffd09a'); // under the entry canopy
       for (let x = C.VS.x0 + 0.8; x < 9.6; x += 1.4) lp.add(x, 0.006, -13.9, 1.4, 1.4, 0.12, 0, '#ffd2a0');
       lp.add(-10.5, 0.946, -4.3, 4.2, 1.3, 0.16, 0, '#ffcc8e'); // the pendants on the island top
       lp.add(-10.8, 0.776, 0, 3.6, 1.2, 0.12, 0, '#ffcc8e');
       lp.add(-11.4, 0.883, -7.1, 4.5, 0.6, 0.35, 0, '#ffcf96'); // under-shelf strip on the worktop
       lp.add(-1.7, 1.125, -6.3, 4.8, 0.7, 0.14, 0, '#ffb870'); // the bar top
-      for (let z = -34.5; z < -16; z += 4.5) for (const x of [-1.2, 23.5]) lp.add(x, 0.006, z, 2.2, 2.2, 0.16, 0, '#ffc888');
+      for (let z = -34.5; z < -16; z += 4.5) for (const x of [-1.2, 23.5]) lp.add(x, 0.006, z, 3.8, 3.8, 0.3, 0, '#ffc888');
       lp.add(-2.5, 0.006, -32.0, 8.0, 1.2, 0.12, 0, '#ffcf96');
       this.lightDecals = lp.finish();
       // wall washes: the cove grazing the north concrete wall (great room), the back-bar downlights, uplights on the service block
@@ -1294,11 +1298,13 @@
       const frondTex = K.ctex(256, 512, (c, im, W2, H2) => { c.clearRect(0, 0, W2, H2); c.strokeStyle = '#3d4a25'; c.lineWidth = 5; c.beginPath(); c.moveTo(W2 / 2, H2); c.lineTo(W2 / 2, 0); c.stroke();
         for (let y = H2 - 8; y > 6; y -= 7) { const L = (W2 / 2 - 6) * Math.sin((y / H2) * Math.PI * 0.95 + 0.1); for (const s of [-1, 1]) { const g = 70 + Math.random() * 40; c.strokeStyle = `rgb(${g * 0.55},${g * 0.75},${g * 0.32})`; c.lineWidth = 3.2; c.beginPath(); c.moveTo(W2 / 2, y); c.quadraticCurveTo(W2 / 2 + s * L * 0.5, y - 10, W2 / 2 + s * L, y + 14); c.stroke(); } } }, { clamp: true });
       frondTex.repeat.set(1, 1);
-      const frondM = K.std({ map: frondTex, rough: 0.75, vc: false, side: 2, alphaTest: 0.45, envI: 0.25 }); frondM.emissive = K.lin('#2a2410'); frondM.emissiveIntensity = 0.35; frondM.userData.vlOwn = true;
-      const barkE = K.ctex(64, 256, (c, im, W2, H2) => { const g = c.createLinearGradient(0, H2, 0, 0); g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, '#b0b0b0'); g.addColorStop(0.55, '#2a2a2a'); g.addColorStop(1, '#000000'); c.fillStyle = g; c.fillRect(0, 0, W2, H2); }, { clamp: true });
-      barkE.repeat.set(1, 1);
+      const frondM = K.std({ map: frondTex, rough: 0.75, vc: false, side: 2, alphaTest: 0.45, envI: 0.25 }); frondM.emissive = K.lin('#3a2c12'); frondM.emissiveIntensity = 0.5; frondM.userData.vlOwn = true;
       const barkM = K.std({ map: 'bark', nrm: 'bark', tile: 1, rough: 0.9, vc: false, envI: 0.2 }); barkM.map.repeat.set(3, 6); if (barkM.normalMap) barkM.normalMap.repeat.set(3, 6);
-      barkM.emissive = K.lin('#ffb36a'); barkM.emissiveIntensity = 0.9; barkM.emissiveMap = barkE; barkM.userData.vlOwn = true;
+      barkM.userData.vlOwn = true;
+      // the in-ground uplight on each trunk: the bark again, added on top, strongest at the foot and gone by mid height
+      const upM = new T.MeshBasicMaterial({ map: barkM.map, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      upM.userData.vlOwn = true; upM.userData.lin = true;
+      const upC = K.lin('#ffb46c');
       this.palmGeo = [];
       const palm = (x, z, hgt, lean, rot) => {
         const pts = []; for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push(new T.Vector3(x + Math.sin(rot) * lean * u * u * hgt * 0.18, u * hgt, z + Math.cos(rot) * lean * u * u * hgt * 0.18)); }
@@ -1306,6 +1312,8 @@
         const pa = tg.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), u = Math.max(0, Math.min(1, y / hgt)), cx = curve.getPoint(Math.max(0, Math.min(1, u))); const k = lerp(1.35, 0.72, Math.pow(u, 0.6)); pa.setX(i, cx.x + (pa.getX(i) - cx.x) * k); pa.setZ(i, cx.z + (pa.getZ(i) - cx.z) * k); }
         tg.computeVertexNormals();
         const tm = new T.Mesh(tg, barkM); tm.castShadow = true; tm.receiveShadow = true; tm.userData.vlOwn = true; sc.add(tm);
+        { const cc = new Float32Array(pa.count * 3); for (let i = 0; i < pa.count; i++) { const u = Math.max(0, Math.min(1, pa.getY(i) / hgt)), k = 1.9 * Math.pow(Math.max(0, 1 - u / 0.62), 2.2); cc[i * 3] = upC.r * k; cc[i * 3 + 1] = upC.g * k; cc[i * 3 + 2] = upC.b * k; }
+          tg.setAttribute('color', new T.BufferAttribute(cc, 3)); const um = new T.Mesh(tg, upM); um.userData.vlOwn = true; um.userData.rlSkip = true; um.renderOrder = 2; sc.add(um); }
         const top = curve.getPoint(1), n = lo ? 10 : 16, fg = [];
         for (let i = 0; i < n; i++) {
           const a = i / n * Math.PI * 2 + Math.random() * 0.3, droop = 0.25 + Math.random() * 0.55 + (i % 3 === 0 ? -0.35 : 0), len = 2.4 + Math.random() * 0.9;
@@ -1359,7 +1367,7 @@
       const sc = this.scene, W = this.W;
       const add = (rig, x, z, h) => { rig.group.position.set(x, 0, z); rig.group.rotation.y = h; sc.add(rig.group); this._cars.push(rig); rig.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return rig; };
       const nox = (col) => { try { if (window.HHD && HHD.ready && HHD.car) { const r = HHD.car('nox', { color: col }); if (r) return r; } } catch (e) {} return HModels.car('sports', { color: col }); };
-      this.noxW = add(nox(0xf1f1ee), 13.1, -9.95, -Math.PI / 2); this.noxS = add(nox(0xa9adb3), 13.1, -13.55, -Math.PI / 2);
+      this.noxW = add(nox(0xf1f1ee), 13.1, -9.95, -Math.PI / 2); this.noxS = add(nox(0x8e0f18), 13.1, -13.55, -Math.PI / 2);
       for (const r of [this.noxW, this.noxS]) { try { r.setLights && r.setLights(false); } catch (e) {} }
       W.boxes.push([10.6, -11.05, 15.6, -8.85], [10.6, -14.65, 15.6, -12.45]);
       this.lux = add(HModels.car('lux', {}), 9.2, -24.2, -2.55); try { this.lux.setLights(false); } catch (e) {}
@@ -1615,7 +1623,7 @@
       this._realPrev = null;
       if (window.HReal) { try { this._realPrev = HReal.on ? HReal.preset : null; HReal.enable(H, 'interior'); this._real = true; } catch (e) { console.error(e); this._real = false; } }
       // the moon: the one shadow caster (soft, cool), aimed at the whole pad
-      const moon = new T.DirectionalLight(K.lin('#a3b4e6').getHex(), 0.3); const md = this.mDir;
+      const moon = new T.DirectionalLight(K.lin('#a3b4e6').getHex(), 0.42); const md = this.mDir;
       moon.position.set(1 + md.x * 90, md.y * 90, -10 + md.z * 90); moon.target.position.set(1, 0, -10); sc.add(moon); sc.add(moon.target); L.moon = moon;
       this._shadow = null;
       if (!lo) {
