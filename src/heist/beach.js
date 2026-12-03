@@ -1229,7 +1229,7 @@ const HBeach = {
         if (o.coverT <= 0) { o.coverT = 0; if (o.seat) { o.x = o.seat.x; o.z = o.seat.z; o.h = o.seat.h; o.pose = o.rig.base; } else if (o.kind === 'walk') { o.lane = o.lane; } }
       } else this.behave(o, dt, t);
       // LOD
-      const vis = d < (this.q === 'high' ? 100 : 75); if (g.visible !== vis) g.visible = vis; if (!vis) continue;
+      const vis = d < (this.q === 'high' ? 100 : 75) && !o.hide; if (g.visible !== vis) g.visible = vis; if (!vis) continue;
       // shadows: real shadow-map casters only close by (draw calls), the blob further out, nothing past 60 m
       const cast = d < (this.q === 'high' ? 28 : 18); if (o.rig.mesh && o.rig.mesh.castShadow !== cast && (window.HReal && HReal.on)) o.rig.mesh.castShadow = cast;
       if (d > 55 && ((fr + o.tick) & 3)) { this.place(o); continue; }

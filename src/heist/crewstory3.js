@@ -263,6 +263,8 @@ const HCrewStory3 = {
   },
   stageIn() { if (window.HCrew && HCrew.active) { HCrew.closeWheel(false); if (HCrew.focus && HCrew.focus.on) HCrew.setFocus(false); } },
   clearSet(x, z, r) { for (const v of HAI.traffic.slice()) if (Math.hypot(v.x - x, v.z - z) < r) { const i = HAI.traffic.indexOf(v); if (i >= 0) HAI.traffic.splice(i, 1); HVehicle.remove(v); } },
+  // staged shots on the pavement: the strollers of that stretch stay out of the lens (back at a cut, never in view)
+  walkers(off) { const B = window.HBeach; if (!B || !B.people) return; for (const o of B.people) { if (o.kind !== 'walk' && o.kind !== 'jog') continue; o.hide = !!off && o.x < 279 && o.z > -232 && o.z < -128; } },
   holdCar(v, x, z, h) { this.hold = v ? { v, x: x === undefined ? v.x : x, z: z === undefined ? v.z : z, h: h === undefined ? v.h : h } : null; },
   grace(sec, step) { this.safe = true; this.at(sec, () => { if (this.step === step) this.safe = false; }); },
   checkpoint(name, quiet) { this.cp = name; if (!quiet) { HHud.toast(t('h_checkpoint'), '#ffd23f'); this.sfx('checkpoint'); } },
@@ -534,6 +536,7 @@ const HCrewStory3 = {
     if (window.HCrew && HCrew.active) HCrew.stop();
     this.rider = null;
     this.makeGefen(s.x, s.z, s.h);
+    this.walkers(!o.fresh && o.nox !== false);
     if (this.lux) { this.dropCar(this.lux); this.lux = null; }
     if (this.car && (o.nox === false || this.car.wrecked || !this.car.rig.group.parent || (window.HPool && HPool.sunk === this.car))) { if (!(window.HPool && HPool.sunk === this.car)) this.dropCar(this.car); this.car = null; }
     if (o.nox !== false) {
@@ -608,7 +611,7 @@ const HCrewStory3 = {
   toCar() {
     const H = this.H;
     this.endShot(); this.cineFx(null); this.freeze = 0; this.hold = null; this.step = 'toCar';
-    H.cam.yaw = Math.PI * 0.72; H.cam.pitch = 0.2; H.cam.manualT = 0; // behind him, the NOX in frame on the right
+    H.cam.yaw = Math.PI * 1.11; H.cam.pitch = 0.2; H.cam.manualT = 0; // from the kerb: him, the NOX beyond, the café out of the lens
     this.setObj('car');
     this.helpFor(t(Input.touchMode ? 'c3_helpWalkT' : 'c3_helpWalk'), 9, 'toCar');
     this.say('yoav', 'c3_g4', 0.6, null, { ph: 1 }); this.say('gefen', 'c3_g5');
@@ -645,6 +648,7 @@ const HCrewStory3 = {
     this.at(3.5, () => { this.cock = 'face'; });
     this.at(5.3, () => { this.cock = 'pov'; this.boxIn(); });
     this.at(7.7, () => { // outside: the box from behind the NOX
+      this.walkers(false);
       this.cock = null; this.cockOff();
       const s = (window.HBeach && HBeach.shots && HBeach.shots.boxin) || this.P(v, -6, 7, 2.1), a = this.P(v, 9.6, 0.5, 0.9);
       this.shot({ from: { x: s.x, y: s.y, z: s.z }, to: { x: s.x - 0.5, y: s.y - 0.25, z: s.z + 1.2 }, look: { x: a.x, y: 0.9, z: a.z }, dur: C.ENTER - 7.7, fov: 50, fov2: 46 });
@@ -672,7 +676,7 @@ const HCrewStory3 = {
   /* ======================================================================= 4: the chase under the news chopper */
   startChase(restored) {
     const H = this.H, v = this.car, C = this.C, p = H.player;
-    this.subClear(); this._objSig = '';
+    this.subClear(); this._objSig = ''; this.walkers(false);
     this.checkpoint('chase', !!restored);
     this.chase = { t: 0, seen: 0, cops: 0, x0: v.x, z0: v.z, wp: 0, said: {}, hits: 0, warn: false, pool: false };
     HAI.maxTraffic = H.q === 'low' ? 5 : 8; HAI.patrols = 0;
