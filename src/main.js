@@ -81,18 +81,24 @@
   $('btnCrew').addEventListener('click', () => { AudioSys.sfx('click'); crewPickState(); show('crewpick'); $('btnCrewM1').focus(); });
   // free roam once either mission is done; mission 2's card drops its NEW once finished and shows the best take
   function crewPickState() {
-    let d1 = false, d2 = false, b2 = 0;
-    try { d1 = !!localStorage.getItem('kotc_crew_done'); d2 = !!localStorage.getItem('kotc_crew2_done'); b2 = parseInt(localStorage.getItem('kotc_crew2_best') || '0', 10) || 0; } catch (e) {}
-    $('btnCrewFree').hidden = !(d1 || d2);
-    const m2 = $('btnCrewM2'), n = m2.querySelector('.ch-n'); m2.classList.toggle('new', !d2);
-    if (!d2) { n.dataset.i18n = 'cp_m2n'; n.textContent = t('cp_m2n'); return; }
-    delete n.dataset.i18n; // (not applyLang's: the number is ours, re-set on a language switch)
-    n.textContent = b2 > 0 ? t('cp_m2n_best', { n: '\u2066$' + b2.toLocaleString('en-US') + '\u2069' }) : t('cp_m2n_done');
+    let d1 = false, d2 = false, b2 = 0, d3 = false, b3 = 0;
+    try { d1 = !!localStorage.getItem('kotc_crew_done'); d2 = !!localStorage.getItem('kotc_crew2_done'); b2 = parseInt(localStorage.getItem('kotc_crew2_best') || '0', 10) || 0;
+      d3 = !!localStorage.getItem('kotc_crew3_done'); b3 = parseInt(localStorage.getItem('kotc_crew3_best') || '0', 10) || 0; } catch (e) {}
+    $('btnCrewFree').hidden = !(d1 || d2 || d3);
+    const card = (id, key, done, best) => {
+      const m = $(id), n = m && m.querySelector('.ch-n'); if (!n) return; m.classList.toggle('new', !done);
+      if (!done) { n.dataset.i18n = key; n.textContent = t(key); return; }
+      delete n.dataset.i18n; // (not applyLang's: the number is ours, re-set on a language switch)
+      n.textContent = best ? t(key + '_best', { n: best }) : t(key + '_done');
+    };
+    card('btnCrewM2', 'cp_m2n', d2, b2 > 0 ? '\u2066$' + b2.toLocaleString('en-US') + '\u2069' : '');
+    card('btnCrewM3', 'cp_m3n', d3, b3 > 0 ? '\u2066' + b3.toLocaleString('en-US') + '\u2069' : '');
   }
   function closeCrewPick() { AudioSys.sfx('click'); show('title'); $('btnCrew').focus(); }
   $('btnCrewBack').addEventListener('click', closeCrewPick);
   $('btnCrewM1').addEventListener('click', () => startHeist('crew'));
   $('btnCrewM2').addEventListener('click', () => startHeist('crew2'));
+  if ($('btnCrewM3')) $('btnCrewM3').addEventListener('click', () => startHeist('crew3'));
   $('btnCrewFree').addEventListener('click', () => startHeist('crew', true));
   $('btnMulti').addEventListener('click', () => startHeist('multi'));
   function startHeist(story, free) {
@@ -107,6 +113,7 @@
   function heistStats() {
     if (window.HMission && HMission.story === 'multi' && window.HMultiStory && HMultiStory.pauseStats) return HMultiStory.pauseStats(); // chapter 4 has its own numbers
     if (window.HMission && HMission.story === 'crew2' && window.HCrewStory2 && HCrewStory2.active && !HCrewStory2.lab && HCrewStory2.pauseStats) return HCrewStory2.pauseStats(); // chapter 3, mission 2
+    if (window.HMission && HMission.story === 'crew3' && window.HCrewStory3 && HCrewStory3.active && !HCrewStory3.lab && HCrewStory3.pauseStats) return HCrewStory3.pauseStats(); // chapter 3, mission 3
     const m = window.HMission || {}, s = m.stats || { t0: 0, maxWanted: 0 };
     const rows = [[t('h_s_take'), '$' + (m.money || 0).toLocaleString('en-US')], [t('s_time'), fmtTime(Math.max(0, (Heist.time || 0) - (s.t0 || 0)))], [t('h_s_stars'), '★'.repeat(Math.max(HAI.wanted, s.maxWanted || 0)) || '—']];
     return rows.map(r => `<div><span>${r[0]}</span><b dir="ltr">${r[1]}</b></div>`).join('');

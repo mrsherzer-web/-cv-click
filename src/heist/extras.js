@@ -155,6 +155,6 @@ const HExtras = {
     this.updateRain(dt, Heist.camera, Heist.state === 'vault' ? 0 : HX.clamp(1 - Heist.tod * 2.2, 0, 1));
     if (Heist.state !== 'play' && Heist.state !== 'fail') return;
     this.updatePeds(dt, ctx);
-    this.updateHeli(dt, ctx, HAI.wanted >= 3);
+    this.updateHeli(dt, ctx, HAI.wanted >= 3 && !this.noHeli); // (noHeli: mission 3 flies its own news chopper)
   },
 };

@@ -12,10 +12,11 @@ const Heist = {
   async start(opts) {
     if (this.active) return;
     this.opts = opts || {}; this.active = true; this.state = 'loading'; this.paused = false; this.pausable = false;
-    this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null; this.postFx = null;
+    this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null; this.postFx = null; this.camPost = null;
     const stage = this.stage = document.getElementById('stage');
     const m2 = this.opts.story === 'crew2' && !this.opts.lab; // chapter 3, mission 2 has its own title, tip and card
-    HHud.init(stage); HHud.loading(true, m2 ? t('c2_title') : this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
+    const m3 = this.opts.story === 'crew3' && !this.opts.lab && typeof I18N !== 'undefined' && !!I18N.he.c3_title; // chapter 3, mission 3: GEFEN
+    HHud.init(stage); HHud.loading(true, m3 ? t('c3_title') : m2 ? t('c2_title') : this.opts.story === 'crew3' || this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(m3 ? (Input.touchMode ? 'c3_tipT' : 'c3_tip') : m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
     document.getElementById('game').style.visibility = 'hidden';
     if (typeof AudioSys !== 'undefined') { AudioSys.stopMusic(); }
     try {
@@ -28,6 +29,11 @@ const Heist = {
       HHud.loading(true, undefined, undefined, undefined, 0.7); this.loadArt();
       await new Promise(r => setTimeout(r, 30));
       if (!this.active) return;
+      if (this.opts.story === 'crew3' && window.HCrewStory3 && HCrewStory3.preload) { // mission 3's scans, sky and broadcast load behind the card
+        HHud.loading(true, undefined, undefined, undefined, 0.42); this.loadArt();
+        await HCrewStory3.preload(this, k => { if (this.active && this.state === 'loading') { HHud.loading(true, undefined, undefined, undefined, 0.42 + 0.38 * k); this.loadArt(); } });
+        if (!this.active) return;
+      }
       this.buildWorld();
       HHud.loading(true, undefined, undefined, undefined, 1); this.loadArt();
       await new Promise(r => setTimeout(r, 120));
@@ -42,8 +48,8 @@ const Heist = {
   },
   // the loading card of a story with its own art (hhud.js draws chapter 2's hotel; mission 1 wraps HHud.loading in crewstory.js)
   loadArt() {
-    const l = HHud.$ && HHud.$.load; if (!l || this.opts.story !== 'crew2' || this.opts.lab) return;
-    l.style.backgroundImage = 'url(assets/crew2_card.jpg)';
+    const l = HHud.$ && HHud.$.load, st = this.opts.story; if (!l || (st !== 'crew2' && st !== 'crew3') || this.opts.lab) return;
+    l.style.backgroundImage = st === 'crew3' ? 'url(assets/crew3_card.jpg)' : 'url(assets/crew2_card.jpg)';
     const h = l.querySelector('h1'); if (h) h.style.textShadow = '0 0 30px rgba(255,120,50,.7), 0 6px 0 #000';
   },
   stop() {
@@ -58,6 +64,8 @@ const Heist = {
     for (const k of ['HMultiStory', 'MTunnel', 'MRoad', 'MAllies', 'MHud', 'MHero', 'MSwarm', 'MFX', 'MKatzir', 'MCore']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 4 modules
     if (window.HCrewVault && HCrewVault.active && HCrewVault.close) { try { HCrewVault.close(); } catch (e) { console.error(e); } }
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }
+    for (const k of ['HCrewStory3', 'HNews', 'HVilla', 'HAir', 'HPool', 'HBeach']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 3, mission 3
+    this.camPost = null;
     if (window.HReal && HReal.on) { try { HReal.disable(); } catch (e) { console.error(e); } } // chapter 3, mission 3: put back the stock look before the scene goes
     this.postFx = null;
     HMission.cancel(); // invalidate the mission's pending timers and cut callbacks before endCut() can run one
@@ -438,6 +446,7 @@ const Heist = {
     if (this.aiCtx && this.state !== 'interior') { HExtras.update(dt, this.aiCtx); if (HWorld.dry && HExtras.rain) HExtras.rain.visible = false; } // a dry night: no streaks (HExtras derives its rain from tod)
     HWorld.update(dt);
     this.updateCamera(dt);
+    if (this.camPost) this.camPost(dt, this.camera); // mission 3: the NOX's cockpit camera rides on top of the chase camera
     HFX3.update(dt, this.camera, this.H / (2 * Math.tan(this.camera.fov * Math.PI / 360)));
     this.updateLights(dt);
     this.updateAudio(dt);

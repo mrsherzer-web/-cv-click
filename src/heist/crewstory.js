@@ -70,7 +70,7 @@
     cs_l_m1: 'פספסת! טוב, תאבד אותם בדרך הקשה.', cs_l_l1: 'תתרחק מהניידות ותישאר מחוץ לטווח הראייה.',
     cs_l_v1: 'נקי. אף אחד מאחורינו.', cs_l_v2: 'לתצפית באי. השמש שוקעת ואנחנו עשירים.', cs_l_v3: 'עכשיו אפשר מוזיקה?', cs_l_v4: 'עכשיו כן.',
     cs_l_c1: 'אחי, לאן אתה הולך?!',
-    cs_m2: 'שש־בש', cs_m2s: 'משימה 2 · לאבה לאונג׳', cs_m2go: 'היכנסו ללאבה לאונג׳ · משימה 2',
+    cs_m2: 'שש־בש', cs_m2s: 'משימה 2 · לאבה לאונג׳', cs_m2go: 'היכנסו ללאבה לאונג׳ · משימה 2', cs_m3: 'גפן', cs_m3s: 'משימה 3 · שדרת החוף', cs_m3go: 'התחילו את משימה 3 · גפן',
   });
   Object.assign(I18N.en, {
     cs_title: 'THE CREW', cs_titleSub: 'YOAV · HADAR · IDO',
@@ -112,7 +112,7 @@
     cs_l_m1: 'You missed it! Fine, lose them the hard way.', cs_l_l1: 'Get away from the cruisers and stay out of sight.',
     cs_l_v1: 'Clean. Nobody behind us.', cs_l_v2: "To the lookout on the island. The sun's going down and we're rich.", cs_l_v3: 'NOW can we have music?', cs_l_v4: 'Now, yes.',
     cs_l_c1: 'Bro, where are you going?!',
-    cs_m2: 'SHESH-BESH', cs_m2s: 'MISSION 2 · LAVA LOUNGE', cs_m2go: 'Enter the LAVA LOUNGE · mission 2',
+    cs_m2: 'SHESH-BESH', cs_m2s: 'MISSION 2 · LAVA LOUNGE', cs_m2go: 'Enter the LAVA LOUNGE · mission 2', cs_m3: 'GEFEN', cs_m3s: 'MISSION 3 · OCEAN DRIVE', cs_m3go: 'Start mission 3 · Gefen',
   });
 })();
 
@@ -1138,21 +1138,24 @@ const HCrewStory = {
   // mission 2 (SHESH-BESH): its marker at the LAVA LOUNGE door. At the door on foot, or stopped beside it in a car, a
   // prompt (E / the touch button, spent in pre()) starts it: walking the pavement or driving past never does
   m2Pt() { const W = HWorld.crew2; return W && window.HCrewStory2 ? { x: W.bar.door.x, z: W.bar.door.z + 0.8 } : null; },
+  // mission 3 (GEFEN): a second marker on the beach boulevard's pavement, where his car waits in the mission; the nearer of the two shows
+  m3Pt() { return window.HCrewStory3 ? { x: 274, z: -176 } : null; },
   m2Marker(pos) {
-    const H = this.H, q = this.m2Pt(); if (!q || this.m2Go) { this.m2Prompt(false); return; }
-    this.marker(q.x, q.z, 0xff7a2a);
-    const v = H.player.inCar, d = Math.hypot(pos.x - q.x, pos.z - q.z);
+    const H = this.H, q2 = this.m2Pt(), q3 = this.m3Pt(); if ((!q2 && !q3) || this.m2Go) { this.m2Prompt(false); return; }
+    const d2 = q2 ? Math.hypot(pos.x - q2.x, pos.z - q2.z) : 1e9, d3 = q3 ? Math.hypot(pos.x - q3.x, pos.z - q3.z) : 1e9, m3 = d3 < d2, q = m3 ? q3 : q2, d = m3 ? d3 : d2;
+    this.marker(q.x, q.z, m3 ? 0xffc94a : 0xff7a2a);
+    const v = H.player.inCar;
     const near = d < (v ? 5 : 2.2) && (!v || this.spd(v) < 1.5) && HAI.wanted === 0 && H.state === 'play' && !(window.HCrew && HCrew.busy());
-    this.m2Prompt(near, v);
+    this.m2Prompt(near, v, m3);
   },
-  m2Prompt(on, v) {
-    if (on) { HMission.promptBusy = true; HHud.prompt(Input.touchMode ? (v ? '🚪' : '🚗') : 'E', t('cs_m2go')); }
+  m2Prompt(on, v, m3) {
+    if (on) { HMission.promptBusy = true; this._m3 = !!m3; HHud.prompt(Input.touchMode ? (v ? '🚪' : '🚗') : 'E', t(m3 ? 'cs_m3go' : 'cs_m2go')); }
     else if (this._m2Near) { HMission.promptBusy = false; HHud.prompt(); }
     this._m2Near = !!on;
   },
   startM2() {
-    const H = this.H; this.m2Prompt(false); this.m2Go = true; HHud.prompt(); HHud.banner(t('cs_m2'), t('cs_m2s'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
-    const opts = Object.assign({}, H.opts, { story: 'crew2', free: false });
+    const H = this.H, m3 = !!this._m3 && !!window.HCrewStory3; this.m2Prompt(false); this.m2Go = true; HHud.prompt(); HHud.banner(t(m3 ? 'cs_m3' : 'cs_m2'), t(m3 ? 'cs_m3s' : 'cs_m2s'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
+    const opts = Object.assign({}, H.opts, { story: m3 ? 'crew3' : 'crew2', free: false });
     // paused during the fade: mission 2 waits for the resume (the pause menu stays the player's, over the black)
     const go = () => { if (!H.active || HMission.story !== 'crew' || this.mode !== 'free' || !this.m2Go) return; if (H.paused) { setTimeout(go, 200); return; } H.stop(); H.start(opts); };
     setTimeout(go, 900);
@@ -1179,6 +1182,7 @@ const HCrewStory = {
       const pos = p.inCar || p, R = HCrew.radarRange ? HCrew.radarRange() : 320; // Yoav sees cash from farther away
       for (const c of this.cash) if (!c.taken && Math.abs(c.x - pos.x) < R && Math.abs(c.z - pos.z) < R && Math.hypot(c.x - pos.x, c.z - pos.z) < R) out.push({ x: c.x, z: c.z, kind: 'cash' });
       const q = this.m2Pt(); if (q && !this.m2Go) out.push({ x: q.x, z: q.z, kind: 'goal', edge: true, label: '2' });
+      const q3 = this.m3Pt(); if (q3 && !this.m2Go) out.push({ x: q3.x, z: q3.z, kind: 'goal', edge: true, label: '3' });
     }
     return out;
   },
