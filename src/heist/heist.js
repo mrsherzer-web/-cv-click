@@ -369,7 +369,10 @@ const Heist = {
   /* ================= frame ================= */
   frame(real, now) {
     if (!this.active || !this.renderer) { if (this.active && HHud.ready) HHud.tick(real); return; }
-    if (this.pressed('Escape', 'KeyP') && !HHud.cutActive() && !(window.HHack && HHack.active)) { if (this.paused) this.resume(); else this.pause(); }
+    if (this.pressed('Escape', 'KeyP') && !HHud.cutActive() && !(window.HHack && HHack.active)) {
+      const was = this.paused; if (was) this.resume(); else this.pause();
+      if (this.paused !== was) { Input.pressed.delete('Escape'); Input.pressed.delete('KeyP'); } // the key that paused / resumed is spent: update() below must not read it too
+    }
     const dt = this.paused || this.state === 'loading' || HHud.cutActive() ? 0 : Math.min(real, 0.05) * (this.timeScale || 1);
     this.realDt = this.paused ? 0 : Math.min(real, 0.05); // unscaled (UI, slow-motion meters)
     this.time += dt;
