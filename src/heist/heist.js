@@ -4,7 +4,7 @@ const Heist = {
   active: false, state: 'off', paused: false, T: null, q: 'high',
   pausable: false, // a story may set it while it owns a cinematic state (e.g. 'done' during mission 2's split): pause() then works there too
   player: null, car: null, cars: [], peds: [], events: [], time: 0, tod: 0, todTarget: null,
-  mods: [], timeScale: 1, camOverride: null, interior: null, extraScenes: [], desat: 0, desatTint: null, // chapter-3 seams (reset in stop())
+  mods: [], timeScale: 1, camOverride: null, interior: null, extraScenes: [], desat: 0, desatTint: null, postFx: null, // chapter-3 seams (reset in stop()); postFx = HReal while enabled
   cam: { yaw: 0, pitch: 0.28, dist: 4.8, manualT: 0, shake: 0, fov: 60, x: 0, y: 3, z: 0, ly: 0 },
   mouse: { dx: 0, dy: 0, locked: false, drag: false, lx: 0, ly: 0 },
 
@@ -12,7 +12,7 @@ const Heist = {
   async start(opts) {
     if (this.active) return;
     this.opts = opts || {}; this.active = true; this.state = 'loading'; this.paused = false; this.pausable = false;
-    this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null;
+    this.mods = []; this.timeScale = 1; this.camOverride = null; this.interior = null; this.extraScenes = []; this.desat = 0; this.desatTint = null; this.postFx = null;
     const stage = this.stage = document.getElementById('stage');
     const m2 = this.opts.story === 'crew2' && !this.opts.lab; // chapter 3, mission 2 has its own title, tip and card
     HHud.init(stage); HHud.loading(true, m2 ? t('c2_title') : this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
@@ -58,6 +58,8 @@ const Heist = {
     for (const k of ['HMultiStory', 'MTunnel', 'MRoad', 'MAllies', 'MHud', 'MHero', 'MSwarm', 'MFX', 'MKatzir', 'MCore']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 4 modules
     if (window.HCrewVault && HCrewVault.active && HCrewVault.close) { try { HCrewVault.close(); } catch (e) { console.error(e); } }
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }
+    if (window.HReal && HReal.on) { try { HReal.disable(); } catch (e) { console.error(e); } } // chapter 3, mission 3: put back the stock look before the scene goes
+    this.postFx = null;
     HMission.cancel(); // invalidate the mission's pending timers and cut callbacks before endCut() can run one
     if (window.HHack && HHack.active) HHack.stop();
     if (window.HAudio) HAudio.stopAll();
@@ -440,6 +442,7 @@ const Heist = {
     this.updateLights(dt);
     this.updateAudio(dt);
     this.updateHud(dt);
+    if (this.postFx && this.postFx.update) this.postFx.update(dt);
   },
 
   /* ---------- on foot ---------- */
@@ -727,9 +730,10 @@ const Heist = {
   /* ---------- render ---------- */
   render(real) {
     const r = this.renderer, indoor = (this.state === 'interior' && this.interior) || (this.state === 'vault' && HMission.vault), sc = this.state === 'interior' && this.interior ? this.interior.scene : this.state === 'vault' && HMission.vault ? HMission.vault.scene : this.scene;
-    const pal = HWorld.todPal || { exp: 1 };
+    const pal = HWorld.todPal || { exp: 1 }, fx = this.postFx; // fx: HReal (chapter 3, mission 3) while enabled, else null = the stock path
+    if (fx) fx.pre(real, sc, indoor);
     if (this.reflect && !indoor && this.updateReflection()) {
-      this.reflCam.layers.set(1);
+      if (fx && fx.reflMask) this.reflCam.layers.mask = fx.reflMask; else this.reflCam.layers.set(1);
       const fog = this.scene.fog, bg = this.scene.background; this.scene.background = null;
       r.setRenderTarget(this.reflRT); r.setClearColor(0x000000, 1); r.clear(); r.render(this.scene, this.reflCam);
       this.scene.background = bg; r.setClearColor(0x05030b, 1);
@@ -747,11 +751,13 @@ const Heist = {
       f.uDesat.value = HX.clamp(this.desat || 0, 0, 1); const ti = this.desatTint || this._tint1 || (this._tint1 = [1, 1, 1]); f.uTint.value.set(ti[0], ti[1], ti[2]);
       const v = this.player && this.player.inCar; f.uCA.value = v ? HX.clamp((Math.abs(v.vF) - 30) / 30, 0, 1) * 0.012 : 0;
       const fl = this.flash || (this.flash = { a: 0, r: 1, g: 1, b: 1 }); fl.a = Math.max(0, fl.a - real * 2.5); f.uFlash.value.set(fl.r, fl.g, fl.b, fl.a);
+      if (fx) fx.post(f, real, indoor);
       this.pass(this.mFinal, null);
     } else {
       r.toneMappingExposure = (this.state === 'interior' && this.interior && this.interior.exposure) || pal.exp || 1;
       r.setRenderTarget(null); r.render(sc, this.camera);
     }
+    if (fx) fx.after();
   },
   doFlash(r, g, b, a) { this.flash = { r, g, b, a }; },
 };
