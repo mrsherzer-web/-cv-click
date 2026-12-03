@@ -115,6 +115,31 @@ const PRESETS = {
     lights: 0,
     burn: 1,
   },
+  // chapter 2 opens a week later at sunset: a low orange sun in the west, long shadows
+  dusk: {
+    fog: 0x8f6a55,
+    density: 0.003,
+    hemiSky: 0x8c9cc4,
+    hemiGround: 0x4a382c,
+    hemi: 0.95,
+    moon: 1.5,
+    moonColor: 0xffb070,
+    moonDir: [-0.93, 0.2, 0.22],
+    exposure: 0.92,
+    stars: 0,
+    moonVis: 0,
+    farVis: 0.45,
+    redSky: 0,
+    zenith: 0x243c74,
+    horizon: 0xd88c5c,
+    west: 0xff8236,
+    east: 0x3b4068,
+    saturation: 1,
+    pastGrade: 0,
+    ember: 0.15,
+    lights: 0,
+    burn: 1,
+  },
 };
 export class World {
   constructor(e, t, n, r) {
@@ -351,7 +376,7 @@ export class World {
     this.applyPreset(t);
     this.basePreset = t;
     if (this.dawn > 0) {
-      this.setDawn(this.dawn);
+      this.setDawn(this.dawn, this.dawnTarget);
     }
   }
   applyPreset(e) {
@@ -381,13 +406,17 @@ export class World {
     this.terrain.uniforms.uBurn.value = e.burn;
     this.terrain.uniforms.uBurnCenter.value.set(this.yiftach.x, 0, this.yiftach.z - 4);
   }
-  setDawn(e) {
+  // Blend the current era's look towards daylight: k = 0 (the era as it is) .. 1 (full `target`,
+  // 'dawn' or 'dusk'). The frozen second keeps its own look. The original story only ever
+  // brightens the burnt present; chapter 2 also lets the sun rise over the night that never burnt.
+  setDawn(e, target = 'dawn') {
     this.dawn = e;
-    if (this.era !== 'present') {
+    this.dawnTarget = target;
+    if (this.era === 'past') {
       return;
     }
-    let t = PRESETS.present;
-    let n = PRESETS.dawn;
+    let t = PRESETS[this.era];
+    let n = PRESETS[target];
     let r = {};
     let i = new THREE.Color();
     let a = new THREE.Color();
@@ -404,10 +433,17 @@ export class World {
       }
     }
     r.density = lerp(t.density, n.density, Math.min(1, e * 1.3));
+    if (this.era !== 'present') {
+      // nothing burnt in this version of the night
+      r.burn = t.burn;
+      r.ember = t.ember;
+    }
     this.applyPreset(r);
-    this.sky.uniforms.uDawn.value = e;
-    this.sky.uniforms.uSun.value = Math.max(0, (e - 0.75) / 0.25);
-    this.renderer.fx.uDawn.value = e;
+    let dusk = target === 'dusk';
+    this.sky.uniforms.uDawn.value = dusk ? e * 0.3 : e;
+    this.sky.uniforms.uSun.value = dusk ? e : Math.max(0, (e - 0.75) / 0.25);
+    this.sky.uniforms.uSunDir.value.set(dusk ? -0.96 : 0.95, dusk ? 0.085 : 0.04, dusk ? 0.2 : -0.2).normalize();
+    this.renderer.fx.uDawn.value = dusk ? e * 0.5 : e;
     this.particles.fieldU.uOpacity.value = (1 - e) * 0.75;
   }
   update(e, t, n, r) {

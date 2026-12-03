@@ -51,6 +51,34 @@ export function installDebug(game) {
       I.virtual.my = 0;
       return { reached: i, of: pts.length, steps, pos: [+p.pos.x.toFixed(1), +p.pos.y.toFixed(1), +p.pos.z.toFixed(1)] };
     },
+    // like walk(), but every step is a whole game frame (story, followers, chapter rules)
+    play(pts, maxSteps = 1600) {
+      const p = g.player, I = g.input;
+      let i = 0, steps = 0;
+      while (i < pts.length && steps < maxSteps && !p.locked) {
+        const t = pts[i], dx = t.x - p.pos.x, dz = t.z - p.pos.z;
+        if (Math.hypot(dx, dz) < 1.2) { i++; continue; }
+        p.yaw = Math.atan2(-dx, -dz); p.pitch = 0; I.virtual.my = 1;
+        g.time += 1 / 30; g.update(1 / 30); steps++;
+      }
+      I.virtual.my = 0;
+      return { reached: i, of: pts.length, steps, pos: [+p.pos.x.toFixed(1), +p.pos.y.toFixed(1), +p.pos.z.toFixed(1)] };
+    },
+    // fast-forward the whole game by `seconds` of game time
+    ff(seconds) {
+      for (let i = 0; i < seconds * 30; i++) { g.time += 1 / 30; g.update(1 / 30); }
+      return +g.time.toFixed(1);
+    },
+    // house-local point of Yiftach's house -> world {x, y, z}
+    hl(lx, lz, ly = 0) { const v = g.world.yiftach.W3(lx, ly, lz); return { x: v.x, y: v.y, z: v.z }; },
+    // chapter 2: state of "the second"
+    c2() {
+      const c = g.story.chapter2, sec = c.sec;
+      if (!sec) return { active: c.active, sec: null };
+      const left = {};
+      for (const id of ['dolev', 'omer', 'yoav']) { const e = g.story.echoes[id].position; left[id] = sec.saved[id] ? 'saved' : +c.timeToFire(e.x, e.z).toFixed(2); }
+      return { tx: +sec.tx.toFixed(3), busy: sec.busy, follower: sec.follower, left, oil: Math.round(g.player.oil), fails: sec.fails, allSaved: sec.allSaved, obj: g.story.obj && g.story.obj.text, clock: c.clockText };
+    },
     // one-line state summary
     st() {
       const f = g.story.flags;

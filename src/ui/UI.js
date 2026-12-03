@@ -171,7 +171,7 @@ export class UI {
   updateHUD(state) {
     const el = this.el;
     el.stampDate.textContent = state.date;
-    el.stampTime.textContent = formatClock(state.clock);
+    el.stampTime.textContent = state.timeText || formatClock(state.clock);
     const batteryPct = Math.round(state.battery);
     el.battFill.style.width = `${batteryPct}%`;
     el.battPct.textContent = `${batteryPct}%`;
@@ -190,7 +190,7 @@ export class UI {
       tags.push('<span>LIGHT ON</span>');
     }
     if (state.past) {
-      tags.push('<span class="past">◷ 23:58:07 — TIME FROZEN</span>');
+      tags.push(`<span class="past">${state.pastTag || '◷ 23:58:07 — TIME FROZEN'}</span>`);
     }
     if (state.selfie) {
       tags.push('<span>FRONT CAM</span>');

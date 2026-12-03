@@ -6,6 +6,7 @@ import { Character } from '../entities/Character.js';
 import { makeLamp } from '../entities/Player.js';
 import { oilMesh, batteryMesh, noteMesh, emberMesh } from '../game/Interact.js';
 import { T } from './Script.js';
+import { Chapter2 } from './Chapter2.js';
 export class Cancelled extends Error {}
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Story {
@@ -28,6 +29,7 @@ export class Story {
     this.keyLight = new THREE.PointLight(16770764, 0, 4.5, 1.5);
     game.scene.add(this.keyLight);
     this.focusId = null;
+    this.chapter2 = new Chapter2(this);
   }
   wait(seconds) {
     return new Promise((resolve, reject) =>
@@ -68,6 +70,7 @@ export class Story {
   stop() {
     this.gen++;
     this.chasing = false;
+    this.chapter2?.stop();
     this._lbId = (this._lbId || 0) + 1;
     for (const waiter of this.waiters) {
       waiter.rej(new Cancelled());
@@ -142,6 +145,9 @@ export class Story {
         player.yaw = dampAngle(player.yaw, targetYaw, 5, dt);
         player.pitch = damp(player.pitch, targetPitch, 5, dt);
       }
+    }
+    if (this.chapter2.active) {
+      this.chapter2.update(dt);
     }
     this._objT = (this._objT || 0) + dt;
     if (this._objT > 3) {
@@ -774,6 +780,10 @@ export class Story {
     this.g.save();
   }
   onEra(era) {
+    if (this.chapter2?.active) {
+      this.chapter2.onEra(era);
+      return;
+    }
     const isPast = era === 'past';
     for (const echo of Object.values(this.echoes)) {
       echo.root.visible = isPast && this.flags.stage !== 'prologue' && this.flags.stage !== 'prologue-cut';
@@ -867,6 +877,11 @@ export class Story {
     const house = this.house;
     const spots = this.spots;
     const flags = this.flags;
+    if (dest.startsWith('ch2')) {
+      // 'ch2' = chapter 2 from where the player stopped; 'ch2-dusk|second|rewind|choice|ending' = a given beat
+      await this.chapter2.run(dest.slice(4) || null);
+      return;
+    }
     game.enterPlay();
     game.date = '08.08.2024';
     if (dest === 'gather') {
@@ -2166,9 +2181,9 @@ export class Story {
       hold: 1800,
     });
     game.ui.embers(true);
-    await game.ui.titleCard('הבית השרוף של יפתח 2', 'בקרוב', {
+    await game.ui.titleCard('פרק 2 · השנייה שלא נגמרה', 'מחכה לך בתפריט הראשי', {
       style: 'fire',
-      hold: 2600,
+      hold: 2800,
     });
     game.ui.embers(false);
     game.lock(false);
@@ -2198,4 +2213,8 @@ export class Story {
     await this.openWorld(false);
   }
   skip() {}
+  // Camcorder clock override (chapter 2 counts hundredths of the explosion second).
+  hudTime() {
+    return this.chapter2.active ? this.chapter2.hudTime() : null;
+  }
 }
