@@ -253,6 +253,7 @@ const HWorld = {
     this.buildBounds();
     this.buildCrewPoints();
     this.buildCrew2Points();
+    if (this.c3 && window.HBeach && HBeach.world) { try { HBeach.world(this); } catch (e) { console.error(e); } } // mission 3's boulevard
     this.setTimeOfDay(0);
     return this;
   },
@@ -317,7 +318,7 @@ const HWorld = {
     const sink = { gb: this.GB(), roof: this.GB() }, sinkN = this.GB(), sinkH = this.GB(), sinkS = this.GB();
     for (let i = 0; i < HX.N; i++) for (let j = 0; j < HX.N; j++) {
       const x0 = HX.L(i) + 7, x1 = HX.L(i + 1) - 7, z0 = HX.L(j) + 7, z1 = HX.L(j + 1) - 7;
-      const crew = HX.crewBlock(i, j);
+      const crew = HX.crewBlock(i, j) || (this.c3 && i === 7 && j === 1 ? 'beach' : null);
       // sidewalk slab (raised 15 cm, pavers); the hero blocks lay their own (parking bay, steps)
       if (!crew) side.box(x0, 0, z0, x1, 0.15, z1, 4, 4);
       if (i === hb[0] && j === hb[1]) continue; // hotel built separately
@@ -515,6 +516,11 @@ const HWorld = {
     ];
     const lk = this._lk = this.lookoutStaging();
     this.crewPalms.push(...lk.palms);                                       // the Key Island lookout
+    // chapter 3, mission 3 (GEFEN) only: block (7,1) on Ocean Drive becomes the video's deco hotel + cafe terrace (beach.js
+    // HBeach.world builds it at the end of build()); its random lots still roll into the sinks, the slab stays, and the lamp
+    // post on Gefen's spot goes
+    this.c3 = typeof Heist !== 'undefined' && !!Heist.opts && Heist.opts.story === 'crew3';
+    if (this.c3) { this.crewSlabs.push([217, -203, 273, -147]); this.crewNoPoles.push([270.5, -178, 272.5, -172]); }
   },
   // The lookout shot (the video's last frame): the trio in front of the car, the skyline and the low sun right behind
   // them. The sky dome is centred on the origin, so seen from the island the sun disc sits ~34 deg north of east and
