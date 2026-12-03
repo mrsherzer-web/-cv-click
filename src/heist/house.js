@@ -573,7 +573,9 @@ const HHouse = {
     const X0 = C.HOUSE.x0, X1 = C.HOUSE.x1, Z0 = C.HOUSE.z0, Z1 = C.HOUSE.z1, ST = C.ST;
     /* ---------------- ground + street ---------------- */
     b.k = 1;
-    b.bb('y|grass', C.LOT.x0, -0.06, C.LOT.z0, C.LOT.x1, -0.03, C.LOT.z1, 0xffffff);
+    { const LT = C.LOT, PL = C.POOL;   // the lawn, with the pool cut out of it (the water sits below the lawn's top)
+      b.bb('y|grass', LT.x0, -0.06, LT.z0, LT.x1, -0.03, PL.z0, 0xffffff); b.bb('y|grass', LT.x0, -0.06, PL.z1, LT.x1, -0.03, LT.z1, 0xffffff);
+      b.bb('y|grass', LT.x0, -0.06, PL.z0, PL.x0, -0.03, PL.z1, 0xffffff); b.bb('y|grass', PL.x1, -0.06, PL.z0, LT.x1, -0.03, PL.z1, 0xffffff); }
     b.bb('y|asphalt', -60, -0.1, 13.6, 60, -0.06, 21.4, 0x9a9a9a);
     for (let x = -58; x < 60; x += 6) b.bb('y|emi', x, -0.06, 17.44, x + 3, -0.055, 17.56, 0x5a5a50);        // dashed centre line
     b.bb('y|paver', -60, -0.06, 11.15, 60, 0.06, 13.45, 0xb8b2a8); b.bb('y|stone', -60, -0.1, 13.4, 60, 0.07, 13.62, 0xdddddd);  // sidewalk + curb
