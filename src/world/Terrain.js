@@ -132,7 +132,8 @@ varying vec3 vWNrm;
 uniform sampler2D uGround, tDry, tLawn, tRock, tDirt, tAsphalt, tPavers, tNoise;
 uniform float uGroundHalf, uBurnRadius, uBurn;
 uniform vec3 uBurnCenter;
-float gRough = 0.93;`,
+float gRough = 0.93;
+float gHeight = 0.0;`,
         )
         .replace(
           '#include <map_fragment>',
@@ -178,9 +179,28 @@ float gRough = 0.93;`,
   gRough = mix(gRough, 0.82, max(walkM, plazaM));
   float bd = length(vWPos.xz - uBurnCenter.xz) + (nz2.r - 0.5) * 9.0;
   float burnM = uBurn * (1.0 - smoothstep(uBurnRadius * 0.55, uBurnRadius, bd));
+  // Relief: the brightness of the blended ground doubles as a height field (see the normal
+  // perturbation below). Asphalt is flatter than soil, stones and pavers.
+  // Fades out with distance: far away one pixel covers many stones and the relief would shimmer.
+  gHeight = dot(col, vec3(0.35, 0.5, 0.15)) * mix(2.4, 1.2, asphaltM) * (1.0 - smoothstep(14.0, 55.0, length(vViewPosition)));
   col = mix(col, col * vec3(0.10, 0.09, 0.085) + vec3(0.012, 0.011, 0.01), burnM);
   diffuseColor.rgb *= col;
 `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+  {
+    // Screen-space bump from gHeight (same construction as three's bump mapping, without a
+    // texture): grass tufts, stones and paver joints catch the light of the moon and the lamp.
+    vec3 bSx = normalize(dFdx(-vViewPosition));
+    vec3 bSy = normalize(dFdy(-vViewPosition));
+    vec3 bR1 = cross(bSy, normal);
+    vec3 bR2 = cross(normal, bSx);
+    float bDet = dot(bSx, bR1);
+    vec3 bGrad = sign(bDet) * (dFdx(gHeight) * bR1 + dFdy(gHeight) * bR2);
+    normal = normalize(abs(bDet) * normal - bGrad);
+  }`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -188,7 +208,7 @@ float gRough = 0.93;`,
 roughnessFactor = gRough;`,
         );
     };
-    m.customProgramCacheKey = () => 'katzir-terrain-v1';
+    m.customProgramCacheKey = () => 'katzir-terrain-v2';
     this.material = m;
     this.mesh = new THREE.Mesh(f, m);
     this.mesh.receiveShadow = true;

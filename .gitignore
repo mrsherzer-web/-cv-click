@@ -7,3 +7,5 @@ dist-artifact/
 src/assets/cast/
 .DS_Store
 *.log
+.claude/worktrees/
+dist-charview/

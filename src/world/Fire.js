@@ -93,7 +93,15 @@ const fireballFS = `
     col = mix(col, white, smoothstep(0.9, 1.0, t));
     col *= uHeat;
     float edge = smoothstep(0.0, 0.25, fres + detail * 0.3);
-    gl_FragColor = vec4(col, uOpacity * edge);
+    float alpha = uOpacity * edge;
+    if (!gl_FrontFacing) {
+      // Seen from the inside (chapter 2 walks into the fire): a veil of heat with holes in it,
+      // so the room stays readable through the flames instead of a flat orange screen.
+      float holes = smoothstep(-0.3, 0.5, detail + vN * 0.6);
+      col = mix(orange, yellow, holes * 0.6) * uHeat;
+      alpha = uOpacity * (0.1 + 0.24 * holes);
+    }
+    gl_FragColor = vec4(col, alpha);
   }`;
 export class Fireball {
   constructor(e = 3.5, t = 4) {

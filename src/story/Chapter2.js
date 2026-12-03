@@ -323,7 +323,7 @@ export class Chapter2 {
     g.interact.add({
       id: 'c2-snuff',
       pos: () => table.clone().add(V(0, 0.45, 0)),
-      radius: 2.7,
+      radius: 3.3, // generous: inside the fire it is hard to see where exactly the table is
       era: 'past',
       prompt: T2.snuffPrompt,
       enabled: () => !!this.sec && !this.sec.busy && this.sec.allSaved,

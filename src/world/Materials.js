@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+// Surfaces of the built world. Every textured material uses its colour texture a second time as
+// a bump map (brightness read as height), which gives plaster, stone, tiles and wood real relief
+// under the moon, the sun and the flashlight without any extra texture memory.
 export class Materials {
   constructor(e) {
     this.tex = e;
@@ -25,21 +28,29 @@ export class Materials {
       });
     this.plaster = n({
       map: e.get('plaster'),
+      bumpMap: e.get('plaster'),
+      bumpScale: 1.6,
       vertexColors: true,
       roughness: 0.96,
     });
     this.stone = n({
       map: e.get('stone'),
+      bumpMap: e.get('stone'),
+      bumpScale: 5,
       vertexColors: true,
       roughness: 0.9,
     });
     this.roof = n({
       map: e.get('roofTiles'),
+      bumpMap: e.get('roofTiles'),
+      bumpScale: 6,
       vertexColors: true,
       roughness: 0.78,
     });
     this.concrete = n({
       map: e.get('plaster'),
+      bumpMap: e.get('plaster'),
+      bumpScale: 2.2,
       vertexColors: true,
       roughness: 0.97,
     });
@@ -50,12 +61,16 @@ export class Materials {
     });
     this.metal = n({
       map: e.get('metal'),
+      bumpMap: e.get('metal'),
+      bumpScale: 1.2,
       vertexColors: true,
       roughness: 0.6,
       metalness: 0.45,
     });
     this.wood = n({
       map: e.get('wood'),
+      bumpMap: e.get('wood'),
+      bumpScale: 3,
       vertexColors: true,
       roughness: 0.82,
     });
@@ -110,6 +125,8 @@ totalEmissiveRadiance *= vLit * uLights;`,
     });
     this.charred = n({
       map: e.get('charred'),
+      bumpMap: e.get('charred'),
+      bumpScale: 6,
       emissiveMap: e.get('charredEmissive'),
       emissive: 16734740,
       emissiveIntensity: 1.6,
