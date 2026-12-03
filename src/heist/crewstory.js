@@ -70,7 +70,7 @@
     cs_l_m1: 'פספסת! טוב, תאבד אותם בדרך הקשה.', cs_l_l1: 'תתרחק מהניידות ותישאר מחוץ לטווח הראייה.',
     cs_l_v1: 'נקי. אף אחד מאחורינו.', cs_l_v2: 'לתצפית באי. השמש שוקעת ואנחנו עשירים.', cs_l_v3: 'עכשיו אפשר מוזיקה?', cs_l_v4: 'עכשיו כן.',
     cs_l_c1: 'אחי, לאן אתה הולך?!',
-    cs_m2: 'שש־בש', cs_m2s: 'משימה 2 · לאבה לאונג׳',
+    cs_m2: 'שש־בש', cs_m2s: 'משימה 2 · לאבה לאונג׳', cs_m2go: 'היכנסו ללאבה לאונג׳ · משימה 2',
   });
   Object.assign(I18N.en, {
     cs_title: 'THE CREW', cs_titleSub: 'YOAV · HADAR · IDO',
@@ -112,7 +112,7 @@
     cs_l_m1: 'You missed it! Fine, lose them the hard way.', cs_l_l1: 'Get away from the cruisers and stay out of sight.',
     cs_l_v1: 'Clean. Nobody behind us.', cs_l_v2: "To the lookout on the island. The sun's going down and we're rich.", cs_l_v3: 'NOW can we have music?', cs_l_v4: 'Now, yes.',
     cs_l_c1: 'Bro, where are you going?!',
-    cs_m2: 'SHESH-BESH', cs_m2s: 'MISSION 2 · LAVA LOUNGE',
+    cs_m2: 'SHESH-BESH', cs_m2s: 'MISSION 2 · LAVA LOUNGE', cs_m2go: 'Enter the LAVA LOUNGE · mission 2',
   });
 })();
 
@@ -193,7 +193,7 @@ const HCrewStory = {
       if (H.camOverride === this._camFn) H.camOverride = null;
       if (H.mods) H.mods = H.mods.filter(m => m !== this.mod);
     }
-    this._unbindAway(); this._reflOff = false;
+    this._unbindAway(); this._reflOff = false; this._m2Near = false; this.m2Go = false;
     const pz = document.getElementById('pause'); if (pz) pz.style.zIndex = '';
     this.shotS = null; this.cash = []; this.mod = null;
     if (typeof HAI !== 'undefined') HAI.POLICE_BY_STARS = this.POLICE0.slice(); // chapter 2 keeps its police numbers
@@ -415,6 +415,12 @@ const HCrewStory = {
   // mods.preUpdate (before the street logic): a staged shot swallows the player's input
   pre(dt) {
     if (!this.active) return;
+    // free roam at the LAVA LOUNGE door with the mission-2 prompt up: E / F / Enter / the touch button starts mission 2
+    // (spent here, before the street reads it: no getting into a nearby car, no stepping out of this one)
+    if (this.mode === 'free' && this._m2Near && !this.m2Go && (Input.pressed.has('KeyE') || Input.pressed.has('KeyF') || Input.pressed.has('Enter') || Input.pressed.has('touchSpecial'))) {
+      for (const k of ['KeyE', 'KeyF', 'Enter', 'touchSpecial']) Input.pressed.delete(k);
+      this.startM2(); return;
+    }
     let keys = null;
     if (this.freeze === 1) keys = this.KEYS;
     else if (this.freeze === 2 && !(window.HCrew && HCrew.wheel.open)) keys = this.KEYS_TUT; // the tutorial: only the switch keys work
@@ -1049,7 +1055,7 @@ const HCrewStory = {
     this.normalTime(); this._pauseWanted = false;
     if (window.HCrewVault && HCrewVault.active) HCrewVault.close();
     if (window.HShop && HShop.active) HShop.close(true);
-    this.mode = 'free'; this.step = 'free'; this.fin = null; this._objSig = ''; this._mk = ''; this.m2Go = false;
+    this.mode = 'free'; this.step = 'free'; this.fin = null; this._objSig = ''; this._mk = ''; this.m2Go = false; this._m2Near = false; HMission.promptBusy = false;
     HMission.mode = 'free'; HMission.allowCrime = true; this.setPath(null); HMission.route = null; this.marker(null);
     HAI.reset(); HAI.lockWanted = 0; HAI.patrols = 2; HAI.maxTraffic = 16;
     let gear = this.gear && this.gear.bought.length ? this.gear.bought : null;
@@ -1129,18 +1135,27 @@ const HCrewStory = {
     this.m2Marker(pos);
     if (window.HAudio) { HAudio.music(HAI.wanted > 0 ? 'drive' : 'free'); HAudio.musicIntensity(Math.min(3, HAI.wanted)); }
   },
-  // mission 2 (SHESH-BESH): its marker at the LAVA LOUNGE door; walk in (or pull up slowly) to start it
+  // mission 2 (SHESH-BESH): its marker at the LAVA LOUNGE door. At the door on foot, or stopped beside it in a car, a
+  // prompt (E / the touch button, spent in pre()) starts it: walking the pavement or driving past never does
   m2Pt() { const W = HWorld.crew2; return W && window.HCrewStory2 ? { x: W.bar.door.x, z: W.bar.door.z + 0.8 } : null; },
   m2Marker(pos) {
-    const H = this.H, q = this.m2Pt(); if (!q || this.m2Go) return;
+    const H = this.H, q = this.m2Pt(); if (!q || this.m2Go) { this.m2Prompt(false); return; }
     this.marker(q.x, q.z, 0xff7a2a);
     const v = H.player.inCar, d = Math.hypot(pos.x - q.x, pos.z - q.z);
-    if (d < (v ? 5 : 2.2) && this.spd(v) < 6 && HAI.wanted === 0 && H.state === 'play' && !(window.HCrew && HCrew.busy())) this.startM2();
+    const near = d < (v ? 5 : 2.2) && (!v || this.spd(v) < 1.5) && HAI.wanted === 0 && H.state === 'play' && !(window.HCrew && HCrew.busy());
+    this.m2Prompt(near, v);
+  },
+  m2Prompt(on, v) {
+    if (on) { HMission.promptBusy = true; HHud.prompt(Input.touchMode ? (v ? '🚪' : '🚗') : 'E', t('cs_m2go')); }
+    else if (this._m2Near) { HMission.promptBusy = false; HHud.prompt(); }
+    this._m2Near = !!on;
   },
   startM2() {
-    const H = this.H; this.m2Go = true; HHud.prompt(); HHud.banner(t('cs_m2'), t('cs_m2s'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
+    const H = this.H; this.m2Prompt(false); this.m2Go = true; HHud.prompt(); HHud.banner(t('cs_m2'), t('cs_m2s'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
     const opts = Object.assign({}, H.opts, { story: 'crew2', free: false });
-    setTimeout(() => { if (!H.active || HMission.story !== 'crew' || this.mode !== 'free' || !this.m2Go) return; H.stop(); H.start(opts); }, 900);
+    // paused during the fade: mission 2 waits for the resume (the pause menu stays the player's, over the black)
+    const go = () => { if (!H.active || HMission.story !== 'crew' || this.mode !== 'free' || !this.m2Go) return; if (H.paused) { setTimeout(go, 200); return; } H.stop(); H.start(opts); };
+    setTimeout(go, 900);
   },
   restoreFree() {
     const H = this.H, id = HCrew.curId || 'ido';

@@ -48,7 +48,9 @@ const Heist = {
   },
   stop() {
     if (!this.active) return;
+    const wasPaused = this.paused;
     this.active = false; this.state = 'off'; this.paused = false; this.pausable = false;
+    if (wasPaused && this.opts && this.opts.onPause) { try { this.opts.onPause(false); } catch (e) { console.error(e); } } // the host's pause overlay goes with the pause (a stop + start must not leave it up)
     if (window.HCrew && HCrew.stop) { try { HCrew.stop(); } catch (e) { console.error(e); } }
     if (window.HShop && HShop.close) { try { HShop.close(true); } catch (e) { console.error(e); } }
     if (window.HCrewStory && HCrewStory.stop) { try { HCrewStory.stop(); } catch (e) { console.error(e); } }
