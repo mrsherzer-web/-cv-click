@@ -107,14 +107,14 @@ const HPool = {
   X0: 290, X1: 334, Z0: 150, Z1: 215,
   POOL: { x0: 305, x1: 329, z0: 157, z1: 175 },
   WY: 0.33, DECK: 0.45, TERR: 0.9, DRIVE: 0.065,
-  jumpZone: { x0: 287.5, x1: 298, z0: 157.5, z1: 172.5, minSpeed: 7 },
+  jumpZone: { x0: 284.0, x1: 298, z0: 157.0, z1: 173.0, minSpeed: 7 },
   pickup: { x: 286, z: 205, h: Math.PI },
   gate: { x: 288, z: 165 },
   exit: { x0: 288.4, x1: 291.4, z0: 201, z1: 209 },
   cover: { x0: 294, z0: 199.5, x1: 333, z1: 213.5 },
   swim: { on: false, depth: 0, wading: false, climbing: false },
   shots: {
-    gate: { x: 283.5, y: 2.2, z: 151, lx: 300, ly: 1.6, lz: 168, fov: 55 },
+    gate: { x: 279.5, y: 1.7, z: 153.5, lx: 292, ly: 2.0, lz: 165, fov: 55 },
     pool: { x: 333, y: 4.2, z: 150.6, lx: 314, ly: 0.2, lz: 168, fov: 55 },
     party: { x: 306, y: 2.0, z: 176.5, lx: 322, ly: 1.6, lz: 196, fov: 55 },
     deck: { x: 300.5, y: 2.4, z: 172.5, lx: 322, ly: 0.4, lz: 164, fov: 55 },
@@ -429,10 +429,10 @@ Object.assign(HPool, {
       this.quad(tl, [a, ya, P.z1], [b, yb, P.z1], [b, yb, P.z0], [a, ya, P.z0], [n[0] / L, n[1] / L, 0], [a / s, -P.z1 / s, b / s, -P.z1 / s, b / s, -P.z0 / s, a / s, -P.z0 / s]); }
     // side walls (south z0 facing +z, north z1 facing -z) following the floor, with the waterline band
     for (let k = 0; k < xs.length - 1; k++) { const a = xs[k], b = xs[k + 1], ya = fy(a + 1e-3), yb = fy(b - 1e-3);
-      this.quad(tl, [b, yb, P.z0], [a, ya, P.z0], [a, WB, P.z0], [b, WB, P.z0], [0, 0, 1], [b / s, yb / s, a / s, ya / s, a / s, WB / s, b / s, WB / s], W);
-      this.quad(tl, [b, WB, P.z0], [a, WB, P.z0], [a, top, P.z0], [b, top, P.z0], [0, 0, 1], [b / s, WB / s, a / s, WB / s, a / s, top / s, b / s, top / s], band);
-      this.quad(tl, [a, ya, P.z1], [b, yb, P.z1], [b, WB, P.z1], [a, WB, P.z1], [0, 0, -1], [a / s, ya / s, b / s, yb / s, b / s, WB / s, a / s, WB / s], W);
-      this.quad(tl, [a, WB, P.z1], [b, WB, P.z1], [b, top, P.z1], [a, top, P.z1], [0, 0, -1], [a / s, WB / s, b / s, WB / s, b / s, top / s, a / s, top / s], band); }
+      this.quad(tl, [a, ya, P.z0], [b, yb, P.z0], [b, WB, P.z0], [a, WB, P.z0], [0, 0, 1], [a / s, ya / s, b / s, yb / s, b / s, WB / s, a / s, WB / s], W);
+      this.quad(tl, [a, WB, P.z0], [b, WB, P.z0], [b, top, P.z0], [a, top, P.z0], [0, 0, 1], [a / s, WB / s, b / s, WB / s, b / s, top / s, a / s, top / s], band);
+      this.quad(tl, [b, yb, P.z1], [a, ya, P.z1], [a, WB, P.z1], [b, WB, P.z1], [0, 0, -1], [b / s, yb / s, a / s, ya / s, a / s, WB / s, b / s, WB / s], W);
+      this.quad(tl, [b, WB, P.z1], [a, WB, P.z1], [a, top, P.z1], [b, top, P.z1], [0, 0, -1], [b / s, WB / s, a / s, WB / s, a / s, top / s, b / s, top / s], band); }
     // end walls
     for (const [x, nx, y0] of [[P.x0, 1, fy(P.x0 + 0.01)], [P.x1, -1, fy(P.x1 - 0.01)]]) for (const [ya, yb, c] of [[y0, WB, W], [WB, top, band]]) {
       const za = nx > 0 ? P.z0 : P.z1, zb = nx > 0 ? P.z1 : P.z0;
@@ -477,6 +477,14 @@ Object.assign(HPool, {
     };
     return this._wu;
   },
+  // vertex side: what lies under the surface looks shallower from above (apparent depth ~ real / 1.33: the bent-straw
+  // look that tells water from glass); the true position stays in vPlW for the absorption + caustics
+  GLSLV: `
+    uniform float uWY; uniform vec4 uRect; varying vec3 vPlW;
+    void plApparent(vec3 w, inout vec4 mv, inout vec4 pos) {
+      if (cameraPosition.y > uWY && w.y < uWY && w.x > uRect.x - 0.02 && w.z > uRect.y - 0.02 && w.x < uRect.x + uRect.z + 0.02 && w.z < uRect.y + uRect.w + 0.02) {
+        w.y = uWY - (uWY - w.y) * 0.76; mv = viewMatrix * vec4(w, 1.0); pos = projectionMatrix * mv; }
+    }`,
   // GLSL shared by the basin, the surface and submerged objects
   GLSL: `
     uniform sampler2D uRip; uniform vec4 uRect; uniform float uWY; uniform float uT; uniform vec3 uSig; uniform vec3 uScat;
@@ -508,8 +516,8 @@ Object.assign(HPool, {
     const U = this.wu(), G = this.GLSL, PL = { value: this.poolLights.map(l => new this.T.Vector3(l[0], l[1], l[2])) };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U); sh.uniforms.uPL = PL;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlW;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + this.GLSLV)
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G + `
         uniform vec3 uPL[6];`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -525,7 +533,7 @@ Object.assign(HPool, {
           outgoingLight = plUnder(outgoingLight, vPlW, plN, 1.0);
           gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
     };
-    m.customProgramCacheKey = () => 'plBasin'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'plBasin'; m.needsUpdate = true; m.userData.plOwn = true;
   },
   // anything that can go under the water (the NOX, Gefen, waders): the same absorption + caustics. Chains an existing
   // onBeforeCompile; undone by unsubmerge (the patch is inert above the water / outside the pool anyway)
@@ -534,13 +542,13 @@ Object.assign(HPool, {
     root.traverse(o => {
       if (!o.isMesh && !o.isSkinnedMesh) return;
       for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-        if (!m || set.has(m) || !(m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial)) continue;
+        if (!m || set.has(m) || (m.userData && m.userData.plOwn) || !(m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial)) continue;
         const own = (k) => Object.prototype.hasOwnProperty.call(m, k), prev = own('onBeforeCompile') ? m.onBeforeCompile : null, pk = own('customProgramCacheKey') ? m.customProgramCacheKey : null; set.set(m, [prev, pk]);
         m.onBeforeCompile = function (sh, r) {
           if (prev) prev.call(this, sh, r);
           Object.assign(sh.uniforms, U);
-          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlW;')
-            .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + P.GLSLV)
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position);');
           if (sh.fragmentShader.indexOf('gl_FragColor = vec4( outgoingLight, diffuseColor.a );') < 0) return;
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G)
             .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = plUnder(outgoingLight, vPlW, inverseTransformDirection(normal, viewMatrix), 0.7);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
@@ -646,13 +654,17 @@ Object.assign(HPool, {
           else {
             // from below: Snell's window (the bright sky through ~97 deg) inside total internal reflection (the pool itself)
             float cw = clamp(dot(plNW, -plV), 0.0, 1.0);
-            vec3 sky = vec3(1.25, 0.95, 0.78) * (0.7 + 0.6 * texture2D(uWav, vPlW.xz * 0.4 + uT * 0.02).x);
-            vec3 tir = uScat * 1.6 + vec3(0.0, 0.03, 0.04);
-            vec3 c = mix(tir, sky, smoothstep(0.62, 0.72, cw));
-            gl_FragColor = vec4(c + plFoam * 0.6, 1.0);
+            vec3 sky = mix(vec3(1.1, 0.92, 0.8), uSunCol * 1.4 + vec3(0.25, 0.3, 0.35), 0.5) * (0.75 + 0.5 * texture2D(uWav, vPlW.xz * 0.4 + uT * 0.02).x);
+            // total internal reflection outside the window: the lit pool mirrored, rippling with the surface
+            float sh = 0.8 + 0.9 * dot(plS, vec2(0.7, 0.45));
+            vec3 tir = (uScat * 2.6 + vec3(0.0, 0.025, 0.035)) * sh + uSunCol * 0.08 * plCaus(vPlW.xz * 1.3, uT * 0.7);
+            vec3 c = mix(tir, sky, smoothstep(0.6, 0.74, cw));
+            float L = length(cameraPosition - vPlW); vec3 Tr = exp(-uSig * L * 0.85);
+            c = c * Tr + uScat * 1.2 * (1.0 - Tr);
+            gl_FragColor = vec4(c + plFoam * 0.5 * Tr, 1.0);
           }`);
     };
-    m.customProgramCacheKey = () => 'plWater';
+    m.customProgramCacheKey = () => 'plWater'; m.userData.plOwn = true;
     const w = new T.Mesh(geo, m); w.position.set((P.x0 + P.x1) / 2, this.WY, (P.z0 + P.z1) / 2); w.renderOrder = 3; w.name = 'pl-water'; w.userData.rlNoCast = true; w.frustumCulled = false;
     this.root.add(w); this.water = w; this.waterMat = m;
   },
@@ -943,8 +955,7 @@ Object.assign(HPool, {
     if (q !== 'low' && this.floats) { const f = this.floats[1], G = this.guest(s++, 0, 0, 0, 'float', { y: 0, film: false, k: 0.9, wet: true }); f.g.add(G.rig.group); G.rig.group.position.set(0, 0.09, 0); G.rig.group.rotation.y = Math.PI / 2; G.onFloat = f; }
     // a waiter doing the rounds
     this.guest(s++, 299, 189, Math.PI / 2, 'walk', { path: [[299, 189], [314, 189], [316.4, 198.6], [298, 198.6]], sip: false, film: false });
-    for (const G of this.crowd) if (G.wet) this.wetRig(G.rig);
-    this.submerge(this.root);
+    for (const G of this.crowd) { if (G.wet) this.wetRig(G.rig); if (G.y < this.WY + 0.2) this.submerge(G.rig.group); }
   },
   wetRig(rig) { /* the stock bodies share one material: a wet look comes from the water shader near the surface */ rig.plWet = 1; },
 
@@ -1641,7 +1652,7 @@ Object.assign(HPool, {
         wait: 0, sus: 0, alert: false, seenT: 99, lastX: 0, lastZ: 0, t: Math.random() * 5, at: 0, stuck: 0, det: 0, dx: 0, dz: 0, mk: null, cone: null, coneT: 0, said: 0 };
       c.cone = this.makeCone(); this.root.add(c.cone); c.mk = this.makeMarker(); this.cops.push(c);
     });
-    this.submerge(this.root); this.playMusic(true); this.lookTarget = null;
+    this.playMusic(true); this.lookTarget = null;
     this.say('pl_megaphone', '#9fd0ff'); this.sfx('megaphone', 'horn'); setTimeout(() => { if (this.phase === 'search') this.say('pl_cops', '#ffd28a'); }, 1600);
     this.objective();
   },

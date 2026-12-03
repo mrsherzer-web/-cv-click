@@ -292,8 +292,17 @@ const HWorld = {
     inter.receiveShadow = true; scene.add(inter); this.reflectables.push(inter);
     // under-city base (dark) so nothing is ever see-through
     // (it stops where the beach slopes into the sea at x = 330, otherwise it would hide the bay)
-    const base = new T.Mesh(new T.PlaneGeometry(1030, 1400), new T.MeshStandardMaterial({ color: 0x1a1720, roughness: 1 }));
-    base.rotation.x = -Math.PI / 2; base.position.set(-185, -0.02, 0); scene.add(base);
+    const baseM = new T.MeshStandardMaterial({ color: 0x1a1720, roughness: 1 });
+    for (const [x0, z0, x1, z1] of this.poolCut(-700, -700, 330, 700)) { // (chapter 3, mission 3: minus the CORALINA pool, see poolCut)
+      const base = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), baseM); base.rotation.x = -Math.PI / 2; base.position.set((x0 + x1) / 2, -0.02, (z0 + z1) / 2); scene.add(base);
+    }
+  },
+  // chapter 3, mission 3 only: the CORALINA pool (pool.js) is dug into the beach at x 304.7..329.3, z 156.7..175.3 - the
+  // ground planes over it are split around that hole (world-space UVs, so the sand reads the same); any other story: one rect
+  poolCut(x0, z0, x1, z1) {
+    const h = typeof Heist !== 'undefined' && Heist.opts && Heist.opts.story === 'crew3' ? { x0: 304.7, z0: 156.7, x1: 329.3, z1: 175.3 } : null;
+    if (!h || x1 <= h.x0 || x0 >= h.x1 || z1 <= h.z0 || z0 >= h.z1) return [[x0, z0, x1, z1]];
+    return [[x0, z0, h.x0, z1], [h.x1, z0, x1, z1], [h.x0, z0, h.x1, h.z0], [h.x0, h.z1, h.x1, z1]].filter(r => r[2] > r[0] + 1e-3 && r[3] > r[1] + 1e-3);
   },
 
   // pick building kind / height from the location
@@ -1576,7 +1585,7 @@ const HWorld = {
     const water = new T.Mesh(new T.PlaneGeometry(6000, 6000, 1, 1), mat);
     water.rotation.x = -Math.PI / 2; water.position.y = -2.4; this.scene.add(water);
     // the beach slope + sand
-    const sg = this.GB(); sg.top(HX.BEACH_X, -300, 330, 300, 0.05, 8, 8);
+    const sg = this.GB(); for (const r of this.poolCut(HX.BEACH_X, -300, 330, 300)) sg.top(r[0], r[1], r[2], r[3], 0.05, 8, 8);
     const beach = new T.Mesh(sg.geo(), new T.MeshStandardMaterial({ map: this.tex.sand, roughness: 0.95 })); this.scene.add(beach);
     const sl = this.GB(), b0 = sl.p.length / 3; // sand sloping into the water
     sl.p.push(330, 0.05, 300, 364, -3.0, 300, 364, -3.0, -300, 330, 0.05, -300);
