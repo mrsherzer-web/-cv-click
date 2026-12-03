@@ -1,446 +1,523 @@
+/**
+ * Player — the controller for Yiftach, who films the whole night on his phone.
+ *
+ * Owns:
+ *  - kinematic movement (walk / sprint / crouch / jump / fall) against the world colliders and
+ *    heightmap, ladder climbing, and a passive 'vehicle' mode that Vespa.js drives;
+ *  - the camera rig: first person (head bob + a phone / oil-lamp view model parented to the camera),
+ *    over-the-shoulder third person, and a front-camera "selfie" view;
+ *  - the hand-held lights: phone flashlight, night-vision IR fill, camera-flash bulb and the oil
+ *    lamp's glow, together with the battery economy;
+ *  - the third-person body (a Character built from CAST.yiftach).
+ *
+ * Conventions: `pos` is the feet position in world metres. yaw 0 looks down -Z and grows when
+ * turning left (three.js Y rotation); forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw).
+ * Positive pitch looks up. battery / oil / stamina are 0..100.
+ *
+ * makeLamp() builds the clay oil lamp mesh (also used by Story for world props).
+ */
 import * as THREE from 'three';
 import { clamp, damp } from '../core/utils.js';
 import { CAST } from '../game/Cast.js';
 import { Character } from './Character.js';
 export class Player {
-  constructor(e) {
-    this.game = e;
-    this.world = e.world;
-    this.camera = e.camera;
-    this.pos = new THREE.Vector3();
-    this.vel = new THREE.Vector3();
+  constructor(game) {
+    this.game = game;
+    this.world = game.world;
+    this.camera = game.camera;
+    this.pos = new THREE.Vector3(); // feet, world space
+    this.vel = new THREE.Vector3(); // m/s
     this.yaw = 0;
     this.pitch = 0;
     this.onGround = true;
-    this.crouch = 0;
+    this.crouch = 0; // 0 standing .. 1 fully crouched (smoothed)
     this.stamina = 100;
-    this.battery = 100;
-    this.oil = 100;
+    this.battery = 100; // phone battery: flashlight, night vision and flash drain it
+    this.oil = 100; // lamp oil; drained by Game, refilled by Story
     this.flashlightOn = false;
-    this.nv = false;
+    this.nv = false; // night vision
     this.hasLamp = false;
-    this.lampColor = 'blue';
-    this.camMode = e.settings.get('camera') || 'first';
-    this.selfie = false;
-    this.mode = 'walk';
-    this.locked = false;
+    this.lampColor = 'blue'; // 'blue' | 'orange'
+    this.camMode = game.settings.get('camera') || 'first'; // 'first' | 'third'
+    this.selfie = false; // front-camera view, overrides camMode while on
+    this.mode = 'walk'; // 'walk' | 'ladder' | 'vehicle'
+    this.locked = false; // true while Game holds an input lock (dialogue, cutscene, ...)
     this.radius = 0.3;
     this.height = 1.78;
-    this.bobPhase = 0;
+    this.bobPhase = 0; // advances with distance walked; one footstep per PI
     this.bobAmp = 0;
     this.eyeY = 1.64;
-    this.landDip = 0;
-    this.flashCooldown = 0;
-    this.flashT = 1;
-    this.fallStartY = null;
+    this.landDip = 0; // camera dip after a landing, decays to 0
+    this.flashCooldown = 0; // seconds until the camera flash may fire again
+    this.flashT = 1; // seconds since the last camera flash
+    this.fallStartY = null; // height where the current fall began (null while grounded)
     this.ladder = null;
-    this.noiseLevel = 0;
+    this.noiseLevel = 0; // how far (metres) the monster can currently hear the player
     this.sprinting = false;
     this.lastSurface = 'asphalt';
-    this.swayX = 0;
+    this.swayX = 0; // view-model lag behind mouse look
     this.swayY = 0;
-    this.fovKick = 0;
+    this.fovKick = 0; // extra FOV in degrees, driven by Game during the time shift
     this.camPos = new THREE.Vector3();
     this.tmp = new THREE.Vector3();
-    this.model = new Character(CAST.yiftach, e.cast.faces.yiftach, {
+
+    // Third-person body. It carries its own phone/lamp props (added in buildViewmodel) and is
+    // placed by updateCamera, so the Character's built-in phone and ground snapping are disabled.
+    this.model = new Character(CAST.yiftach, game.cast.faces.yiftach, {
       world: this.world,
       noPhone: true,
     });
     this.model.noGround = true;
-    e.scene.add(this.model.root);
-    let t = e.renderer.q;
-    this.flashlight = new THREE.SpotLight(16773596, 0, 46, 0.52, 0.55, 1.5);
-    this.flashlight.map = e.world.tex.get('flashlightCookie');
-    this.flashlight.castShadow = !!t.flashShadow;
-    if (t.flashShadow) {
+    game.scene.add(this.model.root);
+
+    // Phone flashlight: warm spot with a cookie texture; shadows only on higher quality presets.
+    const quality = game.renderer.q;
+    this.flashlight = new THREE.SpotLight(0xfff1dc, 0, 46, 0.52, 0.55, 1.5);
+    this.flashlight.map = game.world.tex.get('flashlightCookie');
+    this.flashlight.castShadow = !!quality.flashShadow;
+    if (quality.flashShadow) {
       this.flashlight.shadow.mapSize.set(1024, 1024);
       this.flashlight.shadow.camera.near = 0.2;
       this.flashlight.shadow.camera.far = 46;
       this.flashlight.shadow.bias = -0.0006;
       this.flashlight.shadow.normalBias = 0.02;
     }
-    e.scene.add(this.flashlight, this.flashlight.target);
-    this.ir = new THREE.SpotLight(16777215, 0, 30, 0.95, 0.8, 1.2);
-    e.scene.add(this.ir, this.ir.target);
-    this.flashBulb = new THREE.PointLight(16054271, 0, 26, 1.6);
-    e.scene.add(this.flashBulb);
-    this.lampLight = new THREE.PointLight(7317759, 0, 7, 1.8);
-    e.scene.add(this.lampLight);
+    game.scene.add(this.flashlight, this.flashlight.target);
+    // Wide "infrared" fill that is only lit while night vision is on.
+    this.ir = new THREE.SpotLight(0xffffff, 0, 30, 0.95, 0.8, 1.2);
+    game.scene.add(this.ir, this.ir.target);
+    // Short, very bright burst for the phone's camera flash.
+    this.flashBulb = new THREE.PointLight(0xf4f7ff, 0, 26, 1.6);
+    game.scene.add(this.flashBulb);
+    // Glow of the oil lamp flame.
+    this.lampLight = new THREE.PointLight(0x6fa8ff, 0, 7, 1.8);
+    game.scene.add(this.lampLight);
     this.buildViewmodel();
   }
+
+  /**
+   * Builds the first-person arms (children of the camera, so coordinates are camera-local:
+   * +X right, +Y up, -Z into the screen) and the matching props on the third-person body.
+   * Right hand holds the filming phone, left hand the oil lamp (hidden until setLamp(true)).
+   */
   buildViewmodel() {
-    let e = (this.vm = new THREE.Group());
-    e.name = 'viewmodel';
-    let t = new THREE.MeshStandardMaterial({
+    const viewmodel = (this.vm = new THREE.Group());
+    viewmodel.name = 'viewmodel';
+    const skinMat = new THREE.MeshStandardMaterial({
       color: CAST.yiftach.skin,
       roughness: 0.7,
     });
-    let n = new THREE.MeshStandardMaterial({
-      color: 1381655,
+    const sleeveMat = new THREE.MeshStandardMaterial({
+      color: 0x151517,
       roughness: 0.95,
     });
-    let r = (this.vmRight = new THREE.Group());
-    let i = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.3, 4, 12), t);
-    i.rotation.x = Math.PI / 2 - 0.25;
-    i.position.set(0.03, -0.05, 0.17);
-    r.add(i);
-    let a = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.062, 0.12, 12, 1, true), n);
-    a.rotation.x = Math.PI / 2 - 0.25;
-    a.position.set(0.04, -0.09, 0.34);
-    r.add(a);
-    let o = document.createElement('canvas');
-    o.width = 512;
-    o.height = 64;
-    let s = o.getContext('2d');
-    s.fillStyle = 'rgba(20,20,20,0.88)';
-    s.font = '700 46px "Frank Ruhl Libre", Georgia, serif';
-    s.textAlign = 'center';
-    s.textBaseline = 'middle';
-    s.fillText('ONE & ONLY GIRL', 256, 34);
-    let c = new THREE.CanvasTexture(o);
-    c.colorSpace = THREE.SRGBColorSpace;
-    let l = new THREE.Mesh(
+
+    // --- right arm: forearm, sleeve cuff, tattoo, hand, phone ---
+    const rightArm = (this.vmRight = new THREE.Group());
+    const rightForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.3, 4, 12), skinMat);
+    rightForearm.rotation.x = Math.PI / 2 - 0.25;
+    rightForearm.position.set(0.03, -0.05, 0.17);
+    rightArm.add(rightForearm);
+    const rightCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.062, 0.12, 12, 1, true), sleeveMat);
+    rightCuff.rotation.x = Math.PI / 2 - 0.25;
+    rightCuff.position.set(0.04, -0.09, 0.34);
+    rightArm.add(rightCuff);
+    // Forearm tattoo, drawn to a canvas and laid along the top of the arm.
+    const tattooCanvas = document.createElement('canvas');
+    tattooCanvas.width = 512;
+    tattooCanvas.height = 64;
+    const tattoo2d = tattooCanvas.getContext('2d');
+    tattoo2d.fillStyle = 'rgba(20,20,20,0.88)';
+    tattoo2d.font = '700 46px "Frank Ruhl Libre", Georgia, serif';
+    tattoo2d.textAlign = 'center';
+    tattoo2d.textBaseline = 'middle';
+    tattoo2d.fillText('ONE & ONLY GIRL', 256, 34);
+    const tattooTex = new THREE.CanvasTexture(tattooCanvas);
+    tattooTex.colorSpace = THREE.SRGBColorSpace;
+    const tattoo = new THREE.Mesh(
       new THREE.PlaneGeometry(0.2, 0.026),
       new THREE.MeshStandardMaterial({
-        map: c,
+        map: tattooTex,
         transparent: true,
         roughness: 0.7,
         depthWrite: false,
       }),
     );
-    l.rotation.set(-Math.PI / 2 + 0.25, 0, Math.PI / 2 + 0.05);
-    l.position.set(0.012, -0.012, 0.18);
-    r.add(l);
-    let u = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.1), t);
-    u.position.set(0, -0.005, 0);
-    r.add(u);
-    let d = (this.phoneMesh = new THREE.Mesh(
+    tattoo.rotation.set(-Math.PI / 2 + 0.25, 0, Math.PI / 2 + 0.05);
+    tattoo.position.set(0.012, -0.012, 0.18);
+    rightArm.add(tattoo);
+    const rightPalm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.1), skinMat);
+    rightPalm.position.set(0, -0.005, 0);
+    rightArm.add(rightPalm);
+    const phone = (this.phoneMesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.075, 0.155, 0.009),
       new THREE.MeshStandardMaterial({
-        color: 855568,
+        color: 0x0d0e10,
         roughness: 0.3,
         metalness: 0.6,
       }),
     ));
-    d.position.set(-0.01, 0.06, -0.02);
-    d.rotation.x = -0.25;
-    r.add(d);
-    let f = document.createElement('canvas');
-    f.width = 64;
-    f.height = 128;
-    let p = f.getContext('2d');
-    p.fillStyle = '#06080a';
-    p.fillRect(0, 0, 64, 128);
-    p.fillStyle = '#d0141a';
-    p.beginPath();
-    p.arc(12, 12, 5, 0, Math.PI * 2);
-    p.fill();
-    p.fillStyle = '#7d8b93';
-    p.font = '10px monospace';
-    p.fillText('REC', 21, 16);
-    let m = new THREE.CanvasTexture(f);
-    m.colorSpace = THREE.SRGBColorSpace;
-    let h = new THREE.Mesh(
+    phone.position.set(-0.01, 0.06, -0.02);
+    phone.rotation.x = -0.25;
+    rightArm.add(phone);
+    // Phone screen facing the player: dark viewfinder with a red dot and "REC".
+    const screenCanvas = document.createElement('canvas');
+    screenCanvas.width = 64;
+    screenCanvas.height = 128;
+    const screen2d = screenCanvas.getContext('2d');
+    screen2d.fillStyle = '#06080a';
+    screen2d.fillRect(0, 0, 64, 128);
+    screen2d.fillStyle = '#d0141a';
+    screen2d.beginPath();
+    screen2d.arc(12, 12, 5, 0, Math.PI * 2);
+    screen2d.fill();
+    screen2d.fillStyle = '#7d8b93';
+    screen2d.font = '10px monospace';
+    screen2d.fillText('REC', 21, 16);
+    const screenTex = new THREE.CanvasTexture(screenCanvas);
+    screenTex.colorSpace = THREE.SRGBColorSpace;
+    const phoneScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(0.068, 0.145),
       new THREE.MeshBasicMaterial({
-        map: m,
+        map: screenTex,
         color: new THREE.Color(0.6, 0.6, 0.6),
       }),
     );
-    h.position.set(0, 0, 0.0047);
-    d.add(h);
-    for (let e of [-0.024, 0]) {
-      let n = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.05, 3, 6), t);
-      n.rotation.z = Math.PI / 2;
-      n.position.set(e, 0.03, -0.03);
-      r.add(n);
+    phoneScreen.position.set(0, 0, 0.0047);
+    phone.add(phoneScreen);
+    // Two fingers wrapped around the back of the phone.
+    for (const fingerX of [-0.024, 0]) {
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.05, 3, 6), skinMat);
+      finger.rotation.z = Math.PI / 2;
+      finger.position.set(fingerX, 0.03, -0.03);
+      rightArm.add(finger);
     }
-    this.led = new THREE.Mesh(
-      new THREE.SphereGeometry(0.004, 6, 4),
-      new THREE.MeshBasicMaterial({
-        color: 2236962,
-      }),
-    );
+    // Flash LED on the back of the phone; updateLights brightens it while the flashlight is on.
+    this.led = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 4), new THREE.MeshBasicMaterial({ color: 0x222222 }));
     this.led.position.set(0.022, 0.12, -0.0055);
-    d.add(this.led);
-    r.position.set(0.25, -0.3, -0.5);
-    r.rotation.set(0.12, -0.15, 0.05);
-    e.add(r);
-    let g = (this.vmLeft = new THREE.Group());
-    let _ = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.3, 4, 12), t);
-    _.rotation.x = Math.PI / 2 - 0.35;
-    _.position.set(-0.02, -0.07, 0.18);
-    g.add(_);
-    let v = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.12, 12, 1, true), n);
-    v.rotation.x = Math.PI / 2 - 0.35;
-    v.position.set(-0.03, -0.12, 0.35);
-    g.add(v);
-    let y = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.1), t);
-    g.add(y);
+    phone.add(this.led);
+    rightArm.position.set(0.25, -0.3, -0.5);
+    rightArm.rotation.set(0.12, -0.15, 0.05);
+    viewmodel.add(rightArm);
+
+    // --- left arm: forearm, sleeve cuff, hand, oil lamp ---
+    const leftArm = (this.vmLeft = new THREE.Group());
+    const leftForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.3, 4, 12), skinMat);
+    leftForearm.rotation.x = Math.PI / 2 - 0.35;
+    leftForearm.position.set(-0.02, -0.07, 0.18);
+    leftArm.add(leftForearm);
+    const leftCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.12, 12, 1, true), sleeveMat);
+    leftCuff.rotation.x = Math.PI / 2 - 0.35;
+    leftCuff.position.set(-0.03, -0.12, 0.35);
+    leftArm.add(leftCuff);
+    const leftPalm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.1), skinMat);
+    leftArm.add(leftPalm);
     this.lampMesh = makeLamp();
     this.lampMesh.position.set(0, 0.04, -0.02);
-    g.add(this.lampMesh);
-    g.position.set(-0.24, -0.29, -0.52);
-    g.rotation.set(0.2, 0.3, -0.05);
-    g.visible = false;
-    e.add(g);
-    e.scale.setScalar(0.85);
-    this.camera.add(e);
+    leftArm.add(this.lampMesh);
+    leftArm.position.set(-0.24, -0.29, -0.52);
+    leftArm.rotation.set(0.2, 0.3, -0.05);
+    leftArm.visible = false;
+    viewmodel.add(leftArm);
+    viewmodel.scale.setScalar(0.85);
+    this.camera.add(viewmodel);
+
+    // --- props on the third-person body: lamp in arms[0] (left hand), phone in arms[1] (right) ---
     this.modelLamp = makeLamp();
     this.modelLamp.scale.setScalar(1.1);
     this.model.arms[0].hand.add(this.modelLamp);
     this.modelLamp.position.set(0, -0.08, 0.06);
     this.modelLamp.visible = false;
-    let b = new THREE.Mesh(
+    const modelPhone = new THREE.Mesh(
       new THREE.BoxGeometry(0.075, 0.155, 0.01),
       new THREE.MeshStandardMaterial({
-        color: 855568,
+        color: 0x0d0e10,
         roughness: 0.3,
         metalness: 0.6,
       }),
     );
-    b.position.set(0, -0.1, 0.03);
-    this.model.arms[1].hand.add(b);
+    modelPhone.position.set(0, -0.1, 0.03);
+    this.model.arms[1].hand.add(modelPhone);
   }
-  setLamp(e, t = 'blue') {
-    this.hasLamp = e;
-    this.lampColor = t;
-    this.vmLeft.visible = e;
-    this.modelLamp.visible = e;
-    let n = t === 'blue' ? new THREE.Color(0.35, 0.6, 1.6) : new THREE.Color(2.4, 1.2, 0.3);
-    for (let e of [this.lampMesh, this.modelLamp]) {
-      e.userData.flame.material.uniforms.uColor.value.copy(n);
+
+  /** Gives / takes the oil lamp and sets its flame colour: 'blue' (default) or anything else for orange. */
+  setLamp(hasLamp, lampColor = 'blue') {
+    this.hasLamp = hasLamp;
+    this.lampColor = lampColor;
+    this.vmLeft.visible = hasLamp;
+    this.modelLamp.visible = hasLamp;
+    // Flame colours are HDR (components above 1) so the additive flame blooms.
+    const flameColor = lampColor === 'blue' ? new THREE.Color(0.35, 0.6, 1.6) : new THREE.Color(2.4, 1.2, 0.3);
+    for (const lamp of [this.lampMesh, this.modelLamp]) {
+      lamp.userData.flame.material.uniforms.uColor.value.copy(flameColor);
     }
-    this.lampLight.color.set(t === 'blue' ? 7317759 : 16752704);
+    this.lampLight.color.set(lampColor === 'blue' ? 0x6fa8ff : 0xffa040);
   }
-  setPosition(e, t, n, r = this.yaw, i = 0) {
-    this.pos.set(e, t, n);
+
+  /** Teleports the player (feet at x,y,z), stops all motion and returns to walk mode. */
+  setPosition(x, y, z, yaw = this.yaw, pitch = 0) {
+    this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
-    this.yaw = r;
-    this.pitch = i;
+    this.yaw = yaw;
+    this.pitch = pitch;
     this.onGround = true;
     this.fallStartY = null;
     this.mode = 'walk';
     this.ladder = null;
   }
-  forward(e = new THREE.Vector3()) {
-    return e.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
+
+  /** Unit view direction from yaw and pitch. */
+  forward(out = new THREE.Vector3()) {
+    return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
   }
+
+  /** Eye position in world space. Returns the shared scratch vector `this.tmp`: copy it to keep it. */
   get eyePos() {
     return this.tmp.set(this.pos.x, this.pos.y + this.eyeY - this.crouch * 0.55, this.pos.z);
   }
-  update(e) {
-    let t = this.game;
-    let n = t.input;
+
+  /** Per-frame tick: look, gadget toggles, movement for the current mode, battery, camera, lights. */
+  update(dt) {
+    const game = this.game;
+    const input = game.input;
     this.world;
-    let r = !this.locked && t.state === 'play';
-    if (r && this.mode !== 'vehicle') {
-      let t = n.look(e);
-      let r = this.camMode === 'selfie' ? -1 : 1;
-      this.yaw -= t.dx;
-      this.pitch = clamp(this.pitch - t.dy * r, -1.45, 1.45);
-      this.swayX = damp(this.swayX, clamp(t.dx * 6, -0.08, 0.08), 10, e);
-      this.swayY = damp(this.swayY, clamp(t.dy * 6, -0.08, 0.08), 10, e);
+    // Input is ignored while locked (dialogue, cutscenes) or outside the 'play' state;
+    // physics, camera and lights still run.
+    const canControl = !this.locked && game.state === 'play';
+    if (canControl && this.mode !== 'vehicle') {
+      const look = input.look(dt);
+      const pitchSign = this.camMode === 'selfie' ? -1 : 1;
+      this.yaw -= look.dx;
+      this.pitch = clamp(this.pitch - look.dy * pitchSign, -1.45, 1.45);
+      // The view model lags slightly behind fast mouse movement.
+      this.swayX = damp(this.swayX, clamp(look.dx * 6, -0.08, 0.08), 10, dt);
+      this.swayY = damp(this.swayY, clamp(look.dy * 6, -0.08, 0.08), 10, dt);
     }
-    if (r) {
-      if (n.pressed('flashlight')) {
+    if (canControl) {
+      if (input.pressed('flashlight')) {
         this.toggleFlashlight();
       }
-      if (n.pressed('nightvision')) {
+      if (input.pressed('nightvision')) {
         this.toggleNV();
       }
-      if (n.pressed('flash')) {
+      if (input.pressed('flash')) {
         this.cameraFlash();
       }
-      if (n.pressed('view')) {
+      if (input.pressed('view')) {
         this.cycleView();
       }
-      if (n.pressed('selfie')) {
+      if (input.pressed('selfie')) {
         this.selfie = !this.selfie;
       }
     }
+    // In 'vehicle' mode the Vespa moves the player, so neither mover runs.
     if (this.mode === 'ladder') {
-      this.updateLadder(e, r);
+      this.updateLadder(dt, canControl);
     } else if (this.mode === 'walk') {
-      this.updateWalk(e, r);
+      this.updateWalk(dt, canControl);
     }
+    // Battery drain in percent per second; both gadgets switch off when it is empty.
     if (this.flashlightOn) {
-      this.battery = Math.max(0, this.battery - e * 0.12);
+      this.battery = Math.max(0, this.battery - dt * 0.12);
     }
     if (this.nv) {
-      this.battery = Math.max(0, this.battery - e * 0.3);
+      this.battery = Math.max(0, this.battery - dt * 0.3);
     }
     if (this.battery <= 0) {
       this.flashlightOn = false;
       this.nv = false;
     }
-    this.flashCooldown = Math.max(0, this.flashCooldown - e);
-    this.flashT += e;
-    this.updateCamera(e);
-    this.updateLights(e);
+    this.flashCooldown = Math.max(0, this.flashCooldown - dt);
+    this.flashT += dt;
+    this.updateCamera(dt);
+    this.updateLights(dt);
   }
-  updateWalk(e, t) {
-    let n = this.game;
-    let r = n.input;
-    let i = this.world;
-    let a = t
-      ? r.move()
-      : {
-          x: 0,
-          y: 0,
-        };
-    let o = t && r.down('crouch');
-    this.crouch = damp(this.crouch, +!!o, 10, e);
-    let s = Math.hypot(a.x, a.y) > 0.1;
-    this.sprinting = t && s && r.down('sprint') && this.stamina > 2 && a.y > 0.2 && this.crouch < 0.3;
-    this.stamina = this.sprinting ? Math.max(0, this.stamina - e * 16) : Math.min(100, this.stamina + e * (s ? 7 : 13));
-    let c = this.crouch > 0.5 ? 1.55 : this.sprinting ? 6.1 : 3.1;
-    let l = -Math.sin(this.yaw);
-    let u = -Math.cos(this.yaw);
-    let d = Math.cos(this.yaw);
-    let f = -Math.sin(this.yaw);
+
+  /** Ground movement: sprint / crouch / jump, ladder mounting, collision, falling, footsteps. */
+  updateWalk(dt, canControl) {
+    const game = this.game;
+    const input = game.input;
+    const world = this.world;
+    // move.x = strafe (+right), move.y = forward (+ahead), length <= 1.
+    const move = canControl ? input.move() : { x: 0, y: 0 };
+    const crouchHeld = canControl && input.down('crouch');
+    this.crouch = damp(this.crouch, +!!crouchHeld, 10, dt);
+    const moving = Math.hypot(move.x, move.y) > 0.1;
+    // Sprinting needs forward input, some stamina and a standing pose.
+    this.sprinting = canControl && moving && input.down('sprint') && this.stamina > 2 && move.y > 0.2 && this.crouch < 0.3;
+    // Stamina: -16/s while sprinting, +7/s while walking, +13/s while standing still.
+    this.stamina = this.sprinting ? Math.max(0, this.stamina - dt * 16) : Math.min(100, this.stamina + dt * (moving ? 7 : 13));
+    const maxSpeed = this.crouch > 0.5 ? 1.55 : this.sprinting ? 6.1 : 3.1; // m/s
+    const fwdX = -Math.sin(this.yaw);
+    const fwdZ = -Math.cos(this.yaw);
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
     if (this.camMode !== 'selfie') {
       this.selfie;
     }
-    let p = (l * a.y + d * a.x) * c * 1;
-    let m = (u * a.y + f * a.x) * c * 1;
-    let h = this.onGround ? 14 : 3;
-    this.vel.x = damp(this.vel.x, p, h, e);
-    this.vel.z = damp(this.vel.z, m, h, e);
-    if (t && r.pressed('jump') && this.onGround && this.crouch < 0.5) {
+    const targetVelX = (fwdX * move.y + rightX * move.x) * maxSpeed * 1;
+    const targetVelZ = (fwdZ * move.y + rightZ * move.x) * maxSpeed * 1;
+    // Much less steering authority in the air.
+    const accelRate = this.onGround ? 14 : 3;
+    this.vel.x = damp(this.vel.x, targetVelX, accelRate, dt);
+    this.vel.z = damp(this.vel.z, targetVelZ, accelRate, dt);
+    if (canControl && input.pressed('jump') && this.onGround && this.crouch < 0.5) {
       this.vel.y = 5.4;
       this.onGround = false;
-      n.audio?.jump?.();
+      game.audio?.jump?.();
     }
-    if (t && a.y > 0.5) {
-      for (let e of i.ladders) {
-        let t = e.y0[i.colliders.era === 'present' ? 'present' : 'past'];
-        let n = Math.hypot(this.pos.x - e.x, this.pos.z - e.z);
-        let r = -Math.sin(this.yaw) * -e.nx + -Math.cos(this.yaw) * -e.nz;
-        if (n < 0.75 && r > 0.5 && this.pos.y >= t - 1 && this.pos.y < e.top - 0.5 && this.pos.y + 2.2 > t) {
+
+    // Grab a ladder when walking into it: close enough, facing against its outward normal
+    // (nx, nz) and with the feet between its lowest rung for this era and the top.
+    if (canControl && move.y > 0.5) {
+      for (const ladder of world.ladders) {
+        const bottomY = ladder.y0[world.colliders.era === 'present' ? 'present' : 'past'];
+        const dist = Math.hypot(this.pos.x - ladder.x, this.pos.z - ladder.z);
+        const facing = -Math.sin(this.yaw) * -ladder.nx + -Math.cos(this.yaw) * -ladder.nz;
+        if (dist < 0.75 && facing > 0.5 && this.pos.y >= bottomY - 1 && this.pos.y < ladder.top - 0.5 && this.pos.y + 2.2 > bottomY) {
           this.mode = 'ladder';
-          this.ladder = e;
+          this.ladder = ladder;
           this.vel.set(0, 0, 0);
           return;
         }
       }
     }
-    let g = this.pos.x + this.vel.x * e;
-    let _ = this.pos.z + this.vel.z * e;
-    let v = this.pos.y;
-    let y = i.colliders.resolve(g, _, this.radius, v + 0.42, v + this.height - this.crouch * 0.6);
-    g = clamp(y.x, -470, 470);
-    _ = clamp(y.z, -470, 470);
-    let b = i.groundAt(g, _, v, this.radius);
+
+    // Horizontal step, pushed out of colliders. The collision band starts 0.42 m above the feet
+    // (so low obstacles can be stepped onto) and ends at the, possibly crouched, head height.
+    let nextX = this.pos.x + this.vel.x * dt;
+    let nextZ = this.pos.z + this.vel.z * dt;
+    const feetY = this.pos.y;
+    const resolved = world.colliders.resolve(nextX, nextZ, this.radius, feetY + 0.42, feetY + this.height - this.crouch * 0.6);
+    // Keep inside the playable square of the map.
+    nextX = clamp(resolved.x, -470, 470);
+    nextZ = clamp(resolved.z, -470, 470);
+    const groundY = world.groundAt(nextX, nextZ, feetY, this.radius);
     if (this.onGround) {
-      if (b >= v - 0.55 && b <= v + 0.45) {
-        this.pos.y = b;
+      if (groundY >= feetY - 0.55 && groundY <= feetY + 0.45) {
+        // Small step up or down: stay glued to the ground.
+        this.pos.y = groundY;
         this.vel.y = 0;
-      } else if (b < v - 0.55) {
+      } else if (groundY < feetY - 0.55) {
+        // Walked off an edge.
         this.onGround = false;
-        this.fallStartY = v;
+        this.fallStartY = feetY;
       } else {
-        g = this.pos.x;
-        _ = this.pos.z;
+        // Ground ahead is too high to step onto: cancel the horizontal move.
+        nextX = this.pos.x;
+        nextZ = this.pos.z;
       }
     }
     if (!this.onGround) {
-      this.vel.y -= e * 19;
-      this.pos.y += this.vel.y * e;
+      this.vel.y -= dt * 19; // gravity, m/s^2
+      this.pos.y += this.vel.y * dt;
       if (this.fallStartY === null) {
-        this.fallStartY = v;
+        this.fallStartY = feetY;
       }
-      let t = i.groundAt(g, _, Math.max(this.pos.y, v), this.radius);
-      if (this.pos.y <= t) {
-        let e = -this.vel.y;
-        this.pos.y = t;
+      const landY = world.groundAt(nextX, nextZ, Math.max(this.pos.y, feetY), this.radius);
+      if (this.pos.y <= landY) {
+        const impactSpeed = -this.vel.y;
+        this.pos.y = landY;
         this.vel.y = 0;
         this.onGround = true;
-        this.landDip = Math.min(0.25, e * 0.02);
-        let n = (this.fallStartY ?? t) - t;
+        this.landDip = Math.min(0.25, impactSpeed * 0.02);
+        const fallHeight = (this.fallStartY ?? landY) - landY;
         this.fallStartY = null;
-        if (e > 3) {
-          this.game.audio?.land?.(e);
+        if (impactSpeed > 3) {
+          this.game.audio?.land?.(impactSpeed);
         }
-        if (n > 7.5) {
-          this.game.onPlayerFall?.(n);
+        // A drop of more than 7.5 m is reported to Game as a fatal fall.
+        if (fallHeight > 7.5) {
+          this.game.onPlayerFall?.(fallHeight);
         }
       }
     }
-    this.pos.x = g;
-    this.pos.z = _;
-    let x = Math.hypot(this.vel.x, this.vel.z);
-    this.bobAmp = damp(this.bobAmp, this.onGround ? clamp(x / 3.1, 0, 1.6) : 0, 8, e);
-    let S = this.bobPhase;
-    this.bobPhase += e * x * 1.9;
-    if (this.onGround && x > 0.5 && Math.floor(S / Math.PI) !== Math.floor(this.bobPhase / Math.PI)) {
-      let e = this.world.hm.surfaceAt(this.pos.x, this.pos.z);
-      let t = this.pos.y - this.world.hm.heightAt(this.pos.x, this.pos.z) > 0.25 ? 'wood' : e;
-      this.lastSurface = t;
-      let n = this.sprinting ? 1 : this.crouch > 0.5 ? 0.25 : 0.55;
-      this.game.audio?.footstep?.(t, n);
+    this.pos.x = nextX;
+    this.pos.z = nextZ;
+
+    // Head bob and footsteps: the phase advances with distance travelled and a step sounds each
+    // time it crosses a multiple of PI.
+    const horizSpeed = Math.hypot(this.vel.x, this.vel.z);
+    this.bobAmp = damp(this.bobAmp, this.onGround ? clamp(horizSpeed / 3.1, 0, 1.6) : 0, 8, dt);
+    const prevBobPhase = this.bobPhase;
+    this.bobPhase += dt * horizSpeed * 1.9;
+    if (this.onGround && horizSpeed > 0.5 && Math.floor(prevBobPhase / Math.PI) !== Math.floor(this.bobPhase / Math.PI)) {
+      const terrainSurface = this.world.hm.surfaceAt(this.pos.x, this.pos.z);
+      // Standing clearly above the terrain means standing on a built floor.
+      const surface = this.pos.y - this.world.hm.heightAt(this.pos.x, this.pos.z) > 0.25 ? 'wood' : terrainSurface;
+      this.lastSurface = surface;
+      const stepVolume = this.sprinting ? 1 : this.crouch > 0.5 ? 0.25 : 0.55;
+      this.game.audio?.footstep?.(surface, stepVolume);
+      // Each step makes noise the monster can hear from this many metres away.
       this.noiseLevel = Math.max(this.noiseLevel, this.sprinting ? 22 : this.crouch > 0.5 ? 3 : 9);
     }
-    this.noiseLevel = Math.max(0, this.noiseLevel - e * 12);
+    this.noiseLevel = Math.max(0, this.noiseLevel - dt * 12);
   }
-  updateLadder(e, t) {
-    let n = this.ladder;
-    let r = this.game.input;
-    let i = this.world.colliders.era === 'present' ? 'present' : 'past';
-    let a = n.y0[i];
-    let o = t
-      ? r.move()
-      : {
-          x: 0,
-          y: 0,
-        };
-    this.pos.x = damp(this.pos.x, n.x, 12, e);
-    this.pos.z = damp(this.pos.z, n.z, 12, e);
-    this.pos.y += o.y * 2.1 * e;
-    this.bobPhase += Math.abs(o.y) * e * 6;
-    if (Math.abs(o.y) > 0.1 && Math.floor(this.bobPhase) !== Math.floor(this.bobPhase - Math.abs(o.y) * e * 6)) {
+
+  /**
+   * Climbing. A ladder is { x, z, nx, nz, y0: { past, present }, base, top, topExit: { x, z } }:
+   * (nx, nz) is the outward normal, y0 the lowest usable rung per era, base the ground below.
+   */
+  updateLadder(dt, canControl) {
+    const ladder = this.ladder;
+    const input = this.game.input;
+    const eraKey = this.world.colliders.era === 'present' ? 'present' : 'past';
+    const bottomY = ladder.y0[eraKey];
+    const move = canControl ? input.move() : { x: 0, y: 0 };
+    // Snap onto the ladder axis and climb at 2.1 m/s with forward / back.
+    this.pos.x = damp(this.pos.x, ladder.x, 12, dt);
+    this.pos.z = damp(this.pos.z, ladder.z, 12, dt);
+    this.pos.y += move.y * 2.1 * dt;
+    this.bobPhase += Math.abs(move.y) * dt * 6;
+    if (Math.abs(move.y) > 0.1 && Math.floor(this.bobPhase) !== Math.floor(this.bobPhase - Math.abs(move.y) * dt * 6)) {
       this.game.audio?.ladderStep?.();
     }
-    if (this.pos.y >= n.top - 0.05) {
-      this.pos.set(n.topExit.x, n.top + 0.02, n.topExit.z);
+    // Reached the top: step off onto the platform.
+    if (this.pos.y >= ladder.top - 0.05) {
+      this.pos.set(ladder.topExit.x, ladder.top + 0.02, ladder.topExit.z);
       this.mode = 'walk';
       this.onGround = true;
       this.ladder = null;
       return;
     }
-    if (this.pos.y < a - 0.2) {
-      if (a > n.base + 0.5) {
+    if (this.pos.y < bottomY - 0.2) {
+      // Below the lowest rung. If the ladder ends in mid-air in this era, let go and fall.
+      if (bottomY > ladder.base + 0.5) {
         this.mode = 'walk';
         this.onGround = false;
         this.fallStartY = this.pos.y;
-        this.pos.x += n.nx * 0.5;
-        this.pos.z += n.nz * 0.5;
+        this.pos.x += ladder.nx * 0.5;
+        this.pos.z += ladder.nz * 0.5;
         this.ladder = null;
         return;
       }
-      this.pos.y = Math.max(this.pos.y, n.base);
-      if (o.y < -0.1 && this.pos.y <= n.base + 0.02) {
+      // Otherwise stand on the ground and step back off when pushing down.
+      this.pos.y = Math.max(this.pos.y, ladder.base);
+      if (move.y < -0.1 && this.pos.y <= ladder.base + 0.02) {
         this.mode = 'walk';
-        this.pos.x += n.nx * 0.45;
-        this.pos.z += n.nz * 0.45;
+        this.pos.x += ladder.nx * 0.45;
+        this.pos.z += ladder.nz * 0.45;
         this.ladder = null;
       }
     }
-    if (t && r.pressed('jump')) {
+    // Jump lets go of the ladder.
+    if (canControl && input.pressed('jump')) {
       this.mode = 'walk';
       this.onGround = false;
       this.fallStartY = this.pos.y;
-      this.vel.set(n.nx * 2, 1, n.nz * 2);
-      this.pos.x += n.nx * 0.4;
-      this.pos.z += n.nz * 0.4;
+      this.vel.set(ladder.nx * 2, 1, ladder.nz * 2);
+      this.pos.x += ladder.nx * 0.4;
+      this.pos.z += ladder.nz * 0.4;
       this.ladder = null;
     }
     this.vel.set(0, 0, 0);
   }
+
+  /** Called by Game after the era swap: drop off a ladder whose lower part no longer exists. */
   onEraChanged() {
     if (this.mode === 'ladder' && this.ladder) {
-      let e = this.world.colliders.era === 'present' ? 'present' : 'past';
-      if (this.pos.y < this.ladder.y0[e] - 0.2) {
+      const eraKey = this.world.colliders.era === 'present' ? 'present' : 'past';
+      if (this.pos.y < this.ladder.y0[eraKey] - 0.2) {
         this.mode = 'walk';
         this.onGround = false;
         this.fallStartY = this.pos.y;
@@ -448,11 +525,14 @@ export class Player {
       }
     }
   }
+
+  /** Toggles first / third person and persists the choice in settings. */
   cycleView() {
-    let e = ['first', 'third'];
-    this.camMode = e[(e.indexOf(this.camMode) + 1) % e.length];
+    const modes = ['first', 'third'];
+    this.camMode = modes[(modes.indexOf(this.camMode) + 1) % modes.length];
     this.game.settings.set('camera', this.camMode);
   }
+
   toggleFlashlight() {
     if (this.battery <= 0) {
       this.game.audio?.click?.(0.4);
@@ -461,12 +541,15 @@ export class Player {
     this.flashlightOn = !this.flashlightOn;
     this.game.audio?.click?.(1);
   }
+
   toggleNV() {
     if (!(this.battery <= 0)) {
       this.nv = !this.nv;
       this.game.audio?.nv?.(this.nv);
     }
   }
+
+  /** Fires the phone flash: 5 s cooldown, costs 5% battery; Game.onCameraFlash handles the effect. */
   cameraFlash() {
     if (this.flashCooldown > 0 || this.battery < 4) {
       this.game.audio?.click?.(0.4);
@@ -478,157 +561,185 @@ export class Player {
     this.game.audio?.shutter?.();
     this.game.onCameraFlash?.();
   }
-  updateCamera(e) {
-    let t = this.camera;
-    let n = this.eyePos.clone();
-    this.landDip = damp(this.landDip, 0, 6, e);
-    let r = Math.sin(this.bobPhase * 2) * 0.035 * this.bobAmp - this.landDip;
-    let i = Math.cos(this.bobPhase) * 0.028 * this.bobAmp;
-    let a = this.game.settings.get('fov') + (this.sprinting ? 7 : 0) + this.fovKick;
-    t.fov = damp(t.fov, a, 6, e);
-    t.updateProjectionMatrix();
-    let o = this.mode === 'vehicle' ? 'vehicle' : this.selfie ? 'selfie' : this.camMode;
-    this.model.root.visible = o !== 'first';
-    this.vm.visible = o === 'first';
-    if (o === 'vehicle') {
+
+  /** Places the camera for the active view and drives the third-person body. */
+  updateCamera(dt) {
+    const camera = this.camera;
+    const eye = this.eyePos.clone();
+    this.landDip = damp(this.landDip, 0, 6, dt);
+    // Vertical bob runs at twice the frequency of the side-to-side sway.
+    const bobY = Math.sin(this.bobPhase * 2) * 0.035 * this.bobAmp - this.landDip;
+    const bobSide = Math.cos(this.bobPhase) * 0.028 * this.bobAmp;
+    const targetFov = this.game.settings.get('fov') + (this.sprinting ? 7 : 0) + this.fovKick;
+    camera.fov = damp(camera.fov, targetFov, 6, dt);
+    camera.updateProjectionMatrix();
+    // Effective view: riding beats selfie, selfie beats the first / third setting.
+    const view = this.mode === 'vehicle' ? 'vehicle' : this.selfie ? 'selfie' : this.camMode;
+    this.model.root.visible = view !== 'first';
+    this.vm.visible = view === 'first';
+    // While riding, Vespa.js positions both the camera and the body.
+    if (view === 'vehicle') {
       return;
     }
-    if (o === 'first') {
-      t.position.set(n.x + Math.cos(this.yaw) * i, n.y + r, n.z - Math.sin(this.yaw) * i);
-      t.rotation.set(this.pitch, this.yaw, Math.sin(this.bobPhase) * 0.006 * this.bobAmp, 'YXZ');
-      this.vm.position.set(-this.swayX * 0.35 + i * 0.4, this.swayY * 0.3 + r * 0.5 - (this.sprinting ? 0.04 : 0), 0);
+    if (view === 'first') {
+      camera.position.set(eye.x + Math.cos(this.yaw) * bobSide, eye.y + bobY, eye.z - Math.sin(this.yaw) * bobSide);
+      camera.rotation.set(this.pitch, this.yaw, Math.sin(this.bobPhase) * 0.006 * this.bobAmp, 'YXZ');
+      // Hands follow the bob, trail behind mouse look and tuck in while sprinting.
+      this.vm.position.set(-this.swayX * 0.35 + bobSide * 0.4, this.swayY * 0.3 + bobY * 0.5 - (this.sprinting ? 0.04 : 0), 0);
       this.vm.rotation.set(this.swayY * 0.6 + (this.sprinting ? -0.2 : 0), -this.swayX * 0.8, 0);
       if (this.mode === 'ladder') {
         this.vm.position.y -= 0.25;
       }
-    } else if (o === 'third') {
-      let n = this.forward();
-      let r = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-      let i = new THREE.Vector3(this.pos.x, this.pos.y + 1.62 - this.crouch * 0.5, this.pos.z).addScaledVector(r, 0.42);
-      let a = 2.5;
-      let o = n.clone().negate();
-      let s = this.world.colliders.raycast(i.x, i.z, o.x, o.z, a + 0.3, i.y);
-      a = Math.min(a, Math.max(0.4, s - 0.3));
-      let c = i.clone().addScaledVector(o, a);
-      let l = this.world.hm.heightAt(c.x, c.z) + 0.3;
-      if (c.y < l) {
-        c.y = l;
+    } else if (view === 'third') {
+      // Over-the-right-shoulder boom: pivot at head height, camera up to 2.5 m behind along the
+      // view direction, shortened when a collider is in the way and kept above the terrain.
+      const fwd = this.forward();
+      const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+      const pivot = new THREE.Vector3(this.pos.x, this.pos.y + 1.62 - this.crouch * 0.5, this.pos.z).addScaledVector(right, 0.42);
+      let boomLen = 2.5;
+      const back = fwd.clone().negate();
+      const hitDist = this.world.colliders.raycast(pivot.x, pivot.z, back.x, back.z, boomLen + 0.3, pivot.y);
+      boomLen = Math.min(boomLen, Math.max(0.4, hitDist - 0.3));
+      const camTarget = pivot.clone().addScaledVector(back, boomLen);
+      const minY = this.world.hm.heightAt(camTarget.x, camTarget.z) + 0.3;
+      if (camTarget.y < minY) {
+        camTarget.y = minY;
       }
-      t.position.lerp(c, 1 - Math.exp(e * -18));
-      t.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    } else if (o === 'selfie') {
-      let e = -Math.sin(this.yaw);
-      let n = -Math.cos(this.yaw);
-      let r = new THREE.Vector3(this.pos.x, this.pos.y + 1.6 - this.crouch * 0.5, this.pos.z);
-      t.position.set(r.x + e * 0.62 + Math.cos(this.yaw) * 0.08, r.y + 0.08 + this.pitch * 0.3, r.z + n * 0.62 - Math.sin(this.yaw) * 0.08);
-      t.lookAt(r.x, r.y + 0.02, r.z);
+      camera.position.lerp(camTarget, 1 - Math.exp(dt * -18));
+      camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    } else if (view === 'selfie') {
+      // Phone held at arm's length in front of the face, looking back at it;
+      // pitch raises or lowers the phone.
+      const fwdX = -Math.sin(this.yaw);
+      const fwdZ = -Math.cos(this.yaw);
+      const face = new THREE.Vector3(this.pos.x, this.pos.y + 1.6 - this.crouch * 0.5, this.pos.z);
+      camera.position.set(
+        face.x + fwdX * 0.62 + Math.cos(this.yaw) * 0.08,
+        face.y + 0.08 + this.pitch * 0.3,
+        face.z + fwdZ * 0.62 - Math.sin(this.yaw) * 0.08,
+      );
+      camera.lookAt(face.x, face.y + 0.02, face.z);
     }
-    let s = this.model;
-    s.root.position.copy(this.pos);
-    s.yaw = this.yaw + Math.PI;
-    s.root.rotation.y = s.yaw;
-    s.speed = Math.hypot(this.vel.x, this.vel.z);
-    s.setPose(this.modelPose || (this.crouch > 0.5 ? 'crouch' : 'idle'));
-    if (o === 'selfie') {
-      s.setPose('film');
-      s.lookAt(t.position);
+
+    // Third-person body. The Character mesh faces +Z, hence the half turn. Story may force a pose
+    // through `modelPose` (e.g. 'sit'); selfie always uses the 'film' pose looking at the lens.
+    const model = this.model;
+    model.root.position.copy(this.pos);
+    model.yaw = this.yaw + Math.PI;
+    model.root.rotation.y = model.yaw;
+    model.speed = Math.hypot(this.vel.x, this.vel.z);
+    model.setPose(this.modelPose || (this.crouch > 0.5 ? 'crouch' : 'idle'));
+    if (view === 'selfie') {
+      model.setPose('film');
+      model.lookAt(camera.position);
     } else {
-      s.lookAt(null);
+      model.lookAt(null);
     }
-    s.animate(e);
-    s.time += e;
+    model.animate(dt);
+    model.time += dt;
   }
-  updateLights(e) {
-    let t = this.camera;
-    let n = this.flashlight;
-    let r = this.battery < 15 && Math.random() < 0.06 ? 0.15 : 1;
-    let i = this.flashlightOn && this.battery > 0;
-    n.intensity = damp(n.intensity, i ? r * 70 : 0, 25, e);
-    this.led.material.color.setScalar(i ? 3 : 0.1);
-    let a = new THREE.Vector3(0, 0, -1).applyQuaternion(t.quaternion);
+
+  /** Flashlight, night vision, camera flash and oil-lamp lighting. Runs after updateCamera. */
+  updateLights(dt) {
+    const camera = this.camera;
+    const flashlight = this.flashlight;
+    // Below 15% battery the beam randomly dips to 15% brightness.
+    const flicker = this.battery < 15 && Math.random() < 0.06 ? 0.15 : 1;
+    const beamOn = this.flashlightOn && this.battery > 0;
+    flashlight.intensity = damp(flashlight.intensity, beamOn ? flicker * 70 : 0, 25, dt);
+    this.led.material.color.setScalar(beamOn ? 3 : 0.1);
+    const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    // The beam starts at the phone (camera-local offset in first person, the body's right hand
+    // otherwise) and always aims where the camera looks.
     if (this.vm.visible) {
-      let e = new THREE.Vector3(0.2, -0.17, -0.42).applyMatrix4(t.matrixWorld);
-      n.position.copy(e);
+      const handPos = new THREE.Vector3(0.2, -0.17, -0.42).applyMatrix4(camera.matrixWorld);
+      flashlight.position.copy(handPos);
     } else {
-      this.model.handWorld(1, n.position);
+      this.model.handWorld(1, flashlight.position);
     }
-    n.target.position.copy(t.position).addScaledVector(a, 20);
-    this.ir.position.copy(t.position);
-    this.ir.target.position.copy(t.position).addScaledVector(a, 10);
+    flashlight.target.position.copy(camera.position).addScaledVector(camDir, 20);
+
+    // Night vision: IR fill from the camera, boosted exposure and the green post effect.
+    this.ir.position.copy(camera.position);
+    this.ir.target.position.copy(camera.position).addScaledVector(camDir, 10);
     this.ir.intensity = this.nv ? 30 : 0;
-    this.game.renderer.exposureBoost = damp(this.game.renderer.exposureBoost, this.nv ? 4.5 : 1, 10, e);
-    this.game.renderer.fx.uNV.value = damp(this.game.renderer.fx.uNV.value, +!!this.nv, 14, e);
-    let o = this.flashT;
-    this.flashBulb.position.copy(t.position).addScaledVector(a, 0.5);
-    this.flashBulb.intensity = o < 0.14 ? (1 - o / 0.14) * 900 : 0;
+    this.game.renderer.exposureBoost = damp(this.game.renderer.exposureBoost, this.nv ? 4.5 : 1, 10, dt);
+    this.game.renderer.fx.uNV.value = damp(this.game.renderer.fx.uNV.value, +!!this.nv, 14, dt);
+
+    // Camera flash: a burst that fades linearly over 0.14 s.
+    const flashAge = this.flashT;
+    this.flashBulb.position.copy(camera.position).addScaledVector(camDir, 0.5);
+    this.flashBulb.intensity = flashAge < 0.14 ? (1 - flashAge / 0.14) * 900 : 0;
+
     if (this.hasLamp) {
-      let e = new THREE.Vector3();
-      (this.vm.visible ? this.lampMesh : this.modelLamp).userData.flame.getWorldPosition(e);
+      const flamePos = new THREE.Vector3();
+      (this.vm.visible ? this.lampMesh : this.modelLamp).userData.flame.getWorldPosition(flamePos);
       if (this.vm.visible) {
-        e.lerp(t.position, -0.6).y += 0.25;
+        // Negative lerp pushes the light away from the camera, past the flame, and lifts it so
+        // it lights the surroundings rather than the hand holding the lamp.
+        flamePos.lerp(camera.position, -0.6).y += 0.25;
       }
-      this.lampLight.position.copy(e);
-      let n = 0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.sin(performance.now() * 0.031) * 0.07;
-      this.lampLight.intensity = (this.lampColor === 'blue' ? 1.5 : 2.8) * n * (0.4 + (this.oil / 100) * 0.6);
-      for (let e of [this.lampMesh, this.modelLamp]) {
-        let t = e.userData.flame.material.uniforms;
-        t.uTime.value = performance.now() / 1000;
-        t.uSize.value = this.lampColor === 'blue' ? 0.7 + (this.oil / 100) * 0.3 : 1.2;
+      this.lampLight.position.copy(flamePos);
+      const lampFlicker = 0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.sin(performance.now() * 0.031) * 0.07;
+      // The glow dims to 40% as the oil runs out; the orange flame is brighter than the blue one.
+      this.lampLight.intensity = (this.lampColor === 'blue' ? 1.5 : 2.8) * lampFlicker * (0.4 + (this.oil / 100) * 0.6);
+      for (const lamp of [this.lampMesh, this.modelLamp]) {
+        const uniforms = lamp.userData.flame.material.uniforms;
+        uniforms.uTime.value = performance.now() / 1000;
+        // The blue flame shrinks with the oil level; the orange one stays large.
+        uniforms.uSize.value = this.lampColor === 'blue' ? 0.7 + (this.oil / 100) * 0.3 : 1.2;
       }
     } else {
       this.lampLight.intensity = 0;
     }
   }
 }
+
+/**
+ * Builds a small clay oil lamp (about 12 cm long) with an animated flame at the spout, which points
+ * along -Z. The flame mesh is exposed as `userData.flame`; its ShaderMaterial uniforms are
+ * uTime (seconds), uColor (HDR flame colour) and uSize (scale).
+ */
 export function makeLamp() {
-  let e = new THREE.Group();
-  let t = new THREE.MeshStandardMaterial({
-    color: 10115638,
+  const lamp = new THREE.Group();
+  const clayMat = new THREE.MeshStandardMaterial({
+    color: 0x9a5a36,
     roughness: 0.92,
   });
-  let n = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 10), t);
-  n.scale.set(1, 0.45, 1.25);
-  e.add(n);
-  let r = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.06, 10), t);
-  r.rotation.x = Math.PI / 2;
-  r.position.set(0, 0.006, -0.07);
-  e.add(r);
-  let i = new THREE.Mesh(
-    new THREE.CircleGeometry(0.014, 10),
-    new THREE.MeshBasicMaterial({
-      color: 1116165,
-    }),
-  );
-  i.rotation.x = -Math.PI / 2;
-  i.position.y = 0.023;
-  e.add(i);
-  let a = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.006, 6, 10, Math.PI), t);
-  a.position.set(0, 0.012, 0.06);
-  a.rotation.y = Math.PI / 2;
-  e.add(a);
-  let o = new THREE.Mesh(
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 10), clayMat);
+  body.scale.set(1, 0.45, 1.25);
+  lamp.add(body);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.06, 10), clayMat);
+  spout.rotation.x = Math.PI / 2;
+  spout.position.set(0, 0.006, -0.07);
+  lamp.add(spout);
+  const oilHole = new THREE.Mesh(new THREE.CircleGeometry(0.014, 10), new THREE.MeshBasicMaterial({ color: 0x110805 }));
+  oilHole.rotation.x = -Math.PI / 2;
+  oilHole.position.y = 0.023;
+  lamp.add(oilHole);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.006, 6, 10, Math.PI), clayMat);
+  handle.position.set(0, 0.012, 0.06);
+  handle.rotation.y = Math.PI / 2;
+  lamp.add(handle);
+  const rim = new THREE.Mesh(
     new THREE.TorusGeometry(0.032, 0.002, 4, 18),
     new THREE.MeshStandardMaterial({
-      color: 5910552,
+      color: 0x5a3018,
       roughness: 1,
     }),
   );
-  o.rotation.x = Math.PI / 2;
-  o.position.y = 0.021;
-  e.add(o);
-  let s = new THREE.ShaderMaterial({
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.021;
+  lamp.add(rim);
+  // Flame: a camera-facing quad (the vertex shader offsets view-space XY from the mesh origin)
+  // that wobbles sideways towards its tip and is drawn as an additive teardrop with a white core.
+  const flameMat = new THREE.ShaderMaterial({
     uniforms: {
-      uTime: {
-        value: 0,
-      },
-      uColor: {
-        value: new THREE.Color(0.35, 0.6, 1.6),
-      },
-      uSize: {
-        value: 1,
-      },
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(0.35, 0.6, 1.6) },
+      uSize: { value: 1 },
     },
-    vertexShader: `
+    vertexShader: /* glsl */ `
       uniform float uTime; uniform float uSize;
       varying vec2 vUv;
       void main() {
@@ -639,7 +750,7 @@ export function makeLamp() {
         mv.xy += p.xy;
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `
+    fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec3 uColor;
       varying vec2 vUv;
       void main() {
@@ -652,18 +763,19 @@ export function makeLamp() {
       }`,
     transparent: true,
     depthWrite: false,
-    blending: 2,
+    blending: THREE.AdditiveBlending,
   });
-  let c = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.07), s);
-  c.geometry.translate(0, 0.03, 0);
-  c.position.set(0, 0.02, -0.098);
-  c.renderOrder = 10;
-  e.add(c);
-  e.userData.flame = c;
-  e.traverse((e) => {
-    if (e.isMesh && e !== c) {
-      e.castShadow = true;
+  const flame = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.07), flameMat);
+  // Shift the quad up so it grows from its base at the wick.
+  flame.geometry.translate(0, 0.03, 0);
+  flame.position.set(0, 0.02, -0.098);
+  flame.renderOrder = 10;
+  lamp.add(flame);
+  lamp.userData.flame = flame;
+  lamp.traverse((obj) => {
+    if (obj.isMesh && obj !== flame) {
+      obj.castShadow = true;
     }
   });
-  return e;
+  return lamp;
 }

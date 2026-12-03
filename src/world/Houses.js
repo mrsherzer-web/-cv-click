@@ -7,112 +7,112 @@ const TRIM_COLORS = {
   door: [3877922, 2764598, 5913382, 2046538],
   metal: 2961459,
 };
-export function layoutPlots(e) {
-  let t = rng(4242);
-  let n = [];
-  let r = new Uint8Array(230400);
-  let i = (e, t, n) => {
-    let r = Math.hypot(e.W, e.D) / 2 + t;
-    let i = Math.cos(e.rot);
-    let a = Math.sin(e.rot);
-    for (let o = Math.floor((e.z - r + 480) / 2); o <= Math.floor((e.z + r + 480) / 2); o++) {
-      for (let s = Math.floor((e.x - r + 480) / 2); s <= Math.floor((e.x + r + 480) / 2); s++) {
-        if (s < 0 || o < 0 || s >= 480 || o >= 480) {
+export function layoutPlots(hm) {
+  let rand = rng(4242);
+  let plots = [];
+  let occupied = new Uint8Array(230400);
+  let visitFootprint = (plot, margin, visit) => {
+    let reach = Math.hypot(plot.W, plot.D) / 2 + margin;
+    let cos = Math.cos(plot.rot);
+    let sin = Math.sin(plot.rot);
+    for (let cellZ = Math.floor((plot.z - reach + 480) / 2); cellZ <= Math.floor((plot.z + reach + 480) / 2); cellZ++) {
+      for (let cellX = Math.floor((plot.x - reach + 480) / 2); cellX <= Math.floor((plot.x + reach + 480) / 2); cellX++) {
+        if (cellX < 0 || cellZ < 0 || cellX >= 480 || cellZ >= 480) {
           continue;
         }
-        let r = -480 + s * 2 + 1 - e.x;
-        let c = -480 + o * 2 + 1 - e.z;
-        let l = r * i - c * a;
-        let u = r * a + c * i;
-        if (Math.abs(l) <= e.W / 2 + t && Math.abs(u) <= e.D / 2 + t && n(o * 480 + s) === false) {
+        let dx = -480 + cellX * 2 + 1 - plot.x;
+        let dz = -480 + cellZ * 2 + 1 - plot.z;
+        let lx = dx * cos - dz * sin;
+        let lz = dx * sin + dz * cos;
+        if (Math.abs(lx) <= plot.W / 2 + margin && Math.abs(lz) <= plot.D / 2 + margin && visit(cellZ * 480 + cellX) === false) {
           return false;
         }
       }
     }
     return true;
   };
-  let a = (t) => {
-    if (Math.hypot(t.x, t.z) + Math.max(t.W, t.D) / 2 > fenceRadius(Math.atan2(t.z, t.x)) - 6) {
+  let plotFits = (plot) => {
+    if (Math.hypot(plot.x, plot.z) + Math.max(plot.W, plot.D) / 2 > fenceRadius(Math.atan2(plot.z, plot.x)) - 6) {
       return false;
     }
-    for (let e of FLATS) {
-      if (Math.hypot(t.x - e.x, t.z - e.z) < e.r + Math.max(t.W, t.D) / 2) {
+    for (let flat of FLATS) {
+      if (Math.hypot(plot.x - flat.x, plot.z - flat.z) < flat.r + Math.max(plot.W, plot.D) / 2) {
         return false;
       }
     }
-    let n = Math.cos(t.rot);
-    let a = Math.sin(t.rot);
-    for (let r = -1; r <= 1.001; r += 0.5) {
-      for (let i = -1; i <= 1.001; i += 0.5) {
-        let o = (r * t.W) / 2;
-        let s = (i * t.D) / 2;
-        let c = t.x + o * n + s * a;
-        let l = t.z - o * a + s * n;
-        if (e.asphaltDist(c, l) < 2.15 || e.pavedDist(c, l) < 1) {
+    let cos = Math.cos(plot.rot);
+    let sin = Math.sin(plot.rot);
+    for (let fracX = -1; fracX <= 1.001; fracX += 0.5) {
+      for (let fracZ = -1; fracZ <= 1.001; fracZ += 0.5) {
+        let lx = (fracX * plot.W) / 2;
+        let lz = (fracZ * plot.D) / 2;
+        let wx = plot.x + lx * cos + lz * sin;
+        let wz = plot.z - lx * sin + lz * cos;
+        if (hm.asphaltDist(wx, wz) < 2.15 || hm.pavedDist(wx, wz) < 1) {
           return false;
         }
       }
     }
-    return i(t, 0.4, (e) => r[e] === 0);
+    return visitFootprint(plot, 0.4, (cell) => occupied[cell] === 0);
   };
-  for (let e of STREETS) {
-    let o = e.dense;
-    for (let s of [-1, 1]) {
-      let c = 3;
-      while (c < o.length - 2) {
-        let l = o[c];
-        let u = o[c - 1];
-        let d = o[c + 1];
-        let f = d[0] - u[0];
-        let p = d[1] - u[1];
-        let m = Math.hypot(f, p) || 1;
-        f /= m;
-        p /= m;
-        let h = -p * s;
-        let g = f * s;
-        let _ = t.range(15.5, 20);
-        let v = t.range(17, 21.5);
-        let y = e.half + 2.35 + v / 2;
-        let b = {
-          x: l[0] + h * y,
-          z: l[1] + g * y,
-          W: _,
-          D: v,
-          rot: Math.atan2(-h, -g),
-          street: e.name,
-          seed: Math.floor(t() * 1000000000),
+  for (let street of STREETS) {
+    let path = street.dense;
+    for (let side of [-1, 1]) {
+      let ptIndex = 3;
+      while (ptIndex < path.length - 2) {
+        let pt = path[ptIndex];
+        let prevPt = path[ptIndex - 1];
+        let nextPt = path[ptIndex + 1];
+        let tanX = nextPt[0] - prevPt[0];
+        let tanZ = nextPt[1] - prevPt[1];
+        let tanLen = Math.hypot(tanX, tanZ) || 1;
+        tanX /= tanLen;
+        tanZ /= tanLen;
+        let outX = -tanZ * side;
+        let outZ = tanX * side;
+        let plotW = rand.range(15.5, 20);
+        let plotD = rand.range(17, 21.5);
+        let centerDist = street.half + 2.35 + plotD / 2;
+        let plot = {
+          x: pt[0] + outX * centerDist,
+          z: pt[1] + outZ * centerDist,
+          W: plotW,
+          D: plotD,
+          rot: Math.atan2(-outX, -outZ),
+          street: street.name,
+          seed: Math.floor(rand() * 1000000000),
           front: {
-            x: l[0] + h * (e.half + 2),
-            z: l[1] + g * (e.half + 2),
+            x: pt[0] + outX * (street.half + 2),
+            z: pt[1] + outZ * (street.half + 2),
           },
         };
-        if (a(b)) {
-          i(b, 0.4, (e) => {
-            r[e] = 1;
+        if (plotFits(plot)) {
+          visitFootprint(plot, 0.4, (cell) => {
+            occupied[cell] = 1;
           });
-          n.push(b);
-          c += Math.max(4, Math.round(_ / 2));
+          plots.push(plot);
+          ptIndex += Math.max(4, Math.round(plotW / 2));
         } else {
-          c += 1;
+          ptIndex += 1;
         }
       }
     }
   }
-  return n;
+  return plots;
 }
-function windowUV(e) {
-  let t = (e % 2) * 0.5;
-  let n = 1 - Math.floor(e / 2) * 0.5;
+function windowUV(variant) {
+  let u0 = (variant % 2) * 0.5;
+  let vTop = 1 - Math.floor(variant / 2) * 0.5;
   return [
-    [t + 0.01, n - 0.49],
-    [t + 0.49, n - 0.49],
-    [t + 0.49, n - 0.01],
-    [t + 0.01, n - 0.01],
+    [u0 + 0.01, vTop - 0.49],
+    [u0 + 0.49, vTop - 0.49],
+    [u0 + 0.49, vTop - 0.01],
+    [u0 + 0.01, vTop - 0.01],
   ];
 }
 export class Houses {
-  constructor(e) {
-    this.mats = e;
+  constructor(mats) {
+    this.mats = mats;
     this.b = {
       plaster: new GeoBuilder(),
       stone: new GeoBuilder(),
@@ -131,358 +131,459 @@ export class Houses {
     };
     this.porchLights = [];
   }
-  setT(e, t, n, r) {
-    for (let i in this.b) {
-      this.b[i].setTransform(e, t, n, r);
+  setT(x, y, z, rot) {
+    for (let name in this.b) {
+      this.b[name].setTransform(x, y, z, rot);
     }
   }
-  house(e, t, n, r = {}) {
-    let i = rng(e.seed);
-    let a = this.b;
-    this.setT(e.x, t, e.z, e.rot);
-    let o = r.floors ?? (i.chance(0.56) ? 2 : 1);
-    let s = r.w ?? clamp(e.W - i.range(3.6, 6), 9, 14);
-    let c = r.d ?? i.range(9, 11.8);
-    let l = i.range(3.4, 5.2);
-    let u = i.range(-0.8, 0.8);
-    let d = e.D / 2 - l - c / 2;
-    let f = o * 3 + 0.35;
-    let p = r.stone ?? i.chance(0.3);
-    let m = r.roof ?? (i.chance(0.62) ? 'hip' : i.chance(0.4) ? 'gable' : 'flat');
-    let h = new THREE.Color(i.pick(WALL_COLORS));
-    let g = p ? a.stone : a.plaster;
-    g.setColor(p ? new THREE.Color(1, 1, 1).multiplyScalar(i.range(0.92, 1.02)) : h);
-    let _ = i.range(0, 10);
-    let v = i.range(0, 10);
-    g.box(u, f / 2, d, s, f, c, {
+  house(plot, groundY, colliders, opts = {}) {
+    let rand = rng(plot.seed);
+    let builders = this.b;
+    this.setT(plot.x, groundY, plot.z, plot.rot);
+    let floors = opts.floors ?? (rand.chance(0.56) ? 2 : 1);
+    let w = opts.w ?? clamp(plot.W - rand.range(3.6, 6), 9, 14);
+    let d = opts.d ?? rand.range(9, 11.8);
+    let frontSetback = rand.range(3.4, 5.2);
+    let hx = rand.range(-0.8, 0.8);
+    let hz = plot.D / 2 - frontSetback - d / 2;
+    let houseH = floors * 3 + 0.35;
+    let isStone = opts.stone ?? rand.chance(0.3);
+    let roofType = opts.roof ?? (rand.chance(0.62) ? 'hip' : rand.chance(0.4) ? 'gable' : 'flat');
+    let wallColor = new THREE.Color(rand.pick(WALL_COLORS));
+    let wallGeo = isStone ? builders.stone : builders.plaster;
+    wallGeo.setColor(isStone ? new THREE.Color(1, 1, 1).multiplyScalar(rand.range(0.92, 1.02)) : wallColor);
+    let uvOffsetU = rand.range(0, 10);
+    let uvOffsetV = rand.range(0, 10);
+    wallGeo.box(hx, houseH / 2, hz, w, houseH, d, {
       uvs: 0.5,
-      top: m !== 'flat',
-      uo: _,
-      vo: v,
+      top: roofType !== 'flat',
+      uo: uvOffsetU,
+      vo: uvOffsetV,
     });
-    a.stone.setColor(0.78, 0.74, 0.66);
-    a.stone.box(u, -1.45, d, s + 0.25, 3.1, c + 0.25, {
+    builders.stone.setColor(0.78, 0.74, 0.66);
+    builders.stone.box(hx, -1.45, hz, w + 0.25, 3.1, d + 0.25, {
       uvs: 0.5,
       top: false,
     });
-    if (o === 2) {
-      a.concrete.setColor(0.86, 0.84, 0.8);
-      a.concrete.box(u, 3.05, d, s + 0.12, 0.22, c + 0.12, {
+    if (floors === 2) {
+      builders.concrete.setColor(0.86, 0.84, 0.8);
+      builders.concrete.box(hx, 3.05, hz, w + 0.12, 0.22, d + 0.12, {
         uvs: 0.5,
       });
     }
-    let y = 0.55;
-    if (m === 'flat') {
-      a.concrete.setColor(0.83, 0.81, 0.77);
-      a.concrete.box(u, f + 0.06, d, s, 0.12, c, {
+    let eave = 0.55;
+    if (roofType === 'flat') {
+      builders.concrete.setColor(0.83, 0.81, 0.77);
+      builders.concrete.box(hx, houseH + 0.06, hz, w, 0.12, d, {
         uvs: 0.4,
       });
-      let e = 0.7;
-      a.concrete.setColor(h.clone().multiplyScalar(0.97));
-      a.concrete.box(u, f + e / 2, d + c / 2 - 0.1, s, e, 0.2, {
+      let parapetH = 0.7;
+      builders.concrete.setColor(wallColor.clone().multiplyScalar(0.97));
+      builders.concrete.box(hx, houseH + parapetH / 2, hz + d / 2 - 0.1, w, parapetH, 0.2, {
         uvs: 0.5,
       });
-      a.concrete.box(u, f + e / 2, d - c / 2 + 0.1, s, e, 0.2, {
+      builders.concrete.box(hx, houseH + parapetH / 2, hz - d / 2 + 0.1, w, parapetH, 0.2, {
         uvs: 0.5,
       });
-      a.concrete.box(u + s / 2 - 0.1, f + e / 2, d, 0.2, e, c - 0.4, {
+      builders.concrete.box(hx + w / 2 - 0.1, houseH + parapetH / 2, hz, 0.2, parapetH, d - 0.4, {
         uvs: 0.5,
       });
-      a.concrete.box(u - s / 2 + 0.1, f + e / 2, d, 0.2, e, c - 0.4, {
+      builders.concrete.box(hx - w / 2 + 0.1, houseH + parapetH / 2, hz, 0.2, parapetH, d - 0.4, {
         uvs: 0.5,
       });
-      this.solarHeater(u + i.range(-s / 4, s / 4), f + 0.12, d + i.range(-c / 4, 0), i);
-      if (i.chance(0.6)) {
-        a.trim.setColor(0.92, 0.92, 0.9);
-        a.trim.cylinder(u - s / 2 + 1.2, f + 0.12, d - c / 2 + 1.2, 0.55, 1.1, 10, {
+      this.solarHeater(hx + rand.range(-w / 4, w / 4), houseH + 0.12, hz + rand.range(-d / 4, 0), rand);
+      if (rand.chance(0.6)) {
+        builders.trim.setColor(0.92, 0.92, 0.9);
+        builders.trim.cylinder(hx - w / 2 + 1.2, houseH + 0.12, hz - d / 2 + 1.2, 0.55, 1.1, 10, {
           top: true,
         });
       }
-      if (i.chance(0.4)) {
-        a.trim.setColor(0.85, 0.85, 0.85);
-        a.trim.boxR(u + s / 2 - 1, f + 1, d + c / 2 - 1, 0.7, 0.7, 0.06, 0.6);
+      if (rand.chance(0.4)) {
+        builders.trim.setColor(0.85, 0.85, 0.85);
+        builders.trim.boxR(hx + w / 2 - 1, houseH + 1, hz + d / 2 - 1, 0.7, 0.7, 0.06, 0.6);
       }
-    } else if (m === 'hip') {
-      let e = s + y * 2;
-      let t = c + y * 2;
-      let n = Math.min(s, c) * i.range(0.3, 0.38);
-      this.hipRoof(u, f, d, e, t, n, i);
-      if (i.chance(0.65)) {
-        let r = i.range(-s / 5, s / 5);
-        let a = -c / 4;
-        let o = n / (Math.min(e, t) / 2);
-        let l = f - 0.15 + Math.min((e / 2 - Math.abs(r)) * o, (t / 2 - Math.abs(a)) * o, n);
-        this.solarHeater(u + r, l - 0.55, d + a, i, true);
+    } else if (roofType === 'hip') {
+      let roofW = w + eave * 2;
+      let roofD = d + eave * 2;
+      let rise = Math.min(w, d) * rand.range(0.3, 0.38);
+      this.hipRoof(hx, houseH, hz, roofW, roofD, rise, rand);
+      if (rand.chance(0.65)) {
+        let heaterDx = rand.range(-w / 5, w / 5);
+        let heaterDz = -d / 4;
+        let slope = rise / (Math.min(roofW, roofD) / 2);
+        let heaterY = houseH - 0.15 + Math.min((roofW / 2 - Math.abs(heaterDx)) * slope, (roofD / 2 - Math.abs(heaterDz)) * slope, rise);
+        this.solarHeater(hx + heaterDx, heaterY - 0.55, hz + heaterDz, rand, true);
       }
     } else {
-      let e = c + y * 2;
-      let t = Math.min(s, c) * i.range(0.32, 0.4);
-      this.gableRoof(u, f, d, s + y * 2, e, t, h, p);
-      if (i.chance(0.5)) {
-        let n = -c / 4;
-        let r = f - 0.15 + Math.max(0, (e / 2 - Math.abs(n)) * (t / (e / 2)));
-        this.solarHeater(u, r - 0.55, d + n, i, true);
+      let roofD = d + eave * 2;
+      let rise = Math.min(w, d) * rand.range(0.32, 0.4);
+      this.gableRoof(hx, houseH, hz, w + eave * 2, roofD, rise, wallColor, isStone);
+      if (rand.chance(0.5)) {
+        let heaterDz = -d / 4;
+        let heaterY = houseH - 0.15 + Math.max(0, (roofD / 2 - Math.abs(heaterDz)) * (rise / (roofD / 2)));
+        this.solarHeater(hx, heaterY - 0.55, hz + heaterDz, rand, true);
       }
     }
-    let b = (e) => +!!i.chance(e);
-    let x = (e, t, n, r) => {
-      let s = Math.max(1, Math.floor((n - 1.4) / (e === 'x' ? 2.7 : 3.1)));
-      for (let c = 0; c < o; c++) {
-        for (let o = 0; o < s; o++) {
-          let l = ((o + 0.5) / s - 0.5) * (n - 1.4);
-          if (e === 'x' && t > 0 && c === 0 && Math.abs(l - this._doorX) < 1.6) {
+    let litFlag = (probability) => +!!rand.chance(probability);
+    let addWindows = (axis, side, span, wallDist) => {
+      let columns = Math.max(1, Math.floor((span - 1.4) / (axis === 'x' ? 2.7 : 3.1)));
+      for (let floor = 0; floor < floors; floor++) {
+        for (let col = 0; col < columns; col++) {
+          let along = ((col + 0.5) / columns - 0.5) * (span - 1.4);
+          if (axis === 'x' && side > 0 && floor === 0 && Math.abs(along - this._doorX) < 1.6) {
             continue;
           }
-          let f = i.pick([0, 0, 1, 1, 1, 2, 3, 3]);
-          let p = c * 3 + 0.95;
-          let m = p + 1.35;
-          let h = 0.64;
-          a.window.setExtra(0, f === 0 ? 0 : b(0.42));
-          a.window.setColor(1, 1, 1);
-          let g = windowUV(f);
-          let _ = r + 0.03;
-          if (e === 'x') {
-            let e = d + t * _;
-            if (t > 0) {
-              a.window.quad([u + l - h, p, e], [u + l + h, p, e], [u + l + h, m, e], [u + l - h, m, e], ...g);
+          let variant = rand.pick([0, 0, 1, 1, 1, 2, 3, 3]);
+          let sillY = floor * 3 + 0.95;
+          let topY = sillY + 1.35;
+          let halfW = 0.64;
+          builders.window.setExtra(0, variant === 0 ? 0 : litFlag(0.42));
+          builders.window.setColor(1, 1, 1);
+          let uv = windowUV(variant);
+          let faceDist = wallDist + 0.03;
+          if (axis === 'x') {
+            let faceZ = hz + side * faceDist;
+            if (side > 0) {
+              builders.window.quad(
+                [hx + along - halfW, sillY, faceZ],
+                [hx + along + halfW, sillY, faceZ],
+                [hx + along + halfW, topY, faceZ],
+                [hx + along - halfW, topY, faceZ],
+                ...uv,
+              );
             } else {
-              a.window.quad([u + l + h, p, e], [u + l - h, p, e], [u + l - h, m, e], [u + l + h, m, e], ...g);
+              builders.window.quad(
+                [hx + along + halfW, sillY, faceZ],
+                [hx + along - halfW, sillY, faceZ],
+                [hx + along - halfW, topY, faceZ],
+                [hx + along + halfW, topY, faceZ],
+                ...uv,
+              );
             }
-            a.concrete.setColor(0.9, 0.89, 0.86);
-            a.concrete.box(u + l, p - 0.05, e + t * 0.06, 1.48, 0.08, 0.2, {
+            builders.concrete.setColor(0.9, 0.89, 0.86);
+            builders.concrete.box(hx + along, sillY - 0.05, faceZ + side * 0.06, 1.48, 0.08, 0.2, {
               uvs: 1,
             });
           } else {
-            let e = u + t * _;
-            if (t > 0) {
-              a.window.quad([e, p, d + l + h], [e, p, d + l - h], [e, m, d + l - h], [e, m, d + l + h], ...g);
+            let faceX = hx + side * faceDist;
+            if (side > 0) {
+              builders.window.quad(
+                [faceX, sillY, hz + along + halfW],
+                [faceX, sillY, hz + along - halfW],
+                [faceX, topY, hz + along - halfW],
+                [faceX, topY, hz + along + halfW],
+                ...uv,
+              );
             } else {
-              a.window.quad([e, p, d + l - h], [e, p, d + l + h], [e, m, d + l + h], [e, m, d + l - h], ...g);
+              builders.window.quad(
+                [faceX, sillY, hz + along - halfW],
+                [faceX, sillY, hz + along + halfW],
+                [faceX, topY, hz + along + halfW],
+                [faceX, topY, hz + along - halfW],
+                ...uv,
+              );
             }
           }
         }
       }
     };
-    this._doorX = i.range(-s / 4, s / 4);
-    x('x', 1, s, c / 2);
-    x('x', -1, s, c / 2);
-    x('z', 1, c, s / 2);
-    x('z', -1, c, s / 2);
-    let S = d + c / 2 + 0.02;
-    a.trim.setColor(i.pick(TRIM_COLORS.door));
-    a.trim.quad(
-      [u + this._doorX - 0.5, 0.02, S],
-      [u + this._doorX + 0.5, 0.02, S],
-      [u + this._doorX + 0.5, 2.15, S],
-      [u + this._doorX - 0.5, 2.15, S],
+    this._doorX = rand.range(-w / 4, w / 4);
+    addWindows('x', 1, w, d / 2);
+    addWindows('x', -1, w, d / 2);
+    addWindows('z', 1, d, w / 2);
+    addWindows('z', -1, d, w / 2);
+    let frontZ = hz + d / 2 + 0.02;
+    builders.trim.setColor(rand.pick(TRIM_COLORS.door));
+    builders.trim.quad(
+      [hx + this._doorX - 0.5, 0.02, frontZ],
+      [hx + this._doorX + 0.5, 0.02, frontZ],
+      [hx + this._doorX + 0.5, 2.15, frontZ],
+      [hx + this._doorX - 0.5, 2.15, frontZ],
     );
-    a.concrete.setColor(0.85, 0.84, 0.8);
-    a.concrete.box(u + this._doorX, 2.45, S + 0.5, 1.9, 0.12, 1, {
+    builders.concrete.setColor(0.85, 0.84, 0.8);
+    builders.concrete.box(hx + this._doorX, 2.45, frontZ + 0.5, 1.9, 0.12, 1, {
       uvs: 1,
     });
-    a.bulb.setColor(1, 0.82, 0.55);
-    a.bulb.box(u + this._doorX + 0.75, 2.2, S + 0.06, 0.16, 0.16, 0.1);
-    let C = a.bulb.w(u + this._doorX + 0.75, 2.1, S + 0.5);
+    builders.bulb.setColor(1, 0.82, 0.55);
+    builders.bulb.box(hx + this._doorX + 0.75, 2.2, frontZ + 0.06, 0.16, 0.16, 0.1);
+    let lightPos = builders.bulb.w(hx + this._doorX + 0.75, 2.1, frontZ + 0.5);
     this.porchLights.push({
-      x: C[0],
-      y: C[1],
-      z: C[2],
-      lit: i.chance(0.55),
+      x: lightPos[0],
+      y: lightPos[1],
+      z: lightPos[2],
+      lit: rand.chance(0.55),
     });
-    a.stone.setColor(0.86, 0.83, 0.76);
-    a.stone.box(u + this._doorX, 0.08, S + 0.45, 1.6, 0.16, 0.9, {
+    builders.stone.setColor(0.86, 0.83, 0.76);
+    builders.stone.box(hx + this._doorX, 0.08, frontZ + 0.45, 1.6, 0.16, 0.9, {
       uvs: 0.5,
     });
-    if (o === 2 && i.chance(0.45)) {
-      let e = s * i.range(0.4, 0.6);
-      let t = u + i.range(-s / 6, s / 6);
-      a.concrete.setColor(0.88, 0.86, 0.82);
-      a.concrete.box(t, 3.05, d + c / 2 + 0.7, e, 0.2, 1.4, {
+    if (floors === 2 && rand.chance(0.45)) {
+      let balconyW = w * rand.range(0.4, 0.6);
+      let balconyX = hx + rand.range(-w / 6, w / 6);
+      builders.concrete.setColor(0.88, 0.86, 0.82);
+      builders.concrete.box(balconyX, 3.05, hz + d / 2 + 0.7, balconyW, 0.2, 1.4, {
         uvs: 0.5,
       });
-      a.trim.setColor(0.2, 0.22, 0.24);
-      a.trim.box(t, 3.6, d + c / 2 + 1.37, e, 0.9, 0.05, {
+      builders.trim.setColor(0.2, 0.22, 0.24);
+      builders.trim.box(balconyX, 3.6, hz + d / 2 + 1.37, balconyW, 0.9, 0.05, {
         top: true,
       });
-      a.trim.box(t - e / 2 + 0.03, 3.6, d + c / 2 + 0.7, 0.05, 0.9, 1.4);
-      a.trim.box(t + e / 2 - 0.03, 3.6, d + c / 2 + 0.7, 0.05, 0.9, 1.4);
+      builders.trim.box(balconyX - balconyW / 2 + 0.03, 3.6, hz + d / 2 + 0.7, 0.05, 0.9, 1.4);
+      builders.trim.box(balconyX + balconyW / 2 - 0.03, 3.6, hz + d / 2 + 0.7, 0.05, 0.9, 1.4);
     }
-    a.trim.setColor(0.9, 0.9, 0.88);
-    for (let e = 0; e < i.int(1, 3); e++) {
-      let e = i.sign();
-      a.trim.box(u + e * (s / 2 + 0.17), i.pick([0.6, (o - 1) * 3.6 + 0.6]), d + i.range(-c / 3, c / 3), 0.32, 0.55, 0.8);
+    builders.trim.setColor(0.9, 0.9, 0.88);
+    for (let acIndex = 0; acIndex < rand.int(1, 3); acIndex++) {
+      let acSide = rand.sign();
+      builders.trim.box(hx + acSide * (w / 2 + 0.17), rand.pick([0.6, (floors - 1) * 3.6 + 0.6]), hz + rand.range(-d / 3, d / 3), 0.32, 0.55, 0.8);
     }
-    let w = i.range(0.75, 1.15);
-    let T = e.D / 2 - 0.2;
-    let E = this._doorX + u;
-    let D = E > 0 ? -e.W / 2 + 3.4 : e.W / 2 - 3.4;
-    let ee = i.chance(0.7);
-    let O = [];
-    let k = [[E - 0.65, E + 0.65]];
-    if (ee) {
-      k.push([D - 1.7, D + 1.7]);
+    let fenceH = rand.range(0.75, 1.15);
+    let fenceZ = plot.D / 2 - 0.2;
+    let gateX = this._doorX + hx;
+    let driveX = gateX > 0 ? -plot.W / 2 + 3.4 : plot.W / 2 - 3.4;
+    let hasDrive = rand.chance(0.7);
+    let fenceRuns = [];
+    let gaps = [[gateX - 0.65, gateX + 0.65]];
+    if (hasDrive) {
+      gaps.push([driveX - 1.7, driveX + 1.7]);
     }
-    k.sort((e, t) => e[0] - t[0]);
-    let A = -e.W / 2;
-    for (let [e, t] of k) {
-      if (e > A + 0.2) {
-        O.push([A, e]);
+    gaps.sort((gapA, gapB) => gapA[0] - gapB[0]);
+    let cursor = -plot.W / 2;
+    for (let [gapStart, gapEnd] of gaps) {
+      if (gapStart > cursor + 0.2) {
+        fenceRuns.push([cursor, gapStart]);
       }
-      A = Math.max(A, t);
+      cursor = Math.max(cursor, gapEnd);
     }
-    if (e.W / 2 > A + 0.2) {
-      O.push([A, e.W / 2]);
+    if (plot.W / 2 > cursor + 0.2) {
+      fenceRuns.push([cursor, plot.W / 2]);
     }
-    let te = i.chance(0.6) ? a.stone : a.plaster;
-    te.setColor(te === a.stone ? new THREE.Color(0.95, 0.93, 0.88) : h);
-    for (let [r, i] of O) {
-      te.box((r + i) / 2, w / 2 - 0.3, T, i - r, w + 0.6, 0.32, {
+    let fenceGeo = rand.chance(0.6) ? builders.stone : builders.plaster;
+    fenceGeo.setColor(fenceGeo === builders.stone ? new THREE.Color(0.95, 0.93, 0.88) : wallColor);
+    for (let [runStart, runEnd] of fenceRuns) {
+      fenceGeo.box((runStart + runEnd) / 2, fenceH / 2 - 0.3, fenceZ, runEnd - runStart, fenceH + 0.6, 0.32, {
         uvs: 0.5,
       });
-      let a = Math.cos(e.rot);
-      let o = Math.sin(e.rot);
-      let s = (r + i) / 2;
-      n.box(e.x + s * a + T * o, e.z - s * o + T * a, (i - r) / 2, 0.16, e.rot, t - 1, t + w, {
+      let rotCos = Math.cos(plot.rot);
+      let rotSin = Math.sin(plot.rot);
+      let runMidX = (runStart + runEnd) / 2;
+      colliders.box(
+        plot.x + runMidX * rotCos + fenceZ * rotSin,
+        plot.z - runMidX * rotSin + fenceZ * rotCos,
+        (runEnd - runStart) / 2,
+        0.16,
+        plot.rot,
+        groundY - 1,
+        groundY + fenceH,
+        {
+          tag: 'wall',
+        },
+      );
+    }
+    builders.trim.setColor(TRIM_COLORS.metal);
+    builders.trim.box(gateX, fenceH / 2 + 0.1, fenceZ, 1.2, fenceH + 0.2, 0.05);
+    builders.concrete.setColor(0.8, 0.78, 0.74);
+    for (let side of [-1, 1]) {
+      builders.concrete.box(side * (plot.W / 2 - 0.1), 0.45, 0, 0.18, 1.3, plot.D - 0.6, {
+        uvs: 0.5,
+      });
+      let rotCos = Math.cos(plot.rot);
+      let rotSin = Math.sin(plot.rot);
+      let wallX = side * (plot.W / 2 - 0.1);
+      colliders.box(plot.x + wallX * rotCos, plot.z - wallX * rotSin, 0.09, plot.D / 2 - 0.3, plot.rot, groundY - 1, groundY + 1.1, {
         tag: 'wall',
       });
     }
-    a.trim.setColor(TRIM_COLORS.metal);
-    a.trim.box(E, w / 2 + 0.1, T, 1.2, w + 0.2, 0.05);
-    a.concrete.setColor(0.8, 0.78, 0.74);
-    for (let r of [-1, 1]) {
-      a.concrete.box(r * (e.W / 2 - 0.1), 0.45, 0, 0.18, 1.3, e.D - 0.6, {
-        uvs: 0.5,
-      });
-      let i = Math.cos(e.rot);
-      let o = Math.sin(e.rot);
-      let s = r * (e.W / 2 - 0.1);
-      n.box(e.x + s * i, e.z - s * o, 0.09, e.D / 2 - 0.3, e.rot, t - 1, t + 1.1, {
-        tag: 'wall',
-      });
-    }
-    let j = Math.cos(e.rot);
-    let ne = Math.sin(e.rot);
-    let M = e.x + u * j + d * ne;
-    let re = e.z - u * ne + d * j;
-    n.box(M, re, s / 2, c / 2, e.rot, t - 4, t + f + 4, {
+    let cos = Math.cos(plot.rot);
+    let sin = Math.sin(plot.rot);
+    let bodyWx = plot.x + hx * cos + hz * sin;
+    let bodyWz = plot.z - hx * sin + hz * cos;
+    colliders.box(bodyWx, bodyWz, w / 2, d / 2, plot.rot, groundY - 4, groundY + houseH + 4, {
       tag: 'house',
     });
     return {
-      w: s,
-      d: c,
-      H: f,
-      floors: o,
-      hx: u,
-      hz: d,
-      roofType: m,
-      hasDrive: ee,
+      w: w,
+      d: d,
+      H: houseH,
+      floors: floors,
+      hx: hx,
+      hz: hz,
+      roofType: roofType,
+      hasDrive: hasDrive,
       drive: {
-        x: e.x + D * j + (e.D / 2 - 2.6) * ne,
-        z: e.z - D * ne + (e.D / 2 - 2.6) * j,
+        x: plot.x + driveX * cos + (plot.D / 2 - 2.6) * sin,
+        z: plot.z - driveX * sin + (plot.D / 2 - 2.6) * cos,
       },
       back: {
-        x: e.x + (-e.D / 2 + 2.2) * ne,
-        z: e.z + (-e.D / 2 + 2.2) * j,
+        x: plot.x + (-plot.D / 2 + 2.2) * sin,
+        z: plot.z + (-plot.D / 2 + 2.2) * cos,
       },
       door: {
-        x: e.x + (u + this._doorX) * j + (S + 0.6) * ne,
-        z: e.z - (u + this._doorX) * ne + (S + 0.6) * j,
+        x: plot.x + (hx + this._doorX) * cos + (frontZ + 0.6) * sin,
+        z: plot.z - (hx + this._doorX) * sin + (frontZ + 0.6) * cos,
       },
     };
   }
-  hipRoof(e, t, n, r, i, a, o) {
-    let s = this.b.roof;
-    s.setColor(new THREE.Color(1, 1, 1).multiplyScalar(o ? o.range(0.82, 1) : 1));
-    let c = e - r / 2;
-    let l = e + r / 2;
-    let u = n - i / 2;
-    let d = n + i / 2;
-    let f = t - 0.15;
-    let p = t - 0.15 + a;
-    let m = 0.36;
-    if (r >= i) {
-      let t = [c + i / 2, p, n];
-      let o = [l - i / 2, p, n];
-      let h = Math.hypot(i / 2, a) * m;
-      s.quad([c, f, d], [l, f, d], o, t, [c * m, 0], [l * m, 0], [o[0] * m, h], [t[0] * m, h]);
-      s.quad([l, f, u], [c, f, u], t, o, [-l * m, 0], [-c * m, 0], [-t[0] * m, h], [-o[0] * m, h]);
-      let g = Math.hypot(r / 2 - (o[0] - e), a) * m;
-      s.tri([c, f, u], [c, f, d], t, [u * m, 0], [d * m, 0], [n * m, g]);
-      s.tri([l, f, d], [l, f, u], o, [-d * m, 0], [-u * m, 0], [-n * m, g]);
+  hipRoof(cx, baseY, cz, w, d, rise, rand) {
+    let roof = this.b.roof;
+    roof.setColor(new THREE.Color(1, 1, 1).multiplyScalar(rand ? rand.range(0.82, 1) : 1));
+    let x0 = cx - w / 2;
+    let x1 = cx + w / 2;
+    let z0 = cz - d / 2;
+    let z1 = cz + d / 2;
+    let eaveY = baseY - 0.15;
+    let ridgeY = baseY - 0.15 + rise;
+    let uvScale = 0.36;
+    if (w >= d) {
+      let ridgeLeft = [x0 + d / 2, ridgeY, cz];
+      let ridgeRight = [x1 - d / 2, ridgeY, cz];
+      let slopeLen = Math.hypot(d / 2, rise) * uvScale;
+      roof.quad(
+        [x0, eaveY, z1],
+        [x1, eaveY, z1],
+        ridgeRight,
+        ridgeLeft,
+        [x0 * uvScale, 0],
+        [x1 * uvScale, 0],
+        [ridgeRight[0] * uvScale, slopeLen],
+        [ridgeLeft[0] * uvScale, slopeLen],
+      );
+      roof.quad(
+        [x1, eaveY, z0],
+        [x0, eaveY, z0],
+        ridgeLeft,
+        ridgeRight,
+        [-x1 * uvScale, 0],
+        [-x0 * uvScale, 0],
+        [-ridgeLeft[0] * uvScale, slopeLen],
+        [-ridgeRight[0] * uvScale, slopeLen],
+      );
+      let hipLen = Math.hypot(w / 2 - (ridgeRight[0] - cx), rise) * uvScale;
+      roof.tri([x0, eaveY, z0], [x0, eaveY, z1], ridgeLeft, [z0 * uvScale, 0], [z1 * uvScale, 0], [cz * uvScale, hipLen]);
+      roof.tri([x1, eaveY, z1], [x1, eaveY, z0], ridgeRight, [-z1 * uvScale, 0], [-z0 * uvScale, 0], [-cz * uvScale, hipLen]);
     } else {
-      let t = [e, p, u + r / 2];
-      let n = [e, p, d - r / 2];
-      let i = Math.hypot(r / 2, a) * m;
-      s.quad([l, f, d], [l, f, u], t, n, [-d * m, 0], [-u * m, 0], [-t[2] * m, i], [-n[2] * m, i]);
-      s.quad([c, f, u], [c, f, d], n, t, [u * m, 0], [d * m, 0], [n[2] * m, i], [t[2] * m, i]);
-      s.tri([c, f, d], [l, f, d], n, [c * m, 0], [l * m, 0], [e * m, i]);
-      s.tri([l, f, u], [c, f, u], t, [-l * m, 0], [-c * m, 0], [-e * m, i]);
+      let ridgeBack = [cx, ridgeY, z0 + w / 2];
+      let ridgeFront = [cx, ridgeY, z1 - w / 2];
+      let slopeLen = Math.hypot(w / 2, rise) * uvScale;
+      roof.quad(
+        [x1, eaveY, z1],
+        [x1, eaveY, z0],
+        ridgeBack,
+        ridgeFront,
+        [-z1 * uvScale, 0],
+        [-z0 * uvScale, 0],
+        [-ridgeBack[2] * uvScale, slopeLen],
+        [-ridgeFront[2] * uvScale, slopeLen],
+      );
+      roof.quad(
+        [x0, eaveY, z0],
+        [x0, eaveY, z1],
+        ridgeFront,
+        ridgeBack,
+        [z0 * uvScale, 0],
+        [z1 * uvScale, 0],
+        [ridgeFront[2] * uvScale, slopeLen],
+        [ridgeBack[2] * uvScale, slopeLen],
+      );
+      roof.tri([x0, eaveY, z1], [x1, eaveY, z1], ridgeFront, [x0 * uvScale, 0], [x1 * uvScale, 0], [cx * uvScale, slopeLen]);
+      roof.tri([x1, eaveY, z0], [x0, eaveY, z0], ridgeBack, [-x1 * uvScale, 0], [-x0 * uvScale, 0], [-cx * uvScale, slopeLen]);
     }
-    let h = this.b.concrete;
-    h.setColor(0.7, 0.68, 0.64);
-    h.quad([c, f, u], [l, f, u], [l, f, d], [c, f, d]);
+    let soffit = this.b.concrete;
+    soffit.setColor(0.7, 0.68, 0.64);
+    soffit.quad([x0, eaveY, z0], [x1, eaveY, z0], [x1, eaveY, z1], [x0, eaveY, z1]);
   }
-  gableRoof(e, t, n, r, i, a, o, s) {
-    let c = this.b.roof;
-    c.setColor(1, 1, 1);
-    let l = e - r / 2;
-    let u = e + r / 2;
-    let d = n - i / 2;
-    let f = n + i / 2;
-    let p = t - 0.15;
-    let m = p + a;
-    let h = 0.36;
-    let g = Math.hypot(i / 2, a) * h;
-    c.quad([l, p, f], [u, p, f], [u, m, n], [l, m, n], [l * h, 0], [u * h, 0], [u * h, g], [l * h, g]);
-    c.quad([u, p, d], [l, p, d], [l, m, n], [u, m, n], [-u * h, 0], [-l * h, 0], [-l * h, g], [-u * h, g]);
-    let _ = s ? this.b.stone : this.b.plaster;
-    _.setColor(s ? new THREE.Color(1, 1, 1) : o);
-    let v = l + 0.55;
-    let y = u - 0.55;
-    _.tri([v, p, d + 0.55], [v, p, f - 0.55], [v, m - 0.3, n], [d * 0.5, p * 0.5], [f * 0.5, p * 0.5], [n * 0.5, m * 0.5]);
-    _.tri([y, p, f - 0.55], [y, p, d + 0.55], [y, m - 0.3, n], [-f * 0.5, p * 0.5], [-d * 0.5, p * 0.5], [-n * 0.5, m * 0.5]);
-    let b = this.b.concrete;
-    b.setColor(0.7, 0.68, 0.64);
-    b.quad([l, p, d], [u, p, d], [u, p, f], [l, p, f]);
+  gableRoof(cx, baseY, cz, w, d, rise, wallColor, isStone) {
+    let roof = this.b.roof;
+    roof.setColor(1, 1, 1);
+    let x0 = cx - w / 2;
+    let x1 = cx + w / 2;
+    let z0 = cz - d / 2;
+    let z1 = cz + d / 2;
+    let eaveY = baseY - 0.15;
+    let ridgeY = eaveY + rise;
+    let uvScale = 0.36;
+    let slopeLen = Math.hypot(d / 2, rise) * uvScale;
+    roof.quad(
+      [x0, eaveY, z1],
+      [x1, eaveY, z1],
+      [x1, ridgeY, cz],
+      [x0, ridgeY, cz],
+      [x0 * uvScale, 0],
+      [x1 * uvScale, 0],
+      [x1 * uvScale, slopeLen],
+      [x0 * uvScale, slopeLen],
+    );
+    roof.quad(
+      [x1, eaveY, z0],
+      [x0, eaveY, z0],
+      [x0, ridgeY, cz],
+      [x1, ridgeY, cz],
+      [-x1 * uvScale, 0],
+      [-x0 * uvScale, 0],
+      [-x0 * uvScale, slopeLen],
+      [-x1 * uvScale, slopeLen],
+    );
+    let gableGeo = isStone ? this.b.stone : this.b.plaster;
+    gableGeo.setColor(isStone ? new THREE.Color(1, 1, 1) : wallColor);
+    let gableX0 = x0 + 0.55;
+    let gableX1 = x1 - 0.55;
+    gableGeo.tri(
+      [gableX0, eaveY, z0 + 0.55],
+      [gableX0, eaveY, z1 - 0.55],
+      [gableX0, ridgeY - 0.3, cz],
+      [z0 * 0.5, eaveY * 0.5],
+      [z1 * 0.5, eaveY * 0.5],
+      [cz * 0.5, ridgeY * 0.5],
+    );
+    gableGeo.tri(
+      [gableX1, eaveY, z1 - 0.55],
+      [gableX1, eaveY, z0 + 0.55],
+      [gableX1, ridgeY - 0.3, cz],
+      [-z1 * 0.5, eaveY * 0.5],
+      [-z0 * 0.5, eaveY * 0.5],
+      [-cz * 0.5, ridgeY * 0.5],
+    );
+    let soffit = this.b.concrete;
+    soffit.setColor(0.7, 0.68, 0.64);
+    soffit.quad([x0, eaveY, z0], [x1, eaveY, z0], [x1, eaveY, z1], [x0, eaveY, z1]);
   }
-  solarHeater(e, t, n, r, i = false) {
-    let a = this.b.trim;
-    let o = t + (i ? 0.1 : 0);
-    a.setColor(0.12, 0.14, 0.2);
-    a.boxR(e, o + 0.75, n + 0.35, 2, 0.08, 1.3, 0);
-    a.setColor(0.16, 0.2, 0.3);
-    a.quad([e - 1, o + 0.25, n + 1], [e + 1, o + 0.25, n + 1], [e + 1, o + 1.25, n - 0.2], [e - 1, o + 1.25, n - 0.2]);
-    a.setColor(0.86, 0.86, 0.84);
-    a.cylinderX(e, o + 1.45, n - 0.55, 0.32, 1.9, 10);
-    a.setColor(0.5, 0.52, 0.54);
-    a.box(e - 0.85, o + 0.6, n - 0.4, 0.06, 1.2, 0.06);
-    a.box(e + 0.85, o + 0.6, n - 0.4, 0.06, 1.2, 0.06);
+  solarHeater(x, y, z, rand, onPitchedRoof = false) {
+    let trim = this.b.trim;
+    let baseY = y + (onPitchedRoof ? 0.1 : 0);
+    trim.setColor(0.12, 0.14, 0.2);
+    trim.boxR(x, baseY + 0.75, z + 0.35, 2, 0.08, 1.3, 0);
+    trim.setColor(0.16, 0.2, 0.3);
+    trim.quad([x - 1, baseY + 0.25, z + 1], [x + 1, baseY + 0.25, z + 1], [x + 1, baseY + 1.25, z - 0.2], [x - 1, baseY + 1.25, z - 0.2]);
+    trim.setColor(0.86, 0.86, 0.84);
+    trim.cylinderX(x, baseY + 1.45, z - 0.55, 0.32, 1.9, 10);
+    trim.setColor(0.5, 0.52, 0.54);
+    trim.box(x - 0.85, baseY + 0.6, z - 0.4, 0.06, 1.2, 0.06);
+    trim.box(x + 0.85, baseY + 0.6, z - 0.4, 0.06, 1.2, 0.06);
   }
   meshes() {
-    let e = this.mats;
+    let mats = this.mats;
     return {
       meshes: [
-        this.b.plaster.mesh(e.plaster, {
+        this.b.plaster.mesh(mats.plaster, {
           name: 'houses-plaster',
         }),
-        this.b.stone.mesh(e.stone, {
+        this.b.stone.mesh(mats.stone, {
           name: 'houses-stone',
         }),
-        this.b.roof.mesh(e.roof, {
+        this.b.roof.mesh(mats.roof, {
           name: 'houses-roof',
         }),
-        this.b.concrete.mesh(e.concrete, {
+        this.b.concrete.mesh(mats.concrete, {
           name: 'houses-concrete',
         }),
-        this.b.trim.mesh(e.trim, {
+        this.b.trim.mesh(mats.trim, {
           name: 'houses-trim',
         }),
-        this.b.window.mesh(e.window, {
+        this.b.window.mesh(mats.window, {
           name: 'houses-windows',
           cast: false,
         }),
       ],
-      bulbs: this.b.bulb.mesh(e.bulb, {
+      bulbs: this.b.bulb.mesh(mats.bulb, {
         name: 'porch-bulbs',
         cast: false,
         receive: false,

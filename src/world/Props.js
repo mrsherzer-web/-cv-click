@@ -4,253 +4,263 @@ import { STREETS, fenceRadius, PLACES, FENCE_GATE } from './Layout.js';
 import { GeoBuilder } from './GeoBuilder.js';
 import { BuildCtx } from './BuildCtx.js';
 const CAR_COLORS = [15921904, 15263974, 12567495, 10133670, 2829875, 1911364, 8003359, 14275782, 3951162, 16777215];
-function carGeometry(e = 0) {
-  let t = new GeoBuilder();
-  let n = e === 1 ? 4.7 : 4.3;
-  let r = 1.8;
-  let i = e === 1 ? 0.85 : 0.75;
-  t.setColor(1, 1, 1);
-  t.box(0, 0.35 + i / 2, 0, r, i, n, {
+function carGeometry(variant = 0) {
+  let builder = new GeoBuilder();
+  let length = variant === 1 ? 4.7 : 4.3;
+  let width = 1.8;
+  let bodyHeight = variant === 1 ? 0.85 : 0.75;
+  builder.setColor(1, 1, 1);
+  builder.box(0, 0.35 + bodyHeight / 2, 0, width, bodyHeight, length, {
     uvs: 1,
   });
-  let a = e === 1 ? 2.6 : 2.2;
-  let o = e === 1 ? -0.2 : -0.1;
-  let s = 0.35 + i;
-  let c = s + 0.62;
-  let l = r / 2 - 0.08;
-  let u = r / 2 - 0.2;
-  let d = o - a / 2;
-  let f = o + a / 2;
-  let p = d + 0.35;
-  let m = f - 0.55;
-  t.setColor(0.08, 0.09, 0.11);
-  t.quad([-0.8200000000000001, s, f], [l, s, f], [u, c, m], [-0.7, c, m]);
-  t.quad([l, s, d], [-0.8200000000000001, s, d], [-0.7, c, p], [u, c, p]);
-  t.quad([l, s, f], [l, s, d], [u, c, p], [u, c, m]);
-  t.quad([-0.8200000000000001, s, d], [-0.8200000000000001, s, f], [-0.7, c, m], [-0.7, c, p]);
-  t.setColor(1, 1, 1);
-  t.quad([-0.7, c, m], [u, c, m], [u, c, p], [-0.7, c, p]);
-  t.setColor(0.05, 0.05, 0.05);
-  for (let e of [-1, 1]) {
-    for (let i of [-1, 1]) {
-      t.setTransform(e * (r / 2 - 0.12), 0.33, i * (n / 2 - 0.75), Math.PI / 2);
-      t.cylinderX(0, 0, 0, 0.33, 0.24, 8);
+  let cabinLength = variant === 1 ? 2.6 : 2.2;
+  let cabinCenterZ = variant === 1 ? -0.2 : -0.1;
+  let beltY = 0.35 + bodyHeight;
+  let roofY = beltY + 0.62;
+  let beltHalfW = width / 2 - 0.08;
+  let roofHalfW = width / 2 - 0.2;
+  let cabinRearZ = cabinCenterZ - cabinLength / 2;
+  let cabinFrontZ = cabinCenterZ + cabinLength / 2;
+  let roofRearZ = cabinRearZ + 0.35;
+  let roofFrontZ = cabinFrontZ - 0.55;
+  builder.setColor(0.08, 0.09, 0.11);
+  builder.quad([-0.8200000000000001, beltY, cabinFrontZ], [beltHalfW, beltY, cabinFrontZ], [roofHalfW, roofY, roofFrontZ], [-0.7, roofY, roofFrontZ]);
+  builder.quad([beltHalfW, beltY, cabinRearZ], [-0.8200000000000001, beltY, cabinRearZ], [-0.7, roofY, roofRearZ], [roofHalfW, roofY, roofRearZ]);
+  builder.quad([beltHalfW, beltY, cabinFrontZ], [beltHalfW, beltY, cabinRearZ], [roofHalfW, roofY, roofRearZ], [roofHalfW, roofY, roofFrontZ]);
+  builder.quad(
+    [-0.8200000000000001, beltY, cabinRearZ],
+    [-0.8200000000000001, beltY, cabinFrontZ],
+    [-0.7, roofY, roofFrontZ],
+    [-0.7, roofY, roofRearZ],
+  );
+  builder.setColor(1, 1, 1);
+  builder.quad([-0.7, roofY, roofFrontZ], [roofHalfW, roofY, roofFrontZ], [roofHalfW, roofY, roofRearZ], [-0.7, roofY, roofRearZ]);
+  builder.setColor(0.05, 0.05, 0.05);
+  for (let sideSign of [-1, 1]) {
+    for (let axleSign of [-1, 1]) {
+      builder.setTransform(sideSign * (width / 2 - 0.12), 0.33, axleSign * (length / 2 - 0.75), Math.PI / 2);
+      builder.cylinderX(0, 0, 0, 0.33, 0.24, 8);
     }
   }
-  t.setTransform(0, 0, 0, 0);
-  t.setColor(1.6, 1.5, 1.2);
-  t.box(-0.6, 0.35 + i * 0.65, n / 2 + 0.01, 0.35, 0.12, 0.02);
-  t.box(0.6, 0.35 + i * 0.65, n / 2 + 0.01, 0.35, 0.12, 0.02);
-  t.setColor(0.6, 0.02, 0.02);
-  t.box(-0.65, 0.35 + i * 0.7, -n / 2 - 0.01, 0.3, 0.12, 0.02);
-  t.box(0.65, 0.35 + i * 0.7, -n / 2 - 0.01, 0.3, 0.12, 0.02);
-  t.setColor(0.95, 0.78, 0.1);
-  t.box(0, 0.5, n / 2 + 0.02, 0.52, 0.12, 0.02);
-  t.box(0, 0.55, -n / 2 - 0.02, 0.52, 0.12, 0.02);
+  builder.setTransform(0, 0, 0, 0);
+  builder.setColor(1.6, 1.5, 1.2);
+  builder.box(-0.6, 0.35 + bodyHeight * 0.65, length / 2 + 0.01, 0.35, 0.12, 0.02);
+  builder.box(0.6, 0.35 + bodyHeight * 0.65, length / 2 + 0.01, 0.35, 0.12, 0.02);
+  builder.setColor(0.6, 0.02, 0.02);
+  builder.box(-0.65, 0.35 + bodyHeight * 0.7, -length / 2 - 0.01, 0.3, 0.12, 0.02);
+  builder.box(0.65, 0.35 + bodyHeight * 0.7, -length / 2 - 0.01, 0.3, 0.12, 0.02);
+  builder.setColor(0.95, 0.78, 0.1);
+  builder.box(0, 0.5, length / 2 + 0.02, 0.52, 0.12, 0.02);
+  builder.box(0, 0.55, -length / 2 - 0.02, 0.52, 0.12, 0.02);
   return {
-    geo: t.toGeometry(),
-    L: n,
-    W: r,
+    geo: builder.toGeometry(),
+    L: length,
+    W: width,
   };
 }
 export class Props {
-  constructor(e, t, n) {
-    this.ctx = e;
-    let r = rng(9001);
-    let i = e.hm;
+  constructor(ctx, plotsInfo, qualityName) {
+    this.ctx = ctx;
+    let rand = rng(9001);
+    let hm = ctx.hm;
     this.group = new THREE.Group();
     this.group.name = 'props';
-    let a = [carGeometry(0), carGeometry(1)];
-    let o = new THREE.MeshStandardMaterial({
+    let carModels = [carGeometry(0), carGeometry(1)];
+    let carMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.35,
       metalness: 0.55,
     });
-    let s = [[], []];
-    let c = (t, n, o) => {
-      let c = r.int(0, 1);
-      s[c].push({
-        x: t,
-        z: n,
-        rot: o,
-        y: i.heightAt(t, n),
-        color: r.pick(CAR_COLORS),
+    let carsByModel = [[], []];
+    let addCar = (x, z, rot) => {
+      let model = rand.int(0, 1);
+      carsByModel[model].push({
+        x: x,
+        z: z,
+        rot: rot,
+        y: hm.heightAt(x, z),
+        color: rand.pick(CAR_COLORS),
       });
-      e.colliders.box(t, n, a[c].W / 2, a[c].L / 2, o, i.heightAt(t, n) - 1, i.heightAt(t, n) + 1.6, {
+      ctx.colliders.box(x, z, carModels[model].W / 2, carModels[model].L / 2, rot, hm.heightAt(x, z) - 1, hm.heightAt(x, z) + 1.6, {
         tag: 'car',
       });
     };
-    for (let e of t) {
-      if (e.info.hasDrive && r() < 0.6) {
-        c(e.info.drive.x, e.info.drive.z, e.plot.rot + (r() < 0.5 ? 0 : Math.PI));
+    for (let entry of plotsInfo) {
+      if (entry.info.hasDrive && rand() < 0.6) {
+        addCar(entry.info.drive.x, entry.info.drive.z, entry.plot.rot + (rand() < 0.5 ? 0 : Math.PI));
       }
     }
-    for (let e of STREETS) {
-      if (e.main) {
+    for (let street of STREETS) {
+      if (street.main) {
         continue;
       }
-      let t = e.dense;
-      for (let n = 4; n < t.length - 4; n += r.int(9, 26)) {
-        if (r() > 0.35) {
+      let pts = street.dense;
+      for (let i = 4; i < pts.length - 4; i += rand.int(9, 26)) {
+        if (rand() > 0.35) {
           continue;
         }
-        let i = t[n - 1];
-        let a = t[n + 1];
-        let o = a[0] - i[0];
-        let s = a[1] - i[1];
-        let l = Math.hypot(o, s);
-        o /= l;
-        s /= l;
-        let u = r.sign();
-        let d = t[n][0] - s * u * (e.half - 1.15);
-        let f = t[n][1] + o * u * (e.half - 1.15);
-        if (!(Math.hypot(d, f) > 290)) {
-          c(d, f, Math.atan2(o, s));
+        let prev = pts[i - 1];
+        let next = pts[i + 1];
+        let dirX = next[0] - prev[0];
+        let dirZ = next[1] - prev[1];
+        let len = Math.hypot(dirX, dirZ);
+        dirX /= len;
+        dirZ /= len;
+        let side = rand.sign();
+        let carX = pts[i][0] - dirZ * side * (street.half - 1.15);
+        let carZ = pts[i][1] + dirX * side * (street.half - 1.15);
+        if (!(Math.hypot(carX, carZ) > 290)) {
+          addCar(carX, carZ, Math.atan2(dirX, dirZ));
         }
       }
     }
-    for (let e = 0; e < 4; e++) {
-      c(-30 + e * 2.6, -1.5, Math.PI / 2 + e * 0.05);
+    for (let i = 0; i < 4; i++) {
+      addCar(-30 + i * 2.6, -1.5, Math.PI / 2 + i * 0.05);
     }
     this.cars = [];
-    s.forEach((e, t) => {
-      if (!e.length) {
+    carsByModel.forEach((cars, model) => {
+      if (!cars.length) {
         return;
       }
-      let n = new THREE.InstancedMesh(a[t].geo, o, e.length);
-      let r = new THREE.Matrix4();
-      let i = new THREE.Quaternion();
-      let s = new THREE.Color();
-      e.forEach((e, t) => {
-        i.setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.rot);
-        r.compose(new THREE.Vector3(e.x, e.y + 0.02, e.z), i, new THREE.Vector3(1, 1, 1));
-        n.setMatrixAt(t, r);
-        n.setColorAt(t, s.set(e.color));
+      let mesh = new THREE.InstancedMesh(carModels[model].geo, carMat, cars.length);
+      let matrix = new THREE.Matrix4();
+      let quat = new THREE.Quaternion();
+      let tint = new THREE.Color();
+      cars.forEach((car, idx) => {
+        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), car.rot);
+        matrix.compose(new THREE.Vector3(car.x, car.y + 0.02, car.z), quat, new THREE.Vector3(1, 1, 1));
+        mesh.setMatrixAt(idx, matrix);
+        mesh.setColorAt(idx, tint.set(car.color));
       });
-      n.castShadow = true;
-      n.receiveShadow = true;
-      n.computeBoundingSphere();
-      this.group.add(n);
-      this.cars.push(...e);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      this.group.add(mesh);
+      this.cars.push(...cars);
     });
-    for (let e of STREETS) {
-      let t = e.dense;
-      for (let n = 6; n < t.length - 6; n += r.int(18, 34)) {
-        let a = t[n - 1];
-        let o = t[n + 1];
-        let s = o[0] - a[0];
-        let c = o[1] - a[1];
-        let l = Math.hypot(s, c);
-        s /= l;
-        c /= l;
-        let u = r.sign();
-        let d = e.half + 1;
-        let f = t[n][0] - c * u * d;
-        let p = t[n][1] + s * u * d;
-        if (!(Math.hypot(f, p) > 292) && !(i.asphaltDist(f, p) < 0.5)) {
-          Math.atan2(-c * u, s * u) + Math.PI / 2;
-          if (r() < 0.55) {
-            this.greenBin(f, p, Math.atan2(c * u, -s * u));
-          } else if (r() < 0.4) {
-            this.bench(f, p, Math.atan2(c * u, -s * u) + Math.PI);
+    for (let street of STREETS) {
+      let pts = street.dense;
+      for (let i = 6; i < pts.length - 6; i += rand.int(18, 34)) {
+        let prev = pts[i - 1];
+        let next = pts[i + 1];
+        let dirX = next[0] - prev[0];
+        let dirZ = next[1] - prev[1];
+        let len = Math.hypot(dirX, dirZ);
+        dirX /= len;
+        dirZ /= len;
+        let side = rand.sign();
+        let offset = street.half + 1;
+        let propX = pts[i][0] - dirZ * side * offset;
+        let propZ = pts[i][1] + dirX * side * offset;
+        if (!(Math.hypot(propX, propZ) > 292) && !(hm.asphaltDist(propX, propZ) < 0.5)) {
+          Math.atan2(-dirZ * side, dirX * side) + Math.PI / 2;
+          if (rand() < 0.55) {
+            this.greenBin(propX, propZ, Math.atan2(dirZ * side, -dirX * side));
+          } else if (rand() < 0.4) {
+            this.bench(propX, propZ, Math.atan2(dirZ * side, -dirX * side) + Math.PI);
           }
         }
       }
-      let n = t[Math.min(6, t.length - 1)];
-      let a = t[Math.min(7, t.length - 1)];
-      let o = a[0] - n[0];
-      let s = a[1] - n[1];
-      let c = Math.hypot(o, s) || 1;
-      this.streetSign(n[0] + (s / c) * (e.half + 1.4), n[1] - (o / c) * (e.half + 1.4), Math.atan2(o, s) + Math.PI / 2, e.name);
+      let signPt = pts[Math.min(6, pts.length - 1)];
+      let nextPt = pts[Math.min(7, pts.length - 1)];
+      let signDirX = nextPt[0] - signPt[0];
+      let signDirZ = nextPt[1] - signPt[1];
+      let signDirLen = Math.hypot(signDirX, signDirZ) || 1;
+      this.streetSign(
+        signPt[0] + (signDirZ / signDirLen) * (street.half + 1.4),
+        signPt[1] - (signDirX / signDirLen) * (street.half + 1.4),
+        Math.atan2(signDirX, signDirZ) + Math.PI / 2,
+        street.name,
+      );
     }
     this.bottleCage(-22, -14, 0.3);
     this.greenBin(-24, -16, 0.3);
     this.greenBin(-26.2, -16.6, 0.3);
     this.mailboxes(12, -18, -0.6);
-    for (let e = 0; e < 6; e++) {
-      let t = (e / 6) * Math.PI * 2 + 0.5;
-      this.bench(Math.cos(t) * 16.5, Math.sin(t) * 16.5, -t + Math.PI / 2);
+    for (let i = 0; i < 6; i++) {
+      let angle = (i / 6) * Math.PI * 2 + 0.5;
+      this.bench(Math.cos(angle) * 16.5, Math.sin(angle) * 16.5, -angle + Math.PI / 2);
     }
-    this.fence(n);
+    this.fence(qualityName);
     this.gate();
     this.busStop();
     this.playground();
     this.court();
     this.speedBumps();
   }
-  greenBin(e, t, n) {
-    let r = this.ctx;
-    let i = r.place(e, t, n, ['plain']);
-    let a = r.g('plain');
-    a.setColor(0.1, 0.3, 0.16);
-    a.box(0, 0.65, 0, 1.3, 1.1, 1);
-    a.setColor(0.08, 0.24, 0.13);
-    a.box(0, 1.24, -0.02, 1.36, 0.08, 1.06);
-    a.setColor(0.04, 0.04, 0.04);
-    for (let e of [-1, 1]) {
-      for (let t of [-1, 1]) {
-        a.box(e * 0.5, 0.06, t * 0.38, 0.1, 0.12, 0.1);
+  greenBin(x, z, rot) {
+    let ctx = this.ctx;
+    let groundY = ctx.place(x, z, rot, ['plain']);
+    let plain = ctx.g('plain');
+    plain.setColor(0.1, 0.3, 0.16);
+    plain.box(0, 0.65, 0, 1.3, 1.1, 1);
+    plain.setColor(0.08, 0.24, 0.13);
+    plain.box(0, 1.24, -0.02, 1.36, 0.08, 1.06);
+    plain.setColor(0.04, 0.04, 0.04);
+    for (let sx of [-1, 1]) {
+      for (let sz of [-1, 1]) {
+        plain.box(sx * 0.5, 0.06, sz * 0.38, 0.1, 0.12, 0.1);
       }
     }
-    r.colliders.box(e, t, 0.68, 0.52, n, i - 1, i + 1.3, {
+    ctx.colliders.box(x, z, 0.68, 0.52, rot, groundY - 1, groundY + 1.3, {
       tag: 'bin',
     });
   }
-  bottleCage(e, t, n) {
-    let r = this.ctx;
-    let i = r.place(e, t, n, ['trim']);
-    let a = r.g('trim');
-    a.setColor(0.95, 0.45, 0.08);
-    for (let e = 0; e <= 6; e++) {
-      a.box(-0.9 + e * 0.3, 1, 0.6, 0.04, 2, 0.04);
+  bottleCage(x, z, rot) {
+    let ctx = this.ctx;
+    let groundY = ctx.place(x, z, rot, ['trim']);
+    let trim = ctx.g('trim');
+    trim.setColor(0.95, 0.45, 0.08);
+    for (let i = 0; i <= 6; i++) {
+      trim.box(-0.9 + i * 0.3, 1, 0.6, 0.04, 2, 0.04);
     }
-    for (let e = 0; e <= 6; e++) {
-      a.box(-0.9 + e * 0.3, 1, -0.6, 0.04, 2, 0.04);
+    for (let i = 0; i <= 6; i++) {
+      trim.box(-0.9 + i * 0.3, 1, -0.6, 0.04, 2, 0.04);
     }
-    for (let e = 0; e <= 4; e++) {
-      a.box(0.9, 1, -0.6 + e * 0.3, 0.04, 2, 0.04);
-      a.box(-0.9, 1, -0.6 + e * 0.3, 0.04, 2, 0.04);
+    for (let i = 0; i <= 4; i++) {
+      trim.box(0.9, 1, -0.6 + i * 0.3, 0.04, 2, 0.04);
+      trim.box(-0.9, 1, -0.6 + i * 0.3, 0.04, 2, 0.04);
     }
-    for (let e of [0.05, 1, 1.98]) {
-      a.box(0, e, 0.6, 1.84, 0.05, 0.05);
-      a.box(0, e, -0.6, 1.84, 0.05, 0.05);
-      a.box(0.9, e, 0, 0.05, 0.05, 1.24);
-      a.box(-0.9, e, 0, 0.05, 0.05, 1.24);
+    for (let railY of [0.05, 1, 1.98]) {
+      trim.box(0, railY, 0.6, 1.84, 0.05, 0.05);
+      trim.box(0, railY, -0.6, 1.84, 0.05, 0.05);
+      trim.box(0.9, railY, 0, 0.05, 0.05, 1.24);
+      trim.box(-0.9, railY, 0, 0.05, 0.05, 1.24);
     }
-    a.setColor(0.2, 0.45, 0.25);
-    a.box(0, 0.45, 0, 1.6, 0.8, 1);
-    r.colliders.box(e, t, 0.95, 0.65, n, i - 1, i + 2, {
+    trim.setColor(0.2, 0.45, 0.25);
+    trim.box(0, 0.45, 0, 1.6, 0.8, 1);
+    ctx.colliders.box(x, z, 0.95, 0.65, rot, groundY - 1, groundY + 2, {
       tag: 'cage',
     });
   }
-  bench(e, t, n) {
-    let r = this.ctx;
-    let i = r.place(e, t, n, ['wood', 'trim']);
-    let a = r.g('wood');
-    let o = r.g('trim');
-    a.setColor(0.85, 0.75, 0.6);
-    a.box(0, 0.45, 0, 1.8, 0.06, 0.45, {
+  bench(x, z, rot) {
+    let ctx = this.ctx;
+    let groundY = ctx.place(x, z, rot, ['wood', 'trim']);
+    let wood = ctx.g('wood');
+    let trim = ctx.g('trim');
+    wood.setColor(0.85, 0.75, 0.6);
+    wood.box(0, 0.45, 0, 1.8, 0.06, 0.45, {
       uvs: 0.6,
     });
-    a.box(0, 0.75, -0.24, 1.8, 0.3, 0.05, {
+    wood.box(0, 0.75, -0.24, 1.8, 0.3, 0.05, {
       uvs: 0.6,
     });
-    o.setColor(0.18, 0.2, 0.22);
-    for (let e of [-0.75, 0.75]) {
-      o.box(e, 0.22, 0, 0.06, 0.45, 0.4);
-      o.box(e, 0.62, -0.24, 0.06, 0.4, 0.05);
+    trim.setColor(0.18, 0.2, 0.22);
+    for (let legX of [-0.75, 0.75]) {
+      trim.box(legX, 0.22, 0, 0.06, 0.45, 0.4);
+      trim.box(legX, 0.62, -0.24, 0.06, 0.4, 0.05);
     }
-    r.colliders.box(e, t, 0.9, 0.28, n, i - 1, i + 0.5, {
+    ctx.colliders.box(x, z, 0.9, 0.28, rot, groundY - 1, groundY + 0.5, {
       tag: 'bench',
     });
   }
-  streetSign(e, t, n, r) {
-    let i = this.ctx;
-    let a = i.place(e, t, n, ['trim']);
-    let o = i.g('trim');
-    o.setColor(0.45, 0.47, 0.5);
-    o.cylinder(0, 0, 0, 0.04, 2.6, 6);
-    let s = i.tex.sign(r, {
+  streetSign(x, z, rot, name) {
+    let ctx = this.ctx;
+    let groundY = ctx.place(x, z, rot, ['trim']);
+    let trim = ctx.g('trim');
+    trim.setColor(0.45, 0.47, 0.5);
+    trim.cylinder(0, 0, 0, 0.04, 2.6, 6);
+    let signTex = ctx.tex.sign(name, {
       w: 512,
       h: 128,
       bg: '#1f4f9c',
@@ -258,103 +268,131 @@ export class Props {
       border: '#ffffff',
       size: 70,
     });
-    let c = new THREE.MeshStandardMaterial({
-      map: s,
+    let signMat = new THREE.MeshStandardMaterial({
+      map: signTex,
       roughness: 0.5,
       emissive: 16777215,
-      emissiveMap: s,
+      emissiveMap: signTex,
       emissiveIntensity: 0.06,
     });
-    let l = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), c);
-    let u = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), c);
-    u.rotation.y = Math.PI;
-    let d = new THREE.Group();
-    d.add(l, u);
-    d.position.set(e, a + 2.45, t);
-    d.rotation.y = n;
-    i.addMesh(d);
+    let front = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), signMat);
+    let back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.25), signMat);
+    back.rotation.y = Math.PI;
+    let plate = new THREE.Group();
+    plate.add(front, back);
+    plate.position.set(x, groundY + 2.45, z);
+    plate.rotation.y = rot;
+    ctx.addMesh(plate);
   }
-  mailboxes(e, t, n) {
-    let r = this.ctx;
-    let i = r.place(e, t, n, ['trim', 'concrete']);
-    let a = r.g('concrete');
-    let o = r.g('trim');
-    a.setColor(0.85, 0.83, 0.78);
-    a.box(0, 1, 0, 3.4, 2, 0.5);
-    a.box(0, 2.12, 0.1, 3.8, 0.12, 0.9);
-    o.setColor(0.65, 0.66, 0.68);
-    for (let e = 0; e < 8; e++) {
-      for (let t = 0; t < 5; t++) {
-        o.box(-1.4 + e * 0.4, 0.5 + t * 0.3, 0.26, 0.36, 0.26, 0.03);
+  mailboxes(x, z, rot) {
+    let ctx = this.ctx;
+    let groundY = ctx.place(x, z, rot, ['trim', 'concrete']);
+    let concrete = ctx.g('concrete');
+    let trim = ctx.g('trim');
+    concrete.setColor(0.85, 0.83, 0.78);
+    concrete.box(0, 1, 0, 3.4, 2, 0.5);
+    concrete.box(0, 2.12, 0.1, 3.8, 0.12, 0.9);
+    trim.setColor(0.65, 0.66, 0.68);
+    for (let col = 0; col < 8; col++) {
+      for (let row = 0; row < 5; row++) {
+        trim.box(-1.4 + col * 0.4, 0.5 + row * 0.3, 0.26, 0.36, 0.26, 0.03);
       }
     }
-    r.colliders.box(e, t, 1.7, 0.3, n, i - 1, i + 2.2);
+    ctx.colliders.box(x, z, 1.7, 0.3, rot, groundY - 1, groundY + 2.2);
   }
   speedBumps() {
-    let e = this.ctx;
-    for (let [t, n, r] of [
+    let ctx = this.ctx;
+    for (let [x, z, rot] of [
       [60, 50, 0.69],
       [-4, 80, 0.12],
       [-110, -3, 1.57],
       [5, -130, 1.55],
       [130, 108, 0.69],
     ]) {
-      e.place(t, n, r, ['plain']);
-      let i = e.g('plain');
-      for (let e = 0; e < 8; e++) {
-        i.setColor(e % 2 ? 0.95 : 0.06, e % 2 ? 0.75 : 0.06, e % 2 ? 0.05 : 0.06);
-        i.box(-3.15 + e * 0.9 + 0.45, 0.05, 0, 0.9, 0.1, 0.5);
+      ctx.place(x, z, rot, ['plain']);
+      let plain = ctx.g('plain');
+      for (let i = 0; i < 8; i++) {
+        plain.setColor(i % 2 ? 0.95 : 0.06, i % 2 ? 0.75 : 0.06, i % 2 ? 0.05 : 0.06);
+        plain.box(-3.15 + i * 0.9 + 0.45, 0.05, 0, 0.9, 0.1, 0.5);
       }
     }
   }
-  fence(e) {
-    let t = this.ctx;
-    let n = t.hm;
-    let r = [];
-    for (let e = 0; e < 160; e++) {
-      let t = (e / 160) * Math.PI * 2;
-      let n = fenceRadius(t);
-      r.push([Math.cos(t) * n, Math.sin(t) * n]);
+  fence(qualityName) {
+    let ctx = this.ctx;
+    let hm = ctx.hm;
+    let outline = [];
+    for (let i = 0; i < 160; i++) {
+      let angle = (i / 160) * Math.PI * 2;
+      let radius = fenceRadius(angle);
+      outline.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
     }
-    let i = resamplePolyline(r, 3, true);
-    let a = PLACES.fenceGap;
-    let o = this.chainLinkTexture();
-    this.fenceHoleMarker(a);
-    let s = [];
-    let c = [];
-    let l = t.g('trim');
-    l.setTransform(0, 0, 0, 0);
-    let u = 0;
-    for (let e = 0; e < i.length; e++) {
-      let r = i[e];
-      let o = i[(e + 1) % i.length];
-      let d = (r[0] + o[0]) / 2;
-      let f = (r[1] + o[1]) / 2;
-      if (Math.hypot(d - FENCE_GATE.x, f - FENCE_GATE.z) < 7 || Math.hypot(d - a.x, f - a.z) < 3.4) {
+    let posts = resamplePolyline(outline, 3, true);
+    let gap = PLACES.fenceGap;
+    let chainTex = this.chainLinkTexture();
+    this.fenceHoleMarker(gap);
+    let positions = [];
+    let uvs = [];
+    let trim = ctx.g('trim');
+    trim.setTransform(0, 0, 0, 0);
+    let lampCount = 0;
+    for (let i = 0; i < posts.length; i++) {
+      let postA = posts[i];
+      let postB = posts[(i + 1) % posts.length];
+      let midX = (postA[0] + postB[0]) / 2;
+      let midZ = (postA[1] + postB[1]) / 2;
+      if (Math.hypot(midX - FENCE_GATE.x, midZ - FENCE_GATE.z) < 7 || Math.hypot(midX - gap.x, midZ - gap.z) < 3.4) {
         continue;
       }
-      let p = n.heightAt(r[0], r[1]);
-      let m = n.heightAt(o[0], o[1]);
-      let h = 2.5;
-      s.push(r[0], p, r[1], o[0], m, o[1], o[0], m + h, o[1], r[0], p, r[1], o[0], m + h, o[1], r[0], p + h, r[1]);
-      let g = e;
-      let _ = e + 1;
-      c.push(g, 0, _, 0, _, 1, g, 0, _, 1, g, 1);
-      l.setColor(0.4, 0.42, 0.44);
-      l.setTransform(r[0], p, r[1], 0);
-      l.cylinder(0, 0, 0, 0.05, 2.85, 5);
-      l.box(0, 2.8, 0, 0.04, 0.04, 0.04);
-      let v = Math.hypot(o[0] - r[0], o[1] - r[1]);
-      t.colliders.box(d, f, v / 2 + 0.05, 0.08, Math.atan2(o[0] - r[0], o[1] - r[1]) + Math.PI / 2, Math.min(p, m) - 2, Math.max(p, m) + h, {
-        tag: 'fence',
-        seeThrough: true,
-      });
-      if (e % 12 == 0) {
-        let e = -d / Math.hypot(d, f);
-        let t = -f / Math.hypot(d, f);
-        let n = r[0] + e * 0.6;
-        let i = r[1] + t * 0.6;
-        this.ctx.streetLights?.addLamp(n, i, e, t, {
+      let yA = hm.heightAt(postA[0], postA[1]);
+      let yB = hm.heightAt(postB[0], postB[1]);
+      let fenceH = 2.5;
+      positions.push(
+        postA[0],
+        yA,
+        postA[1],
+        postB[0],
+        yB,
+        postB[1],
+        postB[0],
+        yB + fenceH,
+        postB[1],
+        postA[0],
+        yA,
+        postA[1],
+        postB[0],
+        yB + fenceH,
+        postB[1],
+        postA[0],
+        yA + fenceH,
+        postA[1],
+      );
+      let u0 = i;
+      let u1 = i + 1;
+      uvs.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+      trim.setColor(0.4, 0.42, 0.44);
+      trim.setTransform(postA[0], yA, postA[1], 0);
+      trim.cylinder(0, 0, 0, 0.05, 2.85, 5);
+      trim.box(0, 2.8, 0, 0.04, 0.04, 0.04);
+      let spanLen = Math.hypot(postB[0] - postA[0], postB[1] - postA[1]);
+      ctx.colliders.box(
+        midX,
+        midZ,
+        spanLen / 2 + 0.05,
+        0.08,
+        Math.atan2(postB[0] - postA[0], postB[1] - postA[1]) + Math.PI / 2,
+        Math.min(yA, yB) - 2,
+        Math.max(yA, yB) + fenceH,
+        {
+          tag: 'fence',
+          seeThrough: true,
+        },
+      );
+      if (i % 12 == 0) {
+        let inX = -midX / Math.hypot(midX, midZ);
+        let inZ = -midZ / Math.hypot(midX, midZ);
+        let lampX = postA[0] + inX * 0.6;
+        let lampZ = postA[1] + inZ * 0.6;
+        this.ctx.streetLights?.addLamp(lampX, lampZ, inX, inZ, {
           h: 5.2,
           arm: 0.9,
           color: 16756810,
@@ -363,17 +401,17 @@ export class Props {
           range: 18,
           postColor: 5593179,
         });
-        u++;
+        lampCount++;
       }
     }
-    let d = new THREE.BufferGeometry();
-    d.setAttribute('position', new THREE.Float32BufferAttribute(s, 3));
-    d.setAttribute('uv', new THREE.Float32BufferAttribute(c, 2));
-    d.computeVertexNormals();
-    let f = new THREE.Mesh(
-      d,
+    let geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    let mesh = new THREE.Mesh(
+      geo,
       new THREE.MeshStandardMaterial({
-        map: o,
+        map: chainTex,
         alphaTest: 0.5,
         side: 2,
         roughness: 0.6,
@@ -381,53 +419,62 @@ export class Props {
         color: 11580600,
       }),
     );
-    f.castShadow = true;
-    f.receiveShadow = true;
-    t.addMesh(f);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    ctx.addMesh(mesh);
   }
-  fenceHoleMarker(e) {
-    let t = this.ctx;
-    let n = t.hm;
-    let r = Math.atan2(e.z, e.x);
-    let i = -Math.sin(r);
-    let a = Math.cos(r);
-    let o = Math.cos(r);
-    let s = Math.sin(r);
-    let c = n.heightAt(e.x, e.z);
-    let l = t.g('trim');
-    l.setTransform(0, 0, 0, 0);
-    l.setColor(0.5, 0.52, 0.55);
-    for (let t of [-1, 1]) {
-      for (let n = 0; n < 6; n++) {
-        let u = t * (3 - n * 0.12);
-        l.boxR(e.x + i * u + o * 0.15 * n, c + 0.25 + n * 0.38, e.z + a * u + s * 0.15 * n, 0.025, 0.42, 0.025, r + n * 0.5, {});
+  fenceHoleMarker(gap) {
+    let ctx = this.ctx;
+    let hm = ctx.hm;
+    let bearing = Math.atan2(gap.z, gap.x);
+    let alongX = -Math.sin(bearing);
+    let alongZ = Math.cos(bearing);
+    let outX = Math.cos(bearing);
+    let outZ = Math.sin(bearing);
+    let groundY = hm.heightAt(gap.x, gap.z);
+    let trim = ctx.g('trim');
+    trim.setTransform(0, 0, 0, 0);
+    trim.setColor(0.5, 0.52, 0.55);
+    for (let side of [-1, 1]) {
+      for (let step = 0; step < 6; step++) {
+        let along = side * (3 - step * 0.12);
+        trim.boxR(
+          gap.x + alongX * along + outX * 0.15 * step,
+          groundY + 0.25 + step * 0.38,
+          gap.z + alongZ * along + outZ * 0.15 * step,
+          0.025,
+          0.42,
+          0.025,
+          bearing + step * 0.5,
+          {},
+        );
       }
     }
-    let u = e.x + i * 3.3 - o * 0.6;
-    let d = e.z + a * 3.3 - s * 0.6;
-    let f = n.heightAt(u, d);
-    l.setColor(0.42, 0.33, 0.24);
-    l.boxR(u, f + 1, d, 0.07, 2, 0.07, r, {});
-    let p = t.g('plain');
-    p.setTransform(0, 0, 0, 0);
-    p.setColor(0.85, 0.08, 0.06);
-    p.boxR(u + i * 0.18, f + 1.75, d + a * 0.18, 0.02, 0.32, 0.36, r + Math.PI / 2, {});
-    let m = t.g('bulb');
-    m.setTransform(0, 0, 0, 0);
+    let stakeX = gap.x + alongX * 3.3 - outX * 0.6;
+    let stakeZ = gap.z + alongZ * 3.3 - outZ * 0.6;
+    let stakeY = hm.heightAt(stakeX, stakeZ);
+    trim.setColor(0.42, 0.33, 0.24);
+    trim.boxR(stakeX, stakeY + 1, stakeZ, 0.07, 2, 0.07, bearing, {});
+    let plain = ctx.g('plain');
+    plain.setTransform(0, 0, 0, 0);
+    plain.setColor(0.85, 0.08, 0.06);
+    plain.boxR(stakeX + alongX * 0.18, stakeY + 1.75, stakeZ + alongZ * 0.18, 0.02, 0.32, 0.36, bearing + Math.PI / 2, {});
+    let bulb = ctx.g('bulb');
+    bulb.setTransform(0, 0, 0, 0);
     [
       [0.4, 3.2, 0.5],
       [3.2, 1.4, 0.2],
       [0.4, 3.2, 0.5],
-    ].forEach((t, c) => {
-      m.setColor(...t);
-      let l = e.x + i * (c - 1) * 0.9 - o * 0.8;
-      let u = e.z + a * (c - 1) * 0.9 - s * 0.8;
-      m.boxR(l, n.heightAt(l, u) + 0.03, u, 0.035, 0.035, 0.2, r + c, {});
+    ].forEach((rgb, idx) => {
+      bulb.setColor(...rgb);
+      let stickX = gap.x + alongX * (idx - 1) * 0.9 - outX * 0.8;
+      let stickZ = gap.z + alongZ * (idx - 1) * 0.9 - outZ * 0.8;
+      bulb.boxR(stickX, hm.heightAt(stickX, stickZ) + 0.03, stickZ, 0.035, 0.035, 0.2, bearing + idx, {});
     });
-    t.emitter(
-      e.x - o * 0.8,
-      c + 0.6,
-      e.z - s * 0.8,
+    ctx.emitter(
+      gap.x - outX * 0.8,
+      groundY + 0.6,
+      gap.z - outZ * 0.8,
       9305978,
       0.35,
       7,
@@ -441,83 +488,83 @@ export class Props {
     );
   }
   chainLinkTexture() {
-    let e = document.createElement('canvas');
-    e.width = 128;
-    e.height = 128;
-    let t = e.getContext('2d');
-    t.clearRect(0, 0, 128, 128);
-    t.strokeStyle = 'rgba(220,220,220,1)';
-    t.lineWidth = 2.2;
-    let n = 128 / 6;
-    for (let e = -6; e <= 12; e++) {
-      t.beginPath();
-      t.moveTo(e * n, 0);
-      t.lineTo(e * n + 128, 128);
-      t.stroke();
-      t.beginPath();
-      t.moveTo(e * n, 128);
-      t.lineTo(e * n + 128, 0);
-      t.stroke();
+    let canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    let g = canvas.getContext('2d');
+    g.clearRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(220,220,220,1)';
+    g.lineWidth = 2.2;
+    let pitch = 128 / 6;
+    for (let i = -6; i <= 12; i++) {
+      g.beginPath();
+      g.moveTo(i * pitch, 0);
+      g.lineTo(i * pitch + 128, 128);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(i * pitch, 128);
+      g.lineTo(i * pitch + 128, 0);
+      g.stroke();
     }
-    t.lineWidth = 3;
-    for (let e of [4, 12]) {
-      t.beginPath();
-      t.moveTo(0, e);
-      t.lineTo(128, e);
-      t.stroke();
+    g.lineWidth = 3;
+    for (let y of [4, 12]) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(128, y);
+      g.stroke();
     }
-    let r = new THREE.CanvasTexture(e);
-    r.wrapS = r.wrapT = THREE.RepeatWrapping;
-    r.repeat.set(1, 1);
-    r.colorSpace = THREE.SRGBColorSpace;
-    r.anisotropy = 4;
-    return r;
+    let tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
   }
   gate() {
-    let e = this.ctx;
-    let { x: t, z: n, dir: r } = FENCE_GATE;
-    let i = Math.atan2(Math.cos(r), Math.sin(r));
-    e.hm.heightAt(t, n);
-    let [a, o] = BuildCtx.local(t, n, i, 6.5, 0);
-    let s = e.place(a, o, i, ['plaster', 'concrete', 'trim', 'window', 'bulb']);
-    let c = e.g('plaster');
-    let l = e.g('concrete');
-    e.g('trim');
-    let u = e.g('window');
-    let d = e.g('bulb');
-    c.setColor(0.92, 0.9, 0.85);
-    c.box(0, 1.35, 0, 2.6, 2.7, 2.6);
-    l.setColor(0.6, 0.6, 0.6);
-    l.box(0, 2.8, 0, 3.2, 0.2, 3.2);
-    u.setExtra(0, 1);
-    u.setColor(1, 1, 1);
-    let f = [
+    let ctx = this.ctx;
+    let { x: gateX, z: gateZ, dir: dir } = FENCE_GATE;
+    let yaw = Math.atan2(Math.cos(dir), Math.sin(dir));
+    ctx.hm.heightAt(gateX, gateZ);
+    let [boothX, boothZ] = BuildCtx.local(gateX, gateZ, yaw, 6.5, 0);
+    let boothY = ctx.place(boothX, boothZ, yaw, ['plaster', 'concrete', 'trim', 'window', 'bulb']);
+    let plaster = ctx.g('plaster');
+    let concrete = ctx.g('concrete');
+    ctx.g('trim');
+    let windowPanes = ctx.g('window');
+    let bulb = ctx.g('bulb');
+    plaster.setColor(0.92, 0.9, 0.85);
+    plaster.box(0, 1.35, 0, 2.6, 2.7, 2.6);
+    concrete.setColor(0.6, 0.6, 0.6);
+    concrete.box(0, 2.8, 0, 3.2, 0.2, 3.2);
+    windowPanes.setExtra(0, 1);
+    windowPanes.setColor(1, 1, 1);
+    let paneUvs = [
       [0.51, 0.01],
       [0.99, 0.01],
       [0.99, 0.49],
       [0.51, 0.49],
     ];
-    u.quad([-1, 1, 1.32], [1, 1, 1.32], [1, 2.2, 1.32], [-1, 2.2, 1.32], ...f);
-    u.quad([-1.32, 1, -1], [-1.32, 1, 1], [-1.32, 2.2, 1], [-1.32, 2.2, -1], ...f);
-    d.setColor(3, 2.6, 1.8);
-    d.box(-1.4, 2.6, 1.3, 0.25, 0.15, 0.15);
-    e.emitter(...[BuildCtx.local(a, o, i, -1.4, 1.6)].map(([e, t]) => [e, s + 2.6, t])[0], 16767392, 0.9, 16);
-    e.colliders.box(a, o, 1.3, 1.3, i, s - 1, s + 3);
-    e.place(t, n, i, ['plain']);
-    let p = e.g('plain');
-    p.setColor(0.3, 0.3, 0.3);
-    p.box(4.6, 0.55, 0, 0.4, 1.1, 0.4);
-    for (let e = 0; e < 9; e++) {
-      p.setColor(e % 2 ? 0.95 : 0.85, e % 2 ? 0.8 : 0.1, (e % 2, 0.1));
-      p.box(4.4 - e * 0.5 - 0.25, 1, 0, 0.5, 0.12, 0.08);
+    windowPanes.quad([-1, 1, 1.32], [1, 1, 1.32], [1, 2.2, 1.32], [-1, 2.2, 1.32], ...paneUvs);
+    windowPanes.quad([-1.32, 1, -1], [-1.32, 1, 1], [-1.32, 2.2, 1], [-1.32, 2.2, -1], ...paneUvs);
+    bulb.setColor(3, 2.6, 1.8);
+    bulb.box(-1.4, 2.6, 1.3, 0.25, 0.15, 0.15);
+    ctx.emitter(...[BuildCtx.local(boothX, boothZ, yaw, -1.4, 1.6)].map(([wx, wz]) => [wx, boothY + 2.6, wz])[0], 16767392, 0.9, 16);
+    ctx.colliders.box(boothX, boothZ, 1.3, 1.3, yaw, boothY - 1, boothY + 3);
+    ctx.place(gateX, gateZ, yaw, ['plain']);
+    let plain = ctx.g('plain');
+    plain.setColor(0.3, 0.3, 0.3);
+    plain.box(4.6, 0.55, 0, 0.4, 1.1, 0.4);
+    for (let i = 0; i < 9; i++) {
+      plain.setColor(i % 2 ? 0.95 : 0.85, i % 2 ? 0.8 : 0.1, (i % 2, 0.1));
+      plain.box(4.4 - i * 0.5 - 0.25, 1, 0, 0.5, 0.12, 0.08);
     }
-    let [m, h] = BuildCtx.local(t, n, i, -6.5, -3);
-    let g = e.place(m, h, i, ['stone']);
-    let _ = e.g('stone');
-    _.setColor(0.95, 0.9, 0.8);
-    _.box(0, 0.9, 0, 4.2, 1.8, 0.6);
-    e.colliders.box(m, h, 2.1, 0.3, i, g - 1, g + 1.8);
-    let v = e.tex.sign('קציר', {
+    let [wallX, wallZ] = BuildCtx.local(gateX, gateZ, yaw, -6.5, -3);
+    let wallY = ctx.place(wallX, wallZ, yaw, ['stone']);
+    let stone = ctx.g('stone');
+    stone.setColor(0.95, 0.9, 0.8);
+    stone.box(0, 0.9, 0, 4.2, 1.8, 0.6);
+    ctx.colliders.box(wallX, wallZ, 2.1, 0.3, yaw, wallY - 1, wallY + 1.8);
+    let welcomeTex = ctx.tex.sign('קציר', {
       w: 512,
       h: 160,
       bg: '#e9dfc9',
@@ -526,96 +573,96 @@ export class Props {
       size: 96,
       sub: 'ברוכים הבאים',
     });
-    let y = new THREE.Mesh(
+    let welcomeSign = new THREE.Mesh(
       new THREE.PlaneGeometry(3.6, 1.12),
       new THREE.MeshStandardMaterial({
-        map: v,
+        map: welcomeTex,
         roughness: 0.8,
       }),
     );
-    let b = new THREE.Group();
-    y.position.set(0, 1, -0.31);
-    y.rotation.y = Math.PI;
-    b.add(y);
-    b.position.set(m, g, h);
-    b.rotation.y = i;
-    e.addMesh(b);
-    let [x, S] = BuildCtx.local(t, n, i, -9, 0);
-    let C = e.place(x, S, 0, ['trim']);
-    e.g('trim').setColor(0.8, 0.8, 0.8);
-    e.g('trim').cylinder(0, 0, 0, 0.05, 7, 6);
-    let w = this.flagTexture();
-    let T = new THREE.Mesh(
+    let signGroup = new THREE.Group();
+    welcomeSign.position.set(0, 1, -0.31);
+    welcomeSign.rotation.y = Math.PI;
+    signGroup.add(welcomeSign);
+    signGroup.position.set(wallX, wallY, wallZ);
+    signGroup.rotation.y = yaw;
+    ctx.addMesh(signGroup);
+    let [poleX, poleZ] = BuildCtx.local(gateX, gateZ, yaw, -9, 0);
+    let poleY = ctx.place(poleX, poleZ, 0, ['trim']);
+    ctx.g('trim').setColor(0.8, 0.8, 0.8);
+    ctx.g('trim').cylinder(0, 0, 0, 0.05, 7, 6);
+    let flagTex = this.flagTexture();
+    let flag = new THREE.Mesh(
       new THREE.PlaneGeometry(1.6, 1.1, 8, 4),
       new THREE.MeshStandardMaterial({
-        map: w,
+        map: flagTex,
         side: 2,
         roughness: 0.9,
       }),
     );
-    T.position.set(x + 0.82, C + 6.4, S);
-    T.name = 'flag';
-    e.addMesh(T);
-    this.flag = T;
+    flag.position.set(poleX + 0.82, poleY + 6.4, poleZ);
+    flag.name = 'flag';
+    ctx.addMesh(flag);
+    this.flag = flag;
   }
   flagTexture() {
-    let e = document.createElement('canvas');
-    e.width = 220;
-    e.height = 160;
-    let t = e.getContext('2d');
-    t.fillStyle = '#ffffff';
-    t.fillRect(0, 0, 220, 160);
-    t.fillStyle = '#0038b8';
-    t.fillRect(0, 15, 220, 25);
-    t.fillRect(0, 120, 220, 25);
-    t.strokeStyle = '#0038b8';
-    t.lineWidth = 5;
-    for (let e of [0, Math.PI]) {
-      t.beginPath();
-      for (let n = 0; n < 3; n++) {
-        let r = e - Math.PI / 2 + (n * 2 * Math.PI) / 3;
-        if (n) {
-          t.lineTo(110 + Math.cos(r) * 26, 80 + Math.sin(r) * 26);
+    let canvas = document.createElement('canvas');
+    canvas.width = 220;
+    canvas.height = 160;
+    let g = canvas.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 220, 160);
+    g.fillStyle = '#0038b8';
+    g.fillRect(0, 15, 220, 25);
+    g.fillRect(0, 120, 220, 25);
+    g.strokeStyle = '#0038b8';
+    g.lineWidth = 5;
+    for (let phase of [0, Math.PI]) {
+      g.beginPath();
+      for (let corner = 0; corner < 3; corner++) {
+        let angle = phase - Math.PI / 2 + (corner * 2 * Math.PI) / 3;
+        if (corner) {
+          g.lineTo(110 + Math.cos(angle) * 26, 80 + Math.sin(angle) * 26);
         } else {
-          t.moveTo(110 + Math.cos(r) * 26, 80 + Math.sin(r) * 26);
+          g.moveTo(110 + Math.cos(angle) * 26, 80 + Math.sin(angle) * 26);
         }
       }
-      t.closePath();
-      t.stroke();
+      g.closePath();
+      g.stroke();
     }
-    let n = new THREE.CanvasTexture(e);
-    n.colorSpace = THREE.SRGBColorSpace;
-    return n;
+    let tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
   busStop() {
-    let e = this.ctx;
-    let { x: t, z: n } = PLACES.busStop;
-    let r = PLACES.busStop.rot;
-    let i = e.place(t, n, r, ['trim', 'wood', 'bulb', 'concrete']);
-    let a = e.g('trim');
-    let o = e.g('wood');
-    let s = e.g('bulb');
-    let c = e.g('concrete');
-    c.setColor(0.7, 0.7, 0.68);
-    c.box(0, 0.08, 0, 5, 0.16, 2.4);
-    a.setColor(0.25, 0.3, 0.35);
-    for (let e of [-2.2, 2.2]) {
-      a.box(e, 1.35, -0.9, 0.08, 2.7, 0.08);
-      a.box(e, 1.35, 0.9, 0.08, 2.7, 0.08);
+    let ctx = this.ctx;
+    let { x: x, z: z } = PLACES.busStop;
+    let rot = PLACES.busStop.rot;
+    let groundY = ctx.place(x, z, rot, ['trim', 'wood', 'bulb', 'concrete']);
+    let trim = ctx.g('trim');
+    let wood = ctx.g('wood');
+    let bulb = ctx.g('bulb');
+    let concrete = ctx.g('concrete');
+    concrete.setColor(0.7, 0.7, 0.68);
+    concrete.box(0, 0.08, 0, 5, 0.16, 2.4);
+    trim.setColor(0.25, 0.3, 0.35);
+    for (let postX of [-2.2, 2.2]) {
+      trim.box(postX, 1.35, -0.9, 0.08, 2.7, 0.08);
+      trim.box(postX, 1.35, 0.9, 0.08, 2.7, 0.08);
     }
-    a.box(0, 2.75, 0, 5, 0.1, 2.3);
-    a.setColor(0.6, 0.65, 0.7);
-    a.box(0, 1.5, -0.95, 4.4, 2, 0.04);
-    o.setColor(0.8, 0.7, 0.55);
-    o.box(0, 0.48, -0.6, 3.6, 0.06, 0.45);
-    s.setColor(1.6, 1.8, 2);
-    s.box(0, 2.68, 0, 3, 0.04, 0.2);
-    e.emitter(t, i + 2.6, n, 14674175, 0.7, 12);
-    let [l, u] = BuildCtx.local(t, n, r, 2.8, 1);
-    let d = e.place(l, u, r, ['trim']);
-    a.setColor(0.5, 0.5, 0.5);
-    a.cylinder(0, 0, 0, 0.05, 2.8, 6);
-    let f = e.tex.sign('תחנת אוטובוס · קציר', {
+    trim.box(0, 2.75, 0, 5, 0.1, 2.3);
+    trim.setColor(0.6, 0.65, 0.7);
+    trim.box(0, 1.5, -0.95, 4.4, 2, 0.04);
+    wood.setColor(0.8, 0.7, 0.55);
+    wood.box(0, 0.48, -0.6, 3.6, 0.06, 0.45);
+    bulb.setColor(1.6, 1.8, 2);
+    bulb.box(0, 2.68, 0, 3, 0.04, 0.2);
+    ctx.emitter(x, groundY + 2.6, z, 14674175, 0.7, 12);
+    let [poleX, poleZ] = BuildCtx.local(x, z, rot, 2.8, 1);
+    let poleY = ctx.place(poleX, poleZ, rot, ['trim']);
+    trim.setColor(0.5, 0.5, 0.5);
+    trim.cylinder(0, 0, 0, 0.05, 2.8, 6);
+    let signTex = ctx.tex.sign('תחנת אוטובוס · קציר', {
       w: 512,
       h: 128,
       bg: '#f1f1f1',
@@ -623,66 +670,66 @@ export class Props {
       border: '#2a7a3a',
       size: 52,
     });
-    let p = new THREE.Mesh(
+    let sign = new THREE.Mesh(
       new THREE.PlaneGeometry(1.1, 0.28),
       new THREE.MeshStandardMaterial({
-        map: f,
+        map: signTex,
         side: 2,
       }),
     );
-    p.position.set(l, d + 2.6, u);
-    p.rotation.y = r;
-    e.addMesh(p);
-    e.colliders.box(...BuildCtx.local(t, n, r, 0, -0.95), 2.3, 0.1, r, i - 1, i + 2.8);
-    e.colliders.box(...BuildCtx.local(t, n, r, 0, -0.6), 1.8, 0.25, r, i - 1, i + 0.5);
+    sign.position.set(poleX, poleY + 2.6, poleZ);
+    sign.rotation.y = rot;
+    ctx.addMesh(sign);
+    ctx.colliders.box(...BuildCtx.local(x, z, rot, 0, -0.95), 2.3, 0.1, rot, groundY - 1, groundY + 2.8);
+    ctx.colliders.box(...BuildCtx.local(x, z, rot, 0, -0.6), 1.8, 0.25, rot, groundY - 1, groundY + 0.5);
   }
   playground() {
-    let e = this.ctx;
-    let { x: t, z: n } = PLACES.playground;
-    let r = 0.4;
-    let i = e.place(t, n, r, ['trim', 'plain', 'wood']);
-    let a = e.g('trim');
-    let o = e.g('plain');
-    let s = e.g('wood');
-    a.setColor(0.2, 0.45, 0.75);
-    a.box(-5, 1.25, -2.5, 0.1, 2.5, 0.1);
-    a.box(-5, 1.25, 0.5, 0.1, 2.5, 0.1);
-    a.box(-1, 1.25, -2.5, 0.1, 2.5, 0.1);
-    a.box(-1, 1.25, 0.5, 0.1, 2.5, 0.1);
-    a.box(-3, 2.5, -2.5, 4.1, 0.1, 0.1);
-    a.box(-3, 2.5, 0.5, 4.1, 0.1, 0.1);
-    a.box(-3, 2.5, -1, 4.1, 0.08, 0.08);
-    for (let e of [-4, -2]) {
-      a.setColor(0.15, 0.15, 0.15);
-      a.box(e - 0.25, 1.65, -1, 0.02, 1.7, 0.02);
-      a.box(e + 0.25, 1.65, -1, 0.02, 1.7, 0.02);
-      o.setColor(0.1, 0.1, 0.1);
-      o.box(e, 0.8, -1, 0.6, 0.05, 0.25);
+    let ctx = this.ctx;
+    let { x: x, z: z } = PLACES.playground;
+    let rot = 0.4;
+    let groundY = ctx.place(x, z, rot, ['trim', 'plain', 'wood']);
+    let trim = ctx.g('trim');
+    let plain = ctx.g('plain');
+    let wood = ctx.g('wood');
+    trim.setColor(0.2, 0.45, 0.75);
+    trim.box(-5, 1.25, -2.5, 0.1, 2.5, 0.1);
+    trim.box(-5, 1.25, 0.5, 0.1, 2.5, 0.1);
+    trim.box(-1, 1.25, -2.5, 0.1, 2.5, 0.1);
+    trim.box(-1, 1.25, 0.5, 0.1, 2.5, 0.1);
+    trim.box(-3, 2.5, -2.5, 4.1, 0.1, 0.1);
+    trim.box(-3, 2.5, 0.5, 4.1, 0.1, 0.1);
+    trim.box(-3, 2.5, -1, 4.1, 0.08, 0.08);
+    for (let seatX of [-4, -2]) {
+      trim.setColor(0.15, 0.15, 0.15);
+      trim.box(seatX - 0.25, 1.65, -1, 0.02, 1.7, 0.02);
+      trim.box(seatX + 0.25, 1.65, -1, 0.02, 1.7, 0.02);
+      plain.setColor(0.1, 0.1, 0.1);
+      plain.box(seatX, 0.8, -1, 0.6, 0.05, 0.25);
     }
-    o.setColor(0.85, 0.2, 0.15);
-    o.box(3, 1, 0, 1.6, 0.1, 1.6);
-    a.setColor(0.95, 0.75, 0.1);
-    for (let e of [2.25, 3.75]) {
-      for (let t of [-0.75, 0.75]) {
-        a.box(e, 1.1, t, 0.1, 2.2, 0.1);
+    plain.setColor(0.85, 0.2, 0.15);
+    plain.box(3, 1, 0, 1.6, 0.1, 1.6);
+    trim.setColor(0.95, 0.75, 0.1);
+    for (let legX of [2.25, 3.75]) {
+      for (let legZ of [-0.75, 0.75]) {
+        trim.box(legX, 1.1, legZ, 0.1, 2.2, 0.1);
       }
     }
-    o.setColor(0.2, 0.6, 0.3);
-    o.quad([2.3, 1.05, 0.8], [3.7, 1.05, 0.8], [3.7, 0.12, 3.6], [2.3, 0.12, 3.6]);
-    o.quad([3.7, 1, 0.8], [2.3, 1, 0.8], [2.3, 0.07, 3.6], [3.7, 0.07, 3.6]);
-    o.setColor(0.95, 0.75, 0.1);
-    o.quad([2.2, 2.2, -0.8], [3.8, 2.2, -0.8], [3, 3, 0], [3, 3, 0]);
-    o.quad([3.8, 2.2, 0.8], [2.2, 2.2, 0.8], [3, 3, 0], [3, 3, 0]);
-    o.setColor(0.9, 0.5, 0.1);
-    o.box(0.5, 0.55, 4, 0.3, 0.5, 0.8);
-    s.setColor(0.8, 0.7, 0.55);
-    s.box(-4, 0.45, 5, 2, 0.06, 0.45);
-    e.boxLocal(
+    plain.setColor(0.2, 0.6, 0.3);
+    plain.quad([2.3, 1.05, 0.8], [3.7, 1.05, 0.8], [3.7, 0.12, 3.6], [2.3, 0.12, 3.6]);
+    plain.quad([3.7, 1, 0.8], [2.3, 1, 0.8], [2.3, 0.07, 3.6], [3.7, 0.07, 3.6]);
+    plain.setColor(0.95, 0.75, 0.1);
+    plain.quad([2.2, 2.2, -0.8], [3.8, 2.2, -0.8], [3, 3, 0], [3, 3, 0]);
+    plain.quad([3.8, 2.2, 0.8], [2.2, 2.2, 0.8], [3, 3, 0], [3, 3, 0]);
+    plain.setColor(0.9, 0.5, 0.1);
+    plain.box(0.5, 0.55, 4, 0.3, 0.5, 0.8);
+    wood.setColor(0.8, 0.7, 0.55);
+    wood.box(-4, 0.45, 5, 2, 0.06, 0.45);
+    ctx.boxLocal(
       {
-        x: t,
-        z: n,
-        rot: r,
-        y: i,
+        x: x,
+        z: z,
+        rot: rot,
+        y: groundY,
       },
       -3,
       -1,
@@ -695,12 +742,12 @@ export class Props {
         noStand: true,
       },
     );
-    e.boxLocal(
+    ctx.boxLocal(
       {
-        x: t,
-        z: n,
-        rot: r,
-        y: i,
+        x: x,
+        z: z,
+        rot: rot,
+        y: groundY,
       },
       3,
       0.4,
@@ -712,7 +759,7 @@ export class Props {
         tag: 'slide',
       },
     );
-    let c = new THREE.Mesh(
+    let shadeSail = new THREE.Mesh(
       new THREE.BufferGeometry(),
       new THREE.MeshStandardMaterial({
         color: 15262936,
@@ -720,91 +767,91 @@ export class Props {
         roughness: 1,
       }),
     );
-    let l = [];
-    let u = BuildCtx.local(t, n, r, -6, -4);
-    let d = BuildCtx.local(t, n, r, 6, -3);
-    let f = BuildCtx.local(t, n, r, 0, 6);
-    l.push(u[0], i + 4.2, u[1], d[0], i + 3.6, d[1], f[0], i + 4, f[1]);
-    c.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3));
-    c.geometry.computeVertexNormals();
-    c.castShadow = true;
-    e.addMesh(c);
+    let positions = [];
+    let cornerA = BuildCtx.local(x, z, rot, -6, -4);
+    let cornerB = BuildCtx.local(x, z, rot, 6, -3);
+    let cornerC = BuildCtx.local(x, z, rot, 0, 6);
+    positions.push(cornerA[0], groundY + 4.2, cornerA[1], cornerB[0], groundY + 3.6, cornerB[1], cornerC[0], groundY + 4, cornerC[1]);
+    shadeSail.geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    shadeSail.geometry.computeVertexNormals();
+    shadeSail.castShadow = true;
+    ctx.addMesh(shadeSail);
   }
   court() {
-    let e = this.ctx;
-    let { x: t, z: n, w: r, d: i } = PLACES.court;
-    let a = -0.38;
-    let o = e.hm.heightAt(t, n);
-    let s = document.createElement('canvas');
-    s.width = 256;
-    s.height = 472;
-    let c = s.getContext('2d');
-    c.fillStyle = '#2f6b4e';
-    c.fillRect(0, 0, 256, 472);
-    c.fillStyle = '#9b3a2e';
-    c.fillRect(14, 14, 228, 444);
-    c.strokeStyle = '#f2f2f2';
-    c.lineWidth = 3;
-    c.strokeRect(14, 14, 228, 444);
-    c.beginPath();
-    c.moveTo(14, 236);
-    c.lineTo(242, 236);
-    c.stroke();
-    c.beginPath();
-    c.arc(128, 236, 34, 0, Math.PI * 2);
-    c.stroke();
-    for (let e of [14, 458]) {
-      c.beginPath();
-      c.arc(128, e, 120, e < 100 ? 0 : Math.PI, e < 100 ? Math.PI : Math.PI * 2);
-      c.stroke();
-      c.strokeRect(88, e < 100 ? 14 : 362, 80, 96);
+    let ctx = this.ctx;
+    let { x: x, z: z, w: width, d: depth } = PLACES.court;
+    let rot = -0.38;
+    let baseY = ctx.hm.heightAt(x, z);
+    let canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 472;
+    let g = canvas.getContext('2d');
+    g.fillStyle = '#2f6b4e';
+    g.fillRect(0, 0, 256, 472);
+    g.fillStyle = '#9b3a2e';
+    g.fillRect(14, 14, 228, 444);
+    g.strokeStyle = '#f2f2f2';
+    g.lineWidth = 3;
+    g.strokeRect(14, 14, 228, 444);
+    g.beginPath();
+    g.moveTo(14, 236);
+    g.lineTo(242, 236);
+    g.stroke();
+    g.beginPath();
+    g.arc(128, 236, 34, 0, Math.PI * 2);
+    g.stroke();
+    for (let baselineY of [14, 458]) {
+      g.beginPath();
+      g.arc(128, baselineY, 120, baselineY < 100 ? 0 : Math.PI, baselineY < 100 ? Math.PI : Math.PI * 2);
+      g.stroke();
+      g.strokeRect(88, baselineY < 100 ? 14 : 362, 80, 96);
     }
-    let l = new THREE.CanvasTexture(s);
-    l.colorSpace = THREE.SRGBColorSpace;
-    l.anisotropy = 8;
-    let u = new THREE.PlaneGeometry(r, i, 6, 12);
-    u.rotateX(-Math.PI / 2);
-    let d = u.attributes.position;
-    for (let r = 0; r < d.count; r++) {
-      let [i, s] = BuildCtx.local(t, n, a, d.getX(r), d.getZ(r));
-      d.setY(r, e.hm.heightAt(i, s) + 0.04 - o);
+    let courtTex = new THREE.CanvasTexture(canvas);
+    courtTex.colorSpace = THREE.SRGBColorSpace;
+    courtTex.anisotropy = 8;
+    let surfaceGeo = new THREE.PlaneGeometry(width, depth, 6, 12);
+    surfaceGeo.rotateX(-Math.PI / 2);
+    let posAttr = surfaceGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      let [wx, wz] = BuildCtx.local(x, z, rot, posAttr.getX(i), posAttr.getZ(i));
+      posAttr.setY(i, ctx.hm.heightAt(wx, wz) + 0.04 - baseY);
     }
-    u.computeVertexNormals();
-    let f = new THREE.Mesh(
-      u,
+    surfaceGeo.computeVertexNormals();
+    let surface = new THREE.Mesh(
+      surfaceGeo,
       new THREE.MeshStandardMaterial({
-        map: l,
+        map: courtTex,
         roughness: 0.75,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
       }),
     );
-    f.position.set(t, o, n);
-    f.rotation.y = a;
-    f.receiveShadow = true;
-    e.addMesh(f);
-    e.place(t, n, a, ['trim']);
-    let p = e.g('trim');
-    for (let r of [-1, 1]) {
-      p.setColor(0.25, 0.27, 0.3);
-      p.box(0, 1.6, r * (i / 2 + 0.4), 0.14, 3.2, 0.14);
-      p.box(0, 3.1, r * (i / 2 - 0.1), 0.1, 0.1, 1);
-      p.setColor(0.95, 0.95, 0.95);
-      p.box(0, 3.3, r * (i / 2 - 0.6), 1.8, 1.05, 0.05);
-      p.setColor(0.9, 0.35, 0.05);
-      p.box(0, 3.05, r * (i / 2 - 0.85), 0.45, 0.03, 0.45);
-      let [s, c] = BuildCtx.local(t, n, a, 0, r * (i / 2 + 0.4));
-      e.colliders.circle(s, c, 0.15, o - 1, o + 3.4);
+    surface.position.set(x, baseY, z);
+    surface.rotation.y = rot;
+    surface.receiveShadow = true;
+    ctx.addMesh(surface);
+    ctx.place(x, z, rot, ['trim']);
+    let trim = ctx.g('trim');
+    for (let end of [-1, 1]) {
+      trim.setColor(0.25, 0.27, 0.3);
+      trim.box(0, 1.6, end * (depth / 2 + 0.4), 0.14, 3.2, 0.14);
+      trim.box(0, 3.1, end * (depth / 2 - 0.1), 0.1, 0.1, 1);
+      trim.setColor(0.95, 0.95, 0.95);
+      trim.box(0, 3.3, end * (depth / 2 - 0.6), 1.8, 1.05, 0.05);
+      trim.setColor(0.9, 0.35, 0.05);
+      trim.box(0, 3.05, end * (depth / 2 - 0.85), 0.45, 0.03, 0.45);
+      let [poleX, poleZ] = BuildCtx.local(x, z, rot, 0, end * (depth / 2 + 0.4));
+      ctx.colliders.circle(poleX, poleZ, 0.15, baseY - 1, baseY + 3.4);
     }
-    for (let s of [-1, 1]) {
-      p.setColor(0.35, 0.4, 0.35);
-      for (let e = 0; e <= 6; e++) {
-        p.box(s * (r / 2 + 0.6), 2, -i / 2 + (e * i) / 6, 0.08, 4, 0.08);
+    for (let side of [-1, 1]) {
+      trim.setColor(0.35, 0.4, 0.35);
+      for (let i = 0; i <= 6; i++) {
+        trim.box(side * (width / 2 + 0.6), 2, -depth / 2 + (i * depth) / 6, 0.08, 4, 0.08);
       }
-      p.box(s * (r / 2 + 0.6), 4, 0, 0.06, 0.06, i);
-      let [c, l] = BuildCtx.local(t, n, a, s * (r / 2 + 0.6), 0);
-      e.colliders.box(c, l, 0.06, i / 2, a, o - 1, o + 4, {
+      trim.box(side * (width / 2 + 0.6), 4, 0, 0.06, 0.06, depth);
+      let [fenceX, fenceZ] = BuildCtx.local(x, z, rot, side * (width / 2 + 0.6), 0);
+      ctx.colliders.box(fenceX, fenceZ, 0.06, depth / 2, rot, baseY - 1, baseY + 4, {
         seeThrough: true,
       });
     }

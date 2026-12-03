@@ -7,291 +7,169 @@ const W = 14;
 const D = 11;
 const FH = 3;
 export class YiftachHouse {
-  constructor(e, t) {
-    this.ctx = e;
-    let n = PLACES.yiftach;
-    this.rot = Math.atan2(n.face[0], n.face[1]);
-    this.x = n.x;
-    this.z = n.z;
-    this.y = e.hm.smoothAt(n.x, n.z) + 0.15;
-    this.frame = {
-      x: this.x,
-      z: this.z,
-      rot: this.rot,
-      y: this.y,
-    };
+  constructor(ctx, castTextures) {
+    this.ctx = ctx;
+    let place = PLACES.yiftach;
+    this.rot = Math.atan2(place.face[0], place.face[1]);
+    this.x = place.x;
+    this.z = place.z;
+    this.y = ctx.hm.smoothAt(place.x, place.z) + 0.15;
+    this.frame = { x: this.x, z: this.z, rot: this.rot, y: this.y };
     this.spots = {};
     this.interactables = [];
     this.stringLights = [];
-    this.castTextures = t;
+    this.castTextures = castTextures;
     this.build('past');
     this.build('present');
     this.party();
-    this.fridge(t);
-    this.wallPhotos(t);
+    this.fridge(castTextures);
+    this.wallPhotos(castTextures);
     this.explosion();
   }
-  L(e, t) {
-    return BuildCtx.local(this.x, this.z, this.rot, e, t);
+  L(lx, lz) {
+    return BuildCtx.local(this.x, this.z, this.rot, lx, lz);
   }
-  W3(e, t, n) {
-    let [r, i] = this.L(e, n);
-    return new THREE.Vector3(r, this.y + t, i);
+  W3(lx, ly, lz) {
+    let [wx, wz] = this.L(lx, lz);
+    return new THREE.Vector3(wx, this.y + ly, wz);
   }
-  set(e, t) {
-    for (let n of t) {
-      this.ctx.g(n, e).setTransform(this.x, this.y, this.z, this.rot);
+  set(era, layerNames) {
+    for (let layerName of layerNames) {
+      this.ctx.g(layerName, era).setTransform(this.x, this.y, this.z, this.rot);
     }
   }
-  col(e, t, n, r, i, a, o, s = {}) {
-    return this.ctx.boxLocal(this.frame, e, t, n, r, i, a, {
-      era: o,
-      ...s,
-    });
+  col(lx, lz, sizeX, sizeZ, y0, y1, era, opts = {}) {
+    return this.ctx.boxLocal(this.frame, lx, lz, sizeX, sizeZ, y0, y1, { era: era, ...opts });
   }
-  wall(e, t, n, r, i, a, o, s = [], { collide: c = true, jag: l = 0, R: u = null } = {}) {
-    let d = this.ctx.g(t, e);
-    let f = 0.22;
-    let p = s.slice().sort((e, t) => e.a0 - t.a0);
-    let m = [];
-    let h = i;
-    for (let e of p) {
-      if (e.a0 > h) {
-        m.push([h, e.a0, 0, o]);
+  wall(era, layerName, axis, fixedCoord, start, end, height, openings = [], { collide = true, jag = 0, R: rand = null } = {}) {
+    let geo = this.ctx.g(layerName, era);
+    let thickness = 0.22;
+    let sortedOpenings = openings.slice().sort((first, second) => first.a0 - second.a0);
+    let panels = [];
+    let cursor = start;
+    for (let opening of sortedOpenings) {
+      if (opening.a0 > cursor) {
+        panels.push([cursor, opening.a0, 0, height]);
       }
-      if (e.y0 > 0) {
-        m.push([e.a0, e.a1, 0, e.y0]);
+      if (opening.y0 > 0) {
+        panels.push([opening.a0, opening.a1, 0, opening.y0]);
       }
-      if (e.y1 < o) {
-        m.push([e.a0, e.a1, e.y1, o]);
+      if (opening.y1 < height) {
+        panels.push([opening.a0, opening.a1, opening.y1, height]);
       }
-      h = Math.max(h, e.a1);
+      cursor = Math.max(cursor, opening.a1);
     }
-    if (h < a) {
-      m.push([h, a, 0, o]);
+    if (cursor < end) {
+      panels.push([cursor, end, 0, height]);
     }
-    for (let [t, i, a, s] of m) {
-      let p = s;
-      if (l && u && s >= o - 0.01) {
-        let e = Math.max(1, Math.round((i - t) / 0.9));
-        for (let s = 0; s < e; s++) {
-          let c = t + ((i - t) * s) / e;
-          let p = t + ((i - t) * (s + 1)) / e;
-          let m = Math.max(a + 0.2, o - u() * l);
-          this._wallBox(d, n, r, c, p, a, m, f);
+    for (let [panelStart, panelEnd, panelY0, panelY1] of panels) {
+      let topY = panelY1;
+      if (jag && rand && panelY1 >= height - 0.01) {
+        let chunkCount = Math.max(1, Math.round((panelEnd - panelStart) / 0.9));
+        for (let chunk = 0; chunk < chunkCount; chunk++) {
+          let chunkStart = panelStart + ((panelEnd - panelStart) * chunk) / chunkCount;
+          let chunkEnd = panelStart + ((panelEnd - panelStart) * (chunk + 1)) / chunkCount;
+          let chunkTop = Math.max(panelY0 + 0.2, height - rand() * jag);
+          this._wallBox(geo, axis, fixedCoord, chunkStart, chunkEnd, panelY0, chunkTop, thickness);
         }
       } else {
-        this._wallBox(d, n, r, t, i, a, p, f);
+        this._wallBox(geo, axis, fixedCoord, panelStart, panelEnd, panelY0, topY, thickness);
       }
-      if (c && a < 0.5) {
-        let a = (t + i) / 2;
-        let o = i - t;
-        if (n === 'x') {
-          this.col(a, r, o, f, -1, Math.max(s, 1.2), e, {
-            tag: 'wall',
-          });
+      if (collide && panelY0 < 0.5) {
+        let panelMid = (panelStart + panelEnd) / 2;
+        let panelLength = panelEnd - panelStart;
+        if (axis === 'x') {
+          this.col(panelMid, fixedCoord, panelLength, thickness, -1, Math.max(panelY1, 1.2), era, { tag: 'wall' });
         } else {
-          this.col(r, a, f, o, -1, Math.max(s, 1.2), e, {
-            tag: 'wall',
-          });
+          this.col(fixedCoord, panelMid, thickness, panelLength, -1, Math.max(panelY1, 1.2), era, { tag: 'wall' });
         }
       }
     }
   }
-  _wallBox(e, t, n, r, i, a, o, s) {
-    if (!(i - r < 0.01) && !(o - a < 0.01)) {
-      if (t === 'x') {
-        e.box((r + i) / 2, (a + o) / 2, n, i - r, o - a, s, {
-          uvs: 0.5,
-        });
+  _wallBox(geo, axis, fixedCoord, start, end, y0, y1, thickness) {
+    if (!(end - start < 0.01) && !(y1 - y0 < 0.01)) {
+      if (axis === 'x') {
+        geo.box((start + end) / 2, (y0 + y1) / 2, fixedCoord, end - start, y1 - y0, thickness, { uvs: 0.5 });
       } else {
-        e.box(n, (a + o) / 2, (r + i) / 2, s, o - a, i - r, {
-          uvs: 0.5,
-        });
+        geo.box(fixedCoord, (y0 + y1) / 2, (start + end) / 2, thickness, y1 - y0, end - start, { uvs: 0.5 });
       }
     }
   }
-  build(e) {
-    let t = this.ctx;
-    let n = e === 'present';
-    let r = rng(n ? 99 : 98);
-    let i = n ? 'charred' : 'plaster';
-    this.set(e, ['plaster', 'charred', 'stone', 'concrete', 'roof', 'wood', 'trim', 'plain', 'window', 'bulb', 'dark']);
-    let a = (n) => t.g(n, e);
-    this.col(0, 0, 13.7, 10.7, -2, 0.06, e, {
-      tag: 'floor',
-      seeThrough: true,
-    });
-    a('stone').setColor(0.82, 0.78, 0.7);
-    a('stone').box(0, -1.4, 0, 14.3, 3, 11.3, {
-      top: false,
-    });
-    a(n ? 'charred' : 'wood').setColor(n ? 0.5 : 0.95, n ? 0.48 : 0.9, n ? 0.46 : 0.85);
-    a(n ? 'charred' : 'wood').box(0, 0.03, 0, 13.8, 0.06, 10.8, {
-      uvs: 0.7,
-    });
-    let o = [0.96, 0.93, 0.86];
-    a(i).setColor(...(n ? [0.9, 0.9, 0.9] : o));
-    let s = n ? 1.3 : 0;
-    let c = [
-      {
-        a0: 1.5,
-        a1: 2.5,
-        y0: 0,
-        y1: 2.2,
-      },
-      {
-        a0: -4.7,
-        a1: -3.3,
-        y0: 0.9,
-        y1: 2.3,
-      },
-      {
-        a0: 4.4,
-        a1: 5.6,
-        y0: 1,
-        y1: 2.2,
-      },
+  build(era) {
+    let ctx = this.ctx;
+    let burnt = era === 'present';
+    let rand = rng(burnt ? 99 : 98);
+    let wallLayer = burnt ? 'charred' : 'plaster';
+    this.set(era, ['plaster', 'charred', 'stone', 'concrete', 'roof', 'wood', 'trim', 'plain', 'window', 'bulb', 'dark']);
+    let layer = (name) => ctx.g(name, era);
+    this.col(0, 0, 13.7, 10.7, -2, 0.06, era, { tag: 'floor', seeThrough: true });
+    layer('stone').setColor(0.82, 0.78, 0.7);
+    layer('stone').box(0, -1.4, 0, 14.3, 3, 11.3, { top: false });
+    layer(burnt ? 'charred' : 'wood').setColor(burnt ? 0.5 : 0.95, burnt ? 0.48 : 0.9, burnt ? 0.46 : 0.85);
+    layer(burnt ? 'charred' : 'wood').box(0, 0.03, 0, 13.8, 0.06, 10.8, { uvs: 0.7 });
+    let plasterColor = [0.96, 0.93, 0.86];
+    layer(wallLayer).setColor(...(burnt ? [0.9, 0.9, 0.9] : plasterColor));
+    let jag = burnt ? 1.3 : 0;
+    let frontOpenings = [
+      { a0: 1.5, a1: 2.5, y0: 0, y1: 2.2 },
+      { a0: -4.7, a1: -3.3, y0: 0.9, y1: 2.3 },
+      { a0: 4.4, a1: 5.6, y0: 1, y1: 2.2 },
     ];
-    let l = n
+    let backOpenings = burnt
       ? [
-          {
-            a0: -5.6,
-            a1: -0.6,
-            y0: 0,
-            y1: 2.6,
-          },
-          {
-            a0: 3.9,
-            a1: 5.1,
-            y0: 1,
-            y1: 2.2,
-          },
+          { a0: -5.6, a1: -0.6, y0: 0, y1: 2.6 },
+          { a0: 3.9, a1: 5.1, y0: 1, y1: 2.2 },
         ]
       : [
-          {
-            a0: -4.6,
-            a1: -1.4,
-            y0: 0,
-            y1: 2.35,
-          },
-          {
-            a0: 3.9,
-            a1: 5.1,
-            y0: 1,
-            y1: 2.2,
-          },
+          { a0: -4.6, a1: -1.4, y0: 0, y1: 2.35 },
+          { a0: 3.9, a1: 5.1, y0: 1, y1: 2.2 },
         ];
-    this.wall(e, i, 'x', D / 2, -7, W / 2, FH, c, {
-      jag: s,
-      R: r,
-    });
-    this.wall(e, i, 'x', -11 / 2, -7, W / 2, FH, l, {
-      jag: s,
-      R: r,
-    });
-    this.wall(
-      e,
-      i,
-      'z',
-      -7,
-      -11 / 2,
-      D / 2,
-      FH,
-      [
-        {
-          a0: -2.7,
-          a1: -1.3,
-          y0: 0.9,
-          y1: 2.3,
-        },
-      ],
-      {
-        jag: s,
-        R: r,
-      },
-    );
-    this.wall(
-      e,
-      i,
-      'z',
-      W / 2,
-      -11 / 2,
-      D / 2,
-      FH,
-      [
-        {
-          a0: -3.2,
-          a1: -1.8,
-          y0: 1,
-          y1: 2.2,
-        },
-      ],
-      {
-        jag: s,
-        R: r,
-      },
-    );
-    if (n) {
-      let n = a('charred');
-      n.setColor(0.85, 0.85, 0.85);
-      n.box(-6.89, 3.9, 1.5, 0.22, 1.8 + r() * 0.6, 6, {
-        uvs: 0.5,
-      });
-      n.box(W / 2 - 0.11, 3.6, -1, 0.22, 1.2, 7, {
-        uvs: 0.5,
-      });
-      n.box(2, 3.4, D / 2 - 0.11, 7, 0.8, 0.22, {
-        uvs: 0.5,
-      });
-      n.quad([-6.8, 0.25, -4.8], [-1.6, 0.4, -4.4], [-1.2, 2.8, 0.6], [-6.6, 2.9, 0.8]);
-      n.quad([-1.6, 0.25, -4.4], [-6.8, 0.1, -4.8], [-6.6, 2.7, 0.8], [-1.2, 2.6, 0.6]);
-      n.box(3.2, 3.05, 1.5, 7.5, 0.22, 7.5, {
-        uvs: 0.5,
-      });
-      this.col(3.2, 1.5, 7.5, 7.5, 2.94, 3.2, e, {
-        noStand: false,
-      });
-      for (let e = 0; e < 7; e++) {
-        let t = -6 + e * 2;
-        if (r() < 0.35) {
-          n.boxR(t, 1.4 + r() * 1.2, r.range(-3, 3), 0.22, 0.22, 7.5, r.range(-0.4, 0.4), {});
+    this.wall(era, wallLayer, 'x', D / 2, -7, W / 2, FH, frontOpenings, { jag: jag, R: rand });
+    this.wall(era, wallLayer, 'x', -11 / 2, -7, W / 2, FH, backOpenings, { jag: jag, R: rand });
+    this.wall(era, wallLayer, 'z', -7, -11 / 2, D / 2, FH, [{ a0: -2.7, a1: -1.3, y0: 0.9, y1: 2.3 }], { jag: jag, R: rand });
+    this.wall(era, wallLayer, 'z', W / 2, -11 / 2, D / 2, FH, [{ a0: -3.2, a1: -1.8, y0: 1, y1: 2.2 }], { jag: jag, R: rand });
+    if (burnt) {
+      let charred = layer('charred');
+      charred.setColor(0.85, 0.85, 0.85);
+      charred.box(-6.89, 3.9, 1.5, 0.22, 1.8 + rand() * 0.6, 6, { uvs: 0.5 });
+      charred.box(W / 2 - 0.11, 3.6, -1, 0.22, 1.2, 7, { uvs: 0.5 });
+      charred.box(2, 3.4, D / 2 - 0.11, 7, 0.8, 0.22, { uvs: 0.5 });
+      charred.quad([-6.8, 0.25, -4.8], [-1.6, 0.4, -4.4], [-1.2, 2.8, 0.6], [-6.6, 2.9, 0.8]);
+      charred.quad([-1.6, 0.25, -4.4], [-6.8, 0.1, -4.8], [-6.6, 2.7, 0.8], [-1.2, 2.6, 0.6]);
+      charred.box(3.2, 3.05, 1.5, 7.5, 0.22, 7.5, { uvs: 0.5 });
+      this.col(3.2, 1.5, 7.5, 7.5, 2.94, 3.2, era, { noStand: false });
+      for (let beam = 0; beam < 7; beam++) {
+        let beamX = -6 + beam * 2;
+        if (rand() < 0.35) {
+          charred.boxR(beamX, 1.4 + rand() * 1.2, rand.range(-3, 3), 0.22, 0.22, 7.5, rand.range(-0.4, 0.4), {});
         } else {
-          n.box(t, 5.7 - r() * 1.5, 0, 0.22, 0.24, D - r() * 3, {});
+          charred.box(beamX, 5.7 - rand() * 1.5, 0, 0.22, 0.24, D - rand() * 3, {});
         }
       }
-      n.boxR(-2, 0.9, -1, 0.25, 0.25, 6.5, 0.7);
-      n.boxR(1.5, 0.5, 2.5, 0.22, 0.22, 5, -0.3);
-      n.box(-4, 0.25, -4.3, 3.2, 0.5, 0.8);
-      n.box(-5.9, 0.2, -2.8, 0.8, 0.4, 2.2);
-      n.boxR(-3.2, 0.12, -2.2, 1.6, 0.06, 0.9, 0.3);
-      n.box(6.45, 0.4, -2, 0.9, 0.8, 6);
-      n.box(4.4, 0.4, -4.95, 3.2, 0.8, 0.9);
-      this.col(6.45, -2, 0.9, 6, -1, 0.85, e);
-      this.col(-4, -3.2, 5.6, 3.2, -1, 1.6, e, {
-        noStand: true,
-        tag: 'slab',
-      });
-      this.col(4.4, -4.95, 3.2, 0.9, -1, 0.85, e);
-      this.col(-4, -4.3, 3.2, 0.8, -1, 0.5, e);
-      this.col(-2, -1, 0.5, 6.5, -1, 1.2, e, {
-        yaw: 0.7,
-        noStand: true,
-      });
-      for (let e = 0; e < 26; e++) {
-        let e = r.range(-6.5, 6.5);
-        let t = r.range(-5, 5);
-        n.setColor(0.7 + r() * 0.3, 0.7, 0.7);
-        n.boxR(e, 0.1, t, r.range(0.3, 1.2), r.range(0.08, 0.35), r.range(0.3, 1.2), r() * 3, {});
+      charred.boxR(-2, 0.9, -1, 0.25, 0.25, 6.5, 0.7);
+      charred.boxR(1.5, 0.5, 2.5, 0.22, 0.22, 5, -0.3);
+      charred.box(-4, 0.25, -4.3, 3.2, 0.5, 0.8);
+      charred.box(-5.9, 0.2, -2.8, 0.8, 0.4, 2.2);
+      charred.boxR(-3.2, 0.12, -2.2, 1.6, 0.06, 0.9, 0.3);
+      charred.box(6.45, 0.4, -2, 0.9, 0.8, 6);
+      charred.box(4.4, 0.4, -4.95, 3.2, 0.8, 0.9);
+      this.col(6.45, -2, 0.9, 6, -1, 0.85, era);
+      this.col(-4, -3.2, 5.6, 3.2, -1, 1.6, era, { noStand: true, tag: 'slab' });
+      this.col(4.4, -4.95, 3.2, 0.9, -1, 0.85, era);
+      this.col(-4, -4.3, 3.2, 0.8, -1, 0.5, era);
+      this.col(-2, -1, 0.5, 6.5, -1, 1.2, era, { yaw: 0.7, noStand: true });
+      for (let i = 0; i < 26; i++) {
+        let rubbleX = rand.range(-6.5, 6.5);
+        let rubbleZ = rand.range(-5, 5);
+        charred.setColor(0.7 + rand() * 0.3, 0.7, 0.7);
+        charred.boxR(rubbleX, 0.1, rubbleZ, rand.range(0.3, 1.2), rand.range(0.08, 0.35), rand.range(0.3, 1.2), rand() * 3, {});
       }
-      for (let e = 0; e < 5; e++) {
-        n.box(-6.3, 0.15 + e * 0.29, 4.8 - e * 0.32, 1.1, 0.07, 0.32);
+      for (let step = 0; step < 5; step++) {
+        charred.box(-6.3, 0.15 + step * 0.29, 4.8 - step * 0.32, 1.1, 0.07, 0.32);
       }
-      this.col(-6.3, 4.1, 1.2, 1.7, -1, 1.4, e, {
-        noStand: true,
-      });
-      a('plain').setColor(0.16, 0.155, 0.15);
-      a('plain').box(0, 0.075, 0, 13.5, 0.02, 10.5);
+      this.col(-6.3, 4.1, 1.2, 1.7, -1, 1.4, era, { noStand: true });
+      layer('plain').setColor(0.16, 0.155, 0.15);
+      layer('plain').box(0, 0.075, 0, 13.5, 0.02, 10.5);
       this.smoulder = [
         [-4, 0.4, -4],
         [-2, 1, -1],
@@ -299,94 +177,88 @@ export class YiftachHouse {
         [-6, 0.4, 2],
         [1, 0.3, 3],
         [-1.5, 3.2, -4.5],
-      ].map((e) => this.W3(...e));
-      t.emitter(
-        ...this.W3(-3, 1, -2).toArray(),
-        16738858,
-        0.85,
-        12,
-        {
-          past: 0,
-          present: 1,
-        },
-        {
-          flicker: 1,
-          tag: 'yiftach-embers',
-        },
-      );
-      t.emitter(
-        ...this.W3(3.5, 0.6, -0.5).toArray(),
-        16742960,
-        0.45,
-        8,
-        {
-          past: 0,
-          present: 1,
-        },
-        {
-          flicker: 1,
-          tag: 'yiftach-embers2',
-        },
-      );
+      ].map((localPos) => this.W3(...localPos));
+      ctx.emitter(...this.W3(-3, 1, -2).toArray(), 16738858, 0.85, 12, { past: 0, present: 1 }, { flicker: 1, tag: 'yiftach-embers' });
+      ctx.emitter(...this.W3(3.5, 0.6, -0.5).toArray(), 16742960, 0.45, 8, { past: 0, present: 1 }, { flicker: 1, tag: 'yiftach-embers2' });
     } else {
-      let n = a('plaster');
-      n.setColor(...o);
-      n.box(0, 3.1, 0, W, 0.2, D);
-      n.box(0, 4.7, D / 2 - 0.11, W, 3, 0.22, {
-        uvs: 0.5,
-      });
-      n.box(0, 4.7, -5.39, W, 3, 0.22, {
-        uvs: 0.5,
-      });
-      n.box(-6.89, 4.7, 0, 0.22, 3, 10.56, {
-        uvs: 0.5,
-      });
-      n.box(W / 2 - 0.11, 4.7, 0, 0.22, 3, 10.56, {
-        uvs: 0.5,
-      });
-      let r = a('window');
-      let i = [
+      let plaster = layer('plaster');
+      plaster.setColor(...plasterColor);
+      plaster.box(0, 3.1, 0, W, 0.2, D);
+      plaster.box(0, 4.7, D / 2 - 0.11, W, 3, 0.22, { uvs: 0.5 });
+      plaster.box(0, 4.7, -5.39, W, 3, 0.22, { uvs: 0.5 });
+      plaster.box(-6.89, 4.7, 0, 0.22, 3, 10.56, { uvs: 0.5 });
+      plaster.box(W / 2 - 0.11, 4.7, 0, 0.22, 3, 10.56, { uvs: 0.5 });
+      let upperWindows = layer('window');
+      let uvOpenShutter = [
         [0.01, 0.01],
         [0.49, 0.01],
         [0.49, 0.49],
         [0.01, 0.49],
       ];
-      let s = [
+      let uvClosedShutter = [
         [0.01, 0.51],
         [0.49, 0.51],
         [0.49, 0.99],
         [0.01, 0.99],
       ];
-      for (let [e, t] of [
+      for (let [winX, lit] of [
         [-4.5, 1],
         [-0.5, 0],
         [3.8, 1],
       ]) {
-        r.setExtra(0, t);
-        r.quad([e - 0.7, 4.2, 5.53], [e + 0.7, 4.2, 5.53], [e + 0.7, 5.6, 5.53], [e - 0.7, 5.6, 5.53], ...(t ? i : s));
-        r.quad([e + 0.7, 4.2, -11 / 2 - 0.03], [e - 0.7, 4.2, -11 / 2 - 0.03], [e - 0.7, 5.6, -11 / 2 - 0.03], [e + 0.7, 5.6, -11 / 2 - 0.03], ...i);
+        upperWindows.setExtra(0, lit);
+        upperWindows.quad(
+          [winX - 0.7, 4.2, 5.53],
+          [winX + 0.7, 4.2, 5.53],
+          [winX + 0.7, 5.6, 5.53],
+          [winX - 0.7, 5.6, 5.53],
+          ...(lit ? uvOpenShutter : uvClosedShutter),
+        );
+        upperWindows.quad(
+          [winX + 0.7, 4.2, -11 / 2 - 0.03],
+          [winX - 0.7, 4.2, -11 / 2 - 0.03],
+          [winX - 0.7, 5.6, -11 / 2 - 0.03],
+          [winX + 0.7, 5.6, -11 / 2 - 0.03],
+          ...uvOpenShutter,
+        );
       }
-      let c = a('roof');
-      c.setColor(1, 1, 1);
-      let l = 15.1;
-      let u = 12.1;
-      let d = 6.25;
-      let f = -15.1 / 2;
-      let p = l / 2;
-      let m = -12.1 / 2;
-      let h = u / 2;
-      let g = [-1.5, 9.85, 0];
-      let _ = [p - u / 2, 9.85, 0];
-      c.quad([f, d, h], [p, d, h], _, g, [0, 0], [l * 0.36, 0], [(l - u / 2) * 0.36, 2.2], [u * 0.18, 2.2]);
-      c.quad([p, d, m], [f, d, m], g, _, [0, 0], [l * 0.36, 0], [(l - u / 2) * 0.36, 2.2], [u * 0.18, 2.2]);
-      c.tri([f, d, m], [f, d, h], g, [0, 0], [u * 0.36, 0], [u * 0.18, 2.2]);
-      c.tri([p, d, h], [p, d, m], _, [0, 0], [u * 0.36, 0], [u * 0.18, 2.2]);
-      a('concrete').setColor(0.7, 0.68, 0.64);
-      a('concrete').quad([f, d, m], [p, d, m], [p, d, h], [f, d, h]);
-      this.col(0, 0, W, D, 3.1, 10, e, {
-        tag: 'upper',
-      });
-      a('plaster').quad(
+      let roof = layer('roof');
+      roof.setColor(1, 1, 1);
+      let roofW = 15.1;
+      let roofD = 12.1;
+      let eaveY = 6.25;
+      let roofX0 = -15.1 / 2;
+      let roofX1 = roofW / 2;
+      let roofZ0 = -12.1 / 2;
+      let roofZ1 = roofD / 2;
+      let ridgeStart = [-1.5, 9.85, 0];
+      let ridgeEnd = [roofX1 - roofD / 2, 9.85, 0];
+      roof.quad(
+        [roofX0, eaveY, roofZ1],
+        [roofX1, eaveY, roofZ1],
+        ridgeEnd,
+        ridgeStart,
+        [0, 0],
+        [roofW * 0.36, 0],
+        [(roofW - roofD / 2) * 0.36, 2.2],
+        [roofD * 0.18, 2.2],
+      );
+      roof.quad(
+        [roofX1, eaveY, roofZ0],
+        [roofX0, eaveY, roofZ0],
+        ridgeStart,
+        ridgeEnd,
+        [0, 0],
+        [roofW * 0.36, 0],
+        [(roofW - roofD / 2) * 0.36, 2.2],
+        [roofD * 0.18, 2.2],
+      );
+      roof.tri([roofX0, eaveY, roofZ0], [roofX0, eaveY, roofZ1], ridgeStart, [0, 0], [roofD * 0.36, 0], [roofD * 0.18, 2.2]);
+      roof.tri([roofX1, eaveY, roofZ1], [roofX1, eaveY, roofZ0], ridgeEnd, [0, 0], [roofD * 0.36, 0], [roofD * 0.18, 2.2]);
+      layer('concrete').setColor(0.7, 0.68, 0.64);
+      layer('concrete').quad([roofX0, eaveY, roofZ0], [roofX1, eaveY, roofZ0], [roofX1, eaveY, roofZ1], [roofX0, eaveY, roofZ1]);
+      this.col(0, 0, W, D, 3.1, 10, era, { tag: 'upper' });
+      layer('plaster').quad(
         [-7, 2.99, -11 / 2],
         [W / 2, 2.99, -11 / 2],
         [W / 2, 2.99, D / 2],
@@ -396,306 +268,225 @@ export class YiftachHouse {
         [W / 4, D / 4],
         [-14 / 4, D / 4],
       );
-      let v = a('window');
-      v.setExtra(0, 1);
-      v.quad([-4.7, 0.9, 5.62], [-3.3, 0.9, 5.62], [-3.3, 2.3, 5.62], [-4.7, 2.3, 5.62], [0.51, 0.01], [0.99, 0.01], [0.99, 0.49], [0.51, 0.49]);
-      v.quad([5.6, 1, 5.62], [4.4, 1, 5.62], [4.4, 2.2, 5.62], [5.6, 2.2, 5.62], [0.51, 0.01], [0.99, 0.01], [0.99, 0.49], [0.51, 0.49]);
-      let y = a('wood');
-      let b = a('trim');
-      let x = a('plain');
-      x.setColor(0.32, 0.36, 0.42);
-      x.box(-4, 0.35, -4.4, 3.6, 0.7, 0.9);
-      x.box(-5.9, 0.35, -2.8, 0.9, 0.7, 2.6);
-      x.setColor(0.36, 0.4, 0.46);
-      x.box(-4, 0.85, -4.85, 3.6, 0.6, 0.2);
-      this.col(-4, -4.4, 3.6, 0.9, -1, 0.7, e);
-      this.col(-5.9, -2.8, 0.9, 2.6, -1, 0.7, e);
-      y.setColor(0.6, 0.45, 0.3);
-      y.box(-3.2, 0.4, -2.2, 1.6, 0.06, 0.9);
-      for (let e of [-0.7, 0.7]) {
-        for (let t of [-0.38, 0.38]) {
-          y.box(-3.2 + e, 0.2, -2.2 + t, 0.05, 0.4, 0.05);
+      let groundWindows = layer('window');
+      groundWindows.setExtra(0, 1);
+      groundWindows.quad(
+        [-4.7, 0.9, 5.62],
+        [-3.3, 0.9, 5.62],
+        [-3.3, 2.3, 5.62],
+        [-4.7, 2.3, 5.62],
+        [0.51, 0.01],
+        [0.99, 0.01],
+        [0.99, 0.49],
+        [0.51, 0.49],
+      );
+      groundWindows.quad([5.6, 1, 5.62], [4.4, 1, 5.62], [4.4, 2.2, 5.62], [5.6, 2.2, 5.62], [0.51, 0.01], [0.99, 0.01], [0.99, 0.49], [0.51, 0.49]);
+      let wood = layer('wood');
+      let trim = layer('trim');
+      let plain = layer('plain');
+      plain.setColor(0.32, 0.36, 0.42);
+      plain.box(-4, 0.35, -4.4, 3.6, 0.7, 0.9);
+      plain.box(-5.9, 0.35, -2.8, 0.9, 0.7, 2.6);
+      plain.setColor(0.36, 0.4, 0.46);
+      plain.box(-4, 0.85, -4.85, 3.6, 0.6, 0.2);
+      this.col(-4, -4.4, 3.6, 0.9, -1, 0.7, era);
+      this.col(-5.9, -2.8, 0.9, 2.6, -1, 0.7, era);
+      wood.setColor(0.6, 0.45, 0.3);
+      wood.box(-3.2, 0.4, -2.2, 1.6, 0.06, 0.9);
+      for (let dx of [-0.7, 0.7]) {
+        for (let dz of [-0.38, 0.38]) {
+          wood.box(-3.2 + dx, 0.2, -2.2 + dz, 0.05, 0.4, 0.05);
         }
       }
-      this.col(-3.2, -2.2, 1.6, 0.9, -1, 0.45, e, {
-        noStand: true,
-      });
-      b.setColor(0.05, 0.05, 0.06);
-      b.box(-1.3, 1.4, -0.5, 0.06, 0.75, 1.3);
-      y.setColor(0.4, 0.3, 0.22);
-      y.box(-1.2, 0.35, -0.5, 0.45, 0.7, 1.8);
-      this.col(-1.2, -0.5, 0.45, 1.8, -1, 1.8, e);
-      x.setColor(0.55, 0.2, 0.18);
-      x.box(-3.4, 0.07, -2.4, 3.2, 0.02, 2.4);
-      x.setColor(0.9, 0.88, 0.84);
-      x.box(6.45, 0.45, -2, 0.9, 0.9, 6);
-      x.box(4.4, 0.45, -4.95, 3.2, 0.9, 0.9);
-      b.setColor(0.25, 0.25, 0.26);
-      b.box(6.45, 0.92, -2, 0.95, 0.05, 6.05);
-      b.box(4.4, 0.92, -4.95, 3.25, 0.05, 0.95);
-      this.col(6.45, -2, 0.9, 6, -1, 0.95, e);
-      this.col(4.4, -4.95, 3.2, 0.9, -1, 0.95, e);
-      y.setColor(0.7, 0.55, 0.38);
-      y.box(3, 0.76, -1.4, 1.8, 0.06, 1);
-      for (let e of [-0.8, 0.8]) {
-        for (let t of [-0.42, 0.42]) {
-          y.box(3 + e, 0.38, -1.4 + t, 0.06, 0.76, 0.06);
+      this.col(-3.2, -2.2, 1.6, 0.9, -1, 0.45, era, { noStand: true });
+      trim.setColor(0.05, 0.05, 0.06);
+      trim.box(-1.3, 1.4, -0.5, 0.06, 0.75, 1.3);
+      wood.setColor(0.4, 0.3, 0.22);
+      wood.box(-1.2, 0.35, -0.5, 0.45, 0.7, 1.8);
+      this.col(-1.2, -0.5, 0.45, 1.8, -1, 1.8, era);
+      plain.setColor(0.55, 0.2, 0.18);
+      plain.box(-3.4, 0.07, -2.4, 3.2, 0.02, 2.4);
+      plain.setColor(0.9, 0.88, 0.84);
+      plain.box(6.45, 0.45, -2, 0.9, 0.9, 6);
+      plain.box(4.4, 0.45, -4.95, 3.2, 0.9, 0.9);
+      trim.setColor(0.25, 0.25, 0.26);
+      trim.box(6.45, 0.92, -2, 0.95, 0.05, 6.05);
+      trim.box(4.4, 0.92, -4.95, 3.25, 0.05, 0.95);
+      this.col(6.45, -2, 0.9, 6, -1, 0.95, era);
+      this.col(4.4, -4.95, 3.2, 0.9, -1, 0.95, era);
+      wood.setColor(0.7, 0.55, 0.38);
+      wood.box(3, 0.76, -1.4, 1.8, 0.06, 1);
+      for (let dx of [-0.8, 0.8]) {
+        for (let dz of [-0.42, 0.42]) {
+          wood.box(3 + dx, 0.38, -1.4 + dz, 0.06, 0.76, 0.06);
         }
       }
-      this.col(3, -1.4, 1.8, 1, -1, 0.8, e, {
-        noStand: true,
-      });
-      y.setColor(0.62, 0.48, 0.34);
-      for (let e = 0; e < 10; e++) {
-        y.box(-6.3, 0.15 + e * 0.29, 4.8 - e * 0.32, 1.1, 0.06, 0.32);
+      this.col(3, -1.4, 1.8, 1, -1, 0.8, era, { noStand: true });
+      wood.setColor(0.62, 0.48, 0.34);
+      for (let step = 0; step < 10; step++) {
+        wood.box(-6.3, 0.15 + step * 0.29, 4.8 - step * 0.32, 1.1, 0.06, 0.32);
       }
-      this.col(-6.3, 3.3, 1.2, 3.4, -1, 2.9, e, {
-        noStand: true,
-      });
-      let S = a('bulb');
-      S.setColor(3.2, 2.7, 1.9);
-      S.box(-3.2, 2.85, -2.2, 0.5, 0.06, 0.5, {
-        top: false,
-        bottom: true,
-        front: false,
-        back: false,
-        left: false,
-        right: false,
-      });
-      S.box(4, 2.85, -2, 0.5, 0.06, 0.5, {
-        top: false,
-        bottom: true,
-        front: false,
-        back: false,
-        left: false,
-        right: false,
-      });
-      let C = this.W3(-3.2, 2.6, -2.2);
-      let w = this.W3(4, 2.6, -2);
-      t.emitter(
-        C.x,
-        C.y,
-        C.z,
-        16767142,
-        0.7,
-        10,
-        {
-          past: 1,
-          present: 0,
-        },
-        {
-          tag: 'yiftach-living',
-        },
-      );
-      t.emitter(
-        w.x,
-        w.y,
-        w.z,
-        16773336,
-        0.6,
-        9,
-        {
-          past: 1,
-          present: 0,
-        },
-        {
-          tag: 'yiftach-kitchen',
-        },
-      );
-      b.setColor(0.24, 0.17, 0.12);
-      b.boxR(1.55, 1.1, D / 2 - 0.45, 0.06, 2.2, 0.95, 0);
+      this.col(-6.3, 3.3, 1.2, 3.4, -1, 2.9, era, { noStand: true });
+      let bulb = layer('bulb');
+      bulb.setColor(3.2, 2.7, 1.9);
+      bulb.box(-3.2, 2.85, -2.2, 0.5, 0.06, 0.5, { top: false, bottom: true, front: false, back: false, left: false, right: false });
+      bulb.box(4, 2.85, -2, 0.5, 0.06, 0.5, { top: false, bottom: true, front: false, back: false, left: false, right: false });
+      let livingLightPos = this.W3(-3.2, 2.6, -2.2);
+      let kitchenLightPos = this.W3(4, 2.6, -2);
+      ctx.emitter(livingLightPos.x, livingLightPos.y, livingLightPos.z, 16767142, 0.7, 10, { past: 1, present: 0 }, { tag: 'yiftach-living' });
+      ctx.emitter(kitchenLightPos.x, kitchenLightPos.y, kitchenLightPos.z, 16773336, 0.6, 9, { past: 1, present: 0 }, { tag: 'yiftach-kitchen' });
+      trim.setColor(0.24, 0.17, 0.12);
+      trim.boxR(1.55, 1.1, D / 2 - 0.45, 0.06, 2.2, 0.95, 0);
     }
-    this.decor(e);
-    let u = 0.45;
-    let d = a(n ? 'charred' : 'wood');
-    d.setColor(n ? 0.8 : 0.85, n ? 0.8 : 0.72, n ? 0.8 : 0.58);
-    if (n) {
-      for (let e = 0; e < 9; e++) {
-        if (e !== 3 && e !== 6) {
-          d.box(-8 + e * 2 + 1, 0.39, -8.3, 1.9, 0.1, 5.6, {
-            uvs: 0.6,
-          });
+    this.decor(era);
+    let deckY = 0.45;
+    let deck = layer(burnt ? 'charred' : 'wood');
+    deck.setColor(burnt ? 0.8 : 0.85, burnt ? 0.8 : 0.72, burnt ? 0.8 : 0.58);
+    if (burnt) {
+      for (let plank = 0; plank < 9; plank++) {
+        if (plank !== 3 && plank !== 6) {
+          deck.box(-8 + plank * 2 + 1, 0.39, -8.3, 1.9, 0.1, 5.6, { uvs: 0.6 });
         }
       }
     } else {
-      d.box(0, 0.39, -8.3, 16, 0.12, 5.6, {
-        uvs: 0.6,
-      });
+      deck.box(0, 0.39, -8.3, 16, 0.12, 5.6, { uvs: 0.6 });
     }
-    a('stone').setColor(0.75, 0.72, 0.66);
-    a('stone').box(0, u / 2 - 0.4, -8.3, 16, 1.25, 5.4, {
-      top: false,
-    });
-    this.col(0, -8.3, 16, 5.6, -1, u, e, {
-      tag: 'deck',
-    });
-    for (let t = 0; t < 2; t++) {
-      d.box(5, 0.27 - t * 0.15, -11.35 - t * 0.35, 2.4, 0.08, 0.35);
-      this.col(5, -11.35 - t * 0.35, 2.4, 0.36, -1, 0.31 - t * 0.15, e, {
-        tag: 'step',
-        seeThrough: true,
-      });
+    layer('stone').setColor(0.75, 0.72, 0.66);
+    layer('stone').box(0, deckY / 2 - 0.4, -8.3, 16, 1.25, 5.4, { top: false });
+    this.col(0, -8.3, 16, 5.6, -1, deckY, era, { tag: 'deck' });
+    for (let step = 0; step < 2; step++) {
+      deck.box(5, 0.27 - step * 0.15, -11.35 - step * 0.35, 2.4, 0.08, 0.35);
+      this.col(5, -11.35 - step * 0.35, 2.4, 0.36, -1, 0.31 - step * 0.15, era, { tag: 'step', seeThrough: true });
     }
-    let f = a('trim');
-    f.setColor(0.2, 0.2, 0.2);
-    for (let t of [-8, 8]) {
-      f.box(t, 0.95, -8.3, 0.05, 1, 5.6);
-      this.col(t, -8.3, 0.1, 5.6, -0.55, 1.45, e, {
-        noStand: true,
-        seeThrough: true,
-      });
+    let deckTrim = layer('trim');
+    deckTrim.setColor(0.2, 0.2, 0.2);
+    for (let sideX of [-8, 8]) {
+      deckTrim.box(sideX, 0.95, -8.3, 0.05, 1, 5.6);
+      this.col(sideX, -8.3, 0.1, 5.6, -0.55, 1.45, era, { noStand: true, seeThrough: true });
     }
-    f.setColor(0.35, 0.28, 0.2);
-    for (let [e, t] of [
+    deckTrim.setColor(0.35, 0.28, 0.2);
+    for (let [postX, postZ] of [
       [-7.6, -10.9],
       [7.6, -10.9],
       [-2.6, -10.9],
     ]) {
-      f.box(e, 1.8499999999999999, t, 0.12, 2.8, 0.12);
+      deckTrim.box(postX, 1.8499999999999999, postZ, 0.12, 2.8, 0.12);
     }
-    this.col(-7.6, -10.9, 0.15, 0.15, -0.55, 3.25, e);
-    this.col(7.6, -10.9, 0.15, 0.15, -0.55, 3.25, e);
-    this.col(-2.6, -10.9, 0.15, 0.15, -0.55, 3.25, e);
-    if (n) {
-      let e = a('charred');
-      e.boxR(-6.9, 1.45, -10.75, 0.06, 1, 0.5, 0.2, {});
-      e.boxR(-3.1, 1.55, -10.75, 0.06, 0.8, 0.4, -0.3, {});
+    this.col(-7.6, -10.9, 0.15, 0.15, -0.55, 3.25, era);
+    this.col(7.6, -10.9, 0.15, 0.15, -0.55, 3.25, era);
+    this.col(-2.6, -10.9, 0.15, 0.15, -0.55, 3.25, era);
+    if (burnt) {
+      let charred = layer('charred');
+      charred.boxR(-6.9, 1.45, -10.75, 0.06, 1, 0.5, 0.2, {});
+      charred.boxR(-3.1, 1.55, -10.75, 0.06, 0.8, 0.4, -0.3, {});
     } else {
-      let e = a('plain');
-      for (let t = 0; t < 10; t++) {
-        let n = t / 9;
-        let r = Math.sin(n * Math.PI) * 0.75;
-        e.setColor(t % 2 ? 0.75 : 0.55, t % 2 ? 0.62 : 0.4, t % 2 ? 0.5 : 0.35);
-        e.box(-7.4 + n * 4.6, 1.95 - r, -10.6, 0.48, 0.03, 0.9);
+      let awning = layer('plain');
+      for (let slat = 0; slat < 10; slat++) {
+        let t = slat / 9;
+        let sag = Math.sin(t * Math.PI) * 0.75;
+        awning.setColor(slat % 2 ? 0.75 : 0.55, slat % 2 ? 0.62 : 0.4, slat % 2 ? 0.5 : 0.35);
+        awning.box(-7.4 + t * 4.6, 1.95 - sag, -10.6, 0.48, 0.03, 0.9);
       }
     }
-    a('stone').setColor(0.9, 0.86, 0.78);
-    a('stone').box(0, 0.35, -16.5, 22, 0.9, 0.5, {
-      uvs: 0.5,
-    });
-    this.col(0, -16.5, 22, 0.5, -1, 0.75, e);
-    a('stone').box(-5.5, 0.45, 11, 9, 1, 0.35, {
-      uvs: 0.5,
-    });
-    a('stone').box(7.2, 0.45, 11, 5.6, 1, 0.35, {
-      uvs: 0.5,
-    });
-    this.col(-5.5, 11, 9, 0.35, -1, 0.9, e);
-    this.col(7.2, 11, 5.6, 0.35, -1, 0.9, e);
-    a('stone').setColor(0.85, 0.82, 0.76);
-    a('stone').box(2, 0.04, 8.3, 1.4, 0.08, 5.4, {
-      uvs: 0.5,
-    });
+    layer('stone').setColor(0.9, 0.86, 0.78);
+    layer('stone').box(0, 0.35, -16.5, 22, 0.9, 0.5, { uvs: 0.5 });
+    this.col(0, -16.5, 22, 0.5, -1, 0.75, era);
+    layer('stone').box(-5.5, 0.45, 11, 9, 1, 0.35, { uvs: 0.5 });
+    layer('stone').box(7.2, 0.45, 11, 5.6, 1, 0.35, { uvs: 0.5 });
+    this.col(-5.5, 11, 9, 0.35, -1, 0.9, era);
+    this.col(7.2, 11, 5.6, 0.35, -1, 0.9, era);
+    layer('stone').setColor(0.85, 0.82, 0.76);
+    layer('stone').box(2, 0.04, 8.3, 1.4, 0.08, 5.4, { uvs: 0.5 });
   }
   party() {
-    let e = this.ctx;
-    let t = 0.45;
+    let ctx = this.ctx;
+    let deckY = 0.45;
     this.set('past', ['plain', 'trim', 'wood', 'bulb']);
-    let n = e.g('plain', 'past');
-    let r = e.g('trim', 'past');
-    let i = e.g('wood', 'past');
-    let a = e.g('bulb', 'past');
-    i.setColor(0.72, 0.52, 0.32);
-    i.box(4.6, 1.4, -7.9, 3, 0.08, 0.8, {
-      uvs: 0.6,
-    });
-    i.box(4.6, 0.95, -7.55, 3, 0.9, 0.06, {
-      uvs: 0.6,
-    });
-    for (let e of [-1.4, 1.4]) {
-      i.box(4.6 + e, 0.9199999999999999, -7.9, 0.08, 0.94, 0.7);
+    let plain = ctx.g('plain', 'past');
+    let trim = ctx.g('trim', 'past');
+    let wood = ctx.g('wood', 'past');
+    let bulb = ctx.g('bulb', 'past');
+    wood.setColor(0.72, 0.52, 0.32);
+    wood.box(4.6, 1.4, -7.9, 3, 0.08, 0.8, { uvs: 0.6 });
+    wood.box(4.6, 0.95, -7.55, 3, 0.9, 0.06, { uvs: 0.6 });
+    for (let dx of [-1.4, 1.4]) {
+      wood.box(4.6 + dx, 0.9199999999999999, -7.9, 0.08, 0.94, 0.7);
     }
-    this.col(4.6, -7.9, 3, 0.8, -0.55, 1.45, 'past', {
-      noStand: true,
-    });
-    n.setColor(0.95, 0.96, 0.97);
-    for (let [e, t] of [
+    this.col(4.6, -7.9, 3, 0.8, -0.55, 1.45, 'past', { noStand: true });
+    plain.setColor(0.95, 0.96, 0.97);
+    for (let [stackX, cupCount] of [
       [3.5, 9],
       [3.75, 7],
       [3.6, 8],
     ]) {
-      for (let r = 0; r < t; r++) {
-        n.cylinder(e + (r % 2) * 0.002, 1.45 + r * 0.035, -8.05 + (t === 7 ? 0.14 : t === 8 ? -0.12 : 0), 0.05 + r * 0.0005, 0.12, 8, {
-          top: r === t - 1,
-        });
+      for (let cup = 0; cup < cupCount; cup++) {
+        plain.cylinder(
+          stackX + (cup % 2) * 0.002,
+          1.45 + cup * 0.035,
+          -8.05 + (cupCount === 7 ? 0.14 : cupCount === 8 ? -0.12 : 0),
+          0.05 + cup * 0.0005,
+          0.12,
+          8,
+          { top: cup === cupCount - 1 },
+        );
       }
     }
-    let o = [
+    let bottleColors = [
       [0.1, 0.35, 0.12],
       [0.45, 0.25, 0.08],
       [0.85, 0.85, 0.9],
       [0.1, 0.1, 0.12],
     ];
-    for (let e = 0; e < 6; e++) {
-      n.setColor(...o[e % 4]);
-      n.cylinder(4.3 + e * 0.28, 1.45, -7.95, 0.045, 0.32, 6, {
-        top: true,
-      });
+    for (let i = 0; i < 6; i++) {
+      plain.setColor(...bottleColors[i % 4]);
+      plain.cylinder(4.3 + i * 0.28, 1.45, -7.95, 0.045, 0.32, 6, { top: true });
     }
-    n.setColor(0.75, 0.12, 0.1);
-    n.box(6.4, 0.7, -7.6, 0.7, 0.5, 0.45);
-    r.setColor(0.06, 0.06, 0.07);
-    r.box(-7.2, 1.05, -6.2, 0.55, 1.2, 0.5);
+    plain.setColor(0.75, 0.12, 0.1);
+    plain.box(6.4, 0.7, -7.6, 0.7, 0.5, 0.45);
+    trim.setColor(0.06, 0.06, 0.07);
+    trim.box(-7.2, 1.05, -6.2, 0.55, 1.2, 0.5);
     this.col(-7.2, -6.2, 0.55, 0.5, -0.55, 1.65, 'past');
     this.spots.speaker = this.W3(-7.2, 1.45, -6.2);
-    n.setColor(0.12, 0.12, 0.12);
-    n.box(6.2, 0.9, -10.1, 0.6, 0.08, 0.6);
-    n.box(6.2, 1.25, -10.38, 0.6, 0.7, 0.06);
-    for (let e of [-0.25, 0.25]) {
-      for (let t of [-0.25, 0.25]) {
-        n.box(6.2 + e, 0.67, -10.1 + t, 0.04, 0.45, 0.04);
+    plain.setColor(0.12, 0.12, 0.12);
+    plain.box(6.2, 0.9, -10.1, 0.6, 0.08, 0.6);
+    plain.box(6.2, 1.25, -10.38, 0.6, 0.7, 0.06);
+    for (let dx of [-0.25, 0.25]) {
+      for (let dz of [-0.25, 0.25]) {
+        plain.box(6.2 + dx, 0.67, -10.1 + dz, 0.04, 0.45, 0.04);
       }
     }
-    i.setColor(0.7, 0.55, 0.38);
-    i.box(7.2, 1.15, -9.4, 0.7, 0.05, 0.7);
-    i.box(7.2, 0.8, -9.4, 0.06, 0.7, 0.06);
-    n.setColor(0.8, 0.82, 0.85);
-    n.box(7.1, 1.19, -9.5, 0.5, 0.02, 0.4);
-    n.setColor(0.1, 0.1, 0.1);
-    n.box(7.35, 1.21, -9.3, 0.06, 0.05, 0.18);
-    this.col(6.2, -10.1, 0.65, 0.65, -0.55, 0.95, 'past', {
-      noStand: true,
-    });
-    this.col(7.2, -9.4, 0.7, 0.7, -0.55, 1.17, 'past', {
-      noStand: true,
-    });
-    a.setColor(5, 0.25, 0.3);
-    a.box(7.6, 2.85, -10.9, 0.18, 0.18, 0.18);
-    let s = this.W3(7.4, 2.75, -10.6);
-    e.emitter(
-      s.x,
-      s.y,
-      s.z,
-      16719920,
-      0.6,
-      7,
-      {
-        past: 1,
-        present: 0,
-      },
-      {
-        tag: 'barber-red',
-      },
-    );
-    this.spots.barberChair = this.W3(6.2, t, -10.1);
+    wood.setColor(0.7, 0.55, 0.38);
+    wood.box(7.2, 1.15, -9.4, 0.7, 0.05, 0.7);
+    wood.box(7.2, 0.8, -9.4, 0.06, 0.7, 0.06);
+    plain.setColor(0.8, 0.82, 0.85);
+    plain.box(7.1, 1.19, -9.5, 0.5, 0.02, 0.4);
+    plain.setColor(0.1, 0.1, 0.1);
+    plain.box(7.35, 1.21, -9.3, 0.06, 0.05, 0.18);
+    this.col(6.2, -10.1, 0.65, 0.65, -0.55, 0.95, 'past', { noStand: true });
+    this.col(7.2, -9.4, 0.7, 0.7, -0.55, 1.17, 'past', { noStand: true });
+    bulb.setColor(5, 0.25, 0.3);
+    bulb.box(7.6, 2.85, -10.9, 0.18, 0.18, 0.18);
+    let redLightPos = this.W3(7.4, 2.75, -10.6);
+    ctx.emitter(redLightPos.x, redLightPos.y, redLightPos.z, 16719920, 0.6, 7, { past: 1, present: 0 }, { tag: 'barber-red' });
+    this.spots.barberChair = this.W3(6.2, deckY, -10.1);
     this.spots.sparkPlug = this.W3(7, 1.21, -9.55);
-    n.setColor(0.95, 0.95, 0.93);
-    let c = rng(12);
-    for (let e = 0; e < 7; e++) {
-      let e = c.range(-8, 8);
-      let t = c.range(-15.5, -12.2);
-      let r = c() * 6;
-      let i = [e, t];
-      n.boxR(i[0], 0.45, i[1], 0.5, 0.05, 0.5, r, {});
-      n.boxR(i[0] - Math.sin(r) * 0.24, 0.78, i[1] - Math.cos(r) * 0.24, 0.5, 0.6, 0.04, r, {});
+    plain.setColor(0.95, 0.95, 0.93);
+    let rand = rng(12);
+    for (let i = 0; i < 7; i++) {
+      let chairX = rand.range(-8, 8);
+      let chairZ = rand.range(-15.5, -12.2);
+      let yaw = rand() * 6;
+      let seat = [chairX, chairZ];
+      plain.boxR(seat[0], 0.45, seat[1], 0.5, 0.05, 0.5, yaw, {});
+      plain.boxR(seat[0] - Math.sin(yaw) * 0.24, 0.78, seat[1] - Math.cos(yaw) * 0.24, 0.5, 0.6, 0.04, yaw, {});
     }
-    let l = [
+    let bulbColors = [
       [1.6, 0.85, 0.25],
       [1.5, 0.15, 0.3],
       [0.7, 0.25, 1.6],
       [1.4, 1, 0.35],
     ];
-    let u = [
+    let anchors = [
       [-7.6, -10.9, 2.9],
       [-6.5, -5.6, 2.8],
       [-2.6, -10.9, 2.9],
@@ -704,129 +495,154 @@ export class YiftachHouse {
       [5, -5.6, 2.8],
       [7.6, -10.9, 2.9],
     ];
-    for (let n = 0; n < u.length - 1; n++) {
-      let i = u[n];
-      let o = u[n + 1];
-      for (let e = 0; e <= 8; e++) {
-        let s = e / 8;
-        let c = i[0] + (o[0] - i[0]) * s;
-        let u = i[1] + (o[1] - i[1]) * s;
-        let d = t + i[2] + (o[2] - i[2]) * s - Math.sin(s * Math.PI) * 0.45;
-        let f = l[(n * 9 + e) % l.length];
-        a.setColor(...f);
-        a.box(c, d, u, 0.045, 0.06, 0.045);
-        r.setColor(0.1, 0.1, 0.1);
-        if (e < 8) {
-          let n = i[0] + (o[0] - i[0]) * ((e + 1) / 8);
-          let a = i[1] + (o[1] - i[1]) * ((e + 1) / 8);
-          let s = t + i[2] + (o[2] - i[2]) * ((e + 1) / 8) - Math.sin(((e + 1) / 8) * Math.PI) * 0.45;
-          let l = (c + n) / 2;
-          let f = (u + a) / 2;
-          let p = (d + s) / 2 + 0.05;
-          r.boxR(l, p, f, 0.01, 0.01, Math.hypot(n - c, a - u, s - d), Math.atan2(n - c, a - u), {});
+    for (let span = 0; span < anchors.length - 1; span++) {
+      let from = anchors[span];
+      let to = anchors[span + 1];
+      for (let k = 0; k <= 8; k++) {
+        let t = k / 8;
+        let bulbX = from[0] + (to[0] - from[0]) * t;
+        let bulbZ = from[1] + (to[1] - from[1]) * t;
+        let bulbY = deckY + from[2] + (to[2] - from[2]) * t - Math.sin(t * Math.PI) * 0.45;
+        let color = bulbColors[(span * 9 + k) % bulbColors.length];
+        bulb.setColor(...color);
+        bulb.box(bulbX, bulbY, bulbZ, 0.045, 0.06, 0.045);
+        trim.setColor(0.1, 0.1, 0.1);
+        if (k < 8) {
+          let nextX = from[0] + (to[0] - from[0]) * ((k + 1) / 8);
+          let nextZ = from[1] + (to[1] - from[1]) * ((k + 1) / 8);
+          let nextY = deckY + from[2] + (to[2] - from[2]) * ((k + 1) / 8) - Math.sin(((k + 1) / 8) * Math.PI) * 0.45;
+          let midX = (bulbX + nextX) / 2;
+          let midZ = (bulbZ + nextZ) / 2;
+          let midY = (bulbY + nextY) / 2 + 0.05;
+          trim.boxR(
+            midX,
+            midY,
+            midZ,
+            0.01,
+            0.01,
+            Math.hypot(nextX - bulbX, nextZ - bulbZ, nextY - bulbY),
+            Math.atan2(nextX - bulbX, nextZ - bulbZ),
+            {},
+          );
         }
       }
-      let s = this.W3((i[0] + o[0]) / 2, 2.75, (i[1] + o[1]) / 2);
-      if (n % 2 == 0) {
-        e.emitter(
-          s.x,
-          s.y,
-          s.z,
-          n % 4 == 0 ? 16757626 : 13802239,
+      let lightPos = this.W3((from[0] + to[0]) / 2, 2.75, (from[1] + to[1]) / 2);
+      if (span % 2 == 0) {
+        ctx.emitter(
+          lightPos.x,
+          lightPos.y,
+          lightPos.z,
+          span % 4 == 0 ? 16757626 : 13802239,
           0.5,
           8,
-          {
-            past: 1,
-            present: 0,
-          },
-          {
-            tag: 'string-lights',
-          },
+          { past: 1, present: 0 },
+          { tag: 'string-lights' },
         );
       }
     }
-    this.spots.yoavBar = this.W3(4.6, t, -7);
-    this.spots.dolevDance = this.W3(0.5, t, -9.6);
-    this.spots.omerBarber = this.W3(5.4, t, -10.5);
+    this.spots.yoavBar = this.W3(4.6, deckY, -7);
+    this.spots.dolevDance = this.W3(0.5, deckY, -9.6);
+    this.spots.omerBarber = this.W3(5.4, deckY, -10.5);
     this.spots.galEnter = this.W3(2, 0, 13.5);
     this.spots.gate = this.W3(2, 0, 11.5);
     this.spots.coffeeTable = this.W3(-3.2, 0.45, -2.2);
     this.spots.livingRoom = this.W3(-3, 0.06, -0.8);
     this.spots.frontDoor = this.W3(2, 0.06, 6.6);
-    this.spots.deckCenter = this.W3(-0.5, t, -8);
+    this.spots.deckCenter = this.W3(-0.5, deckY, -8);
     this.spots.wakeUp = this.W3(1.2, 0.06, -3);
     this.spots.yardView = this.W3(-1, 0, -14.5);
   }
-  decor(e) {
-    let t = this.ctx;
-    let n = e === 'present';
-    let r = (n) => t.g(n, e);
-    let i = rng(n ? 314 : 313);
-    this.set(e, ['trim', 'plain', 'wood', 'bulb', 'charred']);
-    let a = r('trim');
-    let o = r('plain');
-    let s = r('wood');
-    let c = r('bulb');
-    let l = r('charred');
-    let u = (e, t, n, r, i, a = 18) => {
-      for (let o = 0; o < a; o++) {
-        let s = (o / a) * Math.PI * 2;
-        let c = ((o + 1) / a) * Math.PI * 2;
-        e.tri([t, n, r], [t + Math.cos(s) * i, n + Math.sin(s) * i, r], [t + Math.cos(c) * i, n + Math.sin(c) * i, r]);
+  decor(era) {
+    let ctx = this.ctx;
+    let burnt = era === 'present';
+    let layer = (name) => ctx.g(name, era);
+    let rand = rng(burnt ? 314 : 313);
+    this.set(era, ['trim', 'plain', 'wood', 'bulb', 'charred']);
+    let trim = layer('trim');
+    let plain = layer('plain');
+    let wood = layer('wood');
+    let bulb = layer('bulb');
+    let charred = layer('charred');
+    let disc = (geo, cx, cy, z, radius, segments = 18) => {
+      for (let i = 0; i < segments; i++) {
+        let angle0 = (i / segments) * Math.PI * 2;
+        let angle1 = ((i + 1) / segments) * Math.PI * 2;
+        geo.tri(
+          [cx, cy, z],
+          [cx + Math.cos(angle0) * radius, cy + Math.sin(angle0) * radius, z],
+          [cx + Math.cos(angle1) * radius, cy + Math.sin(angle1) * radius, z],
+        );
       }
     };
-    let d = (e, t, n, r, i, a, o) => {
-      let s = Math.sin(i);
-      let c = Math.cos(i);
-      let l = Math.cos(i);
-      let u = -Math.sin(i);
-      e.quad(
-        [t - (l * o) / 2 - s * 0.02, n - (u * o) / 2 - c * 0.02, r],
-        [t + (l * o) / 2 - s * 0.02, n + (u * o) / 2 - c * 0.02, r],
-        [t + (l * o) / 2 + s * a, n + (u * o) / 2 + c * a, r],
-        [t - (l * o) / 2 + s * a, n - (u * o) / 2 + c * a, r],
+    let radialBar = (geo, cx, cy, z, angle, length, width) => {
+      let dirX = Math.sin(angle);
+      let dirY = Math.cos(angle);
+      let perpX = Math.cos(angle);
+      let perpY = -Math.sin(angle);
+      geo.quad(
+        [cx - (perpX * width) / 2 - dirX * 0.02, cy - (perpY * width) / 2 - dirY * 0.02, z],
+        [cx + (perpX * width) / 2 - dirX * 0.02, cy + (perpY * width) / 2 - dirY * 0.02, z],
+        [cx + (perpX * width) / 2 + dirX * length, cy + (perpY * width) / 2 + dirY * length, z],
+        [cx - (perpX * width) / 2 + dirX * length, cy - (perpY * width) / 2 + dirY * length, z],
       );
     };
     {
-      let e = 1.2;
-      let t = n ? 1.3 : 2.15;
-      let r = n ? l : a;
-      r.setColor(...(n ? [0.35, 0.33, 0.32] : [0.12, 0.1, 0.09]));
-      u(r, e, t, -5.385, 0.23);
-      o.setColor(...(n ? [0.3, 0.27, 0.24] : [0.93, 0.91, 0.86]));
-      u(o, e, t, -5.379, 0.2);
-      a.setColor(0.05, 0.05, 0.05);
-      for (let n = 0; n < 12; n++) {
-        let r = (n / 12) * Math.PI * 2;
-        d(a, e + Math.sin(r) * 0.165, t + Math.cos(r) * 0.165, -5.3759999999999994, r, n % 3 ? 0.012 : 0.025, n % 3 ? 0.008 : 0.014);
+      let clockX = 1.2;
+      let clockY = burnt ? 1.3 : 2.15;
+      let rim = burnt ? charred : trim;
+      rim.setColor(...(burnt ? [0.35, 0.33, 0.32] : [0.12, 0.1, 0.09]));
+      disc(rim, clockX, clockY, -5.385, 0.23);
+      plain.setColor(...(burnt ? [0.3, 0.27, 0.24] : [0.93, 0.91, 0.86]));
+      disc(plain, clockX, clockY, -5.379, 0.2);
+      trim.setColor(0.05, 0.05, 0.05);
+      for (let tick = 0; tick < 12; tick++) {
+        let tickAngle = (tick / 12) * Math.PI * 2;
+        radialBar(
+          trim,
+          clockX + Math.sin(tickAngle) * 0.165,
+          clockY + Math.cos(tickAngle) * 0.165,
+          -5.3759999999999994,
+          tickAngle,
+          tick % 3 ? 0.012 : 0.025,
+          tick % 3 ? 0.008 : 0.014,
+        );
       }
-      let i = ((11 + 58 / 60) / 12) * Math.PI * 2;
-      let s = (58 / 60) * Math.PI * 2;
-      let f = (7 / 60) * Math.PI * 2;
-      d(a, e, t, -5.373, i, 0.1, 0.018);
-      d(a, e, t, -5.3709999999999996, s, 0.15, 0.012);
-      c.setColor(2.2, 0.25, 0.15);
-      d(c, e, t, -5.369, f, 0.16, 0.005);
+      let hourAngle = ((11 + 58 / 60) / 12) * Math.PI * 2;
+      let minuteAngle = (58 / 60) * Math.PI * 2;
+      let secondAngle = (7 / 60) * Math.PI * 2;
+      radialBar(trim, clockX, clockY, -5.373, hourAngle, 0.1, 0.018);
+      radialBar(trim, clockX, clockY, -5.3709999999999996, minuteAngle, 0.15, 0.012);
+      bulb.setColor(2.2, 0.25, 0.15);
+      radialBar(bulb, clockX, clockY, -5.369, secondAngle, 0.16, 0.005);
     }
     {
-      let t = D / 2 - 0.29;
-      let r = 0.32;
-      if (n) {
-        l.setColor(0.55, 0.53, 0.5);
-        l.boxR(-3.4000000000000004 / 2, 0.18, 4.71, 2, 0.3, r, 0.25, {});
-        for (let e = 0; e < 14; e++) {
-          l.setColor(0.3 + i() * 0.2, 0.28, 0.26);
-          l.boxR(i.range(-2.7, -0.7), 0.1, t - i.range(0.2, 1.4), i.range(0.12, 0.24), 0.04, i.range(0.16, 0.22), i() * 3, {});
+      let shelfZ = D / 2 - 0.29;
+      let shelfDepth = 0.32;
+      if (burnt) {
+        charred.setColor(0.55, 0.53, 0.5);
+        charred.boxR(-3.4000000000000004 / 2, 0.18, 4.71, 2, 0.3, shelfDepth, 0.25, {});
+        for (let i = 0; i < 14; i++) {
+          charred.setColor(0.3 + rand() * 0.2, 0.28, 0.26);
+          charred.boxR(
+            rand.range(-2.7, -0.7),
+            0.1,
+            shelfZ - rand.range(0.2, 1.4),
+            rand.range(0.12, 0.24),
+            0.04,
+            rand.range(0.16, 0.22),
+            rand() * 3,
+            {},
+          );
         }
       } else {
-        s.setColor(0.42, 0.3, 0.2);
-        s.box(-2.68, 1, t, 0.04, 2, r);
-        s.box(-0.72, 1, t, 0.04, 2, r);
-        s.box(-3.4000000000000004 / 2, 1, 5.36, 2, 2, 0.02);
-        for (let e of [0.04, 0.52, 1, 1.48, 1.98]) {
-          s.box(-3.4000000000000004 / 2, e, t, 1.94, 0.03, r);
+        wood.setColor(0.42, 0.3, 0.2);
+        wood.box(-2.68, 1, shelfZ, 0.04, 2, shelfDepth);
+        wood.box(-0.72, 1, shelfZ, 0.04, 2, shelfDepth);
+        wood.box(-3.4000000000000004 / 2, 1, 5.36, 2, 2, 0.02);
+        for (let boardY of [0.04, 0.52, 1, 1.48, 1.98]) {
+          wood.box(-3.4000000000000004 / 2, boardY, shelfZ, 1.94, 0.03, shelfDepth);
         }
-        let e = [
+        let bookColors = [
           [0.55, 0.12, 0.1],
           [0.1, 0.22, 0.4],
           [0.85, 0.7, 0.3],
@@ -835,214 +651,178 @@ export class YiftachHouse {
           [0.3, 0.15, 0.35],
           [0.75, 0.35, 0.15],
         ];
-        for (let t of [0.055, 0.535, 1.015, 1.495]) {
-          let n = -2.64;
-          while (n < -0.82) {
-            let r = i.range(0.03, 0.07);
-            let a = i.range(0.22, 0.4);
-            if (i() < 0.08) {
-              n += i.range(0.1, 0.25);
+        for (let rowY of [0.055, 0.535, 1.015, 1.495]) {
+          let bookX = -2.64;
+          while (bookX < -0.82) {
+            let bookW = rand.range(0.03, 0.07);
+            let bookH = rand.range(0.22, 0.4);
+            if (rand() < 0.08) {
+              bookX += rand.range(0.1, 0.25);
               continue;
             }
-            o.setColor(...i.pick(e));
-            if (i() < 0.06) {
-              o.boxR(n + 0.05, t + 0.04, 5.19, 0.24, 0.05, 0.18, Math.PI / 2, {});
+            plain.setColor(...rand.pick(bookColors));
+            if (rand() < 0.06) {
+              plain.boxR(bookX + 0.05, rowY + 0.04, 5.19, 0.24, 0.05, 0.18, Math.PI / 2, {});
             } else {
-              o.box(n + r / 2, t + a / 2, 5.19, r, a, 0.22);
+              plain.box(bookX + bookW / 2, rowY + bookH / 2, 5.19, bookW, bookH, 0.22);
             }
-            n += r + 0.004;
+            bookX += bookW + 0.004;
           }
         }
       }
-      this.col(-3.4000000000000004 / 2, t, 2, 0.36, -1, n ? 0.4 : 2, e, {
-        noStand: true,
-      });
+      this.col(-3.4000000000000004 / 2, shelfZ, 2, 0.36, -1, burnt ? 0.4 : 2, era, { noStand: true });
     }
     {
-      let e = -6.4;
-      let r = -0.85;
-      if (n) {
-        l.setColor(0.45, 0.45, 0.45);
-        l.boxR(-5.9, 0.08, -0.6499999999999999, 1.4, 0.03, 0.03, 0.6, {});
-        l.cylinder(-5.300000000000001, 0.06, -0.25, 0.17, 0.2, 10, {
-          r2: 0.12,
-        });
+      let lampX = -6.4;
+      let lampZ = -0.85;
+      if (burnt) {
+        charred.setColor(0.45, 0.45, 0.45);
+        charred.boxR(-5.9, 0.08, -0.6499999999999999, 1.4, 0.03, 0.03, 0.6, {});
+        charred.cylinder(-5.300000000000001, 0.06, -0.25, 0.17, 0.2, 10, { r2: 0.12 });
       } else {
-        a.setColor(0.08, 0.08, 0.08);
-        a.cylinder(e, 0.06, r, 0.15, 0.03, 14);
-        a.cylinder(e, 0.09, r, 0.014, 1.45, 6, {
-          top: false,
-        });
-        o.setColor(0.95, 0.86, 0.66);
-        o.cylinder(e, 1.42, r, 0.2, 0.28, 16, {
-          top: false,
-          r2: 0.13,
-        });
-        c.setColor(3.2, 2.6, 1.6);
-        c.cylinder(e, 1.45, r, 0.06, 0.08, 8);
-        let n = this.W3(e, 1.5, r);
-        t.emitter(
-          n.x,
-          n.y,
-          n.z,
-          16763274,
-          0.3,
-          6,
-          {
-            past: 1,
-            present: 0,
-          },
-          {
-            tag: 'yiftach-floorlamp',
-          },
-        );
+        trim.setColor(0.08, 0.08, 0.08);
+        trim.cylinder(lampX, 0.06, lampZ, 0.15, 0.03, 14);
+        trim.cylinder(lampX, 0.09, lampZ, 0.014, 1.45, 6, { top: false });
+        plain.setColor(0.95, 0.86, 0.66);
+        plain.cylinder(lampX, 1.42, lampZ, 0.2, 0.28, 16, { top: false, r2: 0.13 });
+        bulb.setColor(3.2, 2.6, 1.6);
+        bulb.cylinder(lampX, 1.45, lampZ, 0.06, 0.08, 8);
+        let lampPos = this.W3(lampX, 1.5, lampZ);
+        ctx.emitter(lampPos.x, lampPos.y, lampPos.z, 16763274, 0.3, 6, { past: 1, present: 0 }, { tag: 'yiftach-floorlamp' });
       }
     }
-    for (let [t, r] of [
+    for (let [potX, potZ] of [
       [-0.95, -5.05],
       [0.95, D / 2 - 0.45],
     ]) {
-      o.setColor(...(n ? [0.25, 0.2, 0.17] : [0.68, 0.36, 0.22]));
-      o.cylinder(t, 0.06, r, 0.17, 0.36, 12, {
-        r2: 0.2,
-      });
-      if (n) {
-        l.setColor(0.2, 0.2, 0.2);
-        for (let e = 0; e < 4; e++) {
-          l.boxR(t + i.range(-0.1, 0.1), 0.5, r + i.range(-0.1, 0.1), 0.015, 0.3, 0.015, i() * 3, {});
+      plain.setColor(...(burnt ? [0.25, 0.2, 0.17] : [0.68, 0.36, 0.22]));
+      plain.cylinder(potX, 0.06, potZ, 0.17, 0.36, 12, { r2: 0.2 });
+      if (burnt) {
+        charred.setColor(0.2, 0.2, 0.2);
+        for (let i = 0; i < 4; i++) {
+          charred.boxR(potX + rand.range(-0.1, 0.1), 0.5, potZ + rand.range(-0.1, 0.1), 0.015, 0.3, 0.015, rand() * 3, {});
         }
       } else {
-        for (let e = 0; e < 9; e++) {
-          let n = (e / 9) * Math.PI * 2 + i() * 0.4;
-          let a = i.range(0.35, 0.6);
-          o.setColor(0.12 + i() * 0.08, 0.38 + i() * 0.15, 0.14);
-          o.boxR(t + Math.sin(n) * 0.14, 0.55 + i() * 0.35, r + Math.cos(n) * 0.14, 0.09, a, 0.02, n, {});
+        for (let leaf = 0; leaf < 9; leaf++) {
+          let leafYaw = (leaf / 9) * Math.PI * 2 + rand() * 0.4;
+          let leafLen = rand.range(0.35, 0.6);
+          plain.setColor(0.12 + rand() * 0.08, 0.38 + rand() * 0.15, 0.14);
+          plain.boxR(potX + Math.sin(leafYaw) * 0.14, 0.55 + rand() * 0.35, potZ + Math.cos(leafYaw) * 0.14, 0.09, leafLen, 0.02, leafYaw, {});
         }
       }
-      this.col(t, r, 0.4, 0.4, -1, 0.5, e, {
-        noStand: true,
-      });
+      this.col(potX, potZ, 0.4, 0.4, -1, 0.5, era, { noStand: true });
     }
-    let f = (e, t, r, i) => {
-      let a = n ? l : o;
-      a.setColor(...(n ? [0.18, 0.18, 0.18] : i));
-      a.cylinder(e, t, r, 0.034, 0.19, 8);
-      a.cylinder(e, t + 0.19, r, 0.034, 0.05, 8, {
-        r2: 0.014,
-      });
-      a.cylinder(e, t + 0.24, r, 0.014, 0.05, 6);
+    let bottle = (lx, ly, lz, color) => {
+      let geo = burnt ? charred : plain;
+      geo.setColor(...(burnt ? [0.18, 0.18, 0.18] : color));
+      geo.cylinder(lx, ly, lz, 0.034, 0.19, 8);
+      geo.cylinder(lx, ly + 0.19, lz, 0.034, 0.05, 8, { r2: 0.014 });
+      geo.cylinder(lx, ly + 0.24, lz, 0.014, 0.05, 6);
     };
-    let p = (e, t, r) => {
-      if (!n) {
-        o.setColor(0.85, 0.08, 0.08);
-        o.cylinder(e, t, r, 0.03, 0.1, 10, {
-          r2: 0.042,
-          top: false,
-        });
+    let cup = (lx, ly, lz) => {
+      if (!burnt) {
+        plain.setColor(0.85, 0.08, 0.08);
+        plain.cylinder(lx, ly, lz, 0.03, 0.1, 10, { r2: 0.042, top: false });
       }
     };
-    let m = [
+    let bottleColors = [
       [0.12, 0.3, 0.1],
       [0.35, 0.2, 0.08],
       [0.15, 0.25, 0.12],
       [0.75, 0.75, 0.7],
     ];
-    let h = 0.43;
-    f(-3.85, h, -2, m[0]);
-    f(-3.72, h, -2.45, m[1]);
-    f(-2.55, h, -2.42, m[2]);
-    p(-2.62, h, -1.95);
-    p(-3.95, h, -2.48);
-    p(-2.5, h, -2.1);
-    let g = 0.79;
-    f(3.55, g, -1.65, m[3]);
-    f(3.7, g, -1.2, m[0]);
-    f(2.35, g, -1.75, m[1]);
-    p(3.2, g, -1.75);
-    p(2.5, g, -1.15);
-    p(3.9, g, -1.5);
-    if (!n) {
-      o.setColor(0.86, 0.74, 0.55);
-      o.box(2.75, 0.81, -1.3, 0.42, 0.04, 0.42);
-      o.boxR(2.75, 0.99, -1.53, 0.42, 0.4, 0.015, 0, {});
-      o.setColor(0.85, 0.55, 0.2);
-      o.cylinder(2.75, 0.8300000000000001, -1.3, 0.17, 0.012, 14);
+    let coffeeTableY = 0.43;
+    bottle(-3.85, coffeeTableY, -2, bottleColors[0]);
+    bottle(-3.72, coffeeTableY, -2.45, bottleColors[1]);
+    bottle(-2.55, coffeeTableY, -2.42, bottleColors[2]);
+    cup(-2.62, coffeeTableY, -1.95);
+    cup(-3.95, coffeeTableY, -2.48);
+    cup(-2.5, coffeeTableY, -2.1);
+    let diningTableY = 0.79;
+    bottle(3.55, diningTableY, -1.65, bottleColors[3]);
+    bottle(3.7, diningTableY, -1.2, bottleColors[0]);
+    bottle(2.35, diningTableY, -1.75, bottleColors[1]);
+    cup(3.2, diningTableY, -1.75);
+    cup(2.5, diningTableY, -1.15);
+    cup(3.9, diningTableY, -1.5);
+    if (!burnt) {
+      plain.setColor(0.86, 0.74, 0.55);
+      plain.box(2.75, 0.81, -1.3, 0.42, 0.04, 0.42);
+      plain.boxR(2.75, 0.99, -1.53, 0.42, 0.4, 0.015, 0, {});
+      plain.setColor(0.85, 0.55, 0.2);
+      plain.cylinder(2.75, 0.8300000000000001, -1.3, 0.17, 0.012, 14);
     }
-    for (let e = 0; e < 6; e++) {
-      f(6.45 + i.range(-0.2, 0.2), 0.945, -3.7 + e * 0.22, i.pick(m));
+    for (let i = 0; i < 6; i++) {
+      bottle(6.45 + rand.range(-0.2, 0.2), 0.945, -3.7 + i * 0.22, rand.pick(bottleColors));
     }
-    if (!n) {
-      let e = [
+    if (!burnt) {
+      let shoeColors = [
         [0.95, 0.95, 0.95],
         [0.08, 0.08, 0.08],
         [0.95, 0.95, 0.95],
         [0.6, 0.12, 0.1],
       ];
-      for (let t = 0; t < 4; t++) {
-        o.setColor(...e[t]);
-        let n = 3 + t * 0.32;
-        let r = i.range(-0.3, 0.3);
-        o.boxR(n, 0.11, D / 2 - 0.5, 0.1, 0.08, 0.27, r, {});
-        o.boxR(n + 0.12, 0.11, D / 2 - 0.45, 0.1, 0.08, 0.27, r + 0.15, {});
+      for (let pair = 0; pair < 4; pair++) {
+        plain.setColor(...shoeColors[pair]);
+        let shoeX = 3 + pair * 0.32;
+        let shoeYaw = rand.range(-0.3, 0.3);
+        plain.boxR(shoeX, 0.11, D / 2 - 0.5, 0.1, 0.08, 0.27, shoeYaw, {});
+        plain.boxR(shoeX + 0.12, 0.11, D / 2 - 0.45, 0.1, 0.08, 0.27, shoeYaw + 0.15, {});
       }
     }
-    if (n) {
-      l.setColor(0.3, 0.28, 0.27);
-      l.box(-6.85, 1, -3, 0.04, 1.1, 0.3);
+    if (burnt) {
+      charred.setColor(0.3, 0.28, 0.27);
+      charred.box(-6.85, 1, -3, 0.04, 1.1, 0.3);
     } else {
-      o.setColor(0.42, 0.12, 0.12);
-      for (let e of [-2.98, -1.02]) {
-        o.box(-6.85, 1.6, e, 0.05, 1.95, 0.45);
+      plain.setColor(0.42, 0.12, 0.12);
+      for (let curtainZ of [-2.98, -1.02]) {
+        plain.box(-6.85, 1.6, curtainZ, 0.05, 1.95, 0.45);
       }
-      a.setColor(0.6, 0.55, 0.45);
-      a.box(-6.86, 2.6, -2, 0.03, 0.03, 2.6);
+      trim.setColor(0.6, 0.55, 0.45);
+      trim.box(-6.86, 2.6, -2, 0.03, 0.03, 2.6);
     }
   }
-  wallPhotos(e) {
-    let t = this.ctx;
-    for (let [n, r, i, a, o] of [
+  wallPhotos(castTextures) {
+    let ctx = this.ctx;
+    for (let [photoIndex, lz, ly, width, height] of [
       [4, -4.25, 1.75, 0.62, 0.78],
       [6, 0.35, 1.65, 0.5, 0.64],
     ]) {
-      let s = e.polaroids[n] || e.polaroids[0];
-      if (s) {
-        for (let e of ['past', 'present']) {
-          let n = e === 'present';
-          let c = new THREE.Mesh(
-            new THREE.PlaneGeometry(a, o),
-            new THREE.MeshStandardMaterial({
-              map: s,
-              roughness: 0.5,
-              color: n ? 2760216 : 16777215,
-            }),
+      let photoTex = castTextures.polaroids[photoIndex] || castTextures.polaroids[0];
+      if (photoTex) {
+        for (let era of ['past', 'present']) {
+          let burnt = era === 'present';
+          let photo = new THREE.Mesh(
+            new THREE.PlaneGeometry(width, height),
+            new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.5, color: burnt ? 2760216 : 16777215 }),
           );
-          if (n) {
-            c.position.copy(this.W3(-6.25, 0.1, r + 0.3));
-            c.rotation.set(-Math.PI / 2, 0, this.rot + 0.5 + r * 0.1);
+          if (burnt) {
+            photo.position.copy(this.W3(-6.25, 0.1, lz + 0.3));
+            photo.rotation.set(-Math.PI / 2, 0, this.rot + 0.5 + lz * 0.1);
           } else {
-            this.set(e, ['trim']);
-            let n = t.g('trim', e);
-            n.setColor(0.1, 0.08, 0.06);
-            n.box(-6.87, i, r, 0.04, o + 0.08, a + 0.08);
-            c.position.copy(this.W3(-6.845, i, r));
-            c.rotation.y = this.rot + Math.PI / 2;
+            this.set(era, ['trim']);
+            let frameGeo = ctx.g('trim', era);
+            frameGeo.setColor(0.1, 0.08, 0.06);
+            frameGeo.box(-6.87, ly, lz, 0.04, height + 0.08, width + 0.08);
+            photo.position.copy(this.W3(-6.845, ly, lz));
+            photo.rotation.y = this.rot + Math.PI / 2;
           }
-          t.addMesh(c, e);
+          ctx.addMesh(photo, era);
         }
       }
     }
   }
-  fridge(e) {
-    let t = this.ctx;
-    for (let e of ['past', 'present']) {
-      this.set(e, ['trim', 'charred']);
-      let n = e === 'past' ? t.g('trim', e) : t.g('charred', e);
-      n.setColor(...(e === 'past' ? [0.78, 0.8, 0.82] : [0.6, 0.6, 0.6]));
-      n.box(6.25, 0.95, 2.1, 0.9, 1.9, 0.85);
-      this.col(6.25, 2.1, 0.9, 0.85, -1, 1.9, e);
+  fridge(castTextures) {
+    let ctx = this.ctx;
+    for (let era of ['past', 'present']) {
+      this.set(era, ['trim', 'charred']);
+      let body = era === 'past' ? ctx.g('trim', era) : ctx.g('charred', era);
+      body.setColor(...(era === 'past' ? [0.78, 0.8, 0.82] : [0.6, 0.6, 0.6]));
+      body.box(6.25, 0.95, 2.1, 0.9, 1.9, 0.85);
+      this.col(6.25, 2.1, 0.9, 0.85, -1, 1.9, era);
     }
-    let n = e.polaroids;
-    let r = [
+    let polaroids = castTextures.polaroids;
+    let slots = [
       [0.35, 1.45, 1.8],
       [0.75, 1.5, 2.15],
       [1.15, 1.42, 1.85],
@@ -1052,95 +832,87 @@ export class YiftachHouse {
       [1.35, 1.06, 2.25],
     ];
     this.photoMeshes = [];
-    n.slice(0, r.length).forEach((e, n) => {
-      let [, i, a] = r[n];
-      for (let r of ['past', 'present']) {
-        let o = new THREE.Mesh(
+    polaroids.slice(0, slots.length).forEach((photoTex, index) => {
+      let [, ly, lz] = slots[index];
+      for (let era of ['past', 'present']) {
+        let photo = new THREE.Mesh(
           new THREE.PlaneGeometry(0.22, 0.27),
-          new THREE.MeshStandardMaterial({
-            map: e,
-            roughness: 0.6,
-            color: r === 'past' ? 16777215 : 3811872,
-          }),
+          new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.6, color: era === 'past' ? 16777215 : 3811872 }),
         );
-        let s = this.W3(5.79, i, a);
-        o.position.copy(s);
-        o.rotation.y = this.rot - Math.PI / 2;
-        o.rotation.z = (n % 2 ? 1 : -1) * 0.06 + (r === 'present' ? 0.3 : 0);
-        t.addMesh(o, r);
-        if (r === 'past') {
-          this.photoMeshes.push(o);
+        let pos = this.W3(5.79, ly, lz);
+        photo.position.copy(pos);
+        photo.rotation.y = this.rot - Math.PI / 2;
+        photo.rotation.z = (index % 2 ? 1 : -1) * 0.06 + (era === 'present' ? 0.3 : 0);
+        ctx.addMesh(photo, era);
+        if (era === 'past') {
+          this.photoMeshes.push(photo);
         }
       }
     });
     this.spots.fridge = this.W3(5.2, 0.06, 2.1);
   }
   explosion() {
-    let e = this.W3(-3.2, 1.3, -2.2);
+    let center = this.W3(-3.2, 1.3, -2.2);
     this.fireGroup = new THREE.Group();
     this.fireGroup.name = 'frozen-fireball';
-    let t = new Fireball(3.2, 4);
-    t.mesh.position.copy(e);
-    this.fireGroup.add(t.mesh);
-    this.fireballs = [t];
-    for (let [e, t, n, r, i, a] of [
+    let core = new Fireball(3.2, 4);
+    core.mesh.position.copy(center);
+    this.fireGroup.add(core.mesh);
+    this.fireballs = [core];
+    for (let [lx, ly, lz, radius, scaleY, scaleXZ] of [
       [-3, 1.3, -6.5, 1.8, 0.95, 1.3],
       [-7.6, 1.6, -2, 1.4, 0.9, 1],
       [-4, 1.6, 6.2, 1.2, 0.8, 1],
       [-3, 4.6, -2, 1.9, 1.3, 1.6],
     ]) {
-      let o = new Fireball(r, 3);
-      o.mesh.position.copy(this.W3(e, t, n));
-      o.mesh.scale.set(a, i, a);
-      o.frozenTime = 2 + e;
-      this.fireGroup.add(o.mesh);
-      this.fireballs.push(o);
+      let ball = new Fireball(radius, 3);
+      ball.mesh.position.copy(this.W3(lx, ly, lz));
+      ball.mesh.scale.set(scaleXZ, scaleY, scaleXZ);
+      ball.frozenTime = 2 + lx;
+      this.fireGroup.add(ball.mesh);
+      this.fireballs.push(ball);
     }
-    this.debris = new Debris(e, 240, 21);
+    this.debris = new Debris(center, 240, 21);
     this.fireGroup.add(this.debris.mesh);
     this.fireLight = new THREE.PointLight(16747066, 0, 40, 1.4);
-    this.fireLight.position.copy(e).add(new THREE.Vector3(0, 1.5, 0));
+    this.fireLight.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
     this.fireGroup.add(this.fireLight);
-    this.fireCenter = e;
-    this.fireCollider = this.ctx.colliders.circle(e.x, e.z, 2.2, this.y - 1, this.y + 6, {
-      era: 'past',
-      tag: 'fireball',
-      enabled: false,
-    });
+    this.fireCenter = center;
+    this.fireCollider = this.ctx.colliders.circle(center.x, center.z, 2.2, this.y - 1, this.y + 6, { era: 'past', tag: 'fireball', enabled: false });
   }
-  setFrozenExplosion(e, t = 0.35) {
-    this.fireGroup.visible = e;
-    this.fireCollider.enabled = e;
-    this.fireLight.intensity = e ? 34 : 0;
-    for (let e of this.fireballs) {
-      e.frozen = true;
+  setFrozenExplosion(visible, debrisProgress = 0.35) {
+    this.fireGroup.visible = visible;
+    this.fireCollider.enabled = visible;
+    this.fireLight.intensity = visible ? 34 : 0;
+    for (let ball of this.fireballs) {
+      ball.frozen = true;
     }
     this.fireballs[0].mesh.scale.setScalar(0.62);
-    let n = [
+    let sideScales = [
       [1.3, 0.95, 1.3],
       [1, 0.9, 1],
       [1, 0.8, 1],
       [1.6, 1.3, 1.6],
     ];
-    this.fireballs.slice(1).forEach((e, t) => e.mesh.scale.set(...n[t]));
-    this.debris.setProgress(t);
+    this.fireballs.slice(1).forEach((ball, i) => ball.mesh.scale.set(...sideScales[i]));
+    this.debris.setProgress(debrisProgress);
   }
-  animateExplosion(e) {
+  animateExplosion(elapsed) {
     this.fireGroup.visible = true;
-    let t = Math.min(1, e / 1.2);
-    for (let e of this.fireballs) {
-      e.frozen = false;
+    let growth = Math.min(1, elapsed / 1.2);
+    for (let ball of this.fireballs) {
+      ball.frozen = false;
     }
-    this.fireballs.forEach((e, n) => {
-      let r = n === 0 ? 0.1 + t * 1.1 : Math.max(0, (t - 0.2) * 1.3);
-      e.mesh.scale.setScalar(r * (n === 0 ? 1 : 1.2));
+    this.fireballs.forEach((ball, i) => {
+      let scale = i === 0 ? 0.1 + growth * 1.1 : Math.max(0, (growth - 0.2) * 1.3);
+      ball.mesh.scale.setScalar(scale * (i === 0 ? 1 : 1.2));
     });
-    this.debris.setProgress(Math.min(1, e / 2.5));
-    this.fireLight.intensity = Math.min(1, e * 3) * 150;
+    this.debris.setProgress(Math.min(1, elapsed / 2.5));
+    this.fireLight.intensity = Math.min(1, elapsed * 3) * 150;
   }
-  update(e) {
-    for (let t of this.fireballs) {
-      t.update(e);
+  update(time) {
+    for (let ball of this.fireballs) {
+      ball.update(time);
     }
   }
 }
