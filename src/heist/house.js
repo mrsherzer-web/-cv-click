@@ -220,6 +220,7 @@ const HHouse = {
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
     this._own = []; this._cars = []; this._lights = [];
     if (this.$) { this.$.root.remove(); this.$ = null; }
+    if (HHud.el && HHud.el.classList) HHud.el.classList.remove('hs-open', 'hs-pr', 'hs-ovm');
     this.members = []; this.driver = null; this.scene = null; this.owner = null; this.dog = null; this.S = null; this.loot = null; this.doors = null; this.nav = null;
     this._last = res;
     return res;
@@ -1555,7 +1556,7 @@ const HHouse = {
       else if (best.kind === 'gnome') text = t('hs_p_gnome'); else if (best.kind === 'paint') text = t('hs_p_paint'); else if (best.kind === 'safe') text = t('hs_p_safe');
       else if (best.kind === 'window') text = t('hs_p_window'); else if (best.kind === 'car') text = this.emptyHanded() ? t('hs_p_empty') : t('hs_p_leave');
     }
-    HHud.prompt(text ? (Input.touchMode ? '✋' : 'E') : null, text);
+    HHud.prompt(text ? (Input.touchMode ? '✋' : 'E') : null, text); this._promptOn = !!text;
     if (best && !busy && H.actionPressed()) this.doAct(A, best);
   },
   doAct(A, a) {
@@ -1915,7 +1916,7 @@ const HHouse = {
   },
   leave() {
     if (this.phase !== 'play') return;
-    this.phase = 'out'; this.S.outT = 2.6; this.S.outFade = false; HHud.prompt();
+    this.phase = 'out'; this.S.outT = 2.6; this.S.outFade = false; HHud.prompt(); this._promptOn = false;
     try { if (this.carRig && this.carRig.setLights) this.carRig.setLights(true); } catch (e) {}
     const r = this.result(), loud = this.S.loud;
     HHud.banner(t(loud ? 'hs_doneLoud' : 'hs_done'), loud ? t('hs_loudSub') : t('hs_doneSub'), loud ? 'red' : '', 2.2);
@@ -2098,7 +2099,7 @@ const HHouse = {
     this.cp = null; this.cs = null; if (D.role === 'in') { this.H.cam.yaw = D.h; this.H.cam.pitch = 0.2; }
     this.H.doFlash && this.H.doFlash(1, 1, 1, 0.35);
     if (!(window.HCrew && HCrew.active)) this.sfx('whoosh', null, { intensity: 0.4, vol: 0.5 });
-    HHud.prompt(); this._hk = {};
+    HHud.prompt(); this._promptOn = false; this._hk = {};
     try { if (this.o.onSwitch) this.o.onSwitch(id); } catch (e) { console.error(e); }
     return true;
   },
@@ -2146,7 +2147,7 @@ const HHouse = {
       : { kind, n: 3, nums: [10 + ((R() * 80) | 0), 5 + ((R() * 90) | 0), 10 + ((R() * 80) | 0)], i: 0, val: 0, vel: 0, tol: dolev ? 2.4 : 1.4, shake: 0, t: 0, inTol: false, drag: null };
     this.phase = 'mini'; this._int.pointerLock = false; if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
     A.busy = 1e6; A.busyPose = this.pose('pick', 'kneel'); A.after = null;
-    HHud.prompt(); this.mgOpen();
+    HHud.prompt(); this._promptOn = false; this.mgOpen();
   },
   endMini(ok, silent) {
     const g = this.mg; if (!g) return;
@@ -2215,16 +2216,16 @@ const HHouse = {
   #hs-ui .hs-eye::after { content:'👁'; font-size:26px; width:50px; height:50px; border-radius:50%; background: rgba(10,14,22,.85); display:flex; align-items:center; justify-content:center; }
   #hs-ui .hs-eye.cam { background: conic-gradient(#ffb02e calc(var(--k,0) * 360deg), rgba(10,14,22,.6) 0); }
   #hs-ui .hs-eye.cam::after { content:'📷'; }
-  #hs-ui .hs-bot { position:absolute; left:50%; bottom:40px; transform: translateX(-50%) scale(var(--u,1)); transform-origin: bottom center; display:flex; align-items:center; gap:14px; padding:8px 16px; border-radius:16px; background: rgba(8,12,20,.72); border:1px solid rgba(255,255,255,.1); white-space:nowrap; }
+  #hs-ui .hs-bot { position:absolute; left:50%; bottom:18px; transform: translateX(-50%) scale(var(--u,1)); transform-origin: bottom center; display:flex; align-items:center; gap:14px; padding:8px 16px; border-radius:16px; background: rgba(8,12,20,.72); border:1px solid rgba(255,255,255,.1); white-space:nowrap; }
   #hs-ui .hs-st { font: 900 14px/1 var(--body, system-ui); letter-spacing:2px; padding:5px 10px; border-radius:8px; background: rgba(255,255,255,.1); min-width:86px; text-align:center; }
   #hs-ui .hs-st.sneak { background:#2a6a4a; } #hs-ui .hs-st.run { background:#8a2a2a; }
   #hs-ui .hs-nz { display:flex; flex-direction:column; gap:3px; } #hs-ui .hs-nz small { font: 800 10px/1 var(--body, system-ui); letter-spacing:2px; color: rgba(210,225,255,.7); }
   #hs-ui .hs-nz em { width:110px; height:7px; border-radius:4px; background: rgba(255,255,255,.12); overflow:hidden; } #hs-ui .hs-nz em u { display:block; height:100%; width:0; background: linear-gradient(90deg,#9fe0ff,#ffd23f,#ff5a4a); transition: width .12s; }
   #hs-ui .hs-ic { font-size:18px; opacity:.35; } #hs-ui .hs-ic.on { opacity:1; }
   #hs-ui .hs-tot { font: 400 30px/1 'Bebas Neue', Impact, sans-serif; color:#7dffb0; direction:ltr; } #hs-ui .hs-kg { font: 700 12px/1 var(--body, system-ui); color: rgba(210,225,255,.8); direction:ltr; }
-  #hs-ui .hs-sub { position:absolute; left:50%; bottom:112px; transform: translateX(-50%); max-width:70%; text-align:center; font: 600 20px/1.35 var(--body, system-ui); text-shadow: 0 2px 4px #000, 0 0 10px #000; opacity:0; transition: opacity .25s; }
+  #hs-ui .hs-sub { position:absolute; left:50%; bottom: calc(26px + 60px * var(--u,1)); width:max-content; max-width:840px; transform: translateX(-50%) scale(var(--u,1)); transform-origin: bottom center; text-align:center; font: 600 20px/1.35 var(--body, system-ui); text-shadow: 0 2px 4px #000, 0 0 10px #000; opacity:0; transition: opacity .25s; }
   #hs-ui .hs-sub.on { opacity:1; } #hs-ui .hs-sub b { font-weight:900; margin: 0 6px; }
-  #hs-ui .hs-ov { position:absolute; left:50%; top:62px; transform: translateX(-50%); font: 900 14px/1 var(--body, system-ui); letter-spacing:4px; color:#7fd4ff; text-shadow: 0 0 10px rgba(127,212,255,.7); display:none; }
+  #hs-ui .hs-ov { position:absolute; left:50%; top:62px; transform: translateX(-50%) scale(var(--u,1)); transform-origin: top center; font: 900 14px/1 var(--body, system-ui); letter-spacing:4px; color:#7fd4ff; text-shadow: 0 0 10px rgba(127,212,255,.7); display:none; }
   #hs-ui .hs-ov small { display:block; margin-top:6px; letter-spacing:1px; color:#fff; font-weight:600; text-align:center; }
   #hs-ui .hs-ovf { position:absolute; inset:0; display:none; background: repeating-linear-gradient(0deg, rgba(127,212,255,.05) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 120px rgba(20,60,100,.6); }
   #hs-ui .hs-tb { position:absolute; right:150px; display:none; flex-direction:column; gap:12px; top:300px; pointer-events:auto; }
@@ -2244,8 +2245,20 @@ const HHouse = {
   #hs-ui .hs-mgb button { pointer-events:auto; font: 800 16px/1 var(--body, system-ui); padding:12px 20px; border-radius:12px; border:0; background:#ffd23f; color:#111; min-width:60px; }
   #hs-ui .hs-mgb button.x { background: rgba(255,255,255,.14); color:#fff; }
   #hs-ui .hs-mgb.shake { animation: hsShake .3s; } @keyframes hsShake { 25% { transform: translateX(-8px) scale(var(--u,1)); } 75% { transform: translateX(8px) scale(var(--u,1)); } }
-  #hhud.touch #hs-ui .hs-crew { top:150px; } #hhud.touch #hs-ui .hs-m { min-width:0; } #hhud.touch #hs-ui .hs-m div { display:none; }
-  #hhud.touch #hs-ui .hs-bot { bottom:8px; } #hhud.touch #hs-ui .hs-sub { bottom:80px; font-size:17px; }
+  #hhud.touch #hs-ui .hs-m { min-width:0; } #hhud.touch #hs-ui .hs-m div { display:none; }
+  /* phones: the crew portraits start below the pause button (top 18 + 84u, 52u tall), so a tap on one switches to her */
+  #hhud.touch #hs-ui .hs-crew { top: calc(28px + 136px * var(--u,1)); gap:5px; }
+  /* the bottom bands, from the bottom up: the status bar; the crew's subtitle (19 px x the stage scale on a phone, as the
+     story's); the E prompt. The help line takes the prompt's band while no prompt shows, and clears after a few seconds */
+  #hhud.touch #hs-ui .hs-bot { bottom:8px; } #hhud.touch #hs-ui .hs-sub { bottom: calc(14px + 60px * var(--u,1)); max-width:620px; font-size:19px; }
+  #hhud.hs-open .hh-prompt, #hhud.hs-open .hh-help { bottom: calc(32px + 114px * var(--u,1)); }
+  #hhud.hs-open.touch .hh-prompt, #hhud.hs-open.touch .hh-help { bottom: calc(20px + 112px * var(--u,1)); }
+  #hhud.hs-open.hs-pr:not(.hs-ovm) .hh-help { visibility:hidden; }
+  #hhud.hs-open.hs-ovm .hh-help { bottom:18px; } #hhud.hs-open.hs-ovm.touch .hh-help { bottom:8px; }
+  /* toasts: centred under Sami's bar (and the police clock), off the crew column and the touch buttons */
+  #hhud.hs-open .hh-toasts, [dir] #hhud.hs-open .hh-toasts { left:50%; right:auto; top: calc(70px + 44px * var(--u,1)); transform: translateX(-50%); align-items:center; }
+  #hhud.hs-open .hh-toasts .hh-toast:nth-last-child(n+3) { display:none; }
+  #hhud.hs-open.hs-ovm .hh-toasts, [dir] #hhud.hs-open.hs-ovm .hh-toasts { top: calc(80px + 70px * var(--u,1)); }   /* under the OVERWATCH title */
   `,
   ui() {
     if (!document.getElementById('hs-style')) { const st = document.createElement('style'); st.id = 'hs-style'; st.textContent = this.CSS; document.head.appendChild(st); }
@@ -2258,6 +2271,7 @@ const HHouse = {
       <div class="hs-tb"><button class="b-tor">🔦</button><button class="b-cmd">👥</button><button class="b-tre">🦴</button></div>
       <div class="hs-mg"><div class="hs-mgb"><h3></h3><p></p><svg viewBox="-130 -130 260 260"></svg><div class="row pins"></div><div class="row"><button class="go"></button><button class="x">✕</button></div></div></div>`;
     const host = HHud.el || this.H.stage; host.insertBefore(root, host.firstChild);
+    if (HHud.el && HHud.el.classList) { HHud.el.classList.add('hs-open'); HHud.el.classList.remove('hs-pr', 'hs-ovm'); }
     const q = s => root.querySelector(s);
     this.$ = { root, crew: q('.hs-crew'), own: q('.hs-own'), ownIc: q('.hs-own .ic'), ownT: q('.hs-own .tx'), ownB: q('.hs-own em u'), pol: q('.hs-pol'), polL: q('.hs-pol small'), polT: q('.hs-pol b'),
       eye: q('.hs-eye'), ov: q('.hs-ov'), ovf: q('.hs-ovf'), sub: q('.hs-sub'), st: q('.hs-st'), nzL: q('.hs-nz small'), nz: q('.hs-nz em u'), tor: q('.hs-ic.tor'), tre: q('.hs-ic.tre small'), treI: q('.hs-ic.tre'), tot: q('.hs-tot'), kg: q('.hs-kg'), bot: q('.hs-bot'),
@@ -2321,7 +2335,12 @@ const HHouse = {
     set('eye', Math.round(eyeK * 40) + (se > 0.02 ? 's' : 'c'), () => { $.eye.style.opacity = eyeK > 0 ? 1 : 0; $.eye.style.setProperty('--k', eyeK.toFixed(3)); $.eye.classList.toggle('cam', !(se > 0.02)); });
     // the bottom bar
     const ov = A.role === 'ov';
-    set('ov', ov ? 1 : 0, v => { $.ov.style.display = v ? 'block' : 'none'; $.ovf.style.display = v ? 'block' : 'none'; $.bot.style.display = v ? 'none' : 'flex'; $.tb.style.visibility = v ? 'hidden' : 'visible'; HHud.help(t(v ? (Input.touchMode ? 'hs_helpOT' : 'hs_helpO') : (Input.touchMode ? 'hs_helpT' : 'hs_help'))); });
+    set('ov', ov ? 1 : 0, v => { $.ov.style.display = v ? 'block' : 'none'; $.ovf.style.display = v ? 'block' : 'none'; $.bot.style.display = v ? 'none' : 'flex'; $.tb.style.visibility = v ? 'hidden' : 'visible';
+      if (HHud.el) HHud.el.classList.toggle('hs-ovm', !!v);
+      this._help = t(v ? (Input.touchMode ? 'hs_helpOT' : 'hs_helpO') : (Input.touchMode ? 'hs_helpT' : 'hs_help')); this._helpT = 9; HHud.help(this._help); });
+    // the help line fades after a few seconds (it comes back each time you switch between the van and the house)
+    if (this._helpT > 0) { this._helpT -= rdt; if (this._helpT <= 0) { const el = HHud.$ && HHud.$.help; if (el && el.textContent === this._help) HHud.help(''); } }
+    set('pr', this._promptOn ? 1 : 0, v => { if (HHud.el) HHud.el.classList.toggle('hs-pr', !!v); });
     if (ov) set('ovf', S.ovFloor, v => { $.ov.innerHTML = ''; $.ov.textContent = t('hs_ov_title'); const s = document.createElement('small'); s.textContent = t(v ? 'hs_ov_floor1' : 'hs_ov_floor0'); $.ov.appendChild(s); });
     else {
       const stc = A.run ? 'run' : A.stance;
