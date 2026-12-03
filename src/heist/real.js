@@ -35,7 +35,7 @@ const HReal = {
       grade: { sat: 1.05, con: 1.06, sh: '#a9a6ff', hi: '#ffd9c2', lift: 0.012, warm: 0.0 } },
     { tod: 0.5, // dusk: the sun just set, an orange band under a deep blue, the lamps come on
       sky: { zen: '#18245a', hor: '#ff7a3a', horSun: '#ff8a44', anti: '#4a4a86', belt: '#9a6c9a', earth: '#2a3060', cloudLit: '#ff8a6a', cloudDark: '#2a2450', ground: '#151218', haze: '#6a5470', glow: 0.55, cloud: 0.45, pano: 'night', panoGain: 1.25, panoK: 0.7, tint: '#ffffff', colz: 0, dome: 1 },
-      sunI: 0.0, sunCol: '#ff8a50', hemiI: 0.4, hemiS: '#8a86d8', hemiG: '#2a1a24', envI: 0.85, fog: '#5a4a6a', fogD: 0.0030, fogH: 0.012, exp: 1.05,
+      sunI: 0.0, sunCol: '#ff8a50', hemiI: 0.26, hemiS: '#8a86d8', hemiG: '#2a1a24', envI: 0.72, fog: '#5a4a6a', fogD: 0.0015, fogH: 0.012, exp: 1.0,
       wet: 0.58, rough: 0.36, bloomTh: 1.15, bloom: 0.7, shaft: 0.0, flare: 0.0, lamp: 0.85, stars: 0.25, sunDisc: 0.0,
       grade: { sat: 1.06, con: 1.05, sh: '#a8a2ff', hi: '#ffd0b0', lift: 0.014, warm: 0.2 } },
     { tod: 1, // golden hour: the video
@@ -49,7 +49,7 @@ const HReal = {
       wet: 0.15, rough: 0.6, bloomTh: 2.2, bloom: 0.35, shaft: 0.15, flare: 0.1, lamp: 0.0, stars: 0.0, sunDisc: 1.0,
       grade: { sat: 1.02, con: 1.04, sh: '#c8ccff', hi: '#fff4e8', lift: 0.01, warm: 0.1 } },
   ],
-  INTERIOR: { exp: 1.0, bloomTh: 1.4, bloom: 0.6, grade: { sat: 1.04, con: 1.06, sh: '#b0a8ff', hi: '#ffe2c4', lift: 0.012, warm: 0.3 } },
+  INTERIOR: { exp: 1.0, bloomTh: 1.4, bloom: 0.5, grade: { sat: 1.02, con: 1.12, sh: '#c2c0e4', hi: '#ffe6d0', lift: 0.006, warm: 0.25 } },
   PRESET_TOD: { golden: 1, dusk: 0.5, night: 0 },
   // the photo panoramas: where their sun / horizon sit (texture coords, t from the bottom) and their angular scale
   PANO: {
@@ -270,18 +270,20 @@ const HReal = {
     const crt = new T.WebGLCubeRenderTarget(res, { type: H.hdrType || T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, encoding: T.LinearEncoding });
     const cc = new T.CubeCamera(o.near || 0.1, o.far || Math.max(30, (o.size || 12) * 4), crt);
     const p = o.probe || new T.Vector3(0, 1.6, 0); cc.position.copy(p); scene.add(cc);
-    const pm = new T.PMREMGenerator(r);
+    const pm = new T.PMREMGenerator(r), keepI = new Map(), ki = o.intensity !== undefined ? o.intensity : 0.55;
     const h = { env: null, scene, cube: cc,
       update: () => {
         const was = scene.environment, tm = r.toneMapping, oe = r.outputEncoding, rt = r.getRenderTarget(), sm = r.shadowMap.autoUpdate;
         r.toneMapping = T.NoToneMapping; r.shadowMap.autoUpdate = true; cc.update(r, scene); r.toneMapping = tm; r.outputEncoding = oe; r.shadowMap.autoUpdate = sm; r.setRenderTarget(rt);
         const old = h.env; h.env = pm.fromCubemap(crt.texture).texture; scene.environment = h.env;
         if (o.replace) scene.traverse(m => { const ms = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []; for (const x of ms) if (x && x.envMap === H.env) { x.envMap = h.env; x.needsUpdate = true; } else if (x && old && x.envMap === old) x.envMap = h.env; });
-        if (o.intensity !== undefined) scene.traverse(m => { if (m.material && m.material.envMapIntensity !== undefined && !m.material.userData.rlKeepEnvI) m.material.envMapIntensity = o.intensity; });
+        // the probe already holds the lit room (one bounce), so it lights at a fraction (each material's own value is kept and restored)
+        scene.traverse(m => { const ms = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+          for (const x of ms) if (x && x.envMapIntensity !== undefined && !x.userData.rlKeepEnvI) { if (!keepI.has(x)) keepI.set(x, x.envMapIntensity); x.envMapIntensity = keepI.get(x) * ki; } });
         if (old && old !== was) old.dispose(); else if (old) old.dispose();
         return h.env;
       },
-      dispose: () => { scene.remove(cc); crt.dispose(); if (h.env) { if (scene.environment === h.env) scene.environment = null; h.env.dispose(); } pm.dispose(); },
+      dispose: () => { for (const [x, v] of keepI) x.envMapIntensity = v; keepI.clear(); scene.remove(cc); crt.dispose(); if (h.env) { if (scene.environment === h.env) scene.environment = null; h.env.dispose(); } pm.dispose(); },
     };
     h.update();
     return h;
@@ -546,7 +548,7 @@ ${this._orig.fog_fragment}
           float anti = pow(1.0 - tw, 1.6);
           col = mix(col, u_earth, anti * (1.0 - smoothstep(0.0, 0.07, e)) * 0.75);
           col = mix(col, u_belt, anti * smoothstep(0.04, 0.1, e) * (1.0 - smoothstep(0.12, 0.34, e)) * 0.65);
-          col += u_horSun * (pow(cs, 5.0) * 0.32 + pow(cs, 32.0) * 0.42 + pow(cs, 260.0) * 1.4 + pow(cs, 4000.0) * 3.0) * uGlow;
+          col += u_horSun * (pow(cs, 5.0) * 0.32 + pow(cs, 32.0) * 0.42 + pow(cs, 260.0) * 1.4) * uGlow;
           // layered stratus / altocumulus, lit from below near the sun
           vec2 cp = d.xz / (h + 0.06);
           float c1 = fbm(cp * vec2(0.55, 1.6) + vec2(3.1, 7.7)), c2 = fbm(cp * 2.4 + vec2(c1 * 1.5, 0.0));
@@ -568,7 +570,7 @@ ${this._orig.fog_fragment}
             float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722)); pc = mix(pc, pl * uTintP / max(dot(uTintP, vec3(0.2126, 0.7152, 0.0722)), 1e-3), uColz);
             float w = uPanoK * (1.0 - smoothstep(0.86, 1.0, pu.y)) * smoothstep(-0.2, 0.6, psi);
             if (uFlat < 0.5) w *= 1.0 - smoothstep(uPanoU * 0.32, uPanoU * 0.5, abs(az));
-            pc += u_horSun * (pow(cs, 260.0) * 1.2 + pow(cs, 4000.0) * 3.0) * uGlow;
+            pc += u_horSun * pow(cs, 260.0) * 1.2 * uGlow;
             col = mix(col, pc, w);
           }
           // below the horizon: the haze band, then the ground / sea bounce
@@ -687,7 +689,7 @@ ${this._orig.fog_fragment}
             #ifdef RL_D
             { vec3 rlWP = cameraPosition + vRlView * mat3(viewMatrix); diffuseColor.rgb *= mix(0.6, 0.86, smoothstep(0.1, 3.0, rlWP.y)); }
             #endif`)
-          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.62, rlGlass);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.38, rlGlass);')
           .replace('#include <normal_fragment_maps>', nm ? T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv * vec2( 16.0, 14.0 ) )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - rlGlass);') : '#include <normal_fragment_maps>');
       };
       m.customProgramCacheKey = () => 'rlFacade' + nm; m.needsUpdate = true;
