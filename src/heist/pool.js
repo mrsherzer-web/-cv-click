@@ -541,7 +541,7 @@ Object.assign(HPool, {
       vec3 Tr = exp(-uSig * L);
       col = col * Tr + uScat * (1.0 - Tr);
       // bodies (not the tiles): the lit pool's turquoise veil over them, thicker with the path
-      if (caus < 0.9) col = mix(col, uScat * 3.2 + uSunCol * vec3(0.01, 0.05, 0.055), (1.0 - exp(-L * 0.7)) * 0.75);
+      if (caus < 0.9 && above > 0.5) col = mix(col, uScat * 2.6 + uSunCol * vec3(0.006, 0.035, 0.04), (1.0 - exp(-L * 0.6)) * 0.5);
       return col;
     }`,
   // the basin: refraction of the tiles through the waves, caustics, pool lights, absorption along the view path
@@ -584,6 +584,10 @@ Object.assign(HPool, {
             .replace('#include <project_vertex>', '#include <project_vertex>\nvPlW = (modelMatrix * vec4(transformed, 1.0)).xyz; plApparent(vPlW, mvPosition, gl_Position, 0.45);');
           if (sh.fragmentShader.indexOf('gl_FragColor = vec4( outgoingLight, diffuseColor.a );') < 0) return;
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + G)
+            // under the surface the paint / clear coat mirrors the turquoise pool, not the sky
+            .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+              if (vPlW.y < uWY && vPlW.x > uRect.x - 0.02 && vPlW.z > uRect.y - 0.02 && vPlW.x < uRect.x + uRect.z + 0.02 && vPlW.z < uRect.y + uRect.w + 0.02) {
+                reflectedLight.indirectSpecular = dot(reflectedLight.indirectSpecular, vec3(0.3, 0.5, 0.2)) * vec3(0.05, 0.24, 0.28); reflectedLight.directSpecular *= 0.6; }`)
             .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight = plUnder(outgoingLight, vPlW, inverseTransformDirection(normal, viewMatrix), 0.7);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
         };
         m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + '|plSub'; };
