@@ -330,7 +330,7 @@ const HPool = {
         const r = orig.apply(this, arguments), U = P._wu; if (U) U.uReflOn.value = 0;
         if (r !== true || !P.built || !U) return r;
         const c = this.camera.position;
-        if (!(c.x > 262 && c.x < 352 && c.z > 135 && c.z < 230 && c.y > P.WY + 0.03 && window.HReal && HReal.on && HReal.outdoor && HReal.reflMask)) return r; // med: no club in the image
+        if (!(c.x > 262 && c.x < 352 && c.z > 135 && c.z < 230 && c.y > P.WY + 0.03 && this.postFx && this.postFx.reflMask)) return r; // HReal on high renders every layer into the mirror; med: no club in it
         const rc = this.reflCam; rc.projectionMatrix.copy(this.camera.projectionMatrix);
         pt.set(0, P.WY + 0.003, 0); pl.setFromNormalAndCoplanarPoint(n, pt); pl.applyMatrix4(rc.matrixWorldInverse);
         cl.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant);
