@@ -1550,17 +1550,17 @@ const HHouse = {
     let text = null;
     if (best) {
       const it = best.it, d = best.d;
-      if (best.kind === 'loot') text = A.w + it.kg > A.cap ? t('hs_p_full') : t('hs_p_take', { n: t('hs_l_' + it.id), v: this.money(it.value), w: it.kg });
+      if (best.kind === 'loot') text = A.w + it.kg > A.cap ? (A.w < A.cap - 0.05 ? t('hs_p_heavy', { n: this.kgLeft(A) }) : t('hs_p_full')) : t('hs_p_take', { n: t('hs_l_' + it.id), v: this.money(it.value), w: it.kg });
       else if (best.kind === 'door') text = d.locked ? (d.lock === 'key' && S.key ? t('hs_p_key') : t('hs_p_lock')) : d.target > 0.5 ? t('hs_p_close') : d.kind === 'slide' ? t('hs_p_slide') : d.kind === 'gate' ? t('hs_p_gate') : t('hs_p_door');
       else if (best.kind === 'gnome') text = t('hs_p_gnome'); else if (best.kind === 'paint') text = t('hs_p_paint'); else if (best.kind === 'safe') text = t('hs_p_safe');
-      else if (best.kind === 'window') text = t('hs_p_window'); else if (best.kind === 'car') text = t('hs_p_leave');
+      else if (best.kind === 'window') text = t('hs_p_window'); else if (best.kind === 'car') text = this.emptyHanded() ? t('hs_p_empty') : t('hs_p_leave');
     }
     HHud.prompt(text ? (Input.touchMode ? '✋' : 'E') : null, text);
     if (best && !busy && H.actionPressed()) this.doAct(A, best);
   },
   doAct(A, a) {
     const S = this.S, C = this.C;
-    if (a.kind === 'loot') { if (A.w + a.it.kg > A.cap) { this.toast(t('hs_full'), '#ff8a5c'); return; } this.busy(A, 0.75, this.pose('pick', 'kneel'), () => this.take(a.it.id, A.id)); return; }
+    if (a.kind === 'loot') { if (A.w + a.it.kg > A.cap) { this.toast(A.w < A.cap - 0.05 ? t('hs_heavy', { n: this.kgLeft(A) }) : t('hs_full'), '#ff8a5c'); return; } this.busy(A, 0.75, this.pose('pick', 'kneel'), () => this.take(a.it.id, A.id)); return; }
     if (a.kind === 'door') {
       const d = a.d;
       if (d.locked) { if (d.lock === 'key' && S.key) { d.locked = false; this.sfx('doorLatch', 'door', { vol: 0.5 }); this.navBuild(); this.openDoor(d, true, A); } else this.startMini('lock', d); return; }
@@ -1570,8 +1570,11 @@ const HHouse = {
     if (a.kind === 'paint') { this.busy(A, 0.5, 'point', () => { S.painting = true; this.sfx('chairScrape', 'scrape', { vol: 0.4 }); this.noise(A.x, A.z, 0, 2, 0.02, 'step'); }); return; }
     if (a.kind === 'safe') { this.startMini('safe', null); return; }
     if (a.kind === 'window') { const tx = a.out ? 7.4 : 8.6; this.busy(A, 0.55, 'kneel', () => { A.x = tx; A.z = 2.9; A.vx = A.vz = 0; this.noise(A.x, A.z, 0, 2.6, 0.04, 'step'); this.sfx('scrape', null, { vol: 0.4 }); this.cp = null; this.cs = null; }); return; }
-    if (a.kind === 'car') { this.leave(); }
+    if (a.kind === 'car') { if (this.emptyHanded()) { this.toast(t('hs_empty'), '#ff8a5c'); this.sfx('ui', null, { vol: 0.3 }); return; } this.leave(); }
   },
+  kgLeft(A) { return Math.max(0, Math.round((A.cap - A.w) * 10) / 10); },
+  // nothing in the bags and the job is still quiet: the car will not leave yet (a loud job may run for it empty-handed)
+  emptyHanded() { return !this.S.loud && !this.members.some(m => m.role === 'in' && (m.v || 0) > 0); },
   busy(A, t0, pose, fn) { A.busy = t0; A.busyPose = pose; A.after = fn; A.busyT = t0; },
   openDoor(d, open, who) {
     d.target = open ? 1 : 0;
