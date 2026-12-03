@@ -72,7 +72,7 @@ export class Player {
 
     // Phone flashlight: warm spot with a cookie texture; shadows only on higher quality presets.
     const quality = game.renderer.q;
-    this.flashlight = new THREE.SpotLight(0xfff1dc, 0, 46, 0.52, 0.55, 1.5);
+    this.flashlight = new THREE.SpotLight(0xfff1dc, 0, 52, 0.56, 0.6, 1.35);
     this.flashlight.map = game.world.tex.get('flashlightCookie');
     this.flashlight.castShadow = !!quality.flashShadow;
     this.flashShadowBuilt = !!quality.flashShadow;
@@ -647,7 +647,7 @@ export class Player {
     // Below 15% battery the beam randomly dips to 15% brightness.
     const flicker = this.battery < 15 && Math.random() < 0.06 ? 0.15 : 1;
     const beamOn = this.flashlightOn && this.battery > 0;
-    flashlight.intensity = damp(flashlight.intensity, beamOn ? flicker * 70 : 0, 25, dt);
+    flashlight.intensity = damp(flashlight.intensity, beamOn ? flicker * 130 : 0, 25, dt);
     this.led.material.color.setScalar(beamOn ? 3 : 0.1);
     const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     // The beam starts at the phone (camera-local offset in first person, the body's right hand
