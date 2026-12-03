@@ -4,7 +4,7 @@
 // contact sheet.
 import * as THREE from 'three';
 import { Character } from '../../src/entities/Character.js';
-import { CAST, ORDER, loadCast } from '../../src/game/Cast.js';
+import { CAST, ORDER, loadCast, drawFace } from '../../src/game/Cast.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -34,7 +34,10 @@ const torch = new THREE.SpotLight(0xfff1dc, 0, 30, 0.5, 0.6, 1.35);
 scene.add(hemi, sun, torch, torch.target);
 
 const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 100);
-const quality = new URLSearchParams(location.search).get('q') || 'medium';
+const params = new URLSearchParams(location.search);
+const quality = params.get('q') || 'medium';
+// ?faces=drawn shows the cast as it looks when the private photos are missing
+const drawnFaces = params.get('faces') === 'drawn';
 const fakeWorld = { qualityName: quality, groundAt: () => 0, colliders: { resolve: (x, z) => ({ x, z }) } };
 
 const V = (window.V = { chars: {}, ready: false, THREE, scene, renderer, camera, sun, hemi });
@@ -169,7 +172,8 @@ V.stats = () => {
   const cast = await loadCast();
   const t0 = performance.now();
   ORDER.forEach((id) => {
-    const c = new Character(CAST[id], cast.faces[id], { world: fakeWorld, noPhone: id === 'yiftach' });
+    const faceTex = drawnFaces ? drawFace(CAST[id]).tex : cast.faces[id];
+    const c = new Character(CAST[id], faceTex, { world: fakeWorld, noPhone: id === 'yiftach' });
     scene.add(c.root);
     V.chars[id] = c;
   });

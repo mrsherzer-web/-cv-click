@@ -3,7 +3,7 @@
 // takes seconds instead of minutes).
 //
 //   npx vite build --config tools/charview/vite.config.js
-//   node tools/charview/shoot.cjs --out /tmp/charview [--q low] [--size 1600x900] [--sheets sheets.json]
+//   node tools/charview/shoot.cjs --out /tmp/charview [--q low] [--faces drawn] [--size 1600x900] [--sheets sheets.json]
 //
 // sheets.json: [{ "name": "faces", "eval": "js run in the page; must end by calling V.grid(...)" }].
 // Without --sheets a default set is rendered (line-up, faces, head angles, bodies, poses, walk,
@@ -18,6 +18,7 @@ const dir = path.resolve(arg('dir', 'dist-charview'));
 const out = arg('out', '/tmp/charview');
 const [W, H] = arg('size', '1600x900').split('x').map(Number);
 const q = arg('q', 'medium');
+const faces = arg('faces', 'photo');
 const ids = "['gal','omer','yoav','dolev','yiftach']";
 // Rows of full-body views of everybody: one row per camera angle.
 const rows = (angles, dist = 3.9, fov = 30, ty = 0.9) => `[${angles.join(',')}].flatMap((a)=>${ids}.map((id)=>V.body(id,a,${dist},${fov},${ty})))`;
@@ -55,7 +56,7 @@ const sheets = arg('sheets') ? JSON.parse(fs.readFileSync(arg('sheets'), 'utf8')
   const logs = [];
   page.on('console', (m) => { const s = m.text(); if (!/GPU stall|Automatic fallback|GL Driver Message/.test(s)) logs.push(`[${m.type()}] ${s.slice(0, 800)}`); });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}\n${(e.stack || '').slice(0, 1200)}`));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/?q=${q}`, { waitUntil: 'load' });
+  await page.goto(`http://127.0.0.1:${srv.address().port}/?q=${q}&faces=${faces}`, { waitUntil: 'load' });
   try {
     await page.waitForFunction('window.V && (V.ready || V.error)', null, { timeout: 120000 });
     console.log('build ms:', await page.evaluate('V.buildMs'), 'stats:', JSON.stringify(await page.evaluate('V.error || V.stats()')));

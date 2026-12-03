@@ -136,7 +136,8 @@ function loadTexture(e) {
     );
   });
 }
-function drawFace(e) {
+// Drawn stand-in face for a cast member whose photo is missing.
+export function drawFace(e) {
   let t = document.createElement('canvas');
   t.width = t.height = 256;
   let n = t.getContext('2d');
