@@ -1570,7 +1570,7 @@ const HBar = {
     }
     const cp = cpos;
     for (const g of F.glows) {
-      const gd = Math.hypot(g.x - cp.x, g.y - cp.y, g.z - cp.z), near = HX.clamp((gd - 0.35 - 0.5 * g.s) / (0.6 * g.s + 0.3), 0, 1); if (near <= 0) { put(0, -50, 0, 0, 0, 1, 0, 0, 0, 0); continue; } // a lens right under a halo would be washed out by it (slots are sequential: park it)
+      const gd = Math.hypot(g.x - cp.x, g.y - cp.y, g.z - cp.z), near = HX.clamp((gd - 0.35 - 0.9 * g.s) / (0.8 * g.s + 0.4), 0, 1); if (near <= 0) { put(0, -50, 0, 0, 0, 1, 0, 0, 0, 0); continue; } // a lens right under a halo would be washed out by it (slots are sequential: park it)
       let k = g.k * near; if (g.kind === 1) k *= 0.3 + 1.2 * beat; else if (g.kind === 2) k *= 0.85 + 0.15 * Math.sin(t * 9 + g.x * 3) * Math.sin(t * 3.3 + g.z);
       put(g.x, g.y, g.z, g.s, 0, 1, g.c.r * k, g.c.g * k, g.c.b * k, 1);
     }
