@@ -1005,7 +1005,8 @@ const HHouse = {
     F(1, 5.9, 4.2, 7.3, 4.9, 0.72, 0.76, 0xd8d4cc, 'vcg'); for (const x of [5.95, 7.25]) b.bx('u|vc', x, 3, 4.55, 0.05, 0.72, 0.6, 0x2a2a2a); solid(1, 5.9, 4.2, 7.3, 4.9, 0.76);
     b.bx('u|vc', 7.2, 3.0, 1.3, 0.5, 0.15, 1.1, 0x1a1a1a); b.bx('u|vc', 7.2, 3.15, 1.6, 0.1, 0.9, 0.1, 0x2a2a2a); b.bx('u|vc', 7.2, 3.95, 1.55, 0.45, 0.06, 0.25, 0x2a2a2a); b.bx('u|vc', 7.2, 3.55, 1.05, 0.25, 0.08, 0.3, 0x1a1a1a); solid(1, 6.9, 0.7, 7.5, 1.9, 1);
     for (let i = 0; i < 5; i++) b.cy('u|art', 3.2 + (i % 3) * 0.28, 3 + (i > 2 ? 0.36 : 0), 4.6 - (i % 2) * 0.1, 0.13, 0.36, 0xffffff, 10); solid(1, 2.9, 4.3, 3.9, 4.9, 0.8);
-    b.bx('u|vc', 4.2, 3.0, 1.0, 0.5, 0.7, 0.3, 0x2a2a3a); b.bx('u|vc', 4.75, 3.0, 1.0, 0.45, 0.55, 0.28, 0xb83a3a); solid(1, 3.9, 0.8, 5.0, 1.2, 0.7);
+    // two suitcases stood against the wall beside the door (clear of the doorway: the room is reached through it)
+    b.bx('u|vc', 3.25, 3.0, 0.74, 0.5, 0.7, 0.3, 0x2a2a3a); b.bx('u|vc', 3.78, 3.0, 0.74, 0.45, 0.55, 0.28, 0xb83a3a); solid(1, 2.95, 0.55, 4.05, 0.92, 0.7);
     for (let i = 0; i < 3; i++) { b.bx('u|vc', 6.0 + i * 0.05, 3 + i * 0.42, 2.0, 0.62, 0.42, 0.5, 0xb89462); b.qd('u|art', 6.0 + i * 0.05, 3.21 + i * 0.42, 1.74, 0.42, 0.28, Math.PI, P.merch); } solid(1, 5.65, 1.7, 6.4, 2.3, 1.3);
     pool(1, 4.8, 3.6, 7.0, 4.75);
     this.details(b, solid, IN);
@@ -1211,6 +1212,7 @@ const HHouse = {
       if (m.bag) m.bag.visible = false;
     });
     if (this.cur().role !== 'in') this.ci = this.members.findIndex(m => m.role === 'in');
+    this.lastIn = this.ci;
     this.ownerReset(); this.dogReset(true);
     this.camS.fill = 0; this.camS.cool = 0; this.camS.hits = 0;
     for (const l of this.mls) l.t = 0;
@@ -1243,7 +1245,7 @@ const HHouse = {
     this.members.forEach((m, i) => { const q = cp.mem[i]; Object.assign(m, { x: q.x, z: q.z, y: q.y, L: q.L, h: q.h, w: q.w, v: q.v, torch: q.torch }); m.items = q.items.slice(); m.vx = m.vz = 0; m.busy = 0; m.inCar = false; m.ai.mode = 'follow'; m.ai.path = null; m.ai.loot = null; if (m.bag) m.bag.visible = m.w > 0; });
     this.doors.forEach((d, i) => { d.locked = cp.doors[i][0]; d.target = d.open = cp.doors[i][1]; this.doorPose(d); });
     this.painting.position.z = s.painting ? 3.45 : 2.55; this.safeDoor.rotation.y = s.safe ? -1.9 : 0;
-    this.ci = cp.ci; this.ownerReset(); this.dogReset(false); if (cp.dog === 'calm') { this.dog.st = 'calm'; this.dog.calmT = 60; }
+    this.ci = cp.ci; if (this.cur().role === 'in') this.lastIn = this.ci; this.ownerReset(); this.dogReset(false); if (cp.dog === 'calm') { this.dog.st = 'calm'; this.dog.calmT = 60; }
     this.camS.fill = 0; this.camS.cool = 0;
     this.lightsLoud(false); this.cp = null; this.cs = null; this.fp = null; this.ovView(this.cur().role === 'ov');
     this.retries++; this.phase = 'play'; this.navBuild();
@@ -1720,9 +1722,16 @@ const HHouse = {
     if (O.stuck > 1.5) { O.stuck = 0; O.path = null; this.unstick(O, w); }
     if (O.st === 'search' && O.sp > 0.3) { O.stepT = (O.stepT || 0) - dt; if (O.stepT <= 0) { O.stepT = 0.62; const A = this.cur(); const dd = Math.hypot(A.x - O.x, A.z - O.z) + Math.abs(A.L - O.L) * 3; if (dd < 12) this.sfx('footSoft', null, { vol: HX.clamp(1 - dd / 12, 0.05, 0.7) }); } }
   },
+  // who Sami, the camera, the motion lights and the dog watch for: the active member, or, while you watch from the van as
+  // Yoav, the inside member you played last (the team holds still; detection and the chase go on)
+  watched() {
+    const A = this.cur(); if (A && A.role === 'in') return A;
+    const m = this.members[this.lastIn]; if (m && m.role === 'in' && !m.inCar) return m;
+    return this.members.find(q => q.role === 'in' && !q.inCar) || null;
+  },
   // can Sami see the active member? (the partners never give you away)
   sight(dt) {
-    const O = this.owner, C = this.C, A = this.cur(), S = this.S;
+    const O = this.owner, C = this.C, A = this.watched(), S = this.S;
     if (!A || A.role !== 'in' || A.inCar) { O.seen = Math.max(0, O.seen - C.SEE.drain * dt); return; }
     const sitting = O.st === 'sit', ey = sitting ? 0.9 : 1.6;
     let vis = 0;
@@ -1741,7 +1750,7 @@ const HHouse = {
     if (O.seen >= 1) { O.seen = 1; this.goLoud('seen'); }
   },
   ownerChase(dt) {
-    const O = this.owner, C = this.C, A = this.cur();
+    const O = this.owner, C = this.C, A = this.watched();
     O.chaseT += dt; O.tired = Math.min(0.45, O.chaseT / 60);
     if (!A || A.role !== 'in' || A.inCar) { O.sp = 0; return; }
     const inLot = A.z < this.C.LOT.z1 - 0.3, gx = inLot ? A.x : HX.clamp(A.x, -0.4, 0.4), gz = inLot ? A.z : this.C.LOT.z1 - 0.8;
@@ -1780,7 +1789,7 @@ const HHouse = {
 
   /* ---------------------------------------------------------------- Feature the dog */
   dogStep(dt) {
-    const D = this.dog, C = this.C, A = this.cur(), S = this.S; D.t += dt;
+    const D = this.dog, C = this.C, A = this.watched(), S = this.S; D.t += dt;
     const near = A && A.role === 'in' && A.L === 0 && !this.inHouse(A.x, A.z) && !A.inCar;
     const dA = near ? Math.hypot(A.x - D.x, A.z - D.z) : 99;
     if (D.st === 'eat') { D.eatT -= dt; D.sp = 0; if (D.eatT <= 0) { D.st = 'calm'; D.calmT = C.DOG.calm; this.say('hadar', 'hs_b_dogCalm', 0.2, true); } return this.dogPose(dt); }
@@ -1827,7 +1836,7 @@ const HHouse = {
 
   /* ---------------------------------------------------------------- the camera over the door, motion lights, the power, the police */
   camStep(dt) {
-    const K = this.camS, C = this.C.CAM, S = this.S, A = this.cur(), off = S.power > 0;
+    const K = this.camS, C = this.C.CAM, S = this.S, A = this.watched(), off = S.power > 0;
     K.pan = Math.sin(S.t * 2 * Math.PI / C.period) * C.sweep;
     K.g.rotation.y = K.pan; K.cone.rotation.y = K.pan; K.cone.visible = !off && !this.ovHidesCone; K.led.visible = !off && (S.t % 1.2) < 0.6;
     K.cool = Math.max(0, K.cool - dt);
@@ -1843,7 +1852,7 @@ const HHouse = {
   },
   mlLit(A) { for (const l of this.mls) if (l.t > 0 && Math.hypot(A.x - l.cx, A.z - l.cz) < l.r + 1) return true; return false; },
   mlStep(dt) {
-    const S = this.S, A = this.cur(), L = this.L; let on = null;
+    const S = this.S, A = this.watched(), L = this.L; let on = null;
     for (const l of this.mls) {
       l.t = Math.max(0, l.t - dt);
       if (S.power <= 0 && A && A.role === 'in' && A.L === 0 && !this.inHouse(A.x, A.z) && A.spd > this.C.MLIGHT_SPEED && Math.hypot(A.x - l.cx, A.z - l.cz) < l.r) {
@@ -2063,7 +2072,7 @@ const HHouse = {
     const k = this.members.findIndex(m => m.id === id); if (k < 0 || k === this.ci || this.mg) return false;
     const F = this.cur(), D = this.members[k];
     if (D.inCar) return false;
-    if (F) { F.vx = F.vz = 0; F.spd = 0; F.run = false; if (F.role === 'in') { F.ai.mode = this.S.loud ? 'exit' : 'follow'; F.ai.path = null; } }
+    if (F) { F.vx = F.vz = 0; F.spd = 0; F.run = false; if (F.role === 'in') { F.ai.mode = this.S.loud ? 'exit' : 'follow'; F.ai.path = null; this.lastIn = this.ci; } }
     this.ci = k; D.ai.path = null; D.busy = 0; D.after = null;
     this.ovView(D.role === 'ov');
     if (this.fp && D.role === 'in') { this.fp.x0 = this.fp.x; this.fp.y0 = this.fp.y; this.fp.z0 = this.fp.z; this.fp.t = 0; this.fp.d = 0.5; }
