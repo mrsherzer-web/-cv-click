@@ -457,7 +457,7 @@
       for (const mr of mirrors) {
         const p = mr.src; mr.dst.visible = p.visible && group.visible;
         if (!mr.dst.visible) continue;
-        const sd = p.parent === PB[4] ? 1 : -1; // which proxy forearm holds it
+        const sd = p.parent === PB[5] ? 1 : -1; // which proxy forearm holds it (BN.fArmL = 5)
         const F = J[sd > 0 ? 'LeftForeArm' : 'RightForeArm'];
         // Gefen's forearm in the proxy's convention: at his elbow, rotated by the world delta
         bones[F].updateMatrixWorld();
@@ -468,7 +468,15 @@
         mr.dst.matrixWorldNeedsUpdate = true;
       }
       for (const an of anchors) an.sync();
+      if (rig._post) for (const f of rig._post) f();
     }
+    // Gefen's forearm in the proxy's convention (at his elbow; rest = hanging, palm in), in root space - for hand props
+    rig._fore = (left, out) => {
+      const F = J[left ? 'LeftForeArm' : 'RightForeArm'];
+      bones[F].updateMatrixWorld(); t.v.setFromMatrixPosition(bones[F].matrixWorld); root.worldToLocal(t.v);
+      t.q.copy(t.W[F]).multiply(geo.REFI[F]);
+      return out.compose(t.v, t.q, t.v2.set(1, 1, 1));
+    };
     function mirror(name) {
       const src = proxy[name]; if (!src) return null;
       const dst = new T.Group(); dst.name = 'hd-' + name; dst.matrixAutoUpdate = false;
@@ -493,6 +501,7 @@
     lazy('handR', () => anchor('RightHand', 0, 0.075, 0.01)); lazy('handL', () => anchor('LeftHand', 0, 0.075, 0.01));
     lazy('mouthAnchor', () => anchor('Head', 0, 0.06, 0.11));
     rig.dispose = () => { HHD.live.delete(mesh.material); mesh.material.dispose(); if (L) { L.mixer.stopAllAction(); L.mixer.uncacheRoot(root); } if (proxy.dispose) proxy.dispose(); if (rig._extras) rig._extras.dispose(); };
+    rig._anchor = anchor;
     HHD._extras && HHD._extras(rig, opts);
     rig.setPose('idle', 0, 1);
     st.fading = false;
@@ -862,7 +871,6 @@
       const mesh = new T.Mesh(w.g, paint); mesh.name = 'wheel_' + k; mesh.castShadow = true; spin.add(mesh);
       const disc = new T.Mesh(G.brake.disc, M.disc); disc.position.x = -sd * 0.05; spin.add(disc);
       const cal = new T.Mesh(G.brake.cal, M.caliper); cal.position.x = -sd * 0.045; cal.rotation.x = k[0] === 'F' ? -0.35 : Math.PI + 0.35; pivot.add(cal);
-      if (N.geo.cal[k]) pivot.add(new T.Mesh(N.geo.cal[k], paint));
       wheels.push({ pivot, spin, mesh });
     }
     const sh = U.blob(2.35, 5.2, 0.95); group.add(sh);
@@ -891,6 +899,8 @@
     };
     const expire = () => { if (st.cockpit && HHD.now() - (rig._cockT || 0) > 0.35 && !rig._cockHold) endCockpit(rig); };
     const C = new T.Color();
+    // the shell is opaque: the cabin only draws when a door is open or the camera is inside (saves ~17 draw calls)
+    const cabinVis = () => { const v = st.cockpit || doors.L > 0.005 || doors.R > 0.005; cabin.visible = v; for (const k of ['L', 'R']) doorNode[k].children.forEach((m) => { if (m.name !== 'doorSkin') m.visible = v; }); };
     const rig = {
       kind: 'nox', hd: true, isNox: true, group, body, wheels, paint, shell: shellMesh, cockpit: cabin, shellIn, cluster: clusterTex, shadow: sh,
       meshes: { paint: shellMesh }, lampMaterial: ledHead, glowMaterial: ledTail, engineVoice: 'hyper', doors, steeringWheel: sw,
@@ -914,9 +924,9 @@
         const s = side === 'R' ? 'R' : 'L', d = doorNode[s]; k = clamp(+k || 0, 0, 1); doors[s] = k;
         const e = k * k * (3 - 2 * k);
         d.rotation.set(e * LAY.doorUp, 0, (s === 'L' ? -1 : 1) * e * LAY.doorOut);
-        return rig;
+        cabinVis(); return rig;
       },
-      setCockpit(on) { st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); return rig; },
+      setCockpit(on) { st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); cabinVis(); return rig; },
       // speed m/s, rpm 0..1, gear label; throttled redraw
       setGauges(spd, rpm, gear) {
         spd = Math.abs(spd || 0);
@@ -946,7 +956,7 @@
     };
     rig._occupantHead = occupantHead;
     rig.driver = () => { for (const o of body.children) if (!own.has(o) && o.position.x > 0.2 && Math.abs(o.position.z - LAY.seat[2]) < 0.5) return o; return null; };
-    rig.setColor(opts.color); sync(); rig.setGauges(0);
+    rig.setColor(opts.color); sync(); rig.setGauges(0); cabinVis();
     return rig;
   }
 
@@ -1004,5 +1014,200 @@
     cam.position.copy(CV.a); cam.up.copy(CV.u); cam.lookAt(CV.b); cam.up.set(0, 1, 0);
     if (cam.fov !== (o.fov || fov) || cam.near !== 0.03) { cam.fov = o.fov || fov; cam.near = 0.03; cam.updateProjectionMatrix(); }
     return true;
+  };
+})();
+/* ============================================================================ Gefen's extras: wet, robe, shades, phone */
+(function () {
+  'use strict';
+  const HHD = window.HHD, U = HHD._u, clamp = U.clamp, lerp = U.lerp;
+  let T = null;
+  // the skeleton's joints (skinIndex order of gefen.glb)
+  const ROBE = { 0: 1, 1: 1, 2: 1, 3: 1, 8: 1, 9: 1, 10: 1, 12: 1, 13: 1, 14: 1, 16: 1, 20: 1, 4: 0.6, 17: 0.35, 21: 0.35 };
+  function terryTex() {
+    if (HHD._terry) return HHD._terry;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128);
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { // little loops of pile
+      const k = (j * 128 + i) * 4, l = Math.sin(i * 1.6) * Math.sin(j * 1.6), v = 228 + l * 20 + (Math.random() - 0.5) * 34;
+      d.data[k] = d.data[k + 1] = d.data[k + 2] = clamp(v, 0, 255); d.data[k + 3] = 255;
+    }
+    x.putImageData(d, 0, 0);
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(26, 26);
+    HHD._terry = t; return t;
+  }
+  // the robe shell: the body's own vertices from the hips to the knees + sleeves to the wrists, pushed out along the
+  // normals, skinned to the same skeleton (+ a belt band at the waist as a second group)
+  function robeGeo(mesh) {
+    if (HHD._gef.robe) return HHD._gef.robe;
+    const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, UVa = g.attributes.uv, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+    const dq = (a, i, c, d) => { const v = [a.getX, a.getY, a.getZ, a.getW][c].call(a, i); return a.normalized ? Math.max(-1, v / d) : v; };
+    const n = P.count, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), rw = new Float32Array(n);
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) { pos[i * 3 + c] = dq(P, i, c, 32767); nrm[i * 3 + c] = dq(N, i, c, 32767); lo[c] = Math.min(lo[c], pos[i * 3 + c]); hi[c] = Math.max(hi[c], pos[i * 3 + c]); }
+      for (let c = 0; c < 2; c++) uv[i * 2 + c] = dq(UVa, i, c, 65535);
+      let r = 0; for (let c = 0; c < 4; c++) { const b = SI.getX ? [SI.getX, SI.getY, SI.getZ, SI.getW][c].call(SI, i) : 0, w = dq(SW, i, c, 255); si[i * 4 + c] = b; sw[i * 4 + c] = w; r += (ROBE[b] || 0) * w; }
+      rw[i] = r;
+    }
+    // metres per unit: the bind pose's tallest extent is his height
+    let up = 0; for (let c = 1; c < 3; c++) if (hi[c] - lo[c] > hi[up] - lo[up]) up = c;
+    const s = HHD._gef.geo.height / (hi[up] - lo[up]);
+    // the waist: the hips joint in mesh space (bind) via the inverse bind matrices
+    const sk = mesh.skeleton, hip = new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(sk.boneInverses[0]).invert()).applyMatrix4(mesh.bindMatrixInverse);
+    const hipU = hip.getComponent(up);
+    // forward axis: the head joint sits ahead of the hips? use the 'headfront' joint (in front of the face) vs the head
+    const jw = (j) => new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(sk.boneInverses[j]).invert()).applyMatrix4(mesh.bindMatrixInverse);
+    const fv = jw(7).sub(jw(5)); let fw = 0; for (let c = 1; c < 3; c++) if (c !== up && Math.abs(fv.getComponent(c)) > Math.abs(fv.getComponent(fw)) || fw === up) fw = c;
+    const side = [0, 1, 2].find((c) => c !== up && c !== fw), hipS = hip.getComponent(side), fsg = Math.sign(fv.getComponent(fw)) || 1;
+    // push direction per welded position (uv seams split vertices: one direction each, or the shell cracks)
+    const wk = (i) => Math.round(pos[i * 3] * 3000) + ',' + Math.round(pos[i * 3 + 1] * 3000) + ',' + Math.round(pos[i * 3 + 2] * 3000);
+    const acc = new Map();
+    for (let i = 0; i < n; i++) { const k = wk(i); let a = acc.get(k); if (!a) acc.set(k, a = [0, 0, 0, 0, 0]); a[0] += nrm[i * 3]; a[1] += nrm[i * 3 + 1]; a[2] += nrm[i * 3 + 2]; a[3] = Math.max(a[3], rw[i]); }
+    const keep = new Uint8Array(n), out = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = acc.get(wk(i));
+      if (a[3] < 0.55) continue; keep[i] = 1;
+      const leg = (si[i * 4] === 16 || si[i * 4] === 20) ? sw[i * 4] : 0, arm = (si[i * 4] === 10 || si[i * 4] === 14) ? 1 : 0;
+      const d = (0.016 + leg * 0.01 + arm * 0.006) / s, l = Math.hypot(a[0], a[1], a[2]) || 1;
+      for (let c = 0; c < 3; c++) out[i * 3 + c] = pos[i * 3 + c] + a[c] / l * d;
+    }
+    const idx = g.index.array, tris = [], band = [];
+    for (let k = 0; k < idx.length; k += 3) {
+      const a = idx[k], b = idx[k + 1], c = idx[k + 2];
+      if (!keep[a] || !keep[b] || !keep[c]) continue;
+      const h = ((out[a * 3 + up] + out[b * 3 + up] + out[c * 3 + up]) / 3 - hipU) * s;
+      // the V of the lapels: front of the chest, narrowing down to the belt
+      const fz = fsg * (nrm[a * 3 + fw] + nrm[b * 3 + fw] + nrm[c * 3 + fw]) / 3, cx = Math.abs((out[a * 3 + side] + out[b * 3 + side] + out[c * 3 + side]) / 3 - hipS) * s;
+      if (fz > 0.35 && h > 0.2 && h < 0.62 && cx < (h - 0.2) * 0.42) continue;
+      tris.push(a, b, c);
+      if (h > 0.1 && h < 0.17) band.push(a, b, c);
+    }
+    // the belt: the band's vertices again, a little further out
+    const remap = new Map(), bp = [], bn = [], bu = [], bi = [], bw = [], bidx = [];
+    for (const v of band) {
+      let j = remap.get(v);
+      if (j === undefined) {
+        j = remap.size; remap.set(v, j);
+        for (let c = 0; c < 3; c++) { bp.push(out[v * 3 + c] + nrm[v * 3 + c] * 0.009 / s); bn.push(nrm[v * 3 + c]); }
+        bu.push(uv[v * 2], uv[v * 2 + 1]); for (let c = 0; c < 4; c++) { bi.push(si[v * 4 + c]); bw.push(sw[v * 4 + c]); }
+      }
+      bidx.push(n + j);
+    }
+    const cat = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(cat(out, Float32Array.from(bp)), 3));
+    geo.setAttribute('normal', new T.BufferAttribute(cat(nrm, Float32Array.from(bn)), 3));
+    geo.setAttribute('uv', new T.BufferAttribute(cat(uv, Float32Array.from(bu)), 2));
+    geo.setAttribute('skinIndex', new T.BufferAttribute(cat(si, Uint16Array.from(bi)), 4));
+    geo.setAttribute('skinWeight', new T.BufferAttribute(cat(sw, Float32Array.from(bw)), 4));
+    geo.setIndex(tris.concat(bidx)); geo.addGroup(0, tris.length, 0); geo.addGroup(tris.length, bidx.length, 1);
+    HHD._gef.robe = geo; return geo;
+  }
+  function phoneTex() {
+    const c = document.createElement('canvas'); c.width = 96; c.height = 192; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 192); g.addColorStop(0, '#1d2b4a'); g.addColorStop(1, '#0b1222'); x.fillStyle = g; x.fillRect(0, 0, 96, 192);
+    x.fillStyle = '#e9eef8'; x.font = 'bold 22px Arial'; x.textAlign = 'center'; x.fillText('21:47', 48, 34);
+    x.fillStyle = '#ffc94a'; x.beginPath(); x.arc(48, 92, 22, 0, 7); x.fill(); x.fillStyle = '#1d2b4a'; x.font = 'bold 22px Arial'; x.fillText('Y', 48, 100);
+    x.fillStyle = '#9fb0cc'; x.font = '12px Arial'; x.fillText('00:42', 48, 132);
+    x.fillStyle = '#e5484d'; x.beginPath(); x.arc(48, 166, 12, 0, 7); x.fill();
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+  }
+  HHD._extras = function (rig, opts) {
+    T = HHD._T(); opts = opts || {};
+    const mat = rig.mesh.material, base = { color: mat.color.clone(), rough: mat.roughness, env: mat.envMapIntensity };
+    const own = []; // things to dispose
+    // ---- wet: darker, glossier cloth and hair; rig.drip follows (an emitter reads rig.dripPoints())
+    rig.wet = 0; rig.drip = 0;
+    rig.setWet = (k) => {
+      k = clamp(+k || 0, 0, 1); rig.wet = k; rig.drip = k;
+      mat.color.copy(base.color).multiplyScalar(lerp(1, 0.6, k)); mat.roughness = lerp(base.rough, 0.5, k); mat.envMapIntensity = lerp(base.env, 0.95, k);
+      if (robe) { robe.material[0].color.setRGB(1, 1, 1).multiplyScalar(lerp(0.93, 0.74, k)); robe.material[0].roughness = lerp(0.96, 0.82, k); }
+      return rig;
+    };
+    const DP = ['head_end', 'headfront', 'LeftHand', 'RightHand', 'LeftForeArm', 'RightForeArm', 'LeftLeg', 'RightLeg'], dpts = DP.map(() => new T.Vector3());
+    rig.dripPoints = () => { DP.forEach((n, i) => rig.boneWorld(n, dpts[i])); return dpts; };
+    // ---- the robe
+    let robe = null;
+    const makeRobe = () => {
+      const tt = terryTex();
+      const m0 = U.track(new T.MeshStandardMaterial({ color: 0xededed, map: tt, bumpMap: tt, bumpScale: 0.012, roughness: 0.96, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.4, skinning: true }));
+      const m1 = U.track(new T.MeshStandardMaterial({ color: 0xd8d4cc, map: tt, bumpMap: tt, bumpScale: 0.02, roughness: 0.97, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.35, skinning: true }));
+      robe = new T.SkinnedMesh(robeGeo(rig.mesh), [m0, m1]); robe.name = 'robe';
+      robe.position.copy(rig.mesh.position); robe.quaternion.copy(rig.mesh.quaternion); robe.scale.copy(rig.mesh.scale);
+      rig.mesh.parent.add(robe); robe.bind(rig.mesh.skeleton, rig.mesh.bindMatrix);
+      robe.frustumCulled = false; robe.castShadow = true;
+      // a towel around the neck, the ends down the chest
+      const towel = new T.Group(), tm = U.track(new T.MeshStandardMaterial({ color: 0xc9b48a, map: tt, bumpMap: tt, bumpScale: 0.02, roughness: 0.97, envMap: U.envTex(), envMapIntensity: 0.35 }));
+      const ring = new T.Mesh(new T.TorusGeometry(0.1, 0.03, 10, 28), tm); ring.scale.set(1.28, 1.05, 0.62); ring.rotation.x = Math.PI / 2 - 0.4; towel.add(ring);
+      towel.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      const an = rig._anchor('Spine', 0, 0.16, 0.0); an.add(towel); rig.towel = towel; towel.visible = false;
+      own.push(m0, m1, tm);
+    };
+    rig.outfitHD = 'hoodie';
+    rig.setOutfit = (o) => {
+      const on = o === 'robe'; if (on && !robe) makeRobe();
+      if (robe) { robe.visible = on; rig.towel.visible = on; }
+      rig.outfitHD = on ? 'robe' : 'hoodie'; if (rig.wet) rig.setWet(rig.wet); return rig;
+    };
+    // ---- shades: thin black frame, dark gradient lenses, on the head
+    rig.shades = null;
+    rig.setShades = (on) => {
+      if (on && !rig.shades) {
+        const sh = new T.Group(); sh.name = 'shades';
+        const fm = U.track(new T.MeshPhysicalMaterial({ color: 0x0b0b0d, roughness: 0.25, metalness: 0.2, clearcoat: 1, envMap: U.envTex() }));
+        const lm = U.track(new T.MeshPhysicalMaterial({ color: 0x07090c, roughness: 0.04, metalness: 0.5, clearcoat: 1, envMap: U.envTex(), envMapIntensity: 1.5, side: T.DoubleSide }));
+        const outline = (sh, w, h, r) => { // a lens: rounded, a little wider at the top (sporty wayfarer shape)
+          const x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2, b = 0.004;
+          sh.moveTo(x0 + r, y1); sh.lineTo(x1 - r, y1); sh.quadraticCurveTo(x1, y1, x1, y1 - r); sh.lineTo(x1 - b, y0 + r); sh.quadraticCurveTo(x1 - b, y0, x1 - b - r, y0);
+          sh.lineTo(x0 + b + r, y0); sh.quadraticCurveTo(x0 + b, y0, x0 + b, y0 + r); sh.lineTo(x0, y1 - r); sh.quadraticCurveTo(x0, y1, x0 + r, y1); return sh;
+        };
+        for (const s of [-1, 1]) {
+          const lens = new T.Mesh(new T.ShapeGeometry(outline(new T.Shape(), 0.056, 0.042, 0.012), 6), lm); lens.position.set(s * 0.034, 0, 0.002); lens.rotation.y = s * 0.12; sh.add(lens);
+          const fr = outline(new T.Shape(), 0.062, 0.048, 0.014); fr.holes.push(outline(new T.Path(), 0.054, 0.04, 0.011));
+          const frame = new T.Mesh(new T.ExtrudeGeometry(fr, { depth: 0.005, bevelEnabled: false, curveSegments: 6 }), fm); frame.position.set(s * 0.034, 0, 0.0); frame.rotation.y = s * 0.12; sh.add(frame);
+          const arm = new T.Mesh(new T.BoxGeometry(0.004, 0.007, 0.115), fm); arm.position.set(s * 0.071, 0.012, -0.055); arm.rotation.y = s * 0.05; sh.add(arm);
+        }
+        const br = new T.Mesh(new T.BoxGeometry(0.014, 0.005, 0.005), fm); br.position.set(0, 0.014, 0.004); sh.add(br);
+        rig._anchor('Head', 0, 0.132, 0.116).add(sh); rig.shades = sh; own.push(fm, lm);
+      }
+      if (rig.shades) rig.shades.visible = !!on;
+      return rig;
+    };
+    // ---- the phone: right hand; at the left ear in the 'phone' pose
+    rig.phone = null; rig.phoneScreen = null;
+    let holder = null;
+    const PM = { R: new T.Matrix4().compose(new T.Vector3(0.022, -0.33, 0.012), new T.Quaternion().setFromEuler(new T.Euler(0, Math.PI / 2, 0.12)), new T.Vector3(1, 1, 1)),
+    };
+    rig.setPhone = (on) => {
+      if (on && !rig.phone) {
+        const ph = new T.Group(); ph.name = 'phone';
+        const bm = U.track(new T.MeshPhysicalMaterial({ color: 0x1a1c20, roughness: 0.3, metalness: 0.6, clearcoat: 1, envMap: U.envTex() }));
+        const scm = U.track(new T.MeshBasicMaterial({ map: phoneTex(), color: new T.Color(1.25, 1.25, 1.25) }));
+        const body = new T.Mesh(new T.BoxGeometry(0.072, 0.15, 0.008), bm); ph.add(body);
+        const sc = new T.Mesh(new T.PlaneGeometry(0.066, 0.142), scm); sc.position.z = 0.0042; ph.add(sc);
+        holder = new T.Group(); holder.matrixAutoUpdate = false; holder.add(ph); rig.root.add(holder);
+        rig.phone = ph; rig.phoneScreen = scm; own.push(bm, scm, scm.map);
+        (rig._post || (rig._post = [])).push(place);
+      }
+      if (rig.phone) { rig.phone.visible = !!on; place(); }
+      return rig;
+    };
+    // in the right hand (screen out of the palm); the left hand holds it to the ear in the 'phone' pose
+    let earA = null;
+    function place() {
+      if (!rig.phone || !rig.phone.visible) return;
+      const ph = rig.phone;
+      if (rig.pose === 'phone') { // against the left ear, the bottom toward the mouth, the screen to the cheek
+        if (!earA) earA = rig._anchor('Head', 0.083, 0.075, 0.03);
+        if (ph.parent !== earA) { earA.add(ph); ph.position.set(0, -0.012, 0.012); ph.rotation.set(-0.93, -Math.PI / 2, 0); }
+        return;
+      }
+      if (ph.parent !== holder) { holder.add(ph); ph.position.set(0, 0, 0); ph.rotation.set(0, 0, 0); }
+      rig._fore(false, holder.matrix).multiply(PM.R); holder.matrixWorldNeedsUpdate = true;
+    }
+    rig._extras = { dispose() { own.forEach((m) => { HHD.live.delete(m); m.dispose(); }); } };
+    if (opts.outfit === 'robe') rig.setOutfit('robe');
+    if (opts.wet) rig.setWet(opts.wet);
+    if (opts.shades) rig.setShades(true);
+    if (opts.phone) rig.setPhone(true);
   };
 })();
