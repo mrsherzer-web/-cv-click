@@ -1378,9 +1378,18 @@
       const tr = new T.Group(); tr.position.set(3.0, 0, 15.8); sc.add(tr); this.truck = tr;
       const B = K.builder();
       B.box('chassis', -4.5, 0.55, -1.05, 4.5, 0.92, 1.05, {});
-      B.box('cab', 2.55, 0.92, -1.25, 4.6, 2.95, 1.25, { skip: 'px' }); B.box('cabBand', 2.54, 1.25, -1.26, 4.61, 1.55, 1.26, { skip: 'px nx' });
-      B.box('glass', 4.45, 1.75, -1.15, 4.62, 2.8, 1.15, {}); B.box('cab', 4.6, 0.92, -1.25, 4.62, 1.75, 1.25, {}); B.box('grille', 4.6, 0.95, -0.9, 4.66, 1.45, 0.9, {});
-      for (const s of [-1, 1]) B.box('glass', 3.0, 1.85, s * 1.255 - 0.01, 4.3, 2.7, s * 1.255 + 0.01, {});
+      // the cab: a rounded side profile (sloped windscreen) extruded across the truck, bevelled edges
+      { const sh = new T.Shape(); sh.moveTo(2.55, 0.92); sh.lineTo(4.66, 0.92); sh.lineTo(4.66, 1.72); sh.lineTo(4.42, 2.74); sh.quadraticCurveTo(4.38, 2.95, 4.12, 2.95); sh.lineTo(2.78, 2.95); sh.quadraticCurveTo(2.55, 2.95, 2.55, 2.72); sh.lineTo(2.55, 0.92);
+        const g = new T.ExtrudeGeometry(sh, { depth: 2.38, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 3, curveSegments: 8 }); g.translate(0, 0, -1.19); B.geo('cab', g, [0, 0, 0], {}); g.dispose(); }
+      B.box('cabBand', 2.48, 1.25, -1.262, 4.735, 1.52, 1.262, {});
+      { const g = new T.BoxGeometry(0.03, 1.0, 2.22); B.geo('glass', g, [4.565, 2.25, 0, 0, 0, 0.233], {}); g.dispose(); }
+      for (const s of [-1, 1]) B.box('glass', 3.0, 1.84, s * 1.258 - 0.012, 4.22, 2.72, s * 1.258 + 0.012, {});
+      for (const s of [-1, 1]) B.box('glass', 2.62, 1.84, s * 1.258 - 0.012, 2.9, 2.72, s * 1.258 + 0.012, {});
+      B.box('grille', 4.7, 0.98, -0.62, 4.74, 1.2, 0.62, {});
+      B.box('bumper', 4.64, 0.55, -1.22, 4.84, 0.9, 1.22, {});
+      for (const s of [-1, 1]) { B.box('head', 4.72, 1.0, s * 0.72 - 0.17, 4.75, 1.2, s * 0.72 + 0.17, {}); B.box('tail', -4.78, 0.72, s * 1.02 - 0.12, -4.75, 0.92, s * 1.02 + 0.12, {}); B.box('amberL', 4.72, 1.0, s * 1.02 - 0.06, 4.75, 1.2, s * 1.02 + 0.06, {}); }
+      for (const s of [-1, 1]) { B.box('mirror', 4.55, 2.0, s * 1.52 - 0.04, 4.62, 2.5, s * 1.52 + 0.04, {}); B.box('chassis', 4.4, 2.3, s * 1.3 - 0.02, 4.58, 2.34, s * 1.5, {}); }
+      for (const [x, s] of [[3.4, 1], [3.4, -1], [-2.5, 1], [-2.5, -1]]) B.box('chassis', x - (x > 0 ? 0.62 : 1.25), 1.06, s * 1.22 - (s > 0 ? 0.42 : 0.04) * 1, x + (x > 0 ? 0.62 : 1.25), 1.1, s * 1.22 + (s > 0 ? 0.04 : 0.42), {});
       { const g = new T.CylinderGeometry(1.08, 1.08, 6.4, 40, 1); g.rotateZ(Math.PI / 2); B.geo('tank', g, [-1.0, 2.05, 0], { uvs: [3, 1] }); g.dispose();
         for (const x of [-4.2, -2.6, -1.0, 0.6, 2.2]) { const r = new T.CylinderGeometry(1.1, 1.1, 0.08, 40, 1, true); r.rotateZ(Math.PI / 2); B.geo('band', r, [x, 2.05, 0], {}); r.dispose(); }
         for (const x of [-4.2, 2.2]) { const c = new T.SphereGeometry(1.08, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(1, 0.18, 1); c.rotateZ(x < 0 ? Math.PI / 2 : -Math.PI / 2); B.geo('tank', c, [x, 2.05, 0], {}); c.dispose(); } }
@@ -1391,9 +1400,11 @@
       for (const [x, s] of [[3.4, 1], [3.4, -1], [-1.9, 1], [-1.9, -1], [-3.1, 1], [-3.1, -1]]) { const g = new T.CylinderGeometry(0.52, 0.52, 0.36, 24); g.rotateX(Math.PI / 2); B.geo('tire', g, [x, 0.52, s * 0.98], {}); g.dispose(); const h = new T.CylinderGeometry(0.28, 0.28, 0.38, 16); h.rotateX(Math.PI / 2); B.geo('hub', h, [x, 0.52, s * 0.98], {}); h.dispose(); }
       for (const s of [-1, 1]) B.box('chassis', 2.4, 0.95, s * 1.2 - 0.05, 3.9, 1.05, s * 1.2 + 0.05, {});
       const trM = {
-        chassis: K.std({ color: '#2a2c30', rough: 0.6, metal: 0.4 }), cab: K.std({ phys: true, color: '#eceae5', rough: 0.35, cc: 1, ccr: 0.1 }), cabBand: K.std({ color: '#1c4f9c', rough: 0.4 }),
+        chassis: K.std({ color: '#2a2c30', rough: 0.6, metal: 0.4 }), cab: K.std({ phys: true, color: '#d9d7d1', rough: 0.38, cc: 1, ccr: 0.12 }), cabBand: K.std({ color: '#1c4f9c', rough: 0.4 }),
         glass: K.std({ color: '#0b0e12', rough: 0.05, metal: 0.5, envI: 1.6 }), grille: K.std({ color: '#121314', rough: 0.4, metal: 0.6 }),
-        tank: K.std({ color: '#c9ced4', rough: 0.22, metal: 1, envI: 1.4 }), band: K.std({ color: '#8f959c', rough: 0.35, metal: 1 }), reel: K.std({ color: '#d14a2a', rough: 0.5 }),
+        bumper: K.std({ color: '#1b1c1e', rough: 0.55, metal: 0.2 }), mirror: K.std({ color: '#151618', rough: 0.3, metal: 0.4 }),
+        head: K.std({ color: '#fffdf4', emissive: '#fff3d6', emI: 1.6 }), tail: K.std({ color: '#5a0a0a', emissive: '#ff2a1a', emI: 0.9 }), amberL: K.std({ color: '#6a3a00', emissive: '#ff9a1a', emI: 0.5 }),
+        tank: K.std({ color: '#b9bec4', rough: 0.34, metal: 0.9, envI: 0.9 }), band: K.std({ color: '#8f959c', rough: 0.35, metal: 1 }), reel: K.std({ color: '#d14a2a', rough: 0.5 }),
         rail: K.std({ color: '#d7c43b', rough: 0.5, metal: 0.3 }), tire: K.std({ color: '#141414', rough: 0.9 }), hub: K.std({ color: '#a9adb2', rough: 0.3, metal: 1 }),
       };
       const tro = B.finish(tr, trM); for (const k in tro) tro[k].layers.enable(LAYER);
@@ -1452,7 +1463,7 @@
       L.hemi = add(new T.HemisphereLight(K.lin('#2c3866').getHex(), K.lin('#20160e').getHex(), 0.24), 'acf');
       // the apron floods: LED panels on 23 m masts. The key (behind the terminal's east end) throws the jet's shadow
       const spot = (key, from, to, hex, I, dist, ang, pen, modes) => { const s = new T.SpotLight(K.lin(hex).getHex(), I, dist, ang, pen, 1.1); s.position.set(from[0], from[1], from[2]); s.target.position.set(to[0], to[1], to[2]); sc.add(s.target); L[key] = add(s, modes); return s; };
-      spot('key', [35, 23.0, -30], [2, 0, -3], '#f3f6ff', 1.6, 130, 0.56, 0.5, 'acf');
+      spot('key', [35, 23.0, -30], [2, 0, -3], '#f1f4fb', 1.3, 130, 0.56, 0.5, 'acf');
       if (!lo) spot('fill', [-45, 23.0, 30], [-2, 0, 3], '#eef2ff', 0.7, 130, 0.58, 0.55, 'a');
       if (hi) spot('fill2', [-40, 23.0, -30], [-8, 0, -6], '#f1f4ff', 0.5, 120, 0.6, 0.55, 'a');
       this._shadow = null;
@@ -1776,7 +1787,7 @@
         const B = this.cur();
         if (!B.seated) K.walk(this.Wc, B, dt, { yaw: this._yaw === undefined ? H.cam.yaw : this._yaw }, { walk: 1.15, run: 2.0 });
         const st = C.SEATS[C.SEAT_OF[B.id]], d = Math.hypot(B.x - st[0], B.z - st[1] * 0.25);
-        if (d < 1.0) { HHud.prompt(Input.touchMode ? '' : 'E', t('ai3_p_seat')); if (H.actionPressed() || this._tap) { this._tap = false; this.seat(B); S.seated = true; HHud.prompt(); this.objective(); this.$.crewShow(false); this.$.skipShow(true); this.$.tapOn(true); } }
+        if (d < 1.0) { HHud.prompt(Input.touchMode ? '' : 'E', t('ai3_p_seat')); if (H.actionPressed() || this._tap) { this._tap = false; this.seat(B); S.seated = true; HHud.prompt(); HHud.help(''); this.objective(); this.$.crewShow(false); this.$.skipShow(true); this.$.tapOn(true); } }
         else HHud.prompt();
         this._tap = false;
         if (this.seatMark) { this.seatMark.visible = true; this.seatMark.position.set(st[0], C.J.F + C.SEAT_H + 0.06, st[1]); this.seatMark.material.opacity = 0.5 + 0.3 * Math.sin(S.t * 3); }
@@ -1932,7 +1943,7 @@
         { name: 'roll', t0: 37, cine: { dof: { focus: J.root, range: 20, max: 2 }, shake: 0.35, motionBlur: 0.7 },
           cam(c, u) { at(c, [J.x - 11 - 0.38 * u * u, 1.3, J.z + 27], [J.x + 6, 2.0, J.z], 42); } },
         { name: 'rotate', t0: 44, cine: { dof: { focus: J.root, range: 40, max: 1.5 }, shake: 0.15, motionBlur: 0.5 },
-          cam(c, u) { at(c, [292, 0.9, RW.z + 64], [J.x + 3, J.y + 2.4, J.z], 30 - u * 0.8); } },
+          cam(c, u) { at(c, [292, 0.9, RW.z + 64], [J.x + 3, J.y + 2.4, J.z], lerp(11, 29, ease(clamp(u / 5.2, 0, 1))) - Math.max(0, u - 5.2) * 0.8); } }, // a long lens that opens up as she comes at us
         { name: 'climbCity', t0: 50, cine: { dof: { focus: J.root, range: 80, max: 1.2 }, shake: 0.12 }, enter() { sky(0.2, false); },
           cam(c, u) { const o = ry(-66, -28, J.yaw), l = ry(40, 10, J.yaw); at(c, [J.x + o[0], J.y + 14, J.z + o[1]], [J.x + l[0], J.y - 8, J.z + l[1]], 46); } },
         { name: 'clouds', t0: 58, cine: { dof: { focus: J.root, range: 80, max: 1 } }, enter() { sky(1, true); },
