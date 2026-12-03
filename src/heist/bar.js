@@ -36,7 +36,7 @@
     br_deal: 'יש עסקה!', br_dealSub: 'הווילה של סמי קריפטו',
     br_switchNo: 'לא עכשיו — אתם באמצע משהו', br_cut: 'הברמן הפסיק לכם', br_hic: 'היק!',
     br_help: 'WASD תנועה · Shift מהר · E פעולה · עכבר מבט · 1–3 / Tab החלפה', br_helpT: 'שמאל: תנועה · ימין: מבט · צהוב: פעולה',
-    br_helpSeat: 'E / רווח / לחיצה — המשך', br_helpDuel: 'E / רווח — לגלגל',
+    br_helpSeat: 'E / רווח / לחיצה — המשך', br_helpDuel: 'E / רווח — לגלגל', br_helpWalk: 'רווח / E — דילוג',
     // the walk-in
     br_w1: 'רגע, רגע. לאן?', br_w2: 'אנחנו עם נהוראי.', br_w3: 'נהוראי… יאללה, תיכנסו. בלי בלגן.', br_w4: 'אחי! אנחנו מחכים פה שעה!', br_w5: 'תחכה עוד אחת.',
     br_in1: 'וואו. אפשר לחתוך פה את העשן בסכין.', br_in2: 'נהוראי ודולב בפינה. אני מריח נרגילה.',
@@ -82,7 +82,7 @@
     br_deal: "IT'S A DEAL!", br_dealSub: "Sami Crypto's villa",
     br_switchNo: "Not now — you're in the middle of something", br_cut: 'The bartender cut you off', br_hic: 'Hic!',
     br_help: 'WASD move · Shift hurry · E action · mouse look · 1–3 / Tab switch', br_helpT: 'Left: move · Right: look · Yellow: action',
-    br_helpSeat: 'E / Space / click — next', br_helpDuel: 'E / Space — roll',
+    br_helpSeat: 'E / Space / click — next', br_helpDuel: 'E / Space — roll', br_helpWalk: 'Space / E — skip',
     br_w1: 'Wait, wait. Where to?', br_w2: "We're with Nehorai.", br_w3: 'Nehorai… go on in. No trouble.', br_w4: "Bro! We've been waiting an hour!", br_w5: 'Wait another one.',
     br_in1: 'Wow. You could cut this smoke with a knife.', br_in2: 'Nehorai and Dolev are in the corner. I can smell the hookah.',
     br_b_hi1: "What'll it be?", br_b_hi2: 'Another one?', br_b_hi3: "Arak. Cold as your ex's heart.", br_b_hi4: 'House special: "the Lava". Don\'t ask what\'s in it.',
@@ -117,12 +117,14 @@ const HBar = {
   /* ---------------------------------------------------------------- tuning */
   C: {
     R: 0.27, WALK: 1.85, RUN: 3.4, ACC: 10, TURN: 9,
-    // drinking: a shot adds SHOT buzz, absorbed over ABSORB s; buzz decays DECAY/s; the bartender warns at WARN, cuts off at CAP
-    SHOT: 0.21, ABSORB: 6, DECAY: 0.006, CAP: 6, WARN: 5, DRIVER_REAL: 1, MAXBUZZ: 1.3,
+    // drinking: a shot adds SHOT buzz, absorbed over ABSORB s; buzz decays DECAY/s; the bartender warns as he pours shot no. WARN
+    // (= CAP: "that's your last one" comes with the last real shot), then it is water
+    SHOT: 0.21, ABSORB: 6, DECAY: 0.006, CAP: 6, WARN: 6, DRIVER_REAL: 1, MAXBUZZ: 1.3,
     ROOM: { x0: -8, x1: 8, z0: -13, z1: 0, h: 3.4 }, DOOR: { x0: 3.9, x1: 5.1, h: 2.3 },
     BARX: -5.0, BARZ0: -9.6, BARZ1: -1.9, ORDER: [-4.3, -6.4],
-    TABLE: { x: 6.5, z: -10.7, w: 1.15, d: 0.62 }, NEH: { x: 7.3, z: -10.7 }, DOL: { x: 5.7, z: -10.7 }, POUF: { x: 6.5, z: -9.62 },
-    POOL: { x: 1.4, z: -4.1, w: 2.3, d: 1.3 }, JUKE: { x: 7.6, z: -0.75 }, DJ: { x: 0, z: -11.4 }, WC: { x: -5.6, z: -12.75 }, LAVA: { x: 7.45, z: -3.6 },
+    TABLE: { x: 6.5, z: -10.7, w: 1.05, d: 0.62 }, NEH: { x: 7.6, z: -10.7 }, DOL: { x: 5.45, z: -10.7 }, // knees clear the table ends (sitLow knees ~0.41-0.49 m ahead)
+    POUF: { x: 6.5, z: -9.62 },
+    POOL: { x: 1.4, z: -4.1, w: 2.3, d: 1.3 }, JUKE: { x: 7.6, z: -0.75 }, DJ: { x: 0, z: -11.4 }, WC: { x: -5.6, z: -12.75 }, LAVA: { x: 6.72, z: -2.98 },
     STRANGERS: { x: -2.6, z: -2.9 }, EXIT: { x: 4.5, z: -0.55 },
     CROWD: { high: 34, med: 25, low: 13 },
   },
@@ -189,7 +191,7 @@ const HBar = {
     if (this._slow) { H.timeScale = 1; this._slow = false; }
     if (H.renderer && this._sm) { const sm = H.renderer.shadowMap; sm.enabled = this._sm.on; sm.type = this._sm.type; sm.autoUpdate = this._sm.auto; }
     if (window.HAudio) { try { if (HAudio.muffle) HAudio.muffle(0); HAudio.musicIntensity(0); } catch (e) {} }
-    if (HHud.ready !== false && HHud.$) { HHud.prompt(); HHud.setObjective('', []); HHud.help(''); HHud.fade(0, 0.3); }
+    if (HHud.ready !== false && HHud.$) { HHud.prompt(); HHud.setObjective('', []); HHud.help(''); HHud.fade(0, 0.3); if (HHud.$.obj) HHud.$.obj.style.visibility = ''; }
     for (const m of this.members) {
       const rig = m.rig, g = rig.group, p = m.prev;
       this.hideProps(rig);
@@ -199,11 +201,12 @@ const HBar = {
       rig.base = undefined; rig.reach = undefined;
       try { rig.setPose('idle', 0, 1); } catch (e) {}
       if (!m.mine && p.parent && p.parent !== this.scene) p.parent.add(g);
+      else if (m.mine && rig.mesh && rig.mesh.skeleton) { try { rig.mesh.skeleton.dispose(); } catch (e) {} } // a rig built here (no crew lent, the lab) is dropped: free its bone texture
     }
     if (H.extraScenes) { const i = H.extraScenes.indexOf(this.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     for (const l of this._lights) { if (l.shadow && l.shadow.map) { try { l.shadow.map.dispose(); } catch (e) {} } }
     for (const c of this._cars) { try { if (c.dispose) c.dispose(); } catch (e) {} }
-    for (const p of (this.people || []).concat(this.nd ? [this.nd.neh, this.nd.dol] : [])) { try { if (p.rig.mesh && p.rig.mesh.skeleton) p.rig.mesh.skeleton.dispose(); if (p.rig.dispose && p.rig.kind && p.rig.kind !== 'civ') p.rig.dispose(); } catch (e) {} }
+    for (const p of (this.people || []).concat(this.nd ? [this.nd.neh, this.nd.dol] : [], this._dolSpare ? [{ rig: this._dolSpare }] : [])) { try { if (p.rig.mesh && p.rig.mesh.skeleton) p.rig.mesh.skeleton.dispose(); if (p.rig.dispose && p.rig.kind && p.rig.kind !== 'civ') p.rig.dispose(); } catch (e) {} }
     if (this.scene) this.scene.traverse(o2 => { if (o2.isMesh && !o2.isSkinnedMesh && o2.geometry && o2.userData.br) o2.geometry.dispose(); });
     for (const r of this._own) { try { r.dispose(); } catch (e) {} }
     this._own = []; this._cars = []; this._lights = []; this.people = []; this.dice = null;
@@ -304,6 +307,39 @@ const HBar = {
         const V = rot ? [[x0, z1, U[0], U[3]], [x1, z1, U[0], U[1]], [x1, z0, U[2], U[1]], [x0, z0, U[2], U[3]]] : [[x0, z1, U[0], U[1]], [x1, z1, U[2], U[1]], [x1, z0, U[2], U[3]], [x0, z0, U[0], U[3]]];
         for (const i of TRI) { const q = V[i]; a.p.push(q[0], y, q[1]); a.n.push(0, 1, 0); a.c.push(c.r * kk, c.g * kk, c.b * kk); a.u.push(q[2], q[3]); }
       },
+      // a loose cushion / pillow: a rounded-square face (w x h) that is d thick in the middle and pinches to a seam at the rim;
+      // its front faces local +z, rx tilts the top back, ry turns it about y; lump = a little crush so no two look the same
+      pil(key, x, y, z, w, h, d, col, ry, rx, lump) {
+        const a = A(key), c = lin(col), kk = this.k, s = self.UVS[key] || 1, N = 12, n = 4, cs = Math.cos(ry || 0), sn = Math.sin(ry || 0), ct = Math.cos(rx || 0), st = Math.sin(rx || 0), lp = lump || 0, ph = x * 3.1 + z * 1.7;
+        const G = []; // (N+1)^2 samples: [lx, ly, lz(front), nx, ny, nz(front), r]
+        for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+          let u = i / N * 2 - 1, v = j / N * 2 - 1; let r = Math.pow(Math.pow(Math.abs(u), n) + Math.pow(Math.abs(v), n), 1 / n); if (r > 1) { u /= r; v /= r; r = 1; }
+          const q = Math.max(0, 1 - Math.pow(r, 6)), th = d / 2 * Math.sqrt(q) * (1 + lp * Math.sin(u * 2.3 + v * 1.7 + ph)) * (1 - 0.12 * Math.exp(-(u * u + v * v) * 3) * (lp ? 1 : 0));
+          const g = r > 1e-4 ? Math.max(-60, -3 * Math.pow(r, 5) / Math.max(0.03, Math.sqrt(q)) * d / 2) : 0, ru = r > 1e-4 ? Math.sign(u) * Math.pow(Math.abs(u), n - 1) * Math.pow(r, 1 - n) : 0, rv = r > 1e-4 ? Math.sign(v) * Math.pow(Math.abs(v), n - 1) * Math.pow(r, 1 - n) : 0;
+          let nx = -g * ru / (w / 2), ny = -g * rv / (h / 2), nz = 1; const nl = Math.hypot(nx, ny, nz); G.push([u * w / 2, v * h / 2 - 0.04 * h * (1 - u * u) * (v < 0 ? 1 : 0), th, nx / nl, ny / nl, nz / nl, r]); }
+        const put = (q, back) => { const lx = q[0], ly = q[1], lz = back ? -q[2] : q[2], nx = q[3], ny = q[4], nz = back ? -q[5] : q[5];
+          const y2 = ly * ct + lz * st, z2 = -ly * st + lz * ct, ny2 = ny * ct + nz * st, nz2 = -ny * st + nz * ct;
+          a.p.push(x + lx * cs + z2 * sn, y + y2, z - lx * sn + z2 * cs); a.n.push(nx * cs + nz2 * sn, ny2, -nx * sn + nz2 * cs);
+          const sh = (0.7 + 0.3 * Math.max(0, ny2 * 0.7 + 0.35)) * (0.82 + 0.18 * (1 - Math.pow(q[6], 10))) * kk; a.c.push(c.r * sh, c.g * sh, c.b * sh); a.u.push((lx + x * 1.7) * s, (ly + z * 1.3 + (back ? 0.37 : 0)) * s); };
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q00 = G[j * (N + 1) + i], q10 = G[j * (N + 1) + i + 1], q11 = G[(j + 1) * (N + 1) + i + 1], q01 = G[(j + 1) * (N + 1) + i];
+          put(q00); put(q10); put(q11); put(q00); put(q11); put(q01); put(q00, 1); put(q11, 1); put(q10, 1); put(q00, 1); put(q01, 1); put(q11, 1); }
+      },
+      // a tufted seat cushion (axis-aligned): a quilted top of puffy cells (cx x cz) with the seams and buttons sunk `puff`
+      // below the crowns, edges rounded off, straight sides down to y0
+      tuft(key, x0, z0, x1, z1, y0, y1, col, cx, cz, puff) {
+        const a = A(key), c = lin(col), kk = this.k, s = self.UVS[key] || 1, rr = Math.min(0.055, (y1 - y0) * 0.45), RES = 5;
+        const H = (px, pz) => { const fu = (px - x0) / (x1 - x0) * cx, fv = (pz - z0) / (z1 - z0) * cz, su = Math.abs(Math.sin(Math.PI * fu)), sv = Math.abs(Math.sin(Math.PI * fv));
+          const e = Math.min(px - x0, x1 - px, pz - z0, z1 - pz), drop = e < rr ? rr - Math.sqrt(Math.max(0, rr * rr - (rr - e) * (rr - e))) : 0;
+          return y1 + puff * (Math.pow(su, 0.55) * Math.pow(sv, 0.55) - 1) - drop; };
+        const nxs = Math.max(2, Math.round(cx * RES)), nzs = Math.max(2, Math.round(cz * RES)), E = 0.004;
+        const P = (i, k) => { const px = x0 + (x1 - x0) * i / nxs, pz = z0 + (z1 - z0) * k / nzs, py = H(px, pz); let nx = -(H(Math.min(x1, px + E), pz) - H(Math.max(x0, px - E), pz)) / (2 * E), nz = -(H(px, Math.min(z1, pz + E)) - H(px, Math.max(z0, pz - E))) / (2 * E); const l = Math.hypot(nx, 1, nz); return [px, py, pz, nx / l, 1 / l, nz / l]; };
+        const put = q => { a.p.push(q[0], q[1], q[2]); a.n.push(q[3], q[4], q[5]); const sh = (0.62 + 0.38 * Math.pow(Math.max(0, (q[1] - (y1 - puff)) / puff), 0.8)) * kk; a.c.push(c.r * sh, c.g * sh, c.b * sh); a.u.push(q[0] * s * 1.3 + q[2] * 0.2, q[2] * s * 1.3); };
+        const rows = []; for (let k = 0; k <= nzs; k++) { const r = []; for (let i = 0; i <= nxs; i++) r.push(P(i, k)); rows.push(r); }
+        for (let k = 0; k < nzs; k++) for (let i = 0; i < nxs; i++) { const q00 = rows[k][i], q10 = rows[k][i + 1], q01 = rows[k + 1][i], q11 = rows[k + 1][i + 1]; put(q00); put(q01); put(q11); put(q00); put(q11); put(q10); }
+        const side = (qa, qb, nx, nz) => { const lo = (q, y) => [q[0], y, q[2], nx, 0, nz]; const A0 = [qa[0], qa[1], qa[2], nx, 0, nz], B0 = [qb[0], qb[1], qb[2], nx, 0, nz]; put(lo(qa, y0)); put(lo(qb, y0)); put(B0); put(lo(qa, y0)); put(B0); put(A0); };
+        for (let i = 0; i < nxs; i++) { side(rows[nzs][i], rows[nzs][i + 1], 0, 1); side(rows[0][i + 1], rows[0][i], 0, -1); }
+        for (let k = 0; k < nzs; k++) { side(rows[k][0], rows[k + 1][0], -1, 0); side(rows[k + 1][nxs], rows[k][nxs], 1, 0); }
+      },
       // a sagging cable / rope between two points (catenary-ish), radius r
       cable(key, x0, y0, z0, x1, y1, z1, sag, r, col, n) {
         n = n || 10; const pts = [];
@@ -386,13 +422,15 @@ const HBar = {
         g2.strokeStyle = '#111'; g2.lineWidth = 3 + R() * 2; g2.beginPath(); g2.arc(x, y, r, 0, 6.283); g2.stroke(); if (R() < 0.3) { g2.fillStyle = '#151515'; g2.beginPath(); g2.ellipse(x + 10, y + 4, 18 + R() * 20, 7 + R() * 6, R(), 0, 6.283); g2.fill(); } }
       X.top = tx(c); X.topR = tx(cr, true, true); }
     // mustard crushed velvet (the photo's couches): mottled, darker blotches
-    { const [c, g] = cv(256, 256); g.fillStyle = '#d9a426'; g.fillRect(0, 0, 256, 256); blot(g, 256, 256, 70, 'rgba(150,100,10,A)', 0.15, 0.4, 6, 26); blot(g, 256, 256, 40, 'rgba(255,215,110,A)', 0.1, 0.25, 6, 20); speck(g, 256, 256, 5000, ['#f5c850', '#a77812', '#c9921c'], 0.15, 0.4, 1, 2); X.velvet = tx(c); }
+    { const [c, g] = cv(256, 256); g.fillStyle = '#dcae30'; g.fillRect(0, 0, 256, 256); blot(g, 256, 256, 60, 'rgba(165,112,8,A)', 0.1, 0.3, 6, 26); blot(g, 256, 256, 50, 'rgba(255,228,125,A)', 0.12, 0.3, 6, 22); speck(g, 256, 256, 5000, ['#f4cf5c', '#b48a1c', '#d0a028'], 0.15, 0.4, 1, 2);
+      g.strokeStyle = 'rgba(255,236,160,.10)'; g.lineWidth = 3; for (let i = 0; i < 40; i++) { const x = R() * 256, y = R() * 256; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + R() * 40 - 20, y + R() * 30, x + R() * 60 - 30, y + R() * 50); g.stroke(); } X.velvet = tx(c); } // + crushed-pile sheen streaks
     // tan leather: creases + wear
-    { const [c, g] = cv(256, 256); g.fillStyle = '#c9a47a'; g.fillRect(0, 0, 256, 256); blot(g, 256, 256, 30, 'rgba(120,80,45,A)', 0.1, 0.25, 10, 40); blot(g, 256, 256, 20, 'rgba(240,215,180,A)', 0.1, 0.3, 8, 30);
+    { const [c, g] = cv(256, 256); g.fillStyle = '#c2aa76'; g.fillRect(0, 0, 256, 256); blot(g, 256, 256, 30, 'rgba(120,80,45,A)', 0.1, 0.25, 10, 40); blot(g, 256, 256, 20, 'rgba(240,215,180,A)', 0.1, 0.3, 8, 30);
       g.strokeStyle = 'rgba(90,60,30,.3)'; for (let i = 0; i < 40; i++) { const x = R() * 256, y = R() * 256; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + R() * 20 - 10, y + R() * 10, x + R() * 40 - 20, y + R() * 16 - 8); g.stroke(); } X.leather = tx(c); }
-    // the green painted table: lime paint over yellow, dry brush strokes, chips showing wood
-    { const [c, g] = cv(256, 256); g.fillStyle = '#9bcf4c'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 520; i++) { const y = R() * 256, x = R() * 256; g.strokeStyle = ['rgba(210,225,80,.35)', 'rgba(110,170,50,.35)', 'rgba(170,210,90,.4)', 'rgba(240,235,120,.25)'][i % 4]; g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 30 + R() * 60, y + R() * 4 - 2); g.stroke(); }
-      for (let i = 0; i < 16; i++) { g.fillStyle = R() < 0.5 ? 'rgba(120,86,50,.75)' : 'rgba(225,215,170,.7)'; g.beginPath(); const x = R() * 256, y = R() * 256; g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x + R() * 9 - 2, y + R() * 7 - 2); g.fill(); } X.paint = tx(c); }
+    // the green painted table: pale, chalky green paint, brush strokes, worn through to an older cream coat and to wood
+    { const [c, g] = cv(256, 256); g.fillStyle = '#a6c78e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 520; i++) { const y = R() * 256, x = R() * 256; g.strokeStyle = ['rgba(196,222,160,.35)', 'rgba(128,176,100,.3)', 'rgba(176,210,140,.4)', 'rgba(222,232,196,.25)'][i % 4]; g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 30 + R() * 60, y + R() * 4 - 2); g.stroke(); }
+      blot(g, 256, 256, 14, 'rgba(226,230,200,A)', 0.25, 0.5, 6, 18); blot(g, 256, 256, 10, 'rgba(90,110,60,A)', 0.06, 0.14, 8, 30);
+      for (let i = 0; i < 26; i++) { g.fillStyle = R() < 0.4 ? 'rgba(124,92,58,.75)' : 'rgba(232,226,196,.75)'; g.beginPath(); const x = R() * 256, y = R() * 256; g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x + R() * 11 - 3, y + R() * 8 - 2); g.fill(); } X.paint = tx(c); }
     // facade render + pavement slabs + asphalt + felt
     { const [c, g] = cv(256, 256); g.fillStyle = '#6d6a66'; g.fillRect(0, 0, 256, 256); blot(g, 256, 256, 30, 'rgba(30,28,26,A)', 0.1, 0.3, 10, 60); speck(g, 256, 256, 4000, ['#888', '#444', '#999'], 0.1, 0.3, 1, 3); g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < 256; y += 64) g.fillRect(0, y, 256, 2); X.facade = tx(c); }
     { const [c, g] = cv(128, 128); g.fillStyle = '#4b4946'; g.fillRect(0, 0, 128, 128); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const v = 0.85 + R() * 0.25; g.fillStyle = `rgb(${120 * v | 0},${117 * v | 0},${112 * v | 0})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); } speck(g, 128, 128, 900, ['#000', '#999'], 0.05, 0.2, 1, 3); blot(g, 128, 128, 6, 'rgba(20,20,20,A)', 0.1, 0.3, 6, 20); X.paver = tx(c); }
@@ -459,7 +497,7 @@ const HBar = {
     pan('bingo', 384, 384, 128, 128, (w, h) => { g.fillStyle = '#123b46'; g.fillRect(0, 0, w, h); for (const [x, y, n] of [[34, 34, 31], [70, 30, 7], [100, 52, 49], [48, 70, 12]]) { g.fillStyle = '#f4f4ee'; g.beginPath(); g.arc(x, y, 16, 0, 6.283); g.fill(); txt(String(n), x, y + 1, '900 14px Arial', '#123'); } txt('בינגו', 64, 104, '900 26px Arial', '#f4f4ee', 'center', 'rtl'); });
     pan('chess', 256, 448, 128, 64, (w, h) => { for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { g.fillStyle = (i + j) % 2 ? '#1a1410' : '#e8dcc4'; g.fillRect(i * 16, j * 16, 16, 16); } });
     pan('flower', 512, 0, 192, 128, (w, h) => { // the poppy decal on the table edge (transparent background -> drawn on the paint colour)
-      g.fillStyle = '#9bcf4c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.strokeStyle = 'rgba(210,225,80,.3)'; g.lineWidth = 2; const y = R() * h; g.beginPath(); g.moveTo(R() * w, y); g.lineTo(R() * w, y + 2); g.stroke(); }
+      g.fillStyle = '#a6c78e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.strokeStyle = 'rgba(196,222,160,.3)'; g.lineWidth = 2; const y = R() * h; g.beginPath(); g.moveTo(R() * w, y); g.lineTo(R() * w, y + 2); g.stroke(); }
       for (const [x, y, r, c] of [[50, 66, 30, '#e0582a'], [92, 52, 26, '#f08a2a'], [132, 72, 30, '#d8402a'], [70, 92, 20, '#f6b23a'], [118, 98, 18, '#e86a2a']]) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; g.fillStyle = c; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.55, r * 0.35, a, 0, 6.283); g.fill(); } g.fillStyle = '#3a2210'; g.beginPath(); g.arc(x, y, r * 0.22, 0, 6.283); g.fill(); }
       g.strokeStyle = '#4a7a2a'; g.lineWidth = 4; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(30 + i * 30, 120); g.quadraticCurveTo(40 + i * 28, 100, 50 + i * 26, 80); g.stroke(); } });
     pan('labels', 512, 128, 256, 64, (w, h) => { const L = [['ARAK', '#e8e2d0', '#1a4a8a'], ['ZEV', '#f2f2f2', '#c22'], ['LAVA', '#ff8a2a', '#2a1410'], ['OUZO', '#e8f0f8', '#1a3a6a'], ['RUM', '#d8b070', '#3a1a08'], ['GIN', '#d0f0e8', '#1a5a4a'], ['TEQ', '#f4e0a0', '#6a2a08'], ['BRANDY', '#e0c090', '#4a1a10']];
@@ -521,8 +559,8 @@ const HBar = {
     b.bb('gloss', -3, 0, -11, 3, 0.03, -7.5, 0x121016); b.bb('metal', -3.04, 0, -7.5, 3.04, 0.035, -7.44, 0x8a8478); b.bb('metal', 3, 0, -11, 3.04, 0.035, -7.5, 0x8a8478);
     b.bb('brick', -8.25, 0, -13.2, -8, RM.h, 0.3, 0xa89a90);
     b.bb('plaster', -8, 0, -13.25, 3.4, RM.h, -13, 0x4a2733);
-    const aquaWall = (x0, z0, x1, z1, y0, y1) => { const lo = Math.min(y1, 0.98), hi = Math.max(y0, 1.12);
-      if (lo > y0) b.bb('aqua', x0, y0, z0, x1, lo, z1, 0x3a8990); if (y1 > 0.98 && y0 < 1.12) b.bb('aqua', x0, Math.max(y0, 0.98), z0, x1, Math.min(y1, 1.12), z1, 0x114a68); if (y1 > hi) b.bb('aqua', x0, hi, z0, x1, y1, z1, 0x4f9894); };
+    const aquaWall = (x0, z0, x1, z1, y0, y1) => { const lo = Math.min(y1, 0.93), hi = Math.max(y0, 1.03); // pale mint, a blue band at the couch backs (the photo)
+      if (lo > y0) b.bb('aqua', x0, y0, z0, x1, lo, z1, 0x8cc6ba); if (y1 > 0.93 && y0 < 1.03) b.bb('aqua', x0, Math.max(y0, 0.93), z0, x1, Math.min(y1, 1.03), z1, 0x2f74a4); if (y1 > hi) b.bb('aqua', x0, hi, z0, x1, y1, z1, 0xa4d6cc); };
     aquaWall(3.4, -13.25, 3.55, -13, 0, RM.h); aquaWall(4.75, -13.25, 8, -13, 0, RM.h); aquaWall(3.55, -13.25, 4.75, -13, 2.2, RM.h);
     aquaWall(8, -13, 8.25, -8.4, 0, RM.h);
     b.bb('plaster', 8, 0, -8.4, 8.25, RM.h, 0, 0x2f2b3d);
@@ -536,7 +574,7 @@ const HBar = {
     b.bb('wood', -8, 0, -13, 3.4, 0.12, -12.96, 0x2a1a12); b.bb('wood', 7.96, 0, -8.4, 8, 0.12, 0, 0x2a1a12); b.bb('wood', -8, 0, -0.04, 8, 0.12, 0, 0x2a1a12);
     b.bb('wood', -8, 0.95, -13, 3.4, 1.0, -12.96, 0x3a2416); b.bb('wood', 7.96, 0.95, -8.4, 8, 1.0, 0, 0x3a2416);
     // ceiling clutter: ducts, a cable tray, beams, cables
-    b.cy('metal', -7.6, 3.05, -6.2, 0.2, 15.2, 0x6c6e72, 12, undefined, 'x'); b.cy('metal', 5.6, 3.1, -0.6, 0.14, 11.8, 0x6c6e72, 10, undefined, 'z');
+    b.cy('metal', -7.6, 3.05, -6.2, 0.2, 15.2, 0x6c6e72, 12, undefined, 'x'); b.cy('metal', 5.6, 3.1, -12.4, 0.14, 11.8, 0x6c6e72, 10, undefined, 'z'); // 'z' runs from the base toward +z: -12.4..-0.6, inside the room
     for (let x = -7; x <= 7; x += 2.8) b.bb('wood', x - 0.09, 3.12, -13, x + 0.09, RM.h, 0, 0x1c1410);
     b.bb('metal', -7.6, 2.86, -12.6, -7.3, 2.9, -0.4, 0x3a3a3c);
     for (let i = 0; i < 9; i++) { const z0 = -1 - i * 1.4; b.cable('vc', -7.45, 2.9, z0, -7.45 + R() * 0.2, 2.9, z0 - 1.4, 0.1 + R() * 0.12, 0.012, 0x101010, 6); }
@@ -676,7 +714,7 @@ const HBar = {
     for (const [x, z, y] of this.highT.map(h => [h[0] - 0.05, h[1] - 0.12, 1.05]).concat([[6.45, -3.7, 0.43], [C.TABLE.x - 0.2, C.TABLE.z + 0.26, 0.46]])) {
       b.cy('glass', x, y, z, 0.025, 0.04, 0xffffff, 8); b.k = 3; b.cy('emi', x, y + 0.012, z, 0.006, 0.012, 0xffc070, 5); b.k = 1; this.candles.push([x, y + 0.03, z]); pool(x, z, 0.3, 0x4a2a0a, y + 0.002); }
     // a cigarette left in each ashtray (a thin wisp rises from it)
-    this.wisps = this.highT.map(h => [h[0] + 0.12, 1.08, h[1] + 0.08]).concat([[6.7, 0.46, -3.3], [C.TABLE.x + 0.47, 0.49, C.TABLE.z + 0.25]]);
+    this.wisps = this.highT.map(h => [h[0] + 0.12, 1.08, h[1] + 0.08]).concat([[6.7, 0.46, -3.3], [C.TABLE.x + 0.41, 0.49, C.TABLE.z + 0.25]]);
     for (const w of this.wisps) { b.cy('vc', w[0] - 0.02, w[1] - 0.01, w[2], 0.004, 0.05, 0xf4f0e6, 5, undefined, 'x'); b.k = 2.5; b.sp('emi', w[0] + 0.03, w[1] - 0.006, w[2], 0.005, 0.005, 0.005, 0xff5a1a, 0, 3, 4); b.k = 1; }
     // a planter wall between the dance floor and the nook
     b.bb('wood', 3.2, 0, -13, 3.6, 0.9, -9.1, 0x3a2416); for (let z = -12.8; z < -9.2; z += 0.45) b.sp('vc', 3.4, 1.1 + R() * 0.15, z, 0.28, 0.32, 0.26, [0x2a5a2a, 0x3a6a2a, 0x1e4a24][(R() * 3) | 0], 0.25);
@@ -694,26 +732,37 @@ const HBar = {
   // garinim shells, the bingo box, the hookah, the glass fire-exit door with push bars, a paper lantern
   buildNook(b, T, solid, R) {
     const C = this.C, RM_H = C.ROOM.h, TB = C.TABLE, ty = 0.46, x0 = TB.x - TB.w / 2, x1 = TB.x + TB.w / 2, z0 = TB.z - 0.35, z1 = TB.z + 0.35;
-    // the east couch (Nehorai's) and the back couch: a base, tufted seat cushions, big loose back pillows, a low frame
-    const couch = (ax0, az0, ax1, az1, backSide) => {
-      b.bb('vc', ax0, 0, az0, ax1, 0.16, az1, 0x6a4a10);
-      const along = backSide === 'x' ? 'z' : 'x', len = along === 'z' ? az1 - az0 : ax1 - ax0, n = Math.max(2, Math.round(len / 0.75));
-      for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n;
-        if (along === 'z') { b.bb('velvet', ax0 + 0.02, 0.16, az0 + len * u0 + 0.01, ax1 - 0.25, 0.37, az0 + len * u1 - 0.01, 0xcfc4b0); const cz = az0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', ax1 - 0.27, 0.37, cz - cw / 2, ax1 - 0.1, 0.86, cz + cw / 2, 0xbcae94); b.sp('velvet', ax1 - 0.27, 0.6, cz, 0.05, 0.22, cw * 0.46, 0xcfc4b0, 0.05); }
-        else { b.bb('velvet', ax0 + len * u0 + 0.01, 0.16, az0 + 0.25, ax0 + len * u1 - 0.01, 0.37, az1 - 0.02, 0xcfc4b0); const cx2 = ax0 + len * (u0 + u1) / 2, cw = len / n - 0.05; b.bb('velvet', cx2 - cw / 2, 0.37, az0 + 0.1, cx2 + cw / 2, 0.86, az0 + 0.27, 0xbcae94); b.sp('velvet', cx2, 0.6, az0 + 0.27, cw * 0.46, 0.22, 0.05, 0xcfc4b0, 0.05); } }
-      if (along === 'z') b.bb('velvet', ax1 - 0.12, 0.16, az0, ax1, 0.82, az1, 0x9a7836); else b.bb('velvet', ax0, 0.16, az0, ax1, 0.82, az0 + 0.12, 0x9a7836);
-      // tufting seams on the seat
-      for (let i = 0; i < 14; i++) { const u = R(), v = R(); if (along === 'z') b.sp('vc', ax0 + 0.1 + v * (ax1 - ax0 - 0.4), 0.372, az0 + u * len, 0.012, 0.004, 0.012, 0x7a5a10); else b.sp('vc', ax0 + u * len, 0.372, az0 + 0.3 + v * (az1 - az0 - 0.4), 0.012, 0.004, 0.012, 0x7a5a10); }
-    };
-    couch(7.0, -12.05, 8.0, -8.7, 'x'); couch(4.9, -13.0, 7.0, -12.05, 'z');
-    b.bb('velvet', 7.0, 0.16, -8.82, 8.0, 0.58, -8.62, 0xd8b050); b.sp('velvet', 7.55, 0.58, -8.72, 0.5, 0.08, 0.12, 0xffffff, 0.1);
-    b.sp('velvet', 7.62, 0.5, -11.9, 0.2, 0.22, 0.2, 0xd0a040, 0.12); b.sp('velvet', 5.3, 0.55, -12.6, 0.24, 0.24, 0.18, 0xffffff, 0.1);
-    solid(6.98, -12.1, 8, -8.6); solid(4.85, -13, 8, -12.0);
-    // Dolev's tan leather loveseat (back toward -x)
-    b.bb('vc', 4.7, 0, -11.75, 5.95, 0.14, -9.65, 0x3a2414); b.bb('leather', 4.95, 0.14, -11.55, 5.95, 0.4, -9.85, 0xffffff);
-    b.bb('leather', 4.7, 0.14, -11.75, 4.98, 0.88, -9.65, 0xe0c8a8); b.sp('leather', 4.97, 0.68, -10.7, 0.12, 0.22, 0.85, 0xffffff, 0.05);
-    b.bb('leather', 4.7, 0.14, -11.75, 5.95, 0.62, -11.55, 0xd8bf9a); b.bb('leather', 4.7, 0.14, -9.85, 5.95, 0.62, -9.65, 0xd8bf9a);
-    solid(4.65, -11.8, 5.97, -9.6);
+    // the L of mustard velvet couches (the photo): a velvet plinth, deep tufted seat cushions, big soft back pillows leaning on a
+    // low back frame. The back couch runs along the back wall to x 7.3, the east couch (Nehorai's) along the east wall from the corner
+    const SEAT = 0.41, pillow = (x, z, w, ry, i) => { const j = Math.sin(i * 12.9898 + x * 78.233) * 0.5, j2 = Math.sin(i * 39.34 + z * 11.1) * 0.5;
+      b.pil('velvet', x, 0.67 + 0.02 * j2, z, w * (0.97 + 0.04 * j), 0.52 + 0.04 * j2, 0.21, 0xf2dc9c, ry + 0.06 * j, 0.27 + 0.07 * j2, 0.08); };
+    const seats = (x0, z0, x1, z1, along, n) => { for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n;
+      if (along === 'x') b.tuft('velvet', HX.lerp(x0, x1, u0) + 0.008, z0, HX.lerp(x0, x1, u1) - 0.008, z1, 0.17, SEAT, 0xffffff, 3, 2, 0.04);
+      else b.tuft('velvet', x0, HX.lerp(z0, z1, u0) + 0.008, x1, HX.lerp(z0, z1, u1) - 0.008, 0.17, SEAT, 0xffffff, 2, 3, 0.04);
+      const bx0 = along === 'x' ? HX.lerp(x0, x1, u0) : x0, bx1 = along === 'x' ? HX.lerp(x0, x1, u1) : x1, bz0 = along === 'x' ? z0 : HX.lerp(z0, z1, u0), bz1 = along === 'x' ? z1 : HX.lerp(z0, z1, u1);
+      for (let a2 = 1; a2 < (along === 'x' ? 3 : 2); a2++) for (let c2 = 1; c2 < (along === 'x' ? 2 : 3); c2++) // the buttons, sunk in the seams
+        b.sp('vc', HX.lerp(bx0, bx1, a2 / (along === 'x' ? 3 : 2)), SEAT - 0.038, HX.lerp(bz0, bz1, c2 / (along === 'x' ? 2 : 3)), 0.011, 0.007, 0.011, 0x6a4a0c); } };
+    // back couch: plinth, back frame, 3 seat cushions, 3 pillows
+    b.bb('velvet', 4.9, 0, -12.97, 7.3, 0.17, -12.06, 0xdcb24e); b.bb('vc', 4.92, 0, -12.07, 7.28, 0.03, -12.05, 0x1a1206);
+    b.bb('velvet', 4.9, 0.17, -13.0, 8.0, 0.64, -12.84, 0xc89a3a); b.bb('velvet', 4.9, 0.17, -12.84, 4.98, 0.6, -12.06, 0xc89a3a);
+    seats(4.98, -12.84, 7.3, -12.08, 'x', 3);
+    for (let i = 0; i < 3; i++) pillow(HX.lerp(4.98, 7.3, (i + 0.5) / 3), -12.71, (7.3 - 4.98) / 3 - 0.05, 0, i);
+    // east couch: plinth, back frame along the wall, a square corner seat + 4 seat cushions, pillows (the corner one turned in)
+    b.bb('velvet', 7.3, 0, -12.97, 7.97, 0.17, -8.76, 0xdcb24e); b.bb('vc', 7.29, 0, -12.97, 7.31, 0.03, -8.76, 0x1a1206);
+    b.bb('velvet', 7.84, 0.17, -12.84, 8.0, 0.64, -8.62, 0xc89a3a);
+    seats(7.32, -12.84, 7.84, -12.08, 'z', 1); seats(7.32, -12.06, 7.84, -8.84, 'z', 4);
+    pillow(7.5, -12.6, 0.62, -Math.PI / 4, 7);
+    for (let i = 0; i < 4; i++) pillow(7.71, HX.lerp(-12.06, -8.84, (i + 0.5) / 4), (12.06 - 8.84) / 4 - 0.05, -Math.PI / 2, i + 3);
+    // the rolled arm at the open end
+    b.bb('velvet', 7.3, 0.17, -8.84, 8.0, 0.52, -8.62, 0xc89a3a); b.cy('velvet', 7.3, 0.56, -8.73, 0.12, 0.7, 0xe8cc84, 14, undefined, 'x');
+    solid(7.28, -13, 8, -8.58); solid(4.85, -13, 7.3, -12.0);
+    // Dolev's tan leather loveseat (back toward -x): plinth, two plump seat cushions, two back cushions, padded arms
+    b.bb('vc', 4.45, 0, -11.75, 5.7, 0.14, -9.65, 0x3a2414);
+    b.tuft('leather', 4.72, -11.53, 5.7, -10.71, 0.14, 0.41, 0xffffff, 1, 1, 0.03); b.tuft('leather', 4.72, -10.69, 5.7, -9.87, 0.14, 0.41, 0xffffff, 1, 1, 0.03);
+    b.bb('leather', 4.45, 0.14, -11.75, 4.73, 0.86, -9.65, 0xe0c8a0);
+    b.pil('leather', 4.84, 0.66, -11.12, 0.78, 0.48, 0.24, 0xf4e4c4, Math.PI / 2 + 0.05, 0.24, 0.05); b.pil('leather', 4.84, 0.66, -10.28, 0.78, 0.48, 0.24, 0xf4e4c4, Math.PI / 2 - 0.04, 0.26, 0.05);
+    for (const az of [-11.65, -9.75]) { b.bb('leather', 4.45, 0.14, az - 0.1, 5.7, 0.56, az + 0.1, 0xd8bf9a); b.cy('leather', 4.45, 0.58, az, 0.1, 1.25, 0xe8d2ac, 12, undefined, 'x'); }
+    solid(4.4, -11.8, 5.72, -9.6);
     // the pouf (where the active member sits for the talk)
     b.cy('leather', C.POUF.x, 0, C.POUF.z, 0.28, 0.38, 0x8a5a3a, 14); b.cy('leather', C.POUF.x, 0.38, C.POUF.z, 0.28, 0.02, 0x7a4a2e, 14, 0.24);
     this.circles.push([C.POUF.x, C.POUF.z, 0.3]);
@@ -738,11 +787,11 @@ const HBar = {
     b.bb('wood', TB.x - 0.2, ty, z0 + 0.02, TB.x + 0.2, ty + 0.02, z0 + 0.13, 0xc8a070); b.fq('art', TB.x - 0.19, z0 + 0.025, TB.x + 0.19, z0 + 0.125, ty + 0.0205, 0xffffff, this.P.chess, true);
     b.cy('gloss', TB.x + 0.33, ty, z0 + 0.12, 0.11, 0.012, 0xf6f6f2, 16, 0.12);
     b.bb('gloss', TB.x - 0.47, ty, z0 + 0.05, TB.x - 0.39, ty + 0.008, z0 + 0.2, 0x0a0a0c); b.bb('gloss', TB.x + 0.38, ty, bz - 0.06, TB.x + 0.46, ty + 0.008, bz + 0.09, 0x0a0a0c);
-    b.cy('glass', TB.x + 0.47, ty, z1 - 0.1, 0.05, 0.028, 0xffffff, 10); for (let k = 0; k < 5; k++) b.cy('vc', TB.x + 0.44 + k * 0.012, ty + 0.025, z1 - 0.1 + (k % 2) * 0.01, 0.0045, 0.0045, 0xf0ece0, 4);
-    b.cy('water', TB.x - 0.47, ty, z1 - 0.12, 0.025, 0.07, 0xc89a30, 8, 0.03); b.cy('water', TB.x - 0.4, ty, z1 - 0.08, 0.034, 0.12, 0xb06a2a, 8); b.sp('vc', TB.x - 0.4, ty + 0.13, z1 - 0.08, 0.02, 0.015, 0.02, 0x3a8a3a, 0.4);
-    b.bb('vc', TB.x - 0.5, ty, z0 + 0.24, TB.x - 0.36, ty + 0.002, z0 + 0.38, 0xf2f2ee); for (let i = 0; i < 18; i++) b.sp('vc', TB.x - 0.48 + R() * 0.1, ty + 0.006, z0 + 0.26 + R() * 0.1, 0.008, 0.003, 0.005, R() < 0.5 ? 0x2a2a26 : 0xe8e4d8, 0.2, 3, 4);
+    b.cy('glass', TB.x + 0.41, ty, z1 - 0.1, 0.05, 0.028, 0xffffff, 10); for (let k = 0; k < 5; k++) b.cy('vc', TB.x + 0.38 + k * 0.012, ty + 0.025, z1 - 0.1 + (k % 2) * 0.01, 0.0045, 0.0045, 0xf0ece0, 4);
+    b.cy('water', TB.x - 0.41, ty, z1 - 0.17, 0.025, 0.07, 0xc89a30, 8, 0.03); b.cy('water', TB.x - 0.34, ty, z1 - 0.1, 0.034, 0.12, 0xb06a2a, 8); b.sp('vc', TB.x - 0.34, ty + 0.13, z1 - 0.1, 0.02, 0.015, 0.02, 0x3a8a3a, 0.4);
+    b.bb('vc', TB.x - 0.46, ty, z0 + 0.22, TB.x - 0.32, ty + 0.002, z0 + 0.36, 0xf2f2ee); for (let i = 0; i < 18; i++) b.sp('vc', TB.x - 0.44 + R() * 0.1, ty + 0.006, z0 + 0.24 + R() * 0.1, 0.008, 0.003, 0.005, R() < 0.5 ? 0x2a2a26 : 0xe8e4d8, 0.2, 3, 4);
     // the bingo box on the couch
-    b.bx('vc', 7.55, 0.37, -9.25, 0.28, 0.07, 0.28, 0x123b46); b.fq('art', 7.415, -9.385, 7.685, -9.115, 0.442, 0xffffff, this.P.bingo);
+    b.bx('vc', 7.56, 0.395, -9.25, 0.28, 0.07, 0.28, 0x123b46); b.fq('art', 7.425, -9.385, 7.695, -9.115, 0.467, 0xffffff, this.P.bingo);
     // the fire exit: brown metal frame, glass, push bars, the green sign
     b.bb('metal', 3.55, 0, -12.99, 3.6, 2.2, -12.9, 0x6b5a43); b.bb('metal', 4.7, 0, -12.99, 4.75, 2.2, -12.9, 0x6b5a43); b.bb('metal', 3.55, 2.15, -12.99, 4.75, 2.2, -12.9, 0x6b5a43); b.bb('metal', 4.13, 0, -12.99, 4.17, 2.15, -12.92, 0x6b5a43);
     for (const y of [0.75, 1.45]) b.bb('metal', 3.6, y, -12.97, 4.7, y + 0.06, -12.93, 0x6b5a43);
@@ -904,8 +953,8 @@ const HBar = {
   },
   glowList() { // halos around practical lights: [x, y, z, size, hex, intensity, kind] (kind: 0 steady, 1 DJ pulse, 2 flicker, 3 outside only)
     const C = this.C, L = [];
-    for (const z of [-2.9, -4.95, -7.0, -9.0]) L.push([C.BARX - 0.25, 2.12, z, 0.7, 0xffb060, 0.5, 0]);
-    L.push([C.POOL.x, 1.68, C.POOL.z, 1.4, 0xfff0c8, 0.25, 0], [C.TABLE.x, 2.18, C.TABLE.z, 1.15, 0xffb070, 0.42, 0], [4.15, 2.42, -12.86, 0.6, 0x2aff7a, 0.22, 0]);
+    for (const z of [-2.9, -4.95, -7.0, -9.0]) L.push([C.BARX - 0.25, 2.12, z, 0.7, 0xffb060, 0.4, 0]);
+    L.push([C.POOL.x, 1.68, C.POOL.z, 1.4, 0xfff0c8, 0.25, 0], [C.TABLE.x, 2.18, C.TABLE.z, 0.62, 0xffb070, 0.26, 0], [4.15, 2.42, -12.86, 0.6, 0x2aff7a, 0.22, 0]);
     (this.bulbs || []).forEach((p, i) => { if (i % 2 === 0) L.push([p[0] - 0.02, p[1], p[2], 0.26, 0xffa850, 0.32, 0]); });
     for (const [x, y, z] of this.lavaPos) L.push([x, y + 0.28, z, 0.55, 0xff5a1a, 0.5, 2]);
     L.push([-7.85, 2.98, -5.75, 2.6, 0xff4fae, 0.22, 2], [0, 2.92, -12.85, 3.0, 0x3ae8ff, 0.18, 0], [7.9, 2.45, -10.8, 1.4, 0xb7e36a, 0.2, 0], [7.9, 2.35, -2.7, 0.8, 0xff2a5a, 0.3, 2]);
@@ -983,8 +1032,12 @@ const HBar = {
     const mkNd = (id, x, z, h, opts) => { const rig = HModels.person(has ? id : 'civ', has ? opts : { seed: id === 'dolev' ? 61 : 44 }); rig.fromModels = true; rig.base = 'sitLow'; rig.surfY = 0.47;
       rig.group.position.set(x, 0, z); rig.group.rotation.y = h; this.scene.add(rig.group); if (rig.mesh) rig.mesh.castShadow = this.q !== 'low';
       return { id, rig, x, z, h, x0: x, z0: z, h0: h, act: 'sit', actT: 0, ph: 0, k: 1, puffT: 0, at: 0, spd: 0 }; };
-    this.nd = { neh: mkNd('nehorai', C.NEH.x, C.NEH.z, -PI / 2, {}), dol: mkNd('dolev', C.DOL.x, C.DOL.z, PI / 2, { shoes: 'flip' }), turn: 0, turnT: 0, game: true };
+    // Dolev is barefoot in the nook (the photo), his flip-flops kicked off by the loveseat; he steps into them when he gets up
+    this.nd = { neh: mkNd('nehorai', C.NEH.x, C.NEH.z, -PI / 2, {}), dol: mkNd('dolev', C.DOL.x, C.DOL.z, PI / 2, { shoes: 'bare' }), turn: 0, turnT: 0, game: true };
     this.nd.neh.rig.seatY = 0.37; this.nd.dol.rig.seatY = 0.4;
+    this._dolSpare = null; this.nd.dol.flip = false;
+    if (has) { const sp = HModels.person('dolev', { shoes: 'flip' }); sp.fromModels = true; sp.base = 'sitLow'; sp.surfY = 0.47; sp.seatY = 0.4; sp.group.visible = false; this.scene.add(sp.group); if (sp.mesh) sp.mesh.castShadow = this.q !== 'low'; this._dolSpare = sp; }
+    this.flipFlops(T);
     this._frus = new T.Frustum(); this._pm = new T.Matrix4(); this._sph = new T.Sphere(new T.Vector3(), 1.1); this._frame = 0;
   },
   // per-frame: LOD by distance + frustum (off-screen / far people pose less often; t is absolute so loops stay in phase)
@@ -1087,17 +1140,17 @@ const HBar = {
     this.setReach(turnP, 0.06);
     if (nd.turn % 2 === 0) turnP.rig.setPose(this.pose('dice', 'sit'), t, HX.clamp(u * 1.1, 0, 1)); else turnP.rig.setPose(this.pose('board', 'sit'), t, (u * 2) % 1);
     if (other === N) N.rig.setPose(this.pose('hookah', 'sit'), t, 1); else other.rig.setPose(this.pose('sitLow', 'sit'), t, 0.95 + 0.1 * Math.sin(t));
-    if (N.rig.puff > 0.15) { N.puffT -= dt; if (N.puffT <= 0) { N.puffT = 0.07; this.puffAt(N.rig, 0.9 * N.rig.puff, true); } }
+    if (N.rig.puff > 0.15) { N.puffT -= dt; if (N.puffT <= 0) { N.puffT = 0.2; this.puffAt(N.rig, 0.42 * N.rig.puff, true); } }
     this.hose(dt);
   },
   setReach(p, dx) { // the board point in rig space (rig faces the table centre from the side)
     const b = this.boardAt, s = Math.sin(p.h), c = Math.cos(p.h), wx = b.x - p.x, wz = (b.z + dx) - p.z;
-    p.rig.reach = { x: wx * c - wz * s, y: b.y + 0.01, z: wx * s + wz * c - 0.1 };
+    p.rig.reach = { x: wx * c - wz * s, y: b.y + 0.01, z: Math.min(0.76, wx * s + wz * c - 0.1) }; // seated ~1 m from the board: the near half is in reach
   },
   // the hookah hose: from the stem port to the hand that holds it (or resting on the couch), rebuilt in place
   hose() {
     const N = this.N, nd = this.nd, rig = nd.neh.rig, hk = this.hookahAt, v = this._v, a = N.hose.geometry.attributes.position, S = N.hoseN.S, Rr = N.hoseN.R;
-    const p0x = hk.x + 0.05, p0y = 0.32, p0z = hk.z + 0.02; let p2x = 7.25, p2y = 0.42, p2z = -11.2, holding = false;
+    const p0x = hk.x + 0.05, p0y = 0.32, p0z = hk.z + 0.02; let p2x = 7.42, p2y = 0.43, p2z = -11.25, holding = false;
     if (rig.handR && (rig.pose === 'hookah' || this._hoseHold)) { rig.handR.getWorldPosition(v); p2x = v.x; p2y = v.y; p2z = v.z; holding = true; }
     const p1x = (p0x + p2x) / 2, p1y = Math.min(p0y, p2y) - 0.18, p1z = (p0z + p2z) / 2;
     const pos = a.array; let px = 0, py = 0, pz = 0;
@@ -1144,8 +1197,8 @@ const HBar = {
   /* ---------------------------------------------------------------- the walk-in: one continuous shot from the pavement */
   WALK_CAM: [ // a low steadicam behind the crew (chest height, looking up at the door and the sign), a rise for the reveal
     [0.0, [-6.4, 1.12, 9.4], [-2.4, 1.3, 2.6]], [3.0, [-3.0, 1.18, 7.2], [0.4, 1.45, 2.4]], [5.4, [0.4, 1.24, 5.7], [3.1, 1.62, 1.5]],
-    [7.4, [1.8, 1.28, 4.7], [3.8, 1.66, 1.2]], [9.6, [3.25, 1.3, 3.9], [4.5, 1.45, 0.4]], [11.6, [4.42, 1.36, 2.0], [4.5, 1.42, -2.5]],
-    [13.2, [4.4, 1.48, -0.8], [2.0, 1.3, -7.5]], [15.2, [3.6, 2.35, -1.8], [-1.0, 1.0, -8.0]], [16.6, [4.3, 2.1, -1.2], [4.3, 1.3, -4.6]],
+    [7.4, [1.8, 1.28, 4.7], [3.8, 1.66, 1.2]], [9.6, [3.25, 1.3, 3.9], [4.5, 1.45, 0.4]], [11.6, [4.45, 1.36, 2.0], [4.5, 1.42, -2.5]],
+    [12.4, [4.5, 1.4, 0.15], [4.5, 1.4, -4.0]], [13.2, [4.45, 1.48, -0.8], [2.0, 1.3, -7.5]], // centred in the door opening until past the wall [15.2, [3.6, 2.35, -1.8], [-1.0, 1.0, -8.0]], [16.6, [4.3, 2.1, -1.2], [4.3, 1.3, -4.6]],
   ],
   WALK_PATH: { // [x, z, release time] — the crew holds at the bouncer until the rope opens
     ido: { s: [-2.2, 2.55], p: [[2.1, 2.5, 7.1], [4.45, 1.2, 0], [4.5, -0.7, 0], [4.4, -3.4, 0]] },
@@ -1158,11 +1211,14 @@ const HBar = {
     this.H.cam.yaw = Math.PI; this.fogK(0); this._int.exposure = 1.0; S.door = 0; S.doorTo = 0;
     HHud.banner(t('br_title'), t('br_sub'), '', 3.2);
     if (this.$) this.$.skip.hidden = false;
-    HHud.help('');
+    HHud.help(Input.touchMode ? '' : t('br_helpWalk'));
+    this.cursor(true);
   },
+  // the scripted parts have buttons (Skip, the lines, the choice, ROLL!): no pointer lock there (as house.js does for its mini-games)
+  cursor(on) { if (this._int) this._int.pointerLock = !on; if (on && document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} } },
   walkinStep(dt, rdt) {
     const S = this.S, wk = (S.wk += dt), H = this.H;
-    if (H.actionPressed() || H.pressed('Escape', 'Space') || this._skipReq) { this._skipReq = false; if (wk > 0.4) { this.skipWalkIn(); return; } }
+    if (H.actionPressed() || H.pressed('Space') || this._skipReq) { this._skipReq = false; if (wk > 0.4) { this.skipWalkIn(); return; } }
     // the crew walks: hold at the bouncer until the release time, then in through the door
     for (const m of this.members) {
       const w = this.WALK_PATH[m.id], tgt = w.p[m.wp]; if (!tgt) { m.spd = 0; continue; }
@@ -1194,13 +1250,13 @@ const HBar = {
     const S = this.S, N = this.N, F = this.fx, L = this.L; if (!N || !N.door) return;
     const was = S.door || 0, to = S.doorTo || 0; S.door = to > was ? Math.min(to, was + dt / 0.85) : Math.max(to, was - dt / 1.1);
     if (was > 0.05 && S.door <= 0.05 && to === 0) this.sfx('doorLatch', 'door', { vol: 0.3 });
-    const open = S.door, inside = S.lightsIn;
-    // smoke rolls out over the threshold while the door is open (lit by the canopy and the room behind it)
-    if (F && open > 0.3 && !inside) { F.dt0 = (F.dt0 || 0) - dt; if (F.dt0 <= 0) { F.dt0 = this.q === 'low' ? 0.2 : 0.09; const p = F.smoke[F.si = (F.si + 1) % F.smoke.length], r = Math.random;
-      Object.assign(p, { on: true, x: 4.5 + (r() - 0.5) * 0.9, y: 0.7 + r() * 1.45, z: -0.05, vx: (r() - 0.5) * 0.18, vy: 0.05 + r() * 0.09, vz: 0.4 + r() * 0.35, t: 0, life: 4.6, s0: 0.3, s1: 1.8, r: r() * 6.28, vr: (r() - 0.5) * 0.4, a: 0.4, c: null }); } }
+    const open = S.door, inside = S.lightsIn, wk = this.phase === 'walkin' ? S.wk : 0, pass = HX.clamp((wk - 10.2) / 1.2, 0, 1); // pass: the lens going through the door
+    // smoke rolls out over the threshold while the door is open (lit by the canopy and the room behind it); it stops as the lens comes through
+    if (F && open > 0.3 && !inside && pass < 1) { F.dt0 = (F.dt0 || 0) - dt; if (F.dt0 <= 0) { F.dt0 = this.q === 'low' ? 0.2 : 0.09; const p = F.smoke[F.si = (F.si + 1) % F.smoke.length], r = Math.random;
+      Object.assign(p, { on: true, x: 4.5 + (r() - 0.5) * 0.9, y: 0.7 + r() * 1.45, z: -0.05, vx: (r() - 0.5) * 0.18, vy: 0.05 + r() * 0.09, vz: 0.4 + r() * 0.35, t: 0, life: 4.6, s0: 0.3, s1: 1.8, r: r() * 6.28, vr: (r() - 0.5) * 0.4, a: 0.3, c: null }); } }
     if (F && F.spillE) F.spillE.k = inside ? 0 : open * (0.7 + 0.5 * S.beat);
     // the light from the room spills onto the pavement (med/high: the neon's light moves into the doorway and pulses with the beat)
-    const l = L.out[1]; if (l && !inside) { const u = open * open * (3 - 2 * open); l.position.set(4.5, HX.lerp(3.0, 1.45, u), HX.lerp(1.5, 0.1, u)); l.distance = HX.lerp(7, 6, u); l.intensity = HX.lerp(2.4, 1.45 + 0.75 * S.beat, u);
+    const l = L.out[1]; if (l && !inside) { const u = open * open * (3 - 2 * open); l.position.set(4.5, HX.lerp(3.0, 1.45, u), HX.lerp(1.5, 0.1, u)); l.distance = HX.lerp(7, 6, u); l.intensity = HX.lerp(2.4, 1.45 + 0.75 * S.beat, u) * (1 - 0.55 * pass); // passing right by it: not a white-hot shirt
       const pal = (S.bph || 0) % 2 < 1; l.color.setRGB(1, HX.lerp(0.35, pal ? 0.48 : 0.62, u), HX.lerp(0.23, pal ? 0.45 : 0.28, u)); }
   },
   // people look up when the crew walks in (and when you squeeze past them): the head + a little of the spine turn to you
@@ -1209,7 +1265,7 @@ const HBar = {
   skipWalkIn() { if (this.phase === 'walkin') { this.muffleTo(0, 0.3); this.startPlay(true); } },
   startPlay(skipped) {
     const S = this.S, C = this.C;
-    this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0; S.doorTo = 0; if (skipped) S.door = 0;
+    this.phase = 'play'; S.wk = 99; S.gate = 1; S.bouncer = 0; S.doorTo = 0; if (skipped) S.door = 0; S.playT0 = S.time; this.cursor(false);
     if (this.$) this.$.skip.hidden = true;
     this.lightsInside(); this.fogK(1); this._int.exposure = 1.1; this.muffleTo(0, skipped ? 0.2 : 0.8);
     const spots = { ido: [4.4, -3.4], hadar: [3.4, -3.6], yoav: [5.5, -3.7] };
@@ -1220,7 +1276,8 @@ const HBar = {
     HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
     if (skipped) HHud.banner(t('br_title'), t('br_sub'), '', 2.4);
   },
-  HANG: { hadar: [[3.0, -2.0], [-1.0, -2.0], [-4.05, -1.6], [-4.05, -4.3], [-4.85, -4.3, -Math.PI / 2, 'lean']], yoav: [[5.4, -2.0, -2.6, 'idle']], ido: [[3.6, -5.6], [3.0, -6.4, 2.4, 'idle']] },
+  // where the others hang out (Hadar leans at the bar beside order gap 1, never on it)
+  HANG: { hadar: [[3.0, -2.0], [-1.0, -2.0], [-4.05, -1.6], [-4.05, -3.8], [-4.85, -3.76, -Math.PI / 2, 'lean']], yoav: [[5.4, -2.0, -2.6, 'idle']], ido: [[3.6, -5.6], [3.0, -6.4, 2.4, 'idle']] },
   goHang(m) { const p = this.HANG[m.id]; if (!p) return; m.walk = { pts: p.map(q => q.slice()), i: 0, stuck: 0 }; m.spot = null; },
   lightsInside() {
     const S = this.S, L = this.L; if (S.lightsIn) return; S.lightsIn = true;
@@ -1401,9 +1458,12 @@ const HBar = {
       case 'dol': p = [7.72, 1.12, -10.05]; l = [D.x, 0.86, D.z]; break;
       case 'you': if (A.x < 6) { p = [7.72, 1.12, -10.05]; l = [A.x, 0.9, A.z]; } else { p = [6.95, 1.18, -11.4]; l = [A.x, 0.92, A.z]; } break;
       case 'board': p = [6.95, 1.85, -9.4]; l = [6.5, 0.46, -10.66]; break;
-      case 'hands': p = [6.5, 1.38, -10.3]; l = [6.5, 1.1, -9.1]; break;
+      case 'hands': p = [6.5, 1.38, -10.3]; l = [6.5, 1.24, -9.1]; break; // the clasp sits under the 'Deal!' banner, above the line
       case 'crew': p = [6.45, 1.15, -10.0]; l = [5.75, 0.82, -12.3]; break;
-      case 'feet': { const fx = Math.sin(D.h), fz = Math.cos(D.h), lx = D.x + fx * 0.22, lz = D.z + fz * 0.22; l = [lx, 0.12, lz]; p = [lx + fx * 0.3 - fz * 0.95, 0.62, lz + fz * 0.3 + fx * 0.95]; break; }
+      case 'feet': { const fx = Math.sin(D.h), fz = Math.cos(D.h);
+        if (D.scene && !D.scene.base) { l = [D.x + fx * 0.12, 0.05, D.z + fz * 0.12]; p = [D.x + fx * 0.8 + fz * 0.3, 0.5, D.z + fz * 0.8 - fx * 0.3]; break; } // standing: from in front, low
+        l = [D.x + fx * 0.48 - fz * 0.3, 0.1, D.z + fz * 0.48 + fx * 0.3]; p = [D.x + fx * 0.62 - fz * 1.35, 0.62, D.z + fz * 0.62 + fx * 1.35]; break; } // seated: low, past the loveseat's arm: the kicked-off pair in front, his bare feet
+      case 'stand': p = [4.55, 1.64, -6.65]; l = [6.6, 1.05, -8.85]; break; // after the handshake: everyone up
       default: p = [7.55, 1.6, -8.35]; l = [6.35, 0.62, -10.9];
     }
     const dx = l[0] - p[0], dy = l[1] - p[1], dz = l[2] - p[2], push = Math.min(0.14, k * 0.025), d = Math.hypot(dx, dy, dz) || 1, sw = Math.sin(k * 0.35) * 0.04;
@@ -1499,17 +1559,20 @@ const HBar = {
     // the forgotten cigarettes in the ashtrays: a thin wisp now and then
     F.wt = (F.wt || 0) - dt; if (F.wt <= 0 && this.wisps) { F.wt = 0.35; const w = this.wisps[(Math.random() * this.wisps.length) | 0], p = F.smoke[F.si = (F.si + 1) % F.smoke.length];
       Object.assign(p, { on: true, x: w[0] + 0.03, y: w[1] + 0.01, z: w[2], vx: (Math.random() - 0.5) * 0.04, vy: 0.22, vz: (Math.random() - 0.5) * 0.04, t: 0, life: 3.4, s0: 0.03, s1: 0.32, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 1.2, a: 0.22, c: null }); }
+    const cpos = this.H.camera.position;
     for (const p of F.smoke) {
       if (!p.on) { put(0, -50, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
       p.t += dt; if (p.t >= p.life) { p.on = false; put(0, -50, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
       const u = p.t / p.life; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 1.2; p.vz *= 1 - dt * 1.2; p.vy = p.vy * (1 - dt * 0.5) + dt * 0.05; p.r += p.vr * dt;
       if (p.y > 2.75 && inside) { p.vy *= 1 - Math.min(1, dt * 3); p.vx += Math.sin(p.r) * dt * 0.05; p.vz += Math.cos(p.r) * dt * 0.05; if (p.y > 3.2) p.y = 3.2; }
-      if ((F.cnt + p.r * 10 | 0) % 3 === 0 || !p.c) { light(p.x, p.y, p.z); p.c = p.c || [0, 0, 0]; p.c[0] = col[0] + 0.05; p.c[1] = col[1] + 0.05; p.c[2] = col[2] + 0.055; }
-      const a = p.a * Math.sin(Math.PI * Math.min(1, u * 1.4 + 0.05)) * (1 - u * 0.4);
+      if ((F.cnt + p.r * 10 | 0) % 3 === 0 || !p.c) { light(p.x, p.y, p.z); p.c = p.c || [0, 0, 0]; p.c[0] = Math.min(0.2, col[0] + 0.05); p.c[1] = Math.min(0.2, col[1] + 0.05); p.c[2] = Math.min(0.2, col[2] + 0.055); } // additive: a cap, so overlapping exhales stay smoke, not a glowing ball
+      const dc = Math.hypot(p.x - cpos.x, p.y - cpos.y, p.z - cpos.z), a = p.a * Math.sin(Math.PI * Math.min(1, u * 1.4 + 0.05)) * (1 - u * 0.4) * HX.clamp((dc - 0.6) / (this.phase === 'walkin' ? 2.6 : 1.6), 0, 1); // fades in front of the lens (more on the walk-in: the lens goes through the door's smoke)
       put(p.x, p.y, p.z, HX.lerp(p.s0, p.s1, Math.sqrt(u)), p.r, 0, p.c[0], p.c[1], p.c[2], a);
     }
+    const cp = cpos;
     for (const g of F.glows) {
-      let k = g.k; if (g.kind === 1) k *= 0.3 + 1.2 * beat; else if (g.kind === 2) k *= 0.85 + 0.15 * Math.sin(t * 9 + g.x * 3) * Math.sin(t * 3.3 + g.z);
+      const gd = Math.hypot(g.x - cp.x, g.y - cp.y, g.z - cp.z), near = HX.clamp((gd - 0.35 - 0.9 * g.s) / (0.8 * g.s + 0.4), 0, 1); if (near <= 0) { put(0, -50, 0, 0, 0, 1, 0, 0, 0, 0); continue; } // a lens right under a halo would be washed out by it (slots are sequential: park it)
+      let k = g.k * near; if (g.kind === 1) k *= 0.3 + 1.2 * beat; else if (g.kind === 2) k *= 0.85 + 0.15 * Math.sin(t * 9 + g.x * 3) * Math.sin(t * 3.3 + g.z);
       put(g.x, g.y, g.z, g.s, 0, 1, g.c.r * k, g.c.g * k, g.c.b * k, 1);
     }
     F.iPos.needsUpdate = true; F.iCol.needsUpdate = true; F.iSR.needsUpdate = true;
@@ -1541,11 +1604,11 @@ const HBar = {
     const C = this.C, S = this.S, H = this.H; let best = null, bd = 99;
     const cand = (kind, x, z, r, label, d0) => { const d = d0 !== undefined ? d0 : Math.hypot(A.x - x, A.z - z); if (d < r && d < bd) { best = { kind, x, z, label }; bd = d; } };
     if (this.phase === 'play') {
-      if (A.x < C.BARX + 0.95 && A.z > C.BARZ0 + 0.25 && A.z < C.BARZ1 - 0.15) cand('order', C.BARX + 0.15, A.z, 1.2, A.id === 'yoav' ? 'br_p_water' : 'br_p_order', A.x - C.BARX - 0.2);
+      if (A.x < C.BARX + 0.95 && C.ORDER.some(z => Math.abs(A.z - z) < 1.15)) cand('order', C.BARX + 0.15, A.z, 1.2, A.id === 'yoav' ? 'br_p_water' : 'br_p_order', A.x - C.BARX - 0.2);
       const P = C.POOL, pdx = Math.max(Math.abs(A.x - P.x) - P.w / 2, 0), pdz = Math.max(Math.abs(A.z - P.z) - P.d / 2, 0); cand('pool', P.x, P.z, 0.75, 'br_p_pool', Math.hypot(pdx, pdz) + 0.05);
       cand('juke', C.JUKE.x - 0.6, C.JUKE.z, 1.1, 'br_p_juke');
       if (!(S.cool.toast > S.time)) cand('toast', C.STRANGERS.x, C.STRANGERS.z, 1.55, 'br_p_toast');
-      cand('dj', C.DJ.x, -11.15, 1.7, 'br_p_dj'); cand('toilet', -6.75, -12.6, 1.25, 'br_p_toilet'); cand('lava', C.LAVA.x - 0.6, C.LAVA.z, 1.0, 'br_p_lava');
+      cand('dj', C.DJ.x, -11.15, 1.7, 'br_p_dj'); cand('toilet', -6.75, -12.6, 1.25, 'br_p_toilet'); cand('lava', C.LAVA.x - 0.75, C.LAVA.z, 1.0, 'br_p_lava'); // from the open side of the coffee table (the lamp stands on it)
       cand('sit', C.POUF.x, C.POUF.z + 0.15, 1.75, 'br_p_sit'); cand('door', C.EXIT.x, C.EXIT.z, 1.0, 'br_p_door');
     } else if (this.phase === 'out') cand('leave', C.EXIT.x, C.EXIT.z, 1.3, 'br_p_leave');
     S.act = best;
@@ -1556,7 +1619,7 @@ const HBar = {
     const S = this.S; HHud.prompt(); S.act = null;
     if (a.kind === 'sit') { this.sit(); return; }
     if (a.kind === 'leave') { this.leave(); return; }
-    if (a.kind === 'door') { this.sayNow('bouncer', 'br_door_early', 2); return; }
+    if (a.kind === 'door') { if (S.time - (S.playT0 || 0) < 20) this.sayNow('bouncer', 'br_door_early', 2); else { const o = this.members.find(m => m !== A && m.id === 'yoav') || this.members.find(m => m !== A); this.sayNow(o ? o.id : A.id, 'br_door_wait', 2); } return; }
     A.seq = { kind: a.kind, t: 0, st: 0, a, pose: ['idle', undefined, 1] }; A.vx = A.vz = 0; A.spd = 0;
     if (a.kind === 'toast') S.cool.toast = S.time + 25;
   },
@@ -1570,15 +1633,20 @@ const HBar = {
     switch (s.kind) {
       case 'order': {
         const B = this.bartender;
-        if (s.st === 0) { // step up to the counter, catch the bartender's eye
-          if (s.slot === undefined) { s.slot = C.ORDER.reduce((a, z) => Math.abs(z - m.z) < Math.abs(a - m.z) ? z : a, C.ORDER[0]); s.kind2 = this.drinkKind(m); if (B) B.serve = { z: s.slot, player: true, k: 0.8, t: 99 }; }
-          glide(C.BARX + 0.15, s.slot); m.h = this.turn(m.h, -Math.PI / 2, 8 * dt); s.pose = [this.pose('barLean', 'lean'), undefined, 1]; s.cam = [C.BARX + 1.45, 1.52, s.slot + 0.5, C.BARX - 0.45, 1.18, s.slot - 0.25];
+        if (s.st === 0) { // step up to a free gap at the counter, catch the bartender's eye
+          if (s.slot === undefined) { s.slot = this.orderSlot(m); s.kind2 = this.drinkKind(m); if (B) B.serve = { z: s.slot, player: true, k: 0.8, t: 99 }; }
+          const gx = C.BARX + 0.15, d = this.stepTo(m, gx, s.slot, 1.5, dt);
+          if (d > 0.06) { m.h = this.turn(m.h, Math.atan2(gx - m.x, s.slot - m.z), 9 * dt); s.pose = ['walk', m.at, 1]; } else { m.h = this.turn(m.h, -Math.PI / 2, 8 * dt); m.spd = 0; s.pose = [this.pose('barLean', 'lean'), undefined, 1]; }
+          s.cam = [C.BARX + 1.45, 1.52, s.slot + 0.5, C.BARX - 0.45, 1.18, s.slot - 0.25];
           const ready = !B || (Math.abs(B.z - s.slot) < 0.15 && B.spd < 0.1);
-          if ((ready && s.t > 0.5) || s.t > 4) { s.st = 1; s.t0 = s.t;
-            const n = m.shots, k2 = s.kind2, line = m.id === 'yoav' ? 'br_b_yoav' : k2 === 'lemon' ? 'br_b_driver' : (k2 === 'water' ? 'br_b_cut' : n === C.WARN - 1 ? 'br_b_warn' : ['br_b_hi1', 'br_b_hi2', 'br_b_hi3', 'br_b_hi4'][(S.said.hi = ((S.said.hi || 0) + 1)) % 4]);
+          if ((ready && d < 0.06 && s.t > 0.5) || s.t > 5) { s.st = 1; s.t0 = s.t; m.spd = 0;
+            if (d >= 0.06) { s.slot = HX.clamp(m.z, C.BARZ0 + 0.4, C.BARZ1 - 0.4); if (B && B.serve) B.serve.z = s.slot; } // blocked: the pour comes to where they stand
+            // the reverse shot: from behind the counter, past the bartender's shoulder, onto the drinker's face, the glass, the gulp
+            s.cam2 = [C.BARX - 1.25, 1.62, s.slot - 0.95, C.BARX + 0.1, 1.28, s.slot + 0.12];
+            const n = m.shots, k2 = s.kind2, hi = (S.said.hi = (S.said.hi || 0) + 1) - 1, line = m.id === 'yoav' ? 'br_b_yoav' : k2 === 'lemon' ? 'br_b_driver' : (k2 === 'water' ? 'br_b_cut' : n === C.WARN - 1 ? 'br_b_warn' : (n === 0 ? ['br_b_hi1', 'br_b_hi4', 'br_b_hi3'] : ['br_b_hi2', 'br_b_hi3', 'br_b_hi1'])[hi % 3]);
             this.sayNow('bar', line, 2.2); if (k2 === 'water' && m.id !== 'yoav') HHud.toast(t('br_cut'), '#ffb46a'); }
         } else if (s.st === 1) { // the pour
-          const u = s.t - s.t0; if (!N.served.visible) { N.served.visible = true; N.served.position.set(C.BARX - 0.14, 1.11, s.slot); N.servedLiq.material = s.kind2 === 'shot' ? N.arak : s.kind2 === 'lemon' ? N.lemon : N.water; N.servedLiq.visible = false; this.sfx('pour', 'pop', { vol: 0.5 }); }
+          const u = s.t - s.t0; if (s.cam2) s.cam = s.cam2; if (!N.served.visible) { N.served.visible = true; N.served.position.set(C.BARX - 0.14, 1.11, s.slot); N.servedLiq.material = s.kind2 === 'shot' ? N.arak : s.kind2 === 'lemon' ? N.lemon : N.water; N.servedLiq.visible = false; this.sfx('pour', 'pop', { vol: 0.5 }); }
           if (B) { B.pour = u > 0.08 && u < 1.25 ? 1 : 0; B.pourAt = { x: C.BARX - 0.14, z: s.slot, liq: N.servedLiq.material }; }
           if (u > 0.75) N.servedLiq.visible = true;
           if (u > 1.4) { s.st = 2; s.t0 = s.t; N.served.visible = false; if (B) B.pour = 0; this.showProp(m.rig, 'glass', true); if (m.rig.glass && m.rig.glass.liquid) m.rig.glass.liquid.visible = true; this.sfx('glassClink', 'coin', { vol: 0.35 }); }
@@ -1617,6 +1685,24 @@ const HBar = {
       default: done();
     }
   },
+  // the order gap for m: the nearest one nobody of the crew stands in (if both are taken, the nearest one's occupant steps back)
+  orderSlot(m) {
+    const C = this.C, gx = C.BARX + 0.15, by = C.ORDER.slice().sort((a, b) => Math.abs(a - m.z) - Math.abs(b - m.z));
+    const who = z => this.members.find(o => o !== m && Math.hypot(o.x - gx, o.z - z) < 0.5);
+    const free = by.find(z => !who(z)); if (free !== undefined) return free;
+    const z = by[0], o = who(z); if (o && !o.seq) { o.walk = { pts: [[C.BARX + 1.0, z + (z > -5.35 ? 0.5 : -0.5), Math.PI / 2, 'idle']], i: 0, stuck: 0 }; o.spot = null; }
+    return z;
+  },
+  // walk toward (x, z): other people and the crew block the way (pushed around them), the counter does not (they lean on it)
+  stepTo(m, x, z, sp, dt) {
+    const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz); if (d <= 0.02) { m.spd = 0; return d; }
+    const st = Math.min(d, sp * dt), ox = m.x, oz = m.z; m.x += dx / d * st; m.z += dz / d * st;
+    const R = this.C.R;
+    for (const c of this.circles) { const p = c[3]; if (!p || p.out || !p.rig.group.visible) continue; const ex = m.x - p.x, ez = m.z - p.z, e = Math.hypot(ex, ez), rr = c[2] + R * 0.8; if (e < rr && e > 1e-5) { m.x = p.x + ex / e * rr; m.z = p.z + ez / e * rr; } }
+    for (const o of this.members) { if (o === m) continue; const ex = m.x - o.x, ez = m.z - o.z, e = Math.hypot(ex, ez), rr = R * 1.6; if (e < rr && e > 1e-5) { m.x = o.x + ex / e * rr; m.z = o.z + ez / e * rr; } }
+    m.spd = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, 1e-4);
+    return Math.hypot(x - m.x, z - m.z);
+  },
   putEmpty(z) { const N = this.N, m = N.empties[N.ei++ % N.empties.length]; m.visible = true; m.position.set(this.C.BARX - 0.1 - Math.random() * 0.12, 1.11, z + (Math.random() - 0.5) * 0.3); },
   // a drink went down: shots, buzz (absorbed over a few seconds), funny reactions, the crew's comments
   drank(m, kind, toast) {
@@ -1649,11 +1735,17 @@ const HBar = {
   /* ---------------------------------------------------------------- switching */
   grabKeys() { // before HCrew sees them: the bar owns 1-3 / Tab while it is open
     const P = Input.pressed, k = this._keys || (this._keys = { tab: false, n: 0 });
+    k.tab = false; k.n = 0; // only this frame's press counts: switchKeys() runs later in this same update (a press in the walk-in is dropped)
     if (!this.ownSwitch) return;
     if (P.has('Tab')) { k.tab = true; P.delete('Tab'); }
     for (let i = 1; i <= 3; i++) if (P.has('Digit' + i)) { k.n = i; P.delete('Digit' + i); }
   },
-  switchKeys() { const k = this._keys; if (!k) return; if (k.tab) this.setActive(this.members[(this.ci + 1) % this.members.length].id, true); else if (k.n) { const m = this.members[k.n - 1]; if (m) this.setActive(m.id, true); } k.tab = false; k.n = 0; },
+  // 1-3 pick the same member as everywhere else in chapter 3 (HCrew's order: 1 Yoav, 2 Hadar, 3 Ido); Tab = the next one in that order
+  keyIds() { const ids = window.HCrew && Array.isArray(HCrew.IDS) && HCrew.IDS.length === 3 ? HCrew.IDS : ['yoav', 'hadar', 'ido']; return ids; },
+  switchKeys() { const k = this._keys; if (!k) return; const ids = this.keyIds();
+    if (k.tab) { const ks = ids.filter(id => this.member(id)), i = ks.indexOf(this.curId); if (ks.length > 1) this.setActive(ks[(i + 1) % ks.length], true); }
+    else if (k.n) { const id = ids[k.n - 1]; if (id && this.member(id)) this.setActive(id, true); }
+    k.tab = false; k.n = 0; },
   setActive(id, user) {
     if (!this.active) return false;
     const k = this.members.findIndex(m => m.id === id); if (k < 0 || k === this.ci) return false;
@@ -1674,7 +1766,7 @@ const HBar = {
   sit() {
     if (!this.active || this.phase !== 'play') return false;
     const A = this.cur(), S = this.S; A.seq = null; A.walk = null; for (const m of this.members) { m.seq = null; m.walk = null; this.hideProps(m.rig); }
-    this.phase = 'seat'; S.act = null; HHud.prompt(); HHud.help(Input.touchMode ? '' : t('br_helpSeat'));
+    this.phase = 'seat'; S.act = null; HHud.prompt(); HHud.help(Input.touchMode ? '' : t('br_helpSeat')); this.cursor(true);
     this.sc = { i: -1, t: 0, steps: this.script(A), cam: 'wide', camT: 0, spk: null };
     this.layout('talk'); this.H.renderer.shadowMap.needsUpdate = true;
     // the shadow light follows the scene (moving a light never recompiles)
@@ -1697,14 +1789,14 @@ const HBar = {
     const S = this.S, sc = this.sc, Y = !!this.member('yoav'), A = this.cur(), more = [];
     if (roll) more.push({ cut: () => this.layout('duel') }, { cam: 'neh', say: ['nehorai', 'br_s_09'] }, { cam: 'dol', say: ['dolev', 'br_s_10'] }, { cam: 'board', duel: true },
       { cam: 'neh', say: ['nehorai', 'win'] });
-    else { S.dice = 'skip'; S.cut = 0.5; more.push({ cam: 'neh', say: ['nehorai', 'br_s_h'] }); }
+    else { S.dice = 'skip'; S.cut = 0.5; HHud.banner(t('br_half'), t('br_halfSub'), '', 2.4); more.push({ cam: 'neh', say: ['nehorai', 'br_s_h'] }); }
     more.push({ cam: 'wide', drink: true }, { cam: 'dol', say: ['dolev', 'br_s_cheers'] });
     if (Y) more.push({ cam: 'crew', say: ['yoav', 'br_s_cheersY'] });
     more.push({ cut: () => this.layout('deal') }, { cam: 'neh', say: ['nehorai', 'br_s_11'] }, { cam: 'dol', say: ['dolev', 'br_s_12'] }, { cam: 'neh', say: ['nehorai', 'br_s_13'] },
       { cam: 'neh', say: ['nehorai', 'br_s_14'] }, { cam: 'dol', say: ['dolev', 'br_s_15'] });
     if (Y) more.push({ cam: 'crew', say: ['yoav', 'br_s_16'] });
     more.push({ cam: 'neh', say: ['nehorai', 'br_s_17'] }, { cam: 'neh', say: ['nehorai', 'br_s_18'] }, { cut: () => this.layout('stand') }, { cam: 'hands', shake: true, say: [A.id, 'br_s_19'] },
-      { cam: 'wide', say: ['dolev', 'br_s_20'] }, { cam: 'wide', say: [this.member('hadar') ? 'hadar' : A.id, 'br_s_21'] }, { cam: 'feet', say: ['dolev', 'br_s_22'] }, { end: true });
+      { cam: 'stand', say: ['dolev', 'br_s_20'] }, { cut: () => this.dolevFlip(true) }, { cam: 'stand', say: [this.member('hadar') ? 'hadar' : A.id, 'br_s_21'] }, { cam: 'feet', say: ['dolev', 'br_s_22'] }, { end: true });
     sc.steps.splice(sc.i + 1, 0, ...more);
   },
   nextStep() {
@@ -1716,7 +1808,7 @@ const HBar = {
       let key = st.say[1]; if (key === 'win') key = this.S.dice === 'win' ? 'br_s_w' : 'br_s_l';
       const txt = t(key); sc.dur = this.T.fast ? 0.05 : Math.max(1.6, 1.3 + txt.length * 0.055); sc.spk = st.say[0]; this.subtitle(st.say[0], txt, sc.dur + 0.3);
     } else sc.spk = null;
-    if (st.choice) this.showChoice(st.choice);
+    if (st.choice) { this.subtitle(null); this.showChoice(st.choice); } // the two options replace the last line (on a phone they would sit on it)
     if (st.duel) this.duelStart();
     if (st.shake) this.S.shakeT = 0;
     if (st.drink) this.roundStart();
@@ -1729,7 +1821,8 @@ const HBar = {
     this.switchKeys();
     if (st.cut) { if (!sc.cutDone && sc.t >= 0.22) { sc.cutDone = true; st.cut(); HHud.fade(0, 0.3); } if (sc.t >= 0.45) this.nextStep(); }
     else if (st.choice) {
-      let c = this._choice; if (H.actionPressed() || H.pressed('Space') || this.T.fast) c = 0; else if (H.pressed('KeyQ', 'Backspace', 'Escape')) c = 1;
+      let c = this._choice; const ok = sc.t > 0.5 || this.T.fast; // a beat to read the two options (mashing E through the lines must not pick one)
+      if (this.T.fast || (ok && (H.actionPressed() || H.pressed('Space')))) c = 0; else if (ok && H.pressed('KeyQ', 'Backspace')) c = 1;
       if (c >= 0) { this.hideChoice(); this.sfx('ui', null, { vol: 0.4 }); this.afterChoice(c === 0); this.nextStep(); }
     } else if (st.duel) { if (this.duelStep(dt, rdt)) this.nextStep(); }
     else if (st.drink) { if (this.roundStep(rdt)) this.nextStep(); }
@@ -1737,7 +1830,29 @@ const HBar = {
     else if (st.say) { if (sc.t >= sc.dur + (this.T.fast ? 0 : 0.35) || (sc.t > 0.35 && this.advancePressed())) this.nextStep(); }
     const t = this.S.t; this.poseScene(this.nd.neh, t); this.poseScene(this.nd.dol, t);
     for (const p of [this.nd.neh, this.nd.dol]) { const g = p.rig.group; g.position.set(p.x, 0, p.z); g.rotation.y = p.h; }
-    if (this.nd.neh.rig.puff > 0.15) { const N = this.nd.neh; N.puffT -= dt; if (N.puffT <= 0) { N.puffT = 0.07; this.puffAt(N.rig, 0.9 * N.rig.puff, true); } }
+    if (this.nd.neh.rig.puff > 0.15) { const N = this.nd.neh; N.puffT -= dt; if (N.puffT <= 0) { N.puffT = 0.2; this.puffAt(N.rig, 0.42 * N.rig.puff, true); } }
+  },
+  // the pair of blue flip-flops on the nook floor (a separate little group: hidden once Dolev has them on)
+  flipFlops(T) {
+    const own = x => this.own(x), g = new T.Group(), lin = hex => new T.Color(hex).convertSRGBToLinear();
+    const sole = own(new T.MeshStandardMaterial({ color: lin(0x2a5fa8), roughness: 0.7, metalness: 0 })), strap = own(new T.MeshStandardMaterial({ color: lin(0xe9e6dc), roughness: 0.6, metalness: 0 }));
+    const sg = own(new T.CylinderGeometry(0.05, 0.05, 0.014, 16)), st = own(new T.CylinderGeometry(0.006, 0.006, 0.075, 5));
+    for (const [x, z, ry, sd] of [[5.96, -10.12, 0.5, 1], [6.12, -9.9, -0.75, -1]]) {
+      const f = new T.Group(); f.position.set(x, 0.007, z); f.rotation.y = ry; g.add(f);
+      const m = new T.Mesh(sg, sole); m.scale.set(0.92, 1, 2.2); f.add(m); m.receiveShadow = true;
+      const toe = new T.Mesh(sg, sole); toe.scale.set(1.08, 1, 0.9); toe.position.z = 0.065; f.add(toe);
+      for (const s2 of [-1, 1]) { const b2 = new T.Mesh(st, strap); b2.position.set(s2 * 0.026 + sd * 0.004, 0.024, 0.045); b2.rotation.set(Math.PI / 2 - 0.5, 0, s2 * 0.55); f.add(b2); }
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = this.q !== 'low'; });
+    this.scene.add(g); this.N.flops = g;
+  },
+  // Dolev puts his flip-flops on: swap in the rig built with them and take the pair off the floor
+  dolevFlip(on) {
+    const D = this.nd && this.nd.dol, sp = this._dolSpare; if (this.N && this.N.flops) this.N.flops.visible = !on;
+    if (!D || !sp || D.flip === !!on) return;
+    const old = D.rig; sp.base = old.base; sp.seatY = old.seatY; sp.surfY = old.surfY; sp.reach = old.reach;
+    sp.group.position.copy(old.group.position); sp.group.rotation.copy(old.group.rotation); sp.group.visible = true; old.group.visible = false;
+    this.hideProps(old); D.rig = sp; this._dolSpare = old; D.flip = !!on;
   },
   // where everyone sits / stands for each part of the scene
   layout(kind) {
@@ -1757,9 +1872,9 @@ const HBar = {
       put(D, couch[2][0], couch[2][1], 0, 'sitLow', 0.5, 'sitLow', 0.37);
       put(N, C.NEH.x, C.NEH.z, -PI / 2, 'sitLow', 1, 'sitLow', 0.37); this.setReach(N, 0.06);
     } else if (kind === 'stand') {
-      for (const p of this.members.concat([N, D])) this.hideProps(p.rig);
+      for (const p of this.members.concat([N, D])) { this.hideProps(p.rig); p.rig.reach = undefined; } // no board to reach for: the handshake pose meets at chest height
       put(A, 6.03, -9.1, PI / 2, 'handshake', 0); put(N, 6.97, -9.1, -PI / 2, 'handshake', 0);
-      put(D, 7.45, -8.75, -2.3, 'idle', 1); others.forEach((m, i) => put(m, [5.45, 5.05][i], [-8.75, -9.25][i], [2.2, 1.9][i], 'idle', 1));
+      put(D, 7.1, -8.2, -1.0, 'idle', 1); others.forEach((m, i) => put(m, [5.45, 5.05][i], [-8.75, -9.25][i], [2.2, 1.9][i], 'idle', 1)); // D clear of the east couch
     }
   },
   poseScene(p, t) {
@@ -1800,12 +1915,13 @@ const HBar = {
     for (const m of this.members) { m.scene = null; m.rig.base = undefined; m.walk = null; }
     A.h = Math.PI * 0.95;
     const fs = this.members.filter(m => m !== A); fs.forEach((m, i) => { m.fslot = i; });
+    this.dolevFlip(true);
     for (const [p, i] of [[N, 2], [D, 3]]) { p.scene = null; p.rig.base = undefined; p.fslot = i; p.nd = true; p.walk = null; }
     for (const d of this.N.dice) d.m.visible = false;
     const sp = this.L.pool, P = this.C.POOL; sp.color.setHex(0xffe2b0); sp.position.set(P.x, 1.7, P.z); sp.target.position.set(P.x, 0, P.z); sp.angle = 0.95; sp.intensity = 2.4; this._nookI = 0;
     this.fp = null; this.cp = null; this.H.cam.yaw = A.h; this._yaw = A.h; this.H.cam.pitch = 0.16;
+    S.dealt = true; this.cursor(false);
     this.objective(); HHud.help(Input.touchMode ? t('br_helpT') : t('br_help'));
-    S.dealt = true;
   },
   leave() { // through the door: fade out, report, close (unless the story keeps it)
     if (!this.active || this.phase === 'leaving') return;
@@ -1818,7 +1934,7 @@ const HBar = {
     if (keep) { this.phase = 'out'; HHud.fade(0, 0.4); this.muffleTo(0, 0.4); } else { this.close(); }
   },
   /* ---------------------------------------------------------------- the dice duel: 3 rounds against Nehorai */
-  duelStart() { this.duel = { round: 1, w: [0, 0], st: 'ready', t: 0, you: null, him: null, thrown: false }; this.duelUi(true); this.S.rounds = []; },
+  duelStart() { this.duel = { round: 1, w: [0, 0], st: 'ready', t: 0, you: null, him: null, thrown: false, dec: false }; this.duelUi(true); this.S.rounds = []; HHud.help(Input.touchMode ? '' : t('br_helpDuel')); },
   duelStep(dt, rdt) {
     const D = this.duel, A = this.cur(), N = this.nd.neh, rel = (window.HModels && HModels.DICE_RELEASE) || 0.58; D.t += rdt;
     this.dicePlay(rdt);
@@ -1834,6 +1950,7 @@ const HBar = {
         break; }
       case 'result':
         if (D.t > (this.T.fast ? 0.05 : 2.4) || (D.t > 0.8 && this.advancePressed())) {
+          if (D.dec) { D.dec = false; D.round++; }
           if (D.round > 3) D.st = 'done';
           else { D.st = 'ready'; D.t = 0; }
           this.duelUiUpdate();
@@ -1842,7 +1959,7 @@ const HBar = {
       case 'done': {
         const win = D.w[0] > D.w[1]; this.S.dice = win ? 'win' : 'lose'; this.S.cut = win ? 0.6 : 0.4;
         HHud.banner(t(win ? 'br_win' : 'br_lose'), t(win ? 'br_winSub' : 'br_loseSub'), '', 2.4); this.sfx(win ? 'crowdCheer' : 'pop', win ? 'cheer' : null, { vol: 0.5 });
-        this.duelUi(false); return true; }
+        this.duelUi(false); HHud.help(Input.touchMode ? '' : t('br_helpSeat')); return true; }
     }
     this.duelUiUpdate();
     return false;
@@ -1853,8 +1970,8 @@ const HBar = {
     S.rounds.push([D.you.slice(), D.him.slice()]);
     let key, msg;
     if (a === b) { key = 'br_d_tie'; msg = 'br_tie'; }
-    else if (a > b) { D.w[0]++; D.round++; key = a === 100 ? 'br_d_sb' : 'br_d_lose'; msg = a === 100 ? 'br_sb' : 'br_rWin'; N.scene.laugh = 0; }
-    else { D.w[1]++; D.round++; key = b === 100 ? 'br_d_sb' : 'br_d_win'; msg = b === 100 ? 'br_sb' : 'br_rLose'; N.scene.laugh = 0; }
+    else if (a > b) { D.w[0]++; D.dec = true; key = a === 100 ? 'br_d_sb' : 'br_d_lose'; msg = a === 100 ? 'br_sb' : 'br_rWin'; N.scene.laugh = 0; }
+    else { D.w[1]++; D.dec = true; key = b === 100 ? 'br_d_sb' : 'br_d_win'; msg = b === 100 ? 'br_sb' : 'br_rLose'; N.scene.laugh = 0; }
     D.msg = t(msg) + ((a !== 100 && b !== 100 && (D.you[0] === D.you[1] || D.him[0] === D.him[1])) ? ' · ' + t('br_dbl') : '');
     this.subtitle('nehorai', t(key), 2.2); this.sc.spk = 'nehorai';
     this.sfx(a > b ? 'crowdCheer' : 'pop', a > b ? null : null, { vol: 0.35 });
@@ -1941,7 +2058,7 @@ const HBar = {
   ui() {
     if (!document.getElementById('br-style')) { const st = document.createElement('style'); st.id = 'br-style'; st.textContent = this.CSS + this.dieCss(); document.head.appendChild(st); }
     const root = document.createElement('div'); root.id = 'br-ui';
-    const crew = this.members.map((m, k) => { const f = this.FACES[m.id], fx = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0;
+    const crew = this.keyIds().map((id, k) => { const m = this.member(id); if (!m) return ''; const f = this.FACES[m.id], fx = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0; // in key order, labelled with the key
       return `<div class="br-m" data-id="${m.id}" style="--ac:${m.acc};--img:url(assets/${f[0]}.jpg);--fx:${fx}%;--fs:${f[2] * 100}%"><i></i><div><b>${this.nameOf(m.id)}</b><small></small><em><u></u></em></div><kbd>${k + 1}</kbd></div>`; }).join('');
     const die = '<span class="br-die" data-v="0">' + '<i></i>'.repeat(9) + '</span>';
     const side = (cls, id) => { const f = this.FACES[id] || this.FACES.nehorai, fx = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0; return `<div class="br-side ${cls}"><i class="pf" style="--img:url(assets/${f[0]}.jpg);--fx:${fx}%;--fs:${f[2] * 100}%;--ac:${this.ACC[id]}"></i><b></b><div class="dd">${die}${die}</div><em>–</em><u class="w"><s></s><s></s><s></s></u></div>`; };
@@ -1954,7 +2071,7 @@ const HBar = {
     const q = s => root.querySelector(s);
     this.$ = { root, crew: q('.br-crew'), sub: q('.br-sub'), subP: q('.br-sub .pf'), subN: q('.br-sub b'), subT: q('.br-sub span'), choice: q('.br-choice'), duel: q('.br-duel'), dh: q('.br-dh'), msg: q('.br-msg'), roll: q('.br-roll'), skip: q('.br-skip'), tap: q('.br-tap'),
       you: q('.br-side.you'), him: q('.br-side.him'), vig: q('.br-vig') };
-    this.$.skip.textContent = t('br_skip'); this.$.skip.hidden = true; this.$.roll.textContent = t('br_roll');
+    this.$.skip.textContent = t('br_skip'); if (!Input.touchMode) this.$.skip.insertAdjacentHTML('beforeend', '<kbd>Space</kbd>'); this.$.skip.hidden = true; this.$.roll.textContent = t('br_roll');
     this.$.crew.querySelectorAll('.br-m').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); this.setActive(el.dataset.id, true); }));
     this.$.skip.addEventListener('pointerdown', e => { e.stopPropagation(); this._skipReq = true; });
     this.$.roll.addEventListener('pointerdown', e => { e.stopPropagation(); this._roll = true; });
@@ -2003,7 +2120,13 @@ const HBar = {
     { const A0 = this.cur(), bz = A0 && this.phase !== 'walkin' ? HX.clamp(A0.buzz, 0, 1) : 0; this._burn = Math.max(0, (this._burn || 0) - rdt * 0.45); const o = Math.max(this._burn * this._burn * 0.62, (bz - 0.15) * 0.4);
       if (Math.abs(o - (this._vigO || 0)) > 0.01) { this._vigO = o; $.vig.style.opacity = Math.max(0, o).toFixed(3); } }
     this._hudT = (this._hudT || 0) - rdt; if (this._hudT > 0) return; this._hudT = 1 / 15;
-    const A = this.cur();
+    const A = this.cur(), free = this.phase === 'play' || this.phase === 'out';
+    if (HHud.$ && HHud.$.obj) { const v = this.phase === 'seat' ? 'hidden' : ''; if (HHud.$.obj.style.visibility !== v) HHud.$.obj.style.visibility = v; } // the duel panel / the choice own the top
+    { let lift = ''; const pr = HHud.$ && HHud.$.prompt; // a line said in free play sits above the action prompt (and the touch look-stick), never on it
+      if (free && this._sub) { const rr = $.root.getBoundingClientRect(), sk = rr.height / Math.max(1, $.root.offsetHeight) || 1; let b = 0;
+        if (pr && !pr.hidden) { const r = pr.getBoundingClientRect(); if (r.height) b = (rr.bottom - r.top) / sk + 10; }
+        if (Input.touchMode) b = Math.max(b, 142); if (b) lift = Math.round(b) + 'px'; }
+      if ($.sub.style.bottom !== lift) $.sub.style.bottom = lift; }
     $.crew.classList.toggle('hide', this.phase === 'walkin' || this.phase === 'seat');
     $.crew.querySelectorAll('.br-m').forEach(el => { const m = this.member(el.dataset.id); if (!m) return; el.classList.toggle('cur', m === A);
       el.querySelector('em u').style.width = Math.round(HX.clamp(m.buzz, 0, 1) * 100) + '%'; const sm = el.querySelector('small'), s = (m.shots ? '🥃×' + m.shots : '') + (m.water ? (m.shots ? ' · ' : '') + '💧×' + m.water : ''); if (sm.textContent !== s) sm.textContent = s; });
@@ -2020,6 +2143,7 @@ const HBar = {
   #br-ui .br-tap.on { display:block; }
   #br-ui .br-crew { position:absolute; right:18px; top:250px; display:flex; flex-direction:column; gap:7px; transform: scale(var(--u,1)); transform-origin: top right; transition: opacity .3s; }
   #br-ui .br-crew.hide { opacity:0; pointer-events:none; }
+  #hhud.touch #br-ui .br-crew { top:228px; } /* clear of the move stick */
   [dir="rtl"] #br-ui .br-crew { right:auto; left:18px; transform-origin: top left; }
   #br-ui .br-m { pointer-events:auto; display:flex; align-items:center; gap:9px; padding:5px 12px 5px 5px; border-radius:999px; background: rgba(14,8,18,.72); border:1px solid rgba(255,255,255,.1); cursor:pointer; min-width:150px; }
   [dir="rtl"] #br-ui .br-m { padding:5px 5px 5px 12px; }
@@ -2071,6 +2195,23 @@ const HBar = {
   @keyframes br-pulse { 50% { transform: scale(1.06); } }
   #br-ui .br-skip { position:absolute; right:24px; bottom:28px; pointer-events:auto; font: 800 15px/1 var(--body, system-ui); color:#fff; padding:10px 18px; border-radius:999px; border:1px solid rgba(255,255,255,.4); background: rgba(10,6,14,.6); cursor:pointer; }
   [dir="rtl"] #br-ui .br-skip { right:auto; left:24px; }
+  #br-ui .br-skip kbd { font: 700 11px/1 monospace; margin-inline-start:9px; padding:2px 6px; border-radius:5px; background: rgba(255,255,255,.16); vertical-align:2px; }
+  #hhud.touch #br-ui .br-skip { font-size:20px; padding:14px 28px; bottom:20px; }
+  /* phones: the duel is a slim strip along the top, so the board, the dice and the throwing hands stay in view */
+  #stage.compact #br-ui .br-duel { top:6px; flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:center; gap:4px 12px; padding:6px 12px; border-radius:14px; max-width:92%; }
+  #stage.compact #br-ui .br-dh { width:100%; text-align:center; font-size:11px; letter-spacing:2px; }
+  #stage.compact #br-ui .br-row { gap:8px; }
+  #stage.compact #br-ui .br-side { flex-direction:row; min-width:0; gap:6px; padding:3px 6px; }
+  #stage.compact #br-ui .br-side .pf { width:28px; height:28px; }
+  #stage.compact #br-ui .br-side b { display:none; }
+  #stage.compact #br-ui .br-side .dd { gap:4px; }
+  #stage.compact #br-ui .br-die { width:28px; height:28px; padding:4px; border-radius:6px; }
+  #stage.compact #br-ui .br-die i { width:6px; height:6px; }
+  #stage.compact #br-ui .br-side em { font-size:22px; min-height:22px; min-width:26px; text-align:center; }
+  #stage.compact #br-ui .br-side .w { flex-direction:column; gap:3px; } #stage.compact #br-ui .br-side .w s { width:7px; height:7px; }
+  #stage.compact #br-ui .vs { font-size:18px; }
+  #stage.compact #br-ui .br-msg { font-size:13px; min-height:15px; }
+  #stage.compact #br-ui .br-roll { font-size:17px; padding:10px 22px; }
   #stage.compact #br-ui .br-sub span { font-size:17px; } #stage.compact #br-ui .br-sub { bottom:150px; max-width:84%; }
   `,
 };
