@@ -2041,8 +2041,13 @@ const HHouse = {
     const cs = this.cs || (this.cs = { d: inside ? 3.0 : 4.4, h: crouch ? 1.15 : 1.45, k: 1 });
     cs.d += ((inside ? 3.0 : 4.4) - cs.d) * (1 - Math.exp(-3 * rdt)); cs.h += ((crouch ? 1.15 : 1.45) - cs.h) * (1 - Math.exp(-6 * rdt));
     const ty = f.y + cs.h, dist = cs.d;
+    // the painting / the safe / what is in it, right in front of her: swing the boom ~35 deg round (to the roomier side)
+    // and look between her and it, so her back does not hide the payoff
+    const fo = this.focusObj(A); if (fo) { if (!cs.fo || cs.fo.id !== fo.id) cs.fs = this.focusSide(A, fo, cam.yaw, dist); cs.fo = fo; }
+    cs.fk = (cs.fk || 0) + ((fo ? 1 : 0) - (cs.fk || 0)) * (1 - Math.exp(-4 * rdt)); if (!fo && cs.fk < 0.01) cs.fo = null;
+    const fk = cs.fo ? cs.fk : 0, yaw = cam.yaw + fk * 0.62 * (cs.fs || 1);
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    let cx = f.x - Math.sin(cam.yaw) * cp * dist, cz = f.z - Math.cos(cam.yaw) * cp * dist, cy = ty + sp * dist + 0.2;
+    let cx = f.x - Math.sin(yaw) * cp * dist, cz = f.z - Math.cos(yaw) * cp * dist, cy = ty + sp * dist + 0.2;
     const L = A.L, hit = this.seg(L, f.x, f.z, cx, cz, 'cam'), hk = hit < 1 ? Math.max(0.1, hit - 0.1) : 1;
     cs.k = hk < cs.k ? hk : cs.k + (hk - cs.k) * (1 - Math.exp(-3.5 * rdt));
     cx = f.x + (cx - f.x) * cs.k; cz = f.z + (cz - f.z) * cs.k; cy = HX.lerp(ty + 0.25, cy, cs.k);
@@ -2060,8 +2065,23 @@ const HHouse = {
     const sh = (cam.shake || 0); cam.shake = Math.max(0, sh - rdt * 1.5); const s = sh * sh * 0.3;
     c.position.set(P.x + (Math.random() - 0.5) * s, P.y + (Math.random() - 0.5) * s, P.z + (Math.random() - 0.5) * s);
     c.fov = 62; c.updateProjectionMatrix();
-    c.lookAt(f.x + swx - Math.cos(cam.yaw) * cs.sh * 0.85, ty + 0.05 + swy, f.z + Math.sin(cam.yaw) * cs.sh * 0.85);
+    let lx = f.x + swx - Math.cos(cam.yaw) * cs.sh * 0.85, ly = ty + 0.05 + swy, lz = f.z + Math.sin(cam.yaw) * cs.sh * 0.85;
+    if (fk > 0) { const F = cs.fo, w = 0.5 * fk; lx = HX.lerp(lx, F.x, w); ly = HX.lerp(ly, F.y, w); lz = HX.lerp(lz, F.z, w); }
+    c.lookAt(lx, ly, lz);
     cam.x = P.x; cam.y = P.y; cam.z = P.z;
+  },
+  focusObj(A) {
+    const a = this.act; if (!a || this.mg || A.role !== 'in') return null;
+    let o = null;
+    if (a.kind === 'paint') o = { id: 'paint', x: 2.85, y: 1.45, z: 2.55 };
+    else if (a.kind === 'safe') o = { id: 'safe', x: 2.9, y: 1.3, z: 2.55 };
+    else if (a.kind === 'loot' && a.it.gate === 'safe') o = { id: 'safe', x: a.it.x, y: a.it.y, z: a.it.z };
+    return o && Math.hypot(o.x - A.x, o.z - A.z) < 1.8 ? o : null;
+  },
+  focusSide(A, fo, yaw, dist) { // +1 / -1: the side with more room for the swung boom
+    let best = 1, bh = -1;
+    for (const sg of [1, -1]) { const y = yaw + 0.62 * sg, h = this.seg(A.L, A.x, A.z, A.x - Math.sin(y) * dist, A.z - Math.cos(y) * dist, 'cam'); if (h > bh + 0.05) { bh = h; best = sg; } }
+    return best;
   },
 
   // keep the lens ~25 cm off any wall beside the boom (tight rooms: no near-plane peeking through)
