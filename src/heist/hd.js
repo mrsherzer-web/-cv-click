@@ -980,12 +980,15 @@
     const c = rig._cockCam; if (c && c.userData.hdSaved) { const s = c.userData.hdSaved; c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); delete c.userData.hdSaved; }
     rig._cockCam = null;
   }
+  // the body's world matrix NOW: the car group (and anything above it) moved this frame but its matrixWorld is last frame's
+  // until the render - body.updateMatrixWorld alone would place the eye one frame of travel behind (into the seat at speed)
+  function freshBody(rig) { const b = rig.body; if (b.parent) b.parent.updateWorldMatrix(true, false); b.updateMatrixWorld(true); }
   // the driver's eye in body space: an HD driver's head bone (+ eye offset), else the layout's
   function eyeOf(rig) {
     const d = rig.driver(), r = d && d.userData.hdRig, L = LAY.eye;
     if (!r || !r.boneWorld) return CV.e.set(L[0], L[1], L[2]);
     if (r.update) r.update();
-    rig.body.updateMatrixWorld(true); r.boneWorld('Head', CV.e); rig.body.worldToLocal(CV.e);
+    freshBody(rig); r.boneWorld('Head', CV.e); rig.body.worldToLocal(CV.e);
     return CV.e.set(CV.e.x, CV.e.y + 0.075, CV.e.z + 0.085);
   }
   HHD.cockpitCam = function (car, cam, dt, o) {
@@ -1017,7 +1020,7 @@
       e = [ey.x - sway * 0.5, ey.y + Math.sin(tt * 31) * sh, ey.z]; t = [ey.x - lk * 1.4 - sway * 4, ey.y - 0.2, ey.z + 4]; fov = 66;
     }
     rig._occupantHead(mode === 'pov' ? rig.driver() : null);
-    rig.body.updateMatrixWorld(true);
+    freshBody(rig);
     rig._uni.hdInv.value.copy(rig.body.matrixWorld).invert();
     CV.a.set(e[0], e[1], e[2]).applyMatrix4(rig.body.matrixWorld); CV.b.set(t[0], t[1], t[2]).applyMatrix4(rig.body.matrixWorld);
     rig.body.getWorldQuaternion(CV.q); CV.u.set(0, 1, 0).applyQuaternion(CV.q);
