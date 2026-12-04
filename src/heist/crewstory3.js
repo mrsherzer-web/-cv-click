@@ -49,7 +49,7 @@
     c3_helpLux: 'WASD נהיגה · רווח בלם יד · 1 / 2 החלפה בין עידו להדר', c3_helpLuxT: 'ג׳ויסטיק: נהיגה · ⛔ בלם יד · הפרצופים למעלה: החלפה',
     c3_hintCar: 'הנוקס חונה ליד המדרכה. גשו לדלת הנהג', c3_hintBox: 'רוורס החוצה, ואז סביבם', c3_hintGate: 'השער של הקורלינה משמאל: היכנסו בו בגז',
     c3_block: 'מחסום על השדרה! ימינה, דרך העיר', c3_timeWarn: 'כל העיר נסגרת עליכם! עוד דקה', c3_lock_car: 'גפן יושב מאחורה. הנוף שלו', c3_lock_now: 'לא עכשיו',
-    c3_f_time: 'סגרו את כל השדרה', c3_f_pool: 'המועדון נסגר. מצאו אותו', c3_caught: 'תפסו את גפן', c3_burn: 'האוטו הזה גמור',
+    c3_f_time: 'סגרו את כל השדרה', c3_f_pool: 'המועדון נסגר. מצאו אותו', c3_caught: 'תפסו את גפן', c3_burn: 'האוטו הזה גמור', c3_sand: 'החול בולע את הנוקס! חזרו לכביש',
     // the boulevard
     c3_g1: 'שנייה, יואב. מביאים לי קפה.', c3_g2: 'קפה?! יש מעליך מסוק בשידור חי!', c3_g3: 'אז שיצלם את הפרופיל הטוב שלי.',
     c3_g4: 'גפן. לאוטו. עכשיו.', c3_g5: 'אתה לחוץ, אחי. זה לא בריא.',
@@ -105,7 +105,7 @@
     c3_helpLux: 'WASD drive · Space handbrake · 1 / 2 switch between Ido and Hadar', c3_helpLuxT: 'Stick: drive · ⛔ handbrake · the faces up top: switch',
     c3_hintCar: "The NOX is parked at the kerb. Go to the driver's door", c3_hintBox: 'Reverse out, then around them', c3_hintGate: "The CORALINA's gate is on the left: take it at speed",
     c3_block: 'Roadblock on the boulevard! Right, through the city', c3_timeWarn: 'The whole city is closing in! One minute', c3_lock_car: "Gefen's in the back seat. Enjoying the view", c3_lock_now: 'Not now',
-    c3_f_time: 'They sealed the whole boulevard', c3_f_pool: 'They locked the club down and found him', c3_caught: 'They got Gefen', c3_burn: 'This car is done',
+    c3_f_time: 'They sealed the whole boulevard', c3_f_pool: 'They locked the club down and found him', c3_caught: 'They got Gefen', c3_burn: 'This car is done', c3_sand: 'The sand is swallowing the NOX! Back on the road',
     c3_g1: "One sec, Yoav. They're bringing my coffee.", c3_g2: "Coffee?! There's a chopper over you, live on air!", c3_g3: 'Then it can film my good side.',
     c3_g4: 'Gefen. Car. Now.', c3_g5: "You're stressed, bro. It's not healthy.",
     c3_g6: "You're on speaker. Say hi to twelve cylinders.", c3_g6b: 'Hi. Now drive!',
@@ -159,8 +159,8 @@ const HCrewStory3 = {
     APT: { x: -105, z: 35 },          // "Yoav's apartment": where the sky switch climbs out of the city
     SKY: 5.2,                         // the sky switch (s)
     GEFEN: 18, ENTER: 30, PICKUP: 36, ARRIVE: 12, // the staged scenes cut on their dialogue; these are only the latest they may end (s)
-    STARS: 3, GRACE: 4, BOX_SAFE: 12, // the chase: locked stars; seconds nobody can bust you after a retry / in the box
-    CHASE_T: 240, POOL_T: 300,        // the limits: the boulevard is sealed / the club is locked down (s)
+    STARS: 3, GRACE: 6, BOX_SAFE: 12, // the chase: locked stars; seconds nobody can bust you after a retry (from the fade-in) / in the box
+    CHASE_T: 120, POOL_T: 300,        // the limits: the boulevard is sealed (the way round is ~800 m: 35-70 s at the wheel; the warning at one minute left) / the club is locked down (s)
     WPS: [{ x: 280, z: -140 }, { x: 70, z: -140 }, { x: 70, z: 70 }, { x: 280, z: 70 }], // the way round the roadblock: into the city and back to the sea
     BLOCK: { x: 280, z: -102, h: Math.PI }, // the roadblock on Ocean Drive, facing the NOX
     VILLA: { x: 902, z: 0 }, ARRIVE_R: 15, // the end of the causeway on Key Island
@@ -207,7 +207,7 @@ const HCrewStory3 = {
     const H = this.H;
     this.run++; this.jobs = []; this.subs = []; this.sub = null; this.hold = null; this.freeze = 0; this.safe = false; this.failing = false;
     this._unstash();
-    this.cockOff(); this.poseAs(null);
+    this.cockOff(); this.poseAs(null); this.dropBlocks();
     if (H) {
       if (H.camOverride === this._camFn) H.camOverride = null;
       if (H.camPost === this._postFn) H.camPost = null;
@@ -344,6 +344,8 @@ const HCrewStory3 = {
     const W = this.chase && this.step === 'chase' ? this.C.WPS.slice(this.chase.wp) : [], pts = W.concat([G]);
     let out = [], a = pos;
     for (const b of pts) { const seg = HMission.computeRoute(a.x, a.z, b.x, b.z) || [{ x: a.x, z: a.z }, { x: b.x, z: b.z }]; out = out.concat(out.length ? seg.slice(1) : seg); a = b; }
+    // the search starts at the road node nearest the car, which can be behind it: no hook backwards at the start
+    while (out.length > 2 && (out[1].x - out[0].x) * (out[2].x - out[1].x) + (out[1].z - out[0].z) * (out[2].z - out[1].z) < 0) out.splice(1, 1);
     HMission.route = out;
   },
 
@@ -695,7 +697,7 @@ const HCrewStory3 = {
     HAI.lockWanted = C.STARS; HAI.setWanted(C.STARS, 'heist');
     if (typeof HExtras !== 'undefined') HExtras.noHeli = true;
     try { if (window.HBeach && HBeach.heliTarget) HBeach.heliTarget(p, { keepWanted: true, pip: true }); } catch (e) { console.error(e); }
-    if (!this.rb.length && window.HBeach && HBeach.roadblock) { try { const B = C.BLOCK, r = HBeach.roadblock(B.x, B.z, B.h, { width: 11 }); if (r) this.rb.push(r); } catch (e) { console.error(e); } }
+    if (!this.rb.length && window.HBeach && HBeach.roadblock) { try { const B = C.BLOCK, r = HBeach.roadblock(B.x, B.z, B.h, { width: 11 }); if (r) { this.rb.push(r); this.sealBlock(r); } } catch (e) { console.error(e); } }
     this.goal = this.gatePt(); this.routeT = 0;
     this.music('golden', 2);
     HHud.banner(t('h_wanted'), '', 'busted', 2.2);
@@ -703,9 +705,10 @@ const HCrewStory3 = {
       v.x = 283.2; v.z = -196; v.h = 0; v.vx = 0; v.vz = 13; v.vF = 13; v.inp.handbrake = false; HVehicle.sync(v, 0);
       if (!p.inCar) { H.enterCar(v); }
       this.seatGef(false); this.snapCam();
-      this.cop(283, -238, 0); this.cop(279.5, -256, 0);
-      this.step = 'chase'; this.chase.x0 = -999; this.grace(C.GRACE, 'chase');
-      this.say('yoav', 'c3_y3', 0.6, null, { ph: 1 });
+      this.cop(283, -262, 0); this.cop(279.5, -282, 0); // ~70 m back: a beat to take in the street before they close in
+      this.step = 'chase'; this.chase.x0 = -999; this.chase.retry = true; this.grace(C.GRACE + 1.1, 'chase'); // (counted from the end of the fade-in)
+      Object.assign(this.chase.said, { y2: 1, y3: 1, n1: 1 }); // a retry: the directions only, the jokes were for the first time
+      this.say('yoav', 'c3_y3', 1.2, null, { ph: 1 });
     } else {
       this.step = 'boxed'; this.safe = true;
       this.at(C.BOX_SAFE, () => { if (this.step === 'boxed' || this.step === 'chase') this.safe = false; });
@@ -720,7 +723,8 @@ const HCrewStory3 = {
     if (!this.failing && (v.wrecked || !v.rig.group.parent) && p.inCar !== v) { this.fail('wasted'); return; }
     if (v.wrecked && !this.flags.burnMsg) { this.flags.burnMsg = true; HHud.toast(t('c3_burn'), '#ff9a8a'); }
     K.t += dt;
-    const sees = window.HBeach && HBeach.heliSees ? !!HBeach.heliSees(pos.x, pos.z) : true; if (sees) K.seen += dt;
+    if (this.inNox()) this.sandDrag(v, dt);
+    const sees =window.HBeach && HBeach.heliSees ? !!HBeach.heliSees(pos.x, pos.z) : true; if (sees) K.seen += dt;
     let n = 0; for (const c of HAI.police) if (!c.wrecked && Math.hypot(c.x - pos.x, c.z - pos.z) < 120) n++; K.cops = Math.max(K.cops, n);
     const dG = Math.hypot(pos.x - G.x, pos.z - G.z);
     if (this.step === 'boxed') {
@@ -729,15 +733,17 @@ const HCrewStory3 = {
       if (Math.hypot(v.x - K.x0, v.z - K.z0) > 15) { this.step = 'chase'; this.at(1.5, () => { if (this.step === 'chase') this.safe = false; }); this._objSig = ''; }
       return;
     }
-    // the way round: tick the way-points off as he passes them (or once he is nearer the gate than they are)
-    while (K.wp < C.WPS.length) { const w = C.WPS[K.wp], dw = Math.hypot(pos.x - w.x, pos.z - w.z); if (dw < 34 || dG < Math.hypot(w.x - G.x, w.z - G.z) - 30) { K.wp++; this.routeT = 0; } else break; }
+    // the way round: tick the way-points off as he passes them
+    // (a later one counts for the ones before it: he found his own way through the city; north of the roadblock line,
+    // any way-point further from the gate than he is counts as passed)
+    for (let j = C.WPS.length - 1; j >= K.wp; j--) { const w = C.WPS[j]; if (Math.hypot(pos.x - w.x, pos.z - w.z) < 34 || (pos.z > C.BLOCK.z + 12 && dG < Math.hypot(w.x - G.x, w.z - G.z) - 30)) { K.wp = j + 1; this.routeT = 0; break; } }
     if (!this.inNox()) { this.setObj('club', 'c3_o_back'); this.marker(v.x, v.z, 0xffc94a); }
     else { this.setObj('club', dG < 150 ? 'c3_o_gate' : undefined); this.marker(G.x, G.z, 0xffc94a); }
     // Yoav on speaker, the couch behind him
     const S = K.said, once = (k, fn) => { if (!S[k]) { S[k] = 1; fn(); } };
     if (K.t > 1.2) once('y2', () => { this.say('yoav', 'c3_y2', 0, null, { ph: 1 }); this.say('hadar', 'c3_h1', 0.4, null, { ph: 1 }); });
     if (pos.z > -168 && pos.x > 262 && K.wp < 2) once('y3', () => { this.say('yoav', 'c3_y3', 0, null, { ph: 1 }); HHud.toast(t('c3_block'), '#ffd23f'); });
-    if (K.wp >= 2 || K.t > 22) once('y4', () => { this.say('yoav', 'c3_y4', 0.5, null, { ph: 1 }); this.say('gefen', 'c3_g8'); this.say('dolev', 'c3_d1', 0.3, null, { ph: 1 }); this.say('hadar', 'c3_h2', 0.6, null, { ph: 1 }); });
+    if (K.wp >= 2 || K.t > 22 || (K.retry && K.t > 7)) once('y4', () => { this.say('yoav', 'c3_y4', 0.5, null, { ph: 1 }); if (!K.retry) { this.say('gefen', 'c3_g8'); this.say('dolev', 'c3_d1', 0.3, null, { ph: 1 }); } this.say('hadar', 'c3_h2', 0.6, null, { ph: 1 }); });
     if (K.wp >= 3 || K.t > 48) once('n1', () => { this.say('nehorai', 'c3_n1', 0.5, null, { ph: 1 }); this.say('gefen', 'c3_g9'); });
     if (v.damage > 0.25 && K.t > 6) once('i1', () => this.say('ido', 'c3_i1', 0.2, null, { ph: 1 }));
     if (dG < 150 && pos.x > 262 && this.inNox()) once('y5', () => { this.subClear(); this.say('yoav', 'c3_y5', 0, null, { ph: 1 }); this.say('gefen', 'c3_g10'); HHud.toast(t('c3_hintGate'), '#ffd23f'); });
@@ -800,6 +806,32 @@ const HCrewStory3 = {
     if (P.t > this.C.POOL_T) this.fail('caught', 'c3_f_pool');
   },
   dropBlocks() { for (const r of this.rb) { try { r.remove(); } catch (e) {} } this.rb = []; },
+  // the roadblock closes Ocean Drive wall to wall: a second rank (a cruiser nosed onto each kerb, sawhorses on the
+  // sidewalk and the promenade) and, right behind the line, a solid strip from the shop fronts to the sea wall, so
+  // ramming it only wrecks the NOX: the way north is through the city (the beach's sea wall closes the east side)
+  sealBlock(r) {
+    const B = this.C.BLOCK, z = B.z, cars = [];
+    for (const [x, dz, h] of [[272.8, 1.7, -Math.PI / 2 + 0.3], [288.6, 1.7, Math.PI / 2 - 0.3]]) {
+      try { const v = HBeach.cruiser(x, z + dz, h); HBeach.toHAI(v); HBeach.copCars.push(v); r.cars.push(v); cars.push(v); } catch (e) { console.error(e); }
+    }
+    const src = r.group && r.group.children.find(o => o.type === 'Group');
+    if (src) for (const x of [270.4, 291.7]) {
+      const b = src.clone(); b.position.set(x, 0, z + 3.9); r.group.add(b);
+      b.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry' && r.flashers) r.flashers.push(o); });
+    }
+    const wall = HX.addBox(269.25, z + 3.6, 292.8, z + 4.2, 1.2, 'wall');
+    const seal = { cars, remove: () => { HX.boxes = HX.boxes.filter(b => b !== wall); for (const [, a] of HX.cells) a.b = a.b.filter(b => b !== wall); } };
+    this.rb.push(seal);
+    return seal;
+  },
+  // dry beach sand: a 700 hp supercar on street tyres digs in and crawls (the only way round the roadblock's east end)
+  sandDrag(v, dt) {
+    if (!v || v.x < 293.6 || (v.z > 138 && v.z < 224)) return false;
+    const k = Math.exp(-3.2 * dt); v.vx *= k; v.vz *= k;
+    if (!this.flags.sandMsg) { this.flags.sandMsg = true; HHud.toast(t('c3_sand'), '#ffd23f'); }
+    if (window.HFX3 && HFX3.puff && Math.hypot(v.vx, v.vz) > 3 && Math.random() < dt * 8) HFX3.puff(v.x - Math.sin(v.h) * 2, 0.2, v.z - Math.cos(v.h) * 2, 0, 0, 0.8);
+    return true;
+  },
   poolExit(r) {
     if (!this.active || this.step !== 'pool') return;
     this.poolRes = r || {}; this.step = 'poolOut'; this.freeze = 1; this.subClear();
