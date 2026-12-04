@@ -23,7 +23,9 @@
  *    rig.lookAt(target | null, weight?) (Vector3 world point or Object3D; head + neck turn, eased), rig.blink = null (no
  *    face rig), rig.update() (force the retarget now, e.g. before reading bone world positions), rig.boneWorld(name, v3).
  *    rig.drip (0..1, read by a drip particle emitter: rig.dripPoints() -> world points to emit from).
- *    rig.setHeadHidden(on) folds the head away (used by the POV camera).
+ *    rig.setHeadHidden(on) folds the head away (used by the POV camera). Standing still (the mocap idle) his hands go into his
+ *    trouser pockets (rig.pockets = false keeps them out). The cloth (dark, unsaturated texels) is lifted from the scan's 1%
+ *    to a warm charcoal with a cotton sheen in the shader (material.userData.hdU: hdLift, hdWet, hdSheen).
  *  HHD.car('nox', { color }) -> car rig with the HModels.car interface (group, body, wheels[{pivot, spin, mesh}] FL FR RL RR,
  *    paint, dims, door, seats { driver, passenger }, steeringWheel, setLights, setBrake, setReverse, setSiren (no-op),
  *    setDamage, setColor (omit / near-black = the jet-black factory paint; any colour tints the clear-coated panels only),
@@ -38,7 +40,8 @@
  *    shots of the video: call every frame after the game's camera update (before render); the canopy is cut away from
  *    inside (shader discard in the cabin box), the inner shell + cluster show, the camera follows the body's pitch / roll,
  *    sways with the lateral load; 'pov' sits at the driver's eyes (an HD driver's head folds away, any other rig hides).
- *    Not calling it for 0.35 s (unless hold) or HHD.cockpitCam(car, null) restores the camera's fov / near.
+ *    Not calling it for 0.35 s (unless hold) or HHD.cockpitCam(car, null) restores the camera's fov / near. While it runs the
+ *    cabin and the HD driver get the light through the glass (sky bounce + instrument glow; HHD.cabK scales it, tests).
  *  HHD.setEnv(texture) re-points every live HD material's envMap (HReal swaps the sky).
  * Conventions: metres, y up, people and cars face +z, the car's driver side (left) is +x. Materials are linear already
  * (userData.lin = true: H.linearize skips them). */
