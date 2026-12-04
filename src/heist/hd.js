@@ -4,7 +4,8 @@
  *
  * API
  *  HHD.load(H) -> Promise<bool>   idempotent; injects vendor/three-ext.js once, loads assets/m3/gefen.glb + gefen_anim.glb +
- *                                 nox.glb, prepares materials; never throws (HHD.ready = false on failure -> callers fall back)
+ *                                 nox.glb, prepares materials; never throws (HHD.ready = false on failure -> callers fall back;
+ *                                 a part that failed is fetched again by the next call, i.e. the next start of the mission)
  *  HHD.ready, HHD.failed          state flags. HHD.has('gefen' | 'nox')
  *  HHD.person('gefen', { outfit: 'hoodie' | 'robe', wet: 0..1, shades: bool, phone: bool }) -> rig (null if not ready)
  *    The HModels.person interface: { kind 'gefen', crew 'gefen', accent 0xffc94a, accentCss '#ffc94a', group, mesh,
@@ -22,7 +23,9 @@
  *    rig.lookAt(target | null, weight?) (Vector3 world point or Object3D; head + neck turn, eased), rig.blink = null (no
  *    face rig), rig.update() (force the retarget now, e.g. before reading bone world positions), rig.boneWorld(name, v3).
  *    rig.drip (0..1, read by a drip particle emitter: rig.dripPoints() -> world points to emit from).
- *    rig.setHeadHidden(on) folds the head away (used by the POV camera).
+ *    rig.setHeadHidden(on) folds the head away (used by the POV camera). Standing still (the mocap idle) his hands go into his
+ *    trouser pockets (rig.pockets = false keeps them out). The cloth (dark, unsaturated texels) is lifted from the scan's 1%
+ *    to a warm charcoal with a cotton sheen in the shader (material.userData.hdU: hdLift, hdWet, hdSheen).
  *  HHD.car('nox', { color }) -> car rig with the HModels.car interface (group, body, wheels[{pivot, spin, mesh}] FL FR RL RR,
  *    paint, dims, door, seats { driver, passenger }, steeringWheel, setLights, setBrake, setReverse, setSiren (no-op),
  *    setDamage, setColor (omit / near-black = the jet-black factory paint; any colour tints the clear-coated panels only),
@@ -37,7 +40,8 @@
  *    shots of the video: call every frame after the game's camera update (before render); the canopy is cut away from
  *    inside (shader discard in the cabin box), the inner shell + cluster show, the camera follows the body's pitch / roll,
  *    sways with the lateral load; 'pov' sits at the driver's eyes (an HD driver's head folds away, any other rig hides).
- *    Not calling it for 0.35 s (unless hold) or HHD.cockpitCam(car, null) restores the camera's fov / near.
+ *    Not calling it for 0.35 s (unless hold) or HHD.cockpitCam(car, null) restores the camera's fov / near. While it runs the
+ *    cabin and the HD driver get the light through the glass (sky bounce + instrument glow; HHD.cabK scales it, tests).
  *  HHD.setEnv(texture) re-points every live HD material's envMap (HReal swaps the sky).
  * Conventions: metres, y up, people and cars face +z, the car's driver side (left) is +x. Materials are linear already
  * (userData.lin = true: H.linearize skips them). */
@@ -57,7 +61,9 @@
   function gltf(url) { return new Promise((res, rej) => new T.GLTFLoader().load(url, res, undefined, rej)); }
   HHD.has = (what) => !!(what === 'gefen' ? HHD._gef : what === 'nox' ? HHD._nox : null);
   HHD.load = function (H) {
-    if (HHD._p) return HHD._p;
+    // in flight, or both assets in: the same promise. A failed part (a dropped connection) is fetched again on the next
+    // start of the mission instead of leaving the whole session on the fallback rigs.
+    if (HHD._p && (HHD.loading || (HHD._gef && HHD._nox))) return HHD._p;
     HHD.loading = true;
     HHD._p = (async () => {
       try {
@@ -65,9 +71,10 @@
         if (!T) throw new Error('no THREE');
         HHD.H = H || window.Heist || null;
         HHD.q = (HHD.H && HHD.H.q) || 'high';
-        if (!T.GLTFLoader || !T.SkeletonUtils) { if (!HHD._inj) HHD._inj = inject(HHD.base + 'vendor/three-ext.js'); await HHD._inj; }
-        const [g, a, n] = await Promise.all([gltf(HHD.base + 'assets/m3/gefen.glb'), gltf(HHD.base + 'assets/m3/gefen_anim.glb'), gltf(HHD.base + 'assets/m3/nox.glb').catch((e) => { console.warn('HHD nox', e); return null; })]);
-        prepGefen(g, a);
+        if (!T.GLTFLoader || !T.SkeletonUtils) { if (!HHD._inj) HHD._inj = inject(HHD.base + 'vendor/three-ext.js').catch((e) => { HHD._inj = null; throw e; }); await HHD._inj; }
+        const [g, a, n] = await Promise.all([HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen.glb'), HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen_anim.glb'),
+          HHD._nox ? null : gltf(HHD.base + 'assets/m3/nox.glb').catch((e) => { console.warn('HHD nox', e); return null; })]);
+        if (g) prepGefen(g, a);
         if (n) { try { prepNox(n); } catch (e) { console.warn('HHD nox prep', e); } }
         HHD.ready = !!HHD._gef;
         HHD.failed = !HHD.ready;
@@ -144,6 +151,7 @@
       par, RL, RP, RW, PW, REF, REFI: REF.map((q) => q.clone().invert()), RWI: RW.map((q) => q.clone().invert()), S,
       hipsOff: PW[J.Hips].clone().sub(legPivot), // pelvis joint above the leg pivot
       thigh: PW[J.LeftLeg].distanceTo(PW[J.LeftUpLeg]), shin: PW[J.LeftFoot].distanceTo(PW[J.LeftLeg]), ankle: (PW[J.LeftFoot].y + PW[J.RightFoot].y) / 2,
+      upArm: PW[J.LeftForeArm].distanceTo(PW[J.LeftArm]), foreArm: PW[J.LeftHand].distanceTo(PW[J.LeftForeArm]),
       height: 1.78,
     };
     // locomotion clips (only tracks for joints this skeleton has)
@@ -228,13 +236,103 @@
     opts = opts || {};
     try { return makeGefen(opts); } catch (e) { console.error('HHD.person', e); return null; }
   };
+  // the scan's cloth: the photo baked his black cotton to ~1% albedo, a flat hole in the picture under any light. Per texel
+  // in the shader: dark + unsaturated (hoodie, trousers; not skin, hair, brows or the white print) is lifted to a charcoal
+  // ~2.6%, gets a cotton sheen (a Charlie lobe on every direct light + the environment at grazing angles: the rim of a low
+  // sun / a window behind him) and soaks darker when wet (hdWet; the skin stays skin).
+  const SHEEN_GLSL = `
+uniform float hdLift;
+uniform float hdWet;
+uniform vec3 hdSheen;
+float hdCloth = 0.0;
+float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext g ) {
+  vec3 H = normalize( L + g.viewDir );
+  float nl = saturate( dot( g.normal, L ) ), nv = saturate( dot( g.normal, g.viewDir ) ), nh = saturate( dot( g.normal, H ) );
+  float inv = 1.0 / max( r * r, 0.05 ), d = ( 2.0 + inv ) * pow( max( 1.0 - nh * nh, 0.0 ), inv * 0.5 ) / ( 2.0 * PI );
+  return d * saturate( 1.0 / ( 4.0 * ( nl + nv - nl * nv ) + 1e-4 ) );
+}
+`;
+  // the NOX cabin light: the cockpit sits under a black roof in the shadow of a low sun, so the cabin materials and the
+  // HD driver get the light that comes in through the glass by hand - a sky bounce (strongest on what faces up / forward,
+  // the windscreen) + the instrument glow off the cluster - gated to the cockpit car's cabin box (hdCabInv: world -> body)
+  // while the camera is inside (hdCabOn). Shared uniforms: one cockpit at a time.
+  function cabU() {
+    if (!HHD._cab) HHD._cab = { hdCabOn: { value: 0 }, hdCabInv: { value: new T.Matrix4() }, hdCabFill: { value: new T.Color(0, 0, 0) }, hdCabGlow: { value: new T.Color(0.2, 0.36, 0.5) }, hdCabGlowP: { value: new T.Vector3(0.4, 0.86, 0.47) }, owner: null };
+    return HHD._cab;
+  }
+  const CAB_DECL = `
+uniform float hdCabOn;
+uniform mat4 hdCabInv;
+uniform vec3 hdCabFill;
+uniform vec3 hdCabGlow;
+uniform vec3 hdCabGlowP;
+`;
+  const CAB_MAIN = `
+if ( hdCabOn > 0.0 ) {
+  vec3 hdCW = cameraPosition + geometry.position * mat3( viewMatrix );
+  vec3 hdCB = ( hdCabInv * vec4( hdCW, 1.0 ) ).xyz;
+  float hdIn = hdCabOn * ( 1.0 - smoothstep( 0.74, 0.9, abs( hdCB.x ) ) ) * smoothstep( -0.05, 0.12, hdCB.y ) * ( 1.0 - smoothstep( 1.13, 1.25, hdCB.y ) )
+    * smoothstep( -0.8, -0.55, hdCB.z ) * ( 1.0 - smoothstep( 1.0, 1.25, hdCB.z ) );
+  if ( hdIn > 0.0 ) {
+    vec3 hdCN = normalize( mat3( hdCabInv ) * ( geometry.normal * mat3( viewMatrix ) ) );
+    float hdSky = 0.3 + 0.7 * saturate( 0.55 * hdCN.y + 0.45 * hdCN.z + 0.3 );
+    vec3 hdG = hdCabGlowP - hdCB; float hdGd = length( hdG );
+    float hdGl = saturate( dot( hdCN, hdG / max( hdGd, 1e-3 ) ) * 0.65 + 0.35 ) / ( 1.0 + hdGd * hdGd * 14.0 );
+    reflectedLight.indirectDiffuse += hdIn * material.diffuseColor * ( hdCabFill * hdSky + hdCabGlow * hdGl );
+  }
+}
+`;
+  function cabLit(m, key) {
+    const prev = m.onBeforeCompile, C = cabU();
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(m, sh, r);
+      for (const k of ['hdCabOn', 'hdCabInv', 'hdCabFill', 'hdCabGlow', 'hdCabGlowP']) sh.uniforms[k] = C[k];
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CAB_DECL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + CAB_MAIN);
+    };
+    const pk = m.customProgramCacheKey && m.customProgramCacheKey !== T.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+    m.customProgramCacheKey = () => (pk ? pk() : '') + '|' + key;
+    return m;
+  }
+  function clothShader(m) {
+    const U = { hdLift: { value: 2.4 }, hdWet: { value: 0 }, hdSheen: { value: new T.Color(0.25, 0.235, 0.21) } };
+    m.userData.hdU = U;
+    m.customProgramCacheKey = () => 'hdcloth1';
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      // the hair is as dark as the cotton: whatever the Head joint carries keeps the scan's colour (skin index = GJ order)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHdHead;')
+        .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\nvHdHead = dot( skinWeight, vec4( equal( skinIndex, vec4( ' + J.Head + '.0 ) ) ) );\n#else\nvHdHead = 0.0;\n#endif');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vHdHead;\n' + SHEEN_GLSL)
+        .replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace('\t#ifdef USE_SHEEN\n\t\treflectedLight.directSpecular',
+          '\treflectedLight.directSpecular += hdCloth * ( 1.0 - 0.5 * hdWet ) * irradiance * hdSheenBRDF( material.specularRoughness, directLight.direction, geometry ) * hdSheen;\n\t#ifdef USE_SHEEN\n\t\treflectedLight.directSpecular'))
+        .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  float hdL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), hdMx = max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b );
+  float hdSat = ( hdMx - min( min( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) ) / max( hdMx, 1e-4 );
+  hdCloth = ( 1.0 - smoothstep( 0.022, 0.06, hdL ) ) * ( 1.0 - smoothstep( 0.26, 0.42, hdSat ) ) * ( 1.0 - smoothstep( 0.25, 0.6, vHdHead ) );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), hdLift * mix( 1.0, 0.5, hdWet ) * vec3( 1.1, 1.0, 0.88 ), hdCloth ); // the photo's cotton is a warm, washed black
+}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{
+  float hdF = pow( 1.0 - saturate( dot( geometry.normal, geometry.viewDir ) ), 3.0 );
+  #ifdef USE_ENVMAP
+  vec3 hdEnv = radiance;
+  #else
+  vec3 hdEnv = irradiance * RECIPROCAL_PI;
+  #endif
+  reflectedLight.indirectSpecular += hdCloth * hdF * ( 1.0 - 0.6 * hdWet ) * hdSheen * hdEnv;
+}`);
+    };
+    return m;
+  }
   function makeGefen(opts) {
     const G = HHD._gef, geo = G.geo, t = tmp();
     const root = T.SkeletonUtils.clone(G.scene);
     let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
     const bones = GJ.map((n) => mesh.skeleton.bones.find((b) => b.name === n));
     const arm = bones[0].parent; // 'Armature' (scale 0.01)
-    mesh.material = track(mesh.material.clone()); mesh.material.envMap = envTex();
+    mesh.material = track(cabLit(clothShader(mesh.material.clone()), 'hdcab1')); mesh.material.envMap = envTex();
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false;
     const group = new T.Group(); group.name = 'person-gefen'; group.add(root);
     const shadow = blob(0.8, 0.8, 0.85); group.add(shadow);
@@ -257,6 +355,7 @@
       mode: 'ret', lw: new Float32Array(GJ.length), mixQ: GJ.map(() => new T.Quaternion()), mixHip: new T.Vector3(), base: new T.Quaternion(),
       outQ: GJ.map(() => new T.Quaternion()), outHip: new T.Vector3(), snapQ: GJ.map(() => new T.Quaternion()), snapHip: new T.Vector3(),
       fadeT: 1, fading: false, lastKey: null, dt: 0, name: 'idle', baseName: 'idle', look: null, lookW: 0, lookYaw: 0, lookPitch: 0, lookOn: 0,
+      pk: 0, pkA: [0, 0],
     };
     rig._st = st; rig._L = L;
     function frame() { // per-frame clock (several setPose calls in one frame share it)
@@ -349,7 +448,43 @@
         const wf = footQ.multiply(geo.RW[F]);
         if (!ret && st.lw[Ls] < 1) W[F].copy(t.Wm[F]).slerp(wf, st.lw[Ls]); else W[F].copy(wf);
       }
+      pockets(ret);
       return anyRet;
+    }
+    // ---- the stance of the photo: standing still (the mocap idle) his hands go into the trouser pockets under the hoodie's
+    // hem - wrists at the pocket openings, elbows soft and a little back, the hands folded away inside (the scan has no
+    // finger joints: open, splayed fingers away from the body read as a bind pose). Out again as he walks, when an arm layer
+    // (phone, props, a gesture) takes the arm, or a stock pose plays. rig.pockets = false turns it off.
+    const PK = { E: new T.Vector3(), Tg: new T.Vector3(), d: new T.Vector3(), pole: new T.Vector3(), c: new T.Vector3(), q: new T.Quaternion(), q2: new T.Quaternion(), hq: new T.Quaternion(), pos: GJ.map(() => new T.Vector3()), W: [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()] };
+    const handBusy = () => (rig.phone && rig.phone.visible) || mirrors.some((m) => m.dst.visible);
+    function pockets(ret) {
+      if (ret) { st.pk = st.pkA[0] = st.pkA[1] = 0; return; } // a stock pose owns the arms (its cross-fade starts from the pockets)
+      const want = L && rig.pockets !== false && !handBusy() ? L.w.idle : 0;
+      st.pk += (want - st.pk) * (rig.fade > 0 ? 1 - Math.exp(-st.dt * 5) : 1);
+      if (st.pk < 0.004) { st.pkA[0] = st.pkA[1] = 0; return; }
+      const W = t.W, pos = PK.pos;
+      pos[0].copy(st.outHip);
+      for (let i = 1; i < GJ.length; i++) { const p = geo.par[i]; if (p >= 0) pos[i].copy(geo.RP[i]).multiplyScalar(0.01).applyQuaternion(W[p]).add(pos[p]); }
+      PK.hq.copy(W[0]).multiply(geo.RWI[0]); // the pelvis turn from the scanned rest
+      const la = geo.upArm, lf = geo.foreArm;
+      for (const sd of [1, -1]) {
+        const A = J[sd > 0 ? 'LeftArm' : 'RightArm'], F = A + 1, H = A + 2, Up = J[sd > 0 ? 'LeftUpLeg' : 'RightUpLeg'];
+        const w = st.pk * (1 - st.lw[A]); st.pkA[sd > 0 ? 0 : 1] = w;
+        if (w < 0.004) continue;
+        const S = pos[A], Tg = PK.Tg.set(sd * 0.085, -0.035, 0.095).applyQuaternion(PK.hq).add(pos[Up]); // front pocket opening
+        const d0 = PK.d.copy(Tg).sub(S), dl = d0.length() || 1e-4, d = clamp(dl, Math.abs(la - lf) + 0.01, (la + lf) * 0.985);
+        d0.multiplyScalar(1 / dl);
+        const ca = clamp((la * la + d * d - lf * lf) / (2 * la * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+        const pole = PK.pole.set(sd * 0.55, 0, -1).applyQuaternion(PK.hq); pole.addScaledVector(d0, -pole.dot(d0)).normalize(); // elbows back + out
+        const E = PK.E.copy(S).addScaledVector(d0, la * ca).addScaledVector(pole, la * sa), Wr = PK.c.copy(S).addScaledVector(d0, d);
+        // swing the mocap arm onto the solution (keeps its twist); the hand rides with the forearm
+        const qa = PK.W[0].copy(W[A]), qf = PK.W[1].copy(W[F]), qh = PK.W[2].copy(W[H]);
+        const sw1 = PK.q.setFromUnitVectors(t.v.set(0, 1, 0).applyQuaternion(qa), t.v2.copy(E).sub(S).normalize());
+        qa.premultiply(sw1); qf.premultiply(sw1); qh.premultiply(sw1);
+        const sw2 = PK.q2.setFromUnitVectors(t.v.set(0, 1, 0).applyQuaternion(qf), t.v2.copy(Wr).sub(E).normalize());
+        qf.premultiply(sw2); qh.premultiply(sw2);
+        W[A].slerp(qa, w); W[F].slerp(qf, w); W[H].slerp(qh, w);
+      }
     }
     // Gefen's 2-bone leg IK: hip joint from the posed pelvis, target ankle = proxy shin point (x S), knee toward the proxy knee
     function legIK(sd) {
@@ -391,6 +526,7 @@
       let e = 1;
       if (st.fading) { e = smooth(0, 1, st.fadeT / Math.max(0.01, rig.fade)); if (e >= 1) st.fading = false; }
       for (let i = 0; i < n; i++) { if (e < 1) bones[i].quaternion.copy(st.snapQ[i]).slerp(st.outQ[i], e); else bones[i].quaternion.copy(st.outQ[i]); }
+      bones[J.LeftHand].scale.setScalar(1 - 0.999 * smooth(0.45, 0.85, st.pkA[0] * e)); bones[J.RightHand].scale.setScalar(1 - 0.999 * smooth(0.45, 0.85, st.pkA[1] * e)); // in the pockets
       const hp = t.v.copy(st.outHip); if (e < 1) hp.lerpVectors(st.snapHip, st.outHip, e);
       bones[0].position.copy(hp).multiplyScalar(100);
       arm.updateMatrixWorld(true);
@@ -522,7 +658,7 @@
   // the NOX lives in the second block below (shares these helpers)
   function prepNox(n) { if (HHD._prepNox) HHD._prepNox(n); }
   HHD._T = () => T;
-  HHD._u = { clamp, lerp, smooth, envTex, track, shrink, blob };
+  HHD._u = { clamp, lerp, smooth, envTex, track, shrink, blob, cabU, cabLit };
 })();
 
 /* ======================================================================================================== the NOX */
@@ -720,6 +856,8 @@
       glass: U.track(new T.MeshStandardMaterial({ color: 0x06080b, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, envMap: env, envMapIntensity: 1.4 })),
       screen: U.track(new T.MeshBasicMaterial({ map: screenTex() })),
     };
+    for (const k of ['carbon', 'suede', 'red']) U.cabLit(M[k], 'hdcab1');
+    M.carbon.color.setScalar(1.7); M.suede.color.setScalar(1.9); // black Alcantara / carbon still reflect ~3% (the canvas maps alone sat at ~1%)
     const S = LAY.seat, th = LAY.recline;
     // ---- the tub: floor, sills, the tunnel + centre stack, the rear bulkhead
     const carbon = [], suede = [], metal = [], red = [];
@@ -936,7 +1074,11 @@
         d.rotation.set(e * LAY.doorUp, 0, (s === 'L' ? -1 : 1) * e * LAY.doorOut);
         cabinVis(); return rig;
       },
-      setCockpit(on) { st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); cabinVis(); return rig; },
+      setCockpit(on) {
+        st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); cabinVis();
+        const C = U.cabU(); if (on) C.owner = rig; else if (C.owner === rig) { C.owner = null; C.hdCabOn.value = 0; }
+        return rig;
+      },
       // speed m/s, rpm 0..1, gear label; throttled redraw
       setGauges(spd, rpm, gear) {
         spd = Math.abs(spd || 0);
@@ -953,6 +1095,7 @@
       dispose() {
         [paint, clusterMat, stripMat, ledHead, ledTail, ledRev].forEach((m) => { HHD.live.delete(m); m.dispose(); });
         clusterTex.dispose(); body.updateMatrixWorld = umw;
+        const C = U.cabU(); if (C.owner === rig) { C.owner = null; C.hdCabOn.value = 0; }
         if (voiced && window.HAudio && HAudio.engineVoice) try { HAudio.engineVoice(null); } catch (e) { /* optional */ }
         if (st.cockpit) endCockpit(rig);
       },
@@ -980,13 +1123,27 @@
     const c = rig._cockCam; if (c && c.userData.hdSaved) { const s = c.userData.hdSaved; c.fov = s.fov; c.near = s.near; c.updateProjectionMatrix(); delete c.userData.hdSaved; }
     rig._cockCam = null;
   }
+  // the body's world matrix NOW: the car group (and anything above it) moved this frame but its matrixWorld is last frame's
+  // until the render - body.updateMatrixWorld alone would place the eye one frame of travel behind (into the seat at speed)
+  function freshBody(rig) { const b = rig.body; if (b.parent) b.parent.updateWorldMatrix(true, false); b.updateMatrixWorld(true); }
   // the driver's eye in body space: an HD driver's head bone (+ eye offset), else the layout's
   function eyeOf(rig) {
     const d = rig.driver(), r = d && d.userData.hdRig, L = LAY.eye;
     if (!r || !r.boneWorld) return CV.e.set(L[0], L[1], L[2]);
     if (r.update) r.update();
-    rig.body.updateMatrixWorld(true); r.boneWorld('Head', CV.e); rig.body.worldToLocal(CV.e);
+    freshBody(rig); r.boneWorld('Head', CV.e); rig.body.worldToLocal(CV.e);
     return CV.e.set(CV.e.x, CV.e.y + 0.075, CV.e.z + 0.085);
+  }
+  // the light through the glass: the scene's sky (hemisphere) + a share of the sun bounced off the dash, scaled for the
+  // dark cabin materials (and the ground-contact AO the realism pass puts on everything below 1.5 m)
+  function cabinLight(rig) {
+    const C = U.cabU(), H = HHD.H || window.Heist, Lt = H && H.lights;
+    C.owner = rig; C.hdCabOn.value = 1; C.hdCabInv.value.copy(rig._uni.hdInv.value);
+    const f = C.hdCabFill.value.setRGB(0, 0, 0);
+    if (Lt && Lt.hemi) f.copy(Lt.hemi.color).multiplyScalar(Lt.hemi.intensity * 3);
+    if (Lt && Lt.sun) { const c = Lt.sun.color, i = Lt.sun.intensity * 0.6; f.r += (0.75 * c.r + 0.25) * i; f.g += (0.75 * c.g + 0.25) * i; f.b += (0.75 * c.b + 0.25) * i; } // the whole glowing sky, not only the disc
+    const k = HHD.cabK || 1; f.multiplyScalar(k); C.hdCabGlow.value.setRGB(0.2, 0.36, 0.5).multiplyScalar(Math.sqrt(k)); // (HHD.cabK: a tuning hook)
+    C.hdCabGlowP.value.set(LAY.seat[0], 0.86, 0.47);
   }
   HHD.cockpitCam = function (car, cam, dt, o) {
     const rig = car && (car.rig || car);
@@ -1017,8 +1174,9 @@
       e = [ey.x - sway * 0.5, ey.y + Math.sin(tt * 31) * sh, ey.z]; t = [ey.x - lk * 1.4 - sway * 4, ey.y - 0.2, ey.z + 4]; fov = 66;
     }
     rig._occupantHead(mode === 'pov' ? rig.driver() : null);
-    rig.body.updateMatrixWorld(true);
+    freshBody(rig);
     rig._uni.hdInv.value.copy(rig.body.matrixWorld).invert();
+    cabinLight(rig);
     CV.a.set(e[0], e[1], e[2]).applyMatrix4(rig.body.matrixWorld); CV.b.set(t[0], t[1], t[2]).applyMatrix4(rig.body.matrixWorld);
     rig.body.getWorldQuaternion(CV.q); CV.u.set(0, 1, 0).applyQuaternion(CV.q);
     cam.position.copy(CV.a); cam.up.copy(CV.u); cam.lookAt(CV.b); cam.up.set(0, 1, 0);
@@ -1033,6 +1191,51 @@
   let T = null;
   // the skeleton's joints (skinIndex order of gefen.glb)
   const ROBE = { 0: 1, 1: 1, 2: 1, 3: 1, 8: 1, 9: 1, 10: 1, 12: 1, 13: 1, 14: 1, 16: 1, 20: 1, 4: 0.6, 17: 0.35, 21: 0.35 };
+  // the towel: white terry, a teal stripe pair near each long edge (u runs along the band, v across)
+  function towelTex() {
+    if (HHD._towelT) return HHD._towelT;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#f4f2ec'; x.fillRect(0, 0, 64, 256);
+    x.fillStyle = '#1f8f95'; for (const v of [0.1, 0.16, 0.84, 0.9]) x.fillRect(Math.round(v * 64) - 2, 0, 4, 256);
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapT = T.RepeatWrapping; t.repeat.set(1, 3);
+    HHD._towelT = t; return t;
+  }
+  // the folded band in the Spine joint's frame (y up, z forward, +x his left): a path from the left end on the chest, over
+  // the left shoulder, behind the neck and down the right side; each point carries the surface normal it lies on
+  function towelGeo() {
+    if (HHD._towelG) return HHD._towelG;
+    const C = [ // x, y, z, normal x, y, z, half width
+      [0.082, -0.36, 0.172, 0, -0.1, 1, 0.052], [0.088, -0.2, 0.176, 0, 0, 1, 0.054], [0.094, -0.04, 0.162, 0.05, 0.2, 1, 0.055],
+      [0.108, 0.08, 0.135, 0.25, 0.55, 0.8, 0.056], [0.13, 0.165, 0.055, 0.45, 0.85, 0.2, 0.058], [0.118, 0.215, -0.05, 0.4, 0.6, -0.7, 0.056],
+      [0, 0.245, -0.112, 0, 0.45, -0.9, 0.054]];
+    const ctl = C.concat(C.slice(0, -1).reverse().map((p) => [-p[0], p[1], p[2] - 0.004, -p[3], p[4], p[5], p[6]])); // the right end lies under the left
+    const curve = new T.CatmullRomCurve3(ctl.map((p) => new T.Vector3(p[0], p[1], p[2])), false, 'centripetal');
+    const N = 64, R = 10, len = curve.getLength(), pos = [], uv = [], idx = [];
+    const tg = new T.Vector3(), nm = new T.Vector3(), wd = new T.Vector3(), th = new T.Vector3(), pt = new T.Vector3();
+    for (let i = 0; i <= N; i++) {
+      const u = i / N; curve.getPointAt(u, pt); curve.getTangentAt(u, tg);
+      const f = u * (ctl.length - 1), k = Math.min(ctl.length - 2, Math.floor(f)), e = f - k, A = ctl[k], B = ctl[k + 1];
+      nm.set(lerp(A[3], B[3], e), lerp(A[4], B[4], e), lerp(A[5], B[5], e)).normalize();
+      wd.crossVectors(tg, nm).normalize(); th.crossVectors(wd, tg).normalize();
+      const hw = lerp(A[6], B[6], e), ht = 0.013 * (1 - 0.35 * Math.pow(Math.abs(u - 0.5) * 2, 6)); // thinner at the hems
+      for (let j = 0; j <= R; j++) {
+        const a = j / R * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.35), sy = Math.sign(sa) * Math.pow(Math.abs(sa), 0.35); // a rounded slab
+        pos.push(pt.x + wd.x * sx * hw + th.x * sy * ht, pt.y + wd.y * sx * hw + th.y * sy * ht, pt.z + wd.z * sx * hw + th.z * sy * ht);
+        uv.push(0.5 + 0.5 * sx, u * len / 0.5);
+      }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (const [i, s] of [[0, 1], [N, -1]]) { // the hems: close the two ends
+      const c = pos.length / 3; let x = 0, y = 0, z = 0;
+      for (let j = 0; j < R; j++) { const o = (i * (R + 1) + j) * 3; x += pos[o]; y += pos[o + 1]; z += pos[o + 2]; }
+      pos.push(x / R, y / R, z / R); uv.push(0.5, i ? len / 0.5 : 0);
+      for (let j = 0; j < R; j++) { const a = i * (R + 1) + j; if (s > 0) idx.push(c, a + 1, a); else idx.push(c, a, a + 1); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    g.computeVertexNormals();
+    HHD._towelG = g; return g;
+  }
   function terryTex() {
     if (HHD._terry) return HHD._terry;
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128);
@@ -1129,7 +1332,8 @@
     rig.wet = 0; rig.drip = 0;
     rig.setWet = (k) => {
       k = clamp(+k || 0, 0, 1); rig.wet = k; rig.drip = k;
-      mat.color.copy(base.color).multiplyScalar(lerp(1, 0.62, k)); mat.roughness = lerp(base.rough, 1.1, k); mat.envMapIntensity = lerp(base.env, 0.62, k); // soaked cotton: darker, a dull sheen (not leather)
+      const U = mat.userData.hdU; if (U) U.hdWet.value = k; // soaked cotton (the shader: cloth texels only): darker, less sheen
+      mat.color.copy(base.color).multiplyScalar(lerp(1, U ? 0.93 : 0.62, k)); mat.roughness = lerp(base.rough, 1.1, k); mat.envMapIntensity = lerp(base.env, 0.62, k); // wet skin / hair: a touch darker, glossier
       if (robe) { robe.material[0].color.setRGB(1, 1, 1).multiplyScalar(lerp(0.93, 0.74, k)); robe.material[0].roughness = lerp(0.96, 0.82, k); }
       return rig;
     };
@@ -1145,11 +1349,12 @@
       robe.position.copy(rig.mesh.position); robe.quaternion.copy(rig.mesh.quaternion); robe.scale.copy(rig.mesh.scale);
       rig.mesh.parent.add(robe); robe.bind(rig.mesh.skeleton, rig.mesh.bindMatrix);
       robe.frustumCulled = false; robe.castShadow = true;
-      // a towel around the neck, the ends down the chest
-      const towel = new T.Group(), tm = U.track(new T.MeshStandardMaterial({ color: 0xc9b48a, map: tt, bumpMap: tt, bumpScale: 0.02, roughness: 0.97, envMap: U.envTex(), envMapIntensity: 0.35 }));
-      const ring = new T.Mesh(new T.TorusGeometry(0.1, 0.03, 10, 28), tm); ring.scale.set(1.28, 1.05, 0.62); ring.rotation.x = Math.PI / 2 - 0.4; towel.add(ring);
-      towel.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      const an = rig._anchor('Spine', 0, 0.16, 0.0); an.add(towel); rig.towel = towel; towel.visible = false;
+      // the hotel's pool towel slung round the neck: a folded band over the shoulders and behind the neck (it covers the
+      // hoodie's hood under the robe), the two ends flat down the chest - white terry, two teal stripes along the edges
+      const towel = new T.Group(), ttx = towelTex();
+      const tm = U.track(new T.MeshStandardMaterial({ color: 0xf2f0ea, map: ttx, bumpMap: tt, bumpScale: 0.014, roughness: 0.96, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.4, emissive: 0x0e0d0c, emissiveMap: ttx }));
+      const band = new T.Mesh(towelGeo(), tm); band.castShadow = true; towel.add(band);
+      const an = rig._anchor('Spine', 0, 0, 0); an.add(towel); rig.towel = towel; towel.visible = false;
       own.push(m0, m1, tm);
     };
     rig.outfitHD = 'hoodie';
