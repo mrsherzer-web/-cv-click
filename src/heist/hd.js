@@ -1139,8 +1139,8 @@
     let robe = null;
     const makeRobe = () => {
       const tt = terryTex();
-      const m0 = U.track(new T.MeshStandardMaterial({ color: 0xededed, map: tt, bumpMap: tt, bumpScale: 0.012, roughness: 0.96, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.4, skinning: true }));
-      const m1 = U.track(new T.MeshStandardMaterial({ color: 0xd8d4cc, map: tt, bumpMap: tt, bumpScale: 0.02, roughness: 0.97, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.35, skinning: true }));
+      const m0 = U.track(new T.MeshStandardMaterial({ color: 0xededed, map: tt, bumpMap: tt, bumpScale: 0.012, roughness: 0.96, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.4, emissive: 0x100e0e, emissiveMap: tt, skinning: true })); // (white terry scatters: in the shade of a low sun it read as black)
+      const m1 = U.track(new T.MeshStandardMaterial({ color: 0xd8d4cc, map: tt, bumpMap: tt, bumpScale: 0.02, roughness: 0.97, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.35, emissive: 0x0e0c0b, emissiveMap: tt, skinning: true }));
       robe = new T.SkinnedMesh(robeGeo(rig.mesh), [m0, m1]); robe.name = 'robe';
       robe.position.copy(rig.mesh.position); robe.quaternion.copy(rig.mesh.quaternion); robe.scale.copy(rig.mesh.scale);
       rig.mesh.parent.add(robe); robe.bind(rig.mesh.skeleton, rig.mesh.bindMatrix);
