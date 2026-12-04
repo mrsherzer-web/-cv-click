@@ -45,7 +45,7 @@
     ai3_tailX: 'אפילו על הזנב יש לו את השם שלו. אני לא מצליח שיהיה לי שם על כוס בבית קפה.',
     ai3_fuel: 'מלא?', ai3_fuelR: 'מלא, עד לוס אנג׳לס. ובחזרה, אם יהיה בחזרה.',
     ai3_wave: 'ערב טוב! טיסה נעימה. ותגיד לקברניט שאני רוצה גלויה מלוס אנג׳לס.',
-    ai3_wet: 'זהירות, הרצפה רטובה. ירד גשם עד חצות.',
+    ai3_wet: 'זהירות, הרצפה רטובה. שטפנו את המטוס לכבודכם.',
     ai3_b_hurry: 'נו, הטייס מחכה. המטוס לא ימריא לבד.',
     // aboard
     ai3_c1: 'עור, אגוז ושמפניה. אני מרגיש שאני צריך להחליף חולצה.',
@@ -74,24 +74,24 @@
     ai3_a3: "There's another one in London. It's shy.",
     ai3_a4: "I'm in flip-flops. Do they let you on a jet like this?",
     ai3_a5: "It's my jet. You can board barefoot.",
-    ai3_a6: "It's two in the morning and I'm as excited as on a school trip.",
+    ai3_a6: "It's two in the morning and I'm as excited as a kid on a school trip.",
     ai3_pilot1: 'Good evening, Mr. Gefen. Los Angeles is eighteen degrees and clear. Wheels up in ten minutes.',
     ai3_pilot2: 'Welcome aboard. The bags are in the hold, the champagne is on ice.',
     ai3_pilotG: "Thank you, Captain. Fly us like we're not running from anything.",
-    ai3_pilotX: 'Good evening. The stairs are here, careful, it is wet.',
+    ai3_pilotX: "Good evening. The stairs are right here — careful, they're wet.",
     ai3_tail: '4X is Israel. GEF is me. Simple.',
     ai3_tailX: "He has his name on the tail. I can't even get mine spelled right on a coffee cup.",
     ai3_fuel: 'Full?', ai3_fuelR: 'Full, all the way to Los Angeles. And back, if there is a back.',
     ai3_wave: 'Evening! Have a good flight. And tell the captain I want a postcard from L.A.',
-    ai3_wet: 'Careful, the ground is wet. It rained until midnight.',
+    ai3_wet: 'Careful, the ground is wet. We washed the jet for you.',
     ai3_b_hurry: "Come on, the pilot is waiting. The plane won't take off by itself.",
     ai3_c1: 'Leather, walnut and champagne. I feel like I should change my shirt.',
     ai3_c2: "Is there wi-fi? Never mind, I'm only asking for the vault.",
     ai3_c3: "If I press this, does the seat become a bed? ...It's a bed. I live here now.",
     ai3_c4: "I don't like flying. I like landing.",
-    ai3_c5: "Whoever touches the cockpit buttons, I'm not responsible.",
+    ai3_c5: "Anyone who touches the cockpit buttons — that's on you, not me.",
     ai3_c6: 'Cheers. To Los Angeles. To the Orchid.', ai3_c7: 'Cheers!',
-    ai3_pa1: 'Crew, doors closed. Prepare for take-off.',
+    ai3_pa1: 'Cabin crew, doors closed. Prepare for take-off.',
     ai3_seatTaken: "That's {s}'s seat.",
     ai3_t1: 'Look at the blue lights! Is that for us?',
     ai3_t2: "Tell me when it's over.",
@@ -1767,15 +1767,16 @@
       const A = this.cur(); let k = 0;
       for (const m of this.members) {
         m.climb = undefined; m.inJet = true; m.hidden = false; m.mark = null; m.gest = null; m.ghost = m !== A; m.spd = 0; m.y = F; m.lookAtP = null;
-        if (m === A) { m.x = 9.45; m.z = -0.15; m.h = -Math.PI / 2; m.seated = false; }
-        else if (!m.seated) { m.x = 8.85 - (k++) * 0.62; m.z = 0; m.h = -Math.PI / 2; m.cpath = null; m.cwait = 0.4 + k * 0.5; }
+        if (m === A) { m.x = 8.6; m.z = -0.12; m.h = -Math.PI / 2; m.seated = false; }
+        else if (!m.seated) { m.x = 8.0 - (k++) * 0.6; m.z = 0; m.h = -Math.PI / 2; m.cpath = null; m.cwait = 0.4 + k * 0.5; }
       }
       J.doorT = 1;
       this.$.letterbox(false); this.$.skipShow(false); this.$.tapOn(false); this.$.crewShow(this.ownSwitch); this.$.cur(this.curId);
       HHud.fade(1, 0); setTimeout(() => { if (this.active) HHud.fade(0, skipped ? 0.5 : 0.8); }, 40);
       if (window.HAudio) { try { if (HAudio.muffle) HAudio.muffle(0.62); } catch (e) {} }
       this.music('lounge', 'villa', 0.5);
-      this.fp = null; this.cp = null; this.H.cam.yaw = -Math.PI / 2; this._yaw = -Math.PI / 2; this.H.cam.pitch = 0.06; this._camBlend = 0;
+      this.fp = null; this.cp = null; this.H.cam.yaw = -Math.PI / 2; this._yaw = -Math.PI / 2; this.H.cam.pitch = 0.14;
+      { const w = this.SHOTS.cabWide.a; this._lastCam = { x: w[0], y: w[1], z: w[2], lx: w[3], ly: w[4], lz: w[5] }; this._camBlend = 1; } // off the wide down the aisle, then over his shoulder
       if (window.HReal && this._real) HReal.cine({ letterbox: 0 });
       HHud.help(t(Input.touchMode ? 'vl_helpT' : 'vl_help'));
       this.bt = null; this.S.seated = false;
@@ -1788,6 +1789,12 @@
       m.seated = true; m.inJet = true; m.x = st[0]; m.z = st[1]; m.h = st[2]; m.spd = 0; m.vx = m.vz = 0; m.climb = undefined; m.cpath = null;
       m.y = C.J.F + C.SEAT_H - (m.rig.seatHeight || (HModels.SEAT_SURF || 0.46));
     },
+    // the framing for a member who just sat down: in front of the seat, on the aisle side, at seated eye level, a slow push-in
+    seatShot(m) {
+      const C = this.C, st = C.SEATS[C.SEAT_OF[m.id]], F = C.J.F; if (!st) return 'cabWide';
+      const dx = Math.sin(st[2]), sx = st[0], sz = st[1], lz = sz - Math.sign(sz) * 0.05;
+      return { a: [sx + dx * 1.36, F + 1.2, -0.05 * sz, sx + dx * 0.05, F + 1.06, lz, 50], b: [sx + dx * 1.27, F + 1.19, -0.06 * sz, sx + dx * 0.05, F + 1.08, lz, 46], dur: 7, dofOn: m.id }; // the aisle centre: clear of the facing pair's heads
+    },
     cabinTick(dt) {
       const H = this.H, S = this.S, C = this.C, A = this.cur(), sp = this.T.fast ? 6 : 1;
       if (!S.seated) {
@@ -1795,7 +1802,7 @@
         const B = this.cur();
         if (!B.seated) K.walk(this.Wc, B, dt, { yaw: this._yaw === undefined ? H.cam.yaw : this._yaw }, { walk: 1.15, run: 2.0 });
         const st = C.SEATS[C.SEAT_OF[B.id]], d = Math.hypot(B.x - st[0], B.z - st[1] * 0.25);
-        if (d < 1.0) { HHud.prompt(Input.touchMode ? '' : 'E', t('ai3_p_seat')); if (H.actionPressed() || this._tap) { this._tap = false; this.seat(B); S.seated = true; HHud.prompt(); HHud.help(''); this.objective(); this.$.crewShow(false); this.$.skipShow(true); this.$.tapOn(true); } }
+        if (d < 1.0) { HHud.prompt(Input.touchMode ? '' : 'E', t('ai3_p_seat')); if (H.actionPressed() || this._tap) { this._tap = false; this.seat(B); S.seated = true; this.shotTo(this.seatShot(B)); HHud.prompt(); HHud.help(''); this.objective(); this.$.crewShow(false); this.$.skipShow(true); this.$.tapOn(true); } }
         else HHud.prompt();
         this._tap = false;
         if (this.seatMark) { this.seatMark.visible = true; this.seatMark.position.set(st[0], C.J.F + C.SEAT_H + 0.06, st[1]); this.seatMark.material.opacity = 0.5 + 0.3 * Math.sin(S.t * 3); }
@@ -1979,7 +1986,7 @@
       fboDoor: { a: [11.6, 1.5, -8.6, 7.6, 1.45, -26, 32], b: [11.3, 1.48, -9.6, 7.6, 1.4, -24, 32], dur: 7.2, dofOn: 'gefen' },
       walkJet: { fn(c, t) { const G = this.member('gefen') || this.cur(), k = clamp(t / 11, 0, 1); const p = [G.x - 1.5 - k * 0.4, 1.3, G.z - 3.2 - k * 0.3], l = [9.8, 2.0, -1.0]; c.position.set(p[0], p[1], p[2]); c.fov = 46; c.updateProjectionMatrix(); c.lookAt(l[0], l[1], l[2]); this._lastCam = { x: p[0], y: p[1], z: p[2], lx: l[0], ly: l[1], lz: l[2] }; }, dur: 11.5, dofOn: 'gefen' },
       boardA: { a: [14.4, 0.85, -8.6, 9.7, 1.45, -1.9, 40], b: [13.8, 0.95, -8.0, 9.7, 1.75, -1.6, 38], dur: 4.6, dof: 9 },
-      boardB: { a: [10.2, 3.1, 0.42, 9.8, 0.9, -3.8, 60], b: [10.15, 3.05, 0.36, 9.8, 0.95, -3.6, 58], dur: 6, dof: 3.2 },
+      boardB: { a: [9.45, 2.92, 0.62, 9.85, 1.95, -3.6, 56], b: [9.5, 2.9, 0.58, 9.85, 2.0, -3.6, 54], dur: 6, dof: 2.2 },
       cabWide: { a: [10.05, 2.95, 0.5, 3.0, 2.35, -0.3, 64], b: [9.85, 2.93, 0.42, 3.0, 2.35, -0.3, 62], dur: 6, dof: 4 },
       cabClub: { a: [4.45, 2.9, 0.12, 7.4, 2.45, -0.05, 54], b: [4.6, 2.88, 0.08, 7.4, 2.45, -0.05, 52], dur: 6, dof: 2.4 },
       cabFwd: { a: [1.0, 2.95, 0.32, 6.5, 2.4, -0.25, 58], b: [1.15, 2.93, 0.28, 6.5, 2.4, -0.25, 56], dur: 6, dof: 2.8 },

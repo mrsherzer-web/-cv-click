@@ -59,7 +59,7 @@
     nw_a01: 'ערב טוב, זו מהדורת הערב של ערוץ 99, ואני שירלי שידור.',
     nw_a02: 'נפתח בטיילת: שחף חטף היום פלאפל מידיו של תייר. המשטרה פרסמה קלסתרון ומבקשת מהציבור עזרה.',
     nw_a03: 'ומשהו קליל: תושב העיר שבר את השיא הארצי — שלושים ואחת שעות על הספה מול הטלוויזיה.',
-    nw_a04: 'לפריצה הלילה לווילה של משפיען הקריפטו סמי קריפטו. סמי אמר לנו שהפורצים "לא לקחו שום דבר חשוב".',
+    nw_a04: 'ואמש נפרצה הווילה של משפיען הקריפטו סמי קריפטו. סמי אמר לנו שהפורצים "לא לקחו שום דבר חשוב".',
     nw_a05: 'ומזג האוויר: אחרי הגשם, שקיעה זהובה וכבישים רטובים. נהגים — זהירות.',
     nw_a06: 'רגע, אנחנו קוטעים: מרדף משטרתי עכשיו באושן דרייב. עוברים לשידור חי מהמסוק שלנו.',
     nw_r01: 'רכב־על שחור, הנהג בקפוצ׳ון… עוד ניידת מצטרפת… הוא פשוט לא עוצר!',
@@ -73,7 +73,7 @@
     // item 3 (Sami Crypto — mission 2)
     nw_w3: '(שריקה תמימה)', nw_y3: 'אף אחד לא אומר כלום. אף. אחד.',
     nw_j3a: 'כבוד? אין לו כבוד מאז הסמיקוין.', nw_j3b: 'ארנק קר… חשבתי שזה מקרר.', nw_j3c: 'וואו. מי עושה דבר כזה? בושה.',
-    nw_r3a: 'אמת.', nw_r3b: 'אחי, תעשה טובה.', nw_r3c: 'הדר, את גרועה בזה.',
+    nw_r3a: 'אמת.', nw_r3b: 'אחי, תעשה טובה.', nw_r3c: 'הדר, אתה שחקן גרוע.',
     // item 4 (weather)
     nw_j4a: '"נהגים, זהירות." זה אליי. אני לוקח את זה אישית.', nw_j4b: 'כבישים רטובים? מושלם לדריפטים.',
     nw_r4a: 'אתה הכי זהיר שיש, עידו. זו הבעיה.', nw_r4b: 'אף אחד פה לא עושה דריפטים.',
@@ -129,7 +129,7 @@
     nw_r2a: 'ONE break?!', nw_r2b: 'Thirty-two. He rounded down.', nw_r2c: 'Not related, Ido. Not related at all.',
     nw_w3: '(innocent whistling)', nw_y3: 'Nobody says anything. No. Body.',
     nw_j3a: "Dignity? He hasn't had any since Samicoin.", nw_j3b: 'A cold wallet… I thought it was a fridge.', nw_j3c: 'Wow. Who would do such a thing? Shameful.',
-    nw_r3a: 'True.', nw_r3b: 'Bro, please.', nw_r3c: "Hadar, you're terrible at this.",
+    nw_r3a: 'True.', nw_r3b: 'Bro, please.', nw_r3c: "Hadar, you're a terrible actor.",
     nw_j4a: '"Drivers, take care." That\'s about me. I take it personally.', nw_j4b: 'Wet roads? Perfect for drifting.',
     nw_r4a: "You're the most careful driver alive, Ido. That's the problem.", nw_r4b: 'Nobody here drifts.',
     nw_b01: 'Ooh, a chase!', nw_b02: 'Louder, louder!',

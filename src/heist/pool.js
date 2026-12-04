@@ -44,7 +44,7 @@
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, {
     pl_jumpHint: 'תעלו מהירות! דרך השער, ישר לבריכה',
-    pl_jumpSlow: 'צריך תאוצה — תחזרו אחורה ותיכנסו בגז',
+    pl_jumpSlow: 'לא מספיק מהר — סעו אחורה, קחו תאוצה ותיכנסו בגז',
     pl_swim: 'שוחים לשפה — ועולים החוצה',
     pl_climb: 'לצאת מהבריכה',
     pl_cart: 'חלוק + משקפי שמש',
@@ -54,10 +54,11 @@
     pl_obj2: 'להחליף מראה: עגלת המגבות (לא חובה)',
     pl_obj3: 'לצאת ביציאה לרחוב — עידו מחכה',
     pl_cops: 'המשטרה הגיעה. מחפשים "בחור בקפוצ׳ון שחור"',
+    pl_exitCop: 'שוטר עומד ביציאה לרחוב ובודק כל מי שיוצא',
     pl_spotted: 'זיהו אתכם! רוצו ליציאה!',
     pl_lost: 'איבדו אתכם... תירגעו',
     pl_caught: 'תפסו את גפן',
-    pl_disguised: 'חלוק + משקפיים: אתם עוד אורח',
+    pl_disguised: 'חלוק ומשקפי שמש: סתם עוד אורח',
     pl_hoodie: 'קפוצ׳ון שחור ורטוב: בדיוק מה שהם מחפשים',
     pl_calm: 'לא לרוץ ליד שוטרים',
     pl_exit: 'החוצה',
@@ -84,12 +85,13 @@
     pl_obj2: 'Change your look: the towel cart (optional)',
     pl_obj3: 'Walk out the street exit - Ido is waiting',
     pl_cops: 'The police are here. Looking for "a guy in a black hoodie"',
+    pl_exitCop: 'A cop is posted at the street exit, checking everyone who leaves',
     pl_spotted: 'They made you! Run for the exit!',
     pl_lost: 'They lost you... stay calm',
     pl_caught: 'Gefen got caught',
     pl_disguised: 'Robe + shades: just another guest',
-    pl_hoodie: 'A wet black hoodie: exactly what they are looking for',
-    pl_calm: 'Do not run near the cops',
+    pl_hoodie: "A wet black hoodie: exactly what they're looking for",
+    pl_calm: "Don't run near the cops",
     pl_exit: 'Out',
     pl_megaphone: 'Police! Nobody move!',
     pl_cop1: 'Anyone seen a guy in a black hoodie?',
@@ -890,7 +892,7 @@ Object.assign(HPool, {
       for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283 + R() * 0.3, droop = (k % 2 ? 0.35 : -0.05) + R() * 0.3, len = 3.0 + R() * 0.9;
         const m = this.M(tx, ty, tz, a, 0, 0).multiply(this.M(0, 0, 0, 0, -Math.PI / 2 + 0.25 + droop, 0)).multiply(this.M(0, len / 2, 0, 0, 0, 0)); card(m, 1.3, len, 0, [0.9 + R() * 0.2, 0.95 + R() * 0.1, 0.85]);
         const m2 = this.M(tx, ty, tz, a + 0.05, 0, 0).multiply(this.M(0, 0, 0, 0, -Math.PI / 2 + 0.6 + droop * 1.6, 0)).multiply(this.M(len * 0.0, len * 0.72, 0)).multiply(this.M(0, len * 0.22, 0, 0, 0.5, 0)); card(m2, 1.0, len * 0.5, 0, [0.85, 0.9, 0.8]); }
-      this.circ(tx * 0 + x, z, 0.32, 'palm');
+      this.circ(x, z, 0.32); // a solid trunk ('wall'): the club's palms are merged geometry, they cannot be knocked over like the street palms
     };
     for (const [x, z, h] of [[293.6, 175.2, 7.5], [293.6, 197.4, 8.6], [304.4, 178.8, 6.8], [312.8, 197.6, 8.2], [331.4, 197.2, 7.2], [331.6, 152.4, 8.0], [304.2, 152.6, 6.4], [325.5, 179.8, 7.8], [296.8, 181.2, 6.0]]) palm(x, z, h);
     for (const z of [158.4, 171.6]) palm(301.0, z, 3.6, this.TERR + 0.7);
@@ -1107,7 +1109,7 @@ Object.assign(HPool, {
   open(H, cb) {
     if (!H || !H.scene) { cb = H; H = this.H || window.Heist; }
     if (!this.built && !this.build(H, { force: true })) return false;
-    this.cb = cb || {}; this.active = true; this.phase = 'approach'; this.t = 0; this.spotted = false; this.caughtF = false; this.disguised = false;
+    this.cb = cb || {}; this.active = true; this.phase = 'approach'; this.t = 0; this.spotted = false; this.caughtF = false; this.disguised = false; this._exitSaid = false;
     this.wetK = 0; this.climbed = false; this.exitDone = false; this.swim.on = false; this.swim.climbing = null; this.chaseT = 0; this.tSplash = -1;
     this.patchWalk(true); this.hud(true);
     if (this.cb.music !== false) this.playMusic(true);
@@ -1673,7 +1675,7 @@ Object.assign(HPool, {
     if (t > 0.7 && Math.random() < dt * 30) this.emit(3, q.x + (Math.random() - 0.5) * 0.5, gy + 0.8 + Math.random() * 0.6, q.z + (Math.random() - 0.5) * 0.5, 0, -0.5, 0, 0.02, 2);
     if (t >= 1.85) {
       S.climbing = null; S.on = false; S.wading = false; p.y = 0; p.vx = p.vz = 0; this.climbed = true; this.tClimb = this.t;
-      if (rig.shadow) rig.shadow.visible = true; this.objective(); this.say('pl_hoodie', '#ffd28a');
+      if (rig.shadow) rig.shadow.visible = true; this.objective(); if (!this.disguised) this.say('pl_hoodie', '#ffd28a');
     }
   },
   // on the deck: drips from the clothes, wet footprints, the wet look drying off (faster under a towel robe)
@@ -1756,19 +1758,19 @@ Object.assign(HPool, {
     pool: [[303.8, 155.4], [329.8, 155.4], [329.8, 176.6], [304.2, 176.6]],
     party: [[295.2, 179.6], [313.4, 179.4], [316.2, 186.2], [316.2, 197.9], [303.6, 198.3], [294.9, 198.3], [294.9, 188.2]],
     pergola: [[296.0, 200.9], [317.6, 200.8], [331.8, 200.8], [331.8, 208.6], [317.2, 208.6], [309.6, 208.4], [296.2, 207.6]],
-    guard: [[293.6, 203.6]],
+    guard: [[293.0, 205.0]],
   },
   startSearch() {
     if (this.phase !== 'swim') return; const H = this.H, n = this.cb.cops || (this.q === 'low' ? 3 : 4);
     this.phase = 'search'; this.tSearch = this.t; this.cops = []; this.cruisers = []; this._copCols = [];
-    for (const [z, h] of [[157.6, Math.PI], [173.4, Math.PI]]) {
+    for (const [z, h] of [[157.6, Math.PI], [196.4, Math.PI]]) {
       try { const v = HVehicle.make('police', 284.6, z, h); v.sirenOn = true; if (v.rig.setLights) v.rig.setLights(true); this.cruisers.push(v);
         const b = HX.addBox(283.6, z - 2.4, 285.6, z + 2.4, 1.4, 'wall'); this._copCols.push(b); } catch (e) { console.warn(e); }
     }
-    const roles = ['pool', 'party', 'guard', 'pergola'].slice(0, n), entry = { guard: [[292.2, 166], [292.4, 173.5], [292.6, 196]], def: [[292.2, 165], [300.6, 165]] };
+    const roles = ['guard', 'pool', 'party', 'pergola'].slice(0, n), entry = { guard: [[288.6, 202.6], [290.2, 205.0]], def: [[292.2, 165], [300.6, 165]] };
     roles.forEach((role, i) => {
       const rig = HModels.person('cop', { seed: 40 + i }); this.root.add(rig.group);
-      const x = 287.6 + (i % 2) * 0.6, z = 163.6 + i * 1.1, c = { rig, role, x, z, y: 0, h: Math.PI / 2, look: Math.PI / 2, scan: 0, st: 'enter', path: (entry[role] || entry.def).slice(), route: this.ROUTES[role], ri: 0,
+      const G = role === 'guard', x = G ? 286.9 : 287.6 + (i % 2) * 0.6, z = G ? 199.2 : 162.5 + i * 1.1, c = { rig, role, x, z, y: 0, h: G ? 0.6 : Math.PI / 2, look: G ? 0.6 : Math.PI / 2, scan: 0, st: 'enter', path: (entry[role] || entry.def).slice(), route: this.ROUTES[role], ri: 0,
         wait: 0, sus: 0, alert: false, seenT: 99, lastX: 0, lastZ: 0, t: Math.random() * 5, at: 0, stuck: 0, det: 0, dx: 0, dz: 0, mk: null, cone: null, coneT: 0, said: 0 };
       c.cone = this.makeCone(); this.root.add(c.cone); c.mk = this.makeMarker(); this.cops.push(c);
     });
@@ -1831,9 +1833,9 @@ Object.assign(HPool, {
       const list = c.st === 'enter' ? c.path : c.route, q = list[c.st === 'enter' ? 0 : c.ri];
       if (c.wait > 0) { c.wait -= dt; c.scan = 0.75 * Math.sin(c.t * 1.1); if (c.q) { c.h += HX.wrapAngle(Math.atan2(c.q.x - c.x, c.q.z - c.z) - c.h) * Math.min(1, dt * 4); pose = 'talk'; } }
       else if (q) {
-        tx = q[0]; tz = q[1]; sp = 1.45; pose = 'walk'; c.scan = 0.3 * Math.sin(c.t * 0.7);
+        tx = q[0]; tz = q[1]; sp = c.role === 'guard' && c.st === 'enter' ? 2.0 : 1.45; pose = 'walk'; c.scan = 0.3 * Math.sin(c.t * 0.7);
         if (Math.hypot(tx - c.x, tz - c.z) < 0.45) {
-          if (c.st === 'enter') { c.path.shift(); if (!c.path.length) { c.st = c.role === 'guard' ? 'guard' : 'patrol'; c.ri = this.nearestNode(c.route, c.x, c.z); } }
+          if (c.st === 'enter') { c.path.shift(); if (!c.path.length) { c.st = c.role === 'guard' ? 'guard' : 'patrol'; c.ri = this.nearestNode(c.route, c.x, c.z); if (c.role === 'guard' && !this._exitSaid && !this.spotted) { this._exitSaid = true; this.say('pl_exitCop', '#ffd28a'); } } }
           else { c.ri = (c.ri + 1) % c.route.length; c.wait = 1.2 + Math.random() * 2.2; c.q = null;
             if (Math.random() < 0.45) { const G = this.crowd.filter(G => G.st === 'party' && G.y > this.WY && Math.hypot(G.x - c.x, G.z - c.z) < 3.6)[0]; if (G) { c.q = G; c.wait += 2; if (!G.base && G.act !== 'lounge') { G.h = Math.atan2(c.x - G.x, c.z - G.z); } } } }
         }
