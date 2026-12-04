@@ -210,6 +210,7 @@
         g.position.copy(p.pos); g.rotation.set(0, p.rot, 0); g.visible = p.vis;
         if (rig.mesh) rig.mesh.castShadow = !!p.cast;
         rig.base = undefined; rig.reach = undefined; rig.seatY = undefined; rig.surfY = undefined;
+        K.hdArms(rig, false);
         try { rig.setPose('idle', 0, 1); } catch (e) {}
         if (!m.mine && p.parent && p.parent !== this.scene) p.parent.add(g);
         else if (m.mine) { try { if (rig.dispose && rig.hd) rig.dispose(); else if (rig.mesh && rig.mesh.skeleton) rig.mesh.skeleton.dispose(); } catch (e) {} }
@@ -237,6 +238,7 @@
         const gv = given.find(mm => mm.id === id);
         let rig = gv && gv.rig, mine = false;
         if (!rig) { rig = HModels.person(id, {}); mine = true; }
+        K.hdArms(rig, true);
         const g = rig.group;
         const m = { id, rig, mine, k, prev: { parent: g.parent, pos: g.position.clone(), rot: g.rotation.y, vis: g.visible, cast: rig.mesh ? rig.mesh.castShadow : false },
           x: 0, z: 0, y: 0, h: Math.PI, vx: 0, vz: 0, spd: 0, at: Math.random() * 3, stepD: 0, acc: K.ACC[id], seated: false, inJet: false, talkT: 0, lay: new Set() };
@@ -344,6 +346,9 @@
       const t = this.S.t;
       for (const m of this.members) {
         const r = m.rig; m.at += dt * (m.spd > 0.2 ? m.spd / (m.spd > 2.6 ? 4.0 : 1.35) : 1);
+        // the HD scan: keep its joint quaternions unit length (its mocap layer reads them back when the clip time stands still)
+        if (m.hdB === undefined) { m.hdB = null; if (r.crew === 'gefen') r.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton) m.hdB = o.skeleton.bones; }); }
+        if (m.hdB) for (const bn of m.hdB) bn.quaternion.normalize();
         if (m.talkT > 0) m.talkT -= dt;
         const talk = m.talkT > 0 ? Math.min(1, m.talkT * 2) : 0;
         try {
@@ -357,6 +362,7 @@
           else { r.base = undefined; r.setPose('idle', t + m.k, 1); }
           if (talk > 0.05 && m.spd < 0.2 && !m.seated) this.bl(r, 'talk', t, 0.8, talk * 0.85, 'upper');
         } catch (e) {}
+        K.hdFlush(r);
         if (r.lookAt) { try { r.lookAt(m.lookAtP || null, 0.8); } catch (e) {} }
       }
     },
@@ -1310,6 +1316,7 @@
       em.pend.color.multiplyScalar(4); em.down.color.multiplyScalar(6); em.flood.color.multiplyScalar(14);
       const eo = E.finish(sc, em); for (const k in eo) eo[k].layers.enable(LAYER);
       // light pools under the canopy and on the walnut wall, the hangar's light spilling onto the apron
+      { const sd = K.decals(sc, 'shadow'); sd.add(3.0, 0.014, 15.8, 11.4, 3.9, 0.62).add(6.4, 0.014, 15.8, 2.2, 3.2, 0.5).add(0.5, 0.014, 15.8, 4.2, 3.2, 0.5); const m = sd.finish(); if (m) m.layers.enable(LAYER); }
       const pools = K.decals(sc, 'light');
       for (let x = F.x0 + 6; x < F.x1 + 3; x += 3.2) pools.add(x, 0.012, z1 + 3.2, 4.2, 4.2, 0.22, 0, '#ffd2a0');
       pools.add(hx0 / 2 + hx1 / 2 + 3, 0.012, hz1 + 9, 44, 20, 0.2, 0, '#dfe8ff');
@@ -1486,7 +1493,7 @@
       pl('amber', '#ffa236', this.truck.position.x + 3.6, 3.4, this.truck.position.z, 0.0, 11, 'h', 'a');
       // the taxi / landing light (a spot on the nose leg) and the film's key light (placed per shot)
       if (!lo) { const s = new T.SpotLight(K.lin('#fff2dc').getHex(), 0, 160, 0.3, 0.6, 1.0); s.position.set(J.noseGear + 0.3, 0.85, 0); s.target.position.set(J.noseGear + 40, -1.5, 0); jb.add(s.target); L.taxi = add(s, 'f', jb); }
-      pl('film', '#c9d5ff', 0, 30, 0, 0.0, 220, 'hml', 'f');
+      pl('film', '#c9d5ff', 0, 30, 0, 0.0, 90, 'hml', 'f');
       // the room probes: the cabin's own (warm, leather + walnut) and the apron's (the jet's clear coat reflects the floods)
       this._probe = null; this._probeC = null; this._probeT = 0.7; this._probeT2 = 3.2;
       this.setLights('a');
@@ -1494,6 +1501,7 @@
     setLights(mode) {
       const L = this.L; if (!L || this._lmode === mode) return; this._lmode = mode;
       for (const l of L.all) l.visible = l.userData.modes.indexOf(mode) >= 0;
+      if (L.moon) L.moon.intensity = mode === 'f' ? 0.36 : 0.12; if (L.hemi) L.hemi.intensity = mode === 'f' ? 0.34 : 0.24;
     },
     probe() {
       const T = this.H.T, J = this.jet; if (!window.HReal || !HReal.room || !J) return;
@@ -1938,12 +1946,12 @@
           cam(c, u) { const p = jl(tv, 6.3, F + 1.18, -0.12), l = jl(tl, 5.2, F + 0.92, -1.45); at(c, [p.x, p.y, p.z], [l.x, l.y, l.z], 52); } },
         { name: 'taxiLow', t0: 23, cine: { dof: { focus: J.root, range: 18, max: 2.5 } },
           cam(c, u) { at(c, [tw.x + tn[0] * 16.5, 0.34, tw.z + tn[1] * 16.5], [J.x + Math.cos(J.yaw) * 4, 2.0, J.z - Math.sin(J.yaw) * 4], 38); } },
-        { name: 'lineUp', t0: 30, cine: { dof: { focus: J.root, range: 60, max: 1.5 } },
-          cam(c, u) { const k = ease(u / 7); at(c, [lerp(-212, -206, k), lerp(6.8, 6.2, k), 240], [lerp(lerp(260, J.x, 0.5), lerp(300, J.x, 0.35), k), 1.0, RW.z - 2], 38); } },
-        { name: 'roll', t0: 37, cine: { dof: { focus: J.root, range: 20, max: 2 }, shake: 0.35, motionBlur: 0.7 },
+        { name: 'lineUp', t0: 30, key: 0, cine: { dof: { focus: J.root, range: 60, max: 1.5 } },
+          cam(c, u) { const k = ease(u / 7); at(c, [RW.thr - lerp(118, 104, k), lerp(14, 11.5, k), RW.z + lerp(6, 4, k)], [J.x + 170, 1.5, RW.z - 1], 30); } },
+        { name: 'roll', t0: 37, key: 1.35, cine: { dof: { focus: J.root, range: 20, max: 2 }, shake: 0.35, motionBlur: 0.7 },
           cam(c, u) { at(c, [J.x - 11 - 0.38 * u * u, 1.3, J.z + 27], [J.x + 6, 2.0, J.z], 42); } },
         { name: 'rotate', t0: 44, cine: { dof: { focus: J.root, range: 40, max: 1.5 }, shake: 0.15, motionBlur: 0.5 },
-          cam(c, u) { at(c, [292, 0.9, RW.z + 64], [J.x + 3, J.y + 2.4, J.z], lerp(11, 29, ease(clamp(u / 5.2, 0, 1))) - Math.max(0, u - 5.2) * 0.8); } }, // a long lens that opens up as she comes at us
+          cam(c, u) { at(c, [292, 0.9, RW.z + 64], [J.x + 3, J.y + 5.2, J.z], lerp(9.5, 22, ease(clamp(u / 5.2, 0, 1))) - Math.max(0, u - 5.2) * 0.6); } }, // a long lens that opens up as she comes at us
         { name: 'climbCity', t0: 50, cine: { dof: { focus: J.root, range: 80, max: 1.2 }, shake: 0.12 }, enter() { sky(0.2, false); },
           cam(c, u) { const o = ry(-66, -28, J.yaw), l = ry(40, 10, J.yaw); at(c, [J.x + o[0], J.y + 14, J.z + o[1]], [J.x + l[0], J.y - 8, J.z + l[1]], 46); } },
         { name: 'clouds', t0: 58, cine: { dof: { focus: J.root, range: 80, max: 1 } }, enter() { sky(1, true); },
@@ -1957,7 +1965,8 @@
       const rdt = this.H.realDt || dt;
       const near = this.camIn ? 0.05 : 0.12; if (c.near !== near) { c.near = near; c.updateProjectionMatrix(); }
       if (this.forceShot) { this.camHide(null); this.applyShot(c, this.forceShot, 1); }
-      else if ((this.phase === 'fly' || this.phase === 'title') && this.film && this.FILM) { this.camHide(null); const sh = this.FILM[Math.max(0, this.film.shot)]; sh.cam.call(this, c, this.film.t - sh.t0); }
+      else if ((this.phase === 'fly' || this.phase === 'title') && this.film && this.FILM) { this.camHide(null); const sh = this.FILM[Math.max(0, this.film.shot)]; sh.cam.call(this, c, this.film.t - sh.t0);
+        const Lf = this.L && this.L.film; if (Lf) { const J = this.jet, dx = c.position.x - J.x, dz = c.position.z - J.z, d = Math.hypot(dx, dz) || 1, r = Math.min(26, d * 0.7); Lf.position.set(J.x + dx / d * r + 8 * Math.cos(J.yaw), J.y + 15, J.z + dz / d * r - 8 * Math.sin(J.yaw)); Lf.intensity = sh.camIn ? 0 : (sh.key !== undefined ? sh.key : 2.0); } }
       else if (this.cshot) { this.camHide(null); this.shotCam(c, rdt); }
       else this.followCam(c, mouse, rdt);
       const cam = this.H.cam; cam.x = c.position.x; cam.y = c.position.y; cam.z = c.position.z;
