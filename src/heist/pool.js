@@ -1131,7 +1131,7 @@ Object.assign(HPool, {
       if (p.rig.outfitHD === 'robe' && p.rig.setOutfit) p.rig.setOutfit('hoodie'); if (p.rig.setShades) p.rig.setShades(false); this.submerge(p.rig.group); }
     this.phase = 'swim'; this.swim.on = true; this.swim.prone = 0; this.tLand = this.t; this.wetK = 1;
     H.state = 'play'; H.timeScale = 1; if (H.cam) { H.cam.yaw = 0; H.cam.pitch = 0.18; }
-    this._camMine = (dt, cam) => this.playCam(dt, cam); H.camOverride = this._camMine;
+    this._camMine = (dt, cam) => this.playCam(dt, cam); this._camMine.touchUi = { label: '✋' }; H.camOverride = this._camMine;
     if (p) this.poke(p.x, p.z, 0.08, 0.9, 0.5);
     this.say('pl_swim'); this.objective();
   },
@@ -1347,7 +1347,7 @@ Object.assign(HPool, {
     this.sunk = car; car.inp.throttle = 0; car.inp.handbrake = true;
     H.state = J.prev === 'pl-jump' ? 'play' : (J.prev || 'play'); H.timeScale = 1; this.J = null;
     this.phase = 'swim'; this.swim.on = true; this.tLand = this.t; this.wetK = 1;
-    H.cam.yaw = 0; H.cam.pitch = 0.18; this._camMine = (dt, cam) => this.playCam(dt, cam); H.camOverride = this._camMine;
+    H.cam.yaw = 0; H.cam.pitch = 0.18; this._camMine = (dt, cam) => this.playCam(dt, cam); this._camMine.touchUi = { label: '✋' }; H.camOverride = this._camMine;
     if (window.HReal && HReal.cine) HReal.cine();
     this.say('pl_swim'); this.objective();
     const cb = this.cb && this.cb.onLanded; if (cb) { try { cb(); } catch (e) { console.error(e); } }
@@ -1896,7 +1896,7 @@ Object.assign(HPool, {
         #pl-ui .pl-mk b { width:26px; height:26px; border-radius:50%; background: rgba(8,12,18,.88); color: var(--c); font: 800 17px/26px system-ui, sans-serif; text-align:center; }
         #pl-ui .pl-chip { position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:7px 14px; border-radius:999px; background: rgba(8,12,18,.62); color:#eef4f7; font: 600 15px/1.2 system-ui, sans-serif; display:none; gap:8px; align-items:center; border:1px solid rgba(255,255,255,.12); white-space:nowrap; }
         #pl-ui .pl-chip i { width:10px; height:10px; border-radius:50%; background: var(--c, #ff6a5a); box-shadow: 0 0 10px var(--c, #ff6a5a); }
-        #hhud.touch #pl-ui .pl-chip { font-size:13px; top:8px; }`; document.head.appendChild(st); }
+        #stage.compact #pl-ui .pl-chip { font-size:25px; top:10px; padding:10px 20px; } #stage.compact #pl-ui .pl-chip i { width:15px; height:15px; }`; document.head.appendChild(st); }
       const ui = document.createElement('div'); ui.id = 'pl-ui'; ui.innerHTML = '<div class="pl-under"></div><div class="pl-vig"></div><div class="pl-chip"><i></i><span></span></div>';
       root.insertBefore(ui, root.firstChild); this.$ui = ui; this.$under = ui.querySelector('.pl-under'); this.$vig = ui.querySelector('.pl-vig'); this.$chip = ui.querySelector('.pl-chip');
     } else if (!on && this.$ui) { this.$ui.remove(); this.$ui = null; this.$under = null; this.$vig = null; this.$chip = null; }

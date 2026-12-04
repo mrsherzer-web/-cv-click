@@ -725,13 +725,13 @@ const Heist = {
     }
     // touch controls overlay
     if (Input.touchMode && this.state === 'interior' && !(this.interior && this.interior.noSticks && this.interior.noSticks())) HHud.drawTouch(true, Input.sticks, (this.interior && this.interior.touchButtons) ? this.interior.touchButtons() : []);
-    else if (Input.touchMode && (this.state === 'play' || this.state === 'vault') && !this.camOverride) {
-      const B = Input.BTN;
+    else if (Input.touchMode && (this.state === 'play' || this.state === 'vault') && (!this.camOverride || this.camOverride.touchUi)) { // touchUi: a module's own play camera that keeps the sticks (mission 3's pool)
+      const B = Input.BTN, tu = this.camOverride && this.camOverride.touchUi;
       HHud.drawTouch(true, Input.sticks, this.state === 'vault'
         ? [{ x: B.special.x, y: B.special.y, r: B.r, label: '🚗', col: '#ffd23f', on: !HHud.$.prompt.hidden }]
         : [
           { x: B.dash.x, y: B.dash.y, r: B.r, label: v ? '⛔' : '⤒', col: '#ffffff' },
-          { x: B.special.x, y: B.special.y, r: B.r, label: v ? '🚪' : '🚗', col: '#ffd23f', on: !!(v || this.nearestCar(3.6) || HMission.promptBusy) },
+          { x: B.special.x, y: B.special.y, r: B.r, label: v ? '🚪' : tu ? tu.label || '✋' : '🚗', col: '#ffd23f', on: !!(tu ? !HHud.$.prompt.hidden : v || this.nearestCar(3.6) || HMission.promptBusy) },
         ]);
     } else HHud.drawTouch(false);
   },

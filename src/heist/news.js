@@ -2021,12 +2021,16 @@ const HNews = {
   #nw-ui .nw-phone .endb svg { width:32px; height:32px; fill:#fff; }
   #nw-ui .nw-phone .home { position:absolute; bottom:9px; left:50%; width:110px; height:4px; margin-left:-55px; border-radius:2px; background: rgba(255,255,255,.7); z-index:2; }
   #nw-ui .nw-phone[data-st="end"] .scr { filter: brightness(.6); }
-  #stage.compact #nw-ui .nw-sub { bottom:20vh; max-width:86%; padding:6px 12px 6px 6px; } #stage.compact #nw-ui .nw-sub span { font-size:15px; } #stage.compact #nw-ui .nw-sub .pf { width:38px; height:38px; }
-  #stage.compact #nw-ui .nw-choice { bottom:30px; gap:6px; width:96%; } #stage.compact #nw-ui.choosing .nw-sub { bottom: calc(30px + 62px); } #stage.compact #nw-ui .nw-score { top:50px; left:10px; padding:4px 9px; } #stage.compact #nw-ui .nw-lb { display:none; } #stage.compact #nw-ui .nw-choice button { padding:7px 8px; gap:6px; } #stage.compact #nw-ui .nw-choice .pf { width:30px; height:30px; } #stage.compact #nw-ui .nw-choice span { font-size:12.5px; }
-  #stage.compact #nw-ui .nw-phone { width:150px; height:310px; border-radius:28px; padding:6px; inset-inline-start:3%; } #stage.compact #nw-ui .nw-phone .scr { border-radius:23px; }
-  #stage.compact #nw-ui .nw-phone .who { top:40px; } #stage.compact #nw-ui .nw-phone .av { width:56px; height:56px; margin-bottom:6px; } #stage.compact #nw-ui .nw-phone .who b { font-size:17px; } #stage.compact #nw-ui .nw-phone .who small { font-size:11px; margin-top:3px; }
-  #stage.compact #nw-ui .nw-phone .wave { top:150px; } #stage.compact #nw-ui .nw-phone .grid { bottom:70px; gap:6px 4px; left:8px; right:8px; } #stage.compact #nw-ui .nw-phone .grid i { width:32px; height:32px; } #stage.compact #nw-ui .nw-phone .grid svg { width:16px; height:16px; margin-top:8px; } #stage.compact #nw-ui .nw-phone .grid span { font-size:8px; }
-  #stage.compact #nw-ui .nw-phone .endb { width:40px; height:40px; margin-left:-20px; bottom:20px; } #stage.compact #nw-ui .nw-phone .endb svg { width:22px; height:22px; } #stage.compact #nw-ui .nw-phone .scr::before { width:50px; height:14px; margin-left:-25px; top:6px; }
+  /* phones (the 1280x720 stage is scaled down to ~0.5): everything larger in stage px, the jokes along the bottom edge */
+  #stage.compact #nw-ui .nw-sub { bottom:132px; max-width:90%; padding:10px 22px 10px 12px; gap:14px; } [dir="rtl"] #stage.compact #nw-ui .nw-sub { padding:10px 12px 10px 22px; }
+  #stage.compact #nw-ui .nw-sub span { font-size:27px; line-height:1.3; } #stage.compact #nw-ui .nw-sub b { font-size:18px; margin-bottom:4px; } #stage.compact #nw-ui .nw-sub .pf { width:62px; height:62px; }
+  #stage.compact #nw-ui .nw-choice { bottom:12px; gap:10px; width:97%; } #stage.compact #nw-ui.choosing .nw-sub { bottom:140px; } #stage.compact #nw-ui .nw-lb { display:none; }
+  #stage.compact #nw-ui .nw-choice button { max-width:none; padding:13px 14px; gap:11px; min-height:112px; } #stage.compact #nw-ui .nw-choice .pf { width:46px; height:46px; }
+  #stage.compact #nw-ui .nw-choice span { font-size:22.5px; line-height:1.28; } #stage.compact #nw-ui .nw-choice b { font-size:19px; margin-bottom:5px; }
+  #stage.compact #nw-ui .nw-choice kbd { width:30px; height:30px; font-size:18px; line-height:30px; } #stage.touch #nw-ui .nw-choice kbd, #hhud.touch #nw-ui .nw-choice kbd { display:none; }
+  #stage.compact #nw-ui .nw-score { top:96px; left:16px; padding:9px 16px; gap:11px; } #stage.compact #nw-ui .nw-score b { font-size:18px; } #stage.compact #nw-ui .nw-score span { font-size:30px; } #stage.compact #nw-ui .nw-score em { font-size:18px; }
+  #stage.compact #nw-ui .nw-skip { bottom:14px; padding:15px 26px; font-size:23px; border-radius:14px; } #stage.compact #nw-ui .nw-skip.show { opacity:.9; } #stage.compact #nw-ui.choosing .nw-skip { display:none; }
+  #stage.compact #nw-ui .nw-phone { zoom:1.22; inset-inline-start:3%; }
   `,
 
   /* ======================================================================= the frame */

@@ -35,7 +35,7 @@
     vl_p_bar: 'למזוג משהו', vl_p_fridge: 'לפתוח את המקרר', vl_p_cars: 'להסתכל על האוטואים', vl_p_fireOn: 'להדליק את האח', vl_p_fireOff: 'לכבות את האח',
     vl_p_art: 'להסתכל על הציור', vl_p_view: 'להסתכל על המפרץ', vl_p_cinema: 'להיכנס לקולנוע (המצגת)', vl_p_piano: 'לנגן משהו',
     vl_help: 'WASD תנועה · Shift מהר · E פעולה · עכבר מבט · 1–6 / Tab החלפה', vl_helpT: 'שמאל: תנועה · ימין: מבט · צהוב: פעולה',
-    vl_helpScene: 'E / רווח / לחיצה — המשך', vl_helpPick: '1 / 2 / 3 — לבחור שאלה', vl_helpVote: 'E — ידיים פנימה',
+    vl_helpScene: 'E / רווח / לחיצה — המשך', vl_helpPick: '1 / 2 / 3 — לבחור שאלה', vl_helpVote: 'E — ידיים פנימה', vl_helpVoteT: 'הקישו על המסך — ידיים פנימה',
     vl_skip: 'דלג ⏭', vl_switchNo: 'לא עכשיו', vl_seen: 'גיליתם: {s}',
     vl_s_bar: 'הבר', vl_s_fridge: 'המקרר', vl_s_cars: 'האוסף', vl_s_fire: 'האח', vl_s_art: 'הציור', vl_s_view: 'הנוף', vl_s_piano: 'הפסנתר',
     vl_q_title: 'שאלו את גפן', vl_vote: 'ידיים פנימה!', vl_deal: 'יש עסקה', vl_dealSub: 'לוס אנג׳לס · 02:00',
@@ -107,7 +107,7 @@
     vl_p_bar: 'Pour a drink', vl_p_fridge: 'Open the fridge', vl_p_cars: 'Check out the cars', vl_p_fireOn: 'Light the fireplace', vl_p_fireOff: 'Put the fire out',
     vl_p_art: 'Look at the painting', vl_p_view: 'Look across the bay', vl_p_cinema: 'Go into the cinema (the pitch)', vl_p_piano: 'Play something',
     vl_help: 'WASD move · Shift faster · E action · mouse look · 1–6 / Tab switch', vl_helpT: 'Left: move · right: look · yellow: action',
-    vl_helpScene: 'E / Space / tap — next', vl_helpPick: '1 / 2 / 3 — pick a question', vl_helpVote: 'E — hands in',
+    vl_helpScene: 'E / Space / tap — next', vl_helpPick: '1 / 2 / 3 — pick a question', vl_helpVote: 'E — hands in', vl_helpVoteT: 'Tap the screen — hands in',
     vl_skip: 'Skip ⏭', vl_switchNo: 'Not now', vl_seen: 'Found: {s}',
     vl_s_bar: 'the bar', vl_s_fridge: 'the fridge', vl_s_cars: 'the collection', vl_s_fire: 'the fireplace', vl_s_art: 'the painting', vl_s_view: 'the view', vl_s_piano: 'the piano',
     vl_q_title: 'Ask Gefen', vl_vote: 'HANDS IN!', vl_deal: "IT'S A DEAL", vl_dealSub: 'Los Angeles · 02:00',
@@ -459,9 +459,14 @@
   #${p}-ui .${p}-card p { margin:14px 0 0; font: 700 clamp(14px, 1.6vw, 20px)/1.3 var(--body, system-ui); letter-spacing:.32em; text-transform:uppercase; color: rgba(255,236,200,.82); }
   #${p}-ui .${p}-hint { position:absolute; left:50%; bottom:5.5%; transform:translateX(-50%); font: 700 13px/1 var(--body, system-ui); color: rgba(255,255,255,.62); letter-spacing:.04em; opacity:0; transition: opacity .3s; white-space:nowrap; }
   #${p}-ui .${p}-hint.on { opacity:1; }
-  #stage.compact #${p}-ui .${p}-sub span { font-size:15px; } #stage.compact #${p}-ui .${p}-sub .pf { width:34px; height:34px; }
-  #stage.compact #${p}-ui .${p}-choice button { font-size:14px; padding:8px 12px; } #stage.compact #${p}-ui .${p}-choice { width:76%; bottom:16%; }
-  #stage.compact #${p}-ui .${p}-crew { top:150px; }
+  /* phones (the 1280x720 stage is scaled down to ~0.5): everything larger in stage px */
+  #stage.compact #${p}-ui .${p}-sub { bottom:15%; max-width:90%; padding:10px 22px 10px 12px; gap:14px; } [dir="rtl"] #stage.compact #${p}-ui .${p}-sub { padding:10px 12px 10px 22px; }
+  #stage.compact #${p}-ui .${p}-sub span { font-size:27px; line-height:1.3; } #stage.compact #${p}-ui .${p}-sub b { font-size:18px; } #stage.compact #${p}-ui .${p}-sub .pf { width:60px; height:60px; }
+  #stage.compact #${p}-ui .${p}-choice { width:min(88%, 1040px); bottom:4%; gap:10px; } #stage.compact #${p}-ui .${p}-choice h4 { font-size:19px; }
+  #stage.compact #${p}-ui .${p}-choice button { font-size:25px; padding:15px 20px; gap:14px; } #stage.compact #${p}-ui .${p}-choice button .pf { width:44px; height:44px; } #stage.compact #${p}-ui .${p}-choice kbd { font-size:17px; }
+  #stage.compact #${p}-ui .${p}-crew { top:118px; --u:1.45; }
+  #stage.compact #${p}-ui .${p}-skip { padding:15px 26px; font-size:23px; } #stage.compact #${p}-ui .${p}-hint { font-size:23px; bottom:4%; }
+  #stage.compact #${p}-ui .${p}-card h1 { font-size:100px; } #stage.compact #${p}-ui .${p}-card p { font-size:27px; }
 `; },
     // build the overlay: ids = the crew strip order (keys 1..n); returns $ with helpers
     ui(p, ids, host, names, onPick, onSkip, onTap, onSwitch) {
@@ -632,7 +637,7 @@
       if (!H || !H.T || !H.renderer || !window.HModels) return false;
       o = o || {}; this.H = H; this.o = o; this.run++;
       KIT.setup(H); const T = H.T; this.q = H.q || 'high';
-      this._own = []; this._lights = []; this._cars = []; this._hid = []; this.fp = null; this.cp = null; this.sc = null; this._yaw = undefined; this._keys = null; this._tap = false; this._skipReq = false; this._pick = -1; this._slow = false;
+      this._own = []; this._lights = []; this._cars = []; this._hid = []; this.fp = null; this.cp = null; this.sc = null; this._yaw = undefined; this._keys = null; this._tap = false; this._tapOn = undefined; this._skipReq = false; this._pick = -1; this._slow = false;
       this.S = { t: 0, time: 0, seen: {}, seenList: [], drinks: 0, fire: 1, fireT: 1, fridge: 0, fridgeT: 0, msg: [], said: {}, questions: [], vote: false, done: false, act: null, dim: 0, dimT: 0, bark: {} };
       this.scene = new T.Scene();
       this.W = { H, R: this.C.R, boxes: [], circles: [], floorY: (x, z) => this.floorY(x, z), members: null, footstep: a => this.footstep(a) };
@@ -1868,6 +1873,7 @@
       const S = this.S, H = this.H; if (dt <= 0) { this.placeRigs(); return; }
       S.t += dt; S.time += dt; this.uT.value = S.t;
       if (this._subT > 0) { this._subT -= dt; if (this._subT <= 0) this.$.say(null); }
+      { const tp = this.phase !== 'roam'; if (this._tapOn !== tp && this.$ && this.$.tapOn) { this._tapOn = tp; this.$.tapOn(tp); } } // staged parts: a tap on the screen = E (phones have no button there)
       // doors, the fridge, the fire, the light level of the cinema
       this.doors(dt);
       S.fire += (S.fireT - S.fire) * Math.min(1, dt * 1.6);
@@ -2256,7 +2262,7 @@
       else if (s[0] === 'wait') P.hold = this.T.fast ? 0 : s[1];
       else if (s[0] === 'slide') { this.slides.set(s[1], s[2]); const g = this.member('gefen'); if (g && g.scene) g.scene.point = this.S.t; }
       else if (s[0] === 'cam') this.shotTo(this.pitchShot(s[1]));
-      else if (s[0] === 'choose') { P.choosing = s[1]; P.autoT = 0; const Q = this.QS[s[1]]; this.$.choose(t('vl_q_title'), Q.map(q => ({ text: t(q[1]), who: q[0] }))); HHud.help(t('vl_helpPick')); this.$.say(null); }
+      else if (s[0] === 'choose') { P.choosing = s[1]; P.autoT = 0; const Q = this.QS[s[1]]; this.$.choose(t('vl_q_title'), Q.map(q => ({ text: t(q[1]), who: q[0] }))); HHud.help(Input.touchMode ? '' : t('vl_helpPick')); this.$.say(null); }
       else if (s[0] === 'vote') this.startVote();
     },
     pick(i) {
@@ -2341,7 +2347,7 @@
       const adv = H.actionPressed() || H.pressed('Space') || this._tap; this._tap = false; this._skipReq = false;
       if (V.step === 0) { // the others, one by one
         if (V.t > 0.9 + V.ai * 1.55 && V.ai < V.auto.length) { const m = this.member(V.auto[V.ai++]); this.handIn(m, 'vl_v_' + m.id); if (V.ai === 3) this.shotTo(this.voteShot('top')); }
-        if (V.ai >= V.auto.length && V.t > 0.9 + V.ai * 1.55) { V.step = 1; V.t = 0; HHud.help(Input.touchMode ? '🤝' : t('vl_helpVote')); this.$.hintShow(t('vl_helpVote')); }
+        if (V.ai >= V.auto.length && V.t > 0.9 + V.ai * 1.55) { V.step = 1; V.t = 0; HHud.help(Input.touchMode ? '🤝' : t('vl_helpVote')); this.$.hintShow(t(Input.touchMode ? 'vl_helpVoteT' : 'vl_helpVote')); }
       } else if (V.step === 1) { // you
         if (adv || this.T.auto || this.T.fast) { this.$.hintShow(null); HHud.help(''); V.step = 2; V.t = 0; this.handIn(A, A.id === 'gefen' ? 'vl_v_gefen' : 'vl_v_' + A.id); this.S.vote = true; }
       } else if (V.step === 2) {
