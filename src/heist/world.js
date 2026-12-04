@@ -1437,7 +1437,7 @@ const HWorld = {
   },
   // a car knocked a palm: tip it over in the direction of travel
   knockPalm(c, vx, vz) {
-    const p = this.palms[c.obj.k]; if (!p || p.fall > 0) return; c.down = true;
+    const p = c && c.obj && this.palms && this.palms[c.obj.k]; if (!p || p.fall > 0) return; c.down = true;
     const L = Math.hypot(vx, vz) || 1; p.fdx = vx / L; p.fdz = vz / L; p.fall = 0.001;
   },
   updatePalms(dt) {

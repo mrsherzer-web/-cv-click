@@ -890,7 +890,7 @@ Object.assign(HPool, {
       for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283 + R() * 0.3, droop = (k % 2 ? 0.35 : -0.05) + R() * 0.3, len = 3.0 + R() * 0.9;
         const m = this.M(tx, ty, tz, a, 0, 0).multiply(this.M(0, 0, 0, 0, -Math.PI / 2 + 0.25 + droop, 0)).multiply(this.M(0, len / 2, 0, 0, 0, 0)); card(m, 1.3, len, 0, [0.9 + R() * 0.2, 0.95 + R() * 0.1, 0.85]);
         const m2 = this.M(tx, ty, tz, a + 0.05, 0, 0).multiply(this.M(0, 0, 0, 0, -Math.PI / 2 + 0.6 + droop * 1.6, 0)).multiply(this.M(len * 0.0, len * 0.72, 0)).multiply(this.M(0, len * 0.22, 0, 0, 0.5, 0)); card(m2, 1.0, len * 0.5, 0, [0.85, 0.9, 0.8]); }
-      this.circ(tx * 0 + x, z, 0.32, 'palm');
+      this.circ(x, z, 0.32); // a solid trunk ('wall'): the club's palms are merged geometry, they cannot be knocked over like the street palms
     };
     for (const [x, z, h] of [[293.6, 175.2, 7.5], [293.6, 197.4, 8.6], [304.4, 178.8, 6.8], [312.8, 197.6, 8.2], [331.4, 197.2, 7.2], [331.6, 152.4, 8.0], [304.2, 152.6, 6.4], [325.5, 179.8, 7.8], [296.8, 181.2, 6.0]]) palm(x, z, h);
     for (const z of [158.4, 171.6]) palm(301.0, z, 3.6, this.TERR + 0.7);
