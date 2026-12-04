@@ -934,6 +934,7 @@ const HCrewStory3 = {
     const H = this.H, v = this.lux, C = this.C; if (this.step !== 'toVilla') return;
     this.step = 'villaIn'; this.freeze = 1; this.marker(null); HHud.help(''); HHud.prompt(); this.stageIn();
     this.goal = null; HMission.route = null;
+    this.clearSet(v.x, v.z, 130); HAI.maxTraffic = 0; // the traffic that followed over the causeway would park in the lens
     const sp = this.spd(v), fx = Math.sin(v.h), fz = Math.cos(v.h), d = HX.clamp(sp * 0.45, 1.5, 13);
     this.holdCar(v, v.x + fx * d, v.z + fz * d, v.h); this.hold.soft = 2.2;
     const A = this.P(v, -7.5 + d, -3.2, 1.3), B = this.P(v, -9.5 + d, -3.6, 2.2), K = this.P(v, 6 + d, 0, 1.4);
