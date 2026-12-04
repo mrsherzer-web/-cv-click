@@ -412,7 +412,7 @@ const HCrewStory3 = {
       this._skipReq = false;
       if (H.state !== 'play' || !p || this.lab) return;
       // the cockpit view (V / C / the eye button) while driving the NOX
-      if ((P.has('KeyV') || P.has('KeyC') || this._viewReq) && this.inNox() && (this.step === 'boxed' || this.step === 'chase')) { this.cockView = !this.cockView; this.sfx('lockTick', { vol: 0.4 }); }
+      if ((P.has('KeyV') || P.has('KeyC') || this._viewReq) && this.inNox() && this.car.rig && this.car.rig.isNox && (this.step === 'boxed' || this.step === 'chase')) { this.cockView = !this.cockView; this.sfx('lockTick', { vol: 0.4 }); }
       this._viewReq = false; P.delete('KeyV'); P.delete('KeyC');
       // on foot: the only car to get into is the story's (the NOX: our own scissor-door scene; the lux)
       if (!p.inCar && this.action(P)) {
@@ -473,7 +473,7 @@ const HCrewStory3 = {
     if (this.freeze && H.state === 'play') HHud.prompt();
     if (this.$) {
       const sk = this.freeze === 1 && this.skippable(); if (this.$.skip.hidden === sk) this.$.skip.hidden = !sk;
-      const vw = !!(Input.touchMode && !this.freeze && H.state === 'play' && this.inNox() && (this.step === 'boxed' || this.step === 'chase') && window.HHD && HHD.ready); if (this.$.view.hidden === vw) this.$.view.hidden = !vw;
+      const vw = !!(Input.touchMode && !this.freeze && H.state === 'play' && this.inNox() && (this.step === 'boxed' || this.step === 'chase') && window.HHD && HHD.ready && !!(this.car.rig && this.car.rig.isNox)); if (this.$.view.hidden === vw) this.$.view.hidden = !vw;
       const ns = this.step === 'news' && !!this.flags.newsSkip && !H.paused; if (this.$.news.hidden === ns) this.$.news.hidden = !ns;
     }
     if (this.step === 'jump' || this.step === 'pool') this.poolTick(rdt);
@@ -713,7 +713,8 @@ const HCrewStory3 = {
       this.at(7, () => { if (this.step === 'boxed') HHud.toast(t('c3_hintBox'), '#ffd23f'); });
     }
     this.setObj(this.step === 'boxed' ? 'escape' : 'club');
-    this.helpFor(t(Input.touchMode ? 'c3_helpDriveT' : 'c3_helpDrive'), 9);
+    let help = t(Input.touchMode ? 'c3_helpDriveT' : 'c3_helpDrive'); if (!(this.car && this.car.rig && this.car.rig.isNox)) help = help.replace(/ · (?:V|👁) [^·]*?(?= ·|$)/, ''); // no HD car (assets failed): no cockpit
+    this.helpFor(help, 9);
   },
   chaseTick(dt, p, pos) {
     const H = this.H, v = this.car, K = this.chase, C = this.C, G = this.gatePt(); if (!v || !K) return;

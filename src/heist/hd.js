@@ -4,7 +4,8 @@
  *
  * API
  *  HHD.load(H) -> Promise<bool>   idempotent; injects vendor/three-ext.js once, loads assets/m3/gefen.glb + gefen_anim.glb +
- *                                 nox.glb, prepares materials; never throws (HHD.ready = false on failure -> callers fall back)
+ *                                 nox.glb, prepares materials; never throws (HHD.ready = false on failure -> callers fall back;
+ *                                 a part that failed is fetched again by the next call, i.e. the next start of the mission)
  *  HHD.ready, HHD.failed          state flags. HHD.has('gefen' | 'nox')
  *  HHD.person('gefen', { outfit: 'hoodie' | 'robe', wet: 0..1, shades: bool, phone: bool }) -> rig (null if not ready)
  *    The HModels.person interface: { kind 'gefen', crew 'gefen', accent 0xffc94a, accentCss '#ffc94a', group, mesh,
@@ -57,7 +58,9 @@
   function gltf(url) { return new Promise((res, rej) => new T.GLTFLoader().load(url, res, undefined, rej)); }
   HHD.has = (what) => !!(what === 'gefen' ? HHD._gef : what === 'nox' ? HHD._nox : null);
   HHD.load = function (H) {
-    if (HHD._p) return HHD._p;
+    // in flight, or both assets in: the same promise. A failed part (a dropped connection) is fetched again on the next
+    // start of the mission instead of leaving the whole session on the fallback rigs.
+    if (HHD._p && (HHD.loading || (HHD._gef && HHD._nox))) return HHD._p;
     HHD.loading = true;
     HHD._p = (async () => {
       try {
@@ -65,9 +68,10 @@
         if (!T) throw new Error('no THREE');
         HHD.H = H || window.Heist || null;
         HHD.q = (HHD.H && HHD.H.q) || 'high';
-        if (!T.GLTFLoader || !T.SkeletonUtils) { if (!HHD._inj) HHD._inj = inject(HHD.base + 'vendor/three-ext.js'); await HHD._inj; }
-        const [g, a, n] = await Promise.all([gltf(HHD.base + 'assets/m3/gefen.glb'), gltf(HHD.base + 'assets/m3/gefen_anim.glb'), gltf(HHD.base + 'assets/m3/nox.glb').catch((e) => { console.warn('HHD nox', e); return null; })]);
-        prepGefen(g, a);
+        if (!T.GLTFLoader || !T.SkeletonUtils) { if (!HHD._inj) HHD._inj = inject(HHD.base + 'vendor/three-ext.js').catch((e) => { HHD._inj = null; throw e; }); await HHD._inj; }
+        const [g, a, n] = await Promise.all([HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen.glb'), HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen_anim.glb'),
+          HHD._nox ? null : gltf(HHD.base + 'assets/m3/nox.glb').catch((e) => { console.warn('HHD nox', e); return null; })]);
+        if (g) prepGefen(g, a);
         if (n) { try { prepNox(n); } catch (e) { console.warn('HHD nox prep', e); } }
         HHD.ready = !!HHD._gef;
         HHD.failed = !HHD.ready;
