@@ -1187,6 +1187,51 @@ if ( hdCabOn > 0.0 ) {
   let T = null;
   // the skeleton's joints (skinIndex order of gefen.glb)
   const ROBE = { 0: 1, 1: 1, 2: 1, 3: 1, 8: 1, 9: 1, 10: 1, 12: 1, 13: 1, 14: 1, 16: 1, 20: 1, 4: 0.6, 17: 0.35, 21: 0.35 };
+  // the towel: white terry, a teal stripe pair near each long edge (u runs along the band, v across)
+  function towelTex() {
+    if (HHD._towelT) return HHD._towelT;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#f4f2ec'; x.fillRect(0, 0, 64, 256);
+    x.fillStyle = '#1f8f95'; for (const v of [0.1, 0.16, 0.84, 0.9]) x.fillRect(Math.round(v * 64) - 2, 0, 4, 256);
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapT = T.RepeatWrapping; t.repeat.set(1, 3);
+    HHD._towelT = t; return t;
+  }
+  // the folded band in the Spine joint's frame (y up, z forward, +x his left): a path from the left end on the chest, over
+  // the left shoulder, behind the neck and down the right side; each point carries the surface normal it lies on
+  function towelGeo() {
+    if (HHD._towelG) return HHD._towelG;
+    const C = [ // x, y, z, normal x, y, z, half width
+      [0.082, -0.36, 0.172, 0, -0.1, 1, 0.052], [0.088, -0.2, 0.176, 0, 0, 1, 0.054], [0.094, -0.04, 0.162, 0.05, 0.2, 1, 0.055],
+      [0.108, 0.08, 0.135, 0.25, 0.55, 0.8, 0.056], [0.13, 0.165, 0.055, 0.45, 0.85, 0.2, 0.058], [0.118, 0.215, -0.05, 0.4, 0.6, -0.7, 0.056],
+      [0, 0.245, -0.112, 0, 0.45, -0.9, 0.054]];
+    const ctl = C.concat(C.slice(0, -1).reverse().map((p) => [-p[0], p[1], p[2] - 0.004, -p[3], p[4], p[5], p[6]])); // the right end lies under the left
+    const curve = new T.CatmullRomCurve3(ctl.map((p) => new T.Vector3(p[0], p[1], p[2])), false, 'centripetal');
+    const N = 64, R = 10, len = curve.getLength(), pos = [], uv = [], idx = [];
+    const tg = new T.Vector3(), nm = new T.Vector3(), wd = new T.Vector3(), th = new T.Vector3(), pt = new T.Vector3();
+    for (let i = 0; i <= N; i++) {
+      const u = i / N; curve.getPointAt(u, pt); curve.getTangentAt(u, tg);
+      const f = u * (ctl.length - 1), k = Math.min(ctl.length - 2, Math.floor(f)), e = f - k, A = ctl[k], B = ctl[k + 1];
+      nm.set(lerp(A[3], B[3], e), lerp(A[4], B[4], e), lerp(A[5], B[5], e)).normalize();
+      wd.crossVectors(tg, nm).normalize(); th.crossVectors(wd, tg).normalize();
+      const hw = lerp(A[6], B[6], e), ht = 0.013 * (1 - 0.35 * Math.pow(Math.abs(u - 0.5) * 2, 6)); // thinner at the hems
+      for (let j = 0; j <= R; j++) {
+        const a = j / R * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.35), sy = Math.sign(sa) * Math.pow(Math.abs(sa), 0.35); // a rounded slab
+        pos.push(pt.x + wd.x * sx * hw + th.x * sy * ht, pt.y + wd.y * sx * hw + th.y * sy * ht, pt.z + wd.z * sx * hw + th.z * sy * ht);
+        uv.push(0.5 + 0.5 * sx, u * len / 0.5);
+      }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (const [i, s] of [[0, 1], [N, -1]]) { // the hems: close the two ends
+      const c = pos.length / 3; let x = 0, y = 0, z = 0;
+      for (let j = 0; j < R; j++) { const o = (i * (R + 1) + j) * 3; x += pos[o]; y += pos[o + 1]; z += pos[o + 2]; }
+      pos.push(x / R, y / R, z / R); uv.push(0.5, i ? len / 0.5 : 0);
+      for (let j = 0; j < R; j++) { const a = i * (R + 1) + j; if (s > 0) idx.push(c, a + 1, a); else idx.push(c, a, a + 1); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    g.computeVertexNormals();
+    HHD._towelG = g; return g;
+  }
   function terryTex() {
     if (HHD._terry) return HHD._terry;
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128);
@@ -1300,11 +1345,12 @@ if ( hdCabOn > 0.0 ) {
       robe.position.copy(rig.mesh.position); robe.quaternion.copy(rig.mesh.quaternion); robe.scale.copy(rig.mesh.scale);
       rig.mesh.parent.add(robe); robe.bind(rig.mesh.skeleton, rig.mesh.bindMatrix);
       robe.frustumCulled = false; robe.castShadow = true;
-      // a towel around the neck, the ends down the chest
-      const towel = new T.Group(), tm = U.track(new T.MeshStandardMaterial({ color: 0xc9b48a, map: tt, bumpMap: tt, bumpScale: 0.02, roughness: 0.97, envMap: U.envTex(), envMapIntensity: 0.35 }));
-      const ring = new T.Mesh(new T.TorusGeometry(0.1, 0.03, 10, 28), tm); ring.scale.set(1.28, 1.05, 0.62); ring.rotation.x = Math.PI / 2 - 0.4; towel.add(ring);
-      towel.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      const an = rig._anchor('Spine', 0, 0.16, 0.0); an.add(towel); rig.towel = towel; towel.visible = false;
+      // the hotel's pool towel slung round the neck: a folded band over the shoulders and behind the neck (it covers the
+      // hoodie's hood under the robe), the two ends flat down the chest - white terry, two teal stripes along the edges
+      const towel = new T.Group(), ttx = towelTex();
+      const tm = U.track(new T.MeshStandardMaterial({ color: 0xf2f0ea, map: ttx, bumpMap: tt, bumpScale: 0.014, roughness: 0.96, metalness: 0, envMap: U.envTex(), envMapIntensity: 0.4, emissive: 0x0e0d0c, emissiveMap: ttx }));
+      const band = new T.Mesh(towelGeo(), tm); band.castShadow = true; towel.add(band);
+      const an = rig._anchor('Spine', 0, 0, 0); an.add(towel); rig.towel = towel; towel.visible = false;
       own.push(m0, m1, tm);
     };
     rig.outfitHD = 'hoodie';
