@@ -207,7 +207,7 @@ const HCrewStory3 = {
     const H = this.H;
     this.run++; this.jobs = []; this.subs = []; this.sub = null; this.hold = null; this.freeze = 0; this.safe = false; this.failing = false;
     this._unstash();
-    this.cockOff(); this.poseAs(null); this.dropBlocks();
+    this.cockOff(); this.poseAs(null); this.dropBlocks(); this.roofLook(false);
     if (H) {
       if (H.camOverride === this._camFn) H.camOverride = null;
       if (H.camPost === this._postFn) H.camPost = null;
@@ -252,6 +252,9 @@ const HCrewStory3 = {
   // car-local point (f metres ahead, l metres to the driver's side, at height y) -> world
   P(v, f, l, y) { const s = Math.sin(v.h), c = Math.cos(v.h); return { x: v.x + l * c + f * s, y: y || 0, z: v.z - l * s + f * c }; },
   marker(x, z, col) {
+    // up close the place itself (and the E prompt) is the cue: the tall beam would stand across the whole frame
+    const p = this.H && this.H.player, q = p && (p.inCar || p);
+    if (x !== null && x !== undefined && q && Math.hypot(q.x - x, q.z - z) < 14) x = null;
     const k = x === null || x === undefined ? 'off' : x.toFixed(1) + ',' + z.toFixed(1) + ',' + (col || 0);
     if (k === this._mk) return; this._mk = k;
     if (k === 'off') this.H.setMarker(null); else this.H.setMarker(x, z, col);
@@ -487,6 +490,7 @@ const HCrewStory3 = {
     if (!this.active || this.lab || this.mode !== 'story') return;
     const H = this.H, p = H.player; if (!p) return;
     const pos = p.inCar || p;
+    if (HHud.el && HHud.el.classList.contains('c3-car') !== !!p.inCar) HHud.el.classList.toggle('c3-car', !!p.inCar);
     this.routeT -= dt; if (this.routeT <= 0) { this.routeT = 0.5; this.updateRoute(pos); }
     switch (this.step) {
       case 'toCar': this.toCarTick(p); break;
@@ -596,12 +600,35 @@ const HCrewStory3 = {
       if (f !== this._filter && H.canvas) { H.canvas.style.filter = f; this._filter = f; }
     };
     this.shot({ path, dur: this.C.SKY, fov: 58 });
+    this.roofLook(true);
     if (HHud.el) HHud.el.classList.add('c3-sky');
     this.at(0.4, () => { HHud.fade(0, 0.55); this.sfx(this.has('skyWhoosh') ? 'skyWhoosh' : 'whoosh', { duration: this.C.SKY - 0.7 }); });
     this.at(0.4 + this.C.SKY * 0.62, () => this.sfx('switchDown'));
     this._skip = this.at(0.4 + this.C.SKY, () => { if (HHud.el) HHud.el.classList.remove('c3-sky'); this.gefenScene(); });
   },
   has(n) { return !!(window.HAudio && HAudio.sfxNames && HAudio.sfxNames.indexOf(n) >= 0); },
+  // the sky switch looks straight down on the city: the roofs get gravel, tar seams and patched membrane in the low
+  // sun instead of the night roofs' flat near-black (put back as the camera lands on the boulevard)
+  roofLook(on) {
+    const m = window.HWorld && HWorld.mats && HWorld.mats.roof; if (!m || !this.H) return;
+    const lin = hex => new this.H.T.Color(hex).convertSRGBToLinear();
+    if (on && !this._roof) {
+      this._roof = { c: m.color.clone(), map: m.map, r: m.roughness, e: m.emissive ? m.emissive.clone() : null };
+      m.color.copy(lin(0xc9bfb3)); m.map = this._roofTex || (this._roofTex = this.roofTex()); m.roughness = 0.97; if (m.emissive) m.emissive.copy(lin(0x2a221c)); m.needsUpdate = true;
+    } else if (!on && this._roof) {
+      const o = this._roof; this._roof = null; m.color.copy(o.c); m.map = o.map; m.roughness = o.r; if (m.emissive && o.e) m.emissive.copy(o.e); m.needsUpdate = true;
+    }
+  },
+  roofTex() {
+    const T = this.H.T, c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#9d958b'; x.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 14000; k++) { const v = Math.random() * 70 - 35, a = 0.35 + Math.random() * 0.4; x.fillStyle = `rgba(${157 + v},${149 + v},${139 + v},${a})`; x.fillRect(Math.random() * 256, Math.random() * 256, 1 + (Math.random() < 0.3), 1); }
+    for (let k = 0; k < 7; k++) { x.fillStyle = `rgba(${k % 2 ? 205 : 120},${k % 2 ? 198 : 112},${k % 2 ? 186 : 104},0.32)`; x.fillRect(Math.random() * 200, Math.random() * 200, 30 + Math.random() * 60, 20 + Math.random() * 50); }
+    x.strokeStyle = 'rgba(38,34,32,0.55)'; x.lineWidth = 2;
+    for (let k = 0; k <= 4; k++) { x.beginPath(); x.moveTo(k * 64, 0); x.lineTo(k * 64, 256); x.stroke(); x.beginPath(); x.moveTo(0, k * 64 + 20); x.lineTo(256, k * 64 + 20); x.stroke(); }
+    for (let k = 0; k < 5; k++) { const px = 20 + Math.random() * 210, py = 20 + Math.random() * 210; x.fillStyle = 'rgba(60,56,54,0.7)'; x.fillRect(px, py, 9, 9); x.fillStyle = 'rgba(200,196,190,0.6)'; x.fillRect(px + 2, py + 2, 5, 5); } // vents
+    const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.encoding = T.sRGBEncoding; tx.anisotropy = 4; return tx;
+  },
   shotOpen() { return (window.HBeach && HBeach.shots && HBeach.shots.opening) || { x: 270.9, y: 1.8, z: -171.4, lx: 275.4, ly: 1.0, lz: -187.0, fov: 55 }; },
 
   /* ======================================================================= 3: Gefen on the boulevard, the NOX, the box */
@@ -609,13 +636,19 @@ const HCrewStory3 = {
     const H = this.H, o = this.shotOpen(), rig = this.gef;
     if (H.canvas && this._filter) { H.canvas.style.filter = ''; this._filter = ''; }
     if (HHud.el) HHud.el.classList.remove('c3-sky');
+    this.roofLook(false);
     this.step = 'gefen'; this.freeze = 1;
     try { if (rig.setPhone) rig.setPhone(true); } catch (e) {}
     this.poseAs('phone');
-    // the video's first shot, easing in over his shoulder
-    this.shot({ from: { x: o.x, y: o.y, z: o.z }, to: { x: o.x + 0.3, y: o.y - 0.14, z: o.z - 1.1 }, look: { x: o.lx, y: o.ly, z: o.lz }, look2: { x: o.lx - 0.7, y: o.ly + 0.25, z: o.lz }, dur: 10.5, fov: o.fov, fov2: o.fov - 6 });
-    this.cineFx({ dof: { focus: rig.group, range: 4.5, max: 6 }, shake: 0.3, ease: 0.6 });
-    HHud.banner(t('c3_nameG'), t('c3_whereG'), '', 3.6);
+    // first his face: a slow push-in from the kerb side, the low sun keying him (the friend from the photo, phone at
+    // his ear) with the name card in the lower third; then the video's shot, easing in over his shoulder
+    const s = this.startPt(), g = { x: s.x, z: s.z, h: s.h };
+    this.shot({ from: this.P(g, 2.7, -0.75, 1.5), to: this.P(g, 2.05, -0.5, 1.47), look: this.P(g, 0, 0.05, 1.42), look2: this.P(g, 0, 0, 1.52), dur: 3.8, fov: 36, fov2: 33 });
+    this.cineFx({ dof: { focus: rig.group, range: 2.2, max: 7 }, shake: 0.2, ease: 0.5 });
+    this.at(0.5, () => HHud.banner(t('c3_nameG'), t('c3_whereG'), 'c3-lt', 3.1));
+    this.at(3.8, () => { if (this.step !== 'gefen') return;
+      this.shot({ from: { x: o.x, y: o.y, z: o.z }, to: { x: o.x + 0.3, y: o.y - 0.14, z: o.z - 1.1 }, look: { x: o.lx, y: o.ly, z: o.lz }, look2: { x: o.lx - 0.7, y: o.ly + 0.25, z: o.lz }, dur: 8, fov: o.fov, fov2: o.fov - 6 });
+      this.cineFx({ dof: { focus: rig.group, range: 4.5, max: 6 }, shake: 0.3, ease: 0.6 }); });
     this.say('gefen', 'c3_g1', 0.9); this.say('yoav', 'c3_g2', 0, null, { ph: 1 }); this.say('gefen', 'c3_g3'); this.then(() => this.toCar(), 0.1);
     this._skip = this.at(this.C.GEFEN, () => this.toCar());
   },
@@ -956,7 +989,7 @@ const HCrewStory3 = {
     if (onBridge && !F.why) { F.why = true; this.dropWaiting(['c3_v1', 'c3_v3']); this.say('hadar', 'c3_v6', 0.6); this.say('gefen', 'c3_v7'); this.say('hadar', 'c3_v8'); this.say('gefen', 'c3_v9'); }
     if (pos.x > 640 && !F.cause) { // the island in sight (whatever small talk was still waiting gives way)
       F.cause = true; this.dropWaiting(['c3_v1', 'c3_v3', 'c3_v6']);
-      HHud.banner(t('c3_whereD'), '', '', 2.6); this.say('gefen', 'c3_v10', 0.8); this.say('ido', 'c3_v11'); this.say('gefen', 'c3_v12'); this.music(undefined, 1);
+      HHud.banner(t('c3_whereD'), '', 'c3-lt', 2.6); this.say('gefen', 'c3_v10', 0.8); this.say('ido', 'c3_v11'); this.say('gefen', 'c3_v12'); this.music(undefined, 1);
     }
     if (v.wrecked) { if (!F.burnMsg) { F.burnMsg = true; HHud.toast(t('c3_burn'), '#ff9a8a'); } return; }
     if (Math.hypot(pos.x - C.VILLA.x, pos.z - C.VILLA.z) < C.ARRIVE_R) this.arriveVilla();
@@ -974,8 +1007,10 @@ const HCrewStory3 = {
     this.clearSet(v.x, v.z, 130); HAI.maxTraffic = 0; // the traffic that followed over the causeway would park in the lens
     const sp = this.spd(v), fx = Math.sin(v.h), fz = Math.cos(v.h), d = HX.clamp(sp * 0.45, 1.5, 13);
     this.holdCar(v, v.x + fx * d, v.z + fz * d, v.h); this.hold.soft = 2.2;
-    const A = this.P(v, -7.5 + d, -3.2, 1.3), B = this.P(v, -9.5 + d, -3.6, 2.2), K = this.P(v, 6 + d, 0, 1.4);
-    this.shot({ from: A, to: B, look: K, dur: 7, fov: 46, fov2: 40 });
+    // from the island, low by the drive, looking back: the lux rolls up out of the causeway with the city lights across
+    // the water behind it (the old garage at the end of the road stays behind the lens; HVilla opens on the house)
+    const A = this.P(v, d + 15, -2.8, 0.75), B = this.P(v, d + 12.5, -2.3, 0.95), K = this.P(v, d - 1, 0.2, 1.0), K2 = this.P(v, d - 3, 0.2, 1.25);
+    this.shot({ from: A, to: B, look: K, look2: K2, dur: 7, fov: 40, fov2: 36 });
     this.cineFx({ shake: 0.2, ease: 0.5 });
     H.todTarget = 0.36; H.todRate = 0.25;
     const out = () => { if (this.step !== 'villaIn' || this.flags.arrOut) return; this.flags.arrOut = true; this.jobs = this.jobs.filter(j => j !== this._skip); this._skip = null; HHud.fade(1, 0.9); this.at(1.1, () => this.openVilla(false)); };
@@ -1163,6 +1198,7 @@ const HCrewStory3 = {
   #hhud.c3-cine > .hh-obj, #hhud.c3-cine > .hh-tr, #hhud.c3-cine > .hh-speed, #hhud.c3-cine > .hh-help, #hhud.c3-cine > .hh-prompt, #hhud.c3-cine > .hh-bl, #hhud.c3-cine > .hh-tl,
   #hhud.c3-quiet > .hh-obj, #hhud.c3-quiet > .hh-tr, #hhud.c3-quiet > .hh-speed, #hhud.c3-quiet > .hh-help, #hhud.c3-quiet > .hh-prompt, #hhud.c3-quiet > .hh-bl, #hhud.c3-quiet > .hh-tl, #hhud.c3-quiet > .hh-toasts { opacity:0 !important; transition:opacity .3s; }
   #hhud.c3-on .hh-money { display:none; }
+  #hhud .hh-banner.c3-lt { top:auto; bottom:15%; left:auto; right:6%; text-align:right; } #hhud .hh-banner.c3-lt h2 { font-size:74px; } #hhud .hh-banner.c3-lt p { font-size:36px; margin-top:4px; } /* name cards: the lower third, off the subject */
   #hhud .bc-pip { inset-inline-end:auto; right:auto; left:22px; bottom:118px; } #hhud.c3-cine .bc-pip, #hhud.c3-quiet .bc-pip { visibility:hidden; }
   #c3-ui .c3-sub { position:absolute; left:50%; bottom:64px; max-width:860px; width:max-content; display:flex; align-items:center; gap:12px; padding:7px 18px 8px 8px; border-radius:12px;
     background:rgba(8,6,14,.7); box-shadow:0 6px 18px rgba(0,0,0,.35); font:600 21px/1.3 var(--body); color:#fff; text-shadow:0 2px 3px #000;
@@ -1174,6 +1210,10 @@ const HCrewStory3 = {
   #c3-ui .c3-sub.ph { border:1px solid rgba(255,255,255,.16); } #c3-ui .c3-sub.ph i { border-style:dashed; }
   #c3-ui .c3-sub b { color:var(--ac, #fff); font-weight:900; margin-inline-end:8px; white-space:nowrap; }
   #hhud.touch #c3-ui .c3-sub { bottom:104px; max-width:640px; font-size:19px; }
+  /* a phone at the wheel: the chase camera puts the car in the lower middle, so the radio talks from the top band */
+  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub { top:16%; bottom:auto; max-width:50%; font-size:16px; padding-block:4px 5px; transform-origin:top center; transform:translate(-50%, -6px) scale(var(--u)); }
+  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub.on { transform:translate(-50%, 0) scale(var(--u)); }
+  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub i { width:32px; height:32px; }
   #hhud.c3-cine.touch #c3-ui .c3-sub { bottom:66px; }
   #c3-ui button { position:absolute; pointer-events:auto; font:800 15px/1 var(--body, system-ui); color:#fff; border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.6); cursor:pointer; }
   #c3-ui .c3-skip { right:24px; bottom:12px; padding:9px 18px; }

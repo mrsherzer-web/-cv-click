@@ -570,6 +570,7 @@ ${this._orig.fog_fragment}
             float pl = dot(pc, vec3(0.2126, 0.7152, 0.0722)); pc = mix(pc, pl * uTintP / max(dot(uTintP, vec3(0.2126, 0.7152, 0.0722)), 1e-3), uColz);
             float w = uPanoK * (1.0 - smoothstep(0.86, 1.0, pu.y)) * smoothstep(-0.2, 0.6, psi);
             if (uFlat < 0.5) w *= 1.0 - smoothstep(uPanoU * 0.32, uPanoU * 0.5, abs(az));
+            else { float ue = fract(pu.x); w *= smoothstep(0.0, 0.07, ue) * (1.0 - smoothstep(0.93, 1.0, ue)); } // the night photo's ends don't meet: no hard seam in the sky
             pc += u_horSun * pow(cs, 260.0) * 1.2 * uGlow;
             col = mix(col, pc, w);
           }
