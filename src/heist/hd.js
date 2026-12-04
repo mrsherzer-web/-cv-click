@@ -148,6 +148,7 @@
       par, RL, RP, RW, PW, REF, REFI: REF.map((q) => q.clone().invert()), RWI: RW.map((q) => q.clone().invert()), S,
       hipsOff: PW[J.Hips].clone().sub(legPivot), // pelvis joint above the leg pivot
       thigh: PW[J.LeftLeg].distanceTo(PW[J.LeftUpLeg]), shin: PW[J.LeftFoot].distanceTo(PW[J.LeftLeg]), ankle: (PW[J.LeftFoot].y + PW[J.RightFoot].y) / 2,
+      upArm: PW[J.LeftForeArm].distanceTo(PW[J.LeftArm]), foreArm: PW[J.LeftHand].distanceTo(PW[J.LeftForeArm]),
       height: 1.78,
     };
     // locomotion clips (only tracks for joints this skeleton has)
@@ -351,6 +352,7 @@ if ( hdCabOn > 0.0 ) {
       mode: 'ret', lw: new Float32Array(GJ.length), mixQ: GJ.map(() => new T.Quaternion()), mixHip: new T.Vector3(), base: new T.Quaternion(),
       outQ: GJ.map(() => new T.Quaternion()), outHip: new T.Vector3(), snapQ: GJ.map(() => new T.Quaternion()), snapHip: new T.Vector3(),
       fadeT: 1, fading: false, lastKey: null, dt: 0, name: 'idle', baseName: 'idle', look: null, lookW: 0, lookYaw: 0, lookPitch: 0, lookOn: 0,
+      pk: 0, pkA: [0, 0],
     };
     rig._st = st; rig._L = L;
     function frame() { // per-frame clock (several setPose calls in one frame share it)
@@ -443,7 +445,42 @@ if ( hdCabOn > 0.0 ) {
         const wf = footQ.multiply(geo.RW[F]);
         if (!ret && st.lw[Ls] < 1) W[F].copy(t.Wm[F]).slerp(wf, st.lw[Ls]); else W[F].copy(wf);
       }
+      pockets(ret);
       return anyRet;
+    }
+    // ---- the stance of the photo: standing still (the mocap idle) his hands go into the trouser pockets under the hoodie's
+    // hem - wrists at the pocket openings, elbows soft and a little back, the hands folded away inside (the scan has no
+    // finger joints: open, splayed fingers away from the body read as a bind pose). Out again as he walks, when an arm layer
+    // (phone, props, a gesture) takes the arm, or a stock pose plays. rig.pockets = false turns it off.
+    const PK = { E: new T.Vector3(), Tg: new T.Vector3(), d: new T.Vector3(), pole: new T.Vector3(), c: new T.Vector3(), q: new T.Quaternion(), q2: new T.Quaternion(), hq: new T.Quaternion(), pos: GJ.map(() => new T.Vector3()), W: [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()] };
+    const handBusy = () => (rig.phone && rig.phone.visible) || mirrors.some((m) => m.dst.visible);
+    function pockets(ret) {
+      const want = !ret && L && rig.pockets !== false && !handBusy() ? L.w.idle : 0;
+      st.pk += (want - st.pk) * (rig.fade > 0 ? 1 - Math.exp(-st.dt * 5) : 1);
+      if (st.pk < 0.004) { st.pkA[0] = st.pkA[1] = 0; return; }
+      const W = t.W, pos = PK.pos;
+      pos[0].copy(st.outHip);
+      for (let i = 1; i < GJ.length; i++) { const p = geo.par[i]; if (p >= 0) pos[i].copy(geo.RP[i]).multiplyScalar(0.01).applyQuaternion(W[p]).add(pos[p]); }
+      PK.hq.copy(W[0]).multiply(geo.RWI[0]); // the pelvis turn from the scanned rest
+      const la = geo.upArm, lf = geo.foreArm;
+      for (const sd of [1, -1]) {
+        const A = J[sd > 0 ? 'LeftArm' : 'RightArm'], F = A + 1, H = A + 2, Up = J[sd > 0 ? 'LeftUpLeg' : 'RightUpLeg'];
+        const w = st.pk * (1 - st.lw[A]); st.pkA[sd > 0 ? 0 : 1] = w;
+        if (w < 0.004) continue;
+        const S = pos[A], Tg = PK.Tg.set(sd * 0.085, -0.035, 0.095).applyQuaternion(PK.hq).add(pos[Up]); // front pocket opening
+        const d0 = PK.d.copy(Tg).sub(S), dl = d0.length() || 1e-4, d = clamp(dl, Math.abs(la - lf) + 0.01, (la + lf) * 0.985);
+        d0.multiplyScalar(1 / dl);
+        const ca = clamp((la * la + d * d - lf * lf) / (2 * la * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+        const pole = PK.pole.set(sd * 0.55, 0, -1).applyQuaternion(PK.hq); pole.addScaledVector(d0, -pole.dot(d0)).normalize(); // elbows back + out
+        const E = PK.E.copy(S).addScaledVector(d0, la * ca).addScaledVector(pole, la * sa), Wr = PK.c.copy(S).addScaledVector(d0, d);
+        // swing the mocap arm onto the solution (keeps its twist); the hand rides with the forearm
+        const qa = PK.W[0].copy(W[A]), qf = PK.W[1].copy(W[F]), qh = PK.W[2].copy(W[H]);
+        const sw1 = PK.q.setFromUnitVectors(t.v.set(0, 1, 0).applyQuaternion(qa), t.v2.copy(E).sub(S).normalize());
+        qa.premultiply(sw1); qf.premultiply(sw1); qh.premultiply(sw1);
+        const sw2 = PK.q2.setFromUnitVectors(t.v.set(0, 1, 0).applyQuaternion(qf), t.v2.copy(Wr).sub(E).normalize());
+        qf.premultiply(sw2); qh.premultiply(sw2);
+        W[A].slerp(qa, w); W[F].slerp(qf, w); W[H].slerp(qh, w);
+      }
     }
     // Gefen's 2-bone leg IK: hip joint from the posed pelvis, target ankle = proxy shin point (x S), knee toward the proxy knee
     function legIK(sd) {
@@ -485,6 +522,7 @@ if ( hdCabOn > 0.0 ) {
       let e = 1;
       if (st.fading) { e = smooth(0, 1, st.fadeT / Math.max(0.01, rig.fade)); if (e >= 1) st.fading = false; }
       for (let i = 0; i < n; i++) { if (e < 1) bones[i].quaternion.copy(st.snapQ[i]).slerp(st.outQ[i], e); else bones[i].quaternion.copy(st.outQ[i]); }
+      bones[J.LeftHand].scale.setScalar(1 - 0.999 * smooth(0.45, 0.85, st.pkA[0] * e)); bones[J.RightHand].scale.setScalar(1 - 0.999 * smooth(0.45, 0.85, st.pkA[1] * e)); // in the pockets
       const hp = t.v.copy(st.outHip); if (e < 1) hp.lerpVectors(st.snapHip, st.outHip, e);
       bones[0].position.copy(hp).multiplyScalar(100);
       arm.updateMatrixWorld(true);
