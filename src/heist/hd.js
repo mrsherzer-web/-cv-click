@@ -455,7 +455,8 @@ if ( hdCabOn > 0.0 ) {
     const PK = { E: new T.Vector3(), Tg: new T.Vector3(), d: new T.Vector3(), pole: new T.Vector3(), c: new T.Vector3(), q: new T.Quaternion(), q2: new T.Quaternion(), hq: new T.Quaternion(), pos: GJ.map(() => new T.Vector3()), W: [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()] };
     const handBusy = () => (rig.phone && rig.phone.visible) || mirrors.some((m) => m.dst.visible);
     function pockets(ret) {
-      const want = !ret && L && rig.pockets !== false && !handBusy() ? L.w.idle : 0;
+      if (ret) { st.pk = st.pkA[0] = st.pkA[1] = 0; return; } // a stock pose owns the arms (its cross-fade starts from the pockets)
+      const want = L && rig.pockets !== false && !handBusy() ? L.w.idle : 0;
       st.pk += (want - st.pk) * (rig.fade > 0 ? 1 - Math.exp(-st.dt * 5) : 1);
       if (st.pk < 0.004) { st.pkA[0] = st.pkA[1] = 0; return; }
       const W = t.W, pos = PK.pos;
