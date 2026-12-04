@@ -1049,6 +1049,7 @@ if ( hdCabOn > 0.0 ) {
       dispose() {
         [paint, clusterMat, stripMat, ledHead, ledTail, ledRev].forEach((m) => { HHD.live.delete(m); m.dispose(); });
         clusterTex.dispose(); body.updateMatrixWorld = umw;
+        const C = U.cabU(); if (C.owner === rig) { C.owner = null; C.hdCabOn.value = 0; }
         if (voiced && window.HAudio && HAudio.engineVoice) try { HAudio.engineVoice(null); } catch (e) { /* optional */ }
         if (st.cockpit) endCockpit(rig);
       },
