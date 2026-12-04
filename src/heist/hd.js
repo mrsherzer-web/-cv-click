@@ -228,13 +228,62 @@
     opts = opts || {};
     try { return makeGefen(opts); } catch (e) { console.error('HHD.person', e); return null; }
   };
+  // the scan's cloth: the photo baked his black cotton to ~1% albedo, a flat hole in the picture under any light. Per texel
+  // in the shader: dark + unsaturated (hoodie, trousers; not skin, hair, brows or the white print) is lifted to a charcoal
+  // ~2.6%, gets a cotton sheen (a Charlie lobe on every direct light + the environment at grazing angles: the rim of a low
+  // sun / a window behind him) and soaks darker when wet (hdWet; the skin stays skin).
+  const SHEEN_GLSL = `
+uniform float hdLift;
+uniform float hdWet;
+uniform vec3 hdSheen;
+float hdCloth = 0.0;
+float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext g ) {
+  vec3 H = normalize( L + g.viewDir );
+  float nl = saturate( dot( g.normal, L ) ), nv = saturate( dot( g.normal, g.viewDir ) ), nh = saturate( dot( g.normal, H ) );
+  float inv = 1.0 / max( r * r, 0.05 ), d = ( 2.0 + inv ) * pow( max( 1.0 - nh * nh, 0.0 ), inv * 0.5 ) / ( 2.0 * PI );
+  return d * saturate( 1.0 / ( 4.0 * ( nl + nv - nl * nv ) + 1e-4 ) );
+}
+`;
+  function clothShader(m) {
+    const U = { hdLift: { value: 2.4 }, hdWet: { value: 0 }, hdSheen: { value: new T.Color(0.25, 0.235, 0.21) } };
+    m.userData.hdU = U;
+    m.customProgramCacheKey = () => 'hdcloth1';
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      // the hair is as dark as the cotton: whatever the Head joint carries keeps the scan's colour (skin index = GJ order)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHdHead;')
+        .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\nvHdHead = dot( skinWeight, vec4( equal( skinIndex, vec4( ' + J.Head + '.0 ) ) ) );\n#else\nvHdHead = 0.0;\n#endif');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vHdHead;\n' + SHEEN_GLSL)
+        .replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace('\t#ifdef USE_SHEEN\n\t\treflectedLight.directSpecular',
+          '\treflectedLight.directSpecular += hdCloth * ( 1.0 - 0.5 * hdWet ) * irradiance * hdSheenBRDF( material.specularRoughness, directLight.direction, geometry ) * hdSheen;\n\t#ifdef USE_SHEEN\n\t\treflectedLight.directSpecular'))
+        .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  float hdL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), hdMx = max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b );
+  float hdSat = ( hdMx - min( min( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) ) / max( hdMx, 1e-4 );
+  hdCloth = ( 1.0 - smoothstep( 0.022, 0.06, hdL ) ) * ( 1.0 - smoothstep( 0.26, 0.42, hdSat ) ) * ( 1.0 - smoothstep( 0.25, 0.6, vHdHead ) );
+  diffuseColor.rgb *= mix( vec3( 1.0 ), hdLift * mix( 1.0, 0.5, hdWet ) * vec3( 1.1, 1.0, 0.88 ), hdCloth ); // the photo's cotton is a warm, washed black
+}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{
+  float hdF = pow( 1.0 - saturate( dot( geometry.normal, geometry.viewDir ) ), 3.0 );
+  #ifdef USE_ENVMAP
+  vec3 hdEnv = radiance;
+  #else
+  vec3 hdEnv = irradiance * RECIPROCAL_PI;
+  #endif
+  reflectedLight.indirectSpecular += hdCloth * hdF * ( 1.0 - 0.6 * hdWet ) * hdSheen * hdEnv;
+}`);
+    };
+    return m;
+  }
   function makeGefen(opts) {
     const G = HHD._gef, geo = G.geo, t = tmp();
     const root = T.SkeletonUtils.clone(G.scene);
     let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
     const bones = GJ.map((n) => mesh.skeleton.bones.find((b) => b.name === n));
     const arm = bones[0].parent; // 'Armature' (scale 0.01)
-    mesh.material = track(mesh.material.clone()); mesh.material.envMap = envTex();
+    mesh.material = track(clothShader(mesh.material.clone())); mesh.material.envMap = envTex();
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false;
     const group = new T.Group(); group.name = 'person-gefen'; group.add(root);
     const shadow = blob(0.8, 0.8, 0.85); group.add(shadow);
@@ -1132,7 +1181,8 @@
     rig.wet = 0; rig.drip = 0;
     rig.setWet = (k) => {
       k = clamp(+k || 0, 0, 1); rig.wet = k; rig.drip = k;
-      mat.color.copy(base.color).multiplyScalar(lerp(1, 0.62, k)); mat.roughness = lerp(base.rough, 1.1, k); mat.envMapIntensity = lerp(base.env, 0.62, k); // soaked cotton: darker, a dull sheen (not leather)
+      const U = mat.userData.hdU; if (U) U.hdWet.value = k; // soaked cotton (the shader: cloth texels only): darker, less sheen
+      mat.color.copy(base.color).multiplyScalar(lerp(1, U ? 0.93 : 0.62, k)); mat.roughness = lerp(base.rough, 1.1, k); mat.envMapIntensity = lerp(base.env, 0.62, k); // wet skin / hair: a touch darker, glossier
       if (robe) { robe.material[0].color.setRGB(1, 1, 1).multiplyScalar(lerp(0.93, 0.74, k)); robe.material[0].roughness = lerp(0.96, 0.82, k); }
       return rig;
     };
