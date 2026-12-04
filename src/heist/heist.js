@@ -714,7 +714,7 @@ const Heist = {
       HHud.setSpeed(v && this.state === 'play' ? Math.abs(v.vF) * 3.6 : null);
       HHud.setWanted(HAI.wanted, !HAI.seen && HAI.wanted > 0);
       const px = v ? v.x : this.state === 'vault' ? -170 : p.x, pz = v ? v.z : this.state === 'vault' ? -35 : p.z;
-      this._radarT = (this._radarT || 0) - dt; HHud.radarVisible(this.state !== 'vault' && this.state !== 'interior' && !this.camOverride);
+      this._radarT = (this._radarT || 0) - dt; HHud.radarVisible(this.state !== 'vault' && this.state !== 'interior' && (!this.camOverride || !!this.camOverride.radar)); // (a play camera can keep it: .radar)
       if (this._radarT <= 0 && this.state !== 'vault' && this.state !== 'interior') {
         this._radarT = 1 / 30;
         const blips = HMission.blips();

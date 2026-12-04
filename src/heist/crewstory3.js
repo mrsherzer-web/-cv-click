@@ -41,15 +41,15 @@
     c3_tipT: 'טיפ: בחדשות נוגעים בבדיחה כדי לבחור. בנוקס, הכפתור 👁 מחליף למבט מתוך הקוקפיט.',
     c3_n_gefen: 'גפן', c3_n_cop: 'משטרה', c3_n_tv: 'ערוץ 99', c3_r_gefen: 'הטייקון', c3_phone: '📞',
     c3_nameG: 'גפן אלמקייס', c3_whereG: 'אושן דרייב · שעת הזהב', c3_whereD: 'קי איילנד · בין ערביים',
-    c3_o_car: 'היכנסו לנוקס', c3_o_escape: 'צאו מהמלכוד', c3_o_club: 'סעו לקורלינה ותיעלמו למסוק', c3_o_gate: 'דרך השער של הקורלינה, בלי להאט',
+    c3_o_car: 'היכנסו לנוקס', c3_o_escape: 'צאו מהמלכוד', c3_o_club: 'סעו לקורלינה: שם המסוק מאבד אתכם', c3_o_gate: 'דרך השער של הקורלינה, בלי להאט',
     c3_o_back: 'חזרו לנוקס', c3_o_villa: 'סעו לווילה של גפן בקי איילנד', c3_o_lux: 'חזרו לאוטו של עידו',
     c3_p_enter: 'להיכנס לנוקס', c3_view: '👁', c3_skipNews: 'דלגו על החדשות ⏭',
     c3_helpWalk: 'WASD תנועה · Shift ריצה · E כניסה לרכב · עכבר מבט', c3_helpWalkT: 'ג׳ויסטיק: תנועה · 🚗 כניסה לרכב · גרירה: מבט',
     c3_helpDrive: 'WASD נהיגה · S רוורס · רווח בלם יד · V קוקפיט · Esc הפסקה', c3_helpDriveT: 'ג׳ויסטיק: נהיגה (למטה: רוורס) · ⛔ בלם יד · 👁 קוקפיט',
-    c3_helpLux: 'WASD נהיגה · רווח בלם יד · 1 / 2 החלפה בין עידו להדר', c3_helpLuxT: 'ג׳ויסטיק: נהיגה · ⛔ בלם יד · הפרצופים למעלה: החלפה',
-    c3_hintCar: 'הנוקס חונה ליד המדרכה. גשו לדלת הנהג', c3_hintBox: 'רוורס החוצה, ואז סביבם', c3_hintGate: 'השער של הקורלינה משמאל: היכנסו בו בגז',
-    c3_block: 'מחסום על השדרה! ימינה, דרך העיר', c3_timeWarn: 'כל העיר נסגרת עליכם! עוד דקה', c3_lock_car: 'גפן יושב מאחורה. הנוף שלו', c3_lock_now: 'לא עכשיו',
-    c3_f_time: 'סגרו את כל השדרה', c3_f_pool: 'המועדון נסגר. מצאו אותו', c3_caught: 'תפסו את גפן', c3_burn: 'האוטו הזה גמור', c3_sand: 'החול בולע את הנוקס! חזרו לכביש',
+    c3_helpLux: 'WASD נהיגה · רווח בלם יד · E יציאה · 2 הדר / 3 עידו: החלפה (מחוץ לאוטו)', c3_helpLuxT: 'ג׳ויסטיק: נהיגה · ⛔ בלם יד · הפרצופים למעלה: החלפה',
+    c3_hintCar: 'הנוקס חונה ליד המדרכה. גשו לדלת הנהג', c3_hintBox: 'צאו ברוורס ועקפו אותם', c3_hintGate: 'השער של הקורלינה משמאל: היכנסו בו בגז',
+    c3_block: 'מחסום על השדרה! ימינה, דרך העיר', c3_timeWarn: 'כל העיר נסגרת עליכם! עוד דקה', c3_lock_car: 'גפן יושב מאחורה ונהנה מהנוף', c3_lock_now: 'לא עכשיו',
+    c3_f_time: 'סגרו את כל השדרה', c3_f_pool: 'השוטרים סגרו את המועדון ותפסו אותו', c3_caught: 'תפסו את גפן', c3_burn: 'האוטו הזה גמור', c3_sand: 'החול בולע את הנוקס! חזרו לכביש',
     // the boulevard
     c3_g1: 'שנייה, יואב. מביאים לי קפה.', c3_g2: 'קפה?! יש מעליך מסוק בשידור חי!', c3_g3: 'אז שיצלם את הפרופיל הטוב שלי.',
     c3_g4: 'גפן. לאוטו. עכשיו.', c3_g5: 'אתה לחוץ, אחי. זה לא בריא.',
@@ -60,27 +60,27 @@
     c3_y2: 'המסוק של ערוץ 99 מראה לשוטרים איפה אתה. כל עוד הוא רואה אותך, הם לא עוזבים.',
     c3_h1: 'אחי, אתה נראה מעולה בטלוויזיה! תנופף!',
     c3_y3: 'יש מחסום על השדרה. ימינה, לתוך העיר. אני מחזיר אותך לים.',
-    c3_y4: 'בקצה הצפוני של החוף יש מועדון, הקורלינה. בריכה עם דק מקורה. מתחת לגג המסוק עיוור.',
+    c3_y4: 'בקצה הצפוני של החוף יש מועדון, הקורלינה. יש שם בריכה עם דק מקורה. מתחת לגג, המסוק לא רואה כלום.',
     c3_g8: 'הקורלינה? יש לי שם שולחן קבוע.',
     c3_d1: 'יש שם בריכה? כי אם יש בריכה, אני בא.',
     c3_n1: 'בשידור כתוב "חשוד מסוכן". גפן, אתה חשוד מסוכן!', c3_g9: 'מסוכן? אני בקושי ער.',
-    c3_i1: 'איי! תיזהר על האוטו! …סליחה. רפלקס של נהג.',
+    c3_i1: 'איי! תיזהר עם האוטו! …סליחה. רפלקס של נהג.',
     c3_y5: 'הנה השער של הקורלינה, משמאל! אל תאט!', c3_g10: 'רגע. אמרת לא להאט?', c3_y6: 'אמרתי לחנות מתחת לגג! לא לק—',
     c3_tv1: 'הרכב החשוד נוסע צפונה על אושן דרייב, ואנחנו איתו בשידור חי.',
     // the pool
     c3_p1: '…חניתי.', c3_p2: 'הטלפון נרטב. סוף סוף קצת שקט.',
-    c3_p3: 'עידו והדר מחכים ביציאה לרחוב. רק לא לרוץ.', c3_h2: 'עידו ואני כבר בדרך אליך. נחכה ביציאה של המועדון לרחוב, באוטו השחור.',
+    c3_p3: 'עידו והדר מחכים ביציאה לרחוב. רק לא לרוץ.', c3_h2: 'עידו ואני בדרך. נחכה לך באוטו השחור, ביציאה מהמועדון לרחוב.',
     c3_p4: 'חלוק, משקפיים. עכשיו אני סתם עוד עשיר ליד בריכה.',
     // the pickup + the drive
     c3_k1: 'מה אתה לובש?!', c3_k2: 'חלוק של הקורלינה. חמישה כוכבים.', c3_k2w: 'קפוצ׳ון רטוב. אל תשאל.',
     c3_k3: 'ואיפה הנוקס?', c3_k4: 'בבריכה.', c3_k5: '…בבריכה. אוטו של שלושה מיליון. בבריכה.',
     c3_k6: 'יש לי עוד שניים. סע, עידו. לקי איילנד.',
-    c3_v1: 'יואב, נהוראי ודולב במונית מאחורינו. דולב כבר שאל את הנהג אם יש אצלך בריכה.', c3_v2: 'יש שתיים.',
+    c3_v1: 'יואב, נהוראי ודולב במונית מאחורינו. דולב כבר שואל אם יש לך בריכה.', c3_v2: 'יש שתיים.',
     c3_v3: 'גפן, אתה מרטיב לי את המושבים. זה עור.', c3_v4: 'תשלח לי חשבון.', c3_v5: 'אני אשלח. עם מע״מ.',
     c3_v6: 'תגיד, למה בכלל רדפו אחריך?', c3_v7: 'חניתי באדום־לבן.', c3_v8: 'ובשביל זה מסוק?!', c3_v9: 'זה היה האדום־לבן של תחנת המשטרה.',
     c3_v10: 'האורות על הצוק, בסוף הגשר. זה הבית.', c3_v11: 'זה לא בית. זה שכונה.', c3_v12: 'חכו שתשמעו מה יש לי להציע לכם בפנים.',
     c3_sw1: 'הדר?! מי אישר לך לנהוג באוטו שלי?', c3_sw2: 'גפן אמר שמותר.', c3_sw3: 'לא אמרתי כלום. אני נהנה מהנוף.',
-    c3_exit: 'עידו, אני בחלוק באמצע הרחוב. אל תשאיר אותי פה.',
+    c3_exit: 'אני בחלוק באמצע הרחוב. אל תשאירו אותי פה.', c3_exitW: 'אני רטוב, בקפוצ׳ון, באמצע הרחוב. אל תשאירו אותי פה.',
     // results
     c3_passed: 'המשימה הושלמה', c3_respect: 'כבוד', c3_resTitle: 'גפן', c3_resText: 'המטוס באוויר. לוס אנג׳לס מחכה.',
     c3_r_jokes: 'בדיחות שהצחיקו', c3_r_jokesV: '{n} מתוך {m}', c3_r_chase: 'זמן המרדף', c3_r_cops: 'ניידות על הזנב', c3_r_heli: 'המסוק ראה אותך',
@@ -97,12 +97,12 @@
     c3_tipT: 'Tip: tap a joke to pick it during the news. In the NOX, the 👁 button switches to the cockpit view.',
     c3_n_gefen: 'Gefen', c3_n_cop: 'Police', c3_n_tv: 'Channel 99', c3_r_gefen: 'The Tycoon', c3_phone: '📞',
     c3_nameG: 'Gefen Elmakayes', c3_whereG: 'Ocean Drive · golden hour', c3_whereD: 'Key Island · dusk',
-    c3_o_car: 'Get in the NOX', c3_o_escape: 'Break out of the box', c3_o_club: 'Drive to the CORALINA and lose the chopper', c3_o_gate: "Through the CORALINA's gate, don't slow down",
+    c3_o_car: 'Get in the NOX', c3_o_escape: 'Break out of the box', c3_o_club: "Get to the CORALINA: that's where the chopper loses you", c3_o_gate: "Through the CORALINA's gate, don't slow down",
     c3_o_back: 'Get back to the NOX', c3_o_villa: "Drive to Gefen's villa on Key Island", c3_o_lux: "Get back to Ido's car",
     c3_p_enter: 'Get in the NOX', c3_view: '👁', c3_skipNews: 'Skip the news ⏭',
     c3_helpWalk: 'WASD move · Shift run · E get in · mouse look', c3_helpWalkT: 'Stick: move · 🚗 get in · drag: look',
     c3_helpDrive: 'WASD drive · S reverse · Space handbrake · V cockpit · Esc pause', c3_helpDriveT: 'Stick: drive (down: reverse) · ⛔ handbrake · 👁 cockpit',
-    c3_helpLux: 'WASD drive · Space handbrake · 1 / 2 switch between Ido and Hadar', c3_helpLuxT: 'Stick: drive · ⛔ handbrake · the faces up top: switch',
+    c3_helpLux: 'WASD drive · Space handbrake · E get out · 2 Hadar / 3 Ido: switch (out of the car)', c3_helpLuxT: 'Stick: drive · ⛔ handbrake · the faces up top: switch',
     c3_hintCar: "The NOX is parked at the kerb. Go to the driver's door", c3_hintBox: 'Reverse out, then around them', c3_hintGate: "The CORALINA's gate is on the left: take it at speed",
     c3_block: 'Roadblock on the boulevard! Right, through the city', c3_timeWarn: 'The whole city is closing in! One minute', c3_lock_car: "Gefen's in the back seat. Enjoying the view", c3_lock_now: 'Not now',
     c3_f_time: 'They sealed the whole boulevard', c3_f_pool: 'They locked the club down and found him', c3_caught: 'They got Gefen', c3_burn: 'This car is done', c3_sand: 'The sand is swallowing the NOX! Back on the road',
@@ -120,19 +120,19 @@
     c3_n1: 'The caption says "dangerous suspect". Gefen, you\'re a dangerous suspect!', c3_g9: "Dangerous? I'm barely awake.",
     c3_i1: "Ow! Watch the car! …sorry. Driver's reflex.",
     c3_y5: "That's the CORALINA's gate, on the left! Don't slow down!", c3_g10: "Wait. Did you say don't slow down?", c3_y6: 'I said park under the roof! Not ju—',
-    c3_tv1: 'The suspect vehicle is heading north on Ocean Drive, and we are with it live.',
+    c3_tv1: "The suspect vehicle is heading north on Ocean Drive, and we're following it live.",
     c3_p1: '…parked.', c3_p2: "My phone's soaked. Finally, some quiet.",
     c3_p3: "Ido and Hadar are waiting at the street exit. Just don't run.", c3_h2: "Ido and I are on our way. We'll wait at the club's street exit, in the black car.",
     c3_p4: "A robe, shades. Now I'm just another rich guy by a pool.",
     c3_k1: 'What are you wearing?!', c3_k2: 'A CORALINA robe. Five stars.', c3_k2w: "A wet hoodie. Don't ask.",
-    c3_k3: "And where's the NOX?", c3_k4: 'In the pool.', c3_k5: '…in the pool. A three-million car. In the pool.',
+    c3_k3: "And where's the NOX?", c3_k4: 'In the pool.', c3_k5: '…in the pool. A three-million-dollar car. In the pool.',
     c3_k6: 'I have two more. Drive, Ido. Key Island.',
-    c3_v1: 'Yoav, Nehorai and Dolev are in a cab behind us. Dolev already asked the driver if you have a pool.', c3_v2: 'I have two.',
+    c3_v1: "Yoav, Nehorai and Dolev are in a cab behind us. Dolev's already asking if you have a pool.", c3_v2: 'I have two.',
     c3_v3: "Gefen, you're soaking my seats. That's leather.", c3_v4: 'Send me the bill.', c3_v5: 'I will. Plus tax.',
     c3_v6: 'So why were they even chasing you?', c3_v7: 'I parked on a red-and-white kerb.', c3_v8: 'And that gets you a helicopter?!', c3_v9: "It was the police station's red-and-white kerb.",
     c3_v10: "The lights on the cliff, end of the bridge. That's the house.", c3_v11: "That's not a house. That's a neighbourhood.", c3_v12: "Wait till you hear what I'm offering you inside.",
     c3_sw1: 'Hadar?! Who said you could drive my car?', c3_sw2: 'Gefen said it was fine.', c3_sw3: "I said nothing. I'm enjoying the view.",
-    c3_exit: "Ido, I'm in a bathrobe in the middle of the street. Don't leave me here.",
+    c3_exit: "I'm in a bathrobe in the middle of the street. Don't leave me here.", c3_exitW: "I'm soaked, in a hoodie, in the middle of the street. Don't leave me here.",
     c3_passed: 'MISSION PASSED', c3_respect: 'RESPECT', c3_resTitle: 'GEFEN', c3_resText: 'Wheels up. Los Angeles is waiting.',
     c3_r_jokes: 'Jokes that landed', c3_r_jokesV: '{n} of {m}', c3_r_chase: 'Chase time', c3_r_cops: 'Cruisers on your tail', c3_r_heli: 'The chopper had eyes on you',
     c3_r_jump: 'The pool jump', c3_r_jumpV: '{n} km/h', c3_r_disguise: 'The disguise', c3_dis1: 'Robe and shades, nobody noticed', c3_dis2: 'Robe and shades, spotted anyway', c3_dis3: 'A wet hoodie, in style', c3_dis4: 'A wet hoodie, and they chased you',
@@ -222,7 +222,7 @@ const HCrewStory3 = {
     if (window.HAudio) { try { if (HAudio.engineVoice) HAudio.engineVoice(null); if (HAudio.underwater) HAudio.underwater(0, 0); if (HAudio.muffle) HAudio.muffle(0); if (HAudio.jet) HAudio.jet({ on: false }); HAudio.ambience(0, {}); } catch (e) {} }
     this.dropGefen();
     this.shotS = null; this.mod = null; this.car = null; this.lux = null; this.rb = []; this.box = null; this.chase = null; this.rider = null; this.pk = null;
-    if (HHud.el) HHud.el.classList.remove('c3-cine', 'c3-drive', 'c3-quiet', 'c3-sky');
+    if (HHud.el) HHud.el.classList.remove('c3-cine', 'c3-drive', 'c3-quiet', 'c3-sky', 'c3-on', 'c3-car');
     if (this.$ && this.$.root) this.$.root.remove();
     this.$ = null; this._objSig = ''; this._mk = '';
     const r = document.getElementById('hresults'); if (r && r.classList.contains('c3-res')) r.remove();
@@ -521,7 +521,11 @@ const HCrewStory3 = {
   afterNews(r) {
     if (!this.active || this.step !== 'news') return;
     this.newsRes = r || { jokes: 0, picks: [] };
-    if (!(r && r.skipped)) { try { localStorage.setItem('kotc_crew3_seen', '1'); } catch (e) {} }
+    // the skip (offered once the news was watched to the end) keeps that watch's jokes: a convenience, not a penalty
+    try {
+      if (!(r && r.skipped)) { localStorage.setItem('kotc_crew3_seen', '1'); if (r) localStorage.setItem('kotc_crew3_jokes', JSON.stringify({ n: r.jokes || 0, m: (r.picks || []).length })); }
+      else if (!r.jokes) { const k = JSON.parse(localStorage.getItem('kotc_crew3_jokes') || 'null'); if (k) this.newsRes = Object.assign({}, r, { jokes: k.n || 0, pickN: k.m || 0 }); }
+    } catch (e) {}
     this.step = 'newsOut'; HHud.fade(1, 0);
     this.at(0, () => this.startSwitch(false)); // after HNews has finished its own frame
   },
@@ -802,6 +806,7 @@ const HCrewStory3 = {
     const S = P.said, HP = window.HPool;
     if (HP && HP.phase === 'search' && !S.cops) { S.cops = 1; this.say('gefen', 'c3_p3', 2.4); }
     if (HP && HP.disguised && !S.robe) { S.robe = 1; this.say('gefen', 'c3_p4', 1.4); this.music(undefined, 2); }
+    if (H.camOverride && H.camOverride !== this._camFn && !H.camOverride.radar) H.camOverride.radar = true; // the club's play camera keeps the radar: Ido's blip at the street exit
     if (this.flags.noPool) { this.poolExit({}); return; }
     if (P.t > this.C.POOL_T) this.fail('caught', 'c3_f_pool');
   },
@@ -943,7 +948,7 @@ const HCrewStory3 = {
     H.todTarget = 0.94 - 0.5 * this.dusk; H.todRate = 0.8;
     if (!this.inLux()) {
       this.setObj('villa', 'c3_o_lux'); this.marker(v.x, v.z, 0x4da3ff);
-      if (!F.exitLine && !this.subs.some(q => q.key === 'c3_exit')) { F.exitLine = true; this.subs.unshift({ id: 'gefen', key: 'c3_exit', delay: 0.4, when: () => this.step === 'toVilla' && !this.inLux() }); }
+      if (!F.exitLine && !this.subs.some(q => q.key === 'c3_exit' || q.key === 'c3_exitW')) { F.exitLine = true; this.subs.unshift({ id: 'gefen', key: (this.poolRes || {}).disguised ? 'c3_exit' : 'c3_exitW', delay: 0.4, when: () => this.step === 'toVilla' && !this.inLux() }); }
       return;
     }
     this.setObj('villa'); this.marker(C.VILLA.x, C.VILLA.z);
@@ -1049,8 +1054,8 @@ const HCrewStory3 = {
     this.music('flight', 1);
     const score = this.score(), tm = Math.max(0, (H.time || 0) - (st.t0 || 0));
     let best = 0, isNew = false;
-    try { localStorage.setItem('kotc_crew3_done', '1'); best = +(localStorage.getItem('kotc_crew3_best') || 0); if (score > best) { localStorage.setItem('kotc_crew3_best', String(score)); isNew = true; } } catch (e) {}
-    const picks = (n.picks || []).length || 4, seenPct = s.chaseT > 0 ? Math.round(100 * HX.clamp(s.seenT / s.chaseT, 0, 1)) : 0;
+    try { localStorage.setItem('kotc_crew3_done', '1'); best = +(localStorage.getItem('kotc_crew3_best') || 0); if (score > best) { localStorage.setItem('kotc_crew3_best', String(score)); isNew = best > 0; } } catch (e) {} // (a record only when an earlier best was beaten)
+    const picks = n.pickN || (n.picks || []).length || (window.HNews && HNews.JOKES ? HNews.JOKES.length : 5), seenPct = s.chaseT > 0 ? Math.round(100 * HX.clamp(s.seenT / s.chaseT, 0, 1)) : 0;
     const dis = p.disguised ? (p.spotted ? 'c3_dis2' : 'c3_dis1') : (p.spotted ? 'c3_dis4' : 'c3_dis3'), cl = this.closingLine();
     const L = x => this.ltr(x);
     const card = id => { const f = this.FACE[id], pos = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0; return `<i style="--ac:${this.ACC[id]};background-image:url(assets/${f[0]}.jpg);background-size:${f[2] * 100}% 100%;background-position:${pos}% 0%"></i>`; };
@@ -1157,6 +1162,7 @@ const HCrewStory3 = {
   #hhud.c3-sky #c3-ui .c3-lb { transform:scaleY(0); }
   #hhud.c3-cine > .hh-obj, #hhud.c3-cine > .hh-tr, #hhud.c3-cine > .hh-speed, #hhud.c3-cine > .hh-help, #hhud.c3-cine > .hh-prompt, #hhud.c3-cine > .hh-bl, #hhud.c3-cine > .hh-tl,
   #hhud.c3-quiet > .hh-obj, #hhud.c3-quiet > .hh-tr, #hhud.c3-quiet > .hh-speed, #hhud.c3-quiet > .hh-help, #hhud.c3-quiet > .hh-prompt, #hhud.c3-quiet > .hh-bl, #hhud.c3-quiet > .hh-tl, #hhud.c3-quiet > .hh-toasts { opacity:0 !important; transition:opacity .3s; }
+  #hhud.c3-on .hh-money { display:none; }
   #hhud .bc-pip { inset-inline-end:auto; right:auto; left:22px; bottom:118px; } #hhud.c3-cine .bc-pip, #hhud.c3-quiet .bc-pip { visibility:hidden; }
   #c3-ui .c3-sub { position:absolute; left:50%; bottom:64px; max-width:860px; width:max-content; display:flex; align-items:center; gap:12px; padding:7px 18px 8px 8px; border-radius:12px;
     background:rgba(8,6,14,.7); box-shadow:0 6px 18px rgba(0,0,0,.35); font:600 21px/1.3 var(--body); color:#fff; text-shadow:0 2px 3px #000;
@@ -1202,7 +1208,7 @@ const HCrewStory3 = {
     const root = document.createElement('div'); root.id = 'c3-ui';
     root.innerHTML = `<div class="c3-lb t"></div><div class="c3-lb b"></div><div class="c3-sub"><i></i><span><b></b><span></span></span></div>
       <button class="c3-skip" type="button" hidden></button><button class="c3-news" type="button" hidden></button><button class="c3-view" type="button" hidden></button>`;
-    HHud.el.appendChild(root);
+    HHud.el.appendChild(root); HHud.el.classList.add('c3-on');
     const q = s => root.querySelector(s);
     this.$ = { root, sub: q('.c3-sub'), subF: q('.c3-sub i'), subN: q('.c3-sub b'), subT: q('.c3-sub span span'), skip: q('.c3-skip'), news: q('.c3-news'), view: q('.c3-view') };
     this.$.skip.textContent = t('skip'); this.$.news.textContent = t('c3_skipNews'); this.$.view.textContent = t('c3_view');
