@@ -2130,7 +2130,7 @@
     // named framings: [px, py, pz, lx, ly, lz, fov] + a second pose the camera drifts to over the shot
     SHOTS: {
       establish: { a: [30, 16, 44, 4, 1.5, -5, 40], b: [19, 10, 31, 5, 1.2, -6, 40], dur: 4.8, dof: 34 },
-      court: { a: [4.8, 1.3, -14.3, 7.9, 1.35, -19.2, 44], b: [4.95, 1.32, -14.6, 7.6, 1.4, -17.2, 42], dur: 7.6, dofOn: 'gefen' },
+      court: { a: [3.6, 1.45, -28.6, 8.6, 1.9, -13.0, 50], b: [4.3, 1.42, -25.4, 8.2, 1.75, -13.4, 44], dur: 7.6, dof: 11, dofR: 10 }, // behind them, the lit house ahead: they walk up to it and turn round
       vest: { a: [6.2, 1.52, -8.85, 11.4, 1.05, -10.75, 40], b: [6.55, 1.5, -8.95, 11.4, 1.05, -10.75, 39], dur: 5.4, dof: 4.6, dofR: 5.5 },
       grArrive: { a: [8.6, 1.65, 1.3, 5.2, 1.35, -5.0, 48], b: [7.9, 1.6, 0.5, 5.2, 1.3, -5.0, 48], dur: 10.5, dofOn: 'gefen' },
       // screenshot framings (HVilla.shot(name))

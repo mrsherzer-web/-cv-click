@@ -1210,9 +1210,10 @@ const HCrewStory3 = {
   #c3-ui .c3-sub.ph { border:1px solid rgba(255,255,255,.16); } #c3-ui .c3-sub.ph i { border-style:dashed; }
   #c3-ui .c3-sub b { color:var(--ac, #fff); font-weight:900; margin-inline-end:8px; white-space:nowrap; }
   #hhud.touch #c3-ui .c3-sub { bottom:104px; max-width:640px; font-size:19px; }
-  /* a phone at the wheel: the chase camera puts the car in the lower middle, so the radio talks from the top band */
-  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub { top:16%; bottom:auto; max-width:50%; font-size:16px; padding-block:4px 5px; transform-origin:top center; transform:translate(-50%, -6px) scale(var(--u)); }
-  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub.on { transform:translate(-50%, 0) scale(var(--u)); }
+  /* a phone at the wheel: the chase camera puts the car in the lower middle, so the radio talks from the side, under the top band */
+  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub { top:28%; bottom:auto; left:auto; right:1.5%; max-width:36%; font-size:15px; padding-block:4px 5px; transform-origin:top right; transform:translateY(-6px) scale(var(--u)); }
+  [dir="rtl"] #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub { right:auto; left:1.5%; transform-origin:top left; }
+  #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub.on { transform:scale(var(--u)); }
   #hhud.touch.c3-car:not(.c3-cine) #c3-ui .c3-sub i { width:32px; height:32px; }
   #hhud.c3-cine.touch #c3-ui .c3-sub { bottom:66px; }
   #c3-ui button { position:absolute; pointer-events:auto; font:800 15px/1 var(--body, system-ui); color:#fff; border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.6); cursor:pointer; }
