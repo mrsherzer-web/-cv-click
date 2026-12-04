@@ -44,7 +44,7 @@
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, {
     pl_jumpHint: 'תעלו מהירות! דרך השער, ישר לבריכה',
-    pl_jumpSlow: 'צריך תאוצה — תחזרו אחורה ותיכנסו בגז',
+    pl_jumpSlow: 'לא מספיק מהר — סעו אחורה, קחו תאוצה ותיכנסו בגז',
     pl_swim: 'שוחים לשפה — ועולים החוצה',
     pl_climb: 'לצאת מהבריכה',
     pl_cart: 'חלוק + משקפי שמש',
@@ -57,7 +57,7 @@
     pl_spotted: 'זיהו אתכם! רוצו ליציאה!',
     pl_lost: 'איבדו אתכם... תירגעו',
     pl_caught: 'תפסו את גפן',
-    pl_disguised: 'חלוק + משקפיים: אתם עוד אורח',
+    pl_disguised: 'חלוק ומשקפי שמש: סתם עוד אורח',
     pl_hoodie: 'קפוצ׳ון שחור ורטוב: בדיוק מה שהם מחפשים',
     pl_calm: 'לא לרוץ ליד שוטרים',
     pl_exit: 'החוצה',
@@ -88,8 +88,8 @@
     pl_lost: 'They lost you... stay calm',
     pl_caught: 'Gefen got caught',
     pl_disguised: 'Robe + shades: just another guest',
-    pl_hoodie: 'A wet black hoodie: exactly what they are looking for',
-    pl_calm: 'Do not run near the cops',
+    pl_hoodie: "A wet black hoodie: exactly what they're looking for",
+    pl_calm: "Don't run near the cops",
     pl_exit: 'Out',
     pl_megaphone: 'Police! Nobody move!',
     pl_cop1: 'Anyone seen a guy in a black hoodie?',

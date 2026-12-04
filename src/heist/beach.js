@@ -40,7 +40,7 @@ Object.assign(I18N.he, {
   bc_live: 'שידור חי', bc_ch: 'ערוץ 99', bc_chase: 'מרדף משטרתי · אושן דרייב', bc_chase2: 'מסוק החדשות מעל החוף', bc_lost: 'אבד קשר עין',
 });
 Object.assign(I18N.en, {
-  bc_live: 'LIVE', bc_ch: 'CHANNEL 99', bc_chase: 'POLICE CHASE · OCEAN DRIVE', bc_chase2: 'NEWS CHOPPER OVER THE BEACH', bc_lost: 'VISUAL LOST',
+  bc_live: 'LIVE', bc_ch: 'CHANNEL 99', bc_chase: 'POLICE CHASE · OCEAN DRIVE', bc_chase2: 'NEWS CHOPPER OVER THE BEACH', bc_lost: 'LOST VISUAL',
 });
 
 const HBeach = {
