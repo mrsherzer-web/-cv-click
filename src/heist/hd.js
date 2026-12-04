@@ -244,6 +244,47 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
   return d * saturate( 1.0 / ( 4.0 * ( nl + nv - nl * nv ) + 1e-4 ) );
 }
 `;
+  // the NOX cabin light: the cockpit sits under a black roof in the shadow of a low sun, so the cabin materials and the
+  // HD driver get the light that comes in through the glass by hand - a sky bounce (strongest on what faces up / forward,
+  // the windscreen) + the instrument glow off the cluster - gated to the cockpit car's cabin box (hdCabInv: world -> body)
+  // while the camera is inside (hdCabOn). Shared uniforms: one cockpit at a time.
+  function cabU() {
+    if (!HHD._cab) HHD._cab = { hdCabOn: { value: 0 }, hdCabInv: { value: new T.Matrix4() }, hdCabFill: { value: new T.Color(0, 0, 0) }, hdCabGlow: { value: new T.Color(0.2, 0.36, 0.5) }, hdCabGlowP: { value: new T.Vector3(0.4, 0.86, 0.47) }, owner: null };
+    return HHD._cab;
+  }
+  const CAB_DECL = `
+uniform float hdCabOn;
+uniform mat4 hdCabInv;
+uniform vec3 hdCabFill;
+uniform vec3 hdCabGlow;
+uniform vec3 hdCabGlowP;
+`;
+  const CAB_MAIN = `
+if ( hdCabOn > 0.0 ) {
+  vec3 hdCW = cameraPosition + geometry.position * mat3( viewMatrix );
+  vec3 hdCB = ( hdCabInv * vec4( hdCW, 1.0 ) ).xyz;
+  float hdIn = hdCabOn * ( 1.0 - smoothstep( 0.74, 0.9, abs( hdCB.x ) ) ) * smoothstep( -0.05, 0.12, hdCB.y ) * ( 1.0 - smoothstep( 1.13, 1.25, hdCB.y ) )
+    * smoothstep( -0.8, -0.55, hdCB.z ) * ( 1.0 - smoothstep( 1.0, 1.25, hdCB.z ) );
+  if ( hdIn > 0.0 ) {
+    vec3 hdCN = normalize( mat3( hdCabInv ) * ( geometry.normal * mat3( viewMatrix ) ) );
+    float hdSky = 0.3 + 0.7 * saturate( 0.55 * hdCN.y + 0.45 * hdCN.z + 0.3 );
+    vec3 hdG = hdCabGlowP - hdCB; float hdGd = length( hdG );
+    float hdGl = saturate( dot( hdCN, hdG / max( hdGd, 1e-3 ) ) * 0.65 + 0.35 ) / ( 1.0 + hdGd * hdGd * 14.0 );
+    reflectedLight.indirectDiffuse += hdIn * material.diffuseColor * ( hdCabFill * hdSky + hdCabGlow * hdGl );
+  }
+}
+`;
+  function cabLit(m, key) {
+    const prev = m.onBeforeCompile, C = cabU();
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(m, sh, r);
+      for (const k of ['hdCabOn', 'hdCabInv', 'hdCabFill', 'hdCabGlow', 'hdCabGlowP']) sh.uniforms[k] = C[k];
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CAB_DECL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + CAB_MAIN);
+    };
+    const pk = m.customProgramCacheKey && m.customProgramCacheKey !== T.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+    m.customProgramCacheKey = () => (pk ? pk() : '') + '|' + key;
+    return m;
+  }
   function clothShader(m) {
     const U = { hdLift: { value: 2.4 }, hdWet: { value: 0 }, hdSheen: { value: new T.Color(0.25, 0.235, 0.21) } };
     m.userData.hdU = U;
@@ -283,7 +324,7 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
     let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
     const bones = GJ.map((n) => mesh.skeleton.bones.find((b) => b.name === n));
     const arm = bones[0].parent; // 'Armature' (scale 0.01)
-    mesh.material = track(clothShader(mesh.material.clone())); mesh.material.envMap = envTex();
+    mesh.material = track(cabLit(clothShader(mesh.material.clone()), 'hdcab1')); mesh.material.envMap = envTex();
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false;
     const group = new T.Group(); group.name = 'person-gefen'; group.add(root);
     const shadow = blob(0.8, 0.8, 0.85); group.add(shadow);
@@ -571,7 +612,7 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
   // the NOX lives in the second block below (shares these helpers)
   function prepNox(n) { if (HHD._prepNox) HHD._prepNox(n); }
   HHD._T = () => T;
-  HHD._u = { clamp, lerp, smooth, envTex, track, shrink, blob };
+  HHD._u = { clamp, lerp, smooth, envTex, track, shrink, blob, cabU, cabLit };
 })();
 
 /* ======================================================================================================== the NOX */
@@ -769,6 +810,8 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
       glass: U.track(new T.MeshStandardMaterial({ color: 0x06080b, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, envMap: env, envMapIntensity: 1.4 })),
       screen: U.track(new T.MeshBasicMaterial({ map: screenTex() })),
     };
+    for (const k of ['carbon', 'suede', 'red']) U.cabLit(M[k], 'hdcab1');
+    M.carbon.color.setScalar(1.7); M.suede.color.setScalar(1.9); // black Alcantara / carbon still reflect ~3% (the canvas maps alone sat at ~1%)
     const S = LAY.seat, th = LAY.recline;
     // ---- the tub: floor, sills, the tunnel + centre stack, the rear bulkhead
     const carbon = [], suede = [], metal = [], red = [];
@@ -985,7 +1028,11 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
         d.rotation.set(e * LAY.doorUp, 0, (s === 'L' ? -1 : 1) * e * LAY.doorOut);
         cabinVis(); return rig;
       },
-      setCockpit(on) { st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); cabinVis(); return rig; },
+      setCockpit(on) {
+        st.cockpit = !!on; shellIn.visible = !!on; uni.hdCut.value = on ? 1 : 0; if (!on) occupantHead(null); cabinVis();
+        const C = U.cabU(); if (on) C.owner = rig; else if (C.owner === rig) { C.owner = null; C.hdCabOn.value = 0; }
+        return rig;
+      },
       // speed m/s, rpm 0..1, gear label; throttled redraw
       setGauges(spd, rpm, gear) {
         spd = Math.abs(spd || 0);
@@ -1040,6 +1087,17 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
     freshBody(rig); r.boneWorld('Head', CV.e); rig.body.worldToLocal(CV.e);
     return CV.e.set(CV.e.x, CV.e.y + 0.075, CV.e.z + 0.085);
   }
+  // the light through the glass: the scene's sky (hemisphere) + a share of the sun bounced off the dash, scaled for the
+  // dark cabin materials (and the ground-contact AO the realism pass puts on everything below 1.5 m)
+  function cabinLight(rig) {
+    const C = U.cabU(), H = HHD.H || window.Heist, Lt = H && H.lights;
+    C.owner = rig; C.hdCabOn.value = 1; C.hdCabInv.value.copy(rig._uni.hdInv.value);
+    const f = C.hdCabFill.value.setRGB(0, 0, 0);
+    if (Lt && Lt.hemi) f.copy(Lt.hemi.color).multiplyScalar(Lt.hemi.intensity * 3);
+    if (Lt && Lt.sun) { const c = Lt.sun.color, i = Lt.sun.intensity * 0.6; f.r += (0.75 * c.r + 0.25) * i; f.g += (0.75 * c.g + 0.25) * i; f.b += (0.75 * c.b + 0.25) * i; } // the whole glowing sky, not only the disc
+    const k = HHD.cabK || 1; f.multiplyScalar(k); C.hdCabGlow.value.setRGB(0.2, 0.36, 0.5).multiplyScalar(Math.sqrt(k)); // (HHD.cabK: a tuning hook)
+    C.hdCabGlowP.value.set(LAY.seat[0], 0.86, 0.47);
+  }
   HHD.cockpitCam = function (car, cam, dt, o) {
     const rig = car && (car.rig || car);
     if (!rig || !rig.isNox) return false;
@@ -1071,6 +1129,7 @@ float hdSheenBRDF( const in float r, const in vec3 L, const in GeometricContext 
     rig._occupantHead(mode === 'pov' ? rig.driver() : null);
     freshBody(rig);
     rig._uni.hdInv.value.copy(rig.body.matrixWorld).invert();
+    cabinLight(rig);
     CV.a.set(e[0], e[1], e[2]).applyMatrix4(rig.body.matrixWorld); CV.b.set(t[0], t[1], t[2]).applyMatrix4(rig.body.matrixWorld);
     rig.body.getWorldQuaternion(CV.q); CV.u.set(0, 1, 0).applyQuaternion(CV.q);
     cam.position.copy(CV.a); cam.up.copy(CV.u); cam.lookAt(CV.b); cam.up.set(0, 1, 0);
