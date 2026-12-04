@@ -10,8 +10,19 @@ const skyVS = `
   }`;
 const skyFS = `
   uniform vec3 uZenith, uHorizon, uWest, uEast, uMoonDir, uSunDir;
-  uniform float uStars, uMoon, uDawn, uTime, uSun, uRedSky;
+  uniform float uStars, uMoon, uDawn, uTime, uSun, uRedSky, uClouds;
   varying vec3 vDir;
+  float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; }
+    return s;
+  }
   float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   vec3 hash33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
   void main() {
@@ -30,8 +41,28 @@ const skyFS = `
     col += vec3(0.25, 0.32, 0.45) * uDawn * smoothstep(-0.1, 0.6, h) * 0.6;
     // fires reflected on the smoke above Katzir
     col += vec3(0.25, 0.05, 0.02) * uRedSky * exp(-max(h, 0.0) * 4.0);
+    // clouds: one high sheet of broken cloud, projected on a plane and drifting slowly. It takes
+    // its colour from whatever lights the sky right now: town glow and moon at night, the low
+    // sun at dusk and dawn, the fires in the frozen second.
+    float cloud = 0.0;
+    if (uClouds > 0.01 && h > 0.0) {
+      vec2 uv = d.xz / (h + 0.16);
+      vec2 flow = vec2(uTime * 0.006, uTime * 0.0025);
+      float n = fbm(uv * 0.5 + flow) * 0.74 + fbm(uv * 1.9 - flow * 1.7 + 5.3) * 0.26;
+      cloud = smoothstep(0.66 - 0.3 * uClouds, 0.94 - 0.3 * uClouds, n * 1.06) * smoothstep(0.0, 0.14, h);
+      float thin = 1.0 - cloud * 0.65;
+      vec3 cc = mix(uHorizon, uZenith, 0.3) * 1.7 + vec3(0.012, 0.013, 0.016) + (uWest * west + uEast * east) * 0.45 * (0.3 + low);
+      float toMoon = max(0.0, dot(d, normalize(uMoonDir)));
+      cc += vec3(0.11, 0.12, 0.15) * uMoon * (0.18 + pow(toMoon, 8.0) * 1.6) * thin;
+      cc += (vec3(0.26, 0.26, 0.3) + vec3(0.9, 0.46, 0.24) * (0.15 + eastDawn) * thin) * uDawn * 0.8;
+      float toSun = max(0.0, dot(d, normalize(uSunDir)));
+      cc += vec3(1.5, 0.72, 0.3) * uSun * (0.12 + pow(toSun, 3.0)) * thin;
+      cc += vec3(0.42, 0.1, 0.035) * uRedSky * (0.35 + low) * thin;
+      col = mix(col, cc, cloud * 0.88);
+    }
+    float clear = 1.0 - cloud;
     // stars
-    if (uStars > 0.01 && h > -0.02) {
+    if (uStars > 0.01 && h > -0.02 && clear > 0.02) {
       vec3 p = d * 260.0;
       vec3 cell = floor(p);
       float r = hash13(cell);
@@ -41,11 +72,11 @@ const skyFS = `
         float tw = 0.65 + 0.35 * sin(uTime * (1.5 + r * 6.0) + r * 120.0);
         float b = smoothstep(0.12, 0.0, dist) * (r - 0.972) * 38.0 * tw;
         vec3 sc = mix(vec3(0.75, 0.82, 1.0), vec3(1.0, 0.9, 0.75), hash13(cell + 7.0));
-        col += sc * b * uStars * smoothstep(-0.02, 0.15, h) * (1.0 - uDawn);
+        col += sc * b * uStars * smoothstep(-0.02, 0.15, h) * (1.0 - uDawn) * clear;
       }
       // faint milky way band
       float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.2, 0.92))) * 3.2, 2.0));
-      col += vec3(0.05, 0.055, 0.07) * band * uStars * smoothstep(0.0, 0.3, h) * (1.0 - uDawn) * (0.6 + 0.4 * hash13(floor(d * 90.0)));
+      col += vec3(0.05, 0.055, 0.07) * band * uStars * smoothstep(0.0, 0.3, h) * (1.0 - uDawn) * (0.6 + 0.4 * hash13(floor(d * 90.0))) * clear;
     }
     // crescent moon
     if (uMoon > 0.01) {
@@ -57,14 +88,14 @@ const skyFS = `
       vec3 sh = normalize(md + sideDir * R * 0.7 + vec3(0.0, R * 0.45, 0.0));
       float shadow = smoothstep(R * 0.98, R * 0.9, acos(clamp(dot(d, sh), -1.0, 1.0)));
       float lit = disk * (1.0 - shadow);
-      col += vec3(1.4, 1.3, 1.05) * lit * uMoon * 3.0;
+      col += vec3(1.4, 1.3, 1.05) * lit * uMoon * 3.0 * (1.0 - cloud * 0.85);
       col += vec3(0.2, 0.22, 0.28) * exp(-a * 35.0) * uMoon * 0.5;
     }
     // sun at the very end
     if (uSun > 0.01) {
       vec3 sd = normalize(uSunDir);
       float a = acos(clamp(dot(d, sd), -1.0, 1.0));
-      col += vec3(8.0, 5.0, 2.4) * smoothstep(0.03, 0.024, a) * uSun;
+      col += vec3(8.0, 5.0, 2.4) * smoothstep(0.03, 0.024, a) * uSun * (1.0 - cloud * 0.7);
       col += vec3(1.0, 0.55, 0.25) * exp(-a * 9.0) * uSun * 0.8;
     }
     gl_FragColor = vec4(col, 1.0);
@@ -153,6 +184,9 @@ export class Sky {
       },
       uRedSky: {
         value: 0,
+      },
+      uClouds: {
+        value: 0.5,
       },
       uTime: {
         value: 0,
