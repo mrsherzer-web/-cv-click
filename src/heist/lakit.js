@@ -1390,6 +1390,7 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
       c.shadowBlur = 0; c.globalAlpha = 1; c.strokeStyle = '#ffffff'; c.lineWidth = 2.2; c.strokeText(text, 0, 0); }, { clamp: true });
     const mpp = size / (px * 0.72), wM = W * mpp, hM = Hh * mpp, grp = new T.Group(), g = new T.PlaneGeometry(wM, hM); this._geos.push(g);
     const m = new T.MeshBasicMaterial(Object.assign({ map: tx, color: new T.Color(2.6, 2.6, 2.6), side: T.DoubleSide, fog: false }, blendAdd(T))); this._mats.push(m);
+    m.onBeforeCompile = sh => { sh.uniforms.lkLamp = U.lamp; sh.fragmentShader = 'uniform float lkLamp;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 0.3 + 0.7 * lkLamp;'); }; m.customProgramCacheKey = () => 'lkNeon'; // a tube reads in daylight, glows after dark
     const me = new T.Mesh(g, m); me.renderOrder = 12; me.userData.rlSkip = true; grp.add(me); grp.userData.neon = me; grp.userData.size = [Math.min(tw, W) * mpp, size * 1.5];
     if (o.back) { const b = new Geo(); b.col('#0c0c10').rm(0.7, 0.2); const bw = Math.min(tw, W) * mpp + 0.1, bh = size * 1.7; b.box(0, -bh / 2, -0.05, bw, bh, 0.06); const bm = this.mesh(b, 'paint'); grp.add(bm); }
     return grp;
@@ -1408,7 +1409,7 @@ void main() { vU = uv * 2.0 - 1.0; vC = color; vec4 p = vec4( position, 1.0 );
   p = instanceMatrix * p;
 #endif
   gl_Position = projectionMatrix * modelViewMatrix * p; }`, fragmentShader: `uniform float lkLamp; varying vec2 vU; varying vec3 vC;
-void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 2.2 ); gl_FragColor = vec4( vC * a * lkLamp, 1.0 ); }`, depthA: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, blendAdd(TH))));
+void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 ); gl_FragColor = vec4( vC * a * lkLamp, 1.0 ); }`, depthA: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, blendAdd(TH))));
   const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
   const hash3 = (x, y, z, s) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + s * 4.1) * 43758.5453; return v - Math.floor(v); };
@@ -1506,7 +1507,7 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 2.2 );
     g.col('#70757a').rm(0.4, 0.6); const i0 = g.nv(); g.sph(0, h + 0.02, arm - 0.1, 0.17, 0.085, 0.42, 8, 4); void i0;
     g.col(lc).rm(0.3, 0, 9, 1).box(0, h - 0.075, arm - 0.02, 0.2, 0.03, 0.42);
     if (o.banner !== false && r() > 0.5) { g.col(['#c8321e', '#1c4f8a', '#b86ad8'][(r() * 3) | 0]).rm(0.8, 0); g.quad2([0.1, h * 0.52, 0], [0.75, h * 0.52, 0], [0.75, h * 0.52 + 1.5, 0], [0.1, h * 0.52 + 1.5, 0]); g.col('#8a8e90').tube([[0, h * 0.52 + 1.5, 0], [0.8, h * 0.52 + 1.5, 0]], 0.015, 4, {}); }
-    poolQuad(pg, 0, arm * 0.7, h * 1.25, lc, 0.5); return [[g, 'paint'], [pg, 'pool']];
+    if (o.pool !== false) { poolQuad(pg, 0, arm * 0.85, h * 1.3, lc, 0.5); if (o.kerb) for (let i = 1; i < pg.p.length; i += 3) pg.p[i] -= o.kerb; } return [[g, 'paint'], [pg, 'pool']];
   };
   PROPS.signal = (o, r) => { // a signal on a mast arm over the road (+z); o.state 'red' | 'amber' | 'green' | 'off'
     const g = new Geo(), st = o.state || 'red', arm = o.arm || 6.5, h = 5.6, on = { red: 0, amber: 1, green: 2 }[st];
