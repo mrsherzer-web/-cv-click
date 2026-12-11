@@ -482,7 +482,7 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     if (opts.sky !== false) {
       sky = L.sky = new T.Mesh(skyGeo, this.shader({ uniforms: SU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: T.BackSide, depthWrite: false, depthA: 1 }));
       sky.frustumCulled = false; sky.renderOrder = -1000; sky.name = 'lk-sky'; sky.userData.rlSkip = true; sky.matrixAutoUpdate = false; scene.add(sky);
-      const gm = this.shader({ uniforms: { uC: { value: new T.Color() }, uA: { value: 0 }, uSize: { value: 100 } }, vertexShader: GLARE_VS, fragmentShader: GLARE_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+      const gm = this.shader(Object.assign({ uniforms: { uC: { value: new T.Color() }, uA: { value: 0 }, uSize: { value: 100 } }, vertexShader: GLARE_VS, fragmentShader: GLARE_FS, depthA: false }, blendAdd(T)));
       const gg = new T.PlaneGeometry(2, 2); this._geos.push(gg);
       glare = L.glare = new T.Mesh(gg, gm); glare.frustumCulled = false; glare.renderOrder = 900; glare.userData.rlSkip = true; glare.name = 'lk-glare'; scene.add(glare);
     }
@@ -641,6 +641,277 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
       if (this._ap) for (const m of this._ap.keys()) { if (m.defines && m.defines.LK_AP !== undefined) { const d = Object.assign({}, m.defines); delete d.LK_AP; m.defines = d; m.needsUpdate = true; } }
       this._ap = null;
     } catch (e) { console.error(e); }
+  };
+
+  /* ============================================================ fx: pooled particles, tracers, flash lights, decals */
+  const blendPre = T => ({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
+  const blendAdd = T => ({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
+  // 4 x 4 sprite atlas: 0-3 soft puffs, 4 spark, 5 chunk, 6 shell, 7 shard, 8 drop, 9 flash star, 10 ring, 11 leaf, 12 streak
+  function partAtlas() {
+    if (K._texC.part) return K._texC.part;
+    return K._texC.part = K.ctex(256, 256, (c, w, h) => {
+      const r = rng(77), cell = (i, f) => { c.save(); c.translate((i % 4) * 64 + 32, Math.floor(i / 4) * 64 + 32); f(); c.restore(); };
+      for (let i = 0; i < 4; i++) cell(i, () => { // puffs: a few overlapping soft blobs
+        for (let k = 0; k < 9; k++) { const a = r() * 6.283, d = k ? r() * 13 : 0, x = Math.cos(a) * d, y = Math.sin(a) * d, R = 30 - d - r() * 6;
+          const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(255,255,255,' + (k ? 0.34 : 0.6) + ')'); g.addColorStop(0.55, 'rgba(255,255,255,0.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, 6.3); c.fill(); }
+      });
+      cell(4, () => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 28); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.85)'); g.addColorStop(0.6, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-32, -32, 64, 64); });
+      cell(5, () => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-18, -8); c.lineTo(-4, -20); c.lineTo(16, -12); c.lineTo(20, 6); c.lineTo(6, 19); c.lineTo(-14, 14); c.closePath(); c.fill(); c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.moveTo(-4, -20); c.lineTo(16, -12); c.lineTo(2, 0); c.closePath(); c.fill(); });
+      cell(6, () => { const g = c.createLinearGradient(0, -8, 0, 8); g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#c8c8c8'); g.addColorStop(1, '#6a6a6a'); c.fillStyle = g; c.fillRect(-22, -8, 44, 16); c.fillStyle = '#444'; c.fillRect(18, -8, 4, 16); });
+      cell(7, () => { c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.moveTo(-20, 14); c.lineTo(2, -22); c.lineTo(20, 10); c.closePath(); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); });
+      cell(8, () => { const g = c.createRadialGradient(-5, -6, 1, 0, 0, 22); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.5)'); g.addColorStop(0.9, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 22, 0, 6.3); c.fill(); });
+      cell(9, () => { c.globalCompositeOperation = 'lighter'; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + r() * 0.5, L = 16 + r() * 15; c.save(); c.rotate(a); const g = c.createLinearGradient(0, 0, L, 0); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(0, -5); c.lineTo(L, 0); c.lineTo(0, 5); c.fill(); c.restore(); }
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 14); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-32, -32, 64, 64); c.globalCompositeOperation = 'source-over'; });
+      cell(10, () => { const g = c.createRadialGradient(0, 0, 14, 0, 0, 30); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.72, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-32, -32, 64, 64); });
+      cell(11, () => { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 0, 22, 9, 0.5, 0, 6.3); c.fill(); });
+      cell(12, () => { const g = c.createLinearGradient(-30, 0, 30, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.8, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-30, -3, 60, 6); });
+    }, { srgb: false, clamp: true });
+  }
+  // 4 x 2 decal atlas: 0 concrete hole, 1 metal hole, 2 wood, 3 glass crack, 4 dirt pock, 5 scorch, 6 plain dark dot, 7 chip
+  function decalAtlas() {
+    if (K._texC.decal) return K._texC.decal;
+    return K._texC.decal = K.ctex(512, 256, (c, w, h) => {
+      const r = rng(41), cell = (i, f) => { c.save(); c.translate((i % 4) * 128 + 64, Math.floor(i / 4) * 128 + 64); f(); c.restore(); };
+      const hole = (R, col) => { const g = c.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, col); g.addColorStop(0.7, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 6.3); c.fill(); };
+      cell(0, () => { c.fillStyle = 'rgba(190,186,176,0.75)'; c.beginPath(); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, R = 30 + r() * 22; c.lineTo(Math.cos(a) * R, Math.sin(a) * R); } c.closePath(); c.fill(); hole(34, 'rgba(70,66,60,0.55)'); hole(15, 'rgba(8,8,8,0.96)'); });
+      cell(1, () => { hole(30, 'rgba(210,214,220,0.85)'); hole(21, 'rgba(60,60,64,0.9)'); hole(13, 'rgba(0,0,0,1)'); c.strokeStyle = 'rgba(20,20,20,0.5)'; c.lineWidth = 2; for (let k = 0; k < 5; k++) { const a = r() * 6.283; c.beginPath(); c.moveTo(Math.cos(a) * 16, Math.sin(a) * 16); c.lineTo(Math.cos(a) * 44, Math.sin(a) * 44); c.stroke(); } });
+      cell(2, () => { c.strokeStyle = 'rgba(232,206,160,0.85)'; c.lineWidth = 4; for (let k = 0; k < 9; k++) { const y = -20 + r() * 40, L = 18 + r() * 34; c.beginPath(); c.moveTo(-L, y * 0.4); c.lineTo(L, y * 0.4 + r() * 6 - 3); c.stroke(); } hole(13, 'rgba(10,6,2,0.97)'); });
+      cell(3, () => { c.strokeStyle = 'rgba(245,252,255,0.9)'; for (let k = 0; k < 13; k++) { const a = k / 13 * 6.283 + r() * 0.3; let x = Math.cos(a) * 7, y = Math.sin(a) * 7; c.lineWidth = 1.6 + r(); c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 4; j++) { const d = 13 + r() * 6, a2 = a + (r() - 0.5) * 0.7; x += Math.cos(a2) * d; y += Math.sin(a2) * d; c.lineTo(x, y); } c.stroke(); }
+        c.lineWidth = 1.2; for (const R of [18, 32]) { c.beginPath(); for (let k = 0; k <= 13; k++) { const a = k / 13 * 6.283, rr = R + r() * 6; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.stroke(); } hole(8, 'rgba(0,0,0,0.9)'); });
+      cell(4, () => { hole(34, 'rgba(40,30,20,0.5)'); hole(18, 'rgba(18,12,8,0.85)'); });
+      cell(5, () => { for (let k = 0; k < 16; k++) { const a = r() * 6.283, d = r() * 22, R = 22 + r() * 18, x = Math.cos(a) * d, y = Math.sin(a) * d; const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); } });
+      cell(6, () => { hole(26, 'rgba(10,10,10,0.9)'); });
+      cell(7, () => { c.fillStyle = 'rgba(205,200,190,0.8)'; c.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, R = 18 + r() * 22; c.lineTo(Math.cos(a) * R, Math.sin(a) * R); } c.closePath(); c.fill(); hole(10, 'rgba(30,30,30,0.9)'); });
+    }, { clamp: true });
+  }
+  const P_VS = `attribute vec4 aPos; attribute vec4 aCol; attribute vec4 aMisc; attribute vec3 aVel;
+varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+#include <fog_pars_vertex>
+void main() {
+  vec4 mvPosition = viewMatrix * vec4( aPos.xyz, 1.0 );
+  vec2 c = position.xy; float s = aPos.w;
+  if ( aMisc.w > 0.0 ) {
+    vec3 vv = ( viewMatrix * vec4( aVel, 0.0 ) ).xyz; vec2 dir = normalize( vv.xy + vec2( 1e-5, 0.0 ) );
+    float len = s * ( 1.0 + aMisc.w * length( vv ) );
+    mvPosition.xy += dir * c.x * len + vec2( -dir.y, dir.x ) * c.y * s;
+  } else { float cr = cos( aMisc.x ), sr = sin( aMisc.x ); mvPosition.xy += vec2( c.x * cr - c.y * sr, c.x * sr + c.y * cr ) * s; }
+  gl_Position = projectionMatrix * mvPosition;
+  float f = aMisc.y; vUv = vec2( ( mod( f, 4.0 ) + uv.x ) * 0.25, ( 3.0 - floor( f * 0.25 ) + uv.y ) * 0.25 );
+  vCol = aCol; vAdd = aMisc.z;
+  #include <fog_vertex>
+}`;
+  const P_FS = `uniform sampler2D tAtlas; uniform vec3 uAmb, uSunC; uniform float uGain;
+varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+#include <fog_pars_fragment>
+void main() {
+  vec4 t = texture2D( tAtlas, vUv );
+  float a = t.a * vCol.a; if ( a < 0.004 ) discard;
+  vec3 c = t.rgb * vCol.rgb * mix( uAmb + uSunC * 0.3 + 0.03, vec3( uGain ), vAdd );
+  #ifdef USE_FOG
+    #ifdef FOG_EXP2
+      float ff = 1.0 - exp( -fogDensity * fogDensity * fogDepth * fogDepth );
+      c = mix( c, fogColor * ( 1.0 - vAdd ), ff );
+    #endif
+  #endif
+  gl_FragColor = vec4( c * a, a * ( 1.0 - vAdd ) );
+}`;
+  const T_VS = `attribute vec3 aA; attribute vec3 aB; attribute vec4 aC; varying vec3 vC; varying vec2 vQ;
+void main() {
+  vec4 a = viewMatrix * vec4( aA, 1.0 ), b = viewMatrix * vec4( aB, 1.0 );
+  float k = position.x + 0.5; vec4 p = mix( b, a, k );
+  vec3 dir = normalize( a.xyz - b.xyz + vec3( 0.0, 0.0, 1e-5 ) );
+  vec3 side = normalize( cross( dir, normalize( p.xyz ) ) + vec3( 1e-6, 0.0, 0.0 ) );
+  float w = max( aC.w, -p.z * 0.0011 );
+  p.xyz += side * position.y * w * 2.0;
+  gl_Position = projectionMatrix * p; vC = aC.rgb; vQ = vec2( k, position.y * 2.0 );
+}`;
+  const T_FS = `uniform float uGain; varying vec3 vC; varying vec2 vQ;
+void main() { float e = 1.0 - abs( vQ.y ); float a = e * e * ( 0.15 + 0.85 * vQ.x * vQ.x ) * ( 1.0 - smoothstep( 0.92, 1.0, vQ.x ) );
+  gl_FragColor = vec4( vC * a * uGain + vec3( 1.0 ) * a * a * a * uGain * 0.6, 1.0 ); }`;
+  const D_VS = `attribute vec4 aCol; varying vec2 vUv; varying vec4 vCol;
+#include <fog_pars_vertex>
+void main() { vUv = uv; vCol = aCol; vec4 mvPosition = viewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+  const D_FS = `uniform sampler2D tAtlas; uniform vec3 uAmb, uSunC; varying vec2 vUv; varying vec4 vCol;
+#include <fog_pars_fragment>
+void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a < 0.01 ) discard;
+  vec3 c = t.rgb * vCol.rgb * ( uAmb + uSunC * 0.45 + 0.02 );
+  #if defined( USE_FOG ) && defined( FOG_EXP2 )
+    c = lkFog( c, vLkV );
+  #endif
+  gl_FragColor = vec4( c * a, a ); }`;
+  //            frame add  grav  drag  s0     s1    life  alpha speed stretch spin  colour (linear)
+  const PK = {
+    dust:   [0, 0, 0.5, 2.4, 0.22, 1.0, 0.9, 0.5, 1.6, 0, 1.2, [0.42, 0.4, 0.36]],
+    smoke:  [0, 0, -1.2, 0.8, 0.5, 2.6, 2.6, 0.55, 1.2, 0, 0.6, [0.035, 0.035, 0.04]],
+    fire:   [0, 1, -2.4, 1.5, 0.45, 1.25, 0.5, 0.9, 1.6, 0, 1.5, [3.4, 1.25, 0.28]],
+    spark:  [12, 1, 9.8, 0.5, 0.03, 0.018, 0.5, 1.0, 7.0, 0.05, 0, [4.0, 2.3, 0.7]],
+    debris: [5, 0, 9.8, 0.25, 0.07, 0.07, 1.3, 1.0, 4.5, 0, 9, [0.3, 0.29, 0.27]],
+    shell:  [6, 0, 9.8, 0.2, 0.03, 0.03, 1.6, 1.0, 2.4, 0, 16, [0.95, 0.72, 0.3]],
+    glass:  [7, 0.3, 9.8, 0.35, 0.06, 0.06, 1.3, 0.9, 4.0, 0, 11, [0.75, 0.92, 1.0]],
+    water:  [8, 0.25, 9.8, 0.5, 0.05, 0.09, 0.8, 0.8, 3.6, 0, 0, [0.75, 0.86, 0.95]],
+    flash:  [9, 1, 0, 0, 0.5, 0.7, 0.07, 1.0, 0, 0, 0, [3.5, 2.6, 1.3]],
+    ring:   [10, 1, 0, 0, 0.6, 5.0, 0.28, 0.7, 0, 0, 0, [2.2, 1.6, 1.0]],
+    leaf:   [11, 0, 3.0, 1.6, 0.05, 0.05, 1.5, 1.0, 2.6, 0, 7, [0.1, 0.24, 0.06]],
+  };
+  const MATFX = { // impact recipe per surface: [kind, n, colour | null] x 2, decal cell (-1 none), decal tint
+    concrete: [['dust', 4, [0.46, 0.44, 0.4]], ['debris', 3, [0.42, 0.4, 0.37]], 0], metal: [['spark', 7, null], ['dust', 1, [0.3, 0.3, 0.32]], 1],
+    wood: [['debris', 4, [0.5, 0.36, 0.2]], ['dust', 2, [0.52, 0.42, 0.3]], 2], glass: [['glass', 6, null], ['spark', 1, [1.5, 1.8, 2.0]], 3],
+    dirt: [['dust', 5, [0.3, 0.22, 0.14]], ['debris', 2, [0.22, 0.16, 0.1]], 4], plant: [['leaf', 5, null], ['dust', 1, [0.2, 0.3, 0.12]], -1],
+    body: [['dust', 3, [0.6, 0.56, 0.52]], ['debris', 1, [0.25, 0.22, 0.2]], -1], water: [['water', 7, null], ['dust', 2, [0.8, 0.85, 0.9]], -1],
+    sand: [['dust', 6, [0.6, 0.5, 0.36]], ['debris', 1, [0.5, 0.42, 0.3]], 4],
+  };
+  const QCAP = { high: [3000, 256, 160, 4], med: [1500, 128, 96, 2], low: [600, 64, 48, 0] };
+  const EMPTY = {};
+
+  K.fx = function (scene) {
+    if (scene.userData.lkFx) return scene.userData.lkFx;
+    const T = TH, caps = QCAP[this.q] || QCAP.high, MAX = caps[0], DMAX = caps[1], TMAX = caps[2], NL = caps[3];
+    let cap = MAX, dcap = DMAX, qk = this.q === 'high' ? 1 : this.q === 'med' ? 0.7 : 0.45, nl = NL;
+    // ---- particles (CPU simulated, one instanced draw)
+    const ST = 20, P = new Float32Array(MAX * ST); let n = 0, wr = 0;
+    // 0-2 pos, 3-5 vel, 6 age, 7 life, 8 s0, 9 s1, 10 rot, 11 vrot, 12-14 rgb, 15 alpha, 16 frame, 17 add, 18 grav, 19 drag (stretch + floor in side arrays)
+    const PSt = new Float32Array(MAX), PFl = new Float32Array(MAX);
+    const quad = new T.PlaneGeometry(1, 1), ig = new T.InstancedBufferGeometry(); ig.index = quad.index; ig.setAttribute('position', quad.attributes.position); ig.setAttribute('uv', quad.attributes.uv);
+    const aPos = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), aCol = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), aMisc = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), aVel = new T.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+    for (const a of [aPos, aCol, aMisc, aVel]) a.setUsage(T.DynamicDrawUsage);
+    ig.setAttribute('aPos', aPos); ig.setAttribute('aCol', aCol); ig.setAttribute('aMisc', aMisc); ig.setAttribute('aVel', aVel); ig.instanceCount = 0;
+    const pm = this.shader(Object.assign({ uniforms: { tAtlas: { value: partAtlas() }, uAmb: U.amb, uSunC: U.sunC, uGain: U.gainE }, vertexShader: P_VS, fragmentShader: P_FS, fog: true, depthA: false, side: T.DoubleSide }, blendPre(T)));
+    const pmesh = new T.Mesh(ig, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 20; pmesh.name = 'lk-fx-p'; pmesh.userData.rlSkip = true; scene.add(pmesh);
+    // ---- tracers
+    const TR = new Float32Array(TMAX * 12); let nt = 0; // 0-2 origin, 3-5 dir, 6 dist, 7 head, 8 speed, 9 len, (10 unused) + colour in attr
+    const tg = new T.InstancedBufferGeometry(); tg.index = quad.index; tg.setAttribute('position', quad.attributes.position);
+    const aA = new T.InstancedBufferAttribute(new Float32Array(TMAX * 3), 3), aB = new T.InstancedBufferAttribute(new Float32Array(TMAX * 3), 3), aC = new T.InstancedBufferAttribute(new Float32Array(TMAX * 4), 4), TC = new Float32Array(TMAX * 4);
+    for (const a of [aA, aB, aC]) a.setUsage(T.DynamicDrawUsage); tg.setAttribute('aA', aA); tg.setAttribute('aB', aB); tg.setAttribute('aC', aC); tg.instanceCount = 0;
+    const tm = this.shader(Object.assign({ uniforms: { uGain: U.gainE }, vertexShader: T_VS, fragmentShader: T_FS, depthA: false, side: T.DoubleSide }, blendAdd(T)));
+    const tmesh = new T.Mesh(tg, tm); tmesh.frustumCulled = false; tmesh.renderOrder = 21; tmesh.name = 'lk-fx-t'; tmesh.userData.rlSkip = true; scene.add(tmesh);
+    // ---- decals (a ring of quads in one mesh)
+    const dg = new T.BufferGeometry(), dP = new T.BufferAttribute(new Float32Array(DMAX * 12), 3), dU = new T.BufferAttribute(new Float32Array(DMAX * 8), 2), dC = new T.BufferAttribute(new Float32Array(DMAX * 16), 4), di = new Uint16Array(DMAX * 6);
+    for (let i = 0; i < DMAX; i++) di.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    for (const a of [dP, dU, dC]) a.setUsage(T.DynamicDrawUsage); dg.setAttribute('position', dP); dg.setAttribute('uv', dU); dg.setAttribute('aCol', dC); dg.setIndex(new T.BufferAttribute(di, 1));
+    const dm = this.shader(Object.assign({ uniforms: { tAtlas: { value: decalAtlas() }, uAmb: U.amb, uSunC: U.sunC }, vertexShader: D_VS, fragmentShader: D_FS, fog: true, depthA: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, blendPre(T)));
+    const dmesh = new T.Mesh(dg, dm); dmesh.frustumCulled = false; dmesh.renderOrder = 5; dmesh.name = 'lk-fx-d'; dmesh.userData.rlSkip = true; scene.add(dmesh);
+    let dw = 0, dn = 0, dDirty = false;
+    // ---- flash lights: made once, parked at 0
+    const lights = [], LT = new Float32Array(Math.max(1, NL) * 3); // remaining, life, base
+    for (let i = 0; i < NL; i++) { const l = new T.PointLight(0xffffff, 0, 16, 2); l.name = 'lk-fx-l' + i; l.position.set(0, -1000, 0); scene.add(l); lights.push(l); }
+    const rnd = Math.random;
+    function emit(k, x, y, z, vx, vy, vz, size, life, col, alpha, floor) {
+      let i; if (n < cap) i = n++; else { i = wr++ % cap; }
+      const o = i * ST, d = PK[k];
+      P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = vx; P[o + 4] = vy; P[o + 5] = vz; P[o + 6] = 0; P[o + 7] = life * (0.75 + rnd() * 0.5);
+      P[o + 8] = d[4] * size; P[o + 9] = d[5] * size; P[o + 10] = rnd() * 6.283; P[o + 11] = (rnd() - 0.5) * 2 * d[10];
+      const c = col || d[11], v = 0.82 + rnd() * 0.36; P[o + 12] = c[0] * v; P[o + 13] = c[1] * v; P[o + 14] = c[2] * v; P[o + 15] = alpha * d[7];
+      P[o + 16] = d[0] === 0 ? (rnd() * 4) | 0 : d[0]; P[o + 17] = d[1]; P[o + 18] = d[2]; P[o + 19] = d[3]; PSt[i] = d[9]; PFl[i] = floor === undefined ? -1e9 : floor;
+    }
+    const XF = { power: 4, life: 0.28 }, C_HOT = [4.5, 3.2, 1.6], C_CHAR = [0.12, 0.11, 0.1];
+    function up(x, y, z, r, cnt, kind, sp, size, life, col, vyK) { for (let i = 0; i < cnt; i++) { const a = rnd() * 6.283, e = rnd() * 1.4, c = Math.cos(e), v = sp * (0.35 + rnd() * 0.9); emit(kind, x + Math.cos(a) * r * 0.12, y + 0.2 + rnd() * r * 0.1, z + Math.sin(a) * r * 0.12, Math.cos(a) * c * v, Math.sin(e) * v * vyK + 0.4, Math.sin(a) * c * v, size * (0.7 + rnd() * 0.7), life, col, 1, y); } }
+    const fx = {
+      scene, lights,
+      burst(kind, x, y, z, o) {
+        o = o || EMPTY; const d = PK[kind]; if (!d) return;
+        const nn = Math.max(1, Math.round((o.n || 6) * (o.n === 1 ? 1 : qk))), dir = o.dir, spread = o.spread !== undefined ? o.spread : dir ? 0.5 : 1, sp = o.speed !== undefined ? o.speed : d[8], size = o.size || 1, life = o.life || d[6];
+        const col = o.color !== undefined && o.color !== null ? lin(o.color) : null;
+        let dx = 0, dy = 1, dz = 0; if (dir) { const l = Math.hypot(dir[0], dir[1], dir[2]) || 1; dx = dir[0] / l; dy = dir[1] / l; dz = dir[2] / l; }
+        for (let i = 0; i < nn; i++) {
+          // a random unit vector blended with the direction by `spread` (1 = any direction)
+          const u = rnd() * 2 - 1, a = rnd() * 6.283, s = Math.sqrt(1 - u * u); let vx = s * Math.cos(a), vy = u, vz = s * Math.sin(a);
+          vx = dx + (vx - dx) * spread; vy = dy + (vy - dy) * spread; vz = dz + (vz - dz) * spread; const l = Math.hypot(vx, vy, vz) || 1, v = sp * (0.45 + rnd() * 0.8) / l;
+          emit(kind, x, y, z, vx * v, vy * v, vz * v, size * (0.7 + rnd() * 0.6), life, col, 1, o.floor);
+        }
+      },
+      impact(mat, x, y, z, nx, ny, nz, scale) {
+        const R = MATFX[mat] || MATFX.concrete, s = scale || 1;
+        for (let j = 0; j < 2; j++) { const e = R[j], d = PK[e[0]], cnt = Math.max(1, Math.round(e[1] * qk * Math.min(2, s)));
+          for (let i = 0; i < cnt; i++) { const sp = d[8] * (0.4 + rnd() * 0.9) * (0.7 + 0.3 * s), jx = (rnd() - 0.5) * 1.1, jy = (rnd() - 0.5) * 1.1, jz = (rnd() - 0.5) * 1.1;
+            emit(e[0], x + nx * 0.03, y + ny * 0.03, z + nz * 0.03, (nx + jx) * sp, (ny + jy) * sp + (e[0] === 'dust' ? 0.3 : 0.8), (nz + jz) * sp, s * (0.75 + rnd() * 0.5), d[6], e[2], 1, undefined); } }
+        if (R[2] >= 0) fx.decal('hole', x, y, z, nx, ny, nz, (mat === 'glass' ? 0.2 : 0.085) * (0.8 + rnd() * 0.5) * s, mat);
+      },
+      tracer(x0, y0, z0, x1, y1, z1, o) {
+        o = o || EMPTY; if (nt >= TMAX) return; const i = nt++, b = i * 12, dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, dist = Math.hypot(dx, dy, dz) || 1e-3, sp = o.speed || 320;
+        TR[b] = x0; TR[b + 1] = y0; TR[b + 2] = z0; TR[b + 3] = dx / dist; TR[b + 4] = dy / dist; TR[b + 5] = dz / dist; TR[b + 6] = dist; TR[b + 8] = sp; TR[b + 9] = Math.min(dist, Math.max(2.5, sp * 0.04)); TR[b + 7] = Math.min(dist, TR[b + 9] * 0.4);
+        const c = o.color !== undefined && o.color !== null ? lin(o.color) : PK.spark[11], m = o.color !== undefined && o.color !== null ? 3.2 : 1;
+        TC[i * 4] = c[0] * m; TC[i * 4 + 1] = c[1] * m; TC[i * 4 + 2] = c[2] * m; TC[i * 4 + 3] = o.width || 0.03;
+      },
+      flash(x, y, z, o) {
+        o = o || EMPTY; const pw = o.power !== undefined ? o.power : 1, life = o.life || 0.06, c = o.color !== undefined && o.color !== null ? lin(o.color) : PK.flash[11];
+        if (nl > 0) { let bi = 0, bt = 1e9; for (let i = 0; i < nl; i++) if (LT[i * 3] < bt) { bt = LT[i * 3]; bi = i; }
+          if (bt <= 0 || pw * 3 >= LT[bi * 3 + 2] * 0.5) { const l = lights[bi]; l.position.set(x, y, z); const m = Math.max(c[0], c[1], c[2], 1e-3); l.color.setRGB(c[0] / m, c[1] / m, c[2] / m); LT[bi * 3] = life; LT[bi * 3 + 1] = life; LT[bi * 3 + 2] = pw * 3; l.intensity = pw * 3; l.distance = 10 + pw * 8; } }
+        emit('flash', x, y, z, 0, 0, 0, 0.8 + pw * 0.45, Math.max(0.05, life * 1.2), o.color !== undefined && o.color !== null ? c : null, 1, undefined);
+      },
+      explosion(x, y, z, o) {
+        o = o || EMPTY; const r = o.r || 5, big = o.big ? 1.6 : 1, k = qk * big;
+        XF.power = big > 1 ? 7 : 4; XF.life = 0.28; fx.flash(x, y + 0.5, z, XF);
+        emit('ring', x, y + 0.3, z, 0, 0, 0, r * 0.55, 0.3, null, 1, undefined);
+        up(x, y, z, r, Math.round(12 * k), 'fire', r * 1.3, r * 0.42, 0.55, null, 1); up(x, y, z, r, Math.round(6 * k), 'fire', r * 0.5, r * 0.6, 0.4, C_HOT, 0.6);
+        up(x, y, z, r, Math.round(11 * k), 'smoke', r * 0.55, r * 0.5, 3.0, null, 1.2); up(x, y, z, r, Math.round(26 * k), 'spark', r * 3.2, 1.4, 0.9, null, 1.3);
+        up(x, y, z, r, Math.round(12 * k), 'debris', r * 2.2, 1.5, 1.6, C_CHAR, 1.4); up(x, y, z, r, Math.round(9 * k), 'dust', r * 1.6, r * 0.55, 1.6, null, 0.12);
+        if (o.scorch) fx.decal('scorch', x, y + 0.02, z, 0, 1, 0, r * 0.9);
+      },
+      decal(kind, x, y, z, nx, ny, nz, size, mat) {
+        const i = dw; dw = (dw + 1) % dcap; if (dn < dcap) dn++;
+        const cellI = kind === 'scorch' ? 5 : (MATFX[mat] && MATFX[mat][2] >= 0 ? MATFX[mat][2] : 0), s = (size || 0.1) * (kind === 'scorch' ? 0.5 : 1.6);
+        let tx, ty, tz; if (Math.abs(ny) < 0.9) { tx = -nz; ty = 0; tz = nx; } else { tx = 1; ty = 0; tz = 0; }
+        let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l; let bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+        const a = rnd() * 6.283, ca = Math.cos(a) * s, sa = Math.sin(a) * s, ux = tx * ca + bx * sa, uy = ty * ca + by * sa, uz = tz * ca + bz * sa, wx = bx * ca - tx * sa, wy = by * ca - ty * sa, wz = bz * ca - tz * sa;
+        const px = x + nx * 0.012, py = y + ny * 0.012, pz = z + nz * 0.012, p = dP.array, u = dU.array, c = dC.array, o = i * 12, u0 = (cellI % 4) * 0.25, v0 = 1 - Math.floor(cellI / 4) * 0.5 - 0.5;
+        p[o] = px - ux - wx; p[o + 1] = py - uy - wy; p[o + 2] = pz - uz - wz; p[o + 3] = px + ux - wx; p[o + 4] = py + uy - wy; p[o + 5] = pz + uz - wz;
+        p[o + 6] = px + ux + wx; p[o + 7] = py + uy + wy; p[o + 8] = pz + uz + wz; p[o + 9] = px - ux + wx; p[o + 10] = py - uy + wy; p[o + 11] = pz - uz + wz;
+        const q = i * 8; u[q] = u0; u[q + 1] = v0; u[q + 2] = u0 + 0.25; u[q + 3] = v0; u[q + 4] = u0 + 0.25; u[q + 5] = v0 + 0.5; u[q + 6] = u0; u[q + 7] = v0 + 0.5;
+        const al = kind === 'scorch' ? 0.85 : 1; for (let k = 0; k < 4; k++) { c[i * 16 + k * 4] = 1; c[i * 16 + k * 4 + 1] = 1; c[i * 16 + k * 4 + 2] = 1; c[i * 16 + k * 4 + 3] = al; }
+        dDirty = true;
+      },
+      clear() {
+        n = 0; nt = 0; wr = 0; dw = 0; dn = 0; dC.array.fill(0); dP.array.fill(0); dDirty = true; ig.instanceCount = 0; tg.instanceCount = 0;
+        for (let i = 0; i < lights.length; i++) { lights[i].intensity = 0; LT[i * 3] = 0; }
+      },
+      update(dt, camera) {
+        // particles
+        const ap = aPos.array, ac = aCol.array, am = aMisc.array, av = aVel.array;
+        for (let i = 0; i < n; i++) {
+          const o = i * ST; let age = P[o + 6] + dt; const life = P[o + 7];
+          if (age >= life) { n--; if (i < n) { P.copyWithin(o, n * ST, n * ST + ST); PSt[i] = PSt[n]; PFl[i] = PFl[n]; i--; } continue; }
+          P[o + 6] = age;
+          const dr = Math.max(0, 1 - P[o + 19] * dt); let vx = P[o + 3] * dr, vy = (P[o + 4] - P[o + 18] * dt) * (P[o + 18] > 3 ? 1 : dr), vz = P[o + 5] * dr;
+          let y = P[o + 1] + vy * dt; const fl = PFl[i];
+          if (y < fl && vy < 0) { y = fl; vy = -vy * 0.32; vx *= 0.55; vz *= 0.55; P[o + 11] *= 0.5; if (vy < 0.5) { vy = 0; P[o + 18] = 0; vx = vz = 0; P[o + 11] = 0; } }
+          P[o] += vx * dt; P[o + 1] = y; P[o + 2] += vz * dt; P[o + 3] = vx; P[o + 4] = vy; P[o + 5] = vz; P[o + 10] += P[o + 11] * dt;
+          const k = age / life, e = 1 - (1 - k) * (1 - k), j = i * 4;
+          ap[j] = P[o]; ap[j + 1] = P[o + 1]; ap[j + 2] = P[o + 2]; ap[j + 3] = P[o + 8] + (P[o + 9] - P[o + 8]) * e;
+          const fade = Math.min(1, k * 12) * (k > 0.6 ? (1 - k) / 0.4 : 1);
+          ac[j] = P[o + 12]; ac[j + 1] = P[o + 13]; ac[j + 2] = P[o + 14]; ac[j + 3] = P[o + 15] * fade;
+          am[j] = P[o + 10]; am[j + 1] = P[o + 16]; am[j + 2] = P[o + 17]; am[j + 3] = PSt[i];
+          av[i * 3] = vx; av[i * 3 + 1] = vy; av[i * 3 + 2] = vz;
+        }
+        ig.instanceCount = n; pmesh.visible = n > 0;
+        if (n > 0) { aPos.needsUpdate = aCol.needsUpdate = aMisc.needsUpdate = aVel.needsUpdate = true; }
+        // tracers
+        const a1 = aA.array, a2 = aB.array, a3 = aC.array;
+        for (let i = 0; i < nt; i++) {
+          const b = i * 12; let head = TR[b + 7] + TR[b + 8] * dt; const dist = TR[b + 6], tail = Math.max(0, head - TR[b + 9]);
+          if (tail >= dist) { nt--; if (i < nt) { TR.copyWithin(b, nt * 12, nt * 12 + 12); TC.copyWithin(i * 4, nt * 4, nt * 4 + 4); i--; } continue; }
+          TR[b + 7] = head; if (head > dist) head = dist;
+          a1[i * 3] = TR[b] + TR[b + 3] * head; a1[i * 3 + 1] = TR[b + 1] + TR[b + 4] * head; a1[i * 3 + 2] = TR[b + 2] + TR[b + 5] * head;
+          a2[i * 3] = TR[b] + TR[b + 3] * tail; a2[i * 3 + 1] = TR[b + 1] + TR[b + 4] * tail; a2[i * 3 + 2] = TR[b + 2] + TR[b + 5] * tail;
+          a3[i * 4] = TC[i * 4]; a3[i * 4 + 1] = TC[i * 4 + 1]; a3[i * 4 + 2] = TC[i * 4 + 2]; a3[i * 4 + 3] = TC[i * 4 + 3];
+        }
+        tg.instanceCount = nt; tmesh.visible = nt > 0; if (nt > 0) { aA.needsUpdate = aB.needsUpdate = aC.needsUpdate = true; }
+        // lights
+        for (let i = 0; i < lights.length; i++) { const r = LT[i * 3]; if (r > 0) { const v = r - dt; LT[i * 3] = v; lights[i].intensity = v > 0 ? LT[i * 3 + 2] * (v / LT[i * 3 + 1]) : 0; } }
+        if (dDirty) { dDirty = false; dP.needsUpdate = dU.needsUpdate = dC.needsUpdate = true; dg.setDrawRange(0, dn * 6); dmesh.visible = dn > 0; }
+      },
+      count() { return { quads: n, decals: dn, tracers: nt, lights: nl, cap, dcap }; },
+      _quality(q) { const c = QCAP[q] || QCAP.low; cap = Math.min(cap, c[0]); dcap = Math.min(dcap, c[1]); nl = Math.min(nl, c[3]); if (n > cap) n = cap; if (dn > dcap) { dn = dcap; dw = 0; dDirty = true; } qk = q === 'high' ? 1 : q === 'med' ? 0.7 : 0.45; for (let i = nl; i < lights.length; i++) { lights[i].intensity = 0; LT[i * 3] = 0; } },
+      dispose() {
+        for (const m of [pmesh, tmesh, dmesh]) { if (m.parent) m.parent.remove(m); }
+        for (const l of lights) if (l.parent) l.parent.remove(l);
+        for (const g of [ig, tg, dg, quad]) { try { g.dispose(); } catch (e) {} } for (const m of [pm, tm, dm]) { try { m.dispose(); } catch (e) {} }
+        if (scene.userData.lkFx === fx) delete scene.userData.lkFx;
+      },
+    };
+    pmesh.visible = false; tmesh.visible = false; dmesh.visible = false; dg.setDrawRange(0, 0);
+    scene.userData.lkFx = fx; return fx;
   };
 
   window.HLAKit = HLAKit;
