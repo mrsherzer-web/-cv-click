@@ -781,8 +781,11 @@
     if (a.pn === 0) return false;
     while (a.pi < a.pn) { const px = a.path[a.pi * 3], pz = a.path[a.pi * 3 + 2], py = a.path[a.pi * 3 + 1], d = hyp(px - a.x, pz - a.z);
       if (d < 0.32 && Math.abs(py - a.y) < 1.0 && a.pi < a.pn - 1) { a.pi++; continue; }
-      if (a.pk[a.pi] && d < 2.6 && a.pi > 0) { // a link step: take it (vault / ladder / drop = a short scripted hop)
-        const l = S.sp.links[a.pk[a.pi] - 1]; if (l && hyp(a.x - a.path[(a.pi - 1) * 3], a.z - a.path[(a.pi - 1) * 3 + 2]) < 0.6) { hop(a, px, py, pz, l.kind); a.pi++; return true; } }
+      if (a.pk[a.pi]) { // a link step: take it from its foot (vault / ladder / drop = a short scripted hop)
+        const l = S.sp.links[a.pk[a.pi] - 1]; if (l) { let fx, fz; if (a.pi > 0) { fx = a.path[(a.pi - 1) * 3]; fz = a.path[(a.pi - 1) * 3 + 2]; }
+          else { /* the path began ON the foot node, so the link is its first step: the foot is the link's other end */ const sp = S.sp, toB = hyp(sp._nodeX(l.nb) - px, sp._nodeZ(l.nb) - pz) < 0.3 && Math.abs(sp._nodeY(l.nb) - py) < 0.6, kf = toB ? l.na : l.nb; fx = sp._nodeX(kf); fz = sp._nodeZ(kf); }
+          const df = hyp(a.x - fx, a.z - fz); if (df < 0.6) { hop(a, px, py, pz, l.kind); a.pi++; return true; }
+          a.mvx = (fx - a.x) / df; a.mvz = (fz - a.z) / df; return true; } }
       if (d < 0.12) { if (a.pi >= a.pn - 1) { const k = hyp(a.goalX - a.x, a.goalZ - a.z); if (k < 0.9) { clearGoal(a); if (a._on && a._on.arrive) emit('arrive', a); } else a.pn = 0; return false; } a.pi++; continue; }
       a.mvx = (px - a.x) / d; a.mvz = (pz - a.z) / d; return true; }
     a.pn = 0; return false;
@@ -1669,11 +1672,14 @@
         if (hunt) { let ne = null, nd = 1e9; if (!S.peace) for (const e of S.enemies) { if (!e.alive || !e.hostile || e.enter) continue; const d = hyp(e.x - a.x, e.z - a.z) + Math.abs(e.y - a.y) * 3; if (d < nd) { nd = d; ne = e; } } if (ne) { gx = ne.x; gy = ne.y; gz = ne.z; } else { let bu = null, bd = 60; for (const u of S.uses) { if (!u.on || u.bot === false) continue; const d = hyp(u.x - a.x, u.z - a.z); if (d < bd) { bd = d; bu = u; } } if (bu && bd > Math.max(0.5, bu.r * 0.5)) { gx = bu.x; gy = bu.y || a.y; gz = bu.z; } } } }
       if (!U.o || U.kind !== 'use') b.useHeld = false;
     }
+    // five seconds without progress on a path: walk somewhere else nearby for a moment, then plan again from there
+    if (b.wanderT > 0 && !a.mount) { b.wanderT -= dt; if (gx !== null) { gx = b.wx; gy = b.wy; gz = b.wz; } }
     // walk the path to the goal through the same nav the AI uses
     if (gx !== null && !a.mount) { if (!a.hasGoal || hyp(a.goalX - gx, a.goalZ - gz) > 1.0 || Math.abs(a.goalY - gy) > 1.5) { setGoal(a, gx, gy, gz, true); a.arriveR = 0.35; }
       const mv = followPath(a, dt); if (mv) { const yawM = Math.atan2(a.mvx, a.mvz); if (faceMove) { const r = 5 * dt; I.lookX = clamp(wrapA(yawM - c.yaw), -r, r); I.lookY = clamp(-0.05 - c.pitch, -r, r); }
           const rel = wrapA(yawM - c.yaw); I.mz = Math.cos(rel); I.mx = -Math.sin(rel); const far = hyp(gx - a.x, gz - a.z) > 7; I.sprint = far && faceMove && Math.abs(rel) < 0.5 && !S.peace || (S.peace && far);
-          b.stuckT += dt; if (b.stuckT > 1) { const m = hyp(a.x - b.sx, a.z - b.sz); b.stuckT = 0; b.sx = a.x; b.sz = a.z; if (m < 0.35) { b.stuckN++; S.bot.stuck++; a.pn = 0; a.repath = 0; if (b.stuckN % 2 === 1) I.roll = true; else { I.mx = b.strafe; b.strafe = -b.strafe; } } else b.stuckN = 0; } }
+          b.stuckT += dt; if (b.stuckT > 1) { const m = hyp(a.x - b.sx, a.z - b.sz); b.stuckT = 0; b.sx = a.x; b.sz = a.z; if (m < 0.35) { b.stuckN++; S.bot.stuck++; a.pn = 0; a.repath = 0; if (b.stuckN % 2 === 1) I.roll = true; else { I.mx = b.strafe; b.strafe = -b.strafe; }
+              if (b.stuckN >= 5 && !(b.wanderT > 0)) { for (let k = 0; k < 10; k++) { const an = rnd() * PI * 2, r = 3 + rnd() * 4, wx = a.x + Math.sin(an) * r, wz = a.z + Math.cos(an) * r, kn = S.sp._nodeAt(wx, wz, a.y, 1); if (kn < 0 || Math.abs(S.sp._nodeY(kn) - a.y) > 0.6 || !S.sp._navLine(a.x, a.y, a.z, wx, wz)) continue; b.wx = wx; b.wy = S.sp._nodeY(kn); b.wz = wz; b.wanderT = 2.2; b.stuckN = 0; break; } } } else b.stuckN = 0; } }
       else if (a.pn === 0 && a.hasGoal) { b.noPath += dt; } }
     else if (!a.mount) { if (a.hasGoal) clearGoal(a); b.stuckT = 0; b.sx = a.x; b.sz = a.z; }
   }
@@ -2015,7 +2021,7 @@
       cam: { yaw: 0, pitch: PITCH0, side: -1, sideK: -1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
       inp: newInput(), keys: { tab: false, n: 0, x: false }, tb: { fire: false, aim: false, use: false, dx: 0, dy: 0, p: { reload: false, weapon: false, nade: false, roll: false, crouch: false, use: false, melee: false, ability: false, action: null } },
       aim: { x: 0, y: 0, z: 0, d: 0, actor: null, target: null, part: null, dx: 0, dy: 0, dz: 1 }, as: { actor: null, x: 0, y: 0, z: 0, d: 0, ang: 9, yaw: 0, pitch: 0 }, useCur: { o: null, kind: '', prog: 0, label: '', hold: 0 },
-      bot: { t: 0, clock: 0, tgt: null, tt: null, cov: null, covT: 0, down: null, ex: 0, ey: 0, idle: 0, idleM: 0, nadeT: 3, noPath: 0, atObj: 0, objRef: null, hi: false, react: 0, semi: 0, strafe: 1, strafeT: 0, stuckN: 0, stuckT: 0, stuck: 0, swT: 0, sx: 0, sz: 0, useHeld: false, wob: 0 },
+      bot: { t: 0, clock: 0, tgt: null, tt: null, cov: null, covT: 0, down: null, ex: 0, ey: 0, idle: 0, idleM: 0, nadeT: 3, noPath: 0, atObj: 0, objRef: null, hi: false, react: 0, semi: 0, strafe: 1, strafeT: 0, stuckN: 0, stuckT: 0, stuck: 0, wanderT: 0, wx: 0, wy: 0, wz: 0, swT: 0, sx: 0, sz: 0, useHeld: false, wob: 0 },
       time: 0, rtime: 0, dt: 0, listeners: [], mb: 0, wheel: 0, hadLock: false, int: null, aimLast: null, allow: null, autoT: 0, fireBuf: 0, prevFire: false, wasAim: false, onEnemy: false, tapSwitch: null,
       barkT: -9, ebarkT: -9, spotT: -9, ehurtT: -9, clearT: -99, clearSay: 0, nadeSayT: -9, sniperSayT: -9, flankSayT: -9, enadeT: -9, hitMT: -9, hurtSndT: -9, whizT: -9, hitSnd: 0,
       quiet: !!o.quiet, peace: !!o.peace, frozen: false, hold: 0, drawAsk: false, squadFree: false, combatT: 0, squadDmg: 0.55, enemyDmg: 1, enemyAcc: 1, dropRate: o.drops === undefined ? 0.22 : o.drops, slots: 3, touch: !!Input.touchMode,
