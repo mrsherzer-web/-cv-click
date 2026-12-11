@@ -2,7 +2,56 @@
    The third-person shooter every ground battle uses. HGun owns actors (movement, collision, AI), weapons, damage, effects,
    the camera, input, the combat HUD and the squad; an ARENA module owns the place, the script and the lines.
    Everything is invented (weapon names, factions). Units metres, y up, people face +z; heading h: 0 = +z, +PI/2 = +x.
-   @@HEADER@@ */
+   This file is GENERATED from parts (scratch g4/gun/parts/NN_*.js, `bash build.sh`); edit the parts or this file, not both.
+
+   ---- THE API AS BUILT (every difference from A1 is marked DIFF) ----
+   SPACE  sp = HGun.space()
+     sp.bounds(x0, z0, x1, z1, { yMin = -3, yMax, ground = true })   sp.box(x0, z0, x1, z1, { y0 = 0, h = 3, cover: 'low'|'high'|null,
+     mat, see = false, shoot = false, breakable: hp|0, tag }) -> solid   sp.circle(x, z, r, opts)   sp.floor(x0, z0, x1, z1, y0, y1 = y0, ax,
+     { mat, thick = 0.3, tag })   sp.edge(x0, z0, x1, z1, y, { open: true })   sp.link(ax, az, ay, bx, bz, by, { kind: 'ladder'|'vault'|'drop',
+     both })   sp.done()   sp.set(tag, on)   sp.tagged(tag)   sp.info()
+     queries: sp.ground(x, z, y) -> number|null   sp.sees(a, b)   sp.ray(from, to | dir, { max, mode: 'shot'|'sight'|'all', actors = true,
+     ignore }) -> { t, x, y, z, nx, ny, nz, mat, tag, actor, target, part, floor } | null (the hit object is from a ring of 8: copy what you keep)
+     sp.path(a, b) -> [{ x, y, z, link }] | null: the way points AFTER the start (1 point = walk straight there); when b cannot be
+     reached it ends at the nearest reachable node (DIFF: not null), so compare the last point with b.   Points are [x, y, z] or { x, y, z }.
+   SESSION  HGun.open(H, { scene, space, look, members: [{ id, rig?, x, z, y?, h, loadout? }], active, allow?, camera?, hud = true,
+     onEvent(ev), update(dt, rdt), peace, quality, quiet, drops = 0.22, exposure, grade, bloomTh, noLock }) -> HGun | false
+     HGun.close() (rigs go back, H.interior / H.state as they were)   HGun.stop() (idempotent)   HGun.active   HGun.phase
+     a member without a rig gets HModels.person(id) (Gefen: HHD.person('gefen') when the HD pack is loaded); setRig / close never
+     dispose a rig HGun was given.   camera hints: { dist = 2.85, aimDist = 1.35 }.
+   EVENTS  one object { type, ev (= type), id, x, y, z, actor, ...payload } to opts.onEvent, HGun.on(type | '*', fn) -> { remove() }
+     and actor.on(type, fn).  fire reload aim weapon grenade melee roll vault cover hit hurt kill dead allDead (tag, also tag null
+     = the whole field) down revive wipe pickup zone switch ability mount alert draw break fall arrive use barrel explode
+     targetDead armorBreak phase restore close.   kill: { tag, kind, faction, by (a member id | null), head, part }.
+   ARENA SIDE  spawn({ kind, x, z, y, h, weapon, ai, hp, armor, path, tag, sleep, rig, opts, faction, hostile, enter, mount, nade, id }) -> actor
+     wave(list, { delay, from: [[x, z] | [x, y, z] | { x, y, z, h }], tag, gap = 0.45 })   count(tag?) (alive + still queued)   actors(tag?)
+     zone(box [x0, z0, x1, z1, y0?, y1?] | { x, z, r, y? }, fn(member), { once, tag }) -> { remove() }
+     objective({ title, lines: [string | { t, done, cur }], at: [x, y, z] | null, r } | null)   barrel(x, y, z, { r, dmg, tag })
+     pickup('ammo'|'health'|'armor'|'frag'|weapon name, x, y, z, { ttl }) -> { remove() }   mounted({ x, y, z, h, arc, kind = 'MOUNTED'
+     | 'MINIGUN', tag, model?, yawPivot?, pitchPivot? })   explode(x, y, z, { r, dmg, by })   setLoadout(id, [names])
+     give(id, weapon | 'FRAG' | 'armor' | 'health', ammo)   freeze(on)   cam(null | { pos, look: [x, y, z] | actor, fov = 50, ease = 0.6 }
+     | fn(dt, camera))   say(id | name, text, opts)   setActive(id)   teleport(id | actor, x, z, y, h)   stats()   peace(on)   alert(tag | null)
+     use({ x, y, z, r = 1.6, label, hold = 0, once, tag, can(member), onUse(member), bot }) -> { enable(on), remove() }
+     target({ obj | box [x0, y0, z0, x1, y1, z1], hp, mat, tag, parts: [{ name, obj | box, hp, mul }], solid, moving, hostile, onHit(part,
+     dmg, by), onDead(part) }) -> { hp, dead, remove() }   addMember(m)   removeMember(id)   setRig(id, rig)
+     members() -> [{ id, x, y, z, h, hp, down, out, away, ai, actor }]   aimed() -> actor | target | null
+     shot(from, to | actor, { by, dmg, tracer }) (the scripted shot)   action({ id, key, label, icon, cooldown, can(), onPress(member,
+     aimed) }) -> { enable(on), remove() }   weaponModel(name) -> Object3D   snapshot() / restore(sn?)   setQuality(q)
+     actor = { id, kind, tag, x, y, z, h, hp, alive, rig, on(ev, fn), hurt(dmg, by), kill(by), goto(x, z, y, { run }) }
+   ADDED (not in A1)  setAway(id, on) (a member who is elsewhere: no control, no AI, not a target)   hold(id, [x, y, z, h] | null)
+     actors(tag)   propModel(kind)   reviveAll()   quiet(on)   hud(on)   fade(t, k)   debug()   session   current   kit
+     sens / sensTouch / invertY / autoFire   W, LOADOUT, ABIL, IDS, MODELS, diff = { dmg, acc, hp }
+   TEST HOOKS  T = { fast, bot, god }   goto(phase)   win() (everything hostile dies)   lose() (the crew goes down -> wipe)
+     shotCam(name) with q ql front side back hands top wide.   DIFF: A1 gives `shot` to the scripted shot and the conventions give
+     `shot(name)` to the camera hook; HGun.shot('name') (a string) is routed to shotCam, HGun.shot(from, to, o) is the scripted shot.
+   RULES WORTH KNOWING  no friendly fire from bullets (explosions hurt everybody) · only the player's own bullets get the head
+     multiplier · squad damage x0.55 and a squad bullet never takes the kill of a healthy big enemy · a downed member is out after
+     30 s unless picked up; all down = `wipe`, and when nobody handles it HGun restores the last snapshot itself 3.5 s later ·
+     enemies fighting at once are capped by tier (16 / 12 / 8), the rest of a wave waits · touch: 2 attack slots instead of 3,
+     enemy accuracy x0.78, damage x0.85, longer telegraphs · the AI and the bot shoot at what they can hit (the head over cover)
+     and a cover fighter with no line from his cover pushes in · mounted kinds are W.MOUNTED and W.MINIGUN, the grenade is W.FRAG.
+   Stand-alone fallbacks: without HLAKit (fx, say, shader) HGun uses its own particles / decals / subtitle line; without
+   HModels.LA_KINDS enemy kinds fall back to 'guard' / 'thug' / 'civ' rigs; without HAudio's new names it plays the nearest old ones. */
 (function () {
   'use strict';
   if (typeof I18N === 'undefined') return;
@@ -1049,7 +1098,7 @@
       m.solid = mkDyn([m.x - 0.3, m.y, m.z - 0.3, m.x + 0.3, m.y + 1.0, m.z + 0.3], 'metal', true, null, null); m.solid.t = 1; m.solid.r = 0.3; m.solid.see = true; m.solid.shoot = true;
       m.remove = () => { if (m.user) leaveMount(m.user); rmDyn(m.solid); if (m.own && m.model && m.model.parent) m.model.parent.remove(m.model); const i = S.mounts.indexOf(m); if (i >= 0) S.mounts.splice(i, 1); };
       S.mounts.push(m); return m; }
-  function takeMount(a, m) { if (m.user || a.mount || a.down) return false; m.user = a; a.mount = m; a.crouch = false; a.aiming = false; a.reloadT = 0; if (a.wm) a.wm.visible = false; if (a.wm2) a.wm2.visible = false; a.yaw = m.yaw; a.pitch = 0; mountPlace(a, m); if (a === S.cur) { S.cam.yaw = m.yaw; S.cam.pitch = -0.05; } emit('mount', a, { on: true, tag: m.tag }); return true; }
+  function takeMount(a, m) { if (m.user || a.mount || a.down) return false; m.user = a; a.mount = m; a.mountT = S.time; a.crouch = false; a.aiming = false; a.reloadT = 0; if (a.wm) a.wm.visible = false; if (a.wm2) a.wm2.visible = false; a.yaw = m.yaw; a.pitch = 0; mountPlace(a, m); if (a === S.cur) { S.cam.yaw = m.yaw; S.cam.pitch = -0.05; } emit('mount', a, { on: true, tag: m.tag }); return true; }
   function mountPlace(a, m) { a.x = m.x - Math.sin(m.yaw) * 0.85; a.z = m.z - Math.cos(m.yaw) * 0.85; a.h = m.yaw; const g = S.sp.ground(a.x, a.z, m.y + 0.5); if (g !== null) a.y = g; }
   function leaveMount(a) { const m = a.mount; if (!m) return; m.user = null; a.mount = null; a.spinK = 0; if (a.wm) a.wm.visible = a.drawn; if (a.wm2) a.wm2.visible = a.drawn; if (a.loopH) { try { a.loopH.stop(0.2); } catch (e) {} a.loopH = null; } emit('mount', a, { on: false, tag: m.tag }); }
   function mountsTick(dt) { for (const m of S.mounts) { if (m.heat > 0 && !(m.user && m.user.lastShot > S.time - 0.2)) m.heat = Math.max(0, m.heat - dt * 1.6); const a = m.user; if (a) { if (!a.alive || a.down) { leaveMount(a); continue; } m.yaw = m.h + clamp(wrapA(a.yaw - m.h), -m.arc, m.arc); m.pitch = clamp(a.pitch, -0.5, 0.6); a.yaw = m.yaw; mountPlace(a, m);
@@ -1844,7 +1893,7 @@
     // the down screen
     const dn = a.down && !S.wiped; setSty('down', $.down, 'display', dn ? 'block' : 'none'); if (dn) { const rv = a.reviveT > 0; setTxt('downT', $.downT, tx('gn_down')); setTxt('downS', $.downS, rv ? tx('gn_reviving', { n: nameOf(a.id) }) : tx(touch ? 'gn_downSubT' : 'gn_downSub')); setSty('downB', $.downB, 'transform', 'scaleX(' + clamp(a.downT / 30, 0, 1).toFixed(3) + ')'); }
     // the use prompt, action chips
-    const U = S.useCur, useOn = !!U.o && show && !S.frozen; setSty('use', $.use, 'display', useOn ? 'flex' : 'none'); if (useOn) { setTxt('useT', $.useT, U.label); setSty('useP', $.useP, 'width', Math.round(clamp(U.prog, 0, 1) * 100) + '%'); }
+    const U = S.useCur, useOn = !!U.o && show && !S.frozen && !(a.mount && S.time - (a.mountT || 0) > 3.5); // on the gun the 'leave' prompt steps aside after a moment: it sat on the targets setSty('use', $.use, 'display', useOn ? 'flex' : 'none'); if (useOn) { setTxt('useT', $.useT, U.label); setSty('useP', $.useP, 'width', Math.round(clamp(U.prog, 0, 1) * 100) + '%'); }
     if (HUD.btn.use && C.useB !== useOn) { C.useB = useOn; HUD.btn.use.hidden = !useOn; if (!useOn) { S.tb.use = false; HUD.btn.use.classList.remove('on'); } }
     if (HUD.actEls) for (let i = 0; i < S.actions.length; i++) { const ac = S.actions[i], el = HUD.actEls[i]; if (!el) continue; if (ac.cd > 0) ac.cd = Math.max(0, ac.cd - dt); const st = (ac.on ? '' : 'h') + Math.round((ac.cooldown ? ac.cd / ac.cooldown : 0) * 50); if (ac._st !== st) { ac._st = st; el.style.display = ac.on ? '' : 'none'; el.style.setProperty('--cd', (ac.cooldown ? Math.round(ac.cd / ac.cooldown * 100) : 0) + '%'); } }
     // touch: button states, the move stick ring
