@@ -856,6 +856,8 @@
     hit.t = best; hit.x = ox + dx * best; hit.y = oy + dy * best; hit.z = oz + dz * best; hit.nx = bnx; hit.ny = bny; hit.nz = bnz; hit.actor = ba; hit.part = part; hit.mat = part === 'shield' ? 'metal' : 'body'; hit.solid = null; hit.target = null; hit.tag = ba.tag; hit.floor = false; return true;
   }
   function boxExit(s, ox, oy, oz, dx, dy, dz) { let t1 = 1e9; if (dx !== 0) t1 = Math.min(t1, ((dx > 0 ? s.x1 : s.x0) - ox) / dx); if (dy !== 0) t1 = Math.min(t1, ((dy > 0 ? s.y1 : s.y0) - oy) / dy); if (dz !== 0) t1 = Math.min(t1, ((dz > 0 ? s.z1 : s.z0) - oz) / dz); return t1; }
+  /* how big a bullet's mark and puff are, by weapon class (the kit's impact scale: its 1 is a hand-sized chip) */
+  const IMPK = { pistol: 0.62, pistol2: 0.62, smg: 0.62, rifle: 0.78, shotgun: 0.55, sniper: 1.15, lmg: 0.85, mg: 1.2, minigun: 0.9 };
   const HITSND = { concrete: 'hitConcrete', metal: 'hitMetal', wood: 'hitConcrete', glass: 'hitGlass', dirt: 'hitDirt', plant: 'hitDirt', body: 'hitBody', water: 'hitDirt', sand: 'hitDirt' };
   function falloff(d, dist) { return dist <= d.r0 ? 1 : dist >= d.r1 ? d.min : lerp(1, d.min, (dist - d.r0) / (d.r1 - d.r0)); }
   function hurtSolid(s, dmg, by, x, y, z) { if (!s || !s.hp0 || !s.on) return false; s.hp -= dmg; if (s.hp > 0) return false; breakSolid(s, x, y, z); return true; }
@@ -879,8 +881,8 @@
         damage(v, dmg, a, _dmgO); S.fx.impact('body', h.x, h.y, h.z, -dx, -dy, -dz, 0.8); break; }
       if (!hs) break;
       const h = _hit; ex = h.x; ey = h.y; ez = h.z; hitSomething = true; const dist = hyp(h.x - ox, h.y - oy, h.z - oz), dmg = d.dmg * falloff(d, dist) * k;
-      if (h.target) { hitTarget(h.target, h.part, dmg, a, h.x, h.y, h.z); S.fx.impact(h.mat, h.x, h.y, h.z, h.nx, h.ny, h.nz, 1); if (++S.hitSnd < 3) SND.at(HITSND[h.mat] || 'hitConcrete', h.x, h.y, h.z, 0.7); break; }
-      S.fx.impact(h.mat, h.x, h.y, h.z, h.nx, h.ny, h.nz, d.cls === 'sniper' || d.cls === 'mg' ? 1.5 : 1); if (++S.hitSnd < 3) SND.at(HITSND[h.mat] || 'hitConcrete', h.x, h.y, h.z, 0.6, 0.5);
+      if (h.target) { hitTarget(h.target, h.part, dmg, a, h.x, h.y, h.z); S.fx.impact(h.mat, h.x, h.y, h.z, h.nx, h.ny, h.nz, IMPK[d.cls] || 0.85); if (++S.hitSnd < 3) SND.at(HITSND[h.mat] || 'hitConcrete', h.x, h.y, h.z, 0.7); break; }
+      S.fx.impact(h.mat, h.x, h.y, h.z, h.nx, h.ny, h.nz, IMPK[d.cls] || 0.85); if (++S.hitSnd < 3) SND.at(HITSND[h.mat] || 'hitConcrete', h.x, h.y, h.z, 0.6, 0.5);
       const s = h.solid; let through = false;
       if (s && s.hp0) { through = hurtSolid(s, dmg * (d.chew || 1), a, h.x, h.y, h.z); }
       const pk = d.pen ? d.pen[h.mat] : 0;
@@ -1375,7 +1377,7 @@
   function memberOf(id) { for (const m of S.members) if (m.id === id) return m; return null; }
   function canSwitchTo(m) { return !!m && m.alive && !m.out && !m.away && !m.falling && (!S.o.allow || S.o.allow.indexOf(m.id) >= 0) && (!S.allow || S.allow.indexOf(m.id) >= 0); }
   function setActive(id, user) { const m = memberOf(id), prev = S.cur; if (!m || m === prev) return !!m; if (!canSwitchTo(m)) { if (user) hudToast(tx(m && m.away ? 'gn_switchFar' : m && (m.out) ? 'gn_switchDown' : 'gn_switchNo', { n: nameOf(id) })); return false; }
-    if (prev) { prev.aiming = false; prev.sprint = false; if (prev.mount) leaveMount(prev); prev.ai = prev.ai || squadBrain(prev); prev.vx = prev.vz = 0; }
+    if (prev) { prev.aiming = false; prev.sprint = false; if (prev.mount) leaveMount(prev); prev.ai = prev.ai || squadBrain(prev); prev.vx = prev.vz = 0; /* the player's cover is a box, the AI's a cover point: hand none over */ if (prev.cover) { prev.cover = null; emit('cover', prev, { on: false }); } prev.popUp = false; }
     if (m.mount) leaveMount(m); S.cur = m; m.isPlayer = true; if (prev) prev.isPlayer = false; clearGoal(m); if (m.cover) { m.cover.taken = null; m.cover = null; } m.reviving = null;
     const c = S.cam; c.yaw = m.yaw = (m.ai && m.ai.tgt ? Math.atan2(m.ai.tgt.x - m.x, m.ai.tgt.z - m.z) : m.h); c.pitch = 0; m.pitch = 0; c.recP = 0; c.snap = true; S.mb = 0; S.tb.fire = false; S.fireBuf = 0; S.prevFire = false;
     if (user) { S.flash = 0.22; SND.ui('switchUp', 0.7); } S.hud.dirty = true; emit('switch', m, { from: prev ? prev.id : null, user: !!user }); return true; }
@@ -1585,7 +1587,7 @@
       if (best) { if (ai.tgt !== best) { ai.seeT = 0; ai.first = true; } ai.tgt = best; ai.see = true; ai.seeT += tdt; ai.lostT = 0; callOut(a, best); } else { ai.see = false; ai.lostT += tdt; if (ai.tgt && !ai.tgt.alive) ai.tgt = null; if (ai.lostT > 3) ai.tgt = null; }
       // revive duty: the nearest free hand goes
       if (!ai.rev) for (const m of S.members) { if (!m.down || m.out || m === a) continue; let taken = false, near = true; const dm = hyp(m.x - a.x, m.z - a.z); for (const o of S.members) { if (o === a || o === m || o.down || !o.alive || o.away) continue; if (o.ai && o.ai.rev === m && o !== S.cur) taken = true; if (o !== S.cur && hyp(m.x - o.x, m.z - o.z) < dm - 0.5) near = false; } if (!taken && (near || dm < 6) && dm < 45) { ai.rev = m; ai.revT = 0; dropCover(a); break; } }
-      if (a.id === 'nehorai' && a.abCd <= 0 && (L.down || S.members.filter(m => m.down && !m.out).length >= 2)) ability(a);
+      if (a.id === 'nehorai' && a.abCd <= 0) { let nd = 0, old = 0; for (const m of S.members) if (m.down && !m.out) { nd++; old = Math.max(old, 30 - m.downT); } /* the medic lets a fall land before he fixes it */ if (nd && old > 1.8 && (L.down || nd >= 2)) ability(a); }
     }
     if (ai.rev) { const m = ai.rev; if (!m.down || m.out) { ai.rev = null; a.reviving = null; } else { const d = hyp(m.x - a.x, m.z - a.z); ai.ready = false; a.aiming = false; a.crouch = false;
         if (d < 1.5 && Math.abs(m.y - a.y) < 1.5) { clearGoal(a); a.vx = a.vz = 0; moveActor(a, 0, 0, dt); a.reviving = m; m.reviveT = 0.3; ai.revT += dt; a.h = dampA(a.h, Math.atan2(m.x - a.x, m.z - a.z), 8, dt); if (ai.revT >= (a.id === 'nehorai' ? 1.0 : 2.2)) { reviveA(m, a); crewBark(a, 'revive', true); ai.rev = null; a.reviving = null; } }
@@ -1595,7 +1597,7 @@
     if (dL > 30 || (dL > 16 && a.stuckN >= 2) || Math.abs(L.y - a.y) > 6 && dL > 10) { ai.farT += dt; if (ai.farT > 1.2 && !onScreen(a.x, a.y + 1, a.z)) { for (let i = 0; i < 6; i++) { const an = L.h + PI + rr(-0.9, 0.9), r = rr(4, 7), n = sp._nodeAt(L.x + Math.sin(an) * r, L.z + Math.cos(an) * r, L.y, 2); if (n < 0) continue; const nx = sp._nodeX(n), nz = sp._nodeZ(n), ny = sp._nodeY(n); if (onScreen(nx, ny + 1, nz) && i < 5) continue; teleportA(a, nx, nz, ny, L.h); dropCover(a); ai.farT = 0; S.catchUps++; break; } } } else ai.farT = 0;
     const tg = ai.tgt;
     if (combat && !ai.hold) {
-      a.sprint = false; const thr = tg || nearestEnemy(a.x, a.z); let c = a.cover;
+      a.sprint = false; const thr = tg || nearestEnemy(a.x, a.z); let c = a.cover; if (c && !c.s) { /* a box the PLAYER crouched behind (not a cover point): never the AI's */ a.cover = null; c = null; }
       if (think && thr) { let need = !c; if (c) { const ux = thr.x - c.x, uz = thr.z - c.z, td = hyp(ux, uz) || 1; if (!c.s.on || (c.nx * ux + c.nz * uz) / td > -0.2 || hyp(c.x - L.x, c.z - L.z) > 17 || td < 3) need = true; }
         if (need) { const nc = pickCover(a, L.x, L.z, 11, thr.x, thr.z, 14, 4, false, L); if (nc && nc !== c) { takeCover(a, nc); ai.phase = 'move'; } else if (!nc && c) { dropCover(a); } c = a.cover; } }
       if (c) { if (ai.phase === 'move') { a.crouch = false; if (tg && ai.see && a.spd > 1) shootAt(a, ai, tg, dt); else { ai.ready = false; a.aiming = false; } const mv = drive(a, ai, dt, 5.6); if (!mv && !a.hasGoal) { if (hyp(a.x - c.x, a.z - c.z) < 0.9) { ai.phase = 'hide'; ai.pt = rr(0.3, 0.9); } else setGoal(a, c.x, c.y, c.z, true); } return; }
@@ -1779,8 +1781,14 @@
   .gn-stick i { position:absolute; left:40px; top:40px; width:60px; height:60px; border-radius:50%; background:rgba(255,210,63,.6); }
   #stage.compact #gn-ui .gn-wp b { font-size:34px; } #stage.compact #gn-ui .gn-wp small { font-size:17px; } #stage.compact #gn-ui .gn-toast, #stage.compact #gn-ui .gn-use { font-size:23px; }
   #stage.compact #gn-ui .gn-sub { font-size:25px; max-width:860px; } #stage.compact #gn-ui .gn-m b { font-size:17px; } #stage.compact #gn-ui .gn-ab { font-size:17px; } #stage.compact #gn-ui .gn-help { display:none; }
-  #gn-ui.touch .gn-wp { right:22px; bottom:auto; top:150px; } #gn-ui.touch .gn-wp .am { font-size:48px; } #gn-ui.touch .gn-wp .hint { display:none; }
-  #gn-ui.touch .gn-hp { left:490px; bottom:auto; top:138px; width:300px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
+  /* phones and small windows: the stock objective box grows (x1.3, up to 568 px from its corner), so the crew strip, the compass, the health bar and the
+     weapon read-out all live on the pause-button side of it: right of it in English, left of it in Hebrew (the pause button sits at y 142-219 in that corner) */
+  #stage.compact #gn-ui .gn-crew, #gn-ui.touch .gn-crew { left:520px; right:0; } #stage.compact #gn-ui .gn-comp, #gn-ui.touch .gn-comp { left:700px; }
+  [dir="rtl"] #stage.compact #gn-ui .gn-crew, [dir="rtl"] #gn-ui.touch .gn-crew { left:0; right:520px; } [dir="rtl"] #stage.compact #gn-ui .gn-comp, [dir="rtl"] #gn-ui.touch .gn-comp { left:180px; }
+  #gn-ui.touch .gn-crew { gap:8px; }
+  #gn-ui.touch .gn-wp { right:112px; bottom:auto; top:172px; } #gn-ui.touch .gn-wp b { font-size:26px; } #gn-ui.touch .gn-wp small { display:none; } #gn-ui.touch .gn-wp .am { font-size:46px; margin-top:2px; } #gn-ui.touch .gn-wp .hint { display:none; }
+  [dir="rtl"] #gn-ui.touch .gn-wp { right:auto; left:112px; text-align:left; } [dir="rtl"] #gn-ui.touch .gn-wp .heat { margin:6px auto 0 0; }
+  #gn-ui.touch .gn-hp { left:760px; bottom:auto; top:138px; width:280px; } [dir="rtl"] #gn-ui.touch .gn-hp { left:240px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
   #gn-ui.touch .gn-toast { top:200px; } #gn-ui.touch .gn-warn { top:250px; } #gn-ui.touch .gn-brk { top:172px; }
   `;
   const ICON = { fire: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/>', reload: '<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19 4v4h-4"/>', weapon: '<path d="M4 8h13l3 3M17 8v3M20 16H7l-3-3M7 16v-3"/>',
@@ -2018,7 +2026,7 @@
     S = { H, o, scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [],
       rigPool: {}, rigCount: 0, seedN: 0, stats: { shots: 0, hits: 0, kills: { total: 0 }, headshots: 0, downs: 0, revives: 0, score: 0 }, retries: 0,
       hud: { block: 0, hitM: 0, hitHead: false, killM: 0, killHead: false, hurt: 0, nadeT: 0, downT: 0, sniperT: 0, sniperA: null, dirty: true },
-      cam: { yaw: 0, pitch: PITCH0, side: -1, sideK: -1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
+      cam: { yaw: 0, pitch: PITCH0, side: 1, sideK: 1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
       inp: newInput(), keys: { tab: false, n: 0, x: false }, tb: { fire: false, aim: false, use: false, dx: 0, dy: 0, p: { reload: false, weapon: false, nade: false, roll: false, crouch: false, use: false, melee: false, ability: false, action: null } },
       aim: { x: 0, y: 0, z: 0, d: 0, actor: null, target: null, part: null, dx: 0, dy: 0, dz: 1 }, as: { actor: null, x: 0, y: 0, z: 0, d: 0, ang: 9, yaw: 0, pitch: 0 }, useCur: { o: null, kind: '', prog: 0, label: '', hold: 0 },
       bot: { t: 0, clock: 0, tgt: null, tt: null, cov: null, covT: 0, down: null, ex: 0, ey: 0, idle: 0, idleM: 0, nadeT: 3, noPath: 0, atObj: 0, objRef: null, hi: false, react: 0, semi: 0, strafe: 1, strafeT: 0, stuckN: 0, stuckT: 0, stuck: 0, wanderT: 0, wx: 0, wy: 0, wz: 0, swT: 0, sx: 0, sz: 0, useHeld: false, wob: 0 },
