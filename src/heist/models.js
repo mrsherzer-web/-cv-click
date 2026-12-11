@@ -4033,10 +4033,14 @@
       K.box(p, s, s * 0.8, s, col, S, L, [0, a, i % 2 ? 0.6 : -0.6]); } };
     // a skirt: two half shells that close into one when standing; each follows its own leg (y1 = the hem; below the knee the shins carry it)
     K.skirt = (y1, col, L, flare) => { const hp = sh.HIP.rows[1], f = flare || 0, top = 0.985, kn = 0.5;
-      const SK = { e: 0.9, rows: [[Math.min(y1, 0.1), hp[1] + 0.012 + f * 1.6, hp[2] + 0.02 + f * 1.3, hp[3] + 0.016 + f * 1.8], [kn, hp[1] + 0.012 + f, hp[2] + 0.02 + f * 0.8, hp[3] + 0.016 + f], [0.9, hp[1] + 0.014, hp[2] + 0.014, hp[3] + 0.01], [top, hp[1] * 0.96, hp[2] + 0.004, hp[3]]] };
+      const SK = { e: 0.66, rows: [[Math.min(y1, 0.1), hp[1] + 0.012 + f * 1.6, hp[2] + 0.02 + f * 1.3, hp[3] + 0.016 + f * 1.8], [kn, hp[1] + 0.012 + f, hp[2] + 0.02 + f * 0.8, hp[3] + 0.016 + f], [0.9, hp[1] + 0.014, hp[2] + 0.014, hp[3] + 0.01], [top, hp[1] * 0.96, hp[2] + 0.004, hp[3]]] };
       [1, -1].forEach((sd) => { const ya = Math.max(y1, kn);
         P(tsPlate(SK, [ya, 0], [ya, sd * PI_], [top, sd * PI_], [top, 0], 8, 3, 0, col, sd > 0 ? BN.thighL : BN.thighR), L);
         if (y1 < kn) P(tsPlate(SK, [y1, 0], [y1, sd * PI_], [kn, sd * PI_], [kn, 0], 8, 2, 0, col, sd > 0 ? BN.shinL : BN.shinR), L); }); };
+    // the skirt of a jacket: one shell from the waist down over the hips and the tops of the thighs (carried by the hips)
+    K.tails = (y1, col, L, lift) => { const hp = sh.HIP.rows[1], w = tsRow(sh.TS, 1.045), l = lift || 0.008;
+      const SK = { e: 0.62, rows: [[y1, hp[1] + 0.034, hp[2] + 0.03, hp[3] + 0.022], [0.96, hp[1] + 0.022, hp[2] + 0.022, hp[3] + 0.016], [1.045, w[1] + l, w[2] + l, w[3] + l]] };
+      P(tsPlate(SK, [y1, -PI_], [y1, PI_], [1.045, PI_], [1.045, -PI_], 18, 2, 0, col, HP), L); };
     K.done = (o) => { const g = merge(out); g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 2.0); return { o: Object.assign({ build: 1, height: 1, la: true, bulk: Math.max(0, (b.ch - 1) * 0.12 + (b.be || 0)) }, o), geo: g }; };
     return K;
   }
@@ -4182,7 +4186,7 @@
     if (c.btn !== undefined) [v - 0.02, v - 0.085].forEach((y) => K.box(K.at(y, 0.02, 0.007), 0.015, 0.015, 0.006, c.btn, S, c.btnL));
     if (c.square !== undefined) K.poly([[0.06, 1.3], [0.108, 1.3], [0.108, 1.318], [0.06, 1.323]], false, 0.006, c.square, c.squareL);
     if (c.cuffs !== undefined) K.limb2('fp', 0.9, 1.01, 0.004, c.cuffs);
-    K.ring(0.9, 1.04, 0.007, c.jacket, c.jacketL, { hip: true, nv: 2 });
+    K.tails(0.885, c.jacket, c.jacketL);
   }
   // an open sleeveless vest: two panels from the front edges round to the spine, over the shoulders, a hem below the waist
   function gVest(K, col, L, f) {
@@ -4507,7 +4511,7 @@
     K.P(tubeProf([0, 1.505, -0.002], [0, 1.513, -0.002], [[0, 0.064], [1, 0.0635]], 10, PU, S));
     K.poly([[-0.062, 1.04], [-0.054, 1.04], [0.058, 1.445], [0.048, 1.448]], false, 0.005, SE);
     [1.1, 1.18, 1.26, 1.34].forEach((y) => [-0.052, 0.052].forEach((x) => { const a = K.ang(x, y); K.box(K.at(a[0], a[1], 0.007), 0.017, 0.017, 0.007, GO, S, LL.gold); }));
-    K.ring(0.9, 1.04, 0.007, W, null, { hip: true, nv: 2 });
+    K.tails(0.885, W);
     K.limb2('fp', 0.84, 0.875, 0.005, PU); K.limb2('fp', 0.9, 1.01, 0.004, gloves ? 0xf7f6f2 : W);
     [1, -1].forEach((sd) => K.box([sd * (K.TS.rows[3][1] - 0.035), 1.438, 0], 0.075, 0.008, 0.04, PU, S, null, [0, 0, -sd * 0.22]));
     laPin(K, 0xa05cff);
@@ -4598,28 +4602,48 @@
     return rig;
   }
   // Gefen is the HD scan (hd.js): his LA kits are rigid attachments glued to his joints. masked / combat = a plate carrier over
-  // the hoodie (+ the gaiter when masked); staff = the fallback disguise: a clip-on bow tie, a name tag and a waiter's cloth.
-  const GEF = { zf: 0.176, zb: -0.168, hw: 0.168, y0: -0.3, y1: 0.03, sx: 0.112, sy: 0.168 };
+  // the hoodie (+ a gaiter over the nose when masked); staff = the fallback disguise: the club's white waistcoat with its gold
+  // buttons, the pin, a name tag and a clip-on bow tie, all OVER the hoodie (he would not take it off).
+  // Measured on the scan in the 'Spine01' joint's frame (metres): the hoodie's front runs from z 0.12 at y 0.2 (chest) to 0.23 at
+  // y -0.2 (the pouch), its back is at z -0.165, the flanks at x +-0.2, the top of the shoulders at y 0.34; in the 'Head' joint's
+  // frame the chin is at y 0.01, the tip of the nose at (0.1, 0.154), the eyes at y 0.135, the ears at x +-0.09.
+  const GEF = { y0: -0.165, y1: 0.215, yb: 0.15, hw: 0.152, sx: 0.112, sy: 0.356, zf: (y) => 0.149 + (0.22 - y) * 0.216, zb: (y) => -0.166 + (0.15 - y) * 0.06 };
   function laGefenGeo(kit) {
     const key = 'la_gefen_' + kit; if (GEO[key]) return GEO[key];
-    const out = [], P = (g, L) => out.push(L ? lk(g, L) : g), g = GEF, V = 0x25282d, D = 0x1b1d21;
-    if (kit === 'combat') {
-      const pl = (z, sgn) => gridSurf((u, v) => { const x = lerp(-g.hw, g.hw, u) * (1 - 0.12 * v), bow = 1 - Math.pow(Math.abs(u * 2 - 1), 2.2); return [x, lerp(g.y0, g.y1, v), z + sgn * (0.02 * bow + (u === 0 || u === 1 || v === 0 || v === 1 ? -0.018 : 0))]; },
-        bev01(4, 0.1), bev01(3, 0.1), [0, (g.y0 + g.y1) / 2, 0], V, null);
-      P(pl(g.zf, 1), [0, 0.06]); P(pl(g.zb, -1), [0, 0.06]);
-      [1, -1].forEach((sd) => { // cummerbund round the flanks, straps over the shoulders
-        P(gridSurf((u, v) => { const a = lerp(0.35, PI_ - 0.35, u); return [sd * (g.hw + 0.035) * Math.sin(a) * 1.02, lerp(g.y0 + 0.02, g.y0 + 0.16, v), lerp(g.zf, g.zb, u) + 0.0 * a]; }, lin01(6), lin01(1), [0, g.y0, 0], D, null), [0, 0.06]);
-        P(gridSurf((u, v) => { const a = u * PI_; return [sd * (g.sx + (v - 0.5) * 0.06), lerp(g.y1 - 0.03, g.y1 - 0.03, u) + Math.sin(a) * (g.sy - g.y1 + 0.03), lerp(g.zf + 0.004, g.zb - 0.004, u)]; }, lin01(8), lin01(1), [0, g.y1 - 0.2, 0], D, null), [0, 0.06]);
+    const out = [], P = (g, L) => out.push(L ? lk(g, L) : g), g = GEF, TILT = [-0.213, 0, 0];
+    const bowF = (x) => 0.022 * (1 - Math.pow(Math.min(1, Math.abs(x) / g.hw), 2.2)), fz = (x, y, lift) => g.zf(y) + bowF(x) + (lift || 0);
+    const vest = (C, D, L) => {
+      P(gridSurf((u, v) => { const y = lerp(g.y0, g.y1, v), x = lerp(-g.hw, g.hw, u) * (1 - 0.1 * v), rim = u === 0 || u === 1 || v === 0 || v === 1; return [x, y, fz(lerp(-g.hw, g.hw, u), y, rim ? -0.016 : 0)]; },
+        bev01(4, 0.1), bev01(3, 0.1), [0, 0.03, 0], C, null), L);
+      P(gridSurf((u, v) => { const y = lerp(g.y0, g.yb, v), x = lerp(-g.hw, g.hw, u) * (1 - 0.1 * v), rim = u === 0 || u === 1 || v === 0 || v === 1; return [x, y, g.zb(y) - 0.016 * (1 - Math.pow(Math.abs(u * 2 - 1), 2.2)) + (rim ? 0.012 : 0)]; },
+        bev01(4, 0.1), bev01(3, 0.1), [0, 0.03, 0], C, null), L);
+      [1, -1].forEach((sd) => { // the band round each flank, a strap over each shoulder
+        P(gridSurf((u, v) => { const a = u * PI_, y = lerp(g.y0 + 0.012, g.y0 + 0.15, v), zf = g.zf(y) + 0.004, zb = g.zb(y) + 0.004;
+          return [sd * (g.hw - 0.02 + 0.072 * Math.pow(Math.sin(a), 0.7)), y, (zf + zb) / 2 + (zf - zb) / 2 * Math.cos(a)]; }, lin01(8), lin01(1), [0, g.y0 + 0.08, 0.03], D, null), L);
+        P(gridSurf((u, v) => { const a = u * PI_, c = Math.cos(a), zf = g.zf(g.y1) + 0.01, zb = g.zb(g.yb) - 0.004, yy = lerp(g.y1 - 0.03, g.yb - 0.03, u);
+          return [sd * (g.sx + (v - 0.5) * 0.056), yy + (g.sy - yy) * Math.pow(Math.sin(a), 0.6), (zf + zb) / 2 + (zf - zb) / 2 * Math.sign(c) * Math.pow(Math.abs(c), 0.6)]; }, lin01(10), lin01(1), [0, 0.2, -0.02], D, null), L);
       });
-      [-0.1, 0, 0.1].forEach((x) => { P(xbox(x, g.y0 + 0.085, g.zf + 0.04, 0.07, 0.1, 0.04, D, null), [0, 0.06]); P(xbox(x, g.y0 + 0.132, g.zf + 0.042, 0.074, 0.02, 0.044, V, null), [0, 0.06]); });
-      P(xbox(0, g.y1 - 0.075, g.zf + 0.024, 0.13, 0.05, 0.008, 0xffc94a, null), [0, 0.1, 0.25]);                       // his colour on the chest patch
-      P(xbox(0.12, g.y1 - 0.04, g.zf + 0.03, 0.04, 0.08, 0.03, 0x141517, null), [0, 0.1]);
+    };
+    if (kit === 'combat') {
+      const V = 0x25282d, D = 0x1b1d21, L = [0, 0.06];
+      vest(V, D, L);
+      [-0.1, 0, 0.1].forEach((x) => { const y = g.y0 + 0.075; P(xbox(x, y, fz(x, y, 0.026), 0.074, 0.105, 0.042, D, null, TILT), L); P(xbox(x, y + 0.046, fz(x, y + 0.046, 0.028), 0.078, 0.022, 0.046, V, null, TILT), L); });
+      P(xbox(0, g.y1 - 0.1, fz(0, g.y1 - 0.1, 0.004), 0.135, 0.052, 0.008, 0xffc94a, null, TILT), [0, 0.1, 0.25]);   // his colour on the chest patch
+      P(xbox(0.105, g.y1 - 0.06, fz(0.105, g.y1 - 0.06, 0.016), 0.042, 0.085, 0.03, 0x141517, null, TILT), [0, 0.1]);    // the radio
+      P(xbox(0.105, g.y1 + 0.01, fz(0.105, g.y1, 0.02), 0.008, 0.07, 0.008, 0x141517, null, TILT));
     } else if (kit === 'gaiter') {
-      P(gridSurf((u, v) => { const a = lerp(-2.2, 2.2, u), r = lerp(0.118, 0.1, v); return [Math.sin(a) * r * 0.9, lerp(-0.045, 0.085, v), Math.cos(a) * r + 0.012 - 0.02 * (1 - v)]; }, lin01(12), lin01(3), [0, 0.02, 0], 0x1e2025, null));
+      P(gridSurf((u, v) => { const a = lerp(-PI_, PI_, u), ca = Math.cos(a), top = 0.108 - 0.02 * (1 - ca), y = lerp(-0.045, top, v);
+        const rx = lerp(0.078, 0.089, v), nose = 0.024 * v * v * Math.exp(-a * a / 0.11), rz = ca > 0 ? lerp(0.098, 0.132, v) + nose : lerp(0.1, 0.108, v);
+        return [Math.sin(a) * rx, y, 0.018 + ca * rz]; }, lin01(16), lin01(3), [0, 0.03, 0.01], 0x1e2025, null));
+      P(gridSurf((u, v) => { const a = lerp(-0.42, 0.42, u), y = lerp(0.052, 0.061, v); return [Math.sin(a) * 0.086, y, 0.018 + Math.cos(a) * 0.127 + 0.004]; }, lin01(4), lin01(1), [0, 0.05, 0], 0xffc94a, null), [0, 0.1, 0.2]);
     } else { // staff
-      [1, -1].forEach((sd) => P(xbox(sd * 0.03, 0.118, g.zf - 0.028, 0.05, 0.032, 0.014, 0x0a0a0c, null, [0, 0, sd * 0.15]), LL.satin));
-      P(xbox(0, 0.118, g.zf - 0.024, 0.016, 0.02, 0.018, 0x0a0a0c, null), LL.satin);
-      P(xbox(-0.085, -0.02, g.zf + 0.004, 0.07, 0.024, 0.006, 0xf2f0ea, null)); P(xbox(-0.085, -0.02, g.zf + 0.008, 0.05, 0.006, 0.002, 0x8a55d8, null));
+      const W = 0xf2f0ea, GO = 0xd9b04a;
+      vest(W, 0xe4e1d8, null);
+      [-0.045, 0.045].forEach((x) => [0, 1, 2, 3].forEach((i) => { const y = g.y0 + 0.06 + i * 0.078; P(xbox(x, y, fz(x, y, 0.003), 0.02, 0.02, 0.008, GO, null, TILT), LL.gold); }));
+      P(xbox(0.1, 0.13, fz(0.1, 0.13, 0.004), 0.024, 0.024, 0.006, 0xa05cff, null, TILT), [0.3, 0.6, 0.35]);                    // the club's pin
+      P(xbox(-0.09, 0.115, fz(-0.09, 0.115, 0.003), 0.075, 0.026, 0.006, 0x16161a, null, TILT)); P(xbox(-0.09, 0.115, fz(-0.09, 0.115, 0.007), 0.055, 0.007, 0.002, GO, null, TILT), LL.gold);
+      const by = 0.275, bz = g.zf(by) + 0.012;
+      [1, -1].forEach((sd) => P(xbox(sd * 0.032, by, bz, 0.054, 0.034, 0.014, 0x0a0a0c, null, [0, 0, sd * 0.15]), LL.satin)); P(xbox(0, by, bz + 0.004, 0.018, 0.022, 0.018, 0x0a0a0c, null), LL.satin);
     }
     const gg = merge(out); gg.deleteAttribute('uv');
     return (GEO[key] = gg);
@@ -4627,15 +4651,11 @@
   function laGefen(hg, opts) {
     const kit = opts.outfit === 'staff' ? 'staff' : (opts.masked === true || opts.outfit === 'combat') ? 'combat' : null;
     if (!kit || !hg || !hg._anchor) return hg;
-    const add = (joint, name, x, y, z) => { const m = new T.Mesh(laGefenGeo(name), laRigidMat()); m.name = 'gefen-' + name; hg._anchor(joint, x || 0, y || 0, z || 0).add(m); return m; };
+    const add = (joint, name) => { const m = new T.Mesh(laGefenGeo(name), laRigidMat()); m.name = 'gefen-' + name; hg._anchor(joint, 0, 0, 0).add(m); return m; };
     hg.kitLA = kit;
-    if (kit === 'combat') { hg.carrier = add('Spine', 'combat'); if (opts.masked === true) { hg.gaiter = add('Head', 'gaiter', 0, 0.045, 0); hg.masked = true; } }
-    else {
-      hg.bowTie = add('Spine', 'staff');
-      const cl = new T.Mesh(GEO.la_cloth || (GEO.la_cloth = (() => { const g2 = merge([box(0, -0.08, 0, 0.012, 0.3, 0.16, 0xf4f2ec), box(0, 0.068, 0, 0.1, 0.012, 0.16, 0xf4f2ec)]); g2.deleteAttribute('uv'); return g2; })()), laRigidMat());
-      cl.name = 'gefen-cloth'; hg._anchor('LeftForeArm', 0, 0.1, 0.0).add(cl); hg.cloth = cl;
-    }
-    hg.setKitLA = (on) => { ['carrier', 'gaiter', 'bowTie', 'cloth'].forEach((n) => { if (hg[n]) hg[n].visible = !!on; }); return hg; };
+    if (kit === 'combat') { hg.carrier = add('Spine01', 'combat'); if (opts.masked === true) { hg.gaiter = add('Head', 'gaiter'); hg.masked = true; } }
+    else hg.waistcoat = add('Spine01', 'staff');
+    hg.setKitLA = (on) => { ['carrier', 'gaiter', 'waistcoat'].forEach((n) => { if (hg[n]) hg[n].visible = !!on; }); return hg; };
     return hg;
   }
 
@@ -4699,7 +4719,7 @@
   function laRifleArms(rig, B, t, k) {
     const V = pv(), w = clamp(k, 0, 1), a = laAim(rig, -1.0, 1.1), sR = shoulder(B, -1, V.a);
     const p = a.p - (1 - w) * 0.62, cy = Math.cos(a.y), sy = Math.sin(a.y), cp = Math.cos(p), sp = Math.sin(p), bk = bulkOf(rig);
-    const gx = sR.x + 0.07 * cy + sy * cp * (0.25 + bk), gy = sR.y - 0.04 - (1 - w) * 0.1 + sp * 0.25, gz = sR.z - 0.07 * sy + cy * cp * (0.25 + bk);
+    const gx = sR.x + 0.07 * cy + sy * cp * (0.25 + bk), gy = sR.y - 0.09 - (1 - w) * 0.08 + sp * 0.25, gz = sR.z - 0.07 * sy + cy * cp * (0.25 + bk);
     armIK(B, -1, gx, gy, gz, -0.55, -0.8, -0.25);
     armIK(B, 1, gx + sy * cp * 0.3 + 0.015 * cy, gy + sp * 0.3 - 0.025, gz + cy * cp * 0.3 - 0.015 * sy, 0.45, -0.85, 0.1);
   }
@@ -4748,13 +4768,13 @@
   }, laGunnerArms);
   // roll: a forward combat roll in place (move the group yourself). k 0 .. 1: crouch, tuck, one full turn, rise
   laDef('roll', (rig, B, t, k) => {
-    const R = (i) => B[i].rotation, p = clamp(k, 0, 1), w = c2Bump(p, 0, 0.22, 0.78, 1), th = PI_ * 2 * c2Win(p, 0.12, 0.88), cy = 0.5, cz = 0.06;
+    const R = (i) => B[i].rotation, p = clamp(k, 0, 1), w = c2Bump(p, 0, 0.22, 0.78, 1), th = PI_ * 2 * c2Win(p, 0.12, 0.88), cy = 0.57, cz = 0.2;
     B[BN.hips].position.y = lerp(BIND.hips, 0.52, w);
     R(BN.thighL).set(-1.9 * w, 0, 0.1 * w); R(BN.thighR).set(-1.75 * w, 0, -0.1 * w); R(BN.shinL).x = 2.3 * w; R(BN.shinR).x = 2.2 * w;
     R(BN.spine).x = 0.85 * w; R(BN.head).x = 0.6 * w;
     R(BN.uArmL).set(-1.0 * w, 0, 0.07 + 0.2 * w); R(BN.fArmL).x = -0.12 - 1.8 * w; R(BN.uArmR).set(-1.0 * w, 0, -0.07 - 0.2 * w); R(BN.fArmR).x = -0.12 - 1.8 * w;
     R(BN.root).x = th;
-    B[BN.root].position.set(0, w * (0.36 - (cy * Math.cos(th) - cz * Math.sin(th))), w * (cz - (cy * Math.sin(th) + cz * Math.cos(th))));
+    B[BN.root].position.set(0, w * w * (0.37 - (cy * Math.cos(th) - cz * Math.sin(th))), w * (cz - (cy * Math.sin(th) + cz * Math.cos(th))));   // the tucked body turns about its own middle
   });
   // vault: over a waist-high obstacle in place (move the group). k 0 .. 1: left hand plants, legs swing over to the right, land
   laDef('vault', (rig, B, t, k) => {
