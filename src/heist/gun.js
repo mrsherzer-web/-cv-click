@@ -61,7 +61,8 @@
      compass and crew strip top centre, action chips on the right. On touch, and in any window where the stage scales under
      0.75 (#stage.compact), the strip and the compass move to the pause-button side of the stock objective box and (touch)
      the weapon panel and the health bar sit under them, so the objective box, the pause button and the subtitle band stay
-     free in both languages. Touch buttons: FIRE (hold; drag it to aim), AIM (toggle), reload, weapon, grenade, crouch,
+     free in both languages; while HGun is open on touch the stage carries the class gn-touch and the subtitle box (the
+     kit's .lk-sub too) is 600 px wide at most and sits 6 % left of centre, clear of AIM and USE. Touch buttons: FIRE (hold; drag it to aim), AIM (toggle), reload, weapon, grenade, crouch,
      roll, melee, ability, USE (shown at a use point), AUTO (auto-fire toggle), the crew strip (tap a face).
    THE BOT (T.bot)  fights from cover, reloads, swaps, revives, switches member when down, walks to the objective point and
      uses the use points there (also through links); after 5 stalled seconds it walks off to a nearby point and tries again.
@@ -1828,6 +1829,8 @@
   [dir="rtl"] #gn-ui.touch .gn-wp { right:auto; left:112px; text-align:left; } [dir="rtl"] #gn-ui.touch .gn-wp .heat { margin:6px auto 0 0; }
   #gn-ui.touch .gn-hp { left:760px; bottom:auto; top:138px; width:280px; } [dir="rtl"] #gn-ui.touch .gn-hp { left:240px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
   #gn-ui.touch .gn-toast { top:200px; } #gn-ui.touch .gn-warn { top:250px; } #gn-ui.touch .gn-brk { top:172px; }
+  /* touch: the subtitle box (the kit's line, or HGun's own without the kit) stays clear of the AIM and USE buttons */
+  .gn-touch #lk-ui .lk-sub { left:44%; max-width:600px; } #gn-ui.touch .gn-sub, #stage.compact #gn-ui.touch .gn-sub { left:44%; max-width:600px; }
   `;
   const ICON = { fire: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/>', reload: '<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19 4v4h-4"/>', weapon: '<path d="M4 8h13l3 3M17 8v3M20 16H7l-3-3M7 16v-3"/>',
     nade: '<circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3M14 5h4"/>', crouch: '<path d="M12 4v10M7 10l5 5 5-5M5 20h14"/>', roll: '<path d="M5 15a7 7 0 1 1 7 5"/><path d="M12 16v4h-4"/>', use: '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V7a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-2-6-5l-1-2.500a1.5 1.5 0 0 1 2.700-1.300L8 14"/>', melee: '<path d="M6 11h10a3 3 0 0 1 0 6H9a3 3 0 0 1-3-3zM6 11V8h9v3M9 8V6h6v2"/>' };
@@ -1874,7 +1877,7 @@
     const hh = document.getElementById('hhud'); if (hh) hh.classList.add('gn-on');
     hudCrew(); hudActs();
   }
-  function hudClose() { if (HUD.el) { HUD.el.remove(); HUD.el = null; } SAY.el = null; SAY.bark = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('gn-on'); HUD.$ = null; }
+  function hudClose() { if (HUD.el) { const st = HUD.el.parentNode; if (st && st.classList) st.classList.remove('gn-touch'); HUD.el.remove(); HUD.el = null; } SAY.el = null; SAY.bark = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('gn-on'); HUD.$ = null; }
   function hudCrew() { const $ = HUD.$; if (!$) return; const kit = window.HVilla && HVilla.kit && HVilla.kit.faceCss ? HVilla.kit : null; let h = '';
     S.order.forEach((id, k) => { const m = memberOf(id); if (!m) return; const face = kit && kit.FACES && kit.FACES[id]; h += `<button class="gn-m" data-id="${id}" tabindex="-1" type="button" style="${face ? kit.faceCss(id) : '--ac:' + (ACC[id] || '#fff')}"><i class="pf">${face ? '' : nameOf(id).slice(0, 1)}</i><b>${nameOf(id)}</b><kbd>${k + 1}</kbd><span class="h"><i></i></span></button>`; });
     $.crew.innerHTML = h; HUD.crewEls = Array.from($.crew.children); HUD.c.crew = null; }
@@ -1895,7 +1898,7 @@
   function hudUpdate(dt) {
     const $ = HUD.$; if (!$) return; const a = S.cur, H = S.H, c = S.cam, hud = S.hud, C = HUD.c, touch = S.touch, rdt = H.realDt || dt;
     const show = S.o.hud !== false && !S.shot && !S.hideHud; if (C.show !== show) { C.show = show; HUD.el.hidden = false; for (const k of ['ret', 'hp', 'crew', 'comp', 'marks', 'acts', 'tb']) $[k].style.visibility = show ? '' : 'hidden'; $.wpN.parentNode.style.visibility = show ? '' : 'hidden'; }
-    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); const hh = document.getElementById('hhud'); if (hh) hh.classList.toggle('touch', touch); }
+    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); const st = HUD.el.parentNode; if (st && st.classList) st.classList.toggle('gn-touch', touch); const hh = document.getElementById('hhud'); if (hh) hh.classList.toggle('touch', touch); }
     // fades + flashes always run
     if (S.fadeT > 0) S.fadeT = Math.max(0, S.fadeT - rdt); setSty('fade', $.fade, 'opacity', (clamp(S.fadeT / 0.25, 0, 1) * (S.fadeK || 1)).toFixed(2)); if (S.flash > 0) S.flash = Math.max(0, S.flash - rdt); setSty('fl', $.fl, 'opacity', (clamp(S.flash / 0.22, 0, 1) * 0.35).toFixed(2));
     if (HUD.toastT > 0) { HUD.toastT -= rdt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
