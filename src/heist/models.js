@@ -47,7 +47,69 @@
  *                       ground; .cylinders = 6 meshes (origin at their base, fling them), .pallet, .rack, .sign
  *  billBundle()      -> { geometry, material } for InstancedMesh: one banded bundle 0.156 x 0.02 x 0.066 m, centred
  *                       (shared - do not dispose)
- *  CREW ['yoav','hadar','ido'], ACCENT {id: hex}, BONES (bone index map), SEAT_SURF, CHANNELS (lamp channels) */
+ *  CREW ['yoav','hadar','ido'], ACCENT {id: hex}, BONES (bone index map), SEAT_SURF, CHANNELS (lamp channels)
+ *
+ * ---- chapter 3, mission 4 "LOS ANGELES": THE CAST (the section between [LA-CAST-BEGIN] and [LA-CAST-END]) ----------------------
+ *  person(kind, { seed, heavy, shield, tac })   ten kinds, HModels.LA_KINDS. Each rig is ONE SkinnedMesh on the standard 12 bones
+ *  (1 draw call + the blob shadow), 1,700 .. 3,500 triangles, and takes every pose of HModels.POSES.
+ *    'sunny'        Sunny Vega, Gefen's fixer (an ally): overalls rolled down and tied at the waist, tank top, bandana, tool belt
+ *    'jackal'       denim / leather / canvas vest with the jackal's head on the back, a rust-orange bandana over the face or round the
+ *                   head, a welding mask (up or down) or goggles, tattoos, boots. 8 looks on 5 builds.
+ *                   { heavy: true } scrap-metal armour (2 looks); { shield: true } the welder with a padded shield arm (2 looks)
+ *    'tooth'        the Jackals' boss: huge, sleeveless, a mohawk, a gold grill and chain
+ *    'cobra'        black / neon-green tracksuit, bomber or hoodie, the snake half-mask with fangs, the snake on the back.
+ *                   8 looks on 4 builds. { shield: true } riot kit (2 looks); { heavy: true } closed helmet and plates (1 look)
+ *    'queen'        the Cobras' boss: an emerald silk suit, shades
+ *    'gardener'     the club's security: black suit, purple pin, earpiece, shades (6 looks). { tac: true } black tactical kit and a
+ *                   helmet (6 looks); { shield: true } (2 looks) and { heavy: true } (1 look) are tactical too
+ *    'headGardener' bulky armour, a visor
+ *    'guest'        the club's party crowd, 12 looks: even seeds are men (tuxedo, suit, dinner jacket, velvet), odd seeds are women
+ *                   (dress, gown, jumpsuit, pantsuit)
+ *    'staff'        the club's white stand-collar jacket with two rows of gold buttons, purple trim, white gloves (6 looks)
+ *    'pilotC'       a Cobra pilot: flight suit, harness, a helmet with the visor down (2 looks)
+ *  seed: any integer; it is folded into the kind's looks (HModels.LA_VARIANTS = { kind: count }), so the geometry cache holds at most
+ *  one geometry per (kind, look, flags): 46 for the kinds + 16 with flags. Without a seed the looks are dealt in turn.
+ *  LA rig = the person rig above (bag and laptop are null) plus: la (= kind), faction ('ally' | 'jackal' | 'cobra' | 'gardener' |
+ *  'club', also HModels.LA_FACTION[kind]), variant, heavy, shielded, tac, accent (HModels.LA_ACCENT[kind]), blendPose(name, t, k, w,
+ *  mask), aimPitch / aimYaw (read by the gun poses), and three hand props grown the first time they are READ (and visible from
+ *  then on; set .visible yourself): rig.tray (left hand, kept level), rig.wrench (right hand), rig.shield (left forearm, kept
+ *  upright, with a band in the rig's accent). The chapter's other lazy props (glass, cig, torch) work as on every rig.
+ *  The crew in LA:
+ *    person(id, { outfit: 'staff' })   yoav / hadar / ido / nehorai / dolev: the staff jacket under their own head (Dolev keeps his
+ *                                      flip-flops; shoes: 'shoes' | 'bare' as before). rig.outfitLA = 'staff'
+ *    person(id, { outfit: 'combat' })  the same five in their own day clothes under a plate carrier with their colour on the tape,
+ *                                      belt, holster, knee pads, faces bare. rig.outfitLA = 'combat'
+ *    person(id, { masked: true })      all six. The five are the heist kit as before (unchanged); Gefen (the HD scan of hd.js) keeps
+ *                                      his hoodie and gets rigid attachments: rig.carrier (a plate carrier on the 'Spine01' joint)
+ *                                      and rig.gaiter (over the nose, on the 'Head' joint)
+ *    person('gefen', { outfit: 'combat' })  the carrier alone;  person('gefen', { outfit: 'staff' })  the fallback disguise: the
+ *                                      club's white waistcoat with its buttons, pin, name tag and a clip-on bow tie OVER the hoodie
+ *                                      (rig.waistcoat). rig.kitLA = 'combat' | 'staff', rig.setKitLA(on) shows / hides the kit
+ *  LA poses (HModels.LA_POSES, also in POSES; every rig takes them, old kinds included):
+ *    rifle        long gun in both hands. k 0 = low ready .. 1 = shouldered; rig.aimPitch (+ up) / rig.aimYaw (+ left)
+ *    rifleCrouch  the same hold kneeling on the right knee;   reload  k 0 .. 1: left hand to the belt, a magazine up, back
+ *    gunner       both hands on the spade grips of a mounted gun; k = recoil shake; aims with aimPitch / aimYaw
+ *    roll         a forward roll in place, k 0 .. 1 (move the group);   vault  over a waist-high obstacle in place, k 0 .. 1
+ *    stagger      a hit reaction, k = strength 0 .. 1.3 (decay it); rig.hitYaw = where the hit came from (0 front, + left, pi behind)
+ *    dieBack, dieFront, dieRight, dieLeft, dieKnees   falls, k 0 .. 1 (about 0.7 s, leave it at 1); the blob shadow hides past 0.5
+ *    handsUp (k 0 .. 1), cower (hunched, hands over the head; also an upper-body layer over 'run')
+ *    pilot        in the helicopter's seat (seated like 'drive'): right hand on the cyclic, left on the collective, feet on the
+ *                 pedals, all at HModels.HELI = { cyclic [x, y, z], collective [x, y, z], pedalY, pedalZ } in rig space (build the
+ *                 cockpit's controls there); rig.stickX / stickY (-1 .. 1), rig.coll (0 .. 1), rig.pedal (-1 .. 1), rig.lookYaw
+ *    tray (show rig.tray), guard (hands clasped, head scanning; k = alert), crossed (arms folded; k = a tapping foot),
+ *    tinker (bent over a bench, show rig.wrench), earpiece (k 0 .. 1), shieldUp (behind a shield, the right hand aims past it),
+ *    melee (an overhand swing with the right hand, k 0 .. 1: wind-up to 0.35, the hit at 0.55)
+ *  HModels.laGlow(k) scales the neon of every LA rig at once (1 = as built).
+ *  Differences from the spec (B2):
+ *    - the LA kinds share ONE material, so a single rig cannot be tinted or faded; laGlow is global
+ *    - heavy / shield / tac are read only on 'jackal', 'cobra' ('heavy', 'shield') and 'gardener' (all three) and ignored on every
+ *      other kind; heavy wins over shield and tac; the flagged looks are fewer than the plain ones (see above)
+ *    - { shield: true } changes the clothes only. The shield itself is the lazy prop rig.shield (for cutscenes): HGun brings its own
+ *    - Gefen's 'staff' is the fallback the spec allows (attachments over the hoodie), and all his LA kits are rigid: they follow the
+ *      chest joint, so in a deep slouch or a crouch the carrier's lower edge can stand off the belly or dip into it by a few cm
+ *    - { outfit: 'combat' } and HModels.HELI / LA_FACTION / LA_VARIANTS / LA_ACCENT / LA_POSES / laGlow are additions
+ *    - the Head Gardener is one mesh: there are no separate armour plates to shoot off
+ *    - nothing of the older kinds or poses changed (checked: geometry checksums of 42 old kinds, bone checksums of 56 old poses) */
 (function () {
   'use strict';
 
