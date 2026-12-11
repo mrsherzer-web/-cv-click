@@ -44,14 +44,35 @@
    TEST HOOKS  T = { fast, bot, god }   goto(phase)   win() (everything hostile dies)   lose() (the crew goes down -> wipe)
      shotCam(name) with q ql front side back hands top wide.   DIFF: A1 gives `shot` to the scripted shot and the conventions give
      `shot(name)` to the camera hook; HGun.shot('name') (a string) is routed to shotCam, HGun.shot(from, to, o) is the scripted shot.
-   RULES WORTH KNOWING  no friendly fire from bullets (explosions hurt everybody) · only the player's own bullets get the head
-     multiplier · squad damage x0.55 and a squad bullet never takes the kill of a healthy big enemy · a downed member is out after
-     30 s unless picked up; all down = `wipe`, and when nobody handles it HGun restores the last snapshot itself 3.5 s later ·
-     enemies fighting at once are capped by tier (16 / 12 / 8), the rest of a wave waits · touch: 2 attack slots instead of 3,
-     enemy accuracy x0.78, damage x0.85, longer telegraphs · the AI and the bot shoot at what they can hit (the head over cover)
-     and a cover fighter with no line from his cover pushes in · mounted kinds are W.MOUNTED and W.MINIGUN, the grenade is W.FRAG.
+   RULES WORTH KNOWING  no friendly fire from bullets (explosions hurt everybody, the crew included: Dolev's cluster can drop a
+     friend who stands in it) · only the player's own bullets get the head multiplier · squad damage x0.55 and a squad bullet
+     never takes the kill of a healthy big enemy · armour soaks 75 % of a hit on an enemy (66 % on the crew) until the plate
+     breaks (event armorBreak) · a downed member is out after 30 s unless picked up; all down = `wipe` 1.6 s later, and when
+     nobody handles it (reviveAll / restore / reviveA) HGun restores the last snapshot itself 3.5 s after that · enemies
+     fighting at once are capped by tier (16 / 12 / 8), the rest of a wave waits · touch: 2 attack slots instead of 3, enemy
+     accuracy x0.78, damage x0.85, longer telegraphs · the AI and the bot shoot at what they can hit (the head over cover) and
+     a cover fighter with no line from his cover pushes in · a `hostile: false` actor turns hostile when weapons come out in
+     his sight (peace(false), a shot, a sprint) or on alert(tag) · mounted kinds are W.MOUNTED and W.MINIGUN, the grenade is W.FRAG.
+   THE PLAYER  camera over the RIGHT shoulder by default (V swaps; the bullet leaves from the eye line on the camera's side) ·
+     links: a ladder or a drop is taken by pushing into its foot for 0.16 s (a two-way link from either end), a vault link by
+     Space while pushing along it; without a link Space vaults any low cover in front, else rolls · C crouches and, against
+     cover, sticks to it (fire or aim to pop up) · downed: crawl + pistol; Nehorai's own AI waits 1.8 s before he uses MEDIC.
+   THE HUD  desktop: reticle, weapon + ammo + frags in a bottom corner, health + armour + the ability chip bottom-left,
+     compass and crew strip top centre, action chips on the right. On touch, and in any window where the stage scales under
+     0.75 (#stage.compact), the strip and the compass move to the pause-button side of the stock objective box and (touch)
+     the weapon panel and the health bar sit under them, so the objective box, the pause button and the subtitle band stay
+     free in both languages. Touch buttons: FIRE (hold; drag it to aim), AIM (toggle), reload, weapon, grenade, crouch,
+     roll, melee, ability, USE (shown at a use point), AUTO (auto-fire toggle), the crew strip (tap a face).
+   THE BOT (T.bot)  fights from cover, reloads, swaps, revives, switches member when down, walks to the objective point and
+     uses the use points there (also through links); after 5 stalled seconds it walks off to a nearby point and tries again.
+   NOT AS THE SPEC SAYS  open() returns the HGun object (truthy), false when it cannot start; HGun is a core, so it has no
+     onDone / result object: stats() is the result and the arena makes its own · win() kills everything hostile, lose() puts
+     the crew down (one kind) · HModels.POSES of the cast is not used (HGun poses the arms itself, on the 12-bone rigs and the
+     HD Gefen alike) · music and ambience beds are left to the arenas · impact marks are sized by weapon class (the kit's
+     decal is the same for all) · the file is one file of about 320 KB (the split into gun.js + gunai.js was not done).
    Stand-alone fallbacks: without HLAKit (fx, say, shader) HGun uses its own particles / decals / subtitle line; without
-   HModels.LA_KINDS enemy kinds fall back to 'guard' / 'thug' / 'civ' rigs; without HAudio's new names it plays the nearest old ones. */
+   HModels.LA_KINDS an enemy kind is a seeded 'civ' rig tinted in its faction's colours (opts are then ignored); without
+   HAudio.loop and the new sound names it plays the nearest old ones. */
 (function () {
   'use strict';
   if (typeof I18N === 'undefined') return;
@@ -1945,6 +1966,9 @@
     a.drawn = !S.peace; a.frags = LOADOUT.frags[id] === undefined ? 2 : LOADOUT.frags[id]; a.loadout = (m.loadout || LOADOUT.start[id] || ['VESPER 9']).slice(); setSlots(a, a.loadout);
     a.ai = squadBrain(a); S.members.push(a); S.actors.push(a); if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; shadowOn(rig, S.q !== 'low');
     S.order = IDS.filter(i => S.members.some(q => q.id === i)).concat(S.members.filter(q => IDS.indexOf(q.id) < 0).map(q => q.id)); return a; }
+  /* a rig HGun made itself (a member without a rig, an enemy): its own materials and its skeleton's bone texture go with it; a rig the arena handed in is never touched */
+  function disposeRig(rig) { if (!rig || !rig.group) return; try { if (rig.group.parent) rig.group.parent.remove(rig.group); } catch (e) {} try { if (typeof rig.dispose === 'function') rig.dispose(); } catch (e) {} try { const b = rig.hd && rig.shadow; if (b && b.isMesh) { b.geometry.dispose(); b.material.dispose(); } } catch (e) {}
+    try { rig.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); }); } catch (e) {} }
   function giveRigBack(a) { unequip(a); if (a.shield) { if (a.shield.parent) a.shield.parent.remove(a.shield); a.shield = null; } const rig = a.rig, g = rig.group; g.scale.set(1, 1, 1); g.rotation.set(0, a.h, 0);
     try { rig.setPose('idle', 0, 1); } catch (e) {} if (a.mine || a.team !== 0) { if (a.team !== 0 && rig._gnKey) freeEnemyRig(rig); else if (g.parent) g.parent.remove(g); } else g.visible = true; }
   function spawnA(o) {
@@ -2074,7 +2098,7 @@
     try { unbindInput(); } catch (e) {} try { hudClose(); } catch (e) {} try { SAY.clear(); } catch (e) {}
     try { const i = H.mods.indexOf(S.mod); if (i >= 0) H.mods.splice(i, 1); if (S.btn0) Input.BTN = S.btn0; if (S.focusOn) { H.timeScale = 1; H.desat = 0; } } catch (e) {}
     try { for (const a of S.actors.slice()) { if (a.loopH) { try { a.loopH.stop(0.05); } catch (e) {} a.loopH = null; } if (a.mount) { a.mount.user = null; a.mount = null; } giveRigBack(a); } } catch (e) {}
-    try { for (const k in S.rigPool) for (const r of S.rigPool[k]) { if (r.group.parent) r.group.parent.remove(r.group); } } catch (e) {}
+    try { for (const a of S.members) if (a.mine) disposeRig(a.rig); for (const k in S.rigPool) { for (const r of S.rigPool[k]) disposeRig(r); S.rigPool[k].length = 0; } } catch (e) {}
     try { for (const pj of S.projs) if (pj.loop) { try { pj.loop.stop(0.05); } catch (e) {} } for (const k in S.projMesh) for (const m of S.projMesh[k]) if (m.parent) m.parent.remove(m); for (const p of S.pickups) if (p.g.parent) p.g.parent.remove(p.g); for (const b of S.barrels) if (b.g.parent) b.g.parent.remove(b.g); for (const m of S.mounts) if (m.own && m.model && m.model.parent) m.model.parent.remove(m.model); } catch (e) {}
     try { if (S.fx) { if (S.fx.kit) { S.fx.clear && S.fx.clear(); S.fx.dispose && S.fx.dispose(); } else S.fx.dispose(); } } catch (e) {}
     try { S.sp.session = null; S.sp.dyn.length = 0; for (const c of S.sp.cover) c.taken = null; } catch (e) {}
@@ -2114,8 +2138,8 @@
   G.target = o => (S ? target(o || {}) : null);
   G.addMember = m => { if (!S || !m || !m.id) return null; let a = memberOf(m.id); if (a) return a; a = addMemberA(m); poseTimers(a, 0); hudCrew(); return a; };
   G.removeMember = id => { if (!S) return false; const m = memberOf(id); if (!m || S.members.length <= 1) return false; if (m === S.cur) { const n = nextUp(id) || S.members.find(q => q !== m).id; setActive(n, false); if (S.cur === m) { S.cur = S.members.find(q => q !== m); S.cur.isPlayer = true; } }
-    S.members.splice(S.members.indexOf(m), 1); const i = S.actors.indexOf(m); if (i >= 0) S.actors.splice(i, 1); if (m.cover) m.cover.taken = null; if (m.mount) leaveMount(m); giveRigBack(m); S.order = S.order.filter(q => q !== id); hudCrew(); return true; };
-  G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; hdFix(rig); unequip(m); const old = m.rig; if (m.mine && old.group.parent) old.group.parent.remove(old.group); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
+    S.members.splice(S.members.indexOf(m), 1); const i = S.actors.indexOf(m); if (i >= 0) S.actors.splice(i, 1); if (m.cover) m.cover.taken = null; if (m.mount) leaveMount(m); giveRigBack(m); if (m.mine) disposeRig(m.rig); S.order = S.order.filter(q => q !== id); hudCrew(); return true; };
+  G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; hdFix(rig); unequip(m); const old = m.rig; if (m.mine && old !== rig) disposeRig(old); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
   G.setAway = (id, away) => { if (!S) return false; const m = memberOf(id); if (!m) return false; m.away = !!away; if (m.away && m === S.cur) { const n = nextUp(id); if (n) setActive(n, false); } S.hud.dirty = true; return true; };
   G.hold = (id, at) => { if (!S) return false; const m = memberOf(id); if (!m || !m.ai) return false; m.ai.hold = at ? [at[0], at[1], at[2], at[3], at.fight] : null; if (at && at.fight) m.ai.hold.fight = true; clearGoal(m); return true; };
   G.members = () => (S ? S.members.map(m => ({ id: m.id, x: m.x, y: m.y, z: m.z, h: m.h, hp: m.hp, down: m.down || m.out, out: m.out, away: !!m.away, ai: m !== S.cur, actor: m })) : []);
