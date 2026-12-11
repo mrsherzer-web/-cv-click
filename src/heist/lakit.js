@@ -16,7 +16,7 @@
               the basin, for the haze layer), sky = true, fog = true, env = true, cityDir = bearing of the night glow (deg),
               far = camera far the sky must stay inside (default: it follows camera.far) }
        look.interior = { exposure, grade, bloomTh }   copy into H.interior every frame (they move during set())
-       look.update(dt, camera)      once per frame by whoever owns H.interior (also the shadow follow + the say timer)
+       look.update(dt, camera)      once per frame by whoever owns H.interior (it also does the shadow follow)
        look.follow(camera, focus?)  the shadow follow alone (update calls it); focus = a Vector3 to centre the map on
        look.set(preset, seconds)    ease to another preset (0 = cut). look.preset / look.to / look.k tell where it is
        look.shadow({ size, depth, height })   change the shadow range in place (on foot ~60, flying ~300)
@@ -27,10 +27,15 @@
    Looks are counted: renderer.shadowMap goes on with the first (never on low) and back with the last; the first look
    enables HReal's 'interior' preset when HReal is loaded and off, the last one puts the previous state back.
 
-   HLAKit.backdrop(scene, { preset, from: 'east' | 'downtown' | 'hills' | 'port', height, radius = 2400 }) -> Object3D
-       a far ring (hills + sign + observatory, the downtown cluster, sprawl, port cranes, the sea to the west) drawn for
-       that viewpoint from the landmark table, with a ground plate of the basin when height > 12 m; it follows the active
-       look by itself (lit windows at night, haze). obj.userData.dispose().
+   HLAKit.backdrop(scene, { from: 'east' | 'downtown' | 'hills' | 'port' | [mapX, mapZ], height = 0, radius = 2400,
+                            inner = 150, blocks, palms }) -> Group (added to the scene)
+       the basin around that viewpoint, laid out in map metres from the landmark table (HLAKit.LANDMARKS, HLAKit.VIEWS;
+       north = -z) and squashed radially into `radius`, so every direction and the horizon are true: the city floor out to
+       26 km with its street grid (lit at night) and the sea west and south, the hills ridge with the ORCHID HILLS sign,
+       the observatory and the estate, the far mountains, the downtown towers (lit windows), a second cluster, the port
+       cranes, the pier wheel, sprawl blocks beyond `inner` metres and (height < 90) LOD palms. height = the scene's
+       y = 0 above the basin floor. It follows the ACTIVE look by itself (opts.preset is accepted and ignored).
+       THE CAMERA'S far MUST REACH obj.userData.far (= radius * 1.02). obj.userData.dispose().
 
    SHADERS
    HLAKit.shader(p) -> ShaderMaterial    the only way an LA module makes one: appends tonemapping + encodings; an OPAQUE
@@ -39,31 +44,54 @@
        (fog_pars_vertex, fog_vertex after a `vec4 mvPosition`, fog_pars_fragment, fog_fragment).
    HLAKit.U                              shared uniform objects for your own shaders: U.time, U.lamp, U.sunC, U.amb, U.wind
    HLAKit.casters(root)                  cast / receive flags for a subtree (the kit's props are flagged already)
+   HLAKit.tex(file, o) / HLAKit.ctex(w, h, draw, o)   the kit's own texture loader / canvas texture (freed by stop())
 
    MATERIALS   HLAKit.mat.<name> (shared, lazy): asphalt, asphaltOld, concrete, concreteWash, kerb, stucco, brick,
-       corrugated, rust, chainlink, glass, glassLit, tarp, plywood, wood, bark, sand, dirt, paint (the kit's vertex-colour
-       PBR paint: attributes color + aRM = rough, metal, emissive, paint mask). HLAKit.material(name, { color, tile })
-       makes a tinted / re-tiled copy. HLAKit.decalTex(name) / HLAKit.graffiti(name, w, h) -> Mesh: 'jackals', 'cobras',
-       'sofa' (מלך הספה), 'vega', 'tag1'..'tag3'.
+       corrugated, rust, chainlink (alpha), glass, glassLit (curtain wall, windows lit by the look), glassV (vehicle
+       glass), tarp, sheet, plywood, wood, bark, trunk, sand, dirt, lanePaint, decal (the sign atlas, alpha), basin (the
+       far city floor), and the kit's vertex-colour PBR paint: paint (front side), paint2 (two-sided), leaf (two-sided +
+       wind sway). HLAKit.material(name, { color, tile, rough }) makes a tinted / re-tiled copy (cached).
+       HLAKit.graffiti(name, w, h) -> Mesh (a decal to lay 1-2 cm off a wall): 'jackals', 'cobras', 'sofa' (מלך הספה),
+       'vega', 'tag1'..'tag3'. HLAKit.sign(name, w, h, { lit, always }) -> Mesh (an opaque cell of the atlas, e.g. an ad).
+       HLAKit.decalTex(name) -> { texture, uv: [u0, v0, u1, v1] }; HLAKit.atlas(), HLAKit.SIGNS, HLAKit.signUV(name).
+       HLAKit.neon(text, color, { size, back }) -> Mesh (emissive canvas sign, blooms, dims by day; he + en text)
 
-   PROPS   HLAKit.prop(name, opts) -> Object3D (origin on the ground, +z = its front); HLAKit.PROPS lists the names:
-       palm (fan, 16-26 m; opts.h, seed), palmDate, jacaranda, hedge (len), lamp, signal, pole (wires: [dx, dz]), billboard
-       (ad 0..7, lit), busStop, hydrant, dumpster, pallet, pallets, crate, crateMil, drum, drumX, barrier, cone, fence
-       (len, h), container (color 0..5, len 6 | 12), scaffold (bays, levels), portaloo, tyres, wreck, carStack, foodTruck,
-       stringLights (to: [dx, dy, dz], n), pod.
-       prop('pod') -> { group, rings[4], setOpen(k), setDamage(k), setLit(on), size 2.4 } (group.userData.pod = the same)
-   HLAKit.scatter(list, parent?) -> Group   list = [{ name, x, y, z, h, s, opts }]: one InstancedMesh per part of each
-       distinct prop (+ variant), so 400 palms are 2 draw calls.
-   HLAKit.neon(text, color, { size, back }) -> Mesh (emissive canvas sign, blooms; he + en text both work)
+   BUILDER (what the props are made with; the arenas may use it for their own static geometry)
+       const g = HLAKit.geo();  g.col('#rrggbb').rm(rough, metal, emissive, lampMix)  then  box / cyl / tube / sph / loft /
+       extrude / quad / tri / sign(name, a, b, c, d) under push() tr() ry() rx() rz() sc() pop();  HLAKit.mesh(g, 'paint' |
+       'paint2' | 'leaf' | a material) -> Mesh (one draw call; vertex colours are linear, uv in metres).
 
-   VEHICLES   HLAKit.vehicle(kind, { color, seed, lights }) kinds HLAKit.VEHICLES = van, pickup, lowrider, suv, bike,
-       sedan, truck -> the HModels.car rig interface: { kind, group, body, wheels[{ pivot, spin, mesh }] FL FR RL RR (bike:
-       front, rear), dims { length, width, height, wheelBase, track, wheelRadius }, seats { driver, passenger, rearL, rearR,
-       gunner (pickup, truck: feet on the bed), rider (bike) } = [x, y, z], parts { engine, tyreFL, tyreFR, tyreRL, tyreRR,
-       gunner } (hit zones), setLights(on), setBrake(on), setSteer(-1..1) (wheel + front pivots), setDamage(0..1),
-       setWreck(on) (the burnt shell), burn(fx, dt) (fire + smoke from the engine, call per frame), dispose() }.
-       pickup / truck: rig.gun = { yaw, pitch } pivots and rig.muzzle. HLAKit.vehicleLOD(kind) -> { geometry, material }
-       (one merged white-paint mesh for InstancedMesh traffic; instanceColor tints it).
+   PROPS   HLAKit.prop(name, opts) -> Group (origin on the ground, +z = its front; userData.tris); HLAKit.PROPS lists
+       the names; opts.seed picks a variant:
+       palm (fan, 16-26 m: h, lod), palmDate (h, lod), jacaranda (h, lod), hedge (len, h, color), lamp (h, arm, led,
+       pool: false = no light pool, kerb: height of the kerb it stands on, so the pool lies on the road), signal (state
+       'red' | 'amber' | 'green' | 'off'), pole (wires: [dx, dz] to the next pole), billboard (ad 0..7, lit), busStop,
+       hydrant, dumpster (color 0..3), pallet, pallets (n), crate (s), crateMil (len), drum (color 0..4), drumX (the red
+       explosive one), barrier (len, plastic), cone, fence (len, h, barbed, slats), container (color 0..5, len 6 | 12,
+       open, lod), scaffold (bays, levels, net), portaloo (color), tyres (n), wreck (kind 0..4 = sedan, suv, lowrider,
+       van, pickup; rust), carStack (n), foodTruck, stringLights (to: [dx, dy, dz], n), pod.
+       prop('pod') -> { group, rings[4], setOpen(k), setDamage(k), setLit(on), size 2.4 } (group.userData.pod = the same;
+       the origin is the centre of its base)
+   HLAKit.scatter(list, parent?) -> Group   list = [{ name, x, y, z, h (heading), s (scale), opts }]: one InstancedMesh
+       per part of each distinct prop + opts, so 400 palms are 2 draw calls. group.userData.dispose().
+
+   VEHICLES   const rig = HLAKit.vehicle(kind, { color, seed, lights, damage, wreck })   kinds HLAKit.VEHICLES = sedan,
+       lowrider, suv, van, pickup, truck, bike. A car faces +z, its left (driver's) side is +x, the origin is on the ground
+       under the middle of the wheelbase. The HModels.car rig interface:
+       { kind, group (userData.rig = the rig), body, wheels[{ pivot, spin, mesh }] FL FR RL RR (bike: [front, rear], the
+         front pivot hangs under the fork), dims { length, width, height, wheelBase, track, trackRear, wheelRadius },
+         seats = [x, y, z] of the hip point: driver, passenger, rearL, rearR (sedan, lowrider, suv, van; the van also has
+         rearM, backL, backR, backM), gunner (pickup, truck: feet on the bed / deck), rider (bike; `driver` is the same),
+         parts { engine, tyreFL, tyreFR, tyreRL, tyreRR, gunner } (Object3Ds = hit zones; gunner is null on kinds
+         without one; the engine and gunner boxes are invisible meshes), door { x, z } (where to stand to get in),
+         setLights(on), setBrake(on), setSteer(-1..1) (> 0 = to the right; turns the front pivots / the bike's fork),
+         setDamage(0..1) (soot), setColor(css), setWreck(on) (the burnt shell), burn(fx, dt, k = 1) (fire + smoke out of
+         the engine bay: call it every frame while it burns), dispose(); also paint, glass, lamps, shadow, fork, tris }
+       pickup AND truck: rig.gun = { yaw, pitch } and rig.muzzle (an Object3D at the barrel's / the rack's mouth).
+       yaw.rotation.y = 0 aims forward (+z), positive turns to the left (+x); pitch.rotation.x > 0 tips the muzzle down.
+       HLAKit.vehicleLOD(kind) -> { geometry, material, tris, colors, dims }: one merged mesh for InstancedMesh traffic;
+       instance colours tint the paint only (colors = the kind's own palette).
+       The lamps are additive lenses + fake pools on the road, not lights: nothing here adds a light to the scene.
 
    FX   const fx = HLAKit.fx(scene)   one per scene (a second call returns the same object); no call allocates
        fx.impact(mat, x, y, z, nx, ny, nz, scale = 1)      mat in HLAKit.MATS
@@ -72,24 +100,37 @@
        fx.flash(x, y, z, { color, power = 1, life = 0.06 })   a pooled point light + a flash sprite
        fx.explosion(x, y, z, { r = 5, big, scorch })          scorch: true also leaves a ground decal under it
        fx.decal('hole' | 'scorch', x, y, z, nx, ny, nz, size, mat?)
-       fx.clear(), fx.update(dt, camera), fx.dispose(); fx.count() -> { quads, decals, tracers, lights }
+       fx.clear(), fx.update(dt, camera), fx.dispose(); fx.count() -> { quads, decals, tracers, lights, cap, dcap }
        Point lights: 4 high / 2 med / 0 low, made once, parked at intensity 0, never added / removed / hidden later.
+       Caps (the budgets table): 3000 quads + 256 decals high, 1500 + 128 med, 600 + 64 low; the oldest are reused.
 
-   SUBTITLES   HLAKit.say(who, text, { name, radio, pa, bark, dur }) -> seconds it will show; HLAKit.sayClear();
-       HLAKit.saying() -> the line on screen or null. who = a crew id or a key of HLAKit.CAST. It ticks itself through an
-       H.mods entry (game dt: it stops with pause), class lk-sub in #lk-ui inside H.stage, band y 560-680 of 720.
+   SUBTITLES   HLAKit.say(who, text, { name, color, radio, pa, bark, dur }) -> seconds until that line is over (0 for an
+       empty text); HLAKit.sayClear(); HLAKit.saying() -> { who, text, left, queued } or null. who = a crew id or a key of
+       HLAKit.CAST. A queue of 2: a third waiting line pushes the oldest waiting one out and the line on screen is cut
+       to half a second. bark = a small line above the band, never queued. It ticks itself through an H.mods entry (game
+       dt: it stops with pause; slow motion does not stretch it), class lk-sub in #lk-ui inside H.stage, band y 560-680.
 
-   TEST HOOKS   HLAKit.T = { fast }; HLAKit.stats() -> { looks, texMB, tex, geos, mats }.
+   TEST HOOKS   HLAKit.T = { fast } (lines 6x faster); HLAKit.stats() -> { looks, tex, texMB, geos, mats };
+       HLAKit.PRESETS, HLAKit.SUN (the sun table), HLAKit.MATS, HLAKit.KINDS, HLAKit.CAST, HLAKit.PROPS, HLAKit.VEHICLES.
 
    DIFFERENCES FROM THE SPEC (what callers must know)
    - fx.decal takes an optional 9th argument `mat` (which bullet-hole sprite); fx.impact passes it for you.
    - fx.burst opts also take `floor` (y where shells / debris bounce once) and fx.explosion takes `scorch`.
-   - look.update(dt, camera) also ticks nothing of fx: call fx.update(dt, camera) as the spec says.
+   - look.update(dt, camera) ticks nothing of fx: call fx.update(dt, camera) as the spec says. The subtitle line needs no
+     tick from anybody (H.mods).
    - The aerial perspective is a global shader-chunk patch (inert without the define LK_AP) + a sweep of the look's scene:
      built-in three.js materials get it automatically, ShaderMaterials only through HLAKit.shader({ fog: true }).
-   - HLAKit.vehicle('bike') has two wheels: wheels[0] front, wheels[1] rear; parts.tyreFL / tyreRL are those two.
+   - HLAKit.backdrop: `preset` is ignored (the backdrop follows the active look, so look.set() carries it along); it adds
+     itself to the scene; it always has a floor, so a scene on it needs no ground beyond its own walkable area; the
+     camera's far plane must reach obj.userData.far (2448 m by default). `from` also takes a map point [x, z].
+   - HLAKit.vehicle('bike') has two wheels: wheels[0] front, wheels[1] rear; parts.tyreFL / tyreFR are the front tyre and
+     tyreRL / tyreRR the rear one. seats.rearL / rearR do not exist on the pickup, the truck and the bike.
+   - The truck has gun { yaw, pitch } + muzzle as well (the tube rack), not only the pickup. parts.gunner is null (not
+     missing) on kinds without a gunner.
    - setSteer also turns the front wheel pivots (HModels.car only turns the steering wheel); setting pivot.rotation.y
-     yourself afterwards still wins. */
+     yourself afterwards still wins. The vehicles have no steering wheel mesh and no opening doors.
+   - Added, not in the spec: setColor, setWreck, burn, door, trackRear on a rig; vehicleLOD's tris / colors / dims; the
+     builder (geo / mesh), sign, atlas, signUV, material's `rough`, prop options listed above, stats, T, VIEWS, LANDMARKS. */
 (function () {
   'use strict';
   Object.assign(I18N.he, {
