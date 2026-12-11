@@ -1487,9 +1487,13 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
     tg.col('#b8b0a8'); const th = H * 0.38; tg.tube([[0, 0, 0], [0.05, th * 0.5, 0.03], [0.1, th, 0]], [0.3, 0.2, 0.17], 7, {});
     for (let i = 0; i < (lod ? 3 : 5); i++) { const a = i * 1.26 + r() * 0.5, L = H * (0.34 + r() * 0.14), e = [Math.cos(a) * L * 0.75, th + L * 0.72, Math.sin(a) * L * 0.75]; tg.tube([[0.1, th - 0.2, 0], [e[0] * 0.4, th + L * 0.3, e[2] * 0.4], e], [0.13, 0.09, 0.04], 5, {}); forks.push(e); }
     tg.swayBy(0, (x, y) => [0.1 * (y / H) * (y / H), 0, 0]);
-    const cols = ['#7d5fd0', '#9274e0', '#6a4fc0', '#a890ea'];
-    forks.concat([[0, H * 0.9, 0], [0.8, H * 0.78, 0.6], [-0.7, H * 0.8, -0.5]]).forEach((e, i) => { const R = H * (0.2 + r() * 0.08), i0 = g.nv(); g.col(cols[i % 4]).rm(0.85, 0).sph(e[0], e[1] + R * 0.2, e[2], R * 1.25, R * 0.8, R * 1.25, lod ? 6 : 9, lod ? 4 : 6); g.jitter(i0, R * 0.22, i + 2);
-      g.tint(i0, (x, y, z, cr, cg, cb) => { const h = hash3(Math.round(x * 2.5), Math.round(y * 2.5), Math.round(z * 2.5), 3); const v = 0.7 + 0.5 * hash3(Math.round(x * 6), Math.round(y * 6), Math.round(z * 6), 9) + (y - e[1]) * 0.1; return h > 0.8 ? [0.07 * v, 0.16 * v, 0.04 * v] : [cr * v, cg * v, cb * v]; }); });
+    // the crown: an umbrella of many small puffs that share the normals of one big dome, so it shades as a single soft volume
+    const cols = ['#a586c6', '#b79bd6', '#9676b8', '#cbb6e2'], GRN = '#58764a', Cy = th + H * 0.4, Rh = H * 0.5, Rv = H * 0.27, puffs = forks.map(e => [e[0], e[1], e[2]]);
+    for (let k = 0, n = lod ? 9 : 36; k < n; k++) { const a = k * 2.39996 + r() * 0.6, ct = 1 - (k + 0.5) / n * 1.3, st = Math.sqrt(Math.max(0, 1 - ct * ct)), f = 0.62 + r() * 0.38; puffs.push([Math.cos(a) * st * Rh * f, Cy + ct * Rv * f, Math.sin(a) * st * Rh * f]); }
+    puffs.forEach((e, i) => { const grn = !lod && i % 9 === 7, R = H * (lod ? 0.15 + r() * 0.05 : (0.09 + r() * 0.05) * (grn ? 0.5 : 1)), i0 = g.nv(), b = 0.9 + r() * 0.2;
+      g.push().tr(e[0], e[1], e[2]).rx((r() - 0.5) * 1.6).rz((r() - 0.5) * 1.6).col(grn ? GRN : cols[i % 4]).rm(0.9, 0).sph(0, 0, 0, R * 1.2, R * 0.85, R * 1.2, lod ? 5 : 7, lod ? 3 : 4).pop(); g.jitter(i0, R * 0.2, i + 2);
+      const P = g.p, N = g.n, C = g.c; for (let j = i0 * 3; j < P.length; j += 3) { let x = P[j] / Rh, y = (P[j + 1] - Cy + Rv * 0.5) / Rv, z = P[j + 2] / Rh; const l = Math.hypot(x, y, z) || 1; x = x / l * 0.55 + N[j] * 0.45; y = y / l * 0.55 + N[j + 1] * 0.45; z = z / l * 0.55 + N[j + 2] * 0.45; const m = Math.hypot(x, y, z) || 1; N[j] = x / m; N[j + 1] = y / m; N[j + 2] = z / m;
+        const v = b * clamp(0.74 + (P[j + 1] - Cy) / Rv * 0.3, 0.6, 1.05); C[j] *= v; C[j + 1] *= v; C[j + 2] *= v; } });
     g.swayBy(0, (x, y, z) => [0.1 * (y / H) * (y / H) + 0.04, 0.035, x + z]);
     if (!lod) { g.sway(null).col('#8a6ad8').rm(0.9, 0); for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * H * 0.55, x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.05 + r() * 0.07; g.col(cols[i % 4]).quad([x - s, 0.02, z - s], [x - s, 0.02, z + s], [x + s, 0.02, z + s], [x + s, 0.02, z - s]); } }
     return [[tg, 'trunk'], [g, 'leaf']];
