@@ -1334,6 +1334,8 @@
       a.sprint = I.sprint && I.mz > 0.4 && mag > 0.5 && !a.down && !I.aim && !(I.fire && !S.peace) && a.stag <= 0 && a.reloadT <= 0; if (a.sprint && a.crouch) { a.crouch = false; if (a.cover) { a.cover = null; emit('cover', a, { on: false }); } }
       a.sprintK = damp(a.sprintK || 0, a.sprint ? 1 : 0, 7, dt);
       const aimWant = I.aim && !a.sprint && a.rollT <= 0 && !S.peace && a.swapT <= 0; if (aimWant !== a.aiming) { a.aiming = aimWant; emit('aim', a, { on: aimWant }); }
+      // links: a ladder or a drop is taken by pushing into its foot for a moment, a vault link with Space
+      if (sp.links.length && a.grounded && !a.down && a.rollT <= 0 && a.stag <= 0 && playerLink(a, wx, wz, wl, fx_, fz_, I.roll, dt)) { a.aiming = false; a.sprint = false; a.vx = a.vz = 0; return; }
       // roll / vault
       if (I.roll && a.rollT <= 0 && !a.down && a.stag <= 0 && T_ - (a.rollEnd || -9) > 0.25 && a.grounded) { let dx = wx, dz = wz; if (wl < 0.2) { dx = fx_; dz = fz_; } else { dx /= Math.min(1, wl) || 1; dz /= Math.min(1, wl) || 1; const l2 = hyp(dx, dz); dx /= l2; dz /= l2; }
         if (!tryVault(a, dx, dz)) { a.rollT = 0.62; a.rollX = dx; a.rollZ = dz; a.aiming = false; a.reloadT > 0 && (a.reloadT += 0.2); emit('roll', a); SND.at('whoosh', a.x, a.y + 0.5, a.z, 0.5); } }
@@ -1369,6 +1371,21 @@
     if (d && d.spin && (I.fire || want)) a.spinning = 2;
     if (want && d) { if (fire(a, px, py, pz, 1)) { S.fireBuf = 0; if (!auto && touch) a.fireCd *= 1.15; } }
   }
+  /* the player at the foot of a link: returns true when he has started across. A two-way link works from either end, a drop only from its top.
+     The push must point along the link (for a vertical ladder: at its foot); 0.16 s of it, so brushing past a ladder does not climb it. */
+  function playerLink(a, wx, wz, wl, fwx, fwz, space, dt) {
+    const L = S.sp.links; let best = null, bx = 0, by = 0, bz = 0, bd = 1e9, bdx = 0, bdz = 0;
+    for (let i = 0; i < L.length; i++) { const l = L[i]; if (l.off) continue;
+      for (let e = 0; e < 2; e++) { if (e === 1 && !l.both) break;
+        const sx = e ? l.bx : l.ax, sy = e ? l.by : l.ay, sz = e ? l.bz : l.az, tx = e ? l.ax : l.bx, ty = e ? l.ay : l.by, tz = e ? l.az : l.bz;
+        if (Math.abs(sy - a.y) > 0.8) continue; const d = hyp(sx - a.x, sz - a.z); if (d > (l.kind === 'vault' ? 1.15 : 0.95) || d >= bd) continue;
+        let dx = tx - sx, dz = tz - sz; const pl = hyp(dx, dz); if (pl > 0.25) { dx /= pl; dz /= pl; } else if (d > 0.15) { dx = (sx - a.x) / d; dz = (sz - a.z) / d; } else { dx = fwx; dz = fwz; }
+        if (l.kind === 'vault') { if (!space || (wl > 0.2 ? (wx * dx + wz * dz) / wl : fwx * dx + fwz * dz) < 0.35) continue; }
+        else if (wl < 0.3 || (wx * dx + wz * dz) / wl < 0.55) continue;
+        best = l; bd = d; bx = tx; by = ty; bz = tz; bdx = dx; bdz = dz; } }
+    if (!best) { a.linkT = 0; return false; }
+    if (best.kind !== 'vault') { a.linkT = (a.linkT || 0) + dt; if (a.linkT < 0.16) return false; }
+    a.linkT = 0; if (a.cover) { a.cover = null; emit('cover', a, { on: false }); } a.crouch = false; hop(a, bx, by, bz, best.kind); a.h = Math.atan2(bdx, bdz); SND.at(best.kind === 'ladder' ? 'footSoft' : 'whoosh', a.x, a.y + 0.6, a.z, 0.5); return true; }
   function tryVault(a, dx, dz) { const sp = S.sp, s = sp._coverNear(a.x, a.z, a.y, dx, dz, 0.75, true); if (!s || s.t !== 0 || s.y1 - a.y > 1.25) return false;
     const w = Math.abs(dx) > Math.abs(dz) ? s.x1 - s.x0 : s.z1 - s.z0; if (w > 1.3) return false; const lx = a.x + dx * (w + 1.5), lz = a.z + dz * (w + 1.5), g = sp.ground(lx, lz, a.y + 0.3); if (g === null || Math.abs(g - a.y) > 0.5) return false;
     sp._collide(lx, lz, g, R_ACT, 1.7, _col); if (_col.hit && hyp(_col.x - lx, _col.z - lz) > 0.25) return false; hop(a, _col.x, g, _col.z, 'vault'); a.h = Math.atan2(dx, dz); SND.at('whoosh', a.x, a.y + 0.6, a.z, 0.5); return true; }
