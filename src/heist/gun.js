@@ -656,6 +656,8 @@
   function isLAKind(kind) { return !!(window.HModels && HModels.LA_KINDS && HModels.LA_KINDS.indexOf(kind) >= 0); }
   function makeCrewRig(id) { let rig = null; try { if (id === 'gefen' && window.HHD && HHD.ready && HHD.person) rig = HHD.person('gefen', {}); } catch (e) { rig = null; }
     if (!rig) rig = HModels.person(id, {}); return rig; }
+  // an HD rig layers poses over its mocap through its proxy's blendPose: give the proxy one when it has none (HModels.blendPose is the same code)
+  function hdFix(rig) { try { if (rig && rig.hd && rig.proxy && !rig.proxy.blendPose && HModels.blendPose) { const p = rig.proxy; p.blendPose = (n, t, k, w, mask) => HModels.blendPose(p, n, t, k, w, mask); } } catch (e) {} return rig; }
   function tintMat(rig, faction) { // a seeded civ in the faction's colour (until the cast of models.js has the kind)
     const H = S.H, key = 'tint_' + faction; mcReset(H); let m = MC.mats[key];
     if (!m) { m = rig.mesh.material.clone(); const c = FACTION[faction] || FACTION.enemy; m.color = new H.T.Color(c.col).convertSRGBToLinear().lerp(new H.T.Color(1, 1, 1), 0.35); m.userData = Object.assign({}, rig.mesh.material.userData, { gnOwn: true }); MC.mats[key] = m; }
@@ -1095,7 +1097,7 @@
     IKV.r.makeBasis(IKV.x.crossVectors(y, z), y, z); B[U].rotation.setFromRotationMatrix(IKV.r, 'XYZ'); B[F].rotation.set(-beta, 0, 0);
   }
   const HOLD = { // grip relative to the right shoulder (aimed), low-ready pitch / yaw, spine twist, elbow poles
-    long: { g: [0.075, -0.075, 0.255], lp: -0.72, ly: 0.5, tw: -0.4 }, pistol: { g: [0.19, -0.07, 0.43], lp: -0.85, ly: 0.1, tw: -0.08 }, akimbo: { g: [0.03, -0.1, 0.44], lp: -0.9, ly: 0, tw: 0 },
+    long: { g: [0.07, -0.035, 0.25], lp: -0.72, ly: 0.5, tw: -0.4 }, pistol: { g: [0.17, 0.045, 0.44], lp: -0.85, ly: 0.1, tw: -0.08 }, akimbo: { g: [0.03, 0.02, 0.44], lp: -0.9, ly: 0, tw: 0 },
     shoulder: { g: [0.03, -0.03, 0.15], lp: -0.35, ly: 0.15, tw: -0.25 }, hip: { g: [-0.06, -0.52, 0.2], lp: -0.1, ly: 0.1, tw: -0.32 }, mounted: { g: [0, 0, 0], lp: 0, ly: 0, tw: 0 }, none: { g: [0, 0, 0], lp: 0, ly: 0, tw: 0 } };
   function poseActor(a, dt) {
     const rig = a.rig, g = rig.group, t = S.time, B = rig.bones;
@@ -1693,11 +1695,11 @@
   #gn-ui.touch .gn-act { pointer-events:auto; touch-action:none; padding:10px 16px 10px 10px; font-size:17px; }
   .gn-act kbd { display:grid; place-items:center; min-width:26px; height:26px; padding:0 6px; border-radius:13px; background:#fff; color:#111; font:700 13px/1 var(--body,sans-serif); } #gn-ui.touch .gn-act kbd { display:none; }
   .gn-act.off { opacity:.4; } .gn-act::after { content:''; position:absolute; left:0; top:0; bottom:0; width:var(--cd,0%); background:rgba(0,0,0,.6); }
-  .gn-toast { position:absolute; left:0; right:0; top:128px; text-align:center; font-size:19px; font-weight:700; text-shadow:0 2px 5px #000; opacity:0; transition:opacity .2s; }
+  .gn-toast { position:absolute; left:0; right:0; top:150px; text-align:center; font-size:19px; font-weight:700; text-shadow:0 2px 5px #000; opacity:0; transition:opacity .2s; }
   .gn-warn { position:absolute; left:0; right:0; top:236px; text-align:center; font:400 40px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:3px; color:#ff7a1a; text-shadow:0 2px 8px #000; opacity:0; }
   .gn-sub { position:absolute; left:50%; bottom:92px; transform:translateX(-50%); max-width:760px; padding:8px 18px; background:rgba(8,4,18,.74); border-radius:8px; font-size:21px; line-height:1.3; text-align:center; opacity:0; transition:opacity .15s; }
   .gn-sub.on { opacity:1; } .gn-sub b { margin-inline-end:8px; }
-  .gn-brk { position:absolute; left:50%; top:86px; transform:translateX(-50%); font-size:17px; font-weight:700; text-shadow:0 2px 4px #000; opacity:0; transition:opacity .15s; white-space:nowrap; } .gn-brk.on { opacity:.95; }
+  .gn-brk { position:absolute; left:50%; top:122px; transform:translateX(-50%); font-size:17px; font-weight:700; text-shadow:0 2px 4px #000; opacity:0; transition:opacity .15s; white-space:nowrap; } .gn-brk.on { opacity:.95; }
   .gn-help { position:absolute; left:0; right:0; bottom:4px; text-align:center; font-size:13px; opacity:0; text-shadow:0 1px 3px #000; transition:opacity .6s; } .gn-help.on { opacity:.8; }
   .gn-tb { position:absolute; inset:0; display:none; direction:ltr; } #gn-ui.touch .gn-tb { display:block; }
   .gn-b { position:absolute; display:grid; place-items:center; margin:0; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.16); box-shadow:inset 0 0 0 2px rgba(255,255,255,.5); color:#fff; pointer-events:auto; touch-action:none; -webkit-tap-highlight-color:transparent; font:700 13px/1 var(--body,sans-serif); }
@@ -1711,7 +1713,7 @@
   #stage.compact #gn-ui .gn-sub { font-size:25px; max-width:860px; } #stage.compact #gn-ui .gn-m b { font-size:17px; } #stage.compact #gn-ui .gn-ab { font-size:17px; } #stage.compact #gn-ui .gn-help { display:none; }
   #gn-ui.touch .gn-wp { right:22px; bottom:auto; top:150px; } #gn-ui.touch .gn-wp .am { font-size:48px; } #gn-ui.touch .gn-wp .hint { display:none; }
   #gn-ui.touch .gn-hp { left:490px; bottom:auto; top:138px; width:300px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
-  #gn-ui.touch .gn-toast { top:176px; } #gn-ui.touch .gn-warn { top:250px; }
+  #gn-ui.touch .gn-toast { top:200px; } #gn-ui.touch .gn-warn { top:250px; } #gn-ui.touch .gn-brk { top:172px; }
   `;
   const ICON = { fire: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/>', reload: '<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19 4v4h-4"/>', weapon: '<path d="M4 8h13l3 3M17 8v3M20 16H7l-3-3M7 16v-3"/>',
     nade: '<circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3M14 5h4"/>', crouch: '<path d="M12 4v10M7 10l5 5 5-5M5 20h14"/>', roll: '<path d="M5 15a7 7 0 1 1 7 5"/><path d="M12 16v4h-4"/>', use: '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V7a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-2-6-5l-1-2.500a1.5 1.5 0 0 1 2.700-1.300L8 14"/>', melee: '<path d="M6 11h10a3 3 0 0 1 0 6H9a3 3 0 0 1-3-3zM6 11V8h9v3M9 8V6h6v2"/>' };
@@ -1845,7 +1847,7 @@
   const _noBtn = [];
   function groundAt(x, z, y) { const sp = S.sp; let g = sp.ground(x, z, y === undefined || y === null ? 0.3 : y + 0.3); if (g === null) g = sp.ground(x, z); return g === null ? (y || 0) : g; }
   function addMemberA(m) {
-    const id = m.id, rig = m.rig || makeCrewRig(id), y = m.y === undefined || m.y === null ? groundAt(m.x, m.z) : m.y;
+    const id = m.id, rig = hdFix(m.rig || makeCrewRig(id)), y = m.y === undefined || m.y === null ? groundAt(m.x, m.z) : m.y;
     const a = newActor({ id, kind: id, team: 0, faction: 'crew', rig, mine: !m.rig, x: m.x || 0, y, z: m.z || 0, h: m.h || 0, hp: LOADOUT.hp[id] || 100 });
     a.drawn = !S.peace; a.frags = LOADOUT.frags[id] === undefined ? 2 : LOADOUT.frags[id]; a.loadout = (m.loadout || LOADOUT.start[id] || ['VESPER 9']).slice(); setSlots(a, a.loadout);
     a.ai = squadBrain(a); S.members.push(a); S.actors.push(a); if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; shadowOn(rig, S.q !== 'low');
@@ -1968,7 +1970,7 @@
     H.interior = S.int; H.state = 'interior';
     S.btn0 = Input.BTN; Input.BTN = { dash: { x: -9999, y: -9999 }, special: { x: -9999, y: -9999 }, r: 38, hit: 0 };
     S.mod = { preUpdate() { if (S && H.interior === S.int && !H.paused) grabKeys(); } }; H.mods.unshift(S.mod);
-    bindInput(); hudOpen(); G.active = true; G.phase = o.phase || 'open'; G._last = null;
+    bindInput(); hudOpen(); try { if (window.HHud && HHud.prompt) HHud.prompt('', ''); } catch (e) {} G.active = true; G.phase = o.phase || 'open'; G._last = null;
     camUpdate(0, H.camera); for (const a of S.actors) { poseTimers(a, 0); poseActor(a, 0); }
     snapshot(); try { H.renderer.compile(scene, H.camera); } catch (e) {}
     return G;
@@ -2020,7 +2022,7 @@
   G.addMember = m => { if (!S || !m || !m.id) return null; let a = memberOf(m.id); if (a) return a; a = addMemberA(m); poseTimers(a, 0); hudCrew(); return a; };
   G.removeMember = id => { if (!S) return false; const m = memberOf(id); if (!m || S.members.length <= 1) return false; if (m === S.cur) { const n = nextUp(id) || S.members.find(q => q !== m).id; setActive(n, false); if (S.cur === m) { S.cur = S.members.find(q => q !== m); S.cur.isPlayer = true; } }
     S.members.splice(S.members.indexOf(m), 1); const i = S.actors.indexOf(m); if (i >= 0) S.actors.splice(i, 1); if (m.cover) m.cover.taken = null; if (m.mount) leaveMount(m); giveRigBack(m); S.order = S.order.filter(q => q !== id); hudCrew(); return true; };
-  G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; unequip(m); const old = m.rig; if (m.mine && old.group.parent) old.group.parent.remove(old.group); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
+  G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; hdFix(rig); unequip(m); const old = m.rig; if (m.mine && old.group.parent) old.group.parent.remove(old.group); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
   G.setAway = (id, away) => { if (!S) return false; const m = memberOf(id); if (!m) return false; m.away = !!away; if (m.away && m === S.cur) { const n = nextUp(id); if (n) setActive(n, false); } S.hud.dirty = true; return true; };
   G.hold = (id, at) => { if (!S) return false; const m = memberOf(id); if (!m || !m.ai) return false; m.ai.hold = at ? [at[0], at[1], at[2], at[3], at.fight] : null; if (at && at.fight) m.ai.hold.fight = true; clearGoal(m); return true; };
   G.members = () => (S ? S.members.map(m => ({ id: m.id, x: m.x, y: m.y, z: m.z, h: m.h, hp: m.hp, down: m.down || m.out, out: m.out, away: !!m.away, ai: m !== S.cur, actor: m })) : []);
@@ -2048,7 +2050,7 @@
   G.goto = phase => { G.phase = String(phase); if (S) emit('phase', S.cur, { phase: G.phase }); return true; };
   G.win = () => { if (!S) return false; S.queue.length = 0; for (const e of S.enemies.slice()) if (e.alive) e.kill(S.cur); for (const t of S.targets.slice()) if (t.hostile && !t.dead) hitTarget(t, t.parts[0], 1e6, S.cur, t.x, t.y, t.z); return true; };
   G.lose = kind => { if (!S) return false; const god = G.T.god; G.T.god = false; for (const m of S.members) if (!m.down && !m.out) { m.inv = 0; m.armor = 0; damage(m, 1e6, null, { part: 'body', force: true }); } G.T.god = god; return true; };
-  const SHOTS = { front: [0.5, 1.35, 2.6, 1.15, 40], side: [2.7, 1.3, 0.3, 1.15, 40], back: [-0.6, 1.5, -2.6, 1.2, 40], hands: [0.75, 1.45, 1.1, 1.3, 34], top: [0.01, 4.5, 0.4, 1, 45], wide: [2.5, 2.2, 5, 1, 50] };
+  const SHOTS = { q: [1.5, 1.5, 2.1, 1.22, 38], ql: [-1.5, 1.5, 2.1, 1.22, 38], front: [0.5, 1.35, 2.6, 1.15, 40], side: [2.7, 1.3, 0.3, 1.15, 40], back: [-0.6, 1.5, -2.6, 1.2, 40], hands: [0.75, 1.45, 1.1, 1.3, 34], top: [0.01, 4.5, 0.4, 1, 45], wide: [2.5, 2.2, 5, 1, 50] };
   G.shotCam = name => { if (!S) return false; const p = SHOTS[name]; if (!p) { G.cam(null); return name === null || name === undefined; } const a = S.cur, s = Math.sin(a.h), c = Math.cos(a.h); G.cam({ pos: [a.x + p[2] * s - p[0] * c, a.y + p[1], a.z + p[2] * c + p[0] * s], look: [a.x, a.y + p[3], a.z], fov: p[4], ease: 0 }); return true; };
   G.debug = () => (S ? { enemies: S.enemies.filter(e => e.alive).length, queued: S.queue.reduce((n, w) => n + w.list.length, 0), rigs: S.rigCount, pooled: poolFree(), actors: S.actors.length, paths: S.paths, stuckFix: S.stuckFix, unstuck: S.unstuck, catchUps: S.catchUps, botStuck: S.bot.stuck, space: S.sp.info(), projs: S.projs.filter(p => p.on).length, time: S.time, cur: S.cur ? S.cur.id : null, wiped: S.wiped, peace: S.peace, frozen: S.frozen } : null);
   G.kit = { IDS, ACC, FACTION, CAP, makeSpace };
