@@ -3944,7 +3944,7 @@
   const LA_CREW = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev'];
   const PI_ = Math.PI;
   // looks: [metalness, gloss (roughness = 0.72 - gloss), glow, 0]
-  const LL = { leather: [0, 0.32], satin: [0.12, 0.38], gold: [1, 0.46], steel: [0.9, 0.4], rust: [0.55, 0.12], visor: [0.65, 0.62], patent: [0.1, 0.55], plate: [0.45, 0.42],
+  const LL = { leather: [0, 0.32], satin: [0.12, 0.38], silk: [0.04, 0.2], gold: [1, 0.46], steel: [0.9, 0.4], rust: [0.55, 0.12], visor: [0.65, 0.62], patent: [0.1, 0.55], plate: [0.45, 0.42],
     rubber: [0, 0.1], neon: [0, 0.2, 1.5], neonLo: [0, 0.2, 0.8], lens: [0.5, 0.6, 0.5] };
   const LA_U = { uGlow: { value: 1 } };
   const LA_ENV = MULTI_SH.env.replace('reflectedLight.indirectSpecular += mEnv', 'reflectedLight.indirectSpecular += clamp(max(vLook.x, vLook.y * 1.6), 0.0, 1.0) * mEnv');
@@ -3984,6 +3984,22 @@
       armOut: 0.205 * (b.sh - 1) * 0.85 + (b.ar - 1) * 0.02, legOut: Math.max(0, (b.lg - 1) * 0.06), hand: 0.6 + b.ar * 0.4,
     };
   }
+  // tsPlate with extra samples where the panel crosses the torso's rows: the loft is straight between its rows, so a panel
+  // that only samples its own corners would cut through the chest between them
+  function laCross(TS, ya, yb, list) {
+    if (Math.abs(yb - ya) < 1e-6) return list;
+    TS.rows.forEach((r) => { const t = (r[0] - ya) / (yb - ya); if (t > 0.03 && t < 0.97 && !list.some((x) => Math.abs(x - t) < 0.03)) list.push(t); });
+    return list.sort((a, b) => a - b);
+  }
+  function laPlate(TS, c00, c10, c11, c01, nu, nv, lift, color, bone, edge) {
+    const us = laCross(TS, (c00[0] + c01[0]) / 2, (c10[0] + c11[0]) / 2, edge === undefined ? lin01(nu) : bev01(nu, 0.14));
+    const vs = laCross(TS, (c00[0] + c10[0]) / 2, (c01[0] + c11[0]) / 2, edge === undefined ? lin01(nv) : bev01(nv, 0.14));
+    return gridSurf((u, v) => {
+      const y = lerp(lerp(c00[0], c10[0], u), lerp(c01[0], c11[0], u), v), a = lerp(lerp(c00[1], c10[1], u), lerp(c01[1], c11[1], u), v);
+      const rim = edge !== undefined && (u < 1e-6 || u > 1 - 1e-6 || v < 1e-6 || v > 1 - 1e-6);
+      return tsPoint(TS, y, a, rim ? edge : lift);
+    }, us, vs, [0, (c00[0] + c11[0]) / 2, 0], color, bone);
+  }
   // the kit of one body: K.out collects the parts; panels are laid on the torso in [y, angle] or metres
   function laKit(bn) {
     const b = LA_B[bn] || LA_B.avg, sh = laShape(b), out = [], S = BN.spine, HP = BN.hips;
@@ -3993,8 +4009,8 @@
     // a panel: corners [y, angle] (0 = front centre, pi/2 = the rig's left, pi = back); o: { hip, nu, nv, edge, m (mirror too) }
     K.plate = (c00, c10, c11, c01, lift, col, L, o) => {
       o = o || {}; const TS = o.hip ? sh.HIP : sh.TS, bone = o.hip ? HP : S, nu = o.nu || 3, nv = o.nv || 2, f = (c) => [c[0], -c[1]];
-      P(tsPlate(TS, c00, c10, c11, c01, nu, nv, lift, col, bone, o.edge), L);
-      if (o.m) P(tsPlate(TS, f(c00), f(c10), f(c11), f(c01), nu, nv, lift, col, bone, o.edge), L);
+      P(laPlate(TS, c00, c10, c11, c01, nu, nv, lift, col, bone, o.edge), L);
+      if (o.m) P(laPlate(TS, f(c00), f(c10), f(c11), f(c01), nu, nv, lift, col, bone, o.edge), L);
     };
     K.ring = (y0, y1, lift, col, L, o) => K.plate([y0, -PI_], [y0, PI_], [y1, PI_], [y1, -PI_], lift, col, L, Object.assign({ nu: 18, nv: 1 }, o));
     K.at = (y, a, lift, hip) => tsPoint(hip ? sh.HIP : sh.TS, y, a, lift || 0);
@@ -4015,6 +4031,12 @@
     // small links lying on the chest in a U from shoulder to shoulder (a chain, a lanyard)
     K.chain = (yTop, yLow, aMax, n, s, col, L) => { for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, a = u * aMax, y = lerp(yLow, yTop, Math.pow(Math.abs(u), 1.6)), p = K.at(y, a, s * 0.45);
       K.box(p, s, s * 0.8, s, col, S, L, [0, a, i % 2 ? 0.6 : -0.6]); } };
+    // a skirt: two half shells that close into one when standing; each follows its own leg (y1 = the hem; below the knee the shins carry it)
+    K.skirt = (y1, col, L, flare) => { const hp = sh.HIP.rows[1], f = flare || 0, top = 0.985, kn = 0.5;
+      const SK = { e: 0.9, rows: [[Math.min(y1, 0.1), hp[1] + 0.012 + f * 1.6, hp[2] + 0.02 + f * 1.3, hp[3] + 0.016 + f * 1.8], [kn, hp[1] + 0.012 + f, hp[2] + 0.02 + f * 0.8, hp[3] + 0.016 + f], [0.9, hp[1] + 0.014, hp[2] + 0.014, hp[3] + 0.01], [top, hp[1] * 0.96, hp[2] + 0.004, hp[3]]] };
+      [1, -1].forEach((sd) => { const ya = Math.max(y1, kn);
+        P(tsPlate(SK, [ya, 0], [ya, sd * PI_], [top, sd * PI_], [top, 0], 8, 3, 0, col, sd > 0 ? BN.thighL : BN.thighR), L);
+        if (y1 < kn) P(tsPlate(SK, [y1, 0], [y1, sd * PI_], [kn, sd * PI_], [kn, 0], 8, 2, 0, col, sd > 0 ? BN.shinL : BN.shinR), L); }); };
     K.done = (o) => { const g = merge(out); g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 2.0); return { o: Object.assign({ build: 1, height: 1, la: true, bulk: Math.max(0, (b.ch - 1) * 0.12 + (b.be || 0)) }, o), geo: g }; };
     return K;
   }
@@ -4137,15 +4159,15 @@
   // ---- garments (shared by the kinds)
   // skin at the neckline of a sleeveless top: a scoop in front and a shallower one behind (strapless = bare all round)
   function gScoop(K, skin, deep, strapless) {
-    if (strapless) { K.plate([deep, -PI_], [deep, PI_], [1.49, PI_], [1.49, -PI_], 0.003, skin, null, { nu: 18, nv: 3 }); return; }
-    K.plate([deep, -0.6], [deep, 0.6], [1.49, 1.1], [1.49, -1.1], 0.003, skin, null, { nu: 6, nv: 2 });
-    K.plate([1.41, PI_ - 0.6], [1.41, PI_ + 0.6], [1.49, PI_ + 1.1], [1.49, PI_ - 1.1], 0.003, skin, null, { nu: 6, nv: 2 });
+    if (strapless) { K.plate([deep, -PI_], [deep, PI_], [1.49, PI_], [1.49, -PI_], 0.004, skin, null, { nu: 18, nv: 3 }); return; }
+    K.plate([deep, -0.6], [deep, 0.6], [1.49, 1.1], [1.49, -1.1], 0.004, skin, null, { nu: 6, nv: 2 });
+    K.plate([1.41, PI_ - 0.6], [1.41, PI_ + 0.6], [1.49, PI_ + 1.1], [1.49, PI_ - 1.1], 0.004, skin, null, { nu: 6, nv: 2 });
   }
   function gBelt(K, col, buckle, L, bl) { K.ring(0.992, 1.034, 0.009, col, L || LL.leather, { hip: true }); K.box(K.at(1.013, 0, 0.012, true), 0.044, 0.034, 0.012, buckle, BN.hips, bl || LL.steel); }
   function gBoots(K, col, t0, L, cuff) { t0 = t0 || 0.56; K.limb2('sp', t0, 1.0, 0.009, col, L || LL.leather, 4); if (cuff !== undefined) K.limb2('sp', t0 - 0.035, t0 + 0.035, 0.013, cuff); }
   function gKnees(K, col, L) { [1, -1].forEach((sd) => { const q = K.q(sd); K.P(dome([q.k0[0], q.k0[1], q.k0[2] + 0.024], 0.07 * (0.4 + K.b.lg * 0.6), 7, 4, 0, PI_, PI_ * 0.15, PI_ * 0.7, [0.95, 1.15, 0.8], null, col, sd > 0 ? BN.shinL : BN.shinR), L); }); }
   function gPauldrons(K, r, colL, colR, L, tilt) { [1, -1].forEach((sd) => { const q = K.q(sd);
-    K.P(dome([q.s0[0] + sd * 0.014, q.s0[1] + 0.006, 0], r, 8, 4, 0, PI_ * 2, 0, PI_ * 0.52, [1.05, 0.8, 1.1], [0, 0, -sd * (tilt === undefined ? 0.4 : tilt)], sd > 0 ? colL : colR, sd > 0 ? BN.uArmL : BN.uArmR), L); }); }
+    K.P(dome([q.s0[0] + sd * 0.02, q.s0[1] - 0.03, 0], r, 8, 4, 0, PI_ * 2, 0, PI_ * 0.52, [1.0, 0.72, 1.12], [0, 0, -sd * (tilt === undefined ? 0.45 : tilt)], sd > 0 ? colL : colR, sd > 0 ? BN.uArmL : BN.uArmR), L); }); }
   // the front of a jacket on a body whose torso already is the jacket: shirt V + collar, lapels, tie or bow, buttons, cuffs, skirt
   function gJacket(K, c) {
     const S = BN.spine, v = c.v || 1.17, top = 1.455;
@@ -4249,7 +4271,7 @@
       K.P(tubeProf([0, 1.45, -0.004], [0, 1.502, -0.002], [[0, 0.084], [1, 0.064]], 10, O, S)); K.poly([[-0.062, 1.452], [0.062, 1.452], [0, 1.365]], false, 0.013, O); }
     if (sleeved) K.limb2('up', 0, 0.42, 0.007, UC, null, 3);
     if (d.under === 'tank') gScoop(K, skin, 1.34);
-    if (d.under === 'bare') { K.poly([[0.006, 1.335], [0.1, 1.345], [0.085, 1.29], [0.012, 1.262]], false, 0.003, ink, null, { m: true }); K.poly([[-0.012, 1.25], [0.012, 1.25], [0, 1.16]], false, 0.003, ink); } // a chest piece
+    if (d.under === 'bare') { K.poly([[0.008, 1.33], [0.075, 1.345], [0.07, 1.33], [0.012, 1.3]], false, 0.0035, ink, null, { m: true }); K.poly([[-0.008, 1.3], [0.008, 1.3], [0, 1.2]], false, 0.0035, ink); } // a small chest piece
     gVest(K, VC[0], VC[1]);
     gJackalMark(K, 0.0135, 1, 1.13);
     if (d.vest === 'leather') { [1, -1].forEach((sd) => [0, 1, 2].forEach((i) => K.box(K.at(1.445, sd * (1.0 + i * 0.22), 0.012), 0.012, 0.01, 0.012, 0xb9c0c8, S, LL.steel)));
@@ -4298,7 +4320,7 @@
     gBelt(K, 0x120e0b, GO, LL.leather, LL.gold);
     for (let i = 0; i < 7; i++) { const a = -0.6 - i * 0.15; K.box(K.at(0.985 - Math.sin(i / 6 * PI_) * 0.08, a, 0.016, true), 0.015, 0.011, 0.015, GO, HP, LL.gold, [0, a, i % 2 ? 0.5 : -0.5]); }
     gBoots(K, 0x241c16, 0.5);
-    [1, -1].forEach((sd) => { const q = K.q(sd); K.box([q.a0[0], 0.045, 0.158], 0.1, 0.058, 0.07, 0xb9c0c8, sd > 0 ? BN.shinL : BN.shinR, LL.steel); });     // steel toe caps
+    [1, -1].forEach((sd) => { const q = K.q(sd); K.box([q.a0[0], 0.04, 0.162], 0.086, 0.046, 0.05, 0x7d848c, sd > 0 ? BN.shinL : BN.shinR, LL.steel); });     // steel toe caps
     return K.done({ build: 1.06, height: 1.1, accent: LA_ACCENT.tooth });
   }
 
@@ -4362,17 +4384,17 @@
 
   // ---- QUEEN, the Cobras' boss: an emerald satin suit piped in neon, gold aviators, a long black ponytail with green tips
   function laQueen() {
-    const K = laKit('femS'), S = BN.spine, skin = 0xd9a27a, E = 0x0f6f4e, G = 0x5dff7a, GO = 0xe2b64a, BK = 0x0d0e10, SA = LL.satin;
+    const K = laKit('femS'), S = BN.spine, skin = 0xd9a27a, E = 0x0c6146, G = 0x5dff7a, GO = 0xe2b64a, BK = 0x0d0e10, SA = LL.satin, SI = LL.silk;
     laHead({ skin: skin, hair: 0x0b0a0c, style: 'ponyLong', tip: 0x2fd46a, lips: 0x9e1b2e, earring: GO, brows: 0x0b0a0c }, K.out); laShades('aviator', 0x1a1408, GO, K.out);
     K.out.push(lk(tubeProf([0, 1.49, -0.003], [0, 1.507, -0.003], [[0, 0.055], [1, 0.054]], 10, GO, BN.head), LL.gold));                 // a gold choker
-    K.body({ top: E, sleeve: E, fore: E, hand: skin, pants: E, shin: E, shoe: BK, sole: GO }, { top: SA, sleeve: SA, fore: SA, pants: SA, shin: SA, shoe: LL.patent });
+    K.body({ top: E, sleeve: E, fore: E, hand: skin, pants: E, shin: E, shoe: BK, sole: GO }, { top: SI, sleeve: SI, fore: SI, pants: SI, shin: SI, shoe: LL.patent });
     K.poly([[0, 1.2], [0.07, 1.455], [-0.07, 1.455]], false, 0.004, skin);                                          // a deep V, a black silk camisole
     K.poly([[0, 1.2], [0.04, 1.335], [-0.04, 1.335]], false, 0.0055, BK, SA);
-    gJacket(K, { lapel: BK, lapelL: SA, pipe: G, pipeL: LL.neon, jacket: E, jacketL: SA, v: 1.2, btn: GO, btnL: LL.gold });
-    [1, -1].forEach((sd) => K.box([sd * (K.TS.rows[3][1] - 0.012), 1.432, 0], 0.085, 0.026, 0.13, E, S, SA, [0, 0, -sd * 0.16]));          // sharp shoulders
+    gJacket(K, { lapel: BK, lapelL: SA, pipe: G, pipeL: LL.neon, jacket: E, jacketL: SI, v: 1.2, btn: GO, btnL: LL.gold });
+    [1, -1].forEach((sd) => K.box([sd * (K.TS.rows[3][1] - 0.012), 1.432, 0], 0.085, 0.026, 0.13, E, S, SI, [0, 0, -sd * 0.16]));          // sharp shoulders
     K.box(K.at(1.355, 0.56, 0.016), 0.012, 0.04, 0.008, GO, S, LL.gold, [0, 0.56, 0.5]); K.P(ball(K.at(1.378, 0.6, 0.018), 0.009, GO, S, 1, 1, 0.6, 5, 3), LL.gold); // the snake brooch
     K.limb2('fp', 0.955, 1.0, 0.004, G, LL.neon); K.stripe('tp', 0.04, 1.0, 0.004, G, LL.neon, 0.05); K.stripe('sp', 0, 0.97, 0.018, G, LL.neon, 0.05);
-    K.limb2('sp', 0.18, 0.97, 0.016, E, SA, 3);                                                                      // wide trousers
+    K.limb2('sp', 0.18, 0.97, 0.016, E, SI, 3);                                                                      // wide trousers
     [1, -1].forEach((sd) => { const q = K.q(sd); K.box([q.a0[0], 0.042, -0.068], 0.018, 0.08, 0.018, GO, sd > 0 ? BN.shinL : BN.shinR, LL.gold); });
     return K.done({ build: 0.92, height: 1.04, accent: LA_ACCENT.queen });
   }
@@ -4465,10 +4487,9 @@
       if (f === 'pantsuit') { K.poly([[0, 1.2], [0.062, 1.455], [-0.062, 1.455]], false, 0.004, skin); K.poly([[0, 1.2], [0.036, 1.32], [-0.036, 1.32]], false, 0.0055, W, LL.satin);
         gJacket(K, { lapel: mixHex(col, 0x000000, 0.1), lapelL: L, jacket: col, jacketL: L, v: 1.2, btn: GO, btnL: LL.gold }); K.limb2('sp', 0.2, 0.97, 0.014, col, L, 3); }
       else if (f === 'jumpsuit') { gScoop(K, skin, 1.3); K.ring(1.0, 1.04, 0.008, GO, LL.gold); K.limb2('sp', 0.1, 0.97, 0.022, col, L, 3); K.limb2('tp', 0.5, 1.0, 0.012, col, L, 2); }
-      else { // dresses: strapless or with straps; the skirt is two sleeves on the thighs (and the shins for a gown)
+      else { // dresses: strapless or with straps; the skirt is two halves that follow the legs
         gScoop(K, skin, f === 'gown' ? 1.3 : 1.36, v === 3 || v === 9);
-        K.limb2('tp', 0, f === 'gown' ? 1.0 : 0.66, 0.017, col, L, 4);
-        if (f === 'gown') { K.limb2('sp', 0, 0.9, 0.03, col, L, 3); K.limb(1, 'tp', 0.3, 1.0, 0.019, skin, null, arcS(1, 0.2, 1.2), 2); }                      // a slit up the left leg
+        K.skirt(f === 'gown' ? 0.1 : 0.6, col, L, f === 'gown' ? 0.03 : 0.004);
         K.ring(1.03, 1.05, 0.006, f === 'gown' ? 0xb3122a : mixHex(col, 0x000000, 0.25), L);
       }
       if (v !== 7) K.chain(1.465, 1.385, 0.85, 12, 0.011, GO, LL.gold);
