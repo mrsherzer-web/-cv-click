@@ -1392,9 +1392,9 @@
     }
     const U = S.useCur; if (U.o !== best) { U.o = best; U.kind = kind; U.prog = 0; U.label = ''; if (a) a.useT = 0; if (best) { const hold = kind === 'revive' ? (a.id === 'nehorai' ? 1.0 : 2.2) : kind === 'use' ? best.hold || 0 : 0; U.hold = hold;
         U.label = kind === 'revive' ? tx('gn_p_revive', { n: nameOf(best.id) }) : kind === 'take' ? tx(a.slots.find(s => s.name === best.kind) ? 'gn_p_take' : 'gn_p_swap', { w: best.kind }) : kind === 'mount' ? tx('gn_p_mount') : kind === 'unmount' ? tx('gn_p_unmount') : (best.label || ''); if (hold > 0) U.label += ' ' + tx('gn_p_hold'); } S.hud.dirty = true; }
-    if (!best) { if (a) a.reviving = null; return; }
+    if (!best) { if (a) { a.reviving = null; a.useT = 0; } return; } /* nothing in reach: never leave the 'busy hands' slow-down armed (a once-only use point used to leave it on) */
     if (U.hold > 0) { if (I.useHeld || I.use) { U.prog += dt / U.hold; a.useT = 0.15; if (kind === 'revive') { a.reviving = best; best.reviveT = 0.3; } if (U.prog >= 1) { U.prog = 0; doUse(a, best, kind); } } else { U.prog = Math.max(0, U.prog - dt * 2); a.reviving = null; if (a.useT > 0) a.useT -= dt; } }
-    else if (I.use) doUse(a, best, kind);
+    else { if (a.useT > 0) a.useT = 0; if (I.use) doUse(a, best, kind); }
   }
   function doUse(a, o, kind) { if (kind === 'revive') { reviveA(o, a); a.reviving = null; crewBark(a, 'revive', true); } else if (kind === 'take') takePickup(a, o); else if (kind === 'mount') takeMount(a, o); else if (kind === 'unmount') leaveMount(a);
     else { if (o.once) { o.on = false; } SND.ui('click', 0.7); try { o.onUse && o.onUse(a); } catch (e) { console.error('HGun.use', e); } emit('use', a, { tag: o.tag }); } S.useCur.o = null; S.hud.dirty = true; }
@@ -1797,8 +1797,8 @@
       <div class="gn-toast"></div><div class="gn-warn"></div><div class="gn-brk"></div><div class="gn-sub"><b></b><span></span></div>
       <div class="gn-down"><h2></h2><p></p><div class="gn-bar"><i></i></div></div><div class="gn-help"></div>
       <div class="gn-tb"><div class="gn-stick"><i></i></div>
-        ${B('fire', 'fire', 1146, 560, 62)}${B('aim', 'aim', 1012, 628, 42)}${B('reload', 'reload', 1226, 430, 34)}${B('weapon', 'weapon', 1136, 420, 34)}${B('nade', 'nade', 1040, 500, 34)}
-        ${B('roll', 'roll', 930, 664, 34)}${B('crouch', 'crouch', 848, 676, 30)}${B('melee', 'melee', 1226, 664, 32)}${B('ab ability', 'X', 1226, 330, 34)}${B('use', 'use', 640, 560, 40, ' hidden')}${B('auto', 'AUTO', 1056, 330, 30)}
+        ${B('fire', 'fire', 1118, 566, 64)}${B('aim', 'aim', 984, 640, 46)}${B('reload', 'reload', 1232, 418, 42)}${B('weapon', 'weapon', 1128, 410, 42)}${B('nade', 'nade', 1002, 486, 42)}
+        ${B('roll', 'roll', 1232, 548, 42)}${B('crouch', 'crouch', 1010, 388, 41)}${B('melee', 'melee', 1235, 664, 41)}${B('ab ability', 'X', 1232, 330, 42)}${B('use', 'use', 900, 540, 44, ' hidden')}${B('auto', 'AUTO', 1134, 322, 41)}
       </div><div class="gn-fl"></div><div class="gn-fade"></div>`;
     (H.stage || document.body).appendChild(el);
     const q = s => el.querySelector(s), qa = s => Array.from(el.querySelectorAll(s));
