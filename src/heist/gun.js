@@ -21,7 +21,7 @@
     gn_help: 'WASD תנועה · עכבר מבט · לחצן שמאלי ירי · ימני כיוון · R טעינה · Q / גלגלת נשק · G רימון · רווח גלגול · C כריעה · Shift ריצה · E פעולה · F מכה · X יכולת · V כתף · 1–6 / Tab החלפה',
     gn_helpT: 'שמאל: תנועה · ימין: מבט · הכפתור האדום יורה (אפשר לגרור אותו) · העיגול מכוון',
     gn_auto: 'ירי אוטומטי', gn_grenade: 'רימון!', gn_sniper: 'צלף!', gn_headshot: 'בראש', gn_wipe: 'כולם למטה',
-    gn_t_fire: '🔥', gn_t_aim: '🎯', gn_t_reload: '⟳', gn_t_weapon: '⇄', gn_t_nade: '💣', gn_t_crouch: '⤓', gn_t_roll: '⤾', gn_t_use: '✋', gn_t_melee: '👊', gn_t_auto: 'AUTO',
+    gn_t_auto: 'AUTO',
     // the crew's battle chatter (variants split by |)
     gn_b_reload: 'טוען!|מחליף מחסנית!|רגע, טוען!', gn_b_reload_yoav: 'מחליף מחסנית. בדיוק לפי התוכנית.|טוען. תספרו עד שלוש.', gn_b_reload_gefen: 'מישהו יכול לטעון לי? …לא? טוב.|טוען. זה יוצא לי יקר.',
     gn_b_reload_dolev: 'שנייה, נפלה לי המחסנית על הרגל.|טוען! אל תסתכלו.', gn_b_reload_hadar: 'טוען! תחזיקו אותם!|עוד סרט, שנייה!', gn_b_reload_ido: 'טוען, תחפו עליי!|פיט־סטופ!',
@@ -54,7 +54,7 @@
     gn_help: 'WASD move · mouse look · LMB fire · RMB aim · R reload · Q / wheel weapon · G grenade · Space roll · C crouch · Shift sprint · E use · F melee · X ability · V shoulder · 1–6 / Tab switch',
     gn_helpT: 'Left: move · right: look · the red button fires (drag it to aim) · the ring aims',
     gn_auto: 'Auto-fire', gn_grenade: 'GRENADE!', gn_sniper: 'SNIPER!', gn_headshot: 'HEADSHOT', gn_wipe: 'Everybody is down',
-    gn_t_fire: '🔥', gn_t_aim: '🎯', gn_t_reload: '⟳', gn_t_weapon: '⇄', gn_t_nade: '💣', gn_t_crouch: '⤓', gn_t_roll: '⤾', gn_t_use: '✋', gn_t_melee: '👊', gn_t_auto: 'AUTO',
+    gn_t_auto: 'AUTO',
     gn_b_reload: 'Reloading!|Changing mag!|Hang on, reloading!', gn_b_reload_yoav: 'Changing mag. Exactly as planned.|Reloading. Count to three.', gn_b_reload_gefen: 'Can somebody reload this for me? …No? Fine.|Reloading. This is getting expensive.',
     gn_b_reload_dolev: 'One sec, dropped the mag on my foot.|Reloading! Don\'t look.', gn_b_reload_hadar: 'Reloading! Hold them!|New belt, one sec!', gn_b_reload_ido: 'Reloading, cover me!|Pit stop!',
     gn_b_kill: 'Got him!|One less!|He\'s down!', gn_b_kill_yoav: 'One less. I\'m counting.|Just like the diagram.', gn_b_kill_hadar: 'Gone!|Who\'s next?|Say goodbye.', gn_b_kill_ido: 'Bye.|Left behind.|Out.',
@@ -130,7 +130,7 @@
     hp: { yoav: 100, hadar: 150, ido: 100, gefen: 100, nehorai: 110, dolev: 100 },
   };
   /* abilities (X): cd = cooldown s, dur = how long it lasts */
-  const ABIL = { yoav: { cd: 30, dur: 7, icon: '👁' }, hadar: { cd: 32, dur: 6, icon: '🛡' }, ido: { cd: 34, dur: 4, icon: '⏱' }, gefen: { cd: 28, dur: 12, icon: '💰' }, nehorai: { cd: 40, dur: 5, icon: '✚' }, dolev: { cd: 34, dur: 0, icon: '💥' } };
+  const ABIL = { yoav: { cd: 30, dur: 7, icon: 'eye' }, hadar: { cd: 32, dur: 6, icon: 'shield' }, ido: { cd: 34, dur: 4, icon: 'clock' }, gefen: { cd: 28, dur: 12, icon: 'cash' }, nehorai: { cd: 40, dur: 5, icon: 'medic' }, dolev: { cd: 34, dur: 0, icon: 'blast' } };
 
   /* ======================================================================= the Space (HGun.space())
      Axis-aligned boxes / vertical cylinders (walls, cover, glass), floors (slabs 0.3 m thick; ramps), open ledges, links.
@@ -638,6 +638,7 @@
   /* ======================================================================= HGun: the session, events, actors */
   const G = { active: false, phase: 'off', T: { fast: false, bot: false, god: false }, diff: { dmg: 1, acc: 1, hp: 1 }, W, LOADOUT, IDS, ABIL, MODELS, _last: null, _listeners: [] };
   let S = null;          // the live session (null while closed)
+  const PITCH0 = -0.055; // the resting pitch of the camera: the reticle sits on a chest about 11 m out, not over the heads
   let V = null;          // scratch three.js objects (made at the first open)
   const _col = { x: 0, z: 0, hit: false, solid: null }, _hit = newHit(), _hit2 = newHit(), _hit3 = newHit();
   function scratch(T) { if (V) return; V = { a: new T.Vector3(), b: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), e: new T.Vector3(), q: new T.Quaternion(), q2: new T.Quaternion(), m: new T.Matrix4(), m2: new T.Matrix4(), m3: new T.Matrix4(), eu: new T.Euler(0, 0, 0, 'YXZ'), box: new T.Box3(), up: new T.Vector3(0, 1, 0), X: new T.Vector3(1, 0, 0), s: new T.Vector3(1, 1, 1), fr: new T.Frustum() }; }
@@ -1783,7 +1784,7 @@
   const _pj = { x: 0, y: 0, on: false, edge: false };
   function project(x, y, z, clampEdge) { const c = S.H.camera, e = c.matrixWorldInverse.elements, p = c.projectionMatrix.elements, vx = e[0] * x + e[4] * y + e[8] * z + e[12], vy = e[1] * x + e[5] * y + e[9] * z + e[13], vz = e[2] * x + e[6] * y + e[10] * z + e[14];
     let nx, ny; const behind = vz > -0.1; if (behind) { const l = hyp(vx, vy) || 1; nx = vx / l * 2; ny = vy / l * 2; } else { nx = p[0] * vx / -vz; ny = p[5] * vy / -vz; }
-    _pj.edge = behind || Math.abs(nx) > 0.94 || Math.abs(ny) > 0.9; _pj.on = !_pj.edge; if (_pj.edge && clampEdge) { const k = Math.max(Math.abs(nx) / 0.92, Math.abs(ny) / 0.86); nx /= k; ny /= k; }
+    _pj.edge = behind || Math.abs(nx) > 0.94 || Math.abs(ny) > 0.9; _pj.on = !_pj.edge; if (_pj.edge && clampEdge) { const k = Math.max(Math.abs(nx) / 0.8, ny > 0 ? ny / 0.66 : -ny / 0.58); nx /= k; ny /= k; } // an edge marker stays inside the free middle of the screen, clear of the corner panels
     _pj.x = (nx * 0.5 + 0.5) * 1280; _pj.y = (1 - (ny * 0.5 + 0.5)) * 720; return _pj; }
   function mark(i) { let m = HUD.marks[i]; if (!m) { const d = document.createElement('div'); d.className = 'gn-mk'; d.innerHTML = '<i></i><b></b>'; HUD.$.marks.appendChild(d); m = HUD.marks[i] = { el: d, b: d.lastChild, cls: '', txt: '', on: false }; } return m; }
   function setMark(i, cls, x, y, txt, style) { const m = mark(i); if (!m.on) { m.el.style.display = 'block'; m.on = true; } if (m.cls !== cls) { m.cls = cls; m.el.className = 'gn-mk ' + cls; } m.el.style.transform = 'translate(' + (x | 0) + 'px,' + (y | 0) + 'px)'; if (m.txt !== txt) { m.txt = txt; m.b.textContent = txt; } if (style !== undefined && m.st !== style) { m.st = style; m.el.style.setProperty('--ac', style); } }
@@ -1962,7 +1963,7 @@
     S = { H, o, scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [],
       rigPool: {}, rigCount: 0, seedN: 0, stats: { shots: 0, hits: 0, kills: { total: 0 }, headshots: 0, downs: 0, revives: 0, score: 0 }, retries: 0,
       hud: { block: 0, hitM: 0, hitHead: false, killM: 0, killHead: false, hurt: 0, nadeT: 0, downT: 0, sniperT: 0, sniperA: null, dirty: true },
-      cam: { yaw: 0, pitch: 0, side: -1, sideK: -1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
+      cam: { yaw: 0, pitch: PITCH0, side: -1, sideK: -1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
       inp: newInput(), keys: { tab: false, n: 0, x: false }, tb: { fire: false, aim: false, use: false, dx: 0, dy: 0, p: { reload: false, weapon: false, nade: false, roll: false, crouch: false, use: false, melee: false, ability: false, action: null } },
       aim: { x: 0, y: 0, z: 0, d: 0, actor: null, target: null, part: null, dx: 0, dy: 0, dz: 1 }, as: { actor: null, x: 0, y: 0, z: 0, d: 0, ang: 9, yaw: 0, pitch: 0 }, useCur: { o: null, kind: '', prog: 0, label: '', hold: 0 },
       bot: { t: 0, clock: 0, tgt: null, tt: null, cov: null, covT: 0, down: null, ex: 0, ey: 0, idle: 0, idleM: 0, nadeT: 3, noPath: 0, atObj: 0, objRef: null, hi: false, react: 0, semi: 0, strafe: 1, strafeT: 0, stuckN: 0, stuckT: 0, stuck: 0, swT: 0, sx: 0, sz: 0, useHeld: false, wob: 0 },
@@ -2025,7 +2026,7 @@
   G.cam = s => { if (!S) return; S.shot = s || null; if (s && typeof s === 'object') { s._first = true; s._t = undefined; } S.cam.snap = true; };
   G.say = (who, text, o) => { if (S) SAY.say(who, text, o); };
   G.setActive = id => (S ? setActive(id, false) : false);
-  G.teleport = (id, x, z, y, h) => { if (!S) return false; const a = typeof id === 'string' ? (memberOf(id) || S.actors.find(q => q.id === id)) : id; if (!a) return false; if (a.mount) leaveMount(a); teleportA(a, x, z, y, h); if (a === S.cur) { S.cam.snap = true; if (h !== undefined && h !== null) { S.cam.yaw = h; S.cam.pitch = 0; } } return true; };
+  G.teleport = (id, x, z, y, h) => { if (!S) return false; const a = typeof id === 'string' ? (memberOf(id) || S.actors.find(q => q.id === id)) : id; if (!a) return false; if (a.mount) leaveMount(a); teleportA(a, x, z, y, h); if (a === S.cur) { S.cam.snap = true; if (h !== undefined && h !== null) { S.cam.yaw = h; S.cam.pitch = PITCH0; } } return true; };
   G.stats = () => (S ? { shots: S.stats.shots, hits: S.stats.hits, kills: Object.assign({}, S.stats.kills), headshots: S.stats.headshots, downs: S.stats.downs, revives: S.stats.revives, time: S.time, score: S.stats.score } : (G._last ? G._last.stats : null));
   G.peace = on => { if (!S) return; S.peace = !!on; S.drawAsk = false; for (const m of S.members) { m.drawn = !S.peace; if (m.wm) m.wm.visible = m.drawn; if (m.wm2) m.wm2.visible = m.drawn; m.aiming = false; } };
   G.use = o => { if (!S) return null; const u = { x: o.x, y: o.y === undefined ? groundAt(o.x, o.z) : o.y, z: o.z, r: o.r || 1.6, label: o.label || '', hold: o.hold || 0, once: !!o.once, tag: o.tag || null, can: o.can || null, onUse: o.onUse || null, on: true, bot: o.bot };
