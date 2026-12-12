@@ -1140,22 +1140,25 @@ const HCrewStory = {
   m2Pt() { const W = HWorld.crew2; return W && window.HCrewStory2 ? { x: W.bar.door.x, z: W.bar.door.z + 0.8 } : null; },
   // mission 3 (GEFEN): a second marker on the beach boulevard's pavement, where his car waits in the mission; the nearer of the two shows
   m3Pt() { return window.HCrewStory3 ? { x: 274, z: -176 } : null; },
+  // mission 4 (LOS ANGELES): a third marker 26 m up the same pavement (the airport shuttle's stop); the nearest of the three shows
+  m4Pt() { return window.HCrewStory4 ? { x: 274, z: -150 } : null; },
   m2Marker(pos) {
-    const H = this.H, q2 = this.m2Pt(), q3 = this.m3Pt(); if ((!q2 && !q3) || this.m2Go) { this.m2Prompt(false); return; }
-    const d2 = q2 ? Math.hypot(pos.x - q2.x, pos.z - q2.z) : 1e9, d3 = q3 ? Math.hypot(pos.x - q3.x, pos.z - q3.z) : 1e9, m3 = d3 < d2, q = m3 ? q3 : q2, d = m3 ? d3 : d2;
-    this.marker(q.x, q.z, m3 ? 0xffc94a : 0xff7a2a);
+    const H = this.H, q2 = this.m2Pt(), q3 = this.m3Pt(), q4 = this.m4Pt(); if ((!q2 && !q3 && !q4) || this.m2Go) { this.m2Prompt(false); return; }
+    const d2 = q2 ? Math.hypot(pos.x - q2.x, pos.z - q2.z) : 1e9, d3 = q3 ? Math.hypot(pos.x - q3.x, pos.z - q3.z) : 1e9, d4 = q4 ? Math.hypot(pos.x - q4.x, pos.z - q4.z) : 1e9;
+    const m3 = d4 < d3 && d4 < d2 ? 4 : d3 < d2, q = m3 === 4 ? q4 : m3 ? q3 : q2, d = m3 === 4 ? d4 : m3 ? d3 : d2;
+    this.marker(q.x, q.z, m3 === 4 ? 0xff9f43 : m3 ? 0xffc94a : 0xff7a2a);
     const v = H.player.inCar;
     const near = d < (v ? 5 : 2.2) && (!v || this.spd(v) < 1.5) && HAI.wanted === 0 && H.state === 'play' && !(window.HCrew && HCrew.busy());
     this.m2Prompt(near, v, m3);
   },
   m2Prompt(on, v, m3) {
-    if (on) { HMission.promptBusy = true; this._m3 = !!m3; HHud.prompt(Input.touchMode ? (v ? '🚪' : '🚗') : 'E', t(m3 ? 'cs_m3go' : 'cs_m2go')); }
+    if (on) { HMission.promptBusy = true; this._m3 = m3 === 4 ? 4 : !!m3; HHud.prompt(Input.touchMode ? (v ? '🚪' : '🚗') : 'E', t(m3 === 4 ? 'cs_m4go' : m3 ? 'cs_m3go' : 'cs_m2go')); }
     else if (this._m2Near) { HMission.promptBusy = false; HHud.prompt(); }
     this._m2Near = !!on;
   },
   startM2() {
-    const H = this.H, m3 = !!this._m3 && !!window.HCrewStory3; this.m2Prompt(false); this.m2Go = true; HHud.prompt(); HHud.banner(t(m3 ? 'cs_m3' : 'cs_m2'), t(m3 ? 'cs_m3s' : 'cs_m2s'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
-    const opts = Object.assign({}, H.opts, { story: m3 ? 'crew3' : 'crew2', free: false });
+    const H = this.H, m4 = this._m3 === 4 && !!window.HCrewStory4, m3 = !m4 && !!this._m3 && !!window.HCrewStory3, k = m4 ? 'cs_m4' : m3 ? 'cs_m3' : 'cs_m2'; this.m2Prompt(false); this.m2Go = true; HHud.prompt(); HHud.banner(t(k), t(k + 's'), '', 2.2); this.sfx('whoosh'); HHud.fade(1, 0.6);
+    const opts = Object.assign({}, H.opts, { story: m4 ? 'crew4' : m3 ? 'crew3' : 'crew2', free: false }); delete opts.cp;
     // paused during the fade: mission 2 waits for the resume (the pause menu stays the player's, over the black)
     const go = () => { if (!H.active || HMission.story !== 'crew' || this.mode !== 'free' || !this.m2Go) return; if (H.paused) { setTimeout(go, 200); return; } H.stop(); H.start(opts); };
     setTimeout(go, 900);
@@ -1183,6 +1186,7 @@ const HCrewStory = {
       for (const c of this.cash) if (!c.taken && Math.abs(c.x - pos.x) < R && Math.abs(c.z - pos.z) < R && Math.hypot(c.x - pos.x, c.z - pos.z) < R) out.push({ x: c.x, z: c.z, kind: 'cash' });
       const q = this.m2Pt(); if (q && !this.m2Go) out.push({ x: q.x, z: q.z, kind: 'goal', edge: true, label: '2' });
       const q3 = this.m3Pt(); if (q3 && !this.m2Go) out.push({ x: q3.x, z: q3.z, kind: 'goal', edge: true, label: '3' });
+      const q4 = this.m4Pt(); if (q4 && !this.m2Go) out.push({ x: q4.x, z: q4.z, kind: 'goal', edge: true, label: '4' });
     }
     return out;
   },
