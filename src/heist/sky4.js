@@ -333,7 +333,7 @@
   function seenHas(name) { const s = K.o.seen; if (!s) return false; if (s === true) return true;   // the story passes a boolean (this checkpoint seen before)
     if (Array.isArray(s)) return s.indexOf(name) >= 0; if (s instanceof Set) return s.has(name); return !!s[name]; }
   function* film(name, dur, fn, lines) {
-    if (seenHas(name) && !K.forceFilm) return false;
+    if ((seenHas(name) || K.films.indexOf(name) >= 0) && !K.forceFilm) return false;   // once per open: a retry does not play it again
     const fl = F(); K.film = { name, t: 0, dur, skip: false }; K.films.push(name); emitEv({ type: 'film', name, state: 'start' });
     fl.freeze(true); fl.hud(false); ui.film(true); tip(null); ui.skip(true, () => { if (K && K.film) K.film.skip = true; });
     K.filmCam = (dt, cam) => { if (!K || !K.film) return; try { fn(sat(K.film.t / K.film.dur), cam, K.film.t); } catch (e) { console.error('HSky4 film', name, e); } }; fl.cam(K.filmCam);
@@ -455,13 +455,13 @@
       K.standing = {}; if (seg.reset) seg.reset(cp, how);
     }
     if (how === 'next' && seg.heal) { try { const S = fl.debug(); if (S && S.hp < seg.heal) S.hp = seg.heal; } catch (e) {} }   // the escape tops NESHER up between legs (a first run must be finishable)
-    emitEv({ type: 'checkpoint', cp, how });
+    emitEv({ type: 'checkpoint', cp, how }); emitEv({ type: 'phase', phase: cp, how });   // the story turns its step to 'dogfight' on { type: 'phase', phase: 'dogfight' }
     K.co = seg.run[cp](how);
   }
   function fail(kind) {
     if (!K || K.failed || K.finishing) return; const fl = F(); K.failed = kind; K.pendingFail = null; K.co = null;
     talkClear(); endFilm(); tip(null); try { fl.timer(null); fl.freeze(true); fl.hud(false); } catch (e) {}
-    ui.card(tx('sk_fail_' + kind), tx('sk_failSub'), 'fail', 1e9);
+    if (!K.o.onFail) ui.card(tx('sk_fail_' + kind), tx('sk_failSub'), 'fail', 1e9);   // with onFail the story shows its own fail card (one card, not two)
     sayNow(kind === 'friendLost' ? 'sunny' : kind === 'timeout' ? 'yoav' : 'sunny', 'sk_failL_' + kind, R);
     emitEv({ type: 'fail', kind, cp: K.cp });
     const k = K, retry = () => { if (K === k && K.failed === kind) K.retryReq = true; };   // run on the next frame: never inside HFly's own call (a sling event)
@@ -1630,8 +1630,8 @@
     sk_c2: ['אני השארתי נעליים בתל אביב. שומעים אותי מתלונן?', "I left my shoes in Tel Aviv. You hear me complaining?"],
     sk_c3: ['כל הזמן.', 'All the time.'],
     sk_c4: ['זה לא תלונות, זה פרשנות.', "That's not complaining, that's commentary."],
-    sk_c5: ['כשזה ייגמר, אני קונה את המסוק הזה.', "When this is over, I'm buying this helicopter."],
-    sk_c6: ['הוא גנוב.', "It's stolen."],
+    sk_c5: ['אני עדיין קונה את המסוק הזה. שתדעו.', "I'm still buying this helicopter. Just so you know."],
+    sk_c6: ['הוא עדיין גנוב.', "It's still stolen."],
     sk_c7: ['אז אני אקנה אותו בזול.', "Then I'll get it cheap."],
     sk_c8: ['תתרכזו. הקניון, הגנים, אגף השירות, החממה. שלושים דקות.', 'Focus. The canyon, the gardens, the service wing, the greenhouse. Thirty minutes.'],
     sk_c9: ['שימו לב: שני מסוקים שחורים יורדים מהגבעה. הגננים. האבטחה של האורכידאה.', 'Heads up: two black helicopters coming off the hill. The Gardeners. ORCHID security.'],
@@ -1680,7 +1680,7 @@
     sk_m6: ['עידו, אל תרפה עכשיו.', "Ido, don't let go now."],
     sk_h1: ['מסוק גננים מהמזרח. הם יורים עליך כמו על ברווז על חוט.', "Gardener helicopter from the east. They're shooting at you like a duck on a string."],
     sk_h2: ['אני הברווז?', "I'm the duck?"],
-    sk_h3: ['אתה הברווז. אני הציידת. תחזיק יציב.', "You're the duck. I'm the hunter. Hold steady."],
+    sk_h3: ['אתה הברווז. אני הצייד. תחזיק יציב.', "You're the duck. I'm the hunter. Hold steady."],
     sk_lb1: ['אני לא מרגיש את הרגליים. אה, זה כי אין לי נעליים.', "I can't feel my feet. Oh, that's because I have no shoes."],
     sk_lb2: ['מישהו ראה את הסנדוויץ׳ שלי? השארתי אותו על הקופסה.', 'Anyone seen my sandwich? I left it on the box.'],
     sk_lb3: ['אם אבא שלי שומע על זה, אני מת. אם הוא לא שומע, אני עשיר.', "If my dad hears about this, I'm dead. If he doesn't, I'm rich."],
@@ -1705,7 +1705,7 @@
     sk_e2: ['אחד!', 'One!'],
     sk_e3: ['שתיים.', 'Two.'],
     sk_e4: ['שלוש, ואני רוצה חלון.', 'Three, and I want a window.'],
-    sk_e5: ['ארבע. שישה בסך הכול, ומיליון בקופסה. סע, עידו.', 'Four. Six all told, and a million in the box. Go, Ido.'],
+    sk_e5: ['ארבע. שישה בסך הכול, וארבעים מיליון בקופסה. סע, עידו.', 'Four. Six all told, and forty million in the box. Go, Ido.'],
     /* ---- escape */
     sk_esCard: ['הבריחה', 'THE ESCAPE'], sk_esCardSub: ['הפוד מתחת לבטן · חצות', 'The POD under her belly · midnight'],
     sk_twCard: ['בין המגדלים', 'BETWEEN THE TOWERS'], sk_twCardSub: ['דאונטאון · חצות', 'Downtown · midnight'],
@@ -1771,7 +1771,7 @@
     sk_xb2: ['עידו, אני מרגיש כל טבעת בבטן.', 'Ido, I feel every ring in my stomach.'],
     sk_xb3: ['תגידו, יש לנו ביטוח על הקופסה?', 'Tell me, do we have insurance on the box?'],
     sk_xb4: ['תסתכלו למטה. כל העיר רואה אותנו.', 'Look down. The whole city can see us.'],
-    sk_xb5: ['אתה ממשיך לטוס, אני ממשיכה לירות.', 'You keep flying, I keep shooting.'],
+    sk_xb5: ['אתה ממשיך לטוס, אני ממשיך לירות.', 'You keep flying, I keep shooting.'],
     sk_xb6: ['הקפה מוכן כשתנחתו. לא בשבילך, גפן.', "Coffee's ready when you land. Not for you, Gefen."],
     sk_xb7: ['אוטו עם עוד ציר אחד. ועם קופסה.', 'A car with one more axis. And a box.'],
     sk_xb8: ['אני רוצה להגיד משהו מרגש, אבל אני מפחד שאני אקיא.', "I want to say something moving, but I'm afraid I'll throw up."],
