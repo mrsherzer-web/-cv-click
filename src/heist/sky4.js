@@ -41,26 +41,66 @@
      jobs: the same as war after the first job is done (a retry keeps the jobs already done; no film).
      canyon: fly to the hills; two Gardener helicopters come off the ridge; then hover low over the canyon LZ under
        THE ORCHID and the four rope down (HFly.drop(['yoav', 'gefen', 'nehorai', 'dolev'])); film 'drop'; onDone.
-   'lift' / 'escape': stubs (the next step builds them): they open, finish after two frames through the holding interior
-     and call onDone({ ok: true, seg, stub: true, podHp: 1, ... }).
+   'lift' (step 10, 23:40, night). Checkpoints strain / free.
+     Our own POD (HLAKit.prop('pod'), lit) stands in for the map's: HLA.orchidRoof(true) opens the greenhouse roof and
+     its POD is hidden while the segment is open (close() shows it again). The greenhouse gets benches of orchids, violet
+     grow bars, a haze volume (+ a violet lamp on high), the vault floor ring and four clamp jaws; the club's two
+     searchlights sweep the sky. Yoav, Gefen, Nehorai and Dolev ride on the POD's roof (their rigs parented to it).
+     strain: film 'roof'; the cable is on (HFly.sling.attach pinned, 18 m) and NESHER holds a hover ring over the open
+       roof (r 8 m, 36 s of hold = the winch; the bar and 'Winch n %' fill with it, outside the ring it drains). Under
+       fire: Gardener squads on the club roof and in the motor court, two SUV waves up the west hillside, a Gardener
+       helicopter at 30 %; clamps snap at 25 / 62 / 86 %. At 49 % a magnet truck parks in the motor court and holds the
+       winch at 50 % until it is destroyed (the objective points at it; Sunny says switch to Hadar's gun: in the gunner
+       seat Ido holds the hover by himself). The last clamp: the POD tears free (event podFree, film 'tear'): a swinging
+       14 m sling load.
+     free: a launcher SUV in the motor court and a second Gardener helicopter; climb into the ring above the club
+       (r 12, hold 3 s); then the four climb the cable from the POD's roof into the cabin (HFly.board, film 'board');
+       all six aboard, onDone.
+   'escape' (step 11, night). Checkpoints canyon / towers / wash / port (+ an internal 'deck' stage in port).
+     The POD hangs 12 m under NESHER the whole way (its hp: opts.podHp, else what the lift left, at least 50 %). Each
+     leg is a run of rings (the next three shown) set 26+ m over the highest roof or ridge of the leg into them, so a
+     straight run at them keeps the POD clear; NESHER is topped up to 60 % hp at each new leg.
+     canyon: film 'escape'; down the canyon (8 rings); two Gardener helicopters off the club must be shot down; two
+       launcher SUVs (flares) on the road below.
+     towers: between the towers (10 rings, the corridor at 78 m): Cobra nests on the tower roofs, Jackal squads on the
+       low roofs, the Queen on the radio and her two cobra2 escorts (must be shot down).
+     wash: along THE WASH (9 rings, out north round the tower first): Jackal technicals in the bed, Jackal nests on the
+       banks, Gardener launcher SUVs, both gangs' street skirmishes (HLA.skirmish).
+     port: a ring over the port; the Director's black gunship rises from behind GOLDEN PELICAN (film 'director'; its
+       searchlight hunts the POD and burns red while he locks on); a boss in 3 phases (HFly 'boss', 2200 hp): two
+       Gardener escorts at 66 %; at 33 % his salvos at the POD (a lock warning, 1.6 s, then four rockets at where the
+       POD will be: a dodge of ~8 m clears them; a hit takes 2-9 % and never below 12 %). At 12 % he limps out to sea,
+       smoking (event directorFled, film 'dirOut'): he survives. Then the deck stage (checkpoint event how 'deck'):
+       a yellow ring on the deck pad; set the POD down in it (delivered = at rest inside, slow) -> film 'deck', onDone.
+     In the gunner seat the autopilot flies these for the player: the strain hover, the climb ring, every leg's rings,
+       an orbit round the Director, the set-down (HFly.autopilot; the player shoots).
    Result: { ok, seg, time (game seconds since open, retries included), retries, stats (HFly.stats()), podHp (null in
-     takeoff / airwar; 1 in the stubs), kills: { air, jackal, cobra, gardener } (air = every air kill; the others ground
-     kills by faction), films: [names played], cp (the last checkpoint), queenDown (takeoff), jobs: [order done]
-     (airwar), dropped: [ids] (airwar), stub (lift / escape) }
-   Fails: onFail(kind, retry) with kind 'crash' (2.5 s after the crash) | 'timeout' (the pick-up) | 'friendLost' (the
-     garage) | 'podLost' (only through lose() here); retry() restarts the checkpoint with a repaired NESHER, the
-     kills of that try taken back. Without onFail it retries by itself after 2 s (game time).
+     takeoff / airwar; the POD's hp 0..1 at the end of lift, at the set-down in escape), kills: { air, jackal, cobra,
+     gardener } (air = every air kill; the others ground kills by faction), films: [names played], cp (the last
+     checkpoint), queenDown (takeoff), jobs: [order done] (airwar), dropped: [ids] (airwar), aboard: [six ids] (lift),
+     delivered: true, director: 'fled' (escape) }
+   Fails: onFail(kind, retry) with kind 'crash' (2.5 s after the crash; a load dropped by the crash is part of it) |
+     'timeout' (the pick-up; in lift / escape only through lose()) | 'friendLost' (the garage; in lift / escape only
+     through lose()) | 'podLost' (the POD shot to pieces or let go of; at the deck stage a POD let go over the pad
+     still counts if it comes to rest in the ring within 6 s). retry() restarts the checkpoint with a repaired NESHER and the POD at its hp at
+     that checkpoint (at least 45 %), the kills of that try taken back; in escape's port a retry after the Director is
+     gone restarts at the deck stage. retry() may be called inside onFail (it runs on the next frame). Without onFail it
+     retries by itself after 2 s (game time). Nothing is lost for good: every fail has a retry.
    Events (onEvent): everything HFly emits (ev.type as HFly's), plus { type: 'checkpoint', cp, how }, { type: 'film',
      name, state: 'start' | 'end', skipped }, { type: 'job', job, state }, { type: 'fail', kind, cp },
-     { type: 'retry', cp, retries }, { type: 'queenDown', x, z, where }, { type: 'done', result }, all with src: 'sky'.
+     { type: 'retry', cp, retries }, { type: 'queenDown', x, z, where }, { type: 'podFree' } (lift: torn free),
+     { type: 'directorFled', x, z } (escape), { type: 'done', result }, all with src: 'sky'; checkpoint how is 'start' |
+     'next' | 'retry' | 'jump' | 'deck' (escape's port, the Director gone).
    Films: letterboxed, HFly frozen, the flight HUD hidden; skip = Enter / Space / E, or the skip button (touch, top
      right under the bar). While a film runs the stage gets the class 'sk-filming', which lifts HLAKit's subtitles
      (#lk-ui .lk-sub) above the bottom bar.
-     Names: lift, queen, down (takeoff); war, drop (airwar). opts.seen skips them; T.fast plays them 6x faster.
+     Names: lift, queen, down (takeoff); war, drop (airwar); roof, tear, board (lift); escape, director, dirOut, deck
+     (escape). opts.seen skips them; T.fast plays them 6x faster.
    TESTS: HSky4.T = { bot, fast, god } (mirrored into HFly.T and HLA.T, and fast into HLAKit.T.fast);
      HSky4.goto(seg, cp) (jumps inside the open segment or opens it at cp), HSky4.win() (finishes the current beat: a
-     film, the climb, a gate, the nests, the landing, the boarding, the Queen, a job, the Gardeners, the drop; repeated
-     calls finish the segment), HSky4.lose(kind), HSky4.shot(name) ('chase' 'cockpit' 'gunner' 'front' 'side' 'rear'
+     film, the climb, a gate, the nests, the landing, the boarding, the Queen, a job, the Gardeners, the drop; in lift
+     the magnet truck, the hover, the climb ring; in escape a ring, the must-kill helicopters, the Director (to his
+     escape), the set-down; repeated calls finish the segment), HSky4.lose(kind) ('podLost' drops the POD through HFly), HSky4.shot(name) ('chase' 'cockpit' 'gunner' 'front' 'side' 'rear'
      'top' 'low' 'door' 'q34' through HFly.shot, plus 'wide' (a high view of the current beat) and null; null during a
      film goes back to the film's camera), HSky4.debug().
      With T.bot the segment plays itself to the end (the HFly bot flies, films are skipped when T.fast is on too).
@@ -77,6 +117,31 @@
    - Core edits (fix level): fly.js HFly.objective passed plain strings to HHud.setObjective, which reads { t, done }:
      the objective lines showed empty. Fixed in fly.js (noted in its header). la.js: on low the salvage yard's car
      stacks (~80k tris) are culled past 420 m (was 650 m): the airwar view over the yard went over the low budget.
+   lift / escape:
+   - The POD is this module's own (HLAKit.prop('pod')); the map's POD (HLA.orchidRoof's) is hidden while a lift or
+     escape is open and shown again by close(). HLA.orchidRoof(true) is called (the roof stays open after close).
+   - Added beats: the magnet truck in the motor court (holds the winch at 50 % until it is destroyed), the clamps
+     snapping, the climb ring above the club before the boarding; the Queen's escorts over the towers; the Director's
+     salvos at the POD and his searchlight.
+   - 'timeout' and 'friendLost' have no source in lift / escape (no timer, no friend to guard): only lose() makes them.
+   - Escape's port has a fifth, internal stage: after the Director is gone a retry restarts at the deck (checkpoint
+     event how 'deck'), not before him again.
+   - The Director is not a kill and never dies: at 12 % (or a finishing hit) a scripted copy limps out to sea and is
+     removed 24 s later; result.director = 'fled'.
+   - Added opts.podHp: the POD's hp at the start (lift 0.45..1, default 1; escape 0.5..1, default what the last lift
+     in this page left, else 1). A retry gives the POD its hp at the checkpoint, at least 45 %. The salvos never take
+     the POD under 12 % (only collisions and close blasts can break it).
+   - NESHER is topped up to 60 % hp at each new escape leg (escape.heal); a retry repairs her fully, as in sky1.
+   - In the gunner seat the autopilot flies the beat (above): the contract's "Ido holds a hover ... the gunner
+     defends" is the gunner seat; in the pilot seat the player is Ido and holds it.
+   - Added: events podFree, directorFled; checkpoint how 'deck'; result aboard / delivered / director; HSky4 DIFF
+     entries (HFly.diff per beat, damage to us / their accuracy / their hp): pull 0.35 / 0.5 / 0.85 (lift), pod 0.5 /
+     0.6 / 0.85 (escape legs), boss 0.5 / 0.65 / 0.9 (the port).
+   - Core edits (fix level), noted in fly.js's header: HFly.win() finishes a hover task while NESHER is outside its
+     ring (the hold drained below its end first: the win never landed); the load's damage is scaled by HFly.diff.dmg
+     like the helicopter's; an entity with prio = true is the bot's / auto gunner's first pick (the magnet truck); the
+     route dots are 12 on low and 18 on med (26 on high), each is a draw call. la.js: GOLDEN PELICAN's deck plate was
+     lofted face down (the deck showed the sea from above): rows swapped, noted in its header.
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
@@ -1115,7 +1180,7 @@
   }
   function* gatesRun(title, list, set, onGate) {
     K.gates = []; routeGates(list, set); let seen = -1; const fl = F();
-    while ((K.flags.gates || 0) < list.length) { const g = K.flags.gates || 0; if (g !== seen) { seen = g; if (onGate) onGate(g); fl.autopilot({ path: list.slice(g).map(p => [p[0], p[1] - 1, p[2]]), speed: 24 }); }   // the gunner seat: Ido flies the rest of the leg
+    while ((K.flags.gates || 0) < list.length) { const g = K.flags.gates || 0; if (g !== seen) { seen = g; if (onGate) onGate(g); const G = K.gates[g], h = G ? G.h : 0, p = list[g], nx = Math.sin(h), nz = Math.cos(h); fl.autopilot({ path: [[p[0] - nx * 30, p[1] - 1, p[2] - nz * 30], [p[0] + nx * 20, p[1] - 1, p[2] + nz * 20]], loop: true, speed: 26 }); }   // the gunner seat: Ido flies through the active ring (in front of it, then past it, again if he missed)
       K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; escObj(title, list, K.extra); } yield; }
     fl.autopilot(null); escObj(title, list, K.extra);
   }
@@ -1212,8 +1277,9 @@
     // the set-down: the yellow ring on the deck
     music('la_fight', 1); fl.sling.clearZones(); fl.sling.zone({ x: DECK.x, y: DECK.y, z: DECK.z, r: DECK.r }); deckMark(true);
     tip('sink', 10); talk([['sunny', 'sk_dk1', R], ['yoav', 'sk_dk2']]);
-    fl.autopilot({ path: [[DECK.x, DECK.y + POD_S + HANG + ESC_LEN - 1.5, DECK.z]], loop: true, speed: 14 });   // the gunner seat: Ido sets it down himself (slack cable, the POD on the pad)
-    while (!K.flags.delivered) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; escObj('sk_o_port', [], Object.assign([{ t: tx('sk_o_deckL') }], { mark: [DECK.x, DECK.y + 2, DECK.z] })); } yield; }
+    fl.autopilot({ path: [[DECK.x, DECK.y + POD_S + HANG + ESC_LEN + 10 - 1.5, DECK.z]], loop: true, speed: 14 });   // the gunner seat: Ido sets it down himself on 10 m more cable (the autopilot keeps ~20 m over the deck)
+    while (!K.flags.delivered) { try { const S = fl.debug(); if (S.sl.state === 'attached') S.sl.lenT = S.seat === 'gunner' ? ESC_LEN + 10 : ESC_LEN; } catch (e) {}
+      K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; escObj('sk_o_port', [], Object.assign([{ t: tx('sk_o_deckL') }], { mark: [DECK.x, DECK.y + 2, DECK.z] })); } yield; }
     tip(null); fl.objective(null); fl.autopilot(null); deckMark(false);
     sfx('shipHorn', { x: DECK.x + 70, y: DECK.y + 30, z: DECK.z }); music('la_dawn', 1);
     yield* film('deck', 9, filmDeck, [['dolev', 'sk_dk3'], ['sunny', 'sk_dk4', R], ['gefen', 'sk_dk5'], ['ido', 'sk_dk6']]);

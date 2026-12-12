@@ -87,6 +87,8 @@
    Point lights in the map: 0 (fx owns 4 / 2 / 0). Shadows: high + med (the sun's 170 m box), off on low.
    Fix (sky4, budget): on low the salvage yard's car stacks (~80k tris, 14 calls) are culled past 420 m (was 650 m like med):
    HSky4's airwar jobs view over the yard went over the low budget (350k) with them in sight.
+   Fix (sky4 escape): on low the salvage yard's car stacks are two cars high (2-4 elsewhere): the escape flies along THE
+     WASH right past the yard, where the map alone came to ~360k triangles on low.
    Fix (sky4 lift / escape): GOLDEN PELICAN's deck plate was lofted with its face down, so from above the deck showed the sea
    through it (the POD is set down there); the loft's rows are swapped.
 */
@@ -1434,7 +1436,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const cr = yp.crusher; g.col('#5a6a3a').rm(0.6, 0.5).box(ox + (cr[0] + cr[2]) / 2, 0, oz + (cr[1] + cr[3]) / 2, cr[2] - cr[0], cr[4], cr[3] - cr[1]);
       const cn = yp.crane; g.col('#d0a020').rm(0.6, 0.4); for (const xx of [cn.x0, cn.x1]) for (const s of [-1, 1]) g.tube([[ox + xx, 0, oz + cn.z + s * cn.legZ], [ox + xx, cn.y, oz + cn.z]], 0.25, 5, {}); g.box(ox + (cn.x0 + cn.x1) / 2, cn.y - 0.4, oz + cn.z, cn.x1 - cn.x0, 0.9, 1.0);
       const tw = yp.points.tower; if (tw) { g.col('#6a5a48').rm(0.8, 0); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(ox + tw[0] + a * 1.3, 0, oz + tw[2] + b * 1.3, 0.2, tw[1], 0.2); g.box(ox + tw[0], tw[1], oz + tw[2], 3, 0.25, 3); }
-      const stacks = []; const r = rng(23); for (let k = 0; k < 14; k++) { const x = ox - hx + 6 + r() * (hx * 2 - 12), z = oz - hz + 5 + r() * (hz * 2 - 10); if (Math.abs(x - ox) < 14 && Math.abs(z - oz) < 12) continue; stacks.push({ name: 'carStack', x, y: 0, z, h: r() * TAU, opts: { n: 2 + (k % 3), seed: k } }); }
+      const stacks = []; const r = rng(23); for (let k = 0; k < 14; k++) { const x = ox - hx + 6 + r() * (hx * 2 - 12), z = oz - hz + 5 + r() * (hz * 2 - 10); if (Math.abs(x - ox) < 14 && Math.abs(z - oz) < 12) continue; stacks.push({ name: 'carStack', x, y: 0, z, h: r() * TAU, opts: { n: R.q === 'low' ? 2 : 2 + (k % 3), seed: k } }); }   // low: two cars a stack (sky4 escape budget)
       R.yardStacks = stacks; pt(ox + hx + 0.5, 4.6, oz - 6, SOD, 1.2, 0); pt(ox + hx + 0.5, 4.6, oz + 6, SOD, 1.2, 0); pt(ox + (cn.x0 + cn.x1) / 2, cn.y + 1, oz + cn.z, AMBER, 0.8, 2, 0.3); }
     yield 'land';
     // ---- THE ORCHID: the club (white boxes, glass, terraces down the slope), the pool, the guest wing, the greenhouse (frame + glass; the roof
