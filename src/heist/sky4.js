@@ -453,6 +453,7 @@
       try { window.HLA.setTime(seg.time[cp], 0); } catch (e) {}
       if (fl.seat) { K.seatBusy = true; fl.seat('pilot', true); K.seatBusy = false; }
       K.standing = {}; if (seg.reset) seg.reset(cp, how);
+      if (K.o.seat === 'gunner' && K.seg !== 'takeoff' && fl.seat) { K.seatBusy = true; fl.seat('gunner', true); K.seatBusy = false; K.flags.seatUsed = true; }   // opts.seat 'gunner': every start / retry of airwar, lift, escape is on Hadar's gun (takeoff, the lesson, starts on the stick)
     }
     if (how === 'next' && seg.heal) { try { const S = fl.debug(); if (S && S.hp < seg.heal) S.hp = seg.heal; } catch (e) {} }   // the escape tops NESHER up between legs (a first run must be finishable)
     emitEv({ type: 'checkpoint', cp, how }); emitEv({ type: 'phase', phase: cp, how });   // the story turns its step to 'dogfight' on { type: 'phase', phase: 'dogfight' }
@@ -491,7 +492,7 @@
       case 'timeout': if (!K.failed && !K.finishing && ev.tag && ev.tag.indexOf('sk_') === 0) fail('timeout'); break;
       case 'hover': K.flags['hover_' + ev.tag] = true; break;
       case 'pad': K.flags['pad_' + ev.id] = true; break;
-      case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; break;
+      case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; if (K.seg === 'takeoff' && K.cp === 'gates') K.gateKeep = K.flags.gates; break;
       case 'boarded': K.flags.boarded = true; break;
       case 'dropped': K.flags.dropped = true; break;
       case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; break;
@@ -618,10 +619,14 @@
     const fl = F(); diff('gates'); music('la_air', 1);
     for (const e of K.ents.roof || []) { try { if (e.alive) e.remove(); } catch (er) {} } K.ents.roof = [];
     if (how === 'next') { try { window.HLA.setTime('dusk', 200); } catch (e) {} } else { try { window.HLA.setTime('golden', 0); window.HLA.setTime('dusk', 200); } catch (e) {} }
-    COURSE.forEach((g, i) => fl.gate({ x: g[0], y: g[1], z: g[2], h: g[3], r: i === 1 ? 11 : 13, set: 'dt', tag: 'g' + i }));
+    const GS = COURSE.map((g, i) => fl.gate({ x: g[0], y: g[1], z: g[2], h: g[3], r: i === 1 ? 11 : 13, set: 'dt', tag: 'g' + i }));
+    // a retry resumes the course at the ring that was missed (the ones flown stay flown): NESHER waits in the last ring flown, nose on the next
+    const keep = how === 'retry' ? Math.min(COURSE.length - 1, K.gateKeep || 0) : 0; K.gateKeep = keep;
+    if (keep > 0) { for (let i = 0; i < keep; i++) { const g = GS[i]; if (g) { g.passed = true; g.mesh.visible = false; } } K.flags.gates = keep;
+      const a = COURSE[keep - 1], b = COURSE[keep]; fl.teleport({ x: a[0], y: a[1], z: a[2], h: Math.atan2(b[0] - a[0], b[2] - a[2]) }, { grounded: false }); }
     const n = COURSE.length, obj = () => objective('sk_o_gates', [{ t: tx('sk_o_gatesL', { a: Math.min(n, K.flags.gates || 0), b: n }) }], COURSE[Math.min(n - 1, K.flags.gates || 0)].slice(0, 3), 13);
-    obj(); tip('fly'); talk([['sunny', 'sk_g1', R]]);
-    let seen = 0;
+    obj(); tip('fly'); if (!keep) talk([['sunny', 'sk_g1', R]]);
+    let seen = keep ? -1 : 0;
     while ((K.flags.gates || 0) < n) {
       const g = K.flags.gates || 0;
       if (g !== seen) { seen = g; obj();
