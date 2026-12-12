@@ -7,6 +7,9 @@
      opts = { seg: 'takeoff' | 'airwar' | 'lift' | 'escape', crew: { yoav, hadar, ido, nehorai, dolev, gefen } (rigs LENT
        by the story), aboard: [ids], seat: 'pilot' | 'gunner', quality, seen: [film names] | { name: true } (films to
        skip), onEvent(ev), onDone(result), onFail(kind, retry), cp (added: the checkpoint to start at) }
+     seat 'gunner' puts the player on Hadar's door gun at every start / retry of airwar, lift and escape (the autopilot
+     flies; C / SEAT goes back to the stick); takeoff, the lesson, always starts on the stick. aboard is not read: who
+     rides is fixed per checkpoint (the spec's who-is-where table, see the segments below).
      It calls HLA.build(H, { preset, q }) itself (idempotent; a built map starts at once, else a black holding interior
      waits for the build), sets the hour with HLA.setTime and opens HFly over HLA.world. It never disposes the map.
      The crew: every lent rig's parent, position, rotation, scale and visibility are recorded at open and put back on
@@ -21,6 +24,7 @@
      gates: Sunny's course through downtown, 6 rings: off the tower, south, west down a street, north up another, under the
        sky-bridge, back east. Sunny teaches each control as it is needed (desktop and touch wording), with a key tip
        under the heading tape (HFly's own full key strip is off: help: false; the tips swap keys <-> touch labels live).
+       A retry resumes the course at the ring that was missed: NESHER waits in the last ring flown, nose on the next.
      pickup: two Cobra nests pin Yoav and Nehorai on the overwatch roof (the guns / rockets lesson), then land on their
        roof (yellow ring) and they board (HFly.board). A 4-minute timer (timeout).
      dogfight: the Queen's second helicopter rises behind the towers (film 'queen'); a boss in 3 phases (HFly 'boss'),
@@ -85,8 +89,10 @@
      still counts if it comes to rest in the ring within 6 s). retry() restarts the checkpoint with a repaired NESHER and the POD at its hp at
      that checkpoint (at least 45 %), the kills of that try taken back; in escape's port a retry after the Director is
      gone restarts at the deck stage. retry() may be called inside onFail (it runs on the next frame). Without onFail it
-     retries by itself after 2 s (game time). Nothing is lost for good: every fail has a retry.
-   Events (onEvent): everything HFly emits (ev.type as HFly's), plus { type: 'checkpoint', cp, how }, { type: 'film',
+     retries by itself after 2 s (game time). Nothing is lost for good: every fail has a retry. The fail card: with
+     onFail HSky4 shows none (the story shows its own); without onFail it shows its own card until the retry.
+   Events (onEvent): everything HFly emits (ev.type as HFly's), plus { type: 'checkpoint', cp, how } (followed by
+     { type: 'phase', phase: cp, how }: the story turns its step to 'dogfight' on it), { type: 'film',
      name, state: 'start' | 'end', skipped }, { type: 'job', job, state }, { type: 'fail', kind, cp },
      { type: 'retry', cp, retries }, { type: 'queenDown', x, z, where }, { type: 'podFree' } (lift: torn free),
      { type: 'directorFled', x, z } (escape), { type: 'done', result }, all with src: 'sky'; checkpoint how is 'start' |
@@ -95,7 +101,8 @@
      right under the bar). While a film runs the stage gets the class 'sk-filming', which lifts HLAKit's subtitles
      (#lk-ui .lk-sub) above the bottom bar.
      Names: lift, queen, down (takeoff); war, drop (airwar); roof, tear, board (lift); escape, director, dirOut, deck
-     (escape). opts.seen skips them; T.fast plays them 6x faster.
+     (escape). opts.seen skips them; each plays once per open (a retry does not play it again); T.fast plays them 6x
+     faster.
    TESTS: HSky4.T = { bot, fast, god } (mirrored into HFly.T and HLA.T, and fast into HLAKit.T.fast);
      HSky4.goto(seg, cp) (jumps inside the open segment or opens it at cp), HSky4.win() (finishes the current beat: a
      film, the climb, a gate, the nests, the landing, the boarding, the Queen, a job, the Gardeners, the drop; in lift
@@ -850,7 +857,7 @@
   function garagePad() { const fl = F(); const gy = K.world.ground(GAR.x, GAR.z); K.ents.gpad = fl.pad({ id: 'garage', x: GAR.x, y: gy, z: GAR.z, r: 13, need: 'land', hold: 0.6, tag: 'garage' }); }
   function jobDone(job) {
     const J = K.jobs; J[job].st = 'done'; K.jobOrder.push(job); emitEv({ type: 'job', job, state: 'done' });
-    K.jobsSaved = JSON.parse(JSON.stringify(J)); if (K.cp === 'war') { K.cp = 'jobs'; SK.phase = 'jobs'; K.kills0 = Object.assign({}, K.kills); emitEv({ type: 'checkpoint', cp: 'jobs', how: 'next' }); }
+    K.jobsSaved = JSON.parse(JSON.stringify(J)); if (K.cp === 'war') { K.cp = 'jobs'; SK.phase = 'jobs'; K.kills0 = Object.assign({}, K.kills); emitEv({ type: 'checkpoint', cp: 'jobs', how: 'next' }); emitEv({ type: 'phase', phase: 'jobs', how: 'next' }); }
     else K.kills0 = Object.assign({}, K.kills);
     // the convoy rolls when another job is done first
     if (J.convoy.st === 'wait') convoyRoll();
