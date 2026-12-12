@@ -344,7 +344,7 @@
       const hd = this.headOf(a), pd = to ? Math.hypot(to.x - a.x, to.z - a.z) : 4;
       let dir = a.h; if (o.to && to) dir = a.h + clamp(wrapA(Math.atan2(to.x - a.x, to.z - a.z) - a.h), -0.7, 0.7);
       const n = (F.nS = F.nS || {})[id] = (F.nS[id] || 0) + 1;
-      const d = clamp(o.d || Math.min(2.5, pd * 0.62), 1.1, 3.2), hF = o.frame || [0.95, 1.45, 0.82][(n - 1) % 3];
+      const d = clamp(o.d || Math.min(2.5, pd * 0.62), 1.1, 3.2), hF = o.frame || [1.0, 1.45, 0.9][(n - 1) % 3];
       let side = o.side || (this._side = -(this._side || 1)), pos = null, dist = d;
       const angs = [o.ang || 0.42, 0.62, 0.84, 0.25, 1.05, 1.3];
       for (let tries = 0; tries < angs.length * 2 && !pos; tries++) {
@@ -523,7 +523,7 @@
       F.yfn = (x, z) => { if (Math.abs(x - sx1) > 0.8) return undefined; const lx = z - J.z; if (lx < -0.2 || lx > 4.45) return undefined; return lx < 1.3 ? 2.03 : lx > 4.3 ? 0 : lerp(2.03, 0, (lx - 1.3) / 3.0); };
       // cameras of the opening
       const C = {
-        basin: { a: [-1500, 430, 1780], b: [-1240, 380, 1500], la: [260, 150, -260], lb: [240, 150, -240], fov: 50, dur: 14, ease: 'lin', far: 16000 },
+        basin: { a: [-1500, 430, 1780], b: [-1240, 380, 1500], la: [260, 150, -260], lb: [240, 150, -240], fov: this.H.q === 'low' ? 42 : 50, dur: 14, ease: 'lin', far: this.H.q === 'low' ? 5200 : 16000 },
         fwy: { a: [2180, 34, 250], b: [2080, 30, 285], la: [860, 6, 610], lb: [860, 6, 610], fov: 26, dur: 9, ease: 'lin' },
         // the sign sits in a notch behind a ridge (z -2770, 450 m): seen from high in front
         sign: { a: [-40, 640, -2590], b: [-75, 626, -2606], la: [-100, 398, -2846], lb: [-102, 399, -2846], fov: 26, dur: 9, ease: 'lin', far: 9000 },
@@ -595,8 +595,8 @@
         go(C.door, () => { jet.mode = 'park'; jet.spool = 4; if (kit.lights) kit.lights.visible = false; try { HLA.setTime('morning', fast ? 3 : 50); } catch (e) {} if (kit.door) kit.door.visible = true; if (kit.stairP) kit.stairP.visible = true; stair.on = true; this.sfx('doorLatch', { vol: 0.7 }); this.music('la_day', 0); }), { wait: 3.2 },
         go(C.low, () => this.descend(A, SPOT, sunny)), { wait: 2.2 },
         vo('gefen', 'c4f_la10', {}), vo('yoav', 'c4f_la11'),
-        { wait: 3.4 },
-        { cam: () => this.group(['sunny', 'gefen', 'yoav', 'hadar'], { from: 0.5, fov: 40, up: 0.4, dur: 12 }), gap: 0, wait: 1.2 },
+        { wait: 1.2 }, { cond: () => IDS.every(id => !A[id] || !A[id].path), max: 7 }, { wait: 0.4 },
+        { fn: () => { if (this.fl) this.fl.avoid = [{ x: J.x - 15.5, y: 2.6, z: J.z, r: 2.2, far: 45 }]; }, cam: () => this.group(['sunny', 'gefen', 'yoav', 'hadar'], { from: 0.5, fov: 40, up: 0.4, dur: 12 }), gap: 0, wait: 1.2 },
       ];
       const meet = [
         ['sunny', 'c4f_m1', {}, 'single'], ['gefen', 'c4f_m2', {}, 'single'], ['sunny', 'c4f_m3', {}, 'single'],
@@ -945,6 +945,11 @@
         const rpm = o.rpmFn ? o.rpmFn(ft) : (o.rpm === undefined ? 1 : o.rpm);
         try { heli.update(dt, { rpm, coll: 0.5, night: !!o.night, fx, cam: H.camera, land: false }); } catch (e) {}
         if (rot) { try { rot.set({ x: st[0], y: st[1] + 3, z: st[2], rate: Math.max(0.05, rpm), load: 0.5 }); } catch (e) {} } };
+      if (o.night) { try { const T = H.T, L = 70, cg = new T.CylinderGeometry(0.25, 11, L, 20, 1, true); cg.translate(0, -L / 2, 0);
+        const cm = new T.MeshBasicMaterial({ color: 0xfff1d0, transparent: true, opacity: 0.075, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+        const beam = new T.Mesh(cg, cm); beam.position.set(0, 0.3, 3.9); beam.rotation.x = -0.42; beam.renderOrder = 6; beam.frustumCulled = false; heli.group.add(beam);
+        const sg = new T.SphereGeometry(0.22, 10, 8), lamp = new T.Mesh(sg, new T.MeshBasicMaterial({ color: 0xfff6e0 })); lamp.position.set(0, 0.3, 3.9); heli.group.add(lamp);
+        this.brOff(() => { for (const m of [beam, lamp]) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } }); } catch (e) {} }
       tick(0, 0); F.tickers.push(tick); heli._st = st; return heli;
     },
     // the POD on four slings under a heli (the slings follow every frame)
@@ -1001,7 +1006,7 @@
         if (eng && n) { try { eng.set({ x: wx(n.z), y: -8, z: n.z, rate: 1, load: 0.8 }); } catch (e) {} } });
       const C = {
         bed: { dur: 9, near: 0.4, ease: 'lin', fn: (k, ct, o) => { const cz = 262, bx = wx(cz) - 11; o.p[0] = bx; o.p[1] = W.ground(bx, cz) + 0.9; o.p[2] = cz; const c = cars[0] || { z: 150 }, lz = Math.min(c.z, cz - 25); o.l[0] = wx(lz) + 1; o.l[1] = o.p[1] + 0.6; o.l[2] = lz; o.fov = 42; } },
-        top: { dur: 10, ease: 'lin', near: 0.5, fn: (k, ct, o) => { const c = cars[2] || cars[0] || { z: 300 }, pz = c.z - 34; o.p[0] = wx(pz) - 9; o.p[1] = W.ground(wx(pz), pz) + 20; o.p[2] = pz; o.l[0] = wx(c.z + 14); o.l[1] = W.ground(wx(c.z), c.z) + 1; o.l[2] = c.z + 14; o.fov = 46; } },
+        top: { dur: 10, ease: 'lin', near: 0.5, fn: (k, ct, o) => { const c = cars[2] || cars[0] || { z: 300 }, pz = c.z - 24; o.p[0] = wx(pz) - 8; o.p[1] = W.ground(wx(pz), pz) + 36; o.p[2] = pz; o.l[0] = wx(c.z + 10); o.l[1] = W.ground(wx(c.z), c.z) + 1; o.l[2] = c.z + 10; o.fov = 44; } },
       };
       return [
         { fn: () => this.cut(C.bed) }, { wait: 0.8 },
@@ -1107,8 +1112,8 @@
       const st = () => heli ? heli._st : [G.x, top + 30, G.z, 0];
       const C = {
         roof: { a: [G.x + 34, top + 7, G.z + 26], b: [G.x + 30, top + 9, G.z + 22], la: [G.x, top - 2, G.z], lb: [G.x, top + 10, G.z], fov: 42, dur: 12, ease: 'lin' },
-        // from above: NESHER coming down against the open roof's glow
-        up: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = G.x + 26 - k * 3; o.p[1] = top + 62; o.p[2] = G.z - 30; o.l[0] = lerp(p[0], G.x, 0.3); o.l[1] = lerp(p[1], top, 0.3); o.l[2] = lerp(p[2], G.z, 0.3); const d = Math.hypot(o.l[0] - o.p[0], o.l[1] - o.p[1], o.l[2] - o.p[2]); o.fov = clamp(2 * Math.atan(20 / d) * 180 / Math.PI, 24, 60); } },
+        // level with NESHER, a little above: it comes down against the estate's lights, the beam on the open roof
+        up: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = G.x - 44 + k * 4; o.p[1] = top + 34; o.p[2] = G.z + 26; o.l[0] = lerp(p[0], G.x, 0.25); o.l[1] = lerp(p[1], top, 0.25); o.l[2] = lerp(p[2], G.z, 0.25); const d = Math.hypot(o.l[0] - o.p[0], o.l[1] - o.p[1], o.l[2] - o.p[2]); o.fov = clamp(2 * Math.atan(17 / d) * 180 / Math.PI, 24, 60); } },
       };
       return [
         { fn: () => this.cut(C.roof) }, { wait: 1.0 },
@@ -1125,7 +1130,7 @@
       const st = () => heli ? heli._st : [0, 170, 0, 0];
       const C = {
         chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 30 + Math.cos(h) * 14; o.p[1] = p[1] - 3; o.p[2] = p[2] - Math.cos(h) * 30 - Math.sin(h) * 14; o.l[0] = p[0]; o.l[1] = p[1] - 6.5; o.l[2] = p[2]; o.fov = 52; } },
-        under: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] + Math.sin(h) * 34 + Math.cos(h) * 16; o.p[1] = p[1] - 12; o.p[2] = p[2] + Math.cos(h) * 34 - Math.sin(h) * 16; o.l[0] = p[0]; o.l[1] = p[1] - 3.5; o.l[2] = p[2]; o.fov = 54; } },
+        under: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] + Math.sin(h) * 34 + Math.cos(h) * 16; o.p[1] = p[1] - 12; o.p[2] = p[2] + Math.cos(h) * 34 - Math.sin(h) * 16; o.l[0] = p[0]; o.l[1] = p[1] - 1.5; o.l[2] = p[2]; o.fov = 54; } },
       };
       return [
         { fn: () => this.cut(C.chase) }, { wait: 1.0 },
