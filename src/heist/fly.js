@@ -1862,8 +1862,8 @@
   // the autopilot: an orbit with the gunner's door facing the centre (default: the objective, or the nearest threat, r 140 m, 60 m above)
   function autoCtl(dt) {
     const c = S.ctl, P = S.p, A = S.auto; S.autoS = S.autoS || {}; c.land = false;
-    if (A && A.path && A.path.length) { const q = A.path[A.pi % A.path.length]; const d = flyTo(q[0], q[1], q[2], { vmax: A.speed || 32 }); if (d < 25) { A.pi++; if (A.pi >= A.path.length && !A.loop) { A.path = null; S.auto = null; emit('autopilot', { done: true }); } } return; }
-    if (A && A.follow) { const f = typeof A.follow === 'function' ? A.follow() : A.follow; if (f) { const fd = A.dist || 60; const dx = P.x - f.x, dz = P.z - f.z, l = hyp(dx, dz) || 1; flyTo(f.x + dx / l * fd, (f.y || 0) + (A.alt || 40), f.z + dz / l * fd, { vmax: A.speed || 45 }); c.h = Math.atan2(f.x - P.x, f.z - P.z); return; } }
+    if (A && A.path && A.path.length) { const q = A.path[A.pi % A.path.length]; const d = flyTo(q[0], q[1], q[2], { vmax: A.speed || 32 }); if (d < 25) { A.pi++; if (A.pi >= A.path.length && !A.loop) { A.path = null; S.auto = null; emit('autopilot', { done: true }); } } clearAhead(dt, S.autoS); return; }
+    if (A && A.follow) { const f = typeof A.follow === 'function' ? A.follow() : A.follow; if (f) { const fd = A.dist || 60; const dx = P.x - f.x, dz = P.z - f.z, l = hyp(dx, dz) || 1; flyTo(f.x + dx / l * fd, (f.y || 0) + (A.alt || 40), f.z + dz / l * fd, { vmax: A.speed || 45 }); c.h = Math.atan2(f.x - P.x, f.z - P.z); clearAhead(dt, S.autoS); return; } }
     let o = A && A.orbit; if (!o) { let cx = null, cz = null, cy = 0; if (S.obj) { cx = S.obj.x; cz = S.obj.z; cy = S.obj.y; } else { let best = 1e9; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.z - P.z); if (d < best) { best = d; cx = e.x; cz = e.z; cy = e.y; } }); }
       if (cx === null) { if (S.autoS.hx === undefined) { S.autoS.hx = P.x; S.autoS.hz = P.z; S.autoS.hy = P.y; } cx = S.autoS.hx + Math.sin(S.h + PI / 2) * 140; cz = S.autoS.hz + Math.cos(S.h + PI / 2) * 140; cy = S.autoS.hy - 60; }
       o = { x: cx, z: cz, r: 140, alt: cy + 60, speed: 24 }; }
@@ -1872,6 +1872,17 @@
     const alt = o.alt !== undefined ? o.alt : groundClear(o.x, o.z, 0) + 60; const clr = groundClear(P.x, P.z, 24);
     c.vx = fx * sp + ux * radial; c.vz = fz * sp + uz * radial; c.vs = clamp((Math.max(alt, clr) - P.y) * 0.6, -FM.vdown, FM.vup); c.h = Math.atan2(fx, fz);
     if (d > r * 2.2) flyTo(o.x + ux * r, Math.max(alt, clr), o.z + uz * r, { vmax: 50 });
+    clearAhead(dt, S.autoS);
+  }
+  // what flies us (the autopilot, the bot in a fight) never grinds its rotor along a tower: it looks ~3.5 s along the wanted path for
+  // roofs, climbs over them before it gets there (slowing while it climbs), and after a touch it stops, climbs and comes off the wall
+  function clearAhead(dt, A) {
+    const c = S.ctl, P = S.p, sp = hyp(c.vx, c.vz); A.laT = (A.laT || 0) - dt;
+    if (A.laT <= 0) { A.laT = 0.25; const l = Math.max(70, sp * 3.5 + FM_R() * 2); A.laY = sp > 1 ? lineClear(P.x, P.z, P.x + c.vx / sp * l, P.z + c.vz / sp * l, 0) : groundClear(P.x, P.z, 0); }
+    if (S.rotorHit > 0 || S.time - S.bumpT < 0.3) A.backT = 1.4;
+    if (A.backT > 0) { A.backT -= dt; c.vx = -S.v.x * 0.2; c.vz = -S.v.z * 0.2; c.vs = FM.vup; return; }
+    const need = A.laY + FM_R() + 14, gap = need - P.y; if (gap <= -4) return;
+    c.vs = Math.max(c.vs === null || c.vs === undefined ? -99 : c.vs, clamp(gap * 0.7 + 2, -FM.vdown, FM.vup)); const k = clamp(1 - (gap + 4) / 26, 0.08, 1); c.vx *= k; c.vz *= k;
   }
 
   /* ---- the bot pilot: works through what is live (lock, hover / pad, gate, air, ground, objective), sets S.ctl, aims the camera, fires */
@@ -1887,9 +1898,9 @@
     // the task
     const L = S.sl, hv = S.hoverT.find(h => !h.done), pad = S.padTasks.find(p => !p.done), gate = S.gateAct;
     let task = null;
-    if (L.state === 'pinned') task = 'lift';
-    else if (L.state === 'lowered' && !L.obj) task = 'hookUp';
-    else if (hv) task = 'hover'; else if (pad && !(L.state === 'attached' && L.zones.length)) task = 'pad'; else if (gate) task = 'gate';
+    if (hv) task = 'hover'; // a hover ring first (the lift: hold the ring while the winch strains), then a pinned load: pull
+    else if (L.state === 'pinned') task = 'lift';
+    else if (L.state === 'lowered' && !L.obj) task = 'hookUp'; else if (pad && !(L.state === 'attached' && L.zones.length)) task = 'pad'; else if (gate) task = 'gate';
     else if (L.state === 'attached' && L.zones.length) task = 'deliver';
     else { const a = nearest(S.air, P, 2400), g = pickGround(P); if (a) task = 'air'; else if (g) task = 'ground'; else if (S.obj) task = 'obj'; B.a = a; B.g = g; }
     if (task !== B.task) { B.task = task; B.taskT = 0; B.stage = 0; } B.taskT += dt;
@@ -1950,7 +1961,7 @@
     B.strT = (B.strT || 0) - dt; if (B.strT <= 0) { B.strT = 3 + rnd() * 3; B.str = rnd() < 0.5 ? 1 : -1; }
     const want = 230, rad = clamp((d - want) * 0.35, -25, 40), sp = 22;
     c.vx = ux * rad + uz * B.str * sp; c.vz = uz * rad - ux * B.str * sp; c.h = Math.atan2(dx, dz);
-    const clr = groundClear(P.x, P.z, 26); c.vs = clamp((Math.max(e.y + 4, clr) - P.y) * 0.6, -FM.vdown, FM.vup);
+    const clr = groundClear(P.x, P.z, 26); c.vs = clamp((Math.max(e.y + 4, clr) - P.y) * 0.6, -FM.vdown, FM.vup); clearAhead(dt, B);
   }
   // a ground fight: stand off ~220 m, high enough to see over the roofs between; no line of sight for a while = climb and slide round
   function fightGround(e, dt) {
@@ -1961,7 +1972,7 @@
     c.vx = ux * rad + uz * B.str * sp; c.vz = uz * rad - ux * B.str * sp; c.h = Math.atan2(dx, dz);
     B.gClrT = (B.gClrT || 0) - dt; if (B.gClrT <= 0) { B.gClrT = 0.6; B.gClr = lineClear(P.x, P.z, e.x - ux * 30, e.z - uz * 30, 0); }
     const alt = Math.max(e.y + 90 + B.altB, groundClear(P.x, P.z, 30), B.gClr + 40 + B.altB * 0.5); c.vs = clamp((alt - P.y) * 0.6, -FM.vdown, FM.vup);
-    if (d > 600) { flyTo(e.x - ux * want, alt, e.z - uz * want, { vmax: 55 }); c.h = Math.atan2(dx, dz); } else { const k = Math.max(0.15, sat(1 - (alt - 12 - P.y) / 40)); c.vx *= k; c.vz *= k; }
+    if (d > 600) { flyTo(e.x - ux * want, alt, e.z - uz * want, { vmax: 55 }); c.h = Math.atan2(dx, dz); } else { const k = Math.max(0.15, sat(1 - (alt - 12 - P.y) / 40)); c.vx *= k; c.vz *= k; } clearAhead(dt, B);
   }
   function losTo(e) { if (S.time - (e.bLosT === undefined ? -9 : e.bLosT) < 0.4) return e.bLos; e.bLosT = S.time; const Vs = scratch(), f = e.figs ? e.figs.find(q => q.alive) : null, tx = f ? f.x : e.x, ty = f ? f.y + 1.1 : e.y + (e.cy || 1), tz = f ? f.z : e.z;
     Vs.e.set(S.p.x, S.p.y + 1, S.p.z); const dx = tx - Vs.e.x, dy = ty - Vs.e.y, dz = tz - Vs.e.z, l = hyp(dx, dy, dz) || 1; Vs.d.set(dx / l, dy / l, dz / l); e.bLos = !S.world.ray(Vs.e, Vs.d, Math.max(1, l - (f ? 1 : e.r || 2) - 0.5)); return e.bLos; }
@@ -2135,7 +2146,8 @@
   F.timer = function (sec, tag) { if (!S) return; S.timer = sec ? { t: sec, tag: tag || null } : null; };
   F.hud = function (on) { if (S) S.hideHud = !on; };
   F.state = function () { if (!S) return null; return { x: S.p.x, y: S.p.y, z: S.p.z, h: S.h, vx: S.v.x, vy: S.v.y, vz: S.v.z, agl: S.agl, hp: S.hp, rpm: S.rpm, eng: S.eng, grounded: S.grounded, landed: S.landed, pad: S.landPad, seat: S.seat, dead: S.dead, cam: S.cam.vis, sling: S.sl.state }; };
-  F.teleport = function (at, o) { if (!S) return; const p = xyz(at, {}); o = o || {}; S.p.set(p.x, p.y, p.z); S.v.set(0, 0, 0); S.h = p.h || S.h; S.altHold = p.y; S.cam.yaw = S.h; S.cam.snap = true; S.prevP.copy(S.p); if (o.grounded) { S.p.y = support(p.x, p.z, p.y + 1); S.grounded = S.landed = true; } };
+  F.teleport = function (at, o) { if (!S) return; const p = xyz(at, {}); o = o || {}; const ox = S.p.x, oy = S.p.y, oz = S.p.z; S.p.set(p.x, p.y, p.z); S.v.set(0, 0, 0); S.h = p.h || S.h; S.altHold = p.y; S.cam.yaw = S.h; S.cam.snap = true; S.prevP.copy(S.p); if (o.grounded) { S.p.y = support(p.x, p.z, p.y + 1); S.grounded = S.landed = true; }
+    const L = S.sl; if (L.state === 'lowered' || L.state === 'attached') { L.p.x += S.p.x - ox; L.p.y += S.p.y - oy; L.p.z += S.p.z - oz; L.v.set(0, 0, 0); } placeRig(0); }; // a hanging load comes along (a pinned one stays)
   F.repair = function (k) { if (!S) return; S.hp = Math.min(1, S.hp + (k === undefined ? 1 : k)); if (S.hp >= 0.3) S.lowSaid = false; };
   F.done = function (ok, extra) { if (!S) return; const r = Object.assign({ ok: ok !== false, time: S.time, retries: S.retries, phase: F.phase, stats: F.stats() }, extra || {}); if (S.o.onDone) { try { S.o.onDone(r); } catch (e) { console.error('HFly onDone', e); } } return r; };
 
@@ -2150,6 +2162,7 @@
     S.rk.n = WP.rkN; S.rk.rel = 0; S.fl.n = WP.flN; S.fl.t = 0; for (const g of [S.gunP, S.gunG, S.gunA]) { g.heat = 0; g.over = false; g.spin = 0; g.tgt = null; }
     const C = S.cam; C.yaw = S.h; C.pitch = -0.12; C.snap = true; C.trauma = 0; C.cine = 0; S.shot = null; S.hud.hurt = 0;
     if (S.rig.setDamage) S.rig.setDamage(0); S.rig.group.visible = true;
+    placeRig(0); // the rig first: an instant load hangs from where the hook is NOW (not from the wreck's place)
     if (o.sling && o.sling.obj !== undefined) sling.attach(o.sling.obj, Object.assign({ instant: true }, o.sling));
     S.resetAt = { x: at.x, y: at.y, z: at.z, h: at.h || 0, grounded };
     placeRig(0); emit('reset', {}); return true;
