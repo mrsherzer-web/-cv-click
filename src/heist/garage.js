@@ -2,7 +2,52 @@
    (chapter 3, mission 4 "LOS ANGELES", LA_SPEC A6).
    On HGun (on-foot, the bot, targets, the mounted gun, snapshots) + HLAKit (look, backdrop, props, vehicles, fx, subtitles).
    Everything here is invented: the garage, the range, the signs, every line. No binary assets: canvas textures only.
-   (API AS BUILT: see the end of this comment, filled in when the step is done.) */
+
+   API AS BUILT
+   HGarage.open(H, opts) -> true | false        (false without H.renderer / HGun / HLAKit; remembers H.interior / H.state)
+     opts.members   [id | { id, rig, loadout }]   default the six (HGun ids); the story lends its rigs here
+     opts.active    id of the member played first (default 'yoav')
+     opts.loadouts  { id: [w1, w2] } (a member's own .loadout wins; else HGun.LOADOUT.start)
+     opts.unlocked  [weapon names] the bench offers (default HGun.LOADOUT.unlocked); HGun.LOADOUT.crateWeapons show greyed ("at the Jackals")
+     opts.phase     start phase: 'arrive' (default) | 'roam' | 'plan' | 'bench' | 'range' | 'course' | 'leave'   (replay = { phase: 'course' })
+     opts.seen      true: skip the arrive film (start in roam)
+     opts.medal / opts.best   the saved best medal ('gold' | 'silver' | 'bronze') and best run { time, medal, score, acc } (shown, kept, improved)
+     opts.quality   'high' | 'med' | 'low' (default H.q)
+     opts.onDone(result)   called once, after the module has closed itself (close({ black: true }): the screen stays black for the story)
+     opts.onFail(kind, retry)   optional: the story's fail card; call retry() to restore. Without it the module retries by itself after 2 s.
+   HGarage.close({ black })  puts H.interior / H.state back (null -> 'play'); fades in unless black.   HGarage.stop()  idempotent teardown.
+   HGarage.setQuality(q)   HGarage.active   HGarage.phase ('off' | the seven | 'done')   HGarage.result   HGarage.medal   HGarage.best
+   result = { ok, time, retries, phase, stats: HGun.stats(), medal ('gold' | 'silver' | 'bronze' | 'none': the best this visit or the saved one),
+              best { time, medal, score, acc } | null, course { time, pen, skips, score, acc, medal, runs } | null (the last run),
+              loadouts { id: [w1, w2] }, unlocked [..], choices ['a' | 'b' | 'c' x3] (the plan-wall jokes), tutorial { steps, done: [ids], skipped: [ids] },
+              gags { id: true } (what was poked at in roam), cardboard (hits on cardboard Gefen) }
+   Phases
+     arrive  film: the van comes in off the street, Sunny opens the gate, fourteen lines; skippable (Skip / Enter / Space).
+     roam    free walk (HGun, peace): use-points for the gags (coffee, lift, radio, couch, the debt board, the lowrider, the vending machine, the van);
+             the plan wall in the office moves on.
+     plan    Gefen's pitch in three beats; after each beat the player picks who answers (three jokes, 1-3 / tap); skippable.
+     bench   use Sunny's bench (bay 2): the loadout screen (members 1-6 / Tab / Q / E, slots left/right, weapons up/down or tap, Default, Done = Enter),
+             each member's two weapons with stats he / en and a 3D turntable of the weapon in the slot (gold for the owner's signature gun).
+     range   the back lot: the tutorial (below), then the start post for the course.
+     course  a timed run of 7 stations (lanes, the log wall, cover, the kill-house, the grenade pit, the MG movers, the bell); 3-2-1; a station can be
+             skipped after 9 s for +10 s; hitting cardboard Gefen costs +5 s. Medals: gold <= 72 s, silver <= 98 s, bronze <= 135 s.
+     leave   the post runs the course again (replayable), the bench stays open, the van ends the visit (a short film, then onDone).
+   Tutorial (29 steps on desktop, 29 on touch: 'shoulder' is desktop only, 'auto' touch only): move, look, fire, aim, reload, swap, pick (a pickup),
+     pop (pop-up steel), sprint, vault, cover, peek, roll, melee (Gary the dummy), shoulder | auto, house (kill-house), nade (the pit), mount (the MG),
+     mover, dismount, revive (a member is knocked down for it), pause, switch, then each member's ability once (ab_<id>, only members in the session).
+     Each step: a card with the desktop or the touch wording (by Input.touchMode at the step), a check, Skip after 5 s (Enter / the button).
+   Test hooks: T = { fast, bot, god }; goto(phase); win() (finishes the current phase: skip a film, end the tutorial, end the course, leave);
+     lose(kind) (forces a wipe: HGun.lose); shot(name) (a CAM shot: est street forecourt office wall bays bench lowrider van range lanes house pit
+     mg course top back gary; else HGun.shot); debug(); retry(); CAM, STEPS, STATIONS, MEDAL, PHASES.
+   DIFFERENCES FROM THE SPEC (A6)
+     - Extra opts: phase, seen, loadouts, unlocked, medal, best, quality, onFail (the spec names members / active / onDone).
+     - Extra result fields beyond { ok, time, retries, phase, stats, medal, loadouts }: best, course, unlocked, choices, tutorial, gags, cardboard.
+       result.time is the whole visit; the course time is result.course.time.
+     - No enemies, so the only fail is a wipe (own grenades, or lose()): the retry restores the snapshot and puts the crew back on the range /
+       restarts the course. lose(kind) ignores kind.
+     - The tutorial adds steps the conventions imply: pick (pickup), pause, auto (touch) and revive (a member is knocked down on purpose).
+     - The module never touches localStorage: the story saves { medal, best, loadouts }.
+     - No REPORT.md (the lead asked for the API here instead). */
 const HGarage = (function () {
   'use strict';
   if (typeof I18N !== 'undefined') {
@@ -347,7 +392,7 @@ const HGarage = (function () {
   #stage.compact #gr-ui .gr-card b { font-size:84px; } #stage.compact #gr-ui .gr-card i { font-size:28px; }
   #stage.compact #gr-ui .gr-choice { width:min(84%, 1000px); bottom:20%; } #stage.compact #gr-ui .gr-choice button { font-size:25px; padding:15px 20px; } #stage.compact #gr-ui .pf { width:44px; height:44px; }
   #stage.compact #gr-ui kbd { display:none; } #stage.compact #gr-ui .gr-skip { font-size:22px; padding:12px 22px; }
-  #stage.compact #gr-ui .gr-tut { width:min(52%, 640px); top:auto; bottom:27%; left:30%; padding:12px 16px; } #stage.compact #gr-ui .gr-tut header { font-size:16px; } #stage.compact #gr-ui .gr-tut h3 { font-size:28px; } #stage.compact #gr-ui .gr-tut p { font-size:21px; } #stage.compact #gr-ui .gr-tut .sk { font-size:19px; padding:9px 18px; }
+  #stage.compact #gr-ui .gr-tut { width:min(50%, 620px); top:172px; left:50%; padding:12px 16px; } /* touch: up top, away from both thumbs (a stray tap must not skip a step) */ #stage.compact #gr-ui .gr-tut header { font-size:16px; } #stage.compact #gr-ui .gr-tut h3 { font-size:28px; } #stage.compact #gr-ui .gr-tut p { font-size:21px; } #stage.compact #gr-ui .gr-tut .sk { font-size:19px; padding:9px 18px; }
   #stage.compact #gr-ui .gr-clock { top:auto; bottom:30%; left:34%; } #stage.compact #gr-ui .gr-clock b { font-size:56px; } #stage.compact #gr-ui .gr-clock i { font-size:19px; } #stage.compact #gr-ui .gr-clock .sk { font-size:19px; padding:9px 18px; }
   #stage.compact #gr-ui .gr-medal { transform:translate(-50%,-50%) scale(1.35); }
   #stage.compact #gr-ui .gr-bench .hd b { font-size:40px; } #stage.compact #gr-ui .gr-bench .hd i { display:none; }
@@ -533,6 +578,8 @@ const HGarage = (function () {
     const scat = [], P = (name, x, z, h, opts, y, s) => { scat.push({ name, x, y: y || 0, z, h: h || 0, s: s || 1, opts: opts || {} }); };
     const quadY = (g, x0, z0, x1, z1, y) => g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]);
     const art = { lights: [] }, hi = q === 'high', lo = q === 'low';
+    // soft decals (oil on the concrete, scorch in the pit): one transparent mesh over a 256 px sheet of four blotches, instead of hard dark discs
+    const stains = [], stain = (x, z, s, k, y) => stains.push([x, z, s, k | 0, y || 0.02]);
     const [BX0, BZ0, BX1, BZ1] = PLAN.building, RY = PLAN.roofY;
     sp.bounds(-34, -50, 34, 26.4, { yMin: -3 });
 
@@ -548,8 +595,8 @@ const HGarage = (function () {
       for (let x = -26; x < -13; x += 0.6) for (let z = -6; z < 10; z += 0.6) { g.col((Math.round((x + 26) / 0.6) + Math.round((z + 6) / 0.6)) % 2 ? '#d9d2c0' : '#7a3a2e').rm(0.45, 0); quadY(g, x, z, Math.min(x + 0.6, -13), Math.min(z + 0.6, 10), 0.035); }
       g.col('#f0e8d0').rm(0.7, 0); for (const x of [-12.2, -1.3, 1.3, 11.2]) g.box(x, 0.013, 17.6, 0.12, 0.004, 9.4); for (const x of [18, 23, 28, 33]) g.box(x, 0.013, 21.6, 0.12, 0.004, 6.6);
       g.col('#d8b43c'); for (const lx of [-6.75, 6.25]) { g.box(lx - 2.6, 0.034, 2, 0.1, 0.004, 6.2); g.box(lx + 2.6, 0.034, 2, 0.1, 0.004, 6.2); g.box(lx, 0.034, -1.1, 5.3, 0.004, 0.1); g.box(lx, 0.034, 5.1, 5.3, 0.004, 0.1); }
-      g.col('#1e1c1a').rm(0.25, 0); const R = rng(9); for (let i = 0; i < 26; i++) { const x = R() < 0.5 ? -6.75 + rr(-2, 2) : 6.25 + rr(-2, 2), z = rr(-3, 8), s = 0.3 + R() * 0.9; g.cyl(x, 0.032, z, s, s, 0.004, 10); }
-      for (let i = 0; i < 14; i++) { const x = rr(-14, 14), z = rr(12, 22), s = 0.3 + R() * 1.1; g.cyl(x, 0.014, z, s, s * 0.8, 0.004, 9); }
+      const R = rng(9); for (let i = 0; i < 22; i++) { const x = R() < 0.5 ? -6.75 + rr(-2, 2) : 6.25 + rr(-2, 2), z = rr(-3, 8), s = 0.5 + R() * 1.1; stain(x, z, s, R() * 4, 0.034); }
+      for (let i = 0; i < 12; i++) { const x = rr(-14, 14), z = rr(12, 22), s = 0.5 + R() * 1.2; stain(x, z, s, R() * 4, 0.018); }
       // lane numbers and the firing line on the range pad, the throw line at the pit
       g.col('#f2f0e8').rm(0.7, 0); g.box(0, 0.024, -14.0, 22, 0.004, 0.12); g.col('#d8b43c'); g.box(23.5, 0.014, -28.9, 9, 0.004, 0.14);
       for (let i = 0; i < 5; i++) { const x = P_.lanes[i]; g.col('#f2f0e8'); g.box(x - 0.18, 0.024, -12.9, 0.08, 0.004, 0.55).box(x + 0.18, 0.024, -12.9, 0.08, 0.004, 0.55); for (let k = 0; k <= i; k++) g.box(x - 0.3 + k * 0.15, 0.024, -12.1, 0.07, 0.004, 0.4); } }
@@ -719,7 +766,7 @@ const HGarage = (function () {
           sp.box(ax ? x0 : x0 - 0.35, ax ? z0 - 0.35 : z0, ax ? x1 : x0 + 0.35, ax ? z0 + 0.35 : z1, { h, cover: h < 1.2 ? 'low' : 'high', mat: 'sand' });
           for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const u = (i + (r % 2 ? 0.5 : 0)) / n; if (u > 1.0001) continue; const x = ax ? x0 + L * u : x0, z = ax ? z0 : z0 + L * u; gs.push().tr(x, r * 0.2, z).ry(ax ? 0 : PI / 2).box(0, 0, 0, 0.6, 0.21, 0.36, { t: [0.86, 0.8] }).pop(); } };
         bag(17, -32, 30, -32, 0.8); bag(17, -45, 30, -45, 1.4); bag(17, -45, 17, -32, 1.4); bag(30, -45, 30, -32, 1.4);
-        const gd = G('paint'); gd.col('#2c2620').rm(0.95, 0); const R4 = rng(12); for (let i = 0; i < 9; i++) { const s = 0.8 + R4() * 1.6; gd.cyl(18.5 + R4() * 10, 0.016, -43.5 + R4() * 10, s, s, 0.004, 10); }
+        const R4 = rng(12); for (let i = 0; i < 9; i++) { const s = 1.4 + R4() * 2.0; stain(18.5 + R4() * 10, -43.5 + R4() * 10, s, R4() * 4, 0.03); }
         B(24.9, -42.6, 28.3, -39.6, { h: 1.4, cover: 'high', mat: 'metal' }); P('wreck', 26.6, -41.1, 1.4, { kind: 0, rust: 1 }); for (const p of [[19.4, -43.4], [28.6, -34.0]]) P('tyres', p[0], p[1], rnd() * 6, { n: 3 }); }
       // the MG nest: a horseshoe of sandbags open to the south-east
       { const gs = G('bags'), m = P_.mg, h0 = Math.atan2(-29, -20.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) { const a = h0 - 1.35 + i * 0.34 + (r % 2 ? 0.17 : 0); gs.push().tr(m[0] + Math.sin(a) * 1.55, r * 0.21, m[2] + Math.cos(a) * 1.55).ry(a + PI / 2).box(0, 0, 0, 0.62, 0.22, 0.36, { t: [0.86, 0.8] }).pop(); }
@@ -762,12 +809,26 @@ const HGarage = (function () {
 
     /* ---- bake: merged static meshes, the instanced props, the atlas */
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; drawAtlas(cv);
-    const atex = new T.CanvasTexture(cv); atex.encoding = T.sRGBEncoding; atex.anisotropy = 4; const amat = new T.MeshStandardMaterial({ map: atex, roughness: 0.8, metalness: 0.02, alphaTest: 0.5, side: T.DoubleSide }); own.push(atex, amat);
-    const MAT = { paint: 'paint', stucco: K.material('stucco', { color: '#ecd8b6' }), block: K.material('concrete', { color: '#b0aa9c', tile: 2.2 }), lot: K.material('concrete', { color: '#bdb7aa', tile: 5 }), slab: K.material('concrete', { color: '#8f8a80', tile: 3 }),
-      pad: K.material('concrete', { color: '#a8a296', tile: 4 }), conc: K.mat.concrete, asph: K.mat.asphalt, asph2: K.mat.asphaltOld, kerb: K.mat.kerb, dirt: K.material('dirt', { tile: 7 }), berm: K.material('dirt', { color: '#8a6a4a', tile: 3 }),
-      chain: K.mat.chainlink, glass: K.mat.glass, canopy: K.material('corrugated', { color: '#7a8a80' }), ply: K.mat.plywood, bags: K.material('sand', { color: '#cdb98e', tile: 1.4 }), nbr: K.material('stucco', { color: '#d8ccb4' }), atlas: amat };
+    const atex = new T.CanvasTexture(cv); atex.encoding = T.sRGBEncoding; atex.anisotropy = q === 'low' ? 1 : 4; if (q === 'low') { atex.generateMipmaps = false; atex.minFilter = T.LinearFilter; } /* low: 4 MB, no mip chain (the arena's 24 MB) */ const amat = new T.MeshStandardMaterial({ map: atex, roughness: 0.8, metalness: 0.02, alphaTest: 0.5, side: T.DoubleSide }); own.push(atex, amat);
+    // tinted copies share the kit's textures; the tiling is done in the UVs (a material({ tile }) copy clones three 512-1024 px textures: GPU memory)
+    const MAT = { paint: 'paint', stucco: K.material('stucco', { color: '#ecd8b6' }), block: K.material('concrete', { color: '#b0aa9c' }), lot: K.material('concrete', { color: '#bdb7aa' }), slab: K.material('concrete', { color: '#8f8a80' }),
+      pad: K.material('concrete', { color: '#a8a296' }), conc: K.mat.concrete, asph: K.mat.asphalt, asph2: K.mat.asphaltOld, kerb: K.mat.kerb, dirt: K.mat.dirt, berm: K.material('dirt', { color: '#8a6a4a' }),
+      chain: K.mat.chainlink, glass: K.mat.glass, canopy: K.material('corrugated', { color: '#7a8a80' }), ply: K.mat.plywood, bags: K.material('sand', { color: '#cdb98e' }), nbr: K.material('stucco', { color: '#d8ccb4' }), atlas: amat };
+    const TILE = { block: 2.2, lot: 5, slab: 3, pad: 4, dirt: 7, berm: 3, bags: 1.4 };
+    if (stains.length) { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'), R5 = rng(31);
+      for (let k = 0; k < 4; k++) { const ox = (k % 2) * 128 + 64, oy = (k >> 1) * 128 + 64; for (let j = 0; j < 8; j++) { const a = R5() * 6.283, d = j ? 6 + R5() * 26 : 0, x = ox + Math.cos(a) * d, y = oy + Math.sin(a) * d, r = j ? 12 + R5() * 20 : 30 + R5() * 12;
+          const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(14,12,10,0.5)'); gr.addColorStop(0.55, 'rgba(18,16,14,0.3)'); gr.addColorStop(1, 'rgba(24,22,20,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 6.284); c.fill(); } }
+      const tx = new T.CanvasTexture(cv); tx.encoding = T.sRGBEncoding; const n = stains.length, pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), uv = new Float32Array(n * 8), idx = [];
+      stains.forEach((st, i) => { const [x, z, sz, k, y] = st, a = (x * 7.3 + z * 3.1) % 6.283, ca = Math.cos(a) * sz, sa = Math.sin(a) * sz, u0 = (k % 2) * 0.5, v0 = (k >> 1) * 0.5;
+        const P4 = [[-ca + sa, -sa - ca], [ca + sa, sa - ca], [ca - sa, sa + ca], [-ca - sa, -sa + ca]], U4 = [[u0, v0], [u0 + 0.5, v0], [u0 + 0.5, v0 + 0.5], [u0, v0 + 0.5]];
+        for (let j = 0; j < 4; j++) { pos.set([x + P4[j][0], y, z + P4[j][1]], i * 12 + j * 3); nor.set([0, 1, 0], i * 12 + j * 3); uv.set(U4[j], i * 8 + j * 2); } const b0 = i * 4; idx.push(b0, b0 + 2, b0 + 1, b0, b0 + 3, b0 + 2); });
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingSphere();
+      const mat = new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const me = new T.Mesh(geo, mat); me.name = 'gr-stains'; me.castShadow = false; me.receiveShadow = true; me.renderOrder = 1; scene.add(me); own.push(geo, mat, tx); }
     const statics = [];
-    for (const k in geos) { if (!geos[k].i.length) continue; const m = K.mesh(geos[k], MAT[k] || 'paint'); m.name = 'gr-' + k; if (k === 'dirt' || k === 'lot' || k === 'slab' || k === 'pad' || k === 'asph' || k === 'asph2' || k === 'kerb' || k === 'atlas') m.castShadow = false; if (k === 'nbr' && !hi) m.castShadow = false; scene.add(m); statics.push(m); own.push(m.geometry); }
+    for (const k in geos) { if (!geos[k].i.length) continue;
+      if (TILE[k] && MAT[k] && MAT[k].map) { const f = (1 / TILE[k]) / (MAT[k].map.repeat.x || 1), u = geos[k].u; for (let i = 0; i < u.length; i++) u[i] *= f; }
+      const m = K.mesh(geos[k], MAT[k] || 'paint'); m.name = 'gr-' + k; if (k === 'dirt' || k === 'lot' || k === 'slab' || k === 'pad' || k === 'asph' || k === 'asph2' || k === 'kerb' || k === 'atlas') m.castShadow = false; if (k === 'nbr' && !hi) m.castShadow = false; scene.add(m); statics.push(m); own.push(m.geometry); }
     const scatter = K.scatter(scat, scene);
     if (q !== 'high') scatter.children.forEach(im => { const a = im.geometry.attributes.position.array; let r = 0; for (let i = 0; i < a.length; i += 3) r = Math.max(r, a[i] * a[i] + a[i + 2] * a[i + 2], a[i + 1] * a[i + 1] * 0.5); if (r < 1.7 * 1.7) im.castShadow = false; });
     sp.done();
@@ -1348,8 +1409,10 @@ const HGarage = (function () {
     else if (ty === 'restore' && !M._restoring) phaseRetry();
     tutEv(ev); courseEv(ev);
     if (ty === 'draw' && M.phase === 'roam' && !RUN.busy && M.t - (M._drawT || -9) > 8) { M._drawT = M.t; RUN2.run([['say', 'sunny', 'gr_g_van1']]); } }
-  function fail(kind) { if (M._failing) return; M._failing = true; M.retries++; const o = M.o || {}; if (o.onFail) { try { o.onFail(kind, () => M.retry()); } catch (e) { console.error(e); } } else M._retryT = 2; }
-  function phaseRetry() { M._failing = false; try { HGun.reviveAll(); } catch (e) {} if (M.phase === 'course') { CR.on = false; ui.clock(false); enter('course', 'retry'); } }
+  function fail(kind) { if (M._failing) return; M._failing = true; M.retries++; const o = M.o || {}; if (o.onFail) { try { o.onFail(kind, () => M.retry()); } catch (e) { console.error(e); } } else M._retryT = M.T.fast ? 0.35 : 2; }
+  function phaseRetry() { M._failing = false; try { HGun.reviveAll(); } catch (e) {} if (M.phase === 'course') { CR.on = false; ui.clock(false); enter('course', 'retry'); }
+    else if (M.phase === 'range') { const a = cur(); if (a) try { HGun.teleport(a.id, 0, -10.4, 0, PI); refill(a.id); } catch (e) {} if (TUT.intro) holdOthers(MARKS.audience, null, { tp: true }); } // the snapshot is the forecourt: put the crew back on the range
+    else if (M.phase === 'bench' || M.phase === 'leave') { const a = cur(); if (a) try { HGun.teleport(a.id, 1.0, 2.0, 0, 0); } catch (e) {} } }
   M.retry = function () { if (!M.active) return false; M._retryT = 0; M._restoring = true; let ok = false; try { ok = HGun.restore(M._snap); } catch (e) { console.error(e); } M._restoring = false; phaseRetry(); return ok; };
 
   /* ---- the result */
@@ -1413,7 +1476,7 @@ const HGarage = (function () {
   M.setQuality = function (q) { M.q = q; try { HGun.setQuality(q); } catch (e) {} try { if (M.look) M.look.shadow({ size: q === 'high' ? 46 : 38 }); } catch (e) {} };
 
   /* ---- test hooks */
-  M.goto = function (ph) { if (!M.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); ui.card(false); ui.film(false); ui.skip(false); ui.choose(null); ui.tut(false); ui.clock(false); M._film = null; M._camFollowVan = false;
+  M.goto = function (ph) { if (!M.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); ui.card(false); ui.film(false); ui.skip(false); ui.choose(null); ui.tut(false); ui.clock(false); ui.medal(false); M._film = null; M._camFollowVan = false;
     if (BENCH.on) { BENCH.onDone = null; benchClose(); } HGun.freeze(false); HGun.cam(null); HGun.hud(true); TUT.on = false; TUT.st = null; CR.on = false; steelAllIdle(); releaseAll();
     const idx = PHASES.indexOf(ph);
     if (idx >= 1) { M._seen = true; const VN = M.van; if (VN && VN.on) { VN.on = false; if (VN.eng) { try { VN.eng.stop(0.1); } catch (e) {} VN.eng = null; } } if (VN) { VN.s = VLEN; vanAt(VN.s, VN); vanPlace(); } gateSet(true); if (M.gate) { M.gate.k = 1; M.gate.grp.position.x = -10.6; try { M.sp.set('gate', false); } catch (e) {} } }
@@ -1428,7 +1491,7 @@ const HGarage = (function () {
     if (ph === 'arrive') { skipFilm(); return true; } if (ph === 'roam') { enter('plan'); return true; } if (ph === 'plan') { planEnd(true); return true; }
     if (ph === 'bench') { if (BENCH.on) benchClose(); else { enter('range'); } return true; }
     if (ph === 'range') { if (!TUT.intro) { rangeIntro(); RUN.stop(); tutStart(); } if (TUT.on) { TUT.i = TUT.list.length - 1; tutNext(); } else if (M._coursePending || RUN.busy) { RUN.stop(); enter('course'); } return true; }
-    if (ph === 'course') { if (CR.count > 0) { CR.count = 0.0001; } CR.on = true; CR.done = false; if (CR.i < 0) CR.i = 0; courseEnd(); return true; }
+    if (ph === 'course') { if (CR.done || !CR.on) { RUN.stop(); CR.on = false; enter('leave', 'course'); return true; } if (CR.count > 0) { CR.count = 0.0001; } if (CR.i < 0) CR.i = 0; courseEnd(); return true; }
     if (ph === 'leave') { if (!M._film) leaveFilm(); else leaveEnd(); return true; } return false; };
   M.lose = function (kind) { if (!M.active) return false; try { HGun.lose(kind); } catch (e) {} return true; };
   M.shot = function (name) { if (!M.active) return false; const s = CAM[name]; if (!s) { try { return HGun.shot(name); } catch (e) { return false; } } HGun.cam({ pos: s[0], look: s[1], fov: s[2], ease: 0 }); return true; };
