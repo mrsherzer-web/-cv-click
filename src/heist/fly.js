@@ -1605,7 +1605,7 @@
       if (L.state === 'dropped') { L.state = 'down'; emit('sling', { state: 'down', hp: L.hp, x: cx, y: cy - half, z: cz }); } }
   }
   function slingHit(k, x, y, z, imp, what) {
-    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1) * (F.diff.dmg > 0 ? F.diff.dmg : 1));   // diff.dmg covers our load too (sky4) S.stats.podHp = L.hp;
+    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1) * (F.diff.dmg > 0 ? F.diff.dmg : 1)); S.stats.podHp = L.hp;   // diff.dmg covers our load too (sky4)
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 14, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, 0, 1, 0, 1.4); } sfx('hitMetal', { x, y, z, intensity: 1 }); trauma(0.25);
     if (L.obj && L.obj.userData && L.obj.userData.pod && L.obj.userData.pod.setDamage) { try { L.obj.userData.pod.setDamage(1 - L.hp); } catch (e) {} }
     emit('sling', { state: 'hit', hp: L.hp, impact: imp || 0, what: what || 'shot' }); if (L.hp <= 0) slingLost('broken');

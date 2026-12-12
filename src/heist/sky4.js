@@ -377,6 +377,7 @@
       if (fl.seat) { K.seatBusy = true; fl.seat('pilot', true); K.seatBusy = false; }
       K.standing = {}; if (seg.reset) seg.reset(cp, how);
     }
+    if (how === 'next' && seg.heal) { try { const S = fl.debug(); if (S && S.hp < seg.heal) S.hp = seg.heal; } catch (e) {} }   // the escape tops NESHER up between legs (a first run must be finishable)
     emitEv({ type: 'checkpoint', cp, how });
     K.co = seg.run[cp](how);
   }
@@ -1044,7 +1045,7 @@
   // a hover ring round NESHER herself: thinner and dimmer than HFly's (its glow hid her)
   function dimRing(h) {
     if (!h || !h.ring) return; const T = K.H.T;
-    for (const m of [h.ring, h.ring2]) { if (!m) continue; const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, fog: false }); K.disp.push(mat); m.material = mat; }
+    for (const m of [h.ring, h.ring2]) { if (!m) continue; const mat = new T.MeshBasicMaterial({ color: 0xd8fff0, transparent: true, opacity: 0.2, depthWrite: false, fog: false }); K.disp.push(mat); m.material = mat; }
   }
   function filmRoof(k, cam) {
     const P = heliP(), g = GHv();
@@ -1054,12 +1055,14 @@
   function filmTear(k, cam) {
     const g = GHv(), P = heliP(), pp = podP();
     if (k < 0.4) { const e1 = k / 0.4; camSet(cam, [g.x + 4.2 + 0.8 * e1, g.y + 0.55 + 0.3 * e1, g.z - 4.4], [pp[0], pp[1] + 1.1, pp[2]], 58); }
-    else { const e2 = easeIO((k - 0.4) / 0.6); camSet(cam, [g.x + 22 + 6 * e2, g.y + 4 + 6 * e2, g.z - 26 - 4 * e2], [pp[0], lerp(pp[1] + 3, (pp[1] + P[1]) * 0.5, e2), pp[2]], lerp(50, 56, e2)); }
+    else { const e2 = easeIO((k - 0.4) / 0.6); camSet(cam, [g.x - 17 - 5 * e2, pp[1] + 9 + 9 * e2, g.z - 15 - 5 * e2], [pp[0], lerp(pp[1] + 2, (pp[1] + P[1]) * 0.5, e2), pp[2]], lerp(52, 58, e2)); }   // from above the glass (the club stands on the other side)
     const S = F().debug(); if (S) { S.holdReset = false; S.altHold = STRAIN_Y() + 7 * sstep(0.1, 0.85, k); }
   }
+  // a: low on the POD's roof, the four starting up the cable; b: wide, the whole climb from the POD to the door
   function filmBoard(k, cam) {
-    const P = heliP(), pp = podP(), mid = [(P[0] + pp[0]) / 2, (P[1] + pp[1]) / 2, (P[2] + pp[2]) / 2], a = P[3] + 1.25 + 0.45 * k;
-    camSet(cam, [mid[0] + Math.sin(a) * 17, mid[1] - 3 + 4 * k, mid[2] + Math.cos(a) * 17], [mid[0], mid[1] + 2.5 * k, mid[2]], 50);
+    const P = heliP(), pp = podP(), mid = [(P[0] + pp[0]) / 2, (P[1] + pp[1]) / 2, (P[2] + pp[2]) / 2];
+    if (k < 0.45) { const e = k / 0.45, a = P[3] + 0.9 + 0.3 * e; camSet(cam, [pp[0] + Math.sin(a) * 8, pp[1] + 1.5 + 2 * e, pp[2] + Math.cos(a) * 8], [pp[0], pp[1] + 5 + 4 * e, pp[2]], 62); }
+    else { const e = easeIO((k - 0.45) / 0.55), a = P[3] + 1.4 + 0.5 * e; camSet(cam, [mid[0] + Math.sin(a) * 30, mid[1] - 4 + 3 * e, mid[2] + Math.cos(a) * 30], [mid[0], mid[1] + 1 + 3 * e, mid[2]], 50); }
   }
 
   /* ================================================================================================================
@@ -1075,7 +1078,7 @@
   };
   const DECK = { x: 420, y: 14, z: 3200, r: 9 };
   const ES = {
-    preset: 'night', cps: ['canyon', 'towers', 'wash', 'port'],
+    preset: 'night', cps: ['canyon', 'towers', 'wash', 'port'], heal: 0.6,
     at: { canyon: { x: -670, y: 396, z: -2602, h: -0.23 }, towers: { x: -560, y: 84, z: -1905, h: 0.42 }, wash: { x: -22, y: 80, z: 300, h: 0 }, port: { x: 525, y: 40, z: 2440, h: -0.15 } },
     time: { canyon: 'night', towers: 'night', wash: 'night', port: 'night' },
     run: {},
@@ -1261,7 +1264,7 @@
   }
   // the POD's own events (lift + escape): hits, a lost or dropped load, the set-down
   function podEv(ev) {
-    if (ev.type !== 'sling' || !K || K.failed || K.finishing) return;
+    if (ev.type !== 'sling' || !K || K.failed || K.finishing || K.pendingFail) return;   // NESHER going down: the crash is the fail, not the POD hitting the ground first
     if (ev.state === 'hit') { if (K.time - (K.podSayT || -99) > 7) { K.podSayT = K.time; try { F().say('yoav', tx('sk_ph1'), { bark: true }); } catch (e) {} } if (ev.hp < 0.35 && !K.flags.podLow) { K.flags.podLow = true; talk([['sunny', 'sk_ph2', R]]); } }
     else if (ev.state === 'lost') { if (ev.why !== 'crash' && K.pendingFail !== 'crash') fail('podLost'); }
     else if (ev.state === 'released') { if (K.seg === 'escape' && K.cp === 'port' && K.dirBeaten) K.relT = 6; else fail('podLost'); }
