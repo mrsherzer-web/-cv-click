@@ -25,7 +25,9 @@
      toLookout  across the causeway to Key Island as the sun sets                                  [checkpoint 'evaded']
      finale     the three at the lookout, MISSION PASSED · RESPECT +100 -> cut 'finale' -> results -> free roam / quit
    Every deferred callback runs on this module's own job clock (real seconds, frozen while paused or in a cut) and carries
-   the run token: a fail, a restore, a quit or a restart drops everything that was pending. */
+   the run token: a fail, a restore, a quit or a restart drops everything that was pending.
+   Mission 4 (LOS ANGELES, crewstory4.js) added a third free-roam marker next to missions 2 and 3: m4Pt(), label 4, cs_m4*
+   strings (defined in crewstory4.js); the nearest of the three shows and E starts that mission. */
 (function () {
   if (typeof I18N === 'undefined') return;
   const L = s => '⁦' + s + '⁩'; // keeps Latin / numbers in one piece inside Hebrew text

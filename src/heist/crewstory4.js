@@ -205,13 +205,13 @@
     cruise: { lines: [] },
     garage: { lines: [] },
     yard: { film: 'wash', preset: 'golden', music: 'la_deal', lines: [['sunny', 'c4_y1', { radio: true }], ['yoav', 'c4_y2'], ['sunny', 'c4_y3', { radio: true }], ['gefen', 'c4_y4'], ['hadar', 'c4_y5'], ['dolev', 'c4_y6']] },
-    river: { lines: [['yoav', 'c4_w1'], ['ido', 'c4_w2'], ['hadar', 'c4_w3']] },
+    river: { film: 'wash', preset: 'golden', music: 'la_chase', lines: [['yoav', 'c4_w1'], ['ido', 'c4_w2'], ['hadar', 'c4_w3']] },
     tower: { film: 'downtown', preset: 'dusk', music: 'la_heist', lines: [['sunny', 'c4_t1', { radio: true }], ['sunny', 'c4_t2', { radio: true }], ['nehorai', 'c4_t3'], ['sunny', 'c4_t4', { radio: true }], ['nehorai', 'c4_t5'], ['yoav', 'c4_t6'], ['ido', 'c4_t7'], ['gefen', 'c4_t8'], ['ido', 'c4_t9']] },
-    heli: { lines: [['ido', 'c4_h1'], ['dolev', 'c4_h2']] },
+    heli: { film: 'downtown', preset: 'dusk', music: 'la_air', lines: [['ido', 'c4_h1'], ['dolev', 'c4_h2']] },
     war: { film: 'downtown', preset: 'night', music: 'la_war', lines: [['hadar', 'c4_v1', { radio: true }], ['gefen', 'c4_v2'], ['sunny', 'c4_v3', { radio: true }]] },
     orchid: { film: 'hills', preset: 'night', music: 'la_orchid', lines: [['ido', 'c4_o1', { radio: true }], ['gefen', 'c4_o2'], ['dolev', 'c4_o3'], ['nehorai', 'c4_o4'], ['dolev', 'c4_o5'], ['hadar', 'c4_o6', { radio: true }], ['yoav', 'c4_o7']] },
-    lift: { lines: [['ido', 'c4_l1'], ['gefen', 'c4_l2']] },
-    escape: { lines: [['hadar', 'c4_e1'], ['ido', 'c4_e2'], ['sunny', 'c4_e3', { radio: true }], ['gefen', 'c4_e4'], ['dolev', 'c4_e5'], ['dolev', 'c4_e6']] },
+    lift: { film: 'hills', preset: 'night', music: 'la_heist', lines: [['ido', 'c4_l1'], ['gefen', 'c4_l2']] },
+    escape: { film: 'port', preset: 'night', music: 'la_air', lines: [['hadar', 'c4_e1'], ['ido', 'c4_e2'], ['sunny', 'c4_e3', { radio: true }], ['gefen', 'c4_e4'], ['dolev', 'c4_e5'], ['dolev', 'c4_e6']] },
   };
   const HOLD_FILM = { heli: ['downtown', 'dusk'], war: ['downtown', 'night'], lift: ['hills', 'night'], escape: ['port', 'night'] };
   const NEXT = { land: 'cruise', cruise: 'garage', garage: 'yard', yard: 'river', river: 'tower', tower: 'heli', heli: 'war', war: 'orchid', orchid: 'lift', lift: 'escape', escape: 'outro' };
@@ -658,30 +658,36 @@
       this.run++; this.jobs = []; this.skipFn = null; if (window.HLAKit) HLAKit.sayClear(); this.hideAll();
       const run = this.run, pad = (W.pads || []).find(p => p.id === 'ship') || { x: 420, y: 14, z: 3200 };
       this.mapOn({ cams: [] });
-      const PX = pad.x, PY = pad.y, PZ = pad.z;
-      // NESHER on the pad (rotor winding down), the POD beside it, the six round it, Sunny walking up
-      let heli = null; try { if (window.HFly && HFly.heli) { heli = HFly.heli('nesher', { H }); heli._own = true; heli.group.position.set(PX + 4, PY, PZ); heli.group.rotation.y = 0; W.scene.add(heli.group); this.props.push(heli); } } catch (e) { console.error(e); heli = null; }
-      let pod = null; try { pod = HLAKit.prop('pod'); const g = pod.group || pod; g.position.set(PX - 5, PY, PZ - 0.5); g.rotation.y = Math.PI / 2; W.scene.add(g); this.props.push(pod.group ? pod : { group: g }); pod = g.userData && g.userData.pod || pod; } catch (e) { console.error(e); pod = null; }
-      const loot = this.loot(PX - 5, PY, PZ - 0.5); if (loot) { W.scene.add(loot); loot.visible = false; this.props.push({ group: loot, _own: true, dispose: () => loot.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }) }); }
-      const crew = this.crew('plain'), sp = { gefen: [-8.6, 0.6], yoav: [-7.6, -2.6], hadar: [-4.0, -3.4], ido: [-1.6, -2.4], nehorai: [-8.2, 2.8], dolev: [-4.6, 2.9] };
-      for (const id of IDS) { const [dx, dz] = sp[id], x = PX + dx, z = PZ + dz, r = this.place(crew[id], x, z, Math.atan2(PX - 5 - x, PZ - 0.5 - z), PY); if (r) r._ph = Math.random() * 3; }
-      const sun = this.place(this.rig('sunny'), PX - 13, PZ + 0.8, Math.PI / 2, PY);
+      const PX = pad.x, PY = pad.y, PZ = pad.z, CX = PX - 2, CZ = PZ + 8.6;
+      const plate = this.deckPlate(PX, PY, PZ); if (plate) { W.scene.add(plate); this.props.push({ group: plate, _own: true, dispose: () => plate.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }) }); }
+      // NESHER on the pad (rotor winding down), the POD set down on the sea side of it, the six round the POD, Sunny walking up
+      let heli = null; try { if (window.HFly && HFly.heli) { heli = HFly.heli('nesher', { H }); heli._own = true; heli.group.position.set(PX + 1, PY, PZ - 1); heli.group.rotation.y = Math.PI / 2; W.scene.add(heli.group); this.props.push(heli); } } catch (e) { console.error(e); heli = null; }
+      let pod = null; try { pod = HLAKit.prop('pod'); const g = pod.group || pod; g.position.set(CX, PY, CZ); g.rotation.y = 0; W.scene.add(g); this.props.push(pod.group ? pod : { group: g }); pod = g.userData && g.userData.pod || pod; } catch (e) { console.error(e); pod = null; }
+      const loot = this.loot(CX, PY, CZ); if (loot) { W.scene.add(loot); loot.visible = false; this.props.push({ group: loot, _own: true, dispose: () => loot.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }) }); }
+      const crew = this.crew('plain'), sp = { gefen: [-2.8, 1.2], yoav: [-1.2, 2.9], hadar: [1.6, 2.6], ido: [2.9, 0.4], nehorai: [-3.2, -1.2], dolev: [0.4, 3.4] };
+      for (const id of IDS) { const [dx, dz] = sp[id], x = CX + dx, z = CZ + dz, r = this.place(crew[id], x, z, Math.atan2(CX - x, CZ - z), PY); if (r) r._ph = Math.random() * 3; }
+      const SX1 = PX - 6.4, SZ1 = PZ + 11.6; let sunX = PX - 10.5, sunZ = PZ + 12.6;
+      const sun = this.place(this.rig('sunny'), sunX, sunZ, Math.atan2(SX1 - sunX, SZ1 - sunZ), PY);
       this.shot.cams = [
-        { orbit: { x: PX - 5, y: PY + 2.3, z: PZ - 0.5, ly: PY + 1.1, r: 9.5, a0: 2.2, w: 0.045 }, dur: 20, a: [0, 0, 0], la: [0, 0, 0], fov: 44 },
-        { a: [PX - 2.2, PY + 1.65, PZ - 3.2], b: [PX - 2.6, PY + 1.6, PZ - 2.6], la: [PX - 5, PY + 0.8, PZ - 0.5], lb: [PX - 5, PY + 0.9, PZ - 0.5], fov: 40, dur: 14 },
-        { orbit: { x: PX - 5, y: PY + 3.0, z: PZ - 0.5, ly: PY + 1.2, r: 12, a0: 3.4, w: 0.04 }, dur: 20, a: [0, 0, 0], la: [0, 0, 0], fov: 46 },
-        { a: [PX - 30, PY + 9, PZ + 28], b: [PX - 70, PY + 34, PZ + 66], la: [PX - 4, PY + 2, PZ], lb: [PX - 4, PY + 6, PZ], fov: 46, dur: 14 },
+        { a: [PX - 9, PY + 2.4, PZ + 21], b: [PX - 7.4, PY + 2.2, PZ + 19.6], la: [CX + 1, PY + 1.3, CZ - 1], lb: [CX + 0.6, PY + 1.25, CZ - 0.6], fov: 46, dur: 20 },
+        { a: [CX - 2.6, PY + 1.65, CZ + 3.6], b: [CX - 2.2, PY + 1.6, CZ + 3.2], la: [CX, PY + 0.9, CZ], lb: [CX, PY + 1.0, CZ], fov: 40, dur: 14 },
+        { a: [PX + 4.5, PY + 2.8, PZ + 3.4], b: [PX + 4.0, PY + 2.7, PZ + 3.8], la: [CX - 0.5, PY + 1.2, CZ + 1], lb: [CX - 0.8, PY + 1.2, CZ + 1.2], fov: 44, dur: 20 },
+        { a: [PX - 14, PY + 5, PZ + 30], b: [PX - 50, PY + 38, PZ + 100], la: [PX, PY + 2, PZ + 4], lb: [PX, PY + 4, PZ], fov: 46, dur: 14 },
       ];
       this.cut(0);
-      let tt = 0, open = 0, opening = false, rpm = 0.45, sunX = PX - 13;
+      let tt = 0, open = 0, opening = false, openT = 0, rpm = 0.45;
       this.sceneTick = dt => {
         tt += dt;
         rpm = Math.max(0, rpm - dt * 0.03);
         if (heli && heli.update) { try { heli.update(dt, { rpm, coll: 0, night: false, fx: HLAKit.fx(W.scene), cam: H.camera, land: true }); } catch (e) {} }
-        if (opening && open < 1) { open = Math.min(1, open + dt / 2.4); try { if (pod && pod.setOpen) pod.setOpen(ease(open)); } catch (e) {} if (loot) loot.visible = open > 0.3; }
-        if (sun && sunX < PX - 10.2) { sunX = Math.min(PX - 10.2, sunX + dt * 1.2); sun.group.position.x = sunX; try { sun.setPose('walk', tt, 1); } catch (e) {} }
-        else if (sun) { try { sun.setPose('crossed', tt, 0.4); } catch (e) {} }
-        for (const id of IDS) { const r = crew[id]; if (r && r.group.parent) { try { r.setPose(opening && open > 0.6 && (id === 'dolev' || id === 'nehorai') ? 'cheer' : 'idle', tt + (r._ph || 0), opening && open > 0.6 && (id === 'dolev' || id === 'nehorai') ? 0.6 : 1); } catch (e) {} } }
+        if (opening) { openT += dt; if (open < 1) { open = Math.min(1, open + dt / 2.4); try { if (pod && pod.setOpen) pod.setOpen(ease(open)); } catch (e) {} if (loot) loot.visible = open > 0.3; } }
+        if (sun) {
+          const dx = SX1 - sunX, dz = SZ1 - sunZ, d = Math.hypot(dx, dz);
+          if (d > 0.05) { const st = Math.min(d, dt * 1.2); sunX += dx / d * st; sunZ += dz / d * st; sun.group.position.set(sunX, PY, sunZ); sun.group.rotation.y = Math.atan2(dx, dz); try { sun.setPose('walk', tt, 1); } catch (e) {} }
+          else { const h = Math.atan2(CX - sunX, CZ - sunZ), g = sun.group; g.rotation.y += Math.atan2(Math.sin(h - g.rotation.y), Math.cos(h - g.rotation.y)) * Math.min(1, dt * 2); try { sun.setPose('crossed', tt, 0.4); } catch (e) {} }
+        }
+        const joy = opening && openT > 1.6 && openT < 4.4;
+        for (const id of IDS) { const r = crew[id]; if (r && r.group.parent) { try { if (joy && (id === 'dolev' || id === 'nehorai')) r.setPose('cheer', tt * 1.4 + (r._ph || 0), 1); else if (joy && id === 'yoav') r.setPose('point', tt, 1); else r.setPose('idle', tt + (r._ph || 0), 1); } catch (e) {} } }
       };
       HHud.fade(0, 0.9);
       const fin = () => { if (run !== this.run) return; this.skipFn = null; this.fin(); };
@@ -690,6 +696,25 @@
       const C = i2 => ({ fn: () => this.cut(i2), gap: 0 });
       this.talk(L.concat([o, C(1), ['yoav', 'c4_d3'], ['nehorai', 'c4_d4'], ['dolev', 'c4_d5'], ['hadar', 'c4_d6'], C(2), ['sunny', 'c4_d7'], ['gefen', 'c4_d8'], ['sunny', 'c4_d9'], ['ido', 'c4_d10'],
         { wait: this.k(0.6) }, C(3), ['director', 'c4_d11', { pa: true }], ['yoav', 'c4_d12']]), () => this.at(this.k(1.2), fin), skipped ? 0.6 : 1.4);
+    },
+    // the GOLDEN PELICAN's open deck round her pad, as a plate of the story's own (the map's deck there reads as water up close)
+    deckPlate(PX, PY, PZ) {
+      const T = this.H && this.H.T; if (!T) return null;
+      const g = new T.Group();
+      const cv = document.createElement('canvas'); cv.width = cv.height = 512; const c = cv.getContext('2d');
+      c.fillStyle = '#56645a'; c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 900; i++) { c.fillStyle = 'rgba(' + (i % 2 ? '30,36,32' : '120,128,118') + ',' + (0.05 + Math.random() * 0.08) + ')'; c.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 30, 1 + Math.random() * 3); }
+      c.strokeStyle = 'rgba(20,24,22,.55)'; c.lineWidth = 2; for (let x = 0; x <= 512; x += 64) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 512); c.stroke(); }
+      const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(5, 4); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+      const top = new T.Mesh(new T.BoxGeometry(42, 0.4, 31.8), new T.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0.15 }));
+      top.position.set(PX - 3.5, PY - 0.19, PZ); top.receiveShadow = true; g.add(top);
+      const pc = document.createElement('canvas'); pc.width = pc.height = 512; const p = pc.getContext('2d');
+      p.strokeStyle = '#f2c21a'; p.lineWidth = 22; p.beginPath(); p.arc(256, 256, 226, 0, 6.3); p.stroke();
+      p.fillStyle = '#f4f4f0'; p.font = '900 300px sans-serif'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText('H', 256, 270);
+      const pt = new T.CanvasTexture(pc); pt.encoding = T.sRGBEncoding;
+      const mk = new T.Mesh(new T.PlaneGeometry(22, 22), new T.MeshStandardMaterial({ map: pt, transparent: true, roughness: 0.7, depthWrite: false }));
+      mk.rotation.x = -Math.PI / 2; mk.rotation.z = Math.PI / 2; mk.position.set(PX + 1, PY + 0.02, PZ - 1); mk.receiveShadow = true; g.add(mk);
+      return g;
     },
     // what the POD holds: cash bricks, gold bars, three film cans (plain meshes, freed with the scene's props)
     loot(x, y, z) {
