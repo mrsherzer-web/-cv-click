@@ -27,7 +27,7 @@
        into THE WASH (or the stadium if nearer) and settles there, smoking: she survives (film 'down'). Then onDone.
    'airwar' (step 8, night). Checkpoints war / jobs / canyon.
      war: film 'war' over the east side (HLA.skirmish street battles, burning wrecks, tracers); three jobs in any order:
-       convoy — six Jackal vehicles roll from the yard to Sunny's garage along HLA roads when NESHER comes within 700 m
+       convoy — six Jackal vehicles roll from the yard to Sunny's garage along HLA roads when NESHER comes within 560 m
          of the yard, after 150 s, or when another job is done; they shoot the garage (an HFly friend, 2600 hp) once
          within 260 m; the garage lost = fail 'friendLost'.
        nests — four Cobra rooftop nests and a squad 270-400 m round the garage; then land in Sunny's lot and hold
@@ -474,12 +474,13 @@
     tip(null); fl.objective(null);
     goCp('gates', 'next');
   };
-  function filmLift(k, cam, t) {
+  function filmLift(k, cam) {
     const P = heliP();
-    if (k < 0.45) camLerp(cam, k / 0.45, { p: [P[0] - 70, P[1] + 34, P[2] - 85], l: [P[0], P[1] + 2, P[2]], f: 44 }, { p: [P[0] - 52, P[1] + 16, P[2] - 62], l: [P[0], P[1] + 3, P[2]], f: 40 });
-    else if (k < 0.75) { const e = (k - 0.45) / 0.3; camLerp(cam, e, { p: [154, P[1] + 1.6, -97], l: [P[0], P[1] + 2.5, P[2]], f: 52 }, { p: [160, P[1] + 2.2, -100], l: [150, P[1] + 1, -110], f: 48 }); }
-    else { const e = (k - 0.75) / 0.25; camLerp(cam, e, { p: [P[0] + 5, P[1] + 2.6, P[2] + 9], l: [P[0], P[1] + 2.2, P[2]], f: 46 }, { p: [P[0] + 7, P[1] + 3.4, P[2] + 12], l: [P[0] - 2, P[1] + 2.4, P[2] - 2], f: 50 }); }
-    void t;
+    // a: NESHER on the pad, the city behind it; b: on the deck behind the Cobras coming out of the stairs; c: Ido in the cockpit
+    if (k < 0.42) camLerp(cam, k / 0.42, { p: [P[0] - 40, P[1] + 15, P[2] - 44], l: [P[0], P[1] + 2.5, P[2]], f: 42 }, { p: [P[0] - 26, P[1] + 7, P[2] - 32], l: [P[0] + 2, P[1] + 2.5, P[2]], f: 40 });
+    else if (k < 0.72) { const e = (k - 0.42) / 0.3; camLerp(cam, e, { p: [156, P[1] + 1.7, -95], l: [P[0], P[1] + 2.5, P[2]], f: 50 }, { p: [160, P[1] + 2.4, -99], l: [P[0] + 4, P[1] + 1.5, P[2] + 6], f: 46 }); }
+    else { const e = (k - 0.72) / 0.28, h = P[3], fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+      camLerp(cam, e, { p: [P[0] + fx * 13 + lx * 7, P[1] + 3.2, P[2] + fz * 13 + lz * 7], l: [P[0] + fx * 2.2, P[1] + 2, P[2] + fz * 2.2], f: 32 }, { p: [P[0] + fx * 12 + lx * 9.5, P[1] + 3.6, P[2] + fz * 12 + lz * 9.5], l: [P[0] + fx * 2.2, P[1] + 2.1, P[2] + fz * 2.2], f: 28 }); }
   }
 
   TK.run.gates = function* (how) {
@@ -581,9 +582,11 @@
     if (q.ai === 'boss' && (q.hp <= q.maxHp * 0.12 || !q.alive || q.dying)) queenTakeover();
   }
   function filmQueen(k, cam) {
-    const q = K.queen, P = heliP(); const Q = q ? [q.x, q.y, q.z] : [-60, 200, -220];
-    if (k < 0.55) { const e = k / 0.55; camSet(cam, [P[0] - 8 - 4 * e, P[1] + 6, P[2] - 6], [lerp(P[0] - 40, Q[0], easeIO(sat(e * 1.6))), lerp(P[1] + 4, Q[1] + 2, easeIO(sat(e * 1.6))), lerp(P[2] - 40, Q[2], easeIO(sat(e * 1.6)))], lerp(55, 24, easeIO(e))); }
-    else { const e = (k - 0.55) / 0.45, h = q ? q.h : 0; camSet(cam, [Q[0] + Math.sin(h + 1.9) * (26 - 6 * e), Q[1] + 3 + 2 * e, Q[2] + Math.cos(h + 1.9) * (26 - 6 * e)], [Q[0], Q[1] + 2, Q[2]], 46); }
+    // a: from beside NESHER on the overwatch, a long lens on the tower top she rises behind, then on her; b: alongside her cockpit
+    const q = K.queen, P = heliP(), Q = q ? [q.x, q.y, q.z] : [-60, 200, -220], tower = [-22, 236, -222];
+    if (k < 0.62) { const e = k / 0.62, f = sstep(0.25, 0.7, e), cp = [P[0] - 12, P[1] + 9, P[2] - 7];
+      camSet(cam, cp, [lerp(tower[0], Q[0], f), lerp(tower[1], Q[1] + 2, f), lerp(tower[2], Q[2], f)], lerp(24, 30, f)); }
+    else { const e = (k - 0.62) / 0.38, h = q ? q.h : 0; camSet(cam, [Q[0] + Math.sin(h + 1.9) * (24 - 5 * e), Q[1] + 2.5 + 2 * e, Q[2] + Math.cos(h + 1.9) * (24 - 5 * e)], [Q[0], Q[1] + 2, Q[2]], 44); }
   }
 
   /* ---- the Queen's fall: a scripted wreck that autorotates into THE WASH (or the stadium) and settles: she lives */
@@ -623,7 +626,7 @@
   function filmDown(k, cam) {
     const Q = K.qd; if (!Q) return; const T1 = Q.dur / (Q.dur + 3);
     if (k < T1 * 0.75) { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0); camSet(cam, [Q.x - Math.sin(a) * 34 + Math.cos(a) * 14, Q.y + 10, Q.z - Math.cos(a) * 34 - Math.sin(a) * 14], [Q.x, Q.y + 1, Q.z], 48); }
-    else { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0) + 1.2; camSet(cam, [Q.tx + Math.sin(a) * 55, Q.gy + 7, Q.tz + Math.cos(a) * 55], [Q.x, Q.y + 1.5, Q.z], lerp(40, 32, sat((k - T1 * 0.75) / (1 - T1 * 0.75)))); }
+    else { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0) + 1.2; camSet(cam, [Q.tx + Math.sin(a) * 75, Q.gy + 34, Q.tz + Math.cos(a) * 75], [Q.x, Q.y + 1.5, Q.z], lerp(36, 26, sat((k - T1 * 0.75) / (1 - T1 * 0.75)))); }
   }
 
   /* ================================================================================================================
@@ -739,7 +742,7 @@
     const fl = F(), J = K.jobs; if (!J || !K.jobsLive || K.failed || K.film) return; const s = fl.state(); if (!s) return;
     K.warT = (K.warT || 0) + dt; K.objT = (K.objT || 0) - dt; if (K.objT <= 0) { K.objT = 0.4; jobsObj(); }
     // the convoy
-    if (J.convoy.st === 'wait' && (hyp(s.x - YARD.x, s.z - YARD.z) < 700 || K.warT * fastK() > 150)) convoyRoll();
+    if (J.convoy.st === 'wait' && (hyp(s.x - YARD.x, s.z - YARD.z) < 560 || K.warT * fastK() > 150)) convoyRoll();
     if (J.convoy.st === 'rolling' && fl.count('convoy') === 0) { jobDone('convoy'); try { if (K.ents.garage && K.ents.garage.alive) K.ents.garage.remove(); } catch (e) {} }
     if (J.convoy.st === 'rolling') { const gp = K.flags.friendHp_garage === undefined ? 1 : K.flags.friendHp_garage; if (gp < 0.55 && !K.flags.g50) { K.flags.g50 = true; talk([['sunny', 'sk_w13', R]]); } if (gp < 0.28 && !K.flags.g25) { K.flags.g25 = true; talk([['sunny', 'sk_w14', R]]); }
       const lead = (K.ents.convoy || []).find(e => e.alive); if (lead && !K.flags.gNear && hyp(lead.x - GAR.x, lead.z - GAR.z) < 280) { K.flags.gNear = true; talk([['sunny', 'sk_w15', R]]); } }
