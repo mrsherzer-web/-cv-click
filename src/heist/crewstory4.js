@@ -413,7 +413,7 @@
     // a checkpoint's bridge (card + lines), then its step. Saves the checkpoint first, so "continue later" lands here.
     go(cp) {
       const H = this.H; if (!this.active || !H) return;
-      this.run++; this.jobs = []; this.skipFn = null; this.failing = false;
+      this.run++; this.jobs = []; this.skipFn = null; this.failing = false; this.stepFails = 0;
       this.closeMods(); this.hideAll(); this.holdBlack(); HHud.setObjective && HHud.setObjective('', []); HHud.help(''); HHud.prompt();
       if (window.HLAKit && HLAKit.sayClear) { try { HLAKit.sayClear(); } catch (e) {} }
       this.cp = cp; this.setStep(FIRST[cp]);
@@ -541,7 +541,8 @@
     modOpened(name, M) { this.cur = { name, M }; this.cine(false); this.at(this.k(0.3), () => HHud.fade(0, 1.0)); },
     bank(cp, r, kind) {
       const s = this.save && this.save.stats; if (!s || !r) return;
-      s.retries += r.retries || 0;
+      // a module counts its retries in result.retries AND reports each through onFail (the fail card counted those)
+      s.retries += Math.max(0, (r.retries || 0) - (this.stepFails || 0)); this.stepFails = 0;
       const st = r.stats || {};
       if (kind === 'gun') {
         s.shots += st.shots || 0; s.hits += st.hits || 0; s.downs += st.downs || 0;
@@ -797,7 +798,7 @@
     /* ======================================================================= fail card / continue card */
     failCard(kind, retry) {
       const $ = this.$, run = this.run; if (!$) { if (retry) retry(); return; }
-      if (this.save) this.save.stats.retries++;
+      if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1;
       this.failing = true;
       const key = 'c4_f_' + (['wipe', 'crash', 'podLost', 'timeout', 'friendLost', 'wreck'].indexOf(kind) >= 0 ? kind : 'other');
       $.failT.textContent = t(key); $.failS.textContent = t('c4_f_sub'); $.fail.classList.add('on');
