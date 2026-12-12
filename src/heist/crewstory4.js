@@ -11,7 +11,7 @@
                        arrive / deal); combat rigs + the garage's loadouts in, the crate's unlocks + loadouts out
      river (river)     HRide 'wash' in the pickup: Ido drives, Hadar on the MG (player seat 'gunner'), Yoav + Gefen in the cab
      tower (tower)     HTower: Hadar, Ido, Dolev, Gefen up Cobra Tower (Yoav + Nehorai on the overwatch roof: the module's)
-     takeoff / dogfight (heli)  HSky4 seg 'takeoff' (step turns to dogfight on HSky4's phase / event 'dogfight')
+     takeoff / dogfight (heli)  HSky4 seg 'takeoff' (step turns to dogfight on HSky4's onEvent 'dogfight')
      airwar (war)      HSky4 seg 'airwar'
      orchid (orchid)   HOrchid (its own disguise / combat rigs)
      lift (lift)       HSky4 seg 'lift'
@@ -55,13 +55,20 @@
    - The meet of step 1 is at the terminal's landside kerb (2381, 1532), where HRide's cruise starts, not on the apron:
      the van in the meet stands exactly where HRide's own van appears.
    - HSky4 is coded to the contract (open(H, { seg, crew, aboard, seat, quality, seen, onEvent, onDone, onFail }) ->
-     bool, close(), stop(), active, seg, phase, setQuality, T); the story closes it after onDone and frees the map only at
+     bool, close(), stop(), active, seg, setQuality, T); the story closes it after onDone and frees the map only at
      its own stop() (HLA.stop() runs in Heist.stop()). Without HSky4 each air step is a holding card.
    - Takedowns by faction add HGun kills (garage excluded: the range's cardboard is not a gang), HRide wash kills (all
      Jackals) and HSky4 kills / HFly groundKills; air kills from HSky4 kills.air or HFly airKills.
    - The free-roam marker for mission 4 lives in crewstory.js (m4Pt on the beach boulevard pavement, label 4), next to
      missions 2 and 3; the results' "free roam" button starts chapter 3's free roam like mission 3's.
-   - HYard and HTower got fix-level edits so they take the story's rigs (see their headers). */
+   - HYard and HTower got fix-level edits so they take the story's rigs (see their headers).
+   - The contract names no events: the story's step turns to 'dogfight' on onEvent({ type: 'phase', phase: 'dogfight' })
+     or onEvent({ type: 'dogfight' }); other events are ignored. The results' POD condition is result.podHp of the 'lift'
+     / 'escape' segments (the last one wins; never reported -> a dash).
+   - The outro deck: HLA's ship deck renders as water round the 'ship' pad (la.js, not this lane's file), so the story lays
+     its own deck plate (42 x 31.8 m, the H marking) on the pad for the outro; it stays under the results and goes with
+     the other props at the next black hold / stop().
+   - lastResult (the results object: score, time, stats, medal, steps) is kept on HCrewStory4 for tests / the menu. */
 (function () {
   'use strict';
 
