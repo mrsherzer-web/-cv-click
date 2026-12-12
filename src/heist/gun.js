@@ -259,7 +259,7 @@
       cells = new Array(hnx * hnz); fcells = new Array(hnx * hnz); for (let i = 0; i < cells.length; i++) { cells[i] = []; fcells[i] = []; }
       for (const s of solids) hashInsert(cells, s); for (const f of floors) hashInsert(fcells, f);
       stampS = new Int32Array(solids.length + 64); stampF = new Int32Array(floors.length + 8);
-      bakeNav(); sp.baked = true; for (const l of links) linkNodes(l); bakeCover();
+      bakeNav(); sp.baked = true; for (const l of links) linkNodes(l); bakeSectors(); bakeCover();
       return sp;
     };
     const cix = x => Math.floor((x - sp.B.x0) / NC), ciz = z => Math.floor((z - sp.B.z0) / NC);
@@ -1535,7 +1535,7 @@
   function perceive(a, ai, tdt) {
     const range = SIGHT[ai.role] || 55, idle = ai.state === 'idle' || ai.state === 'patrol'; let best = null, bs = 1e9;
     for (const m of S.members) { if (!m.alive || m.away || m.out || m.falling) continue; const dx = m.x - a.x, dz = m.z - a.z, d = hyp(dx, dz); if (d > range) continue;
-      if (idle) { const facing = (dx * Math.sin(a.h) + dz * Math.cos(a.h)) / (d || 1); const loud = d < 6 && m.spd > 3.2 && !m.crouch; if (facing < 0.25 && !loud && d > 2.5) continue; if (ai.calm && S.peace && !m.sprint) continue; if (m.crouch && d > 22) continue; }
+      if (idle) { const facing = (dx * Math.sin(a.h) + dz * Math.cos(a.h)) / (d || 1); const loud = d < 6 && m.spd > 3.2 && !m.crouch; if (facing < 0.25 && !loud && d > 2.5) continue; if (ai.calm && S.peace && !(m === S.cur && m.sprint)) continue; /* only the player's own sprint gives the crew away: a squad member running to catch up used to blow the cover */ if (m.crouch && d > 22) continue; }
       let sc = d * (m === S.cur ? 0.8 : 1) + (m.down ? 30 : 0) + (m === ai.tgt ? -4 : 0); if (sc >= bs) continue; if (!canSee(a, m, range)) continue; bs = sc; best = m; }
     if (best) { if (ai.tgt !== best) { ai.seeT = 0; ai.first = true; } ai.tgt = best; ai.see = true; ai.seeT += tdt; ai.lostT = 0; ai.lkx = best.x; ai.lky = best.y; ai.lkz = best.z; ai.lkT = S.time; if (idle) alertActor(a, best); S.combatT = 5; }
     else { ai.see = false; ai.seeT = Math.max(0, ai.seeT - tdt * 2); ai.lostT += tdt; if (ai.tgt && (!ai.tgt.alive || ai.tgt.away || ai.tgt.out)) ai.tgt = null; }
