@@ -2,7 +2,7 @@
    The third-person shooter every ground battle uses. HGun owns actors (movement, collision, AI), weapons, damage, effects,
    the camera, input, the combat HUD and the squad; an ARENA module owns the place, the script and the lines.
    Everything is invented (weapon names, factions). Units metres, y up, people face +z; heading h: 0 = +z, +PI/2 = +x.
-   This file is GENERATED from parts (scratch g4/gun/parts/NN_*.js, `bash build.sh`); edit the parts or this file, not both.
+   ONE hand-edited file: the scratch parts it was first put together from are stale (never rebuild from them).
 
    ---- THE API AS BUILT (every difference from A1 is marked DIFF) ----
    SPACE  sp = HGun.space()
@@ -14,6 +14,14 @@
      ignore }) -> { t, x, y, z, nx, ny, nz, mat, tag, actor, target, part, floor } | null (the hit object is from a ring of 8: copy what you keep)
      sp.path(a, b) -> [{ x, y, z, link }] | null: the way points AFTER the start (1 point = walk straight there); when b cannot be
      reached it ends at the nearest reachable node (DIFF: not null), so compare the last point with b.   Points are [x, y, z] or { x, y, z }.
+     63 points at most (a longer way ends early: ask again from its end).
+     ROUTES  sp.done() also cuts the walkable nodes into sectors (8 x 8 cells, per level); a search is a weighted A* (x 1.5) led
+     by a flood of the sector graph from the goal, so a way across levels (ramps, links) costs about 1 ms instead of a search of the
+     whole floor, and may be up to about 5 % longer than the shortest. sp.set(tag, on) and a late box / link rebuild the sectors on
+     the next search. Two floors within one step (0.45 m) of each other in a cell are ONE node, the upper (a ramp's foot over a slab).
+     BOUNDS  people are kept inside the bounds, except across an sp.edge(..., { open: true }) that lies on them: there they walk
+     off and fall like from any open ledge (event `fall`; under yMin a member comes back at his last safe spot with -25 hp and no
+     regeneration for 4 s, an enemy dies).
    SESSION  HGun.open(H, { scene, space, look, members: [{ id, rig?, x, z, y?, h, loadout? }], active, allow?, camera?, hud = true,
      onEvent(ev), update(dt, rdt), peace, quality, quiet, drops = 0.22, exposure, grade, bloomTh, noLock }) -> HGun | false
      HGun.close() (rigs go back, H.interior / H.state as they were)   HGun.stop() (idempotent)   HGun.active   HGun.phase
@@ -29,16 +37,29 @@
      objective({ title, lines: [string | { t, done, cur }], at: [x, y, z] | null, r } | null)   barrel(x, y, z, { r, dmg, tag })
      pickup('ammo'|'health'|'armor'|'frag'|weapon name, x, y, z, { ttl }) -> { remove() }   mounted({ x, y, z, h, arc, kind = 'MOUNTED'
      | 'MINIGUN', tag, model?, yawPivot?, pitchPivot? })   explode(x, y, z, { r, dmg, by })   setLoadout(id, [names])
-     give(id, weapon | 'FRAG' | 'armor' | 'health', ammo)   freeze(on)   cam(null | { pos, look: [x, y, z] | actor, fov = 50, ease = 0.6 }
+     give(id, weapon | 'FRAG' | 'armor' | 'health', ammo) (a NEW weapon: ammo is the total, magazine included: 'SHOFAR', 4 = 1 + 3;
+     a weapon he has: ammo is added to the reserve)   freeze(on)   cam(null | { pos, look: [x, y, z] | actor, fov = 50, ease = 0.6 }
      | fn(dt, camera))   say(id | name, text, opts)   setActive(id)   teleport(id | actor, x, z, y, h)   stats()   peace(on)   alert(tag | null)
      use({ x, y, z, r = 1.6, label, hold = 0, once, tag, can(member), onUse(member), bot }) -> { enable(on), remove() }
-     target({ obj | box [x0, y0, z0, x1, y1, z1], hp, mat, tag, parts: [{ name, obj | box, hp, mul }], solid, moving, hostile, onHit(part,
+     target({ obj | box [x0, y0, z0, x1, y1, z1], hp, mat, tag, parts: [{ name, obj | box, hp, mul }], solid, moving, knock, hostile, onHit(part,
      dmg, by), onDead(part) }) -> { hp, dead, remove() }   addMember(m)   removeMember(id)   setRig(id, rig)
      members() -> [{ id, x, y, z, h, hp, down, out, away, ai, actor }]   aimed() -> actor | target | null
      shot(from, to | actor, { by, dmg, tracer }) (the scripted shot)   action({ id, key, label, icon, cooldown, can(), onPress(member,
      aimed) }) -> { enable(on), remove() }   weaponModel(name) -> Object3D   snapshot() / restore(sn?)   setQuality(q)
      actor = { id, kind, tag, x, y, z, h, hp, alive, rig, on(ev, fn), hurt(dmg, by), kill(by), goto(x, z, y, { run }) }
-   ADDED (not in A1)  setAway(id, on) (a member who is elsewhere: no control, no AI, not a target)   hold(id, [x, y, z, h] | null)
+   KINDS  spawn's kind is a cast kind of HModels.LA_KINDS (jackal, tooth, cobra, queen, pilotC, gardener, headGardener ...) or a
+     base kind with its look in the name: jackalHeavy, jackalShield, cobraHeavy, cobraShield, cobraSniper, gardenerTac,
+     gardenerShield ... (jackal | cobra | gardener + a suffix holding Heavy / Shield / Tac -> the cast's { heavy } / { shield } /
+     { tac } look; any other suffix is the plain look; the faction follows the base). Without a suffix the role decides: ai
+     'heavy' and 'shield' get those looks. spawn's own opts win over both. The look is dealt by spawn order (seed = n mod
+     min(12, HModels.LA_VARIANTS[kind])), so neighbours differ; rigs are pooled per kind + seed + opts. The shield is HGun's prop.
+   ADDED (not in A1)  setAway(id, on) (a member who is elsewhere: no control, no AI, not a target)
+     hold(id, [x, y, z, h] | null, { fight = false, walk = false }) a member goes to a mark and stays (fight: he still shoots from it;
+     walk: no running). A held member and an actor sent with actor.goto() keep WALKING while freeze(true) is on and while the actor
+     is asleep: that is how a cutscene moves people. Nobody else moves or shoots in a freeze.
+     target option knock: true (default: a solid moving part faster than 4 m/s knocks down and hurts whoever it hits: 30 crew /
+     70 enemy) | 'enemy' (the crew is only shoved) | false (everybody is only shoved). A slower mover always just shoves, the
+     sleeping and the frozen too, so nobody ends up inside it.
      actors(tag)   propModel(kind)   reviveAll()   quiet(on)   hud(on)   fade(t, k)   debug()   session   current   kit
      sens / sensTouch / invertY / autoFire   W, LOADOUT, ABIL, IDS, MODELS, diff = { dmg, acc, hp }
    TEST HOOKS  T = { fast, bot, god }   goto(phase)   win() (everything hostile dies)   lose() (the crew goes down -> wipe)
@@ -52,7 +73,9 @@
      fighting at once are capped by tier (16 / 12 / 8), the rest of a wave waits · touch: 2 attack slots instead of 3, enemy
      accuracy x0.78, damage x0.85, longer telegraphs · the AI and the bot shoot at what they can hit (the head over cover) and
      a cover fighter with no line from his cover pushes in · a `hostile: false` actor turns hostile when weapons come out in
-     his sight (peace(false), a shot, a sprint) or on alert(tag) · mounted kinds are W.MOUNTED and W.MINIGUN, the grenade is W.FRAG.
+     his sight (peace(false), a shot, the PLAYER's own sprint: a friend running to catch up does not count) or on alert(tag) · crew
+     chatter (the gn_bk_* lines) never takes the subtitle from an arena's line: while a line is on or waiting, optional chatter
+     is dropped and the calls that matter (down, grenade, sniper, reloading) show as the small bark line instead · mounted kinds are W.MOUNTED and W.MINIGUN, the grenade is W.FRAG.
    THE PLAYER  camera over the RIGHT shoulder by default (V swaps; the bullet leaves from the eye line on the camera's side) ·
      links: a ladder or a drop is taken by pushing into its foot for 0.16 s (a two-way link from either end), a vault link by
      Space while pushing along it; without a link Space vaults any low cover in front, else rolls · C crouches and, against
@@ -68,8 +91,9 @@
      uses the use points there (also through links); after 5 stalled seconds it walks off to a nearby point and tries again.
    NOT AS THE SPEC SAYS  open() returns the HGun object (truthy), false when it cannot start; HGun is a core, so it has no
      onDone / result object: stats() is the result and the arena makes its own · win() kills everything hostile, lose() puts
-     the crew down (one kind) · HModels.POSES of the cast is not used (HGun poses the arms itself, on the 12-bone rigs and the
-     HD Gefen alike) · music and ambience beds are left to the arenas · impact marks are sized by weapon class (the kit's
+     the crew down (one kind) · of the cast's HModels.LA_POSES HGun uses the five falls (dieBack / dieFront / dieRight / dieLeft by
+     where the killing hit came from, dieKnees for half of the head shots) and `stagger` with rig.hitYaw; arms, aim, reload, roll,
+     vault and cover are still HGun's own posing (on the 12-bone rigs and the HD Gefen alike; the HD rig keeps the old fall) · music and ambience beds are left to the arenas · impact marks are sized by weapon class (the kit's
      decal is the same for all) · the file is one file of about 320 KB (the split into gun.js + gunai.js was not done).
    Stand-alone fallbacks: without HLAKit (fx, say, shader) HGun uses its own particles / decals / subtitle line; without
    HModels.LA_KINDS an enemy kind is a seeded 'civ' rig tinted in its faction's colours (opts are then ignored); without
@@ -365,8 +389,11 @@
           const c2 = aCell[n]; hPush(n, g2 + hf(n, c2 % nx, (c2 / nx) | 0) * HW); }
       }
       sp._lastExp = exp;
-      let n = 0, k = bestK; while (k >= 0 && n < pBuf.length) { pBuf[n] = k; pLk[n] = aLink[k]; n++; k = aP[k]; }
-      return bestK === kg ? n : -n; // negative = partial (closest reachable)
+      // a chain longer than the buffer (over 2 km of route) keeps its START end: the far end is dropped and the path is partial
+      let n = 0, k = bestK, L = 0, part = bestK !== kg; for (let q = bestK; q >= 0; q = aP[q]) L++;
+      if (L > pBuf.length) { for (let q = L - pBuf.length; q > 0; q--) k = aP[k]; part = true; }
+      while (k >= 0 && n < pBuf.length) { pBuf[n] = k; pLk[n] = aLink[k]; n++; k = aP[k]; }
+      return part ? -n : n; // negative = partial (closest reachable)
     }
     // can an actor walk the straight line between two nodes?
     function navLine(k0, x0, z0, x1, z1, minClr) { const d = hyp(x1 - x0, z1 - z0), st = Math.max(1, Math.ceil(d / 0.24)); let k = k0, c = aCell ? nCellOf(k0) : nCellOf(k0);
@@ -1808,7 +1835,7 @@
   .gn-ab small { display:block; font-weight:400; opacity:.75; font-size:13px; }
   .gn-crew { position:absolute; left:0; right:0; top:52px; display:flex; justify-content:center; gap:10px; direction:ltr; }
   .gn-m { position:relative; width:48px; height:58px; padding:0; margin:0; border:0; background:none; color:#fff; font:inherit; pointer-events:none; opacity:.78; transition:transform .12s; }
-  #gn-ui.touch .gn-m { pointer-events:auto; touch-action:none; width:66px; height:78px; }
+  #gn-ui.touch .gn-m { pointer-events:auto; touch-action:none; width:72px; height:78px; }
   .gn-m .pf { display:grid; place-items:center; width:46px; height:46px; margin:0 auto; border-radius:50%; background:#223 var(--img) var(--fx,0%) 0% / var(--fs,300%) 100% no-repeat; box-shadow:0 0 0 2px rgba(0,0,0,.65), 0 0 0 4px var(--ac,#fff); font:400 22px/1 'Bebas Neue',sans-serif; font-style:normal; }
   #gn-ui.touch .gn-m .pf { width:62px; height:62px; }
   .gn-m b { display:none; } .gn-m kbd { position:absolute; right:-3px; top:-5px; min-width:17px; height:17px; border-radius:9px; background:#15101f; font:700 11px/17px var(--body,sans-serif); text-align:center; }
@@ -1847,7 +1874,7 @@
   #gn-ui.touch .gn-use kbd { display:none; } #gn-ui.touch .gn-use { padding-left:16px; bottom:236px; }
   .gn-acts { position:absolute; right:26px; bottom:200px; display:flex; flex-direction:column; gap:6px; align-items:flex-end; }
   .gn-act { position:relative; display:flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; background:rgba(8,4,18,.75); border:0; color:#fff; border-radius:20px; font:700 15px/1 var(--body,sans-serif); overflow:hidden; pointer-events:none; }
-  #gn-ui.touch .gn-act { pointer-events:auto; touch-action:none; padding:10px 16px 10px 10px; font-size:17px; }
+  #gn-ui.touch .gn-act { pointer-events:auto; touch-action:none; min-width:112px; min-height:72px; padding:10px 22px 10px 16px; border-radius:36px; font-size:20px; }
   .gn-act kbd { display:grid; place-items:center; min-width:26px; height:26px; padding:0 6px; border-radius:13px; background:#fff; color:#111; font:700 13px/1 var(--body,sans-serif); } #gn-ui.touch .gn-act kbd { display:none; }
   .gn-act.off { opacity:.4; } .gn-act::after { content:''; position:absolute; left:0; top:0; bottom:0; width:var(--cd,0%); background:rgba(0,0,0,.6); }
   .gn-toast { position:absolute; left:0; right:0; top:150px; text-align:center; font-size:19px; font-weight:700; text-shadow:0 2px 5px #000; opacity:0; transition:opacity .2s; }
@@ -1870,7 +1897,7 @@
      weapon read-out all live on the pause-button side of it: right of it in English, left of it in Hebrew (the pause button sits at y 142-219 in that corner) */
   #stage.compact #gn-ui .gn-crew, #gn-ui.touch .gn-crew { left:520px; right:0; } #stage.compact #gn-ui .gn-comp, #gn-ui.touch .gn-comp { left:700px; }
   [dir="rtl"] #stage.compact #gn-ui .gn-crew, [dir="rtl"] #gn-ui.touch .gn-crew { left:0; right:520px; } [dir="rtl"] #stage.compact #gn-ui .gn-comp, [dir="rtl"] #gn-ui.touch .gn-comp { left:180px; }
-  #gn-ui.touch .gn-crew { gap:8px; }
+  #gn-ui.touch .gn-crew { gap:4px; }
   #gn-ui.touch .gn-wp { right:112px; bottom:auto; top:172px; } #gn-ui.touch .gn-wp b { font-size:26px; } #gn-ui.touch .gn-wp small { display:none; } #gn-ui.touch .gn-wp .am { font-size:46px; margin-top:2px; } #gn-ui.touch .gn-wp .hint { display:none; }
   [dir="rtl"] #gn-ui.touch .gn-wp { right:auto; left:112px; text-align:left; } [dir="rtl"] #gn-ui.touch .gn-wp .heat { margin:6px auto 0 0; }
   #gn-ui.touch .gn-hp { left:760px; bottom:auto; top:138px; width:280px; } [dir="rtl"] #gn-ui.touch .gn-hp { left:240px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
