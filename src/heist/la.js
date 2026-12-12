@@ -87,6 +87,8 @@
    Point lights in the map: 0 (fx owns 4 / 2 / 0). Shadows: high + med (the sun's 170 m box), off on low.
    Fix (sky4, budget): on low the salvage yard's car stacks (~80k tris, 14 calls) are culled past 420 m (was 650 m like med):
    HSky4's airwar jobs view over the yard went over the low budget (350k) with them in sight.
+   Fix (sky4 lift / escape): GOLDEN PELICAN's deck plate was lofted with its face down, so from above the deck showed the sea
+   through it (the POD is set down there); the loft's rows are swapped.
 */
 (function () {
   'use strict';
@@ -1384,7 +1386,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const hull = []; for (let k = 0; k <= 16; k++) { const u = k / 16, x = sh.x0 + (sh.x1 - sh.x0) * u, bw = sh.beam / 2 * (u < 0.15 ? 0.25 + 0.75 * sstep(0, 0.15, u) : u > 0.9 ? 1 - 0.25 * sstep(0.9, 1, u) : 1);
         hull.push([[x, -9, sh.z - bw * 0.85], [x, -2, sh.z - bw], [x, sh.deck, sh.z - bw], [x, sh.deck, sh.z + bw], [x, -2, sh.z + bw], [x, -9, sh.z + bw * 0.85]]); }
       const rowsH = [0, 1, 2, 3, 4, 5].map(j => hull.map(r2 => r2[j])); g.col('#7a2a22').rm(0.6, 0.3).loft([rowsH[0], rowsH[1]], {}).loft([rowsH[4], rowsH[5]], {}); g.col('#f0eee6').loft([rowsH[1], rowsH[2]], {}).loft([rowsH[3], rowsH[4]], {});
-      g.col('#5a5e60').rm(0.8, 0.2).loft([rowsH[2], rowsH[3]], {}); g.col('#f0eee6').rm(0.6, 0.1).box(sh.x + 76, sh.deck, sh.z, 32, 22, 28); g.col('#26303a').rm(0.2, 0.4).box(sh.x + 76, sh.deck + 17, sh.z, 32.2, 2.6, 28.2);
+      g.col('#5a5e60').rm(0.8, 0.2).loft([rowsH[3], rowsH[2]], {}); /* sky4 fix: the deck faced down (from above it was the sea) */ g.col('#f0eee6').rm(0.6, 0.1).box(sh.x + 76, sh.deck, sh.z, 32, 22, 28); g.col('#26303a').rm(0.2, 0.4).box(sh.x + 76, sh.deck + 17, sh.z, 32.2, 2.6, 28.2);
       g.col('#d8a020').rm(0.5, 0.2).box(sh.x + 96, sh.deck, sh.z, 8, 30, 10); g.col('#1c1c1e').box(sh.x + 96, sh.deck + 30, sh.z, 8.2, 2, 10.2);
       padMark(g, sh.x, sh.deck + 0.03, sh.z, 11); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; pt(sh.x + Math.cos(a) * 13, sh.deck + 0.3, sh.z + Math.sin(a) * 13, AMBER, 0.6, 0); }
       pt(sh.x + 96, sh.deck + 33, sh.z, RED, 1.2, 2, 0.5); pt(sh.x0, sh.deck + 8, sh.z, WHITE, 1.2, 0); for (let k = 0; k < 5; k++) pt(sh.x + 62 + k * 7, sh.deck + 22.4, sh.z - 14.4, SOD, 0.8, 0);
