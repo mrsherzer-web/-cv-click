@@ -1686,7 +1686,7 @@
   .fl-rad { position:absolute; left:18px; bottom:18px; width:176px; height:176px; border-radius:50%; overflow:hidden; background:rgba(6,14,10,.55); box-shadow:0 0 0 2px rgba(141,255,176,.45), 0 2px 10px rgba(0,0,0,.6); }
   .fl-rad canvas { width:100%; height:100%; display:block; }
   .fl-wp { position:absolute; right:24px; bottom:22px; width:230px; text-align:right; font:700 13px/1 var(--body,sans-serif); letter-spacing:.6px; }
-  .fl-wp .row { margin-top:8px; } .fl-wp .row b { display:block; margin-bottom:4px; } .fl-wp .bar { height:7px; background:rgba(0,0,0,.5); border:1px solid rgba(141,255,176,.35); border-radius:4px; overflow:hidden; } .fl-wp .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ffd23f,#ff4a3a); }
+  .fl-wp .row { display:block; margin-top:8px; } .fl-wp .row b { display:block; margin-bottom:4px; } .fl-wp .bar { height:7px; background:rgba(0,0,0,.5); border:1px solid rgba(141,255,176,.35); border-radius:4px; overflow:hidden; } .fl-wp .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ffd23f,#ff4a3a); }
   .fl-wp .pips { display:flex; gap:3px; justify-content:flex-end; } .fl-wp .pips u { width:9px; height:13px; border-radius:2px 2px 4px 4px; background:var(--c); box-shadow:0 0 2px #000; } .fl-wp .pips u.x { background:rgba(255,255,255,.15); }
   .fl-wp .rel { color:#ffb020; } .fl-wp .hot { color:#ff5a4a; }
   .fl-sl { position:absolute; left:26px; top:300px; width:190px; display:none; font:700 13px/1 var(--body,sans-serif); } .fl-sl.on { display:block; } .fl-sl .bar { height:8px; margin:4px 0 9px; background:rgba(0,0,0,.5); border:1px solid rgba(141,255,176,.35); border-radius:4px; overflow:hidden; } .fl-sl .bar i { display:block; height:100%; width:100%; background:#4dff7a; } .fl-sl .bar.s i { background:linear-gradient(90deg,#ffd23f,#ff4a3a); width:0; }
@@ -1716,12 +1716,21 @@
   .fl-b.on { background:rgba(141,255,176,.45); border-color:#fff; } .fl-b.fire { background:rgba(190,30,20,.55); border-color:#ff9a8a; font-size:19px; } .fl-b.fire.on { background:rgba(255,70,50,.85); }
   .fl-b[hidden] { display:none; } .fl-b small { display:block; font-size:10px; opacity:.8; margin-top:2px; }
   #fl-ui.touch .fl-rad { bottom:auto; top:12px; left:auto; right:84px; width:150px; height:150px; } [dir="rtl"] #fl-ui.touch .fl-rad { right:auto; left:84px; }
-  #fl-ui.touch .fl-wp { bottom:auto; top:calc(30px + 136px * var(--u, 1)); right:112px; width:210px; font-size:12px; } #fl-ui.touch .fl-wp .row { margin-top:5px; } [dir="rtl"] #fl-ui.touch .fl-wp { right:auto; left:22px; text-align:left; } [dir="rtl"] #fl-ui.touch .fl-wp .pips { justify-content:flex-start; }
-  #fl-ui.touch .fl-sl { top:calc(116px + 136px * var(--u, 1)); left:auto; right:120px; } [dir="rtl"] #fl-ui.touch .fl-sl { right:auto; left:30px; } #fl-ui.touch .fl-help { top:auto; bottom:12px; left:40%; white-space:normal; max-width:560px; text-align:center; }
+  /* on a phone the weapons and sling panels sit on the left in both languages (the action buttons own the right side), stacked under the radar / objective */
+  #fl-ui.touch .fl-wp, [dir="rtl"] #fl-ui.touch .fl-wp { bottom:auto; top:calc(30px + 136px * var(--u, 1)); right:auto; left:22px; width:180px; font-size:12px; text-align:left; } #fl-ui.touch .fl-wp .row { margin-top:5px; } #fl-ui.touch .fl-wp .pips { justify-content:flex-start; }
+  #fl-ui.touch .fl-sl, [dir="rtl"] #fl-ui.touch .fl-sl { top:calc(30px + 244px * var(--u, 1)); right:auto; left:30px; width:176px; } #fl-ui.touch .fl-help { top:auto; bottom:12px; left:40%; white-space:normal; max-width:560px; text-align:center; }
   .fl-touch #lk-ui .lk-sub, #fl-ui.touch .fl-sub { left:44%; max-width:600px; }
   .fl-stick { position:absolute; width:140px; height:140px; margin:-70px 0 0 -70px; border-radius:50%; box-shadow:inset 0 0 0 3px rgba(255,255,255,.3); display:none; } .fl-stick i { position:absolute; left:40px; top:40px; width:60px; height:60px; border-radius:50%; background:rgba(255,210,63,.6); }
   #fl-ui.touch .fl-spd { left:300px; } #fl-ui.touch .fl-alt { left:870px; } #fl-ui.touch .fl-vs { left:982px; }
   .fl-sub { position:absolute; left:50%; bottom:44px; transform:translateX(-50%); max-width:900px; text-align:center; font:600 22px/1.3 var(--body,sans-serif); color:#fff; text-shadow:0 2px 3px #000; background:rgba(0,0,0,.42); padding:6px 16px; border-radius:8px; display:none; } .fl-sub.on { display:block; } .fl-sub b { margin-inline-end:8px; }
+  /* legibility on small screens (flyqa): the small-text panels follow the stage's --u (1 on a full-size screen, ~1.48 on a phone), as hhud's panels do */
+  .fl-top { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; } .fl-hdg { font-size:calc(16px * var(--u, 1)); }
+  .fl-help { top:calc(72px + 28px * var(--u, 1)); transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; }
+  .fl-spd small, .fl-alt small { font-size:calc(11px * var(--u, 1)); } .fl-mk b { font-size:calc(12px * var(--u, 1)); }
+  .fl-wp { transform:scale(var(--u, 1)); transform-origin:bottom right; } .fl-sl { transform:scale(var(--u, 1)); transform-origin:top left; }
+  .fl-hv, .fl-prompt { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; } .fl-lock { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:bottom center; }
+  #fl-ui.touch .fl-wp { transform-origin:top left; }
+  #fl-ui.touch .fl-help { top:auto; bottom:12px; transform-origin:bottom center; max-width:calc(560px / var(--u, 1)); }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, warnK: '', helpT: 0, subT: 0 };
   function injectCss() { if (document.getElementById('fl-css')) return; const s = document.createElement('style'); s.id = 'fl-css'; s.textContent = CSS; document.head.appendChild(s); }
