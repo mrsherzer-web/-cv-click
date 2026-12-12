@@ -1,4 +1,105 @@
-/* HFly — chapter 3, mission 4 "LOS ANGELES": the helicopter (section B4 of LA_SPEC.md). HEADER PLACEHOLDER (written at the end). */
+/* HFly (window.HFly): chapter 3, mission 4 "LOS ANGELES". The NESHER gunship the crew flies, its weapons, enemy
+   helicopters and ground threats, the sling load, the gates / pads / hover tasks and the flight HUD (LA_SPEC.md, B4).
+   three.js r128 (Heist.T), no imports, no external assets; uses HLAKit (look, fx, props, vehicles, say) and HAudio when
+   present and falls back to stand-ins / silence when not. Hebrew first + English (LANG).
+
+   ======================================================================================= THE API AS BUILT
+   MODELS
+   HFly.heli(kind, { H, rpm = 0, damage, doors = 1, tag, tied, standIn, big }) -> rig
+     kind 'nesher' | 'cobra2' | 'gardener' | 'director' (= a bigger gardener) | 'news'. Without HLAKit (or standIn: true)
+     a stand-in: a dark box of the same size with a rotor disc, the same anchors / seats / guns.
+     nesher rig = { kind, group, body, glass, rotor, rotorSpin, blades, disc, tail, tailSpin, guns: { L, R } (each
+       { yaw, pitch, barrels, muzzle, side: +1 L / -1 R }), chin, pods, doors, anchors: { pilotDoor, doorL, doorR, hook,
+       nose }, seats: { pilot, copilot, gunL, gunR, pax0..pax3, list }, eye, lamps, panel (the canvas instrument panel),
+       sticks, colls, dim, rpm, damage, door: { L, R }, rotorR, hubY, tris,
+       setDamage(k) (smoke from 0.35, fire from 0.7, drawn by update), setDoor('L' | 'R' | null, k), setTag(on),
+       setTied(on) (tie-down straps, rotor stopped), setRotor(rpm), update(dt, { rpm, coll, tiltX, tiltZ, night, fx,
+       cam, cockpit, panel, stickX, stickY, land }), dispose() }.
+     Rig space: +z nose, +x LEFT, origin on the ground between the skids. HFly.DIM.nesher = { rotorR 7.3, hubY 3.9,
+     length 13.2, lengthAll 17.2, floorY 0.95, skidTrack 2.7, padR 11, width, height, noseZ, tailZ, mass 5200, anchors,
+     seats, eye, gunPivot, chin, pods } (+ cobra2 / gardener / news sizes). HFly.FACTION = faction colours.
+   HFly.testWorld(H, { preset }) -> the flat test world (a basin, a hill, a downtown block, a sky-bridge, roof pads, a
+     ship deck, an airport pad, a road loop) with exactly the adapter shape of B4; open() builds it when no world is given.
+
+   SESSION
+   HFly.open(H, { world, heli: rig | 'nesher', at: { x, y, z, h }, grounded, crew, seat: 'pilot' | 'gunner', onEvent,
+       update(dt), onDone(result), quality, engine: 'on', cam: 'chase' | 'cockpit', preset (test world), radarR = 800,
+       exposure, grade, bloomTh, phase, hud = true, help = true, hookLen = 12, wind = 1, noLock, fightFrozen,
+       autoReset: true | seconds }) -> true | false
+     Takes H.interior (pointerLock, noSticks: its own touch controls), H.state = 'interior', swaps Input.BTN, adds the
+     world scene to H.extraScenes. `at` without y (or within 1.5 m of a surface) = on the ground with the engine off
+     (engine: 'on' = spooled); with y in the air = flying. Sets camera near / far from world.view and puts the old
+     values back on close.
+   HFly.close() (gives every borrowed rig back to its parent / transform, restores interior / state / BTN / camera,
+     disposes what it made, the test world too) . HFly.stop() = close + drop the caches. HFly.active, HFly.phase.
+   HFly.reset({ at, grounded, hp = 1, sling, engine }) . HFly.freeze(on) . HFly.seat('pilot' | 'gunner')
+   HFly.cam(null | { pos, look, fov, ease } | fn(dt, camera)) . HFly.timer(sec | null, tag) (-> event timeout)
+   HFly.hud(on) . HFly.state() -> { x, y, z, h, vx, vy, vz, agl, hp, rpm, eng, grounded, landed, pad, seat, dead, cam, ... }
+   HFly.teleport(at, { grounded }) . HFly.repair(k = 1) . HFly.engine(true | false | 'instant') . HFly.autoLand(x, z)
+   HFly.done(ok, extra) -> onDone({ ok, time, retries, phase, stats, ...extra }) . HFly.setQuality(q) . HFly.diff = { dmg,
+     acc, hp } (scales damage to us, enemy accuracy, enemy hp) . HFly.sens / sensTouch / invertY / assist (0 = no floor
+     and no look-ahead pull-up) . HFly.FM (flight numbers) . HFly.WP (weapon numbers)
+   HFly.stats() -> { time, shots, hits, airKills, groundKills: { jackal, cobra, gardener }, damage, crashes, podHp, gates,
+     rockets, flares, bumps } (after close: the last session's).
+   HFly.on(type | '*', fn) -> { remove() } . HFly.off(type, fn)
+
+   THREATS / FRIENDS (entities are their own handles: { id, x, y, z, hp, alive, remove(), tag, kind, ... })
+   HFly.air({ kind: 'cobra2' | 'gardener' | 'director' | 'news', at, ai: 'hunt' | 'strafe' | 'flee' | 'boss', hp, tag,
+     faction, hostile, path, speed })   ('boss': 3 phases at 66 % / 33 % hp, event phase)
+   HFly.ground({ kind: 'nest' | 'technical' | 'launcher' | 'car' | 'bike' | 'squad', at | path: [[x, y, z]...] |
+     route: [ax, az, bx, bz] (world.roads.route), faction, hp, tag, hostile })   (a nest / squad without y stands on the
+     roof under it; launchers lock on: rising tone -> missile; flares or breaking line of sight end it)
+   HFly.friend({ kind (an HLAKit vehicle kind or 'point'), at | path, loop, speed, hp, r, cy, solid, tag })
+   HFly.count(tag) . HFly.explode(x, y, z, { r, dmg, by }) . HFly.autopilot({ orbit: { x, z, r, alt, speed } } |
+     { path: [[x, y, z]...], loop, speed } | { follow: entity | fn, dist, alt, speed } | null)
+
+   TASKS
+   HFly.gate({ x, y, z, h, r = 12, tag, set }) (counted in order inside a set, either direction; a route line of glowing
+     dots runs through the next two) . HFly.pad({ id, x, y, z, r, need: 'land' | 'hover', hold, tag })
+   HFly.hoverTask({ x, y, z, r, hold, onProgress(k), tag }) . HFly.objective({ title, lines, at: [x, y, z], r, hud } | null)
+   HFly.sling: lower(len = 12) . raise() . attach(obj, { mass = 4000, len = 14, hp = 1, height, instant, pinned }) .
+     unpin() . release() . zone({ x, y, z, r }) . clearZones(). Keyboard: G lowers / raises the hook, hold G 0.6 s
+     releases the load.
+   HFly.setCrew({ pilot: { id, rig }, gunner: { id, rig, side: 'L' | 'R' }, pax: [{ id, rig }] }) .
+     HFly.board([{ id, rig }], { from: [x, y, z] }) . HFly.drop(ids, { to: [x, y, z] }) . HFly.say(who, text, opts)
+
+   EVENTS (onEvent(ev) and HFly.on; ev.type): takeoff { pad } . land { pad, flat } . engine { on: 'start' | true } .
+     gate { i, n, set, tag, last } . pad { id, need, state: 'done', tag } . hover { tag, state: 'done' } .
+     kill { tag, kind, faction, by, id, air } . allDead { tag } . hit { tag, kind, id, by, hp } (our hits, 0.3 s apart
+     per target) . damage { hp, by, dmg } . crash { why } . lock { on, by, tag, kind, fired, flare } . missile { by } .
+     flare { n } . seat { seat } . phase { phase } (F.goto) or { tag, phase, kind, id } (a boss) . friend { tag, hp } .
+     friendLost { tag } . sling { state: lowered | raised | attached { pinned } | free | hit { hp, impact, what } |
+     released | down | lost { why } | delivered } . boarded { ids } . dropped { ids } . autopilot { done } .
+     bounds . reset . timeout { tag }
+   TESTS: HFly.T = { bot, fast, god }; HFly.goto(phase), HFly.win() (finishes the live task), HFly.lose('crash' | 'lost' |
+     'timeout' | 'friendLost'), HFly.shot('chase' | 'cockpit' | 'gunner' | 'front' | 'side' | 'rear' | 'top' | 'low' |
+     'door' | 'q34' | null), HFly.debug() -> the live session state.
+
+   CONTROLS: desktop: WASD fly (the nose follows the mouse view), Space up / Shift down (Space held on the ground starts
+     the engine), LMB guns, RMB rockets, F flares, C pilot <-> gunner, V chase <-> cockpit, G hook, E auto-land.
+     Touch: left stick flies, a drag on the right half looks; buttons FIRE, ROCKETS, FLARE, UP, DOWN, SEAT, CAM, HOOK and
+     LAND (the last two only when they do something). Let go of everything = it hovers.
+
+   ======================================================================================= DIFFERENCES FROM THE SPEC
+   - open() returns true / false, not a session object: the session lives in HFly (one at a time; a second open closes
+     the first). Everything the spec puts on the session is an HFly function.
+   - Added: HFly.testWorld, HFly.engine, HFly.autoLand, HFly.timer, HFly.hud, HFly.state, HFly.teleport, HFly.repair,
+     HFly.done, HFly.stop, HFly.setQuality, HFly.diff, HFly.on / off, HFly.explode, HFly.count, sling.raise / unpin /
+     clearZones, sling.attach({ pinned, height }), sling states free / raised / released / down, the events listed above
+     beyond the spec's (engine, bounds, phase, missile, flare, boarded, dropped, reset, autopilot, hover, pad, timeout,
+     hit with our hits), the open() options beyond the spec's (see SESSION).
+   - The models have no LOD meshes: the hero NESHER is one PBR mesh set (canvas-textured) and the enemy helicopters are
+     lighter builds. They stay inside the draw-call / triangle budgets measured in the bot runs.
+   - The pilot's gun: the chin gun is slaved to the reticle (door guns belong to the gunner seat); the AI gunner uses the
+     door on its side. With the player on the gun and no autopilot set the autopilot orbits as the spec says.
+   - Damage costs at most 15 % of the rotor's thrust, so a damaged NESHER can still lift a load (no soft-lock); a hard
+     hit or a rotor strike is fatal (crash event; autoReset or the story decides what follows).
+   - The load's swing is damped a little relative to the helicopter (it dies in a few seconds) and a set-down on a flat
+     top hurts the load only above 3.5 m/s (side hits above 2.6 m/s): a first-timer can deliver it.
+   - HFly.T.fast speeds up the waits (engine start, reloads, hover / pad holds, the winch, the auto-reset); with T.bot the
+     whole course (gates, dogfight, ground units, hover, sling through gates, landing) takes about 11-13k updates at
+     30 Hz (budget 40 000).
+*/
 (function () {
   'use strict';
   if (typeof I18N === 'undefined') return;
@@ -680,7 +781,7 @@
     if (P.y > S.world.bounds.ceil) vs = Math.min(vs, -2);
     // thrust: what the wanted climb needs, up to what the disc can give (rpm, ground effect, translational lift)
     const eff = 1 + 0.12 * sstep(6, 22, spd) + 0.15 * sat(1 - S.agl / (1.6 * FM_R()));
-    const rk = S.rpm > 0.6 ? ((S.rpm - 0.6) / 0.4) * ((S.rpm - 0.6) / 0.4) : 0, tcap = FM.tmax * G9 * eff * rk * (0.55 + 0.45 * sat(S.hp * 2.2));
+    const rk = S.rpm > 0.6 ? ((S.rpm - 0.6) / 0.4) * ((S.rpm - 0.6) / 0.4) : 0, tcap = FM.tmax * G9 * eff * rk * (0.85 + 0.15 * sat(S.hp * 2.5)); // damage costs a little power, never so much that a loaded NESHER cannot hover (no soft-lock)
     let avN = (vs - V.y) * FM.kz + G9; if (S.slAttached) avN -= S.slFy * 0.9;
     let aT = clamp(avN / Math.max(0.45, up.y), 0, tcap); if (S.dead) aT *= 0.25;
     S.torque = sat(aT / (FM.tmax * G9 * 0.82)); S.coll = sat(aT / (FM.tmax * G9)); S.liftK = sat(aT * up.y / G9);
@@ -1409,7 +1510,9 @@
       S.slFx = S.slFy = S.slFz = 0;
     } else if (hang) {
       // a point mass on a rope (only tension); the rope's pull goes into the helicopter (scaled: arcade) and the controller leans against it
-      L.v.y -= G9 * dt; const sp = L.v.length(); if (sp > 0.01) L.v.multiplyScalar(Math.max(0, 1 - (0.04 + 0.0012 * sp) * dt)); L.p.addScaledVector(L.v, dt);
+      L.v.y -= G9 * dt; const sp = L.v.length(); if (sp > 0.01) L.v.multiplyScalar(Math.max(0, 1 - (0.04 + 0.0012 * sp) * dt));
+      { const kd = 1 - Math.exp(-0.3 * dt); L.v.x += (S.v.x - L.v.x) * kd; L.v.z += (S.v.z - L.v.z) * kd; } // the swing dies in a few seconds (arcade: a first-timer can set it down)
+      L.p.addScaledVector(L.v, dt);
       const d = Vs.b.copy(L.p).sub(Hk), dist = d.length(); let ax = 0, ay = 0, az = 0;
       if (dist > L.len && dist > 0.01) { d.divideScalar(dist); L.p.addScaledVector(d, -(dist - L.len)); const vr = (L.v.x - S.v.x) * d.x + (L.v.y - S.v.y) * d.y + (L.v.z - S.v.z) * d.z;
         if (vr > 0) { const mH = FM.mass, mL = L.mass, kl = mH / (mH + mL), kh = mL / (mH + mL) * 0.55; L.v.addScaledVector(d, -vr * kl); S.v.addScaledVector(d, vr * kh); ax = d.x * vr * kh / dt; ay = d.y * vr * kh / dt; az = d.z * vr * kh / dt; } }
@@ -1437,16 +1540,16 @@
       if (c.y1 - (cy - half) < 1.0 && c.y1 >= cy - half - 0.05) { if (d < rr * 0.7 || (cx > c.minX && cx < c.maxX && cz > c.minZ && cz < c.maxZ)) { impact = Math.max(impact, -L.v.y); cy = c.y1 + half; rest = c; } continue; }
       if (d < rr) { const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0, vn = L.v.x * nx + L.v.z * nz; L.p.x += nx * (rr - d); L.p.z += nz * (rr - d); if (vn < 0) { impact = Math.max(impact, -vn); L.v.x -= 1.4 * vn * nx; L.v.z -= 1.4 * vn * nz; } } }
     if (rest) { L.p.y = cy + half + L.hang; if (L.v.y < 0) L.v.y = 0; const f = Math.exp(-5 * dt); L.v.x *= f; L.v.z *= f; }
-    if (impact > 2.6 && L.hitT <= 0) slingHit((impact - 2.6) * 0.035, cx, cy - half, cz);
+    const thr = rest ? 3.5 : 2.6; if (impact > thr && L.hitT <= 0) slingHit((impact - thr) * 0.035, cx, cy - half, cz, impact, rest === 'ground' ? 'ground' : rest ? 'roof' : 'wall');
     // delivered: resting inside a zone, slow
     if (rest && hyp(L.v.x, L.v.y, L.v.z) < 2 && L.state !== 'delivered') { for (const z of L.zones) if (hyp(cx - z.x, cz - z.z) < z.r && Math.abs(cy - half - z.y) < 2.5) { L.state = 'delivered'; S.slAttached = false; L.drop = false; sfx('hookClunk', { x: cx, y: cy, z: cz, open: true }); emit('sling', { state: 'delivered', hp: L.hp, x: cx, y: cy - half, z: cz }); hudToast(tx('fl_delivered')); return; }
       if (L.state === 'dropped') { L.state = 'down'; emit('sling', { state: 'down', hp: L.hp, x: cx, y: cy - half, z: cz }); } }
   }
-  function slingHit(k, x, y, z) {
+  function slingHit(k, x, y, z, imp, what) {
     const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1)); S.stats.podHp = L.hp;
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 14, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, 0, 1, 0, 1.4); } sfx('hitMetal', { x, y, z, intensity: 1 }); trauma(0.25);
     if (L.obj && L.obj.userData && L.obj.userData.pod && L.obj.userData.pod.setDamage) { try { L.obj.userData.pod.setDamage(1 - L.hp); } catch (e) {} }
-    emit('sling', { state: 'hit', hp: L.hp }); if (L.hp <= 0) slingLost('broken');
+    emit('sling', { state: 'hit', hp: L.hp, impact: imp || 0, what: what || 'shot' }); if (L.hp <= 0) slingLost('broken');
   }
   function slingLost(why) { const L = S.sl; if (L.state === 'lost') return; L.state = L.obj ? 'dropped' : 'up'; L.drop = true; S.slAttached = false; L.pinned = false; L.lostWhy = why; emit('sling', { state: 'lost', hp: L.hp, why }); if (L.obj) L.lostPending = true; hudWarn('fl_lost', 2.5); }
 
@@ -1792,19 +1895,22 @@
       case 'hover': { const ty = hv.y - 1.5, d = hyp(hv.x - P.x, hv.z - P.z); if (d > 30) flyTo(hv.x, ty, hv.z, { vmax: 50 }); else { const k = 0.9; c.vx = clamp((hv.x - P.x) * k - S.v.x * 0.3, -12, 12); c.vz = clamp((hv.z - P.z) * k - S.v.z * 0.3, -12, 12); c.vs = clamp((ty - P.y) * 1.1, -5, 5); }
         aimE = fightNear; break; }
       case 'pad': { if (pad.need === 'hover') { const ty = pad.y + 6, d = hyp(pad.x - P.x, pad.z - P.z); if (d > 25) flyTo(pad.x, ty, pad.z, { vmax: 50 }); else { c.vx = clamp((pad.x - P.x) * 0.8 - S.v.x * 0.3, -10, 10); c.vz = clamp((pad.z - P.z) * 0.8 - S.v.z * 0.3, -10, 10); c.vs = clamp((ty - P.y) * 1.0, -4, 4); } }
-        else { const d = hyp(pad.x - P.x, pad.z - P.z); if (S.landed) { c.vx = c.vz = 0; c.vs = -2; } else if (d > 40) flyTo(pad.x, pad.y + 25, pad.z, { vmax: 55 }); else { if (!S.autoLand) F.autoLand(pad.x, pad.z); autoLandCtl(); } }
+        else { const d = hyp(pad.x - P.x, pad.z - P.z); if (S.landed && d < (pad.r || 11)) { c.vx = c.vz = 0; c.vs = -2; } else if (S.grounded && d >= (pad.r || 11)) { c.vx = c.vz = 0; c.vs = 6; } else if (d > 40) flyTo(pad.x, pad.y + 25, pad.z, { vmax: 55 }); else { if (!S.autoLand) F.autoLand(pad.x, pad.z); autoLandCtl(); } }
         aimE = fightNear; break; }
       case 'gate': gateCtl(gate, gate === S.gateAct ? S.gateNxt : null); aimE = fightNear && hyp(fightNear.x - P.x, fightNear.z - P.z) < 450 ? fightNear : null; break;
       case 'deliver': { const z = L.zones[0], d = hyp(z.x - P.x, z.z - P.z), ly = L.len + L.hang + L.objH;
-        if (d > 18) { flyTo(z.x, z.y + ly + 14, z.z, { vmax: 26, k: 0.3 }); B.stage = 0; }
-        else { c.vx = clamp((z.x - P.x) * 0.5 - (L.p.x - P.x) * 0.4 - S.v.x * 0.4, -6, 6); c.vz = clamp((z.z - P.z) * 0.5 - (L.p.z - P.z) * 0.4 - S.v.z * 0.4, -6, 6);
-          const above = L.p.y - L.hang - L.objH - z.y; c.vs = above > 6 ? -Math.min(4, above * 0.35) : -0.6; }
+        if (d > 18) { flyTo(z.x, z.y + ly + 14, z.z, { vmax: 22, k: 0.2 }); B.stage = 0; }
+        else { c.vx = clamp((z.x - P.x) * 0.45 + (L.v.x - S.v.x) * 0.7, -7, 7); c.vz = clamp((z.z - P.z) * 0.45 + (L.v.z - S.v.z) * 0.7, -7, 7); // follow the swing = damp it
+          // let the swing die before the last metres, then set it down slowly
+          const above = L.p.y - L.hang - L.objH - z.y, swing = hyp(L.v.x - S.v.x, L.v.z - S.v.z); c.vs = above > 6 ? -Math.min(2.5, above * 0.3) : swing > 2.2 ? 0 : -0.6; }
         break; }
       case 'air': { const e = B.a; aimE = e; fightAir(e, dt); break; }
       case 'ground': { const e = B.g; aimE = e; fightGround(e, dt); break; }
       case 'obj': { const o = S.obj; const d = flyTo(o.x, Math.max(o.y + 40, P.y > o.y + 200 ? o.y + 40 : o.y + 40), o.z, { vmax: 50 }); if (d < 30) { c.vx *= 0.5; c.vz *= 0.5; } aimE = fightNear; break; }
       default: c.vx = clamp(-S.v.x, -5, 5) * 0.5; c.vz = clamp(-S.v.z, -5, 5) * 0.5; c.vs = null; c.h = S.h; aimE = fightNear;
     }
+    // sat down somewhere it did not mean to (a roof, a bridge): lift off
+    if (S.grounded && (task === 'gate' || task === 'air' || task === 'ground' || task === 'obj')) c.vs = Math.max(c.vs === null ? 0 : c.vs, 5);
     // with a sling load on: gentle (the load swings), never below its height over the roofs
     if (L.state === 'attached') { const sp = hyp(c.vx, c.vz), mx = task === 'gate' ? 34 : 26; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; } const need = groundClear(P.x, P.z, L.len + L.hang + L.objH + 6) ; if (task !== 'deliver' && P.y < need) c.vs = Math.max(c.vs === null ? 0 : c.vs, (need - P.y) * 0.8); }
     // between towers: slow (the bot keeps its rotor off the walls the way a careful pilot would)
@@ -1818,11 +1924,21 @@
   // gates: line up with the ring's normal, then fly through its centre
   function gateCtl(g, nx_) {
     const c = S.ctl, P = S.p, nx = Math.sin(g.h), nz = Math.cos(g.h), ox = P.x - g.x, oz = P.z - g.z, s = ox * nx + oz * nz, side = s >= 0 ? 1 : -1, lat = Math.abs(ox * nz - oz * nx), ty = g.y - 2;
-    const across = Math.abs(s);
-    let tx, tz; if (across > 18 && lat > g.r * 0.45 + across * 0.25) { const back = Math.min(60, across * 0.6 + 20); tx = g.x + nx * side * back; tz = g.z + nz * side * back; } else { tx = g.x - nx * side * 30; tz = g.z - nz * side * 30; }
-    const d = flyTo(tx, ty, tz, { vmax: hyp(ox, oz) < 160 ? 40 : 62, vmin: 14, k: 0.5 }); void d; void nx_;
-    if (hyp(ox, oz) < 150) c.vs = clamp((ty - P.y) * 1.2, -FM.vdown, FM.vup);
+    const across = Math.abs(s), dh = hyp(ox, oz), load = S.slAttached, dy = ty - P.y, off = Math.abs(dy) > g.r * 0.55;
+    // line up on the ring's normal; too high or low close in = hold short on this side and sort the height first (with a heavy load the climb is slow)
+    let tx, tz; if (across > 18 && lat > g.r * 0.45 + across * 0.25) { const back = Math.min(load ? 90 : 60, across * 0.6 + (load ? 40 : 20)); tx = g.x + nx * side * back; tz = g.z + nz * side * back; }
+    else if (off && across < 45) { let hold = Math.max(across, 28), sd = side; // hold short on this side, or the other one when a roof / bridge stands over this one
+      if (groundClear(g.x + nx * sd * hold, g.z + nz * sd * hold, 0) > ty - 4 && groundClear(g.x - nx * sd * 34, g.z - nz * sd * 34, 0) <= ty - 4) { sd = -sd; hold = 34; }
+      tx = g.x + nx * sd * hold; tz = g.z + nz * sd * hold; }
+    else { tx = g.x - nx * side * 30; tz = g.z - nz * side * 30; }
+    flyTo(tx, ty, tz, { vmax: dh < 160 ? (load ? 22 : 40) : (load ? 30 : 62), vmin: off ? 0 : (load ? 10 : 14), k: 0.5 }); void nx_;
+    if (dh < 150) { c.vs = clamp(dy * 1.2, -FM.vdown, FM.vup);
+      const fl = floorUnder(P.x, P.z, P.y, FM_R() + 2); // a roof under us that is higher than the ring: slide off it first, never sit down on it
+      if (fl > S.world.ground(P.x, P.z) + 1.5 && ty < fl + 8) c.vs = Math.max(c.vs, (fl + 9 - P.y) * 0.8);
+      else if (off) { const k = Math.max(0.12, 1 - (Math.abs(dy) - g.r * 0.55) / 20); c.vx *= k; c.vz *= k; } }
   }
+  // the highest surface below a height (the terrain, or a roof / deck under that height) within r
+  function floorUnder(x, z, y, r) { let f = S.world.ground(x, z); const n = S.world.solids(x, z, r, _sol); for (let i = 0; i < n; i++) { const q = _sol[i]; if (q.y1 <= y + 1.5 && q.y1 > f) f = q.y1; } return f; }
   // a dogfight: hold 150-320 m, slide round it, keep the nose on it
   function fightAir(e, dt) {
     const c = S.ctl, P = S.p, B = S.bot, dx = e.x - P.x, dz = e.z - P.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d;
