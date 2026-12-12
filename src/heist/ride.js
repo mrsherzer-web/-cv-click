@@ -230,7 +230,7 @@
   function emit(type, o) {
     const ev = o || {}; ev.type = type; ev.ev = type;
     if (S && S.o.onEvent) { try { S.o.onEvent(ev); } catch (e) { console.error('HRide onEvent', type, e); } }
-    for (const l of HRide._listeners.slice()) if (l.type === type || l.type === '*') { try { l.fn(ev); } catch (e) { console.error('HRide.on', type, e); } }
+    const LS = HRide._listeners, nL = LS.length; for (let i = 0; i < nL && i < LS.length; i++) { const l = LS[i]; if (l.type !== type && l.type !== '*') continue; try { l.fn(ev); } catch (e) { console.error('HRide.on', type, e); } }
     return ev;
   }
   HRide.on = (type, fn) => { const l = { type, fn }; HRide._listeners.push(l); return { remove() { const i = HRide._listeners.indexOf(l); if (i >= 0) HRide._listeners.splice(i, 1); } }; };
@@ -490,6 +490,15 @@
   function ownGeo(fn) { const K = HLAKit, g0 = K._geos.length, r = fn(); const add = K._geos.splice(g0); for (const g of add) S.geos.push(g); return r; }
   function addMesh(g, mat, parent) { const m = ownGeo(() => HLAKit.mesh(g, mat)); (parent || S.grp).add(m); return m; }
   function addProp(name, opts, x, y, z, h, parent) { const p = HLAKit.prop(name, opts || {}); p.position.set(x, y, z); p.rotation.y = h || 0; (parent || S.grp).add(p); return p; }
+  // people made here are kept between opens (one set per renderer): a rig's dispose() leaves its textures behind, so they are made once
+  const _pc = { r: null, list: [] };
+  function person(kind, seed) {
+    const R = S.H.renderer; if (_pc.r !== R) { for (const e of _pc.list) { try { if (e.rig.group.parent) e.rig.group.parent.remove(e.rig.group); e.rig.dispose && e.rig.dispose(); } catch (er) {} } _pc.list.length = 0; _pc.r = R; }
+    let e = null; for (const q of _pc.list) if (!q.used && q.kind === kind && q.seed === seed) { e = q; break; }
+    if (!e) { e = { kind, seed, used: false, rig: HModels.person(kind, { seed }) }; _pc.list.push(e); }
+    e.used = true; const g = e.rig.group; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1); g.visible = true; S.cRigs.push(e); return e.rig;
+  }
+  function releasePeople() { for (const e of S.cRigs) { e.used = false; try { if (e.rig.group.parent) e.rig.group.parent.remove(e.rig.group); } catch (er) {} } S.cRigs.length = 0; }
   function addScatter(list, parent) { if (!list.length) return null; const g = HLAKit.scatter(list); (parent || S.grp).add(g); S.scatters.push(g); return g; }
   const wX = z => HLA.washX(z);
   function gY(x, z) { return S.world.ground(x, z); }
@@ -642,7 +651,7 @@
     const K = HLAKit, n = POOLN[S.q] || POOLN.high; S.pool = { veh: [], rigs: [] };
     const mk = (kind, i) => { const kk = kind === 'tech' ? 'pickup' : kind, rig = K.vehicle(kk, { color: FOE_COL[kind][i % FOE_COL[kind].length], seed: 30 + i, lights: false }); rig.group.visible = false; S.grp.add(rig.group); S.ownRigs.push(rig); S.pool.veh.push({ kind, rig, used: false }); };
     for (let i = 0; i < n.bike; i++) mk('bike', i); mk('lowrider', 0); mk('sedan', 0); mk('suv', 0); mk('tech', 0);
-    for (let i = 0; i < n.rig; i++) { const r = HModels.person('jackal', { seed: i }); r.group.visible = false; S.grp.add(r.group); S.ownRigs.push(r); S.pool.rigs.push({ rig: r, used: false }); }
+    for (let i = 0; i < n.rig; i++) { const r = person('jackal', i); r.group.visible = false; S.grp.add(r.group); S.pool.rigs.push({ rig: r, used: false }); }
     S.tooth = null;
   }
   function takeVeh(kind) { const v = S.pool.veh.find(p => !p.used && p.kind === kind); if (!v) return null; v.used = true; const r = v.rig; try { r.setWreck(false); r.setDamage(0); } catch (e) {} r.group.visible = true; r.group.rotation.set(0, 0, 0); return v; }
@@ -887,6 +896,7 @@
       if (gs.n % 3 === 0) { const c = S.car; S.fx.burst('shell', _o.x - _d.x * 0.6, _o.y - 0.15, _o.z - _d.z * 0.6, { n: 1, dir: [Math.cos(c.h), 1, -Math.sin(c.h)], speed: 2.5, floor: c.y + 0.9 }); } }
     if (S.seat === 'gunner' && !HRide.T.bot) S.cam.kick = Math.min(1, (S.cam.kick || 0) + 0.18);
   }
+  function aliveRider(list, gunner) { for (let i = 0; i < list.length; i++) { const r = list[i]; if (r.alive && (!gunner || r.seat === 'gunner')) return r; } return null; }
   // the AI gunner (when the player drives, and the bot): picks the most dangerous pursuer it can swing to, leads it a little, fires bursts
   function aiGunner(gs, dt, by) {
     const c = S.car; gs.think -= dt; if (gs.think <= 0 || (gs.tgt && !gs.tgt.alive)) { gs.think = 0.5; let best = null, bs = -1e9;
@@ -894,9 +904,9 @@
       if (best !== gs.tgt) { gs.tgt = best; gs.aimErr = 1; } }
     const e = gs.tgt; if (!e || !e.alive || S.script.hold > 0) { gunFire(gs, dt, false, by); if (!e) gunTrack(gs, c.x + Math.sin(c.h) * 30, c.y + 2, c.z + Math.cos(c.h) * 30, dt, 1.5); return; }
     // aim point: the rider on a bike, the gunner then the tyres on the technical, the engine on a car
-    let tx = e.car.x, ty = e.car.y + 1.0, tz = e.car.z; const r0 = e.riders.find(r => r.alive);
+    let tx = e.car.x, ty = e.car.y + 1.0, tz = e.car.z; const r0 = aliveRider(e.riders, false);
     if (e.kind === 'bike' && r0) { const p = shooterPos(e, r0); tx = p.x; ty = p.y - 0.5; tz = p.z; }
-    else if (e.kind === 'tech' && e.gunner && e.gunner.alive) { const g = e.riders.find(r => r.seat === 'gunner' && r.alive); if (g) { const p = shooterPos(e, g); tx = p.x; ty = p.y - 0.4; tz = p.z; } }
+    else if (e.kind === 'tech' && e.gunner && e.gunner.alive) { const g = aliveRider(e.riders, true); if (g) { const p = shooterPos(e, g); tx = p.x; ty = p.y - 0.4; tz = p.z; } }
     else if (e.kind !== 'bike') { tx += Math.sin(e.car.h) * e.car.L * 0.3; tz += Math.cos(e.car.h) * e.car.L * 0.3; }
     const d = hyp(tx - c.x, tz - c.z), lead = d / 600; tx += (e.car.vx - c.vx) * lead; tz += (e.car.vz - c.vz) * lead;
     gs.aimErr = Math.max(0.25, gs.aimErr - dt * 0.8); const wob = gs.aimErr * (HRide.T.bot ? 0.6 : 1) * 0.9; gs.ex = damp(gs.ex, Math.sin(S.time * 2.3 + gs.n) * wob, 3, dt); gs.ey = damp(gs.ey, Math.cos(S.time * 1.7) * wob * 0.5, 3, dt);
@@ -972,7 +982,7 @@
     TR.sigList = sigList; TR.sigSets = {};
     for (const stt of ['red', 'amber', 'green']) { const g = addScatter(sigList.map(sg => ({ name: 'signal', x: sg.x, y: sg.y, z: sg.z, h: sg.h, opts: { state: stt, arm: 7.5 } }))); if (!g) continue; const mats = []; g.children.forEach(im => { const arr = []; for (let i = 0; i < im.count; i++) { const m = new TH.Matrix4(); im.getMatrixAt(i, m); arr.push(m); } mats.push(arr); }); TR.sigSets[stt] = { g, mats }; }
     // people on the crosswalks (rigs from a small pool), the gags
-    for (let i = 0; i < Q.peds; i++) { const r = HModels.person(i % 3 === 2 ? 'guest' : 'civ', { seed: 3 + i * 5 }); r.group.visible = false; S.grp.add(r.group); S.ownRigs.push(r); TR.peds.push({ rig: r, q: null, t: 0, x: 0, z: 0, h: 0, from: 0, to: 0, axis: 'x', side: 1, state: 'off', dodge: null, v: rs(1.2, 1.6) }); }
+    for (let i = 0; i < Q.peds; i++) { const r = person(i % 3 === 2 ? 'guest' : 'civ', 3 + i * 5); r.group.visible = false; S.grp.add(r.group); TR.peds.push({ rig: r, q: null, t: 0, x: 0, z: 0, h: 0, from: 0, to: 0, axis: 'x', side: 1, state: 'off', dodge: null, v: rs(1.2, 1.6) }); }
     buildGags();
     sigTick(0, true);
   }
@@ -1050,6 +1060,7 @@
   }
 
   /* ---- the gags */
+  let _neonC = null;
   function buildGags() {
     const K = HLAKit, C = S.cline, LM = S.world.lm || HLA.LM; S.gags = [];
     // 1. the juice stand on the sidewalk of the first long street (on the van's right), "PRESSED & BLESSED"
@@ -1058,8 +1069,9 @@
     g.col('#ff9a2a').rm(0.5, 0).sph(-1.0, 1.3, 0.1, 0.22, 0.22, 0.22, 8, 6).sph(-0.55, 1.28, 0.15, 0.2, 0.2, 0.2, 8, 6).col('#ffd84a').sph(1.0, 1.28, 0.0, 0.2, 0.2, 0.2, 8, 6).col('#8dd14a').sph(0.6, 1.26, 0.2, 0.17, 0.17, 0.17, 8, 6);
     g.col('#c8c8c8').rm(0.3, 0.8).cyl(-1.45, 0, -0.75, 0.04, 0.04, 2.6, 6).cyl(1.45, 0, -0.75, 0.04, 0.04, 2.6, 6).cyl(-1.45, 0, 0.55, 0.04, 0.04, 2.3, 6).cyl(1.45, 0, 0.55, 0.04, 0.04, 2.3, 6);
     for (let k = 0; k < 6; k++) g.col(k % 2 ? '#ffffff' : '#ff7a2a').rm(0.8, 0).quad([-1.6 + k * 0.533, 2.6, -0.85], [-1.6 + (k + 1) * 0.533, 2.6, -0.85], [-1.6 + (k + 1) * 0.533, 2.25, 0.75], [-1.6 + k * 0.533, 2.25, 0.75]);
-    g.pop(); addMesh(g, 'paint'); const nj = K.neon(tx('rd_sign_juice'), '#ffb43a', { size: 0.34, back: true }); S.ownMeshes.push(nj); nj.position.set(jx, gY(jx, jz) + 2.95, jz); nj.rotation.y = a.h + PI / 2; S.grp.add(nj);
-    const ven = HModels.person('civ', { seed: 41 }); ven.group.position.set(jx - a.dz * 0.95, gY(jx, jz) + 0.15, jz + a.dx * 0.95); ven.group.rotation.y = a.h + PI / 2; S.grp.add(ven.group); S.ownRigs.push(ven);
+    g.pop(); addMesh(g, 'paint'); const lg = typeof LANG !== 'undefined' ? LANG : ''; let nj = _neonC && _neonC.r === S.H.renderer && _neonC.lang === lg ? _neonC.g : null; // the kit owns the sign's texture: one per renderer + language
+    if (!nj) { nj = K.neon(tx('rd_sign_juice'), '#ffb43a', { size: 0.34, back: true }); _neonC = { r: S.H.renderer, lang: lg, g: nj }; } nj.position.set(jx, gY(jx, jz) + 2.95, jz); nj.rotation.y = a.h + PI / 2; S.grp.add(nj);
+    const ven = person('civ', 41); ven.group.position.set(jx - a.dz * 0.95, gY(jx, jz) + 0.15, jz + a.dx * 0.95); ven.group.rotation.y = a.h + PI / 2; S.grp.add(ven.group);
     S.gags.push({ id: 'juice', s: sj - 70, at: sj, x: jx, z: jz, done: false, rig: ven, pose: 'point' }); S.juice = S.gags[S.gags.length - 1];
     // 2. the open-top tour bus on the long street north (in the van's lane, slow; overtake it on the left)
     const sb = clamp(C.len * 0.42, 500, C.len - 500), b = C.at(sb); buildBus(b, sb);
@@ -1075,7 +1087,7 @@
     g.col('#3a2a22').rm(0.8, 0); for (let k = 0; k < 7; k++) g.box(0, 2.25, -Lb / 2 + 1.2 + k * 1.45, Wb - 0.3, 0.5, 0.5);
     g.col('#fff3c0').rm(0.3, 0, 4, 1).box(0.8, 0.75, Lb / 2 + 0.01, 0.3, 0.18, 0.02).box(-0.8, 0.75, Lb / 2 + 0.01, 0.3, 0.18, 0.02);
     const grp = new TH.Group(), m = addMesh(g, 'paint', grp); void m; S.grp.add(grp);
-    const tourists = []; const nT = S.q === 'low' ? 1 : S.q === 'med' ? 2 : 4; for (let i = 0; i < nT; i++) { const r = HModels.person(i % 2 ? 'guest' : 'civ', { seed: 60 + i * 7 }); r.group.position.set(i % 2 ? 0.55 : -0.55, 2.55 - (r.seatHeight || 0.43), -Lb / 2 + 1.5 + i * 2.6); grp.add(r.group); S.ownRigs.push(r); tourists.push(r); }
+    const tourists = []; const nT = S.q === 'low' ? 1 : S.q === 'med' ? 2 : 4; for (let i = 0; i < nT; i++) { const r = person(i % 2 ? 'guest' : 'civ', 60 + i * 7); r.group.position.set(i % 2 ? 0.55 : -0.55, 2.55 - (r.seatHeight || 0.43), -Lb / 2 + 1.5 + i * 2.6); grp.add(r.group);  tourists.push(r); }
     // its lane: the van's lane on that street, a little ahead of the van's arrival
     const L = S.tr.lanes.find(l => l.tag === 'main' && l.lat === LANE_R && Math.abs(Math.sin(l.h) - a.dx) < 0.1 && Math.abs(Math.cos(l.h) - a.dz) < 0.1 && (l.ax === 'z' ? Math.abs(l.c - a.x) < 12 : Math.abs(l.c - a.z) < 12)) || null;
     const car = { x: a.x, y: 0, z: a.z, h: a.h, vx: 0, vz: 0, w: 0, L: Lb, W: Wb, H: 3.2, bike: false, spec: { mass: 14000 }, traffic: true, stun: 0, hornT: 0, bus: true };
@@ -1106,7 +1118,7 @@
     for (const k of [0, 1, 2]) { const [lx, lz] = P(24 + k * 9, 12.2); g.push().tr(lx, gY(lx, lz) + 0.15, lz).ry(a.h + PI); g.col('#2a2a2a').rm(0.5, 0.6).cyl(0, 0, 0, 0.04, 0.03, 2.8, 6).col('#f4f4f0').rm(0.3, 0, 2.4, 0).box(0, 2.6, 0.12, 1.1, 0.9, 0.12).col('#1a1a1a').rm(0.6, 0).box(0, 2.6, -0.02, 1.2, 1.0, 0.16).pop(); }
     const [chx, chz] = P(15, 12.4); g.push().tr(chx, gY(chx, chz) + 0.15, chz).ry(a.h - PI / 2); g.col('#1a1a1a').rm(0.6, 0).box(0, 0, 0, 0.6, 0.05, 0.05).box(0, 0, 0.5, 0.6, 0.05, 0.05).box(-0.28, 0, 0.25, 0.04, 0.9, 0.04).box(0.28, 0, 0.25, 0.04, 0.9, 0.04).col('#2a2a28').rm(0.9, 0).box(0, 0.5, 0.25, 0.56, 0.03, 0.5).box(0, 0.75, -0.02, 0.56, 0.45, 0.03).col('#ffffff').sign('white', [-0.25, 0.8, -0.04], [0.25, 0.8, -0.04], [0.25, 0.92, -0.04], [-0.25, 0.92, -0.04]).pop();
     addMesh(g, 'paint');
-    const crew = []; const spots = [[16, 11.6, 'crossed'], [26, 4.0, 'point'], [21, 9.0, 'earpiece']]; for (let i = 0; i < (S.q === 'low' ? 2 : 3); i++) { const r = HModels.person(i === 1 ? 'guest' : 'civ', { seed: 90 + i * 11 }), [x, z] = P(spots[i][0], spots[i][1]); r.group.position.set(x, gY(x, z) + (spots[i][1] > 11 ? 0.15 : 0), z); r.group.rotation.y = a.h - PI / 2 * (i === 1 ? -1 : 1); S.grp.add(r.group); S.ownRigs.push(r); crew.push({ rig: r, pose: havePose(spots[i][2]) ? spots[i][2] : 'idle' }); }
+    const crew = []; const spots = [[16, 11.6, 'crossed'], [26, 4.0, 'point'], [21, 9.0, 'earpiece']]; for (let i = 0; i < (S.q === 'low' ? 2 : 3); i++) { const r = person(i === 1 ? 'guest' : 'civ', 90 + i * 11), [x, z] = P(spots[i][0], spots[i][1]); r.group.position.set(x, gY(x, z) + (spots[i][1] > 11 ? 0.15 : 0), z); r.group.rotation.y = a.h - PI / 2 * (i === 1 ? -1 : 1); S.grp.add(r.group); crew.push({ rig: r, pose: havePose(spots[i][2]) ? spots[i][2] : 'idle' }); }
     // their lane is blocked (a stopped-car obstacle the van bounces off); the drive line moves to the left lane there
     const [ox0, oz0] = P(-10, LANE_R), [ox1, oz1] = P(50, LANE_R); S.obs.push({ on: true, minX: Math.min(ox0, ox1) - 1.2, maxX: Math.max(ox0, ox1) + 1.2, minZ: Math.min(oz0, oz1) - 1.2, maxZ: Math.max(oz0, oz1) + 1.2, y0: -1, y1: 1.1, kind: 'shoot' });
     const L = S.tr.lanes.find(l => l.tag === 'main' && l.lat === LANE_R && Math.abs(Math.sin(l.h) - fx) < 0.1 && Math.abs(Math.cos(l.h) - fz) < 0.1);
@@ -1452,7 +1464,7 @@
     const world = o.world || HLA.world || null; if (!world || !world.scene) { console.error('HRide: no world (HLA.build first)'); return false; }
     const mode = o.mode === 'wash' ? 'wash' : 'cruise', vkind = o.vehicle === 'pickup' || o.vehicle === 'van' ? o.vehicle : (mode === 'wash' ? 'pickup' : 'van'), q = CAPS[o.quality] ? o.quality : CAPS[H.q] ? H.q : 'high';
     _sd = (o.seed | 0) || 1234567; const c0 = H.camera, scene = world.scene;
-    S = { H, o, world, scene, mode, vkind, q, fx: null, grp: new TH.Group(), geos: [], ownRigs: [], ownMeshes: [], scatters: [], ramps: [], obs: [], loops: {}, listeners: [], mb: 0, hadLock: false,
+    S = { H, o, world, scene, mode, vkind, q, fx: null, grp: new TH.Group(), geos: [], ownRigs: [], cRigs: [], ownMeshes: [], scatters: [], ramps: [], obs: [], loops: {}, listeners: [], mb: 0, hadLock: false,
       inp: newInp(), tb: { fire: false, hb: false, zoomOn: false, dx: 0, dy: 0, p: { seat: false, cam: false, horn: false, use: false } }, kq: { c: false, v: false, h: false, e: false }, aimPrev: null, touch: !!Input.touchMode,
       crew: { driver: null, gunner: null, pax: [] }, borrowed: [], seat: 'driver', frozen: false, finished: false, hideHud: false, shot: null,
       time: 0, stats: newStats(), hp: 1, dead: false, deadT: 0, retries: 0, resetAt: null, cpI: 0, lowSaid: false, hitSayT: -9, killSayT: -9, ramSayT: -9, barkT: -9, sayQ: [], sayWait: 0, hornT: 0, lastHitKind: null, ambT: 0,
@@ -1562,6 +1574,7 @@
     try { for (const b of S.borrowed.slice()) giveBack(b.rig); } catch (e) { console.error('HRide giveBack', e); }
     try { showNear(); } catch (e) {} try { if (S.fx && S.fx.clear) S.fx.clear(); } catch (e) {}
     try { const g = S.car.rig.group; if (S.ownRig) { if (g.parent) g.parent.remove(g); S.car.rig.dispose(); } else { if (g.parent) g.parent.remove(g); if (S.rigParent0) { S.rigParent0.add(g); g.position.copy(S.rigXf0.p); g.rotation.copy(S.rigXf0.r); } } } catch (e) {}
+    try { releasePeople(); } catch (e) {}
     try { for (const r of S.ownRigs) { try { if (r.group && r.group.parent) r.group.parent.remove(r.group); r.dispose && r.dispose(); } catch (er) {} } for (const m of S.ownMeshes) { try { if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material && m.material.dispose) m.material.dispose(); } catch (er) {} }
       for (const sc of S.scatters) { try { if (sc.parent) sc.parent.remove(sc); if (sc.userData.dispose) sc.userData.dispose(); } catch (er) {} } } catch (e) {}
     try { if (S.grp.parent) S.grp.parent.remove(S.grp); for (const g of S.geos) g.dispose(); } catch (e) {}
