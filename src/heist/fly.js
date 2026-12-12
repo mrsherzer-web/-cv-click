@@ -952,6 +952,8 @@
       Vs.eu.set(C.pitch + shy, C.yaw + PI + shx, -S.rol * 0.5, 'YXZ'); cam.quaternion.setFromEuler(Vs.eu); near = 0.3; fov = 64; C.vis = 'gunner';
     } else { // cine: a slow orbit at a distance
       C.cineA = (C.cineA || 0) + dt * 0.25; const r = 26, a = S.h + 2.2 + C.cineA; Vs.b.set(P.x + Math.sin(a) * r, P.y + 7, P.z + Math.cos(a) * r); const gy = W.ground(Vs.b.x, Vs.b.z) + 2; if (Vs.b.y < gy) Vs.b.y = gy;
+      // keep the orbit out of the tower it crashed into: a ray from the helicopter out to the orbit point (flyqa)
+      Vs.e.set(P.x, P.y + 2.5, P.z); Vs.f.copy(Vs.b).sub(Vs.e); const cl = Vs.f.length(); if (cl > 0.1) { Vs.f.divideScalar(cl); const rc = W.ray(Vs.e, Vs.f, cl + 1.5); if (rc) Vs.b.copy(Vs.e).addScaledVector(Vs.f, Math.max(3.5, rc.t - 1.5)); }
       cam.position.lerp(Vs.b, C.snap ? 1 : damp(3, dt)); cam.lookAt(P.x, P.y + 2.5, P.z); fov = 50; C.vis = 'cine';
     }
     C.snap = false;
