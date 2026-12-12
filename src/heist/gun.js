@@ -93,7 +93,9 @@
      onDone / result object: stats() is the result and the arena makes its own · win() kills everything hostile, lose() puts
      the crew down (one kind) · of the cast's HModels.LA_POSES HGun uses the five falls (dieBack / dieFront / dieRight / dieLeft by
      where the killing hit came from, dieKnees for half of the head shots) and `stagger` with rig.hitYaw; arms, aim, reload, roll,
-     vault and cover are still HGun's own posing (on the 12-bone rigs and the HD Gefen alike; the HD rig keeps the old fall) · music and ambience beds are left to the arenas · impact marks are sized by weapon class (the kit's
+     vault and cover are still HGun's own posing (on the 12-bone rigs and the HD Gefen alike; the HD rig keeps the old fall) · a
+     body does not fade (the cast's kinds share one material): it lies for 5.2 s, sinks into the floor and is gone at 6.6 s; over
+     the tier's body cap (5 / 3 / 2) the oldest sinks at once · open's `hud` is a boolean (an object counts as true) · music and ambience beds are left to the arenas · impact marks are sized by weapon class (the kit's
      decal is the same for all) · the file is one file of about 320 KB (the split into gun.js + gunai.js was not done).
    Stand-alone fallbacks: without HLAKit (fx, say, shader) HGun uses its own particles / decals / subtitle line; without
    HModels.LA_KINDS an enemy kind is a seeded 'civ' rig tinted in its faction's colours (opts are then ignored); without
