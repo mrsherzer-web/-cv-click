@@ -386,11 +386,11 @@
     ui.card(tx('sk_fail_' + kind), tx('sk_failSub'), 'fail', 1e9);
     sayNow(kind === 'friendLost' ? 'sunny' : kind === 'timeout' ? 'yoav' : 'sunny', 'sk_failL_' + kind, R);
     emitEv({ type: 'fail', kind, cp: K.cp });
-    const k = K, retry = () => { if (K === k && K.failed === kind) doRetry(); };
+    const k = K, retry = () => { if (K === k && K.failed === kind) K.retryReq = true; };   // run on the next frame: never inside HFly's own call (a sling event)
     if (K.o.onFail) { try { K.o.onFail(kind, retry); } catch (e) { console.error('HSky4 onFail', e); } } else K.autoRetry = 2;
   }
   function doRetry() {
-    if (!K) return; K.failed = null; K.autoRetry = 0; K.retries++; ui.card(null); K.kills = Object.assign({}, K.kills0 || K.kills);
+    if (!K) return; K.failed = null; K.retryReq = false; K.autoRetry = 0; K.retries++; ui.card(null); K.kills = Object.assign({}, K.kills0 || K.kills);
     const fl = F(); try { fl.freeze(false); fl.hud(true); } catch (e) {}
     emitEv({ type: 'retry', cp: K.cp, retries: K.retries }); goCp(K.cp, 'retry');
   }
@@ -441,6 +441,7 @@
     if (K.tipName && ui.$ && ui.$.tipT > 0 && K.tipTouch !== touch()) { K.tipTouch = touch(); ui.tip(TIPS[K.tipName](), ui.$.tipT < 1e8 ? ui.$.tipT : undefined); }   // keys <-> touch labels when the input changes
     if (K.finishing) { finishTick(dt); return; }
     if (K.pendingFail === 'crash') { K.crashT += dt * fastK(); if (K.crashT > 2.5) fail('crash'); }
+    if (K.retryReq) { K.retryReq = false; if (K.failed) doRetry(); return; }
     if (K.autoRetry > 0) { K.autoRetry -= dt; if (K.autoRetry <= 0) doRetry(); return; }
     if (K.failed) return;
     talkTick(dt);
@@ -920,8 +921,13 @@
     // the club's two searchlights sweep the sky (additive cones)
     const cg = new T.CylinderGeometry(0.35, 6.5, 170, 16, 1, true); cg.translate(0, 85, 0);
     { const pos = cg.attributes.position, col = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) { const f = Math.pow(1 - pos.getY(i) / 170, 1.8); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = f; } cg.setAttribute('color', new T.BufferAttribute(col, 3)); }   // the beam fades along its length
-    const cm = new T.MeshBasicMaterial({ color: 0xbfd8ff, vertexColors: true, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }); K.disp.push(cg, cm);
+    const cm = new T.MeshBasicMaterial({ color: 0xbfd8ff, vertexColors: true, transparent: true, opacity: 0.055, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }); K.disp.push(cg, cm);
     const beams = [[gh.x - 34, gh.y + 11.5, gh.z + 50], [gh.x + 30, gh.y + 8.5, gh.z + 22]].map(p => { const b = new T.Mesh(cg, cm); b.position.set(p[0], p[1], p[2]); b.userData.rlSkip = true; b.renderOrder = 6; K.world.scene.add(b); K.props.push(b); return b; });
+    // the grow-light haze that fills the glasshouse (one additive volume) and, on high, a violet lamp that lights the POD from below the eaves
+    const hz = new T.BoxGeometry(gh.w - 1.2, 5.2, gh.d - 1.2); hz.translate(gh.x, y + 2.6, gh.z);
+    const hm = new T.MeshBasicMaterial({ color: 0x7a3aa8, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, fog: false }); K.disp.push(hz, hm);
+    const haze = new T.Mesh(hz, hm); haze.userData.rlSkip = true; haze.renderOrder = 5; K.world.scene.add(haze); K.props.push(haze);
+    if (K.q === 'high') { const L = new T.PointLight(0xc58aff, 2.2, 26, 2); L.position.set(gh.x + 3, y + 4.2, gh.z + 2); K.world.scene.add(L); K.props.push(L); }
     K.gh = { jaws, jawMat, beams, open: 0 };
   }
   // the clamps: n jaws snapped open (0..4), the magnet's glow on the closed ones
@@ -944,7 +950,7 @@
      ================================================================================================================ */
   const LI = {
     preset: 'night', cps: ['strain', 'free'],
-    at: { strain: { x: -700, y: 332.5, z: -2580, h: PI }, free: { x: -700, y: 345, z: -2580, h: PI } },
+    at: { strain: { x: -700, y: 332.5, z: -2580, h: 0 }, free: { x: -700, y: 345, z: -2580, h: 0 } },
     time: { strain: 'night', free: 'night' },
     run: {},
     reset(cp, how) {
@@ -993,7 +999,7 @@
     liftSuvs(0);
     if (how !== 'retry') card('sk_liCard', 'sk_liCardSub', 4);
     yield* film('roof', 12, filmRoof, [['director', 'sk_r1', PA], ['dolev', 'sk_r2'], ['director', 'sk_r3', PA], ['yoav', 'sk_r4', R], ['ido', 'sk_r5']]);
-    K.hv = fl.hoverTask({ x: gh.x, y: STRAIN_Y() + 3, z: gh.z, r: 8, hold: 36, tag: 'strain' });
+    K.hv = fl.hoverTask({ x: gh.x, y: STRAIN_Y() + 3, z: gh.z, r: 8, hold: 36, tag: 'strain' }); dimRing(K.hv);
     tip('hover', 9); talk([['sunny', 'sk_r6', R], ['hadar', 'sk_r7']]);
     yield* until(() => K.flags.hover_strain);
     // the last clamp: it tears free
@@ -1035,14 +1041,20 @@
     LAST_POD = fl.sling.hp;
     finish({ podHp: +fl.sling.hp.toFixed(3), aboard: K.aboard.slice() });
   };
+  // a hover ring round NESHER herself: thinner and dimmer than HFly's (its glow hid her)
+  function dimRing(h) {
+    if (!h || !h.ring) return; const T = K.H.T;
+    for (const m of [h.ring, h.ring2]) { if (!m) continue; const mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, fog: false }); K.disp.push(mat); m.material = mat; }
+  }
   function filmRoof(k, cam) {
     const P = heliP(), g = GHv();
     if (k < 0.5) { const e = k / 0.5, up = sstep(0.25, 0.95, e); camSet(cam, [g.x + 10.5 - 2.5 * e, g.y + 1.3 + 0.5 * e, g.z + 4.6], [lerp(g.x, P[0], up), lerp(g.y + 2.2, P[1] + 1, up), lerp(g.z, P[2], up)], lerp(52, 46, e)); }
     else { const e = (k - 0.5) / 0.5, a = -2.25 + 0.45 * e; camSet(cam, [g.x + Math.sin(a) * (86 - 14 * e), g.y + 34 - 8 * e, g.z + Math.cos(a) * (86 - 14 * e)], [g.x, g.y + 11, g.z], lerp(36, 31, e)); }
   }
   function filmTear(k, cam) {
-    const g = GHv(), P = heliP(), pp = podP(), e = easeIO(k);
-    camSet(cam, [g.x + 4.4 + 2.5 * e, g.y + 0.6 + 2.6 * e, g.z + 4.4 + 1.8 * e], [pp[0], lerp(pp[1] + 0.9, (pp[1] + P[1]) * 0.5, sstep(0.3, 0.95, k)), pp[2]], lerp(62, 54, e));
+    const g = GHv(), P = heliP(), pp = podP();
+    if (k < 0.4) { const e1 = k / 0.4; camSet(cam, [g.x + 4.2 + 0.8 * e1, g.y + 0.55 + 0.3 * e1, g.z - 4.4], [pp[0], pp[1] + 1.1, pp[2]], 58); }
+    else { const e2 = easeIO((k - 0.4) / 0.6); camSet(cam, [g.x + 22 + 6 * e2, g.y + 4 + 6 * e2, g.z - 26 - 4 * e2], [pp[0], lerp(pp[1] + 3, (pp[1] + P[1]) * 0.5, e2), pp[2]], lerp(50, 56, e2)); }
     const S = F().debug(); if (S) { S.holdReset = false; S.altHold = STRAIN_Y() + 7 * sstep(0.1, 0.85, k); }
   }
   function filmBoard(k, cam) {
@@ -1055,15 +1067,16 @@
      Director's black gunship; the set-down on GOLDEN PELICAN's deck.
      ================================================================================================================ */
   const ROUTE = {
-    canyon: [[-705, 325, -2450], [-720, 195, -2330], [-730, 160, -2220], [-700, 112, -2100], [-600, 85, -1950]],
-    towers: [[-330, 110, -1400], [-150, 105, -950], [-21, 100, -600], [-21, 100, -409], [-9, 100, -215], [-22, 100, -13], [-22, 100, 288]],
-    wash: [[200, 85, 470], [450, 62, 480], [690, 42, 540], [668, 40, 900], [645, 40, 1300], [610, 40, 1700], [560, 40, 2100], [520, 40, 2500]],
-    port: [[470, 42, 2750]],
+    // each ring sits 26+ m over the highest top within 14 m of the leg into it (s_route2 probe): a straight dive at it keeps the POD clear
+    canyon: [[-705, 349, -2455], [-718, 330, -2385], [-726, 232, -2310], [-728, 184, -2235], [-715, 165, -2160], [-680, 135, -2080], [-620, 90, -1990], [-550, 82, -1890]],
+    towers: [[-430, 72, -1620], [-330, 80, -1400], [-240, 108, -1180], [-150, 106, -950], [-80, 84, -770], [-21, 78, -600], [-21, 78, -409], [-9, 78, -215], [-22, 78, -13], [-22, 80, 288]],
+    wash: [[-22, 88, 450], [150, 78, 490], [450, 55, 490], [690, 40, 540], [668, 38, 900], [645, 36, 1300], [610, 36, 1700], [560, 36, 2100], [520, 36, 2500]],
+    port: [[470, 36, 2750]],
   };
   const DECK = { x: 420, y: 14, z: 3200, r: 9 };
   const ES = {
     preset: 'night', cps: ['canyon', 'towers', 'wash', 'port'],
-    at: { canyon: { x: -700, y: 372, z: -2580, h: 0 }, towers: { x: -560, y: 92, z: -1880, h: 0.4 }, wash: { x: -22, y: 100, z: 300, h: 0.9 }, port: { x: 525, y: 45, z: 2440, h: -0.15 } },
+    at: { canyon: { x: -670, y: 396, z: -2602, h: -0.23 }, towers: { x: -560, y: 84, z: -1905, h: 0.42 }, wash: { x: -22, y: 80, z: 300, h: 0 }, port: { x: 525, y: 40, z: 2440, h: -0.15 } },
     time: { canyon: 'night', towers: 'night', wash: 'night', port: 'night' },
     run: {},
     reset(cp, how) {
@@ -1090,7 +1103,7 @@
     if (n) ls.push({ t: tx('sk_o_ringsL', { a: g, b: n }), done: g >= n });
     for (const l of extra || []) ls.push(l);
     ls.push({ t: tx('sk_o_podL', { p: Math.round(sat(F().sling.hp) * 100) }) });
-    const at = g < n ? list[g] : (extra && extra.at) || null; const key = JSON.stringify(ls) + (at ? at.join(',') : '');
+    const at = g < n ? list[g] : (extra && extra.mark) || null; const key = JSON.stringify(ls) + (at ? at.join(',') : '');
     if (key !== K.objKey) { K.objKey = key; objective(title, ls, at, 15); }
   }
   function* gatesRun(title, list, set, onGate) {
@@ -1100,7 +1113,7 @@
   }
   // a fight that must be over before the next leg: the tagged helicopters
   function* clearAir(title, tag, key, list) {
-    while (F().count(tag) > 0) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; const n = F().count(tag); const e = F().debug().air.find(a => a.alive && a.tag === tag); escObj(title, list, Object.assign([{ t: tx(key, { n }) }], { at: e ? [Math.round(e.x), Math.round(e.y), Math.round(e.z)] : null })); } yield; }
+    while (F().count(tag) > 0) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; const n = F().count(tag); const e = F().debug().air.find(a => a.alive && a.tag === tag); escObj(title, list, Object.assign([{ t: tx(key, { n }) }], { mark: e ? [Math.round(e.x), Math.round(e.y), Math.round(e.z)] : null })); } yield; }
   }
   ES.run.canyon = function* (how) {
     const fl = F(), gh = GHv(); diff('pod'); music('la_chase', 1); K.podAt = fl.sling.hp; K.extra = null;
@@ -1191,7 +1204,7 @@
     // the set-down: the yellow ring on the deck
     music('la_fight', 1); fl.sling.clearZones(); fl.sling.zone({ x: DECK.x, y: DECK.y, z: DECK.z, r: DECK.r }); deckMark(true);
     tip('sink', 10); talk([['sunny', 'sk_dk1', R], ['yoav', 'sk_dk2']]);
-    while (!K.flags.delivered) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; escObj('sk_o_port', [], Object.assign([{ t: tx('sk_o_deckL') }], { at: [DECK.x, DECK.y + 2, DECK.z] })); } yield; }
+    while (!K.flags.delivered) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; escObj('sk_o_port', [], Object.assign([{ t: tx('sk_o_deckL') }], { mark: [DECK.x, DECK.y + 2, DECK.z] })); } yield; }
     tip(null); fl.objective(null); deckMark(false);
     sfx('shipHorn', { x: DECK.x + 70, y: DECK.y + 30, z: DECK.z }); music('la_dawn', 1);
     yield* film('deck', 9, filmDeck, [['dolev', 'sk_dk3'], ['sunny', 'sk_dk4', R], ['gefen', 'sk_dk5'], ['ido', 'sk_dk6']]);

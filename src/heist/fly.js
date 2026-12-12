@@ -114,6 +114,8 @@
      leaves after its fall. Enemy crew and squad rigs are pooled per look and reused. rig.dispose() frees the rig's
      geometry. close() frees the pool and everything the session made, its own NESHER included.
    - A lost load (broken, cut or crash) that falls into a delivery zone lands as 'down' and never sends 'delivered'.
+   - Fixes (sky4 lift / escape): HFly.win() finishes a hover task even while the helicopter is outside its ring (the hold
+     drained below 1 before it was checked); the load's damage is scaled by HFly.diff.dmg like ours (it was not).
    - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
@@ -1603,7 +1605,7 @@
       if (L.state === 'dropped') { L.state = 'down'; emit('sling', { state: 'down', hp: L.hp, x: cx, y: cy - half, z: cz }); } }
   }
   function slingHit(k, x, y, z, imp, what) {
-    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1)); S.stats.podHp = L.hp;
+    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1) * (F.diff.dmg > 0 ? F.diff.dmg : 1));   // diff.dmg covers our load too (sky4) S.stats.podHp = L.hp;
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 14, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, 0, 1, 0, 1.4); } sfx('hitMetal', { x, y, z, intensity: 1 }); trauma(0.25);
     if (L.obj && L.obj.userData && L.obj.userData.pod && L.obj.userData.pod.setDamage) { try { L.obj.userData.pod.setDamage(1 - L.hp); } catch (e) {} }
     emit('sling', { state: 'hit', hp: L.hp, impact: imp || 0, what: what || 'shot' }); if (L.hp <= 0) slingLost('broken');
@@ -2270,7 +2272,7 @@
   /* ---- test hooks: T = { fast, bot, god }, goto(phase), win() (finish what is current), lose(kind), shot(name) */
   F.goto = phase => { F.phase = String(phase); if (S) emit('phase', { phase: F.phase }); return true; };
   F.win = function () {
-    if (!S) return false; const hv = S.hoverT.find(h => !h.done); if (hv) { hv.t = hv.hold; return true; }
+    if (!S) return false; const hv = S.hoverT.find(h => !h.done); if (hv) { hv.t = hv.hold + 1; return true; }   // + 1: outside the ring the hold drains before it is checked (fix, sky4)
     const pd = S.padTasks.find(p => !p.done); if (pd) { pd.done = true; pd.grp.visible = false; emit('pad', { id: pd.id, need: pd.need, state: 'done', tag: pd.tag }); return true; }
     if (S.gateAct) { passGate(S.gateAct); return true; }
     const L = S.sl; if ((L.state === 'attached' || L.state === 'pinned') && L.zones.length) { const z = L.zones[0]; L.state = 'delivered'; S.slAttached = false; if (L.obj) L.obj.position.set(z.x, z.y, z.z); emit('sling', { state: 'delivered', hp: L.hp, x: z.x, y: z.y, z: z.z }); return true; }
