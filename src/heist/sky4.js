@@ -920,7 +920,7 @@
     const jg = kit.geo(); jg.col('#ffffff').box(0, 0, -0.1, 1.0, 0.18, 0.5).box(0, 0.18, 0.12, 1.0, 0.6, 0.14); const jgeo = kit.mesh(jg, 'paint').geometry; K.disp.push(jgeo);
     const jaws = C4.map(c => { const j = new T.Mesh(jgeo, jawMat); j.position.set(gh.x + c[0] * 0.86, y + 0.45, gh.z + c[1] * 0.86); j.rotation.y = c[2]; j.userData.rlSkip = true; j.castShadow = true; K.world.scene.add(j); K.props.push(j); return j; });
     // the club's two searchlights sweep the sky (additive cones)
-    const cg = new T.CylinderGeometry(0.35, 6.5, 170, 16, 1, true); cg.translate(0, 85, 0);
+    const cg = new T.CylinderGeometry(6.5, 0.35, 170, 16, 1, true); cg.translate(0, 85, 0);   // narrow at the lamp, wide in the sky
     { const pos = cg.attributes.position, col = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) { const f = Math.pow(1 - pos.getY(i) / 170, 1.8); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = f; } cg.setAttribute('color', new T.BufferAttribute(col, 3)); }   // the beam fades along its length
     const cm = new T.MeshBasicMaterial({ color: 0xbfd8ff, vertexColors: true, transparent: true, opacity: 0.055, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }); K.disp.push(cg, cm);
     const beams = [[gh.x - 34, gh.y + 11.5, gh.z + 50], [gh.x + 30, gh.y + 8.5, gh.z + 22]].map(p => { const b = new T.Mesh(cg, cm); b.position.set(p[0], p[1], p[2]); b.userData.rlSkip = true; b.renderOrder = 6; K.world.scene.add(b); K.props.push(b); return b; });
@@ -1062,7 +1062,8 @@
   function filmBoard(k, cam) {
     const P = heliP(), pp = podP(), mid = [(P[0] + pp[0]) / 2, (P[1] + pp[1]) / 2, (P[2] + pp[2]) / 2];
     if (k < 0.45) { const e = k / 0.45, a = P[3] + 0.9 + 0.3 * e; camSet(cam, [pp[0] + Math.sin(a) * 8, pp[1] + 1.5 + 2 * e, pp[2] + Math.cos(a) * 8], [pp[0], pp[1] + 5 + 4 * e, pp[2]], 62); }
-    else { const e = easeIO((k - 0.45) / 0.55), a = P[3] + 1.4 + 0.5 * e; camSet(cam, [mid[0] + Math.sin(a) * 30, mid[1] - 4 + 3 * e, mid[2] + Math.cos(a) * 30], [mid[0], mid[1] + 1 + 3 * e, mid[2]], 50); }
+    else { const e = easeIO((k - 0.45) / 0.55), a = P[3] + 1.4 + 0.5 * e, up = [lerp(pp[0], P[0], 0.62), lerp(pp[1], P[1], 0.62), lerp(pp[2], P[2], 0.62)];   // on the climbers, NESHER's door above them
+      camSet(cam, [up[0] + Math.sin(a) * 21, up[1] - 2 + 2 * e, up[2] + Math.cos(a) * 21], [up[0], up[1] + 1.5 * e, up[2]], 52); }
   }
 
   /* ================================================================================================================
@@ -1182,7 +1183,7 @@
       yield* gatesRun('sk_o_port', ROUTE.port, 'po');
       // the Director's gunship rises from behind GOLDEN PELICAN's bridge
       const d = fl.air({ kind: 'director', at: { x: 500, y: 26, z: 3245, h: PI }, ai: 'flee', hostile: false, hp: 2200, tag: 'dir', faction: 'gardener', speed: 20, path: [[500, 80, 3150]] });
-      K.dir = d; K.dirTaken = false; K.salvo = { t: 4, st: 'idle' };
+      K.dir = d; K.dirTaken = false; K.salvo = { t: 4, st: 'idle' }; dirBeam();
       yield* film('director', 9, filmDirector, [['director', 'sk_dr1', R], ['hadar', 'sk_dr2'], ['director', 'sk_dr3', R], ['ido', 'sk_dr4']]);
       d.path = null; d.ai = 'boss'; d.hostile = true; if (d.y < 70) d.y = 70;
       // in the gunner seat NESHER circles the port by herself
@@ -1222,8 +1223,12 @@
     if (!K.deck && on) { const T = K.H.T, g = new T.Group(); const rg = new T.RingGeometry(0.86, 1, 48); rg.rotateX(-PI / 2); const bg = new T.CylinderGeometry(1, 1, 1, 24, 1, true); bg.translate(0, 0.5, 0);
       const m1 = new T.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false }), m2 = new T.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
       const ring = new T.Mesh(rg, m1); ring.scale.setScalar(DECK.r); ring.renderOrder = 8; const beam = new T.Mesh(bg, m2); beam.scale.set(DECK.r * 0.9, 90, DECK.r * 0.9); beam.renderOrder = 7; g.add(ring, beam);
-      g.position.set(DECK.x, DECK.y + 0.08, DECK.z); g.traverse(o => { o.userData.rlSkip = true; }); K.world.scene.add(g); K.props.push(g); K.disp.push(rg, bg, m1, m2); K.deck = { g, ring, beam }; }
-    if (K.deck) K.deck.g.visible = !!on;
+      g.position.set(DECK.x, DECK.y + 0.08, DECK.z); g.traverse(o => { o.userData.rlSkip = true; }); K.world.scene.add(g); K.props.push(g); K.disp.push(rg, bg, m1, m2);
+      // the deck floodlights' pool round the pad (additive, no light): it stays on after the set-down so the POD reads at night
+      const pg = new T.CircleGeometry(1, 40); pg.rotateX(-PI / 2); { const pos = pg.attributes.position, col = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) { const r = hyp(pos.getX(i), pos.getZ(i)), f = Math.pow(1 - Math.min(1, r), 1.6); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = f; } pg.setAttribute('color', new T.BufferAttribute(col, 3)); }
+      const pm = new T.MeshBasicMaterial({ color: 0xffc890, vertexColors: true, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false }); const pool = new T.Mesh(pg, pm); pool.scale.setScalar(DECK.r * 1.5); pool.position.set(DECK.x, DECK.y + 0.06, DECK.z); pool.userData.rlSkip = true; pool.renderOrder = 6; pool.visible = false; K.world.scene.add(pool); K.props.push(pool); K.disp.push(pg, pm);
+      K.deck = { g, ring, beam, pool }; }
+    if (K.deck) { K.deck.g.visible = !!on; K.deck.pool.visible = !!on || !!(K.flags && K.flags.delivered); }
   }
   // the Director's salvos at the POD (phase 3): a warning, then four rockets at where it will be; a dodge of ~8 m clears them
   function salvoTick(dt) {
@@ -1237,6 +1242,22 @@
       if (fx) { fx.explosion(a[0], a[1], a[2], { r: 5 }); fx.burst('smoke', a[0], a[1], a[2], { n: 4, size: 4, life: 2, speed: 2 }); } sfx('explSmall', { x: a[0], y: a[1], z: a[2] });
       if (dd < 7.5) { const hp = Math.max(0.12, L.hp - 0.075 * (1 - dd / 7.5) - 0.02); L.hp = hp; S.stats.podHp = hp; try { K.pod.setDamage(1 - hp); } catch (e) {} if (fx) fx.burst('spark', L.p.x, cy, L.p.z, { n: 18, speed: 10, life: 0.6, size: 0.35 }); sfx('hitMetal', { x: L.p.x, y: cy, z: L.p.z, intensity: 1 }); K.flags.salvoHits = (K.flags.salvoHits || 0) + 1; }
       else { try { F().say('gefen', tx('sk_dr11'), { bark: true }); } catch (e) {} K.flags.salvoMiss = (K.flags.salvoMiss || 0) + 1; } }
+  }
+  // the Director's searchlight (our own mesh, not a child of HFly's rig): it finds the POD, and burns red while he locks on
+  function dirBeam() {
+    if (K.dirBeam) return; const T = K.H.T, g = new T.CylinderGeometry(0.075, 0.004, 1, 14, 1, true); g.translate(0, 0.5, 0);
+    { const pos = g.attributes.position, col = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) { const f = Math.pow(1 - pos.getY(i), 1.5); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = f; } g.setAttribute('color', new T.BufferAttribute(col, 3)); }
+    const m = new T.MeshBasicMaterial({ color: 0xfff0cc, vertexColors: true, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+    const b = new T.Mesh(g, m); b.userData.rlSkip = true; b.renderOrder = 6; b.visible = false; b.frustumCulled = false; K.world.scene.add(b); K.props.push(b); K.disp.push(g, m);
+    K.dirBeam = { b, m, up: new T.Vector3(0, 1, 0), v: new T.Vector3(), t: 0 };
+  }
+  function dirBeamTick(dt) {
+    const B = K.dirBeam; if (!B) return; const d = K.dir, on = !!(d && d.alive && !K.dirTaken); B.b.visible = on; if (!on) return;
+    const S = F().debug(); B.t += dt; let tx_ = d.x + Math.sin(d.h || 0) * 30, ty = d.y - 40, tz = d.z + Math.cos(d.h || 0) * 30;
+    if (S && S.sl && (S.sl.state === 'attached' || S.sl.state === 'pinned') && !K.film) { const L = S.sl.p, w = 1.6 * Math.sin(B.t * 1.3); tx_ = L.x + w; ty = L.y - HANG; tz = L.z + w * 0.6; }
+    B.v.set(tx_ - d.x, ty - (d.y - 1.2), tz - d.z); const len = Math.min(130, Math.max(20, B.v.length() + 25)); B.v.normalize();
+    B.b.position.set(d.x, d.y - 1.2, d.z); B.b.quaternion.setFromUnitVectors(B.up, B.v); B.b.scale.setScalar(len);
+    const lock = K.salvo && K.salvo.st === 'warn'; B.m.color.setHex(lock ? (((B.t * 8) | 0) & 1 ? 0xff3020 : 0xff8060) : 0xfff0cc); B.m.opacity = lock ? 0.26 : 0.16;
   }
   // the Director's way out: a scripted wreck-in-progress that limps out to sea (he lives: the outro needs him)
   function dirTakeover() {
@@ -1256,7 +1277,7 @@
   }
   function ddFree() { const Q = K.dd; K.dd = null; if (Q && Q.rig) { try { if (Q.rig.group.parent) Q.rig.group.parent.remove(Q.rig.group); Q.rig.dispose && Q.rig.dispose(); } catch (e) {} } }
   function escTick(dt) {
-    if (K.dd) ddTick(dt);
+    if (K.dd) ddTick(dt); dirBeamTick(dt);
     if (K.failed) return;
     if (K.cp === 'port' && K.dir && !K.dirTaken) { const d = K.dir; if (d.ai === 'boss' && (!d.alive || d.dying || d.hp <= d.maxHp * 0.12)) dirTakeover(); else if (!K.film) salvoTick(dt); }
     if (K.relT !== undefined && K.relT !== null) { K.relT -= dt * fastK(); if (K.relT <= 0) { K.relT = null; if (!K.flags.delivered) fail('podLost'); } }
@@ -1277,18 +1298,23 @@
     else { const e = (k - 0.55) / 0.45; camSet(cam, [P[0] - fx * 24 - lx * 9, P[1] - 15 + 7 * e, P[2] - fz * 24 - lz * 9], [P[0] + fx * 240, P[1] - 90, P[2] + fz * 240], 54); }
   }
   function filmDirector(k, cam) {
-    const d = K.dir, P = heliP(); if (d && d.alive) { d.y = lerp(26, 82, sstep(0.05, 0.75, k)); d.x = lerp(500, 470, sstep(0.3, 1, k)); }
+    const d = K.dir, P = heliP(); if (d && d.alive) { d.y = lerp(26, 82, sstep(0.05, 0.75, k)); d.x = lerp(500, 470, sstep(0.3, 1, k)); d.h = Math.atan2(P[0] - d.x, P[2] - d.z); }
     const Q = d && d.alive ? [d.x, d.y, d.z] : [480, 80, 3200];
-    if (k < 0.6) { const e = k / 0.6, a = Math.atan2(Q[0] - P[0], Q[2] - P[2]); camSet(cam, [P[0] - Math.sin(a) * 10 + Math.cos(a) * 6, P[1] + 3, P[2] - Math.cos(a) * 10 - Math.sin(a) * 6], [Q[0], Q[1] + 1, Q[2]], lerp(28, 22, e)); }
-    else { const e = (k - 0.6) / 0.4, h = d ? d.h || PI : PI; camSet(cam, [Q[0] + Math.sin(h + 0.6) * (26 - 6 * e), Q[1] + 1.5, Q[2] + Math.cos(h + 0.6) * (26 - 6 * e)], [Q[0], Q[1] + 1.5, Q[2]], 40); }
+    if (k < 0.5) { const e = k / 0.5; camSet(cam, [455 - 6 * e, 24 + 5 * e, 3200 - 4 * e], [Q[0], Q[1] + 1.5, Q[2]], lerp(46, 40, e)); }   // from GOLDEN PELICAN's deck, looking up as he rises past the bridge
+    else { const e = easeIO((k - 0.5) / 0.5), a = Math.atan2(P[0] - Q[0], P[2] - Q[2]), bk = 22 - 5 * e;   // over his shoulder: NESHER and the POD far off over the port
+      camSet(cam, [Q[0] - Math.sin(a) * bk + Math.cos(a) * 7, Q[1] + 4.5, Q[2] - Math.cos(a) * bk - Math.sin(a) * 7], [Q[0] + Math.sin(a) * 90, lerp(Q[1], P[1], 0.25), Q[2] + Math.cos(a) * 90], 42); }
   }
+  // a: alongside the smoking gunship as it turns for the sea; b: from NESHER's door, the smoke trail going away
   function filmDirOut(k, cam) {
-    const Q = K.dd, P = heliP(); if (!Q) return; const e = easeIO(k);
-    camSet(cam, [lerp(P[0], Q.x0, 0.25) + 8, lerp(P[1], Q.y0, 0.3) + 6, lerp(P[2], Q.z0, 0.25) - 10], [Q.x, Q.y + 1, Q.z], lerp(40, 26, e));
+    const Q = K.dd, P = heliP(); if (!Q) return;
+    if (k < 0.55) { const e = k / 0.55, h = Q.h; camSet(cam, [Q.x - Math.sin(h) * (16 + 8 * e) + Math.cos(h) * 10, Q.y + 3 + 2 * e, Q.z - Math.cos(h) * (16 + 8 * e) - Math.sin(h) * 10], [Q.x, Q.y + 1, Q.z], 48); }
+    else { const e = easeIO((k - 0.55) / 0.45); camSet(cam, [P[0] + 2, P[1] + 1.2, P[2] + 2], [Q.x, Q.y + 1, Q.z], lerp(36, 20, e)); }
   }
+  // a: the POD on GOLDEN PELICAN's deck pad, from above the rail; b: the crane-up, the ship, the POD and NESHER over it at dawn
   function filmDeck(k, cam) {
-    const pp = podP(), P = heliP(), e = easeIO(k);
-    camSet(cam, [pp[0] - 13 + 4 * e, DECK.y + 1.6 + 1.2 * e, pp[2] + 9 - 2 * e], [lerp(pp[0], P[0], 0.35 * e), lerp(pp[1] + 1.4, P[1], 0.45 * e), lerp(pp[2], P[2], 0.35 * e)], lerp(50, 56, e));
+    const pp = podP(), P = heliP();
+    if (k < 0.5) { const e = easeIO(k / 0.5); camSet(cam, [pp[0] - 5.5 + 1.5 * e, pp[1] + 3.4 - 0.6 * e, pp[2] + 6.5 - 0.5 * e], [pp[0], pp[1] + 1.2, pp[2]], 50); }
+    else { const e = easeIO((k - 0.5) / 0.5); camSet(cam, [pp[0] - 20 + 4 * e, pp[1] + 7 + 13 * e, pp[2] + 24], [lerp(pp[0], P[0], 0.4), lerp(pp[1] + 2, P[1], 0.4), lerp(pp[2], P[2], 0.4)], 50); }
   }
 
   /* ======================================================================= test hooks */
