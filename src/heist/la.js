@@ -42,7 +42,7 @@
      linear), also set as scene.background when a scene is given; the last capture is kept until dispose.
    HLA.LM (the landmark table of Shared conventions, exact; extras: greenhouse, runwayX, yardSize, freeway7, sunwheel,
      skybridge, stadium, centuryCity), HLA.BOUNDS, HLA.T { fast, bot, god }, HLA.active, HLA.phase ('off' | 'building' |
-     'ready'), HLA.world, HLA.stats() -> { tiles (visible), boxes, towers, cols, palms, trees, lamps, cars, steps, roads },
+     'ready'), HLA.world, HLA.stats() -> { tiles (visible), boxes, towers, cols, palms, trees, lamps, stacks, cranes, cars, steps, roads },
      HLA.minimap, HLA.update, HLA.ground / solids / ray / washD / washX / footZ / coastX / fwyNear (map functions).
 
    THE MAP (7 x 7 km + a horizon ring to 16.5 km): the flat basin on a 100 m street grid (arterials every 6th street,
@@ -50,14 +50,17 @@
      pads, COBRA TOWER from HTower.PLAN with slabs, core, pad and crane), Century City, the hills to the north with 5 ridge
      roads and villas, the canyon to the LZ, THE ORCHID + greenhouse + POD, the sign, the observatory, THE 99 and THE 7
      freeways with an interchange, THE WASH (concrete channel, low-flow water, bridges, the yard's ramp), JACKAL SALVAGE
-     from HYard.PLAN, the garage, the rail yard, the stadium (THE BOWL), the golf course, the port (quay, gantry cranes,
-     containers, the GOLDEN PELICAN with its pad), the coast (beach, surf, the pier with the SUNWHEEL), the airport
+     from HYard.PLAN, the garage, the rail yard, the stadium (THE BOWL), the golf course, the port (a dense terminal: 202
+     blocks of stacked containers on the container grid, one instance per column, cut into boxes / seams / doors by a stack
+     shader; 10 gantry cranes, high masts with floodlight pools at night, the rail spur; GOLDEN PELICAN alongside with full
+     deck bays fore and aft of her pad; the wash's mouth filled by the tide), the coast (beach, surf, the pier with the SUNWHEEL), the airport
      (runway, apron, terminal, tower, hangars, the jet), billboards, far ranges, three airliners far away.
      Far: a 2048 px bake of the whole map + a night light bake (sodium / LED / windows); near (within 3.2 x the near radius):
      the street grid drawn analytically in the ground shader (asphalt, lane paint, crosswalks, stop bars, kerbs, parkway
      strips, lamp pools). Facades by shader (window grids by style, lit at random at night, shop bands).
      Street level (camera under 110 m high / 80 m med-low): the kit's lamps, LED lamps, signals, fan palms, jacarandas,
-     parked cars, cars driving the grid; the far LOD palms / trees step aside where the real ones stand.
+     bus stops, hydrants, parked cars, cars driving the grid, people walking the sidewalks (high); the far LOD palms / trees
+     step aside where the real ones stand.
 
    DIFFERENCES FROM THE SPEC (what callers must know)
    - build slices are <= 9 ms (spec: <= 12). A second build() also applies q.
@@ -65,12 +68,23 @@
    - backdrop(scene, o): o.size and o.y (metres above the landmark) are extra; `from` also takes [x, y, z].
    - world.jet.move takes pitch (nose up +) and roll; world.jet.park() puts it back on its stand.
    - skirmish: no fleeing traffic; fighters are simple instanced figures (no rigs).
-   - Near the ground: no people on the sidewalks, no bus stops; storefronts are the shop band of the facade shader (lit
-     at night), no readable shop signs. Building colliders are boxes (towers: their bounding prisms).
+   - Near the ground: the people are simple instanced walkers (one mesh, tinted shirts, a step bob; no rigs, high only);
+     storefronts are the shop band of the facade shader (lit at night), no readable shop signs (street-name signs, bus-stop
+     and billboard ads are the kit's). Building colliders are boxes (towers: their bounding prisms).
    - Facades have no parallax interiors (a lit / unlit window grid with blinds); the marine layer is the look's haze.
    - The day / night light switch is the kit's lamp level (HLAKit.U.lamp); there are no real lights in the map (fx owns
      the 4 / 2 / 0 point lights).
-   - Measured (stepped headless Chromium, software GL, 960 x 540; frame ms there are not GPU numbers): see BUDGETS below.
+
+   BUDGETS (measured: stepped headless Chromium, ANGLE software GL, 960 x 540 / the phone 844 x 390; draw calls / triangles
+   per frame INCLUDING the shadow pass; frame ms there are software-rendered, not GPU numbers, so the CPU side is given)
+                 downtown 150 m    street (downtown)  residential      hills           port            street drive (3 stops x noon/dusk/night)
+     high        158 / 904k        176 / 1.08M        148 / 1.04M      74 / 168k       52 / 286k       138-176 / 0.72-1.15M
+     med (phone) 129 / 544k        139 / 662k         112 / 585k       68 / 130k       42 / 174k       101-136 / 0.46-0.62M
+     low         81 / 322k         84 / 334k          74 / 337k        47 / 73k        24 / 114k       (shadows off)
+   HFly's bot course on this world (gates, dogfight, ground units, hover over THE ORCHID, sling to the ship, land at the
+   airport): done, 0 crashes; worst frame high 238 calls / 819k, phone 209 / 534k. world.update (CPU, all tiers): 0.2-0.5 ms.
+   build 1.6 s (low) - 2.9 s (high), 734 slices. Textures: the bakes 27 MB (low 7 MB) + the kit's 23 / 12 / 11 MB.
+   Point lights in the map: 0 (fx owns 4 / 2 / 0). Shadows: high + med (the sun's 170 m box), off on low.
 */
 (function () {
   'use strict';
@@ -1838,7 +1852,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const K = kit(); if (K && R.scene) { R.wrecks = R.wrecks || []; let w = R.wrecks.find(q => !q.userData.busy); if (!w && R.wrecks.length < 4) { w = K.prop('wreck', { kind: R.wrecks.length % 5, rust: 0.5 }); R.scene.add(w); R.wrecks.push(w); }
         if (w) { w.userData.busy = true; w.visible = true; w.position.set(x, ground(x, z), z); w.rotation.y = Math.random() * TAU; s.wreck = w; } }
       SK.push(s); return { stop() { s.stopped = true; if (s.wreck) { s.wreck.visible = false; s.wreck.userData.busy = false; s.wreck = null; } }, get active() { return !s.stopped; } }; },
-    stats() { const vis = R.tiles ? R.tiles.filter(t => t.mesh && t.mesh.visible).length : 0; return { tiles: vis, boxes: L.boxes ? L.boxes.length : 0, towers: L.towers ? L.towers.length : 0, cols: L.cols ? L.cols.length : 0, palms: L.palms ? L.palms.length : 0, trees: L.trees ? L.trees.length : 0, lamps: L.lampPos ? L.lampPos.length / 4 : 0, cars: TR.n || 0, steps: R.nSteps || 0, roads: L.roads ? L.roads.nodes.length : 0 }; },
+    stats() { const vis = R.tiles ? R.tiles.filter(t => t.mesh && t.mesh.visible).length : 0; return { tiles: vis, boxes: L.boxes ? L.boxes.length : 0, towers: L.towers ? L.towers.length : 0, cols: L.cols ? L.cols.length : 0, palms: L.palms ? L.palms.length : 0, trees: L.trees ? L.trees.length : 0, lamps: L.lampPos ? L.lampPos.length / 4 : 0, stacks: L.set && L.set.stacks ? L.set.stacks.length : 0, cranes: L.set && L.set.cranes ? L.set.cranes.length : 0, cars: TR.n || 0, steps: R.nSteps || 0, roads: L.roads ? L.roads.nodes.length : 0 }; },
   };
   /* ---- film: HLA.film(name, t seconds) -> one reused { pos: [x, y, z], look: [x, y, z], fov, subject, done, dur } (HFly.cam takes it as
      it is). Keyframes [x, y, z, lookX, lookY, lookZ] eased between; 'approach' also gives the jet's path down to the runway as subject. */
