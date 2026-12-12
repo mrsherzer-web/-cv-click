@@ -282,7 +282,7 @@ const HGarage = (function () {
   #gr-ui .gr-skip { position:absolute; right:3%; bottom:5%; pointer-events:auto; touch-action:none; display:none; padding:8px 16px; border-radius:20px; border:1px solid rgba(255,255,255,.28); background:rgba(10,10,10,.6); color:#fff; font: 700 15px/1 inherit; cursor:pointer; }
   #gr-ui .gr-skip.on { display:block; }
   /* the tutorial card */
-  #gr-ui .gr-tut { position:absolute; left:50%; top:96px; transform:translateX(-50%); width:min(46%, 560px); display:none; padding:10px 14px 11px; border-radius:14px; background:linear-gradient(180deg, rgba(14,18,20,.9), rgba(10,12,14,.82)); border:1px solid rgba(63,193,176,.35); box-shadow:0 6px 22px rgba(0,0,0,.45); }
+  #gr-ui .gr-tut { position:absolute; left:50%; top:112px; transform:translateX(-50%); width:min(46%, 560px); display:none; padding:10px 14px 11px; border-radius:14px; background:linear-gradient(180deg, rgba(14,18,20,.9), rgba(10,12,14,.82)); border:1px solid rgba(63,193,176,.35); box-shadow:0 6px 22px rgba(0,0,0,.45); }
   #gr-ui .gr-tut.on { display:block; }
   #gr-ui .gr-tut header { display:flex; align-items:center; gap:10px; font: 800 12px/1 inherit; letter-spacing:.14em; color:#8fe3d6; }
   #gr-ui .gr-tut header .bar { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden; } #gr-ui .gr-tut header .bar u { display:block; height:100%; width:0; background:#3fc1b0; transition:width .3s; }
@@ -294,7 +294,7 @@ const HGarage = (function () {
   #gr-ui .gr-tut .sk[disabled] { opacity:.45; cursor:default; }
   #gr-ui .gr-tut.ok { border-color:#3fc1b0; } #gr-ui .gr-tut.ok h3::after { content:'✓'; color:#3fc1b0; margin-inline-start:auto; font-size:26px; }
   /* the course clock, countdown and medal card */
-  #gr-ui .gr-clock { position:absolute; left:50%; top:92px; transform:translateX(-50%); display:none; text-align:center; }
+  #gr-ui .gr-clock { position:absolute; left:50%; top:114px; transform:translateX(-50%); display:none; text-align:center; }
   #gr-ui .gr-clock.on { display:block; }
   #gr-ui .gr-clock b { display:block; font: 900 40px/1 var(--title, "Secular One", system-ui); font-variant-numeric: tabular-nums; letter-spacing:.04em; text-shadow:0 2px 0 #000, 0 0 14px rgba(0,0,0,.6); direction:ltr; }
   #gr-ui .gr-clock i { display:block; font: 700 14px/1.2 inherit; font-style:normal; color:#ffcf6e; text-shadow:0 1px 4px #000; margin-top:3px; }
@@ -340,7 +340,7 @@ const HGarage = (function () {
   #gr-ui .gr-bench .btns { margin-top:auto; display:flex; gap:8px; align-items:center; } #gr-ui .gr-bench .btns small { flex:1; color:#8a9391; font: 600 11.5px/1.3 inherit; }
   #gr-ui .gr-bench .btns button { touch-action:none; padding:9px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.06); color:#fff; font: 800 15px/1 inherit; cursor:pointer; }
   #gr-ui .gr-bench .btns button.go { background:#ffb547; color:#1a1206; border-color:#ffb547; }
-  #gr-ui .gr-bench .wn { position:absolute; left:292px; right:500px; bottom:30px; text-align:center; text-shadow:0 2px 10px #000; }
+  #gr-ui .gr-bench .wn { position:absolute; left:292px; right:500px; top:84px; text-align:center; text-shadow:0 2px 10px #000; }
   #gr-ui .gr-bench .wn b { display:block; font: 900 34px/1 var(--title, "Secular One", system-ui); direction:ltr; } #gr-ui .gr-bench .wn i { display:block; margin-top:5px; font: 700 15px/1 inherit; font-style:normal; color:#8fe3d6; letter-spacing:.1em; }
   [dir=rtl] #gr-ui .gr-bench .wn, #gr-ui.rtl .gr-bench .wn { left:500px; right:292px; }
   /* phones: the stage scales down, so everything grows */
@@ -356,7 +356,7 @@ const HGarage = (function () {
   #stage.compact #gr-ui .gr-bench .slots button b { font-size:21px; } #stage.compact #gr-ui .gr-bench .slots button span { font-size:14px; }
   #stage.compact #gr-ui .gr-bench .list { gap:2px; } #stage.compact #gr-ui .gr-bench .list button { font-size:18px; padding:5px 10px; } #stage.compact #gr-ui .gr-bench .list button i { font-size:15px; }
   #stage.compact #gr-ui .gr-bench .stats { grid-template-columns: 100px 1fr 60px; font-size:16px; gap:4px 10px; } #stage.compact #gr-ui .gr-bench .btns small { display:none; } #stage.compact #gr-ui .gr-bench .btns button { font-size:21px; padding:11px 22px; }
-  #stage.compact #gr-ui .gr-bench .wn { left:290px; right:600px; bottom:20px; } #stage.compact #gr-ui .gr-bench .wn b { font-size:40px; }
+  #stage.compact #gr-ui .gr-bench .wn { left:290px; right:600px; top:76px; } #stage.compact #gr-ui .gr-bench .wn b { font-size:40px; }
   #stage.compact #gr-ui.rtl .gr-bench .wn { left:600px; right:290px; }
   .gn-touch #gr-ui kbd { display:none; }
   `;
@@ -765,7 +765,7 @@ const HGarage = (function () {
     const atex = new T.CanvasTexture(cv); atex.encoding = T.sRGBEncoding; atex.anisotropy = 4; const amat = new T.MeshStandardMaterial({ map: atex, roughness: 0.8, metalness: 0.02, alphaTest: 0.5, side: T.DoubleSide }); own.push(atex, amat);
     const MAT = { paint: 'paint', stucco: K.material('stucco', { color: '#ecd8b6' }), block: K.material('concrete', { color: '#b0aa9c', tile: 2.2 }), lot: K.material('concrete', { color: '#bdb7aa', tile: 5 }), slab: K.material('concrete', { color: '#8f8a80', tile: 3 }),
       pad: K.material('concrete', { color: '#a8a296', tile: 4 }), conc: K.mat.concrete, asph: K.mat.asphalt, asph2: K.mat.asphaltOld, kerb: K.mat.kerb, dirt: K.material('dirt', { tile: 7 }), berm: K.material('dirt', { color: '#8a6a4a', tile: 3 }),
-      chain: K.mat.chainlink, glass: K.mat.glass, canopy: K.material('corrugated', { color: '#7a8a80' }), ply: K.mat.plywood, bags: K.material('tarp', { color: '#b8a47a' }), nbr: K.material('stucco', { color: '#d8ccb4' }), atlas: amat };
+      chain: K.mat.chainlink, glass: K.mat.glass, canopy: K.material('corrugated', { color: '#7a8a80' }), ply: K.mat.plywood, bags: K.material('sand', { color: '#cdb98e', tile: 1.4 }), nbr: K.material('stucco', { color: '#d8ccb4' }), atlas: amat };
     const statics = [];
     for (const k in geos) { if (!geos[k].i.length) continue; const m = K.mesh(geos[k], MAT[k] || 'paint'); m.name = 'gr-' + k; if (k === 'dirt' || k === 'lot' || k === 'slab' || k === 'pad' || k === 'asph' || k === 'asph2' || k === 'kerb' || k === 'atlas') m.castShadow = false; if (k === 'nbr' && !hi) m.castShadow = false; scene.add(m); statics.push(m); own.push(m.geometry); }
     const scatter = K.scatter(scat, scene);
@@ -956,7 +956,8 @@ const HGarage = (function () {
   function loadoutsNow() { const lo = {}; try { for (const m of HGun.members()) lo[m.id] = m.actor && m.actor.slots ? m.actor.slots.map(s => s.name) : (m.actor && m.actor.loadout ? m.actor.loadout.slice() : []); } catch (e) {} return lo; }
 
   function benchOpen(onDone) { if (!ui.$ || BENCH.on) return; BENCH.on = true; BENCH.onDone = onDone || null; BENCH.botT = 0; BENCH.changed = 0; BENCH.note = '';
-    try { HGun.freeze(true); } catch (e) {} try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {} try { HGun.hud(false); } catch (e) {}
+    try { HGun.freeze(true); } catch (e) {} try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {} try { HGun.hud(false); HGun.objective(null); } catch (e) {}
+    { const a0 = cur(); if (a0 && hyp(a0.x - P_.turntable[0], a0.z - P_.turntable[2]) < 3.2) { BENCH.back = [a0.id, a0.x, a0.z, a0.h]; try { HGun.teleport(a0.id, 10.0, -3.1, 0, 2.2); } catch (e) {} } else BENCH.back = null; }
     BENCH.ids = HGun.members().map(m => m.id); BENCH.los = loadoutsNow(); const c = cur(); BENCH.mi = Math.max(0, BENCH.ids.indexOf(c ? c.id : 'gefen')); BENCH.slot = 0;
     const el = ui.$.bench; BENCH.el = el; const VK = window.HVilla && HVilla.kit;
     el.innerHTML = '<div class="hd"><b>' + tx('gr_b_title') + '</b><i>' + tx('gr_b_sub') + '</i></div><div class="mem">' + BENCH.ids.map((id, i) => '<button tabindex="-1" data-m="' + i + '"' + (VK && VK.faceCss ? ' style="' + VK.faceCss(id) + '"' : '') + '><i class="pf"></i><div>' + nameOf(id) + '<small></small></div><kbd>' + (i + 1) + '</kbd></button>').join('') + '</div>' +
@@ -993,7 +994,7 @@ const HGarage = (function () {
     else if (k === 'ArrowUp') benchStep(-1); else if (k === 'ArrowDown') benchStep(1);
     else if (k === 'Enter' || k === 'NumpadEnter') benchClose(); }
   function benchClose() { if (!BENCH.on) return; BENCH.on = false; if (BENCH.el) { BENCH.el.classList.remove('on'); BENCH.el.innerHTML = ''; } BENCH.el = null; ttShow(null);
-    M._lo = loadoutsNow(); try { HGun.cam(null); HGun.hud(true); HGun.freeze(false); } catch (e) {} sfx('click'); const f = BENCH.onDone; BENCH.onDone = null; if (f) f(); }
+    M._lo = loadoutsNow(); try { if (BENCH.back) HGun.teleport(BENCH.back[0], BENCH.back[1], BENCH.back[2], 0, BENCH.back[3]); } catch (e) {} BENCH.back = null; try { HGun.cam(null); HGun.hud(true); HGun.freeze(false); if (M._obj) HGun.objective(M._obj); } catch (e) {} sfx('click'); const f = BENCH.onDone; BENCH.onDone = null; if (f) f(); }
   function benchTick(dt) { if (!BENCH.on) return; if (M.T.bot) { BENCH.botT += dt; // the bot: one change for show (a member's second slot), then done
       if (BENCH.botT > 0.6 / FAST() && !BENCH._bot1) { BENCH._bot1 = true; const i = BENCH.ids.indexOf('ido'); if (i >= 0) { BENCH.mi = i; BENCH.slot = 1; benchRender(); benchPick('VESPER 9 x2'); } }
       if (BENCH.botT > 1.6 / FAST()) benchClose(); } }
@@ -1045,7 +1046,8 @@ const HGarage = (function () {
       try { HGun.hold(m.id, [p[0], 0, p[1], h], { walk: !!o.walk }); } catch (e) {} if (o.tp) try { HGun.teleport(m.id, p[0], p[1], 0, h); } catch (e) {} } }
   function releaseAll() { try { for (const m of HGun.members()) HGun.hold(m.id, null); } catch (e) {} }
   function refill(id) { const a = memberA(id || curId()); if (!a || !a.slots) return; for (const s of a.slots) { try { if (s.d && s.d.reserve > 0) s.reserve = Math.max(s.reserve, s.d.reserve); } catch (e) {} } }
-  function setObj(titleKey, lines, at, r) { try { HGun.objective({ title: tx(titleKey), lines: lines || [], at: at || null, r: r || 1.0 }); } catch (e) {} }
+  function clearObj() { M._obj = null; try { HGun.objective(null); } catch (e) {} }
+  function setObj(titleKey, lines, at, r) { M._obj = { title: tx(titleKey), lines: lines || [], at: at || null, r: r || 1.0 }; try { HGun.objective(BENCH.on ? null : M._obj); } catch (e) {} }
 
   /* ---- the speaker camera for the films: over the listeners' shoulders onto whoever talks; a cut when the speaker changes */
   const TC = { on: false, who: null, init: false, wide: null, hold: 0 };
@@ -1060,15 +1062,21 @@ const HGarage = (function () {
         let cx = 0, cz = 0, n = 0; for (const m of HGun.members()) { if (m.id === who || m.actor.away) continue; const d = hyp(m.x - _sp[0], m.z - _sp[2]); if (d < 7.5 && d > 0.6) { cx += m.x; cz += m.z; n++; } }
         if (who !== 'sunny' && M.sunny && !M.sunny.hide) { const d = hyp(M.sunny.x - _sp[0], M.sunny.z - _sp[2]); if (d < 7.5) { cx += M.sunny.x * 2; cz += M.sunny.z * 2; n += 2; } }
         if (n) { cx /= n; cz /= n; } else { cx = W.pos[0]; cz = W.pos[2]; }
-        let dx = _sp[0] - cx, dz = _sp[2] - cz; const d = hyp(dx, dz) || 1; dx /= d; dz /= d; const side = (TC.side || 1);
-        const back = clamp(d * 0.45, 1.1, 2.4); TC.tp.set(_sp[0] - dx * (d + back) * 0.62 - dz * 0.85 * side, 1.66, _sp[2] - dz * (d + back) * 0.62 + dx * 0.85 * side);
-        TC.tl.set(_sp[0] + dz * 0.12 * side, (_sp[1] || 0) + 1.5, _sp[2] - dx * 0.12 * side);
+        // a medium single of the speaker from the listeners' side, 30-40 degrees off their axis (the side that is clear of people)
+        let dx = cx - _sp[0], dz = cz - _sp[2]; const d = hyp(dx, dz) || 1; dx /= d; dz /= d;
+        if (who !== TC.who) { let best = null, bs = -1e9; for (const a of [0.6, -0.6, 1.0, -1.0, 0.3, -0.3]) { const c_ = Math.cos(a), s_ = Math.sin(a), ux = dx * c_ - dz * s_, uz = dz * c_ + dx * s_; let sc = -Math.abs(a) * 2 + (a * (TC.side || 1) < 0 ? 0.5 : 0);
+            const px = _sp[0] + ux * 3.2, pz = _sp[2] + uz * 3.2; // people near the line of sight block it
+            for (const m of HGun.members()) { if (m.id === who) continue; const qx = m.x - _sp[0], qz = m.z - _sp[2], t = clamp((qx * ux + qz * uz) / 3.2, 0, 1); if (t <= 0.05) continue; const ex = _sp[0] + ux * 3.2 * t - m.x, ez = _sp[2] + uz * 3.2 * t - m.z; if (hyp(ex, ez) < 0.55) sc -= 6; }
+            if (who !== 'sunny' && M.sunny && !M.sunny.hide) { const qx = M.sunny.x - _sp[0], qz = M.sunny.z - _sp[2], t = clamp((qx * ux + qz * uz) / 3.2, 0, 1); if (t > 0.05 && hyp(_sp[0] + ux * 3.2 * t - M.sunny.x, _sp[2] + uz * 3.2 * t - M.sunny.z) < 0.55) sc -= 6; }
+            try { const r = M.sp.ray([_sp[0], 1.5, _sp[2]], [px, 1.55, pz], { mode: 'sight', actors: false }); if (r) sc -= 3; } catch (e) {}
+            if (sc > bs) { bs = sc; best = a; } } TC.ang = best === null ? 0.6 : best; TC.side = TC.ang > 0 ? 1 : -1; }
+        { const a = TC.ang || 0.6, c_ = Math.cos(a), s_ = Math.sin(a), ux = dx * c_ - dz * s_, uz = dz * c_ + dx * s_; TC.tp.set(_sp[0] + ux * 3.2, 1.58, _sp[2] + uz * 3.2); TC.tl.set(_sp[0] - uz * 0.1, (_sp[1] || 0) + 1.42, _sp[2] + ux * 0.1); }
         // keep it out of walls: from the speaker's head toward the camera spot
-        try { const r = M.sp.ray([TC.tl.x, TC.tl.y, TC.tl.z], [TC.tp.x, TC.tp.y, TC.tp.z], { mode: 'sight', actors: false }); if (r) { const ex = r.x - TC.tl.x, ey = r.y - TC.tl.y, ez = r.z - TC.tl.z, el = hyp(ex, ey, ez) || 1, k = Math.max(0.6, el - 0.3) / el; TC.tp.set(TC.tl.x + ex * k, TC.tl.y + ey * k, TC.tl.z + ez * k); } } catch (e) {}
-        if (who !== TC.who) { cut = true; TC.side = -(TC.side || 1); }
+        try { const r = M.sp.ray([TC.tl.x, TC.tl.y, TC.tl.z], [TC.tp.x, TC.tp.y, TC.tp.z], { mode: 'sight', actors: false }); if (r) { const ex = r.x - TC.tl.x, ey = r.y - TC.tl.y, ez = r.z - TC.tl.z, el = hyp(ex, ey, ez) || 1, k = Math.max(1.3, el - 0.3) / el; TC.tp.set(TC.tl.x + ex * k, TC.tl.y + ey * k, TC.tl.z + ez * k); } } catch (e) {}
+        if (who !== TC.who) cut = true;
       } else { TC.tp.set(W.pos[0], W.pos[1], W.pos[2]); TC.tl.set(W.look[0], W.look[1], W.look[2]); if (who !== TC.who && TC.who !== undefined && TC.who) cut = true; }
       if (!TC.init || cut) { TC.p.copy(TC.tp); TC.l.copy(TC.tl); TC.init = true; } else { const k = 1 - Math.exp(-dt * 1.6); TC.p.lerp(TC.tp, k); TC.l.lerp(TC.tl, k); }
-      TC.who = who; cam.position.copy(TC.p); cam.position.y += Math.sin(M.t * 0.6) * 0.012; cam.lookAt(TC.l); cam.fov = who ? 38 : (W.fov || 46); cam.updateProjectionMatrix(); }); }
+      TC.who = who; cam.position.copy(TC.p); cam.position.y += Math.sin(M.t * 0.6) * 0.012; cam.lookAt(TC.l); cam.fov = who ? 31 : (W.fov || 46); cam.updateProjectionMatrix(); }); }
   function fixedCam(pos, look, fov, drift) { const p0 = pos.slice(), l0 = look.slice(); let t = 0;
     HGun.cam((dt, cam) => { t += dt; const d = drift || [0, 0, 0]; cam.position.set(p0[0] + d[0] * t, p0[1] + d[1] * t, p0[2] + d[2] * t); cam.lookAt(l0[0], l0[1], l0[2]); cam.fov = fov || 46; cam.updateProjectionMatrix(); }); }
   const CAM = { // fixed shots (shot(name)); [pos, look, fov]
@@ -1131,7 +1139,7 @@ const HGarage = (function () {
   /* ---- plan: Gefen's pitch at the wall, three beats, a choice in each */
   const PLAN_CAMS = { wall: [[-19.5, 1.9, -2.1], [-19.5, 1.9, -5.86], 46], map: [[-19.1, 1.95, -3.7], [-19.1, 1.95, -5.86], 40], group: [[-15.4, 2.0, 1.4], [-20.2, 1.35, -3.0], 54] };
   function planGo() { const fast = M.T.fast; HGun.freeze(true); HGun.hud(false); ui.film(true); M._film = 'plan'; ui.skip(true, () => skipFilm()); M._choices = [];
-    try { HGun.objective(null); } catch (e) {} if (M._wallUse) M._wallUse.enable(false);
+    clearObj(); if (M._wallUse) M._wallUse.enable(false);
     // Gefen at the wall's east side, the others in a loose arc facing it; Sunny leans on the cabinets
     const c = curId(); let i = 0; for (const m of HGun.members()) { if (m.id === 'gefen') { HGun.teleport('gefen', -16.9, -4.7, 0, facing(-16.9, -4.7, -20, -1.6)); continue; } const p = MARKS.wall[i++ % 6]; HGun.teleport(m.id, p[0], p[1], 0, facing(p[0], p[1], -19.2, -5.6)); try { HGun.hold(m.id, [p[0], 0, p[1], facing(p[0], p[1], -19.2, -5.6)]); } catch (e) {} }
     try { HGun.hold('gefen', [-16.9, 0, -4.7, facing(-16.9, -4.7, -20, -1.6)]); } catch (e) {} void c;
@@ -1196,7 +1204,7 @@ const HGarage = (function () {
     sunnyGo([SUNNY.range[0], SUNNY.range[1], facing(SUNNY.range[0], SUNNY.range[1], 0, -14)]);
     setObj('gr_o_title', [tx('gr_o_range')], [0, 0, -11.2], 1.6);
     if (M._rangeZone) { try { M._rangeZone.remove(); } catch (e) {} } M._rangeZone = HGun.zone([-11.3, -17, 11.3, -8.4], () => { if (M.phase === 'range' && !TUT.intro) rangeIntro(); }, { once: true }); }
-  function rangeIntro() { TUT.intro = true; HGun.peace(false); holdOthers(MARKS.audience, null, { walk: false }); try { HGun.objective(null); } catch (e) {}
+  function rangeIntro() { TUT.intro = true; HGun.peace(false); holdOthers(MARKS.audience, null, { walk: false }); clearObj();
     RUN.run([['say', 'sunny', 'gr_r1'], ['say', 'dolev', 'gr_r2'], ['say', 'sunny', 'gr_r3'], ['fn', () => tutStart()]]); }
   function tutStart() { TUT.on = true; TUT.list = tutList(); TUT.i = -1; TUT.done = []; TUT.skipped = []; tutNext(); }
   function tutNext() { const prev = TUT.st; if (prev) { try { if (prev.def.end) prev.def.end(prev); } catch (e) {} for (const it of prev.arms || []) arm(it, false); }
@@ -1307,7 +1315,7 @@ const HGarage = (function () {
     if (!M._leaveSaid) { M._leaveSaid = true; RUN.run([['wait', 0.4], ['say', 'sunny', 'gr_l1'], ['say', 'hadar', 'gr_l2'], ['say', 'sunny', 'gr_l3']]); }
     const best = M.best ? tx('gr_o_best', { t: fmtT(M.best.time), m: tx('gr_m_' + M.best.medal) }) : tx('gr_bestNo');
     setObj('gr_o_title', [tx('gr_o_leave'), { t: tx('gr_o_replay') }, { t: tx('gr_o_rebench') }, { t: best }], [-5.1, 0, 15.4], 1.2); }
-  function leaveFilm() { if (M._film) return; M._film = 'leave'; HGun.freeze(true); HGun.hud(false); ui.film(true); ui.skip(true, () => skipFilm()); try { HGun.objective(null); } catch (e) {}
+  function leaveFilm() { if (M._film) return; M._film = 'leave'; HGun.freeze(true); HGun.hud(false); ui.film(true); ui.skip(true, () => skipFilm()); clearObj();
     holdOthers(MARKS.van, [SUNNY.van[0], SUNNY.van[1]], { all: true, tp: true }); talkCam({ pos: CAM.van[0], look: CAM.van[1], fov: 48 });
     RUN.run([['say', 'gefen', 'gr_x1'], ['say', 'sunny', 'gr_x2'], ['say', 'nehorai', 'gr_x3'], ['say', 'sunny', 'gr_x4'], ['fn', () => leaveDrive()]]); }
   function leaveDrive() { // everyone in (off-screen, in the office), the doors, the van backs out and goes west
@@ -1356,7 +1364,7 @@ const HGarage = (function () {
     if (M.active) M.stop(); opts = opts || {}; if (!H || !H.renderer || !H.T) return false;
     if (!window.HGun || !kit()) { console.warn('HGarage: needs HGun and HLAKit'); return false; }
     const K = kit(); M.H = H; M.o = opts; M.t = 0; M._pt = 0; M.retries = 0; M.result = null; M._doneT = undefined; M._retryT = 0; M._failing = false; M._film = null; M._choices = []; M._uses = []; M._dispose = [];
-    M._wallUse = M._benchUse = M._postUse = M._bellUse = M._vanUse = null; M._leaveSaid = false; M._ending = false; M._leaveT = 0; M._cardT = 0; M._vanGate = null; M._camFollowVan = false; M._coursePending = false; M._goldPlate = null; M._ambT = undefined;
+    M._wallUse = M._benchUse = M._postUse = M._bellUse = M._vanUse = null; M._leaveSaid = false; M._ending = false; M._leaveT = 0; M._cardT = 0; M._vanGate = null; M._camFollowVan = false; M._coursePending = false; M._goldPlate = null; M._ambT = undefined; M._obj = null;
     M.medal = opts.medal || null; M.best = opts.best && opts.best.time ? Object.assign({}, opts.best) : (M._sessBest || null); M.course = null; M.stats = { gags: {}, cardboard: 0 };
     TUT.on = false; TUT.st = null; TUT.intro = false; TUT.list = []; TUT.done = []; TUT.skipped = []; CR.on = false; CR.arms = []; BENCH.on = false; _rs = 12345; M._prev = { interior: H.interior, state: H.state };
     try { if (K.load) K.load(H); } catch (e) {}
