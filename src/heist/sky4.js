@@ -77,6 +77,17 @@
    - Core edits (fix level): fly.js HFly.objective passed plain strings to HHud.setObjective, which reads { t, done }:
      the objective lines showed empty. Fixed in fly.js (noted in its header). la.js: on low the salvage yard's car
      stacks (~80k tris) are culled past 420 m (was 650 m): the airwar view over the yard went over the low budget.
+
+   ======================================================================================= MEASURED (SwiftShader, stepped)
+   Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
+   HLAKit fx's ring, capped at 256 / 128 / 64 by construction.
+     high he      takeoff 225 / 1.04M / 12 / 1875 / 4      airwar 356 / 1.09M / 18 / 1793 / 4   (budget 450 / 1.5M / 44 / 3000 / 4)
+     phone med en takeoff 194 / 498k  /  7 / 1200 / 2      airwar 245 / 610k  / 17 / 1404 / 2   (budget 260 / 700k / 26 / 1500 / 2)
+     low he       takeoff 126 / 313k  /  4 /  598 / 0      airwar 139 / 340k  /  5 /  599 / 0   (budget 160 / 350k / 16 /  600 / 0)
+   Real-speed length (the bot at game speed, no skips): takeoff 190 s (lift film 10 s, rings 16-88 s, pick-up 88-131 s,
+   the Queen 131-176 s with the down film); airwar 276 s (war film 12 s, jobs 38-122 s, canyon 122-257 s, drop film
+   257-266 s). The real-input runs flew the rings in 71-122 s and the pick-up in 39-45 s, near the bot's pace; a first
+   play with the Queen, retries and the dialogue is likely 4-6 min for takeoff and 6-9 min for airwar.
 */
 (function () {
   'use strict';
