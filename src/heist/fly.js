@@ -115,7 +115,7 @@
     fl_help: 'עכבר — לאן טסים · W/S קדימה/אחורה · A/D הצידה · רווח למעלה · Shift למטה · לחצן שמאלי מיניגאן · ימני רקטות · F נורים · E נחיתה · V מצלמה · C מושב · G וו',
     fl_helpT: 'שמאל: טסים · גוררים בצד ימין: מכוונים · ▲▼ גובה · הכפתור האדום יורה',
     fl_helpG: 'עכבר — מכוונים · לחצן שמאלי מיניגאן · C חזרה לטייס',
-    fl_t_gun: 'אש', fl_t_rkt: 'רקטות', fl_t_flr: 'נורים', fl_t_seat: 'מושב', fl_t_hook: 'וו', fl_t_land: 'נחיתה', fl_t_cam: 'מצלמה', fl_t_use: 'פעולה',
+    fl_t_gun: 'אש', fl_t_rkt: 'רקטות', fl_t_flr: 'נורים', fl_t_seat: 'מושב', fl_t_hook: 'מנוף', fl_t_land: 'נחיתה', fl_t_cam: 'מצלמה', fl_t_use: 'פעולה',
     fl_f_jackal: 'התנים', fl_f_cobra: 'הקוברות', fl_f_gardener: 'הגננים', fl_f_enemy: 'אויב',
     // the door gunner's calls (variants split by |)
     fl_g_air: 'מסוק בשעה {n}!|יש לנו חברה, שעה {n}!|מסוק שלהם, שעה {n}. שלי.', fl_g_ground: 'יורים עלינו מלמטה, שעה {n}!|מקלע על הגג, שעה {n}!|למטה, שעה {n}. מטפל.',
@@ -270,9 +270,9 @@
     const K_ = kit(), T = TH; if (MAT.r === (K_ && K_._r) && MAT.disc) return MAT;
     MAT.r = K_._r; MAT.list = [];
     MAT.discMake = (nb) => { const m = K_.shader({ transparent: true, depthWrite: false, side: T.DoubleSide, depthA: false,
-      uniforms: { uA: { value: 0 }, uPh: { value: 0 }, uC: { value: new T.Color(0.05, 0.05, 0.055) }, uN: { value: nb } },
+      uniforms: { uA: { value: 0 }, uPh: { value: 0 }, uC: { value: new T.Color(0.05, 0.05, 0.055) }, uN: { value: nb }, uL: { value: 1 } },
       vertexShader: 'varying vec2 vP; void main() { vP = uv; vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * mvPosition; }',
-      fragmentShader: 'uniform float uA; uniform float uPh; uniform float uN; uniform vec3 uC; varying vec2 vP;\nvoid main() { float r = length( vP ); if ( r > 1.0 || r < 0.045 ) discard; float a = atan( vP.y, vP.x );\nfloat lob = pow( 0.5 + 0.5 * cos( ( a - uPh ) * uN ), 2.5 ); float lob2 = pow( 0.5 + 0.5 * cos( ( a + uPh * 0.37 ) * uN ), 6.0 );\nfloat al = uA * ( 0.085 + 0.25 * lob + 0.08 * lob2 ) * smoothstep( 1.0, 0.95, r ) * smoothstep( 0.045, 0.1, r ) * ( 0.55 + 0.45 * r );\nfloat tip = smoothstep( 0.925, 0.955, r ) * smoothstep( 0.995, 0.97, r );\nvec3 col = mix( uC, uC * vec3( 9.0, 7.0, 1.2 ), tip * 0.8 ); al += uA * tip * 0.2;\ngl_FragColor = vec4( col, al ); }' });
+      fragmentShader: 'uniform float uA; uniform float uPh; uniform float uN; uniform float uL; uniform vec3 uC; varying vec2 vP;\nvoid main() { float r = length( vP ); if ( r > 1.0 || r < 0.045 ) discard; float a = atan( vP.y, vP.x );\nfloat lob = pow( 0.5 + 0.5 * cos( ( a - uPh ) * uN ), 2.5 ); float lob2 = pow( 0.5 + 0.5 * cos( ( a + uPh * 0.37 ) * uN ), 6.0 );\nfloat al = uA * ( 0.085 + 0.25 * lob + 0.08 * lob2 ) * smoothstep( 1.0, 0.95, r ) * smoothstep( 0.045, 0.1, r ) * ( 0.55 + 0.45 * r );\nfloat tip = smoothstep( 0.925, 0.955, r ) * smoothstep( 0.995, 0.97, r );\nvec3 col = mix( uC, uC * vec3( 9.0, 7.0, 1.2 ), tip * 0.55 * uL ); al += uA * tip * 0.09 * uL;\ngl_FragColor = vec4( col, al ); }' });
       MAT.list.push(m); return m; };
     MAT.disc = true;
     MAT.lamp = K_.shader({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, depthA: false,
@@ -461,6 +461,7 @@
     rig.rotor.rotation.x = (st.tiltX || 0); rig.rotor.rotation.z = (st.tiltZ || 0);
     if (rig.tailSpin) { rig.tailSpin.rotation.x = rig.ang * 4.3; if (rig.tailDisc) { const u = rig.tailDisc.material.uniforms; u.uPh.value = -rig.ph * 1.7; u.uC.value.copy(rig.disc.material.uniforms.uC.value); rig.tailDisc.scale.y = 0.001; } }
     for (const gk of ['L', 'R']) { const gn = rig.guns && rig.guns[gk]; if (gn && gn.spin) { gn.barrels.rotation.z += gn.spin * 40 * dt; } }
+    if (st.night !== undefined) { const lk = 1 - 0.85 * sat(st.night); for (const d of [rig.disc, rig.tailDisc]) if (d && d.material.uniforms && d.material.uniforms.uL) d.material.uniforms.uL.value = lk; } // the painted tips catch no light at night
     if (rig.lamps) { const u = rig.lamps.material.uniforms; u.uT.value = st.t !== undefined ? st.t : (u.uT.value + dt); u.uK.value = rig.lampK = lerp(0.9, 3.2, sat(st.night === undefined ? 0.5 : st.night)); u.uLand.value = rig.land = st.land || 0; }
     if (rig.sticks) { rig.sticks.rotation.x = (st.stickY || 0) * 0.1; rig.sticks.position.x = -(st.stickX || 0) * 0.04; rig.colls.rotation.x = -0.25 + (st.coll === undefined ? 0.4 : st.coll) * 0.3; }
     if (rig.pc) { rig.panelT -= dt; if (rig.panelT <= 0 && (st.panel || st.cockpit)) { rig.panelT = st.cockpit ? 0.1 : 0.7; drawPanel(rig, st.panel || null); } }
@@ -688,7 +689,8 @@
     if (F.T.bot) { H.mouse.dx = H.mouse.dy = 0; S.wheel = 0; return; }
     const mv = H.moveInput(); I.fwd = -mv.y; I.side = mv.x;
     if (!touch) {
-      const k = F.sens * fovK(); I.lookX = -H.mouse.dx * k; I.lookY = -H.mouse.dy * k * (F.invertY ? -1 : 1); H.mouse.dx = H.mouse.dy = 0;
+      // a jump of hundreds of px in one frame is the browser's pointer-lock spike (the cursor re-centred), not a hand: drop it
+      const spike = Math.abs(H.mouse.dx) > 320 || Math.abs(H.mouse.dy) > 320, k = F.sens * fovK(); I.lookX = spike ? 0 : -H.mouse.dx * k; I.lookY = spike ? 0 : -H.mouse.dy * k * (F.invertY ? -1 : 1); H.mouse.dx = H.mouse.dy = 0;
       I.up = (H.key('Space') ? 1 : 0) - (H.key('ShiftLeft', 'ShiftRight') ? 1 : 0); I.startHeld = H.key('Space');
       I.fire = !!(S.mb & 1); I.rocket = !!(S.mb & 2); I.flare = H.pressed('KeyF'); I.hook = H.pressed('KeyG'); I.hookHeld = H.key('KeyG'); I.cam = H.pressed('KeyV') || S.wheel !== 0 && false; I.seat = H.pressed('KeyC'); I.land = H.pressed('KeyE');
       S.wheel = 0;
@@ -752,13 +754,14 @@
     if (!S.grounded && spd > 2) { const k = FM.align * sat((spd - 4) / 22) * (S.slAttached ? 0.7 : 1), a = dpsi * k, ca = Math.cos(a), sa = Math.sin(a), vx = V.x * ca + V.z * sa, vz = -V.x * sa + V.z * ca; V.x = vx; V.z = vz; }
     const sh = Math.sin(S.h), ch = Math.cos(S.h);
     // horizontal: the wanted velocity -> an acceleration (drag compensated) -> the tilt that gives it
-    const dk = FM.drag1 + FM.drag2 * spd; let ax = (c.vx - V.x) * FM.kv + V.x * dk, az = (c.vz - V.z) * FM.kv + V.z * dk;
+    let cvx = c.vx, cvz = c.vz; if (S.grounded) { const m = hyp(cvx, cvz); if (m > 4) { cvx *= 4 / m; cvz *= 4 / m; } } // on the skids: no dragging along the ground
+    const dk = FM.drag1 + FM.drag2 * spd; let ax = (cvx - V.x) * FM.kv + V.x * dk, az = (cvz - V.z) * FM.kv + V.z * dk;
     if (S.slAttached) { ax -= S.slFx * 0.8; az -= S.slFz * 0.8; }
     const amax = G9 * Math.tan(FM.tilt), am = hyp(ax, az); if (am > amax) { ax *= amax / am; az *= amax / am; }
     let pitD = Math.atan2(ax * sh + az * ch, G9), rolD = Math.atan2(-(ax * ch - az * sh), G9);
     // a coordinated bank into the turn at speed (looks right; the alignment above does the turning)
     rolD += clamp(Math.atan2(-S.yawV * spd * 0.85, G9) * 0.9, -FM.bankMax, FM.bankMax) * sat(spd / 15);
-    if (S.grounded && S.liftK < 0.9) { pitD = 0; rolD = 0; }
+    if (S.grounded) { if (S.liftK < 0.9) { pitD = 0; rolD = 0; } else { pitD *= 0.3; rolD *= 0.3; } } // a skid take-off stays nearly level
     // gusts (low-frequency, stronger high up and between towers)
     S.gT += dt; const gk = (0.25 + 0.6 * sat(S.agl / 120)) * (S.o.wind === undefined ? 1 : S.o.wind) * (S.grounded ? 0 : 1);
     const gx = (Math.sin(S.gT * 0.71 + 1.3) + Math.sin(S.gT * 1.93) * 0.5) * gk, gz = (Math.sin(S.gT * 0.53 + 4.1) + Math.sin(S.gT * 2.31 + 2) * 0.5) * gk, gy = Math.sin(S.gT * 1.37 + 0.6) * gk * 0.6;
@@ -769,7 +772,9 @@
     // the disc's normal
     Vs.eu.set(S.pit, S.h, S.rol, 'YXZ'); Vs.q.setFromEuler(Vs.eu); const up = Vs.a.set(0, 1, 0).applyQuaternion(Vs.q);
     // vertical: hold the altitude, or the wanted climb rate; the floor and the look-ahead assists; a soft cushion near the ground
-    let vs = c.vs; if (vs === null || vs === undefined) { if (S.holdReset) { S.altHold = P.y; S.holdReset = false; } vs = clamp((S.altHold - P.y) * 0.9, -5, 5); } else S.holdReset = true;
+    let vs = c.vs;
+    if (S.grounded && (vs === null || vs === undefined)) { vs = hyp(c.vx, c.vz) > 3 && S.rpm > 0.95 && !c.land && !S.frozen ? 3.2 : -1.2; S.holdReset = true; } // on the skids, no collective: it sits; a stick input at full rpm lifts it off gently
+    else if (vs === null || vs === undefined) { if (S.holdReset) { S.altHold = P.y; S.holdReset = false; } vs = clamp((S.altHold - P.y) * 0.9, -5, 5); } else S.holdReset = true;
     S.pull = 0;
     if (!S.grounded && F.assist > 0) {
       if (spd > 12 && S.agl < FM.floor && !c.land) vs = Math.max(vs, (FM.floor - S.agl) * 1.4);
@@ -1685,8 +1690,8 @@
   .fl-b.on { background:rgba(141,255,176,.45); border-color:#fff; } .fl-b.fire { background:rgba(190,30,20,.55); border-color:#ff9a8a; font-size:19px; } .fl-b.fire.on { background:rgba(255,70,50,.85); }
   .fl-b[hidden] { display:none; } .fl-b small { display:block; font-size:10px; opacity:.8; margin-top:2px; }
   #fl-ui.touch .fl-rad { bottom:auto; top:12px; left:auto; right:84px; width:150px; height:150px; } [dir="rtl"] #fl-ui.touch .fl-rad { right:auto; left:84px; }
-  #fl-ui.touch .fl-wp { bottom:auto; top:168px; right:22px; width:210px; font-size:12px; } #fl-ui.touch .fl-wp .row { margin-top:5px; } [dir="rtl"] #fl-ui.touch .fl-wp { right:auto; left:22px; text-align:left; } [dir="rtl"] #fl-ui.touch .fl-wp .pips { justify-content:flex-start; }
-  #fl-ui.touch .fl-sl { top:250px; left:auto; right:30px; } [dir="rtl"] #fl-ui.touch .fl-sl { right:auto; left:30px; } #fl-ui.touch .fl-help { top:auto; bottom:12px; left:40%; white-space:normal; max-width:560px; text-align:center; }
+  #fl-ui.touch .fl-wp { bottom:auto; top:calc(30px + 136px * var(--u, 1)); right:112px; width:210px; font-size:12px; } #fl-ui.touch .fl-wp .row { margin-top:5px; } [dir="rtl"] #fl-ui.touch .fl-wp { right:auto; left:22px; text-align:left; } [dir="rtl"] #fl-ui.touch .fl-wp .pips { justify-content:flex-start; }
+  #fl-ui.touch .fl-sl { top:calc(116px + 136px * var(--u, 1)); left:auto; right:120px; } [dir="rtl"] #fl-ui.touch .fl-sl { right:auto; left:30px; } #fl-ui.touch .fl-help { top:auto; bottom:12px; left:40%; white-space:normal; max-width:560px; text-align:center; }
   .fl-touch #lk-ui .lk-sub, #fl-ui.touch .fl-sub { left:44%; max-width:600px; }
   .fl-stick { position:absolute; width:140px; height:140px; margin:-70px 0 0 -70px; border-radius:50%; box-shadow:inset 0 0 0 3px rgba(255,255,255,.3); display:none; } .fl-stick i { position:absolute; left:40px; top:40px; width:60px; height:60px; border-radius:50%; background:rgba(255,210,63,.6); }
   #fl-ui.touch .fl-spd { left:300px; } #fl-ui.touch .fl-alt { left:870px; } #fl-ui.touch .fl-vs { left:982px; }
