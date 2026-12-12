@@ -140,7 +140,8 @@
    - Core edits (fix level), noted in fly.js's header: HFly.win() finishes a hover task while NESHER is outside its
      ring (the hold drained below its end first: the win never landed); the load's damage is scaled by HFly.diff.dmg
      like the helicopter's; an entity with prio = true is the bot's / auto gunner's first pick (the magnet truck); the
-     route dots are 9 on low and 14 on med (26 on high), each is a draw call. la.js: GOLDEN PELICAN's deck plate was
+     route dots are 9 on low and 14 on med (26 on high), each is a draw call; the test bot steps away from a wall it
+     closes on (it only slowed: rotor strikes in the towers corridor). la.js: GOLDEN PELICAN's deck plate was
      lofted face down (the deck showed the sea from above): rows swapped; on low the salvage yard's car stacks are two
      cars high and the freeways drop the median wall with 6-sided piers (the wash and towers legs over the low budget);
      all noted in its header.
@@ -151,10 +152,19 @@
      high he      takeoff 225 / 1.04M / 12 / 1875 / 4      airwar 356 / 1.09M / 18 / 1793 / 4   (budget 450 / 1.5M / 44 / 3000 / 4)
      phone med en takeoff 194 / 498k  /  7 / 1200 / 2      airwar 245 / 610k  / 17 / 1404 / 2   (budget 260 / 700k / 26 / 1500 / 2)
      low he       takeoff 126 / 313k  /  4 /  598 / 0      airwar 139 / 340k  /  5 /  599 / 0   (budget 160 / 350k / 16 /  600 / 0)
+     high he      lift    259 / 585k  / 12 /  947 / 3      escape 348 / 1.13M / 19 / 1618 / 4
+     phone med en lift    197 / 473k  / 10 /  719 / 2      escape 255 / 627k  / 17 / 1244 / 2
+     low he       lift    126 / 290k  /  6 /  571 / 0      escape 152 / 346k  /  5 /  599 / 0
+     (escape's worst frames: the towers corridor on med, the climb over the city after the Queen's escorts on low.)
    Real-speed length (the bot at game speed, no skips): takeoff 190 s (lift film 10 s, rings 16-88 s, pick-up 88-131 s,
    the Queen 131-176 s with the down film); airwar 276 s (war film 12 s, jobs 38-122 s, canyon 122-257 s, drop film
    257-266 s). The real-input runs flew the rings in 71-122 s and the pick-up in 39-45 s, near the bot's pace; a first
    play with the Queen, retries and the dialogue is likely 4-6 min for takeoff and 6-9 min for airwar.
+   lift 95 s (roof film 0-12 s, strain 12-48 s, tear film 48-55 s, free 55-71 s, board film 71-79 s, done 95 s);
+   escape 463 s (escape film 0-10 s, canyon 10-95 s, towers 95-236 s, wash 236-366 s, port 366-451 s: director film
+   376-385 s, the Director to 400 s, dirOut film 400-407 s, the deck stage 407-451 s; deck film 451-460 s), 0 retries.
+   In the gunner seat (the autopilot flying): lift 67 s, escape 430 s. A first play of escape with the POD, retries and
+   the dialogue is likely 9-14 min; lift 2-4 min.
 */
 (function () {
   'use strict';
@@ -1387,14 +1397,16 @@
   function filmDirOut(k, cam) {
     const Q = K.dd, P = heliP(); if (!Q) return;
     if (k < 0.55) { const e = k / 0.55, h = Q.h; camSet(cam, [Q.x - Math.sin(h) * (16 + 8 * e) + Math.cos(h) * 10, Q.y + 3 + 2 * e, Q.z - Math.cos(h) * (16 + 8 * e) - Math.sin(h) * 10], [Q.x, Q.y + 1, Q.z], 48); }
-    else { const e = easeIO((k - 0.55) / 0.45); camSet(cam, [P[0] + 2, P[1] + 1.2, P[2] + 2], [Q.x, Q.y + 1, Q.z], lerp(36, 20, e)); }
+    else { const e = easeIO((k - 0.55) / 0.45), far = hyp(P[0] - Q.x, P[1] - Q.y, P[2] - Q.z) > 220;   // NESHER far off: a long lens from behind his track instead
+      if (far) camSet(cam, [Q.x0 - Math.sin(Q.h) * 60 + Math.cos(Q.h) * 25, Q.y0 + 14, Q.z0 - Math.cos(Q.h) * 60 - Math.sin(Q.h) * 25], [Q.x, Q.y + 1, Q.z], lerp(40, 24, e));
+      else camSet(cam, [P[0] + 2, P[1] + 1.2, P[2] + 2], [Q.x, Q.y + 1, Q.z], lerp(36, 20, e)); }
   }
   // a: the POD on GOLDEN PELICAN's deck pad, from above the rail; b: the crane-up, the ship, the POD and NESHER over it at dawn
   function filmDeck(k, cam) {
-    const pp = podP(), P = heliP();
+    const pp = podP();
     if (k < 0.5) { const e = easeIO(k / 0.5); camSet(cam, [pp[0] - 5.5 + 1.5 * e, pp[1] + 3.4 - 0.6 * e, pp[2] + 6.5 - 0.5 * e], [pp[0], pp[1] + 1.2, pp[2]], 50); }
-    else { const e = easeIO((k - 0.5) / 0.5), w = hyp(P[0] - pp[0], P[2] - pp[2]) < 60 ? 0.4 : 0;   // NESHER into the frame only while she is over the deck
-      camSet(cam, [pp[0] - 20 + 4 * e, pp[1] + 7 + 13 * e, pp[2] + 24], [lerp(pp[0], P[0], w), lerp(pp[1] + 2, P[1], w), lerp(pp[2], P[2], w)], 50); }
+    else { const e = easeIO((k - 0.5) / 0.5);   // the crane-up stays on the POD: the ship opens out round it (NESHER is in it when she is over the deck)
+      camSet(cam, [pp[0] - 20 + 4 * e, pp[1] + 7 + 13 * e, pp[2] + 24 + 6 * e], [pp[0], pp[1] + 2 + 3 * e, pp[2]], 50 + 6 * e); }
   }
 
   /* ======================================================================= test hooks */
