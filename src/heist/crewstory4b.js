@@ -295,7 +295,7 @@
       if (!cm.noClamp) { const gy = W.ground(o.p[0], o.p[2]) + 0.35; if (o.p[1] < gy) o.p[1] = gy; }
       c.position.set(o.p[0], o.p[1], o.p[2]); c.up.set(0, 1, 0); c.lookAt(o.l[0], o.l[1], o.l[2]);
       if (o.roll) c.rotateZ(o.roll);
-      const near = cm.near || W.view.near, far = cm.far || W.view.far;
+      const near = cm.near || W.view.near, far = this.H.q === 'low' ? Math.min(cm.far || W.view.far, 4500) : cm.far || W.view.far;   // low: the far city goes (the tri budget)
       if (Math.abs(c.fov - o.fov) > 0.01 || c.near !== near || c.far !== far) { c.fov = o.fov; c.near = near; c.far = far; c.updateProjectionMatrix(); }
       if (F.dofOn) { const d = F.dofOn; if (typeof d === 'string') { const a = F.by[d]; if (a) F.fv.set(a.x, a.y + a.hh, a.z); } else if (d.isVector3) F.fv.copy(d); }
       this.focus.x = o.l[0]; this.focus.y = o.l[1]; this.focus.z = o.l[2];
@@ -386,8 +386,10 @@
     group(ids, o) {
       o = o || {};
       const F = this.fl; if (!F) return null; const L = (ids || F.actors.map(a => a.id)).map(i => F.by[i]).filter(a => a && !a.hide); if (!L.length) return null;
-      let cx = 0, cz = 0, cy = 0; for (const a of L) { cx += a.x; cz += a.z; cy += a.y + a.hh; } cx /= L.length; cz /= L.length; cy /= L.length;
-      let R = 0.8; for (const a of L) R = Math.max(R, Math.hypot(a.x - cx, a.z - cz) + 0.5);
+      // o.at { id: [x, z] }: where they will stand (a group still walking in is framed on its marks)
+      const X = a => (o.at && o.at[a.id] ? o.at[a.id][0] : a.x), Z = a => (o.at && o.at[a.id] ? o.at[a.id][1] : a.z);
+      let cx = 0, cz = 0, cy = 0; for (const a of L) { cx += X(a); cz += Z(a); cy += a.y + a.hh; } cx /= L.length; cz /= L.length; cy /= L.length;
+      let R = 0.8; for (const a of L) R = Math.max(R, Math.hypot(X(a) - cx, Z(a) - cz) + 0.5);
       const fov = o.fov || 42, d = clamp(R / Math.tan(fov * Math.PI / 360) * 1.05, 3, 30), hdg = o.from !== undefined ? o.from : 0, up = o.up === undefined ? 1.2 : o.up;
       const p = [cx + Math.sin(hdg) * d, cy + up, cz + Math.cos(hdg) * d], dr = o.drift || 0;
       return { dur: o.dur || 8, near: 0.3, fov, ease: 'lin', shake: 0.01,
@@ -523,7 +525,9 @@
       F.yfn = (x, z) => { if (Math.abs(x - sx1) > 0.8) return undefined; const lx = z - J.z; if (lx < -0.2 || lx > 4.45) return undefined; return lx < 1.3 ? 2.03 : lx > 4.3 ? 0 : lerp(2.03, 0, (lx - 1.3) / 3.0); };
       // cameras of the opening
       const C = {
-        basin: { a: [-1500, 430, 1780], b: [-1240, 380, 1500], la: [260, 150, -260], lb: [240, 150, -240], fov: this.H.q === 'low' ? 42 : 50, dur: 14, ease: 'lin', far: this.H.q === 'low' ? 5200 : 16000 },
+        // low: lower and narrower (HLA shows tiles out to tileR + 0.6 x the height over 60 m: the tri budget)
+        basin: this.H.q === 'low' ? { a: [-1500, 250, 1780], b: [-1260, 225, 1520], la: [260, 175, -260], lb: [240, 175, -240], fov: 36, dur: 14, ease: 'lin', far: 4200 }
+          : { a: [-1500, 430, 1780], b: [-1240, 380, 1500], la: [260, 150, -260], lb: [240, 150, -240], fov: 50, dur: 14, ease: 'lin', far: 16000 },
         fwy: { a: [2180, 34, 250], b: [2080, 30, 285], la: [860, 6, 610], lb: [860, 6, 610], fov: 26, dur: 9, ease: 'lin' },
         // the sign sits in a notch behind a ridge (z -2770, 450 m): seen from high in front
         sign: { a: [-40, 640, -2590], b: [-75, 626, -2606], la: [-100, 398, -2846], lb: [-102, 399, -2846], fov: 26, dur: 9, ease: 'lin', far: 9000 },
@@ -595,8 +599,9 @@
         go(C.door, () => { jet.mode = 'park'; jet.spool = 4; if (kit.lights) kit.lights.visible = false; try { HLA.setTime('morning', fast ? 3 : 50); } catch (e) {} if (kit.door) kit.door.visible = true; if (kit.stairP) kit.stairP.visible = true; stair.on = true; this.sfx('doorLatch', { vol: 0.7 }); this.music('la_day', 0); }), { wait: 3.2 },
         go(C.low, () => this.descend(A, SPOT, sunny)), { wait: 2.2 },
         vo('gefen', 'c4f_la10', {}), vo('yoav', 'c4f_la11'),
-        { wait: 1.2 }, { cond: () => IDS.every(id => !A[id] || !A[id].path), max: 7 }, { wait: 0.4 },
-        { fn: () => { if (this.fl) this.fl.avoid = [{ x: J.x - 15.5, y: 2.6, z: J.z, r: 2.2, far: 45 }]; }, cam: () => this.group(['sunny', 'gefen', 'yoav', 'hadar'], { from: 0.5, fov: 40, up: 0.4, dur: 12 }), gap: 0, wait: 1.2 },
+        { wait: 1.2 },
+        { fn: () => { if (this.fl) this.fl.avoid = [{ x: J.x - 15.5, y: 2.6, z: J.z, r: 2.2, far: 45 }]; }, cam: () => this.group(['sunny', 'gefen', 'yoav', 'hadar'], { from: 1.3, fov: 40, up: 0.4, dur: 12, at: Object.assign({ sunny: [SUN.x, SUN.z] }, SPOT) }), gap: 0, wait: 1.2 },
+        { cond: () => IDS.every(id => !A[id] || !A[id].path), max: 6 },
       ];
       const meet = [
         ['sunny', 'c4f_m1', {}, 'single'], ['gefen', 'c4f_m2', {}, 'single'], ['sunny', 'c4f_m3', {}, 'single'],
