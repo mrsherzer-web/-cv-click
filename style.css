@@ -299,8 +299,9 @@ body {
 @media (prefers-reduced-motion: reduce) { #rotate .rot-ico { animation: none; } }
 
 /* chapter 3 mission picker */
-#crewpick .panel.pick { max-width: 1060px; text-align: center; }
+#crewpick .panel.pick { max-width: 1240px; text-align: center; }
 #crewpick .chapters { margin: 14px 0 16px; }
-#crewpick .chapter { width: 310px; }
-#stage.compact #crewpick .panel.pick { max-width: 1010px; padding-left: 16px; padding-right: 16px; } #stage.compact #crewpick .chapter { width: 300px; }
+#crewpick .chapter { width: 278px; }
+#crewpick .chapter b { font-size: 28px; } #crewpick .chapter small { font-size: 13px; padding: 0 8px; }
+#stage.compact #crewpick .panel.pick { max-width: 1250px; padding-left: 14px; padding-right: 14px; } #stage.compact #crewpick .chapter { width: 282px; } #stage.compact #crewpick .chapter b { font-size: 31px; } #stage.compact #crewpick .chapter small { font-size: 15px; }
 #crewpick .row { display: flex; gap: 12px; justify-content: center; }
