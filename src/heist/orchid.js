@@ -34,8 +34,8 @@
  *     sprint in a Gardener's sight; the door guard checks names (a short dialogue), the kitchen chef hands out trays, the wine wall,
  *     the back stair up. Going loud is always allowed: the jackets come off (HGun.setRig to the combat kit; Gefen's waistcoat
  *     goes), every Gardener turns hostile, a few more come round the house, the door is kicked in.
- *   party: the main room (LED dance floor, the DJ, the bar, lounges, the balcony) with a crowd of guests (24 high / 12 med / 5 low,
- *     plus the DJ, two waiters on med / high, the chef). Quiet: spill a drink on the shift lead at the bar (a hold) to lift his
+ *   party: the main room (LED dance floor, the DJ, the bar, lounges, the balcony) with a crowd of guests (22 high / 9 med / 3 low,
+ *     plus the DJ, two waiters on high, the chef in the kitchen). Quiet: spill a drink on the shift lead at the bar (a hold) to lift his
  *     keycard, swipe it at the bridge's reader. Loud: clear the room; the card comes off a fallen guard. At the first shot near the
  *     club (or the alarm) the guests scream and pour out through the lobby and the front doors (they are not HGun actors).
  *   greenhouse: 30 x 18 m of glass, orchids on 16 steel benches under UV bars, misters, the koi channel round the POD's lift; two
@@ -64,8 +64,9 @@
  * DIFFERENCES FROM LA_SPEC A5 (callers must know)
  *   - Story fit: the hack opens the four floor clamps, then emergency magnetic clamps lock again, so 'lift' can open "with the POD
  *     still held by its floor clamps".
- *   - The crowd is 24 skinned guests on high, not 60 (the budget of 44 skinned rigs per frame holds them with the crew and the
- *     Gardeners); med 12, low 5. Guests are posed rigs, not HGun actors (bullets pass them).
+ *   - The crowd is 22 skinned guests on high, not 60 (the budget of 44 / 26 / 16 skinned rigs per frame holds them with the crew
+ *     and the Gardeners); med 9, low 3. Guests are posed rigs, not HGun actors (bullets pass them); they are hidden while the
+ *     camera is in the greenhouse, the chef while it is upstairs or in the greenhouse.
  *   - The disguise is HGun.peace + the club's staff outfits; a calm Gardener turns hostile by HGun's own rules (a drawn weapon,
  *     a shot, the player's sprint in his sight). Going loud is one-way for the mission.
  *   - Without HHack (or with T.bot / T.fast) the hack is a 6 s hold at the console ("short the circuit").
@@ -952,7 +953,9 @@ const HOrchid = (function () {
 
   /* ---- the crowd: guests (skinned rigs, posed here, not HGun actors: bullets pass them), the DJ, two waiters, the chef.
      At the first shot in the club (or the alarm) they scream and pour out: down the grand stair, through the lobby, out the front. */
-  const CROWD_N = { high: 24, med: 12, low: 5 };
+  // skinned rigs per frame are budgeted (44 / 26 / 16 with the crew and the Gardeners): 22 / 9 / 3 guests, the waiters on high only;
+  // the chef shows only while the camera is in the service wing or outside, the club's people only while it is not in the greenhouse
+  const CROWD_N = { high: 22, med: 9, low: 3 };
   function crowdMake(T, K) {
     const C = M.crowd = { list: [], panic: false, t: 0, scared: 0, gone: 0, rot: 0 }; if (!window.HModels || !HModels.person) return C;
     const n = CROWD_N[M.q] || 12, spots = [];
@@ -969,7 +972,7 @@ const HOrchid = (function () {
     // the DJ in his booth
     try { const r = HModels.person('guest', { seed: 4 }); r.group.position.set(14.4, 0.45, 0); r.group.rotation.y = -PI / 2; M.scene.add(r.group); C.dj = { rig: r, x: 14.4, y: 0.45, z: 0, h: -PI / 2, p: 'dance', ph: 0.3, st: 'idle', spd: 4.6, area: 'room', dj: true }; C.list.push(C.dj); } catch (e) {}
     // two waiters with trays (they walk between the bar and the lounges), the chef in the kitchen
-    if (M.q !== 'low') for (let i = 0; i < 2; i++) { try { const r = HModels.person('staff', { seed: i * 2 + 1 }); try { r.tray.visible = true; } catch (e) {} const a = { rig: r, x: -16 + i * 8, y: 0, z: 3.5, h: 0, p: 'tray', ph: i * 3, st: 'loop', spd: 4.2, area: 'room', loop: i ? [[-3, 2.5], [3, -9.8], [10, -9.5], [10, 1.5]] : [[-16.5, 3.5], [-21, -3], [-21, -8.5], [-14, -9.8]], li: 0, waiter: true }; r.group.position.set(a.x, 0, a.z); M.scene.add(r.group); C.list.push(a); } catch (e) {} }
+    if (M.q === 'high') for (let i = 0; i < 2; i++) { try { const r = HModels.person('staff', { seed: i * 2 + 1 }); try { r.tray.visible = true; } catch (e) {} const a = { rig: r, x: -16 + i * 8, y: 0, z: 3.5, h: 0, p: 'tray', ph: i * 3, st: 'loop', spd: 4.2, area: 'room', loop: i ? [[-3, 2.5], [3, -9.8], [10, -9.5], [10, 1.5]] : [[-16.5, 3.5], [-21, -3], [-21, -8.5], [-14, -9.8]], li: 0, waiter: true }; r.group.position.set(a.x, 0, a.z); M.scene.add(r.group); C.list.push(a); } catch (e) {} }
     try { const r = HModels.person('staff', { seed: 5 }); r.group.position.set(10, SVC, 8.4); r.group.rotation.y = PI; M.scene.add(r.group); C.chef = { rig: r, x: 10, y: SVC, z: 8.4, h: PI, p: 'tinker', ph: 1, st: 'idle', spd: 4.4, area: 'kitchen' }; C.list.push(C.chef); } catch (e) {}
     return C; }
   // the way out: from the room down the grand stair, through the lobby and out of the front doors; the balcony takes its own stair
@@ -984,8 +987,8 @@ const HOrchid = (function () {
     sfx('crowdPanic', { x: -4, y: 1, z: 0, intensity: 1, vol: 1 }); try { if (C.beamG) C.beamG.visible = false; } catch (e) {}
     if (M.phase === 'party' || M.phase === 'approach') RUN2.push([['say', 'yoav', 'oc_pan']]); }
   function crowdTick(dt) { const C = M.crowd; if (!C || !C.list.length) return; C.t += dt; const cam = M.H && M.H.camera, near = cam && (M._where === 'club' || M._where === 'svc' || hyp(cam.position.x, cam.position.z) < 45);
-    C.rot = (C.rot + 1) % 3; let i = -1;
-    for (const a of C.list) { i++; if (a.st === 'gone') continue; const r = a.rig;
+    C.rot = (C.rot + 1) % 3; let i = -1; const W = M._where, showClub = W !== 'gh', showChef = W === 'svc' || W === 'out';
+    for (const a of C.list) { i++; if (a.st === 'gone') continue; const r = a.rig; r.group.visible = a.area === 'kitchen' ? showChef : (showClub || a.st === 'run');
       if (a.st === 'idle' || a.st === 'loop') { if (!near || (C.list.length > 10 && (i % 3) !== C.rot)) continue;
         if (a.st === 'loop') { const tg = a.loop[a.li], dx = tg[0] - a.x, dz = tg[1] - a.z, d = hyp(dx, dz); if (d < 0.3) a.li = (a.li + 1) % a.loop.length; else { const s = Math.min(d, 1.3 * dt * 3); a.x += dx / d * s; a.z += dz / d * s; a.h = Math.atan2(dx, dz); }
           r.group.position.set(a.x, a.y, a.z); r.group.rotation.y = a.h; pose(r, 'walk', 'walk', M.t * 1.1 + a.ph, 1); try { r.blendPose('tray', 0, 1, 1, 'upper'); } catch (e) {} continue; }
@@ -1186,7 +1189,7 @@ const HOrchid = (function () {
     party: { pos: [11, 2.5, -1.2], look: [-6, 1.1, -3], fov: 56 }, bar: { pos: [-12.6, 1.65, 1.2], look: [-16.8, 1.25, 6.2], fov: 44 }, dj: { pos: [4, 1.8, 2.5], look: [14.4, 1.9, 0], fov: 44 },
     bridge: { pos: [3.5, 1.8, -8.5], look: [0, 1.3, -14], fov: 50 }, gh: { pos: [12.6, 2.6, -22.6], look: [-2, 1.2, -33], fov: 56 }, pod: { pos: [4.6, 1.6, -25.2], look: [0, 1.5, -30], fov: 50 },
     console: { pos: [2.4, 1.7, -33.6], look: [0, 1.0, -36.8], fov: 46 }, catwalk: { pos: [5.2, 5.9, -24.6], look: [-4, 4.6, -34.5], fov: 54 }, roof: { pos: [9.5, 1.1, -21.8], look: [0, 7.6, -30], fov: 62 },
-    heli: { pos: [-13, 2.2, -46], look: [0, 19, -30], fov: 56 }, hook: { pos: [4.4, 3.9, -25.6], look: [0, 2.6, -30], fov: 52 }, outside: { pos: [34, 14, -8], look: [0, 4, -30], fov: 50 },
+    heli: { pos: [-13, 2.2, -46], look: [0, 20.5, -30], fov: 42 }, hook: { pos: [4.4, 3.9, -25.6], look: [0, 2.6, -30], fov: 52 }, outside: { pos: [34, 14, -8], look: [0, 4, -30], fov: 50 },
   };
   const NQ = (h, m, l) => (M.q === 'high' ? h : M.q === 'med' ? m : l);
   M.stats = {};
