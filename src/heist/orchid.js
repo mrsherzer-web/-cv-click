@@ -1473,6 +1473,7 @@ const HOrchid = (function () {
     M._ap = 0; M.ropes = null; M._w2 = false; M._w3 = false; M._musicLoud = false; M._muf = undefined; M._ambW = null; M._inK = 0; M._hackFb = false; M._hackRes = null; M._hackOn = false; M._snap = null; M._snapDoors = null; M._roofOpen = false; M._alarmSnd = null; M._sprSnd = null; M._fm0 = undefined; M._plateGeo = null;
     try { if (K.load) K.load(H); } catch (e) {}
     const q = M.q = opts.quality || H.q || 'high';
+    try { const K0 = kit(); M._kitGeo0 = K0 && K0._geos ? new Set(K0._geos) : null; } catch (e) { M._kitGeo0 = null; }
     const B = build(H, q); M.scene = B.scene; M.sp = B.sp; M.art = B.art; M._own = B.own; M._ownR = B.ownR; M._scatter = B.scatter;
     M._look = K.look(M.scene, 'night', { shadow: { size: q === 'high' ? 70 : 56 } }); try { M._look.set('night', 0); } catch (e) {} M.look = lookWrap(M._look);
     try { M.bd = K.backdrop(M.scene, { from: PLAN.origin, height: BASE, inner: 150 }); } catch (e) { console.warn('HOrchid: backdrop', e); M.bd = null; }
@@ -1494,6 +1495,7 @@ const HOrchid = (function () {
     try { H.renderer.compile(M.scene, H.camera); } catch (e) {}
     return true; };
   M._teardown = function () { const H = M.H; M.active = false; try { window.removeEventListener('keydown', keyCap, true); } catch (e) {}
+    const mine = new Set(); try { if (M.scene) M.scene.traverse(o => { if (o.geometry) mine.add(o.geometry); }); for (const g of (M._own || []).concat(M._dispose || [])) if (g && g.isBufferGeometry) mine.add(g); } catch (e) {}
     try { RUN.stop(); RUN2.stop(); } catch (e) {} try { ui.close(); } catch (e) {} try { if (window.HHack && HHack.active) HHack.stop(); } catch (e) {}
     for (const s of [M._sprSnd, M._alarmSnd, M.heli && M.heli.snd, M.heli && M.heli.snd2]) { try { if (s) s.stop(0.1); } catch (e) {} } M._sprSnd = null; M._alarmSnd = null;
     try { if (window.HGun && HGun.active) HGun.close(); } catch (e) {}
@@ -1508,6 +1510,11 @@ const HOrchid = (function () {
     for (const t of M._ownTex || []) { try { t.dispose(); } catch (e) {} }
     try { if (H && H.extraScenes) { const i = H.extraScenes.indexOf(M.scene); if (i >= 0) H.extraScenes.splice(i, 1); } } catch (e) {}
     try { if (H && H.camera && M._far) { H.camera.far = M._far; H.camera.updateProjectionMatrix(); } } catch (e) {} M._far = 0;
+    // the kit registers every geometry it builds (the look's sky, props) and only lets go at its own unload: drop the ones this
+    // session added to this scene that are disposed now (no renderer listener left) and not in the kit's caches, so open / close
+    // cycles do not grow its list
+    try { const K = kit(), g0 = M._kitGeo0; if (K && K._geos && g0) { const cached = new Set(Object.values(K._geoC || {}));
+        K._geos = K._geos.filter(g => !mine.has(g) || g0.has(g) || cached.has(g) || (g._listeners && g._listeners.dispose && g._listeners.dispose.length > 0)); } } catch (e) {} M._kitGeo0 = null;
     M.scene = null; M.sp = null; M.look = null; M._look = null; M.bd = null; M.fx = null; M.heli = null; M.pod = null; M.clamps = null; M.crowd = null; M.doors = null; M.charges = null; M.beacons = null; M.beaconG = null; M.rain = null; M.ropes = null; M.boss = null;
     M._own = []; M._ownR = null; M._ownTex = []; M._dispose = []; M._scatter = null; M._snap = null; M._zones = []; M._uses = []; M.art = null;
     if (M.phase !== 'done') M.phase = 'off'; };
