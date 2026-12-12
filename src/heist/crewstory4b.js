@@ -69,6 +69,26 @@
     c4f_m13: 'יש לי עבודה. אתם סוגרים לי את החוב שלו, ואם תשרדו, אולי גם תרוויחו משהו.',
     c4f_m14: '"אם תשרדו"?', c4f_m15: 'ביטוי. בערך. לוואן.', c4f_m16: 'אני נוהג. מפתחות.',
     c4f_m17: 'תשמור עליו. הוא מבוגר ממך ואמין יותר ממנו.', c4f_m18: 'אני עומד פה.', c4f_m19: 'בגלל זה אמרתי את זה בקול.',
+    // the outro: the port at first light
+    c4f_sup5: 'נמל סן פליקנו · 05:50',
+    c4f_od1: 'רואים את הספינה עם השקנאי על הצד? של בן דוד שלי. יש לכם עשר דקות עד שהמכס מתעורר.',
+    c4f_od2: 'מוריד אותה. כמו נוצה.', c4f_od3: 'נוצה של ארבעה טון.',
+    c4f_od4: 'יואב. הכבוד שלך.', c4f_od5: 'קוד, בריח, ו…', c4f_od6: 'וואו.',
+    c4f_od7: 'זה הכי הרבה כסף שראיתי בחיים. כולל החשבון של גפן במכולת.',
+    c4f_od8: 'רגע. מה זה? "הבמאי. לא לפתוח. אף פעם."', c4f_od9: 'אז ברור שפותחים.',
+    c4f_od10: 'מי מחביא סרטים בכספת של ארבעים מיליון?', c4f_od11: 'מישהו שמה שיש עליהם שווה לו יותר.',
+    c4f_od12: 'החלק שלי. החוב של גפן. הריבית. והגמל.', c4f_od13: 'את גובה גם על הגמל?', c4f_od14: 'הגמל עלה לי יותר ממך.',
+    c4f_od15: 'אז כמה נשאר לנו?', c4f_od16: 'תלוי אם סופרים את המסוק.', c4f_od17: 'את המסוק אני שומר.',
+    c4f_od18: 'ועל הזנב כותבים "מלך הספה".',
+    c4f_od19: 'קאט! …יפה מאוד. באמת. אבל זה לא הסוף שכתבתי.', c4f_od20: 'מאיפה זה בא?!', c4f_od21: '…מהרמקולים של הספינה.',
+    c4f_od22: 'תשמרו לי על הסרטים, חבר׳ה. אני בא לקחת אותם. עם צוות מלא.',
+    c4f_od23: '…אמרתי שאף אחד פה לא מכיר אותי?', c4f_od24: 'גפן. תשע דקות.',
+    // the results: Sunny's ledger
+    c4f_rStats: 'המשימה במספרים', c4f_rLedger: 'החשבון של סאני', c4f_rPaid: 'שולם',
+    c4f_l1: 'השלל', c4f_l2: 'החלק של סאני (10%)', c4f_l3: 'החוב של גפן', c4f_l4: 'ריבית · 4 שנים ו־7 חודשים', c4f_l5: 'הגמל',
+    c4f_l6: 'נשאר', c4f_l7: 'לכל אחד מהשישה', c4f_l8: 'המסוק', c4f_l8v: 'עידו שומר',
+    c4f_rBest: 'שיא', c4f_rTime: 'זמן', c4f_rFac: 'הוצאו מכלל פעולה',
+    c4f_fJ: 'תנים', c4f_fC: 'קוברות', c4f_fG: 'גננים',
   });
   Object.assign(I18N.en, {
     c4f_sup1: 'LOS ANGELES · 06:12', c4f_sup2: 'THE 99', c4f_sup3: 'ORCHID HILLS', c4f_sup4: 'VAN DORA EXECUTIVE AIRPORT',
@@ -93,13 +113,31 @@
     c4f_m13: 'I have a job. You clear his debt for me, and if you survive it, you might even make something.',
     c4f_m14: '"If we survive"?', c4f_m15: 'Figure of speech. More or less. In the van.', c4f_m16: 'I\'m driving. Keys.',
     c4f_m17: 'Be nice to it. It\'s older than you and more reliable than him.', c4f_m18: 'I\'m standing right here.', c4f_m19: 'That\'s why I said it out loud.',
+    c4f_sup5: 'PORT OF SAN PELICANO · 05:50',
+    c4f_od1: 'See the ship with the pelican on the side? My cousin\'s. You have ten minutes before customs wakes up.',
+    c4f_od2: 'Bringing her down. Like a feather.', c4f_od3: 'A four-ton feather.',
+    c4f_od4: 'Yoav. Do the honours.', c4f_od5: 'Code, latch, and…', c4f_od6: 'Whoa.',
+    c4f_od7: 'That\'s the most money I\'ve ever seen. Including Gefen\'s tab at the corner store.',
+    c4f_od8: 'Wait. What\'s this? "THE DIRECTOR. DO NOT OPEN. EVER."', c4f_od9: 'So obviously we\'re opening them.',
+    c4f_od10: 'Who hides films in a forty-million-dollar vault?', c4f_od11: 'Someone who thinks what\'s on them is worth more.',
+    c4f_od12: 'My cut. Gefen\'s debt. The interest. And the camel.', c4f_od13: 'You\'re charging for the camel too?', c4f_od14: 'The camel cost me more than you did.',
+    c4f_od15: 'So how much is left for us?', c4f_od16: 'Depends if you count the helicopter.', c4f_od17: 'I\'m keeping the helicopter.',
+    c4f_od18: 'And we\'re painting "KING OF THE SOFA" on the tail.',
+    c4f_od19: 'Cut! …Very nice. Really. But that\'s not the ending I wrote.', c4f_od20: 'Where is that coming from?!', c4f_od21: '…The ship\'s speakers.',
+    c4f_od22: 'Keep my films safe, boys. I\'m coming for them. With a full crew.',
+    c4f_od23: '…Did I mention nobody here knows me?', c4f_od24: 'Gefen. Nine minutes.',
+    c4f_rStats: 'THE JOB IN NUMBERS', c4f_rLedger: 'SUNNY\'S LEDGER', c4f_rPaid: 'PAID',
+    c4f_l1: 'The take', c4f_l2: 'Sunny\'s cut (10%)', c4f_l3: 'Gefen\'s debt', c4f_l4: 'Interest · 4 years, 7 months', c4f_l5: 'The camel',
+    c4f_l6: 'Left', c4f_l7: 'Each of the six', c4f_l8: 'The helicopter', c4f_l8v: 'Ido\'s keeping it',
+    c4f_rBest: 'Best', c4f_rTime: 'Time', c4f_rFac: 'Takedowns',
+    c4f_fJ: 'Jackals', c4f_fC: 'Cobras', c4f_fG: 'Gardeners',
   });
 
   const IDS = S4.IDS;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   const HEAD = 3, SPINE = 2;
-  const ORIG = { mapCam: S4.mapCam, holdBlack: S4.holdBlack, ui: S4.ui, stop: S4.stop, bridge: S4.bridge };
+  const ORIG = { mapCam: S4.mapCam, holdBlack: S4.holdBlack, ui: S4.ui, stop: S4.stop, bridge: S4.bridge, results: S4.results };
 
   Object.assign(S4, {
     /* ======================================================================= the film kit */
@@ -237,8 +275,10 @@
       // whom they talk to: o.to, else the nearest other person in front of them, else straight ahead
       let to = o.to ? F.by[o.to] : null;
       if (!to) { let best = 1e9; for (const b of F.actors) { if (b === a || b.hide) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), f = (dx * Math.sin(a.h) + dz * Math.cos(a.h)) / (d || 1); const sc = d * (1.6 - f); if (sc < best && d < 9) { best = sc; to = b; } } }
-      const hd = this.headOf(a), dir = to ? Math.atan2(to.x - a.x, to.z - a.z) : a.h, pd = to ? Math.hypot(to.x - a.x, to.z - a.z) : 4;
-      const d = clamp(o.d || Math.min(2.5, pd * 0.62), 1.1, 3.2), hF = o.frame || 0.95;
+      const hd = this.headOf(a), pd = to ? Math.hypot(to.x - a.x, to.z - a.z) : 4;
+      let dir = a.h; if (o.to && to) dir = a.h + clamp(wrapA(Math.atan2(to.x - a.x, to.z - a.z) - a.h), -0.7, 0.7);
+      const n = (F.nS = F.nS || {})[id] = (F.nS[id] || 0) + 1;
+      const d = clamp(o.d || Math.min(2.5, pd * 0.62), 1.1, 3.2), hF = o.frame || [0.95, 1.45, 0.82][(n - 1) % 3];
       let side = o.side || (this._side = -(this._side || 1)), pos = null, dist = d;
       const angs = [o.ang || 0.42, 0.62, 0.84, 0.25, 1.05, 1.3];
       for (let tries = 0; tries < angs.length * 2 && !pos; tries++) {
@@ -249,7 +289,7 @@
       if (!pos) { const an = dir + side * 0.3; dist = 1.25; pos = [hd[0] + Math.sin(an) * dist, hd[1] - 0.03, hd[2] + Math.cos(an) * dist]; }
       const fov = 2 * Math.atan(hF / 2 / dist) * 180 / Math.PI;
       const ox = pos[0] - hd[0], oz = pos[2] - hd[2], push = o.push === undefined ? 0.06 : o.push;
-      return { dur: o.dur || 8, near: 0.25, dof: a.id, dofR: 1.8, fov, ease: 'lin', shake: o.shake === undefined ? 0.006 : o.shake,
+      return { dur: o.dur || 8, near: 0.25, dof: o.dof ? a.id : null, dofR: 1.8, fov, ease: 'lin', shake: o.shake === undefined ? 0.006 : o.shake,
         fn: (k, ct, out) => { const h = this.headOf(a, this._hd || (this._hd = [0, 0, 0])), s = 1 - push * k; out.p[0] = h[0] + ox * s; out.p[1] = h[1] - 0.03 + (o.dy || 0); out.p[2] = h[2] + oz * s; out.l[0] = h[0]; out.l[1] = h[1] - 0.09 - (o.low || 0); out.l[2] = h[2]; out.fov = fov; } };
     },
     // something big and near right behind the subject (F.avoid: [{ x, y, z, r }]) makes a bad background
@@ -317,6 +357,7 @@
             if (b.cam) { const c = this.camOf(b.cam, b.say && b.say[0]); if (c) this.cut(c); }
             if (b.say) { d = this.line(b.say[0], b.say[1], b.say[2]); if (b.gap === undefined) gap = 0.28; }
             if (b.wait !== undefined) d = Math.max(d, this.k(b.wait));
+            if (b.until !== undefined && this.fl) d = Math.max(d, this.k(b.until - (this.fl.ft || 0)));
           }
         } catch (e) { console.error(e); }
         this.at(d + this.k(gap), next);
@@ -373,7 +414,7 @@
         g.col('#2b2e33').rm(0.6, 0.4);
         for (const zz of [0.39, -0.39]) { g.push().tr(0, 0, zz).rz(0).box(L / 2, 0.86, 0, L, 0.035, 0.035).pop(); for (let i = 1; i < 5; i++) g.box(i * L / 5, 0.0, zz, 0.025, 0.86, 0.025); }
       }, 'paint');
-      if (st) { const piv = new T.Group(); piv.position.set(1.28, 2.03, DOOR_Z); piv.add(st); piv.rotation.z = 1.35; jg.add(piv); kit.stairP = piv; this.props.push({ group: piv, _own: true, dispose: () => { try { st.geometry.dispose(); } catch (e) {} } }); }
+      if (st) { const piv = new T.Group(); piv.position.set(1.28, 2.03, DOOR_Z); piv.add(st); piv.rotation.z = 1.35; piv.visible = false; jg.add(piv); kit.stairP = piv; this.props.push({ group: piv, _own: true, dispose: () => { try { st.geometry.dispose(); } catch (e) {} } }); }
       // the doorway: a dark strip that follows the hull's curve (radius 1.3 round y 2.9 here)
       const dw = this.kitMesh(g => { g.col('#101215').rm(0.8, 0.1); const ys = [2.03, 2.4, 2.8, 3.2, 3.58]; for (let i = 0; i < ys.length - 1; i++) { const y0 = ys[i], y1 = ys[i + 1], x0 = Math.sqrt(Math.max(0, 1.69 - (y0 - 2.9) * (y0 - 2.9))) + 0.012, x1 = Math.sqrt(Math.max(0, 1.69 - (y1 - 2.9) * (y1 - 2.9))) + 0.012; g.quad([x0, y0, DOOR_Z + 0.43], [x0, y0, DOOR_Z - 0.43], [x1, y1, DOOR_Z - 0.43], [x1, y1, DOOR_Z + 0.43]); } }, 'paint2');
       if (dw) { dw.visible = false; jg.add(dw); kit.door = dw; this.props.push({ group: dw, _own: true, dispose: () => { try { dw.geometry.dispose(); } catch (e) {} } }); }
@@ -427,9 +468,10 @@
         edge: { dur: 8, near: 1, ease: 'lin', fn: (k, ct, o) => { const j = W.jet; o.p[0] = RX + 46; o.p[1] = 1.5; o.p[2] = 500; o.l[0] = j.x; o.l[1] = j.y + 2.2; o.l[2] = j.z; o.fov = 30; } },
         roll: { dur: 6, near: 1, ease: 'lin', fn: (k, ct, o) => { const j = W.jet; o.p[0] = RX - 12; o.p[1] = 5.5; o.p[2] = j.z - 52 + 10 * k; o.l[0] = j.x; o.l[1] = 3; o.l[2] = j.z + 6; o.fov = 34; } },
         vanX: { dur: 10, near: 0.5, ease: 'lin', fn: (k, ct, o) => { const g = van ? van.group.position : { x: VAN.x, y: 0, z: VAN.z }; o.p[0] = 2722; o.p[1] = 1.3; o.p[2] = 1202; o.l[0] = g.x + 2; o.l[1] = 1.25; o.l[2] = g.z; o.fov = lerp(40, 34, k); } },
-        stand: { a: [2743.5, 1.5, 1186], b: [2744.2, 1.55, 1185.4], la: [2790, 3.4, 1160], lb: [2772, 3.0, 1161], fov: 44, dur: 10, near: 0.4, ease: 'lin' },
+        stand: { a: [2738.5, 1.55, 1172.4], b: [2739.5, 1.6, 1172.0], la: [2790, 3.2, 1158.5], lb: [2775, 2.9, 1159.2], fov: 44, dur: 10, near: 0.4, ease: 'lin' },
+        sunny: { a: [2752.9, 1.5, 1175.2], b: [2752.4, 1.45, 1175.9], la: [2750.2, 1.32, 1179.85], lb: [2750.2, 1.36, 1179.85], fov: 34, dur: 6, near: 0.3, ease: 'lin' },
         door: { a: [2766.4, 1.05, 1171.2], b: [2765.6, 1.1, 1170.6], la: [2760, 2.4, 1161.9], lb: [2760, 2.5, 1162.0], fov: 40, dur: 7, near: 0.4, ease: 'lin' },
-        low: { a: [2756.2, 0.55, 1168.6], b: [2756.5, 0.6, 1168.2], la: [2760, 3.05, 1161.6], lb: [2760, 2.4, 1162.4], fov: 44, dur: 14, near: 0.3, ease: 'lin' },
+        low: { a: [2765.2, 0.55, 1168.9], b: [2764.8, 0.6, 1168.5], la: [2760, 3.05, 1161.8], lb: [2759.2, 2.4, 1163.0], fov: 46, dur: 14, near: 0.3, ease: 'lin' },
         board: { dur: 20, near: 0.4, ease: 'lin', fn: (k, ct, o) => { const g = van ? van.group.position : { x: VAN.x, y: 0, z: VAN.z }; o.p[0] = VAN.x + 9.5; o.p[1] = 1.75; o.p[2] = VAN.z - 9.0; o.l[0] = g.x; o.l[1] = 1.05; o.l[2] = g.z; o.fov = vanTrack.out ? lerp(40, 52, clamp(vanTrack.ot / 6, 0, 1)) : 40; } },
       };
       // the per-frame tracks
@@ -476,18 +518,18 @@
         go(C.nose, () => { jet.t = 8.6; jet.inside = 1; jet.j1 = 12.4; const d = est(['c4f_la8', 'c4f_la9']) + 0.3; jet.rate = clamp(3.8 / d, 0.45, 1); }),
         vo('hadar', 'c4f_la8'), vo('ido', 'c4f_la9'),
         go(C.wing, () => { jet.t = Math.max(jet.t, 12.0); jet.rate = 1; jet.j1 = 22; jet.inside = 0.5; }), { wait: 2.5 },
-        go(C.edge, () => { jet.t = 13.4; jet.td = false; jet.inside = 0; this.music('la_dawn', 2); }), { wait: 0.9 },
-        vo('dolev', 'c4f_la12'), vo('pilot', 'c4f_la13', { pa: true }),
-        go(C.roll, () => { jet.t = Math.max(jet.t, 18.4); }), vo('nehorai', 'c4f_la14'),
+        go(C.edge, () => { jet.t = 13.4; jet.td = false; jet.inside = 0; this.music('la_dawn', 2); }), { wait: 0.6 },
+        vo('dolev', 'c4f_la12'),
+        go(C.roll, () => { jet.rate = 0.55; }), vo('pilot', 'c4f_la13', { pa: true }), vo('nehorai', 'c4f_la14'),
         go(C.vanX, () => { jet.mode = 'taxi'; jet.tt = 0; if (van) van.group.visible = true; vanTrack.on = true; vanTrack.t = 0; this._vl = this.loopOn('carEngine', { kind: 'van', x: 2652, y: 1, z: 1195, level: 0.9, rate: 0.5, load: 0.4 }); }),
         vo('ido', 'c4f_la15'), vo('gefen', 'c4f_la16'), vo('hadar', 'c4f_la17'), vo('gefen', 'c4f_la18'),
-        { fn: () => { this.sup(t('c4f_sunnyN'), t('c4f_sunnyR'), 4.2, 'name'); this.sfx('carDoor', { vol: 0.35 }); }, wait: 0.2 },
-        go(C.stand, () => { jet.mode = 'taxi'; jet.tt = Math.max(jet.tt, 3.5); vanTrack.t = vanTrack.D; if (sunny) sunny.hide = false; if (this._vl) { try { this._vl.stop(1.2); } catch (e) {} this._vl = null; } }), { wait: 8.8 },
-        go(C.door, () => { jet.mode = 'park'; jet.spool = 4; if (kit.lights) kit.lights.visible = false; try { HLA.setTime('morning', fast ? 3 : 50); } catch (e) {} if (kit.door) kit.door.visible = true; stair.on = true; this.sfx('doorLatch', { vol: 0.7 }); this.music('la_day', 0); }), { wait: 3.2 },
+        go(C.stand, () => { jet.mode = 'taxi'; jet.tt = Math.max(jet.tt, 5); vanTrack.t = vanTrack.D; if (this._vl) { try { this._vl.stop(1.2); } catch (e) {} this._vl = null; } this.sfx('carDoor', { vol: 0.35 }); }), { wait: 5.2 },
+        go(C.sunny, () => { if (sunny) sunny.hide = false; this.sup(t('c4f_sunnyN'), t('c4f_sunnyR'), 4.4, 'name'); }), { wait: 4.6 },
+        go(C.door, () => { jet.mode = 'park'; jet.spool = 4; if (kit.lights) kit.lights.visible = false; try { HLA.setTime('morning', fast ? 3 : 50); } catch (e) {} if (kit.door) kit.door.visible = true; if (kit.stairP) kit.stairP.visible = true; stair.on = true; this.sfx('doorLatch', { vol: 0.7 }); this.music('la_day', 0); }), { wait: 3.2 },
         go(C.low, () => this.descend(A, SPOT, sunny)), { wait: 2.2 },
         vo('gefen', 'c4f_la10', {}), vo('yoav', 'c4f_la11'),
         { wait: 3.4 },
-        { cam: () => this.group(['sunny', 'gefen', 'yoav', 'hadar'], { from: -2.2, fov: 40, up: 0.4, dur: 12 }), gap: 0, wait: 1.2 },
+        { cam: () => this.group(['sunny', 'gefen', 'yoav', 'hadar'], { from: 0.5, fov: 40, up: 0.4, dur: 12 }), gap: 0, wait: 1.2 },
       ];
       const meet = [
         ['sunny', 'c4f_m1', {}, 'single'], ['gefen', 'c4f_m2', {}, 'single'], ['sunny', 'c4f_m3', {}, 'single'],
@@ -544,6 +586,252 @@
       });
       if (sunny) { left++; sunny.face = null; sunny.look = null; this.at(this.k(1.4), () => this.walk(sunny, [[vx + 1.3, vz - 2.0], [vx + 1.25, vz - 1.5]], 1.2, () => inside(sunny, true))); }
       this.at(this.k(12), go);
+    },
+  });
+
+  /* ============================================================================ step 12: the port at first light (the outro) */
+  const PORT = { x: 420, y: 14, z: 3200 };
+  const POD = { x: 409, z: 3191 }, HL = { x: 421, z: 3199, h: -0.6 }, CABLE = 11, RING = 2.53;
+  const DSPOT = { yoav: [409.6, 3193.7], gefen: [407.5, 3194.4], hadar: [411.7, 3194.5], dolev: [406.2, 3195.9], nehorai: [409.0, 3195.8], ido: [412.9, 3196.1] };
+  const bez = (P, u, o) => { const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u; for (let i = 0; i < 3; i++) o[i] = a * P[0][i] + b * P[1][i] + c * P[2][i] + d * P[3][i]; return o; };
+  Object.assign(S4, {
+    openOutro() {
+      this.setStep('outro');
+      const W = this.world(), H = this.H;
+      const F = W && this.flStart({ preset: 'dawn', amb: [0.45, { port: 1, la: 0.3 }] });
+      if (!F) { this.at(this.k(1), () => this.results()); return; }
+      const run = this.run, T = H.T, fx = this.fxOf(), sp = 1 / this.k(1);
+      try { HLA.setTime('dawn', 0); HLA.setTime('morning', this.T.fast ? 3 : 140); } catch (e) {}
+      this.music('la_dawn', 1); this.cine(true); HHud.fade(0, 1.6);
+      const pad = (W.pads || []).find(p => p.id === 'ship') || PORT, PY = pad.y;
+      const plate = this.deckPlate && this.deckPlate(pad.x, PY, pad.z); if (plate) this.own(plate);
+      // NESHER with the POD on the cable; the POD
+      const heli = this.heliProp('nesher', { doors: 0 }); if (heli) heli.group.rotation.order = 'YXZ';
+      let pod = null; try { pod = HLAKit.prop('pod'); this.own(pod.group); pod.group.position.set(POD.x, PY + 30, POD.z); } catch (e) { console.error(e); pod = null; }
+      // the four slings from the hook to the POD's lifting rings
+      const lg = new T.BufferGeometry(), lp = new Float32Array(24); lg.setAttribute('position', new T.BufferAttribute(lp, 3));
+      const sling = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x23262a })); sling.frustumCulled = false; this.own(sling);
+      const hv = new T.Vector3(), rv = new T.Vector3();
+      const hs = { p: [0, 0, 0], h: -0.68, pitch: 0, roll: 0, rpm: 1, podY: PY + 20, slung: true, down: false, landed: false, door: 0 };
+      const P1 = [[600, 112, 2958], [528, 78, 3056], [436, 46, 3160], [POD.x, 40, POD.z]];
+      const prev = [0, 0, 0];
+      const pose = ft => {
+        const p = hs.p; prev[0] = p[0]; prev[1] = p[1]; prev[2] = p[2];
+        if (ft < 12) { const u = clamp(ft / 12, 0, 1), e = 1 - Math.pow(1 - u, 2.2); bez(P1, e, p); }
+        else if (ft < 16.6) { const k = clamp((ft - 12) / 4.6, 0, 1), e = 1 - (1 - k) * (1 - k); p[0] = POD.x; p[2] = POD.z; p[1] = lerp(40, PY + RING + CABLE - 0.5 + 0.1, e); }
+        else if (ft < 17.6) { p[1] = PY + RING + CABLE - 0.5 - 0.35 * clamp((ft - 16.6) / 0.6, 0, 1); }
+        else { const k = clamp((ft - 17.6) / 5.2, 0, 1), e = ease(k), ky = clamp((ft - 18.4) / 7, 0, 1), ey = ky < 0.6 ? lerp(0, 0.35, ease(ky / 0.6)) : lerp(0.35, 1, ease((ky - 0.6) / 0.4));
+          p[0] = lerp(POD.x, HL.x, e); p[2] = lerp(POD.z, HL.z, e); p[1] = lerp(PY + RING + CABLE - 0.85, PY, ey); if (ky >= 1) p[1] = PY; }
+        const vx = p[0] - prev[0], vz = p[2] - prev[2], v = Math.hypot(vx, vz) * 60;
+        hs.h = ft < 12 ? lerp(-0.68, HL.h, clamp((ft - 6) / 6, 0, 1)) : HL.h;
+        hs.pitch = ft < 12 ? clamp(0.1 * (1 - clamp((ft - 8) / 4, 0, 1)) - 0.12 * Math.sin(clamp((ft - 8.5) / 3.5, 0, 1) * Math.PI), -0.15, 0.15) : ft > 17.6 && ft < 22 ? 0.04 * Math.sin((ft - 17.6) / 4.4 * Math.PI) : 0;
+        hs.roll = ft > 17.6 && ft < 22.8 ? -0.07 * Math.sin((ft - 17.6) / 5.2 * Math.PI) : 0;
+        return v;
+      };
+      // people: the six in the cabin (shown at the door), Sunny on the deck aft
+      const crew = this.crew('plain'), A = {};
+      IDS.forEach(id => { const a = this.actor(id, crew[id], HL.x, HL.z, 0, { hide: true, y: PY }); if (a) A[id] = a; });
+      const sunny = this.actor('sunny', this.rig('sunny'), 446, 3214.4, -Math.PI / 2, { hide: true, y: PY, talkMask: 'upper' }); A.sunny = sunny;
+      const doorW = () => { if (!heli || !heli.anchors || !heli.anchors.doorR) return [HL.x - 1.8, HL.z - 1.3]; heli.group.updateMatrixWorld(true); heli.anchors.doorR.getWorldPosition(hv); return [hv.x, hv.z]; };
+      const exitCrew = () => {
+        const ord = ['ido', 'gefen', 'yoav', 'hadar', 'nehorai', 'dolev'];
+        ord.forEach((id, i) => this.at(this.k(i * 0.95), () => {
+          const a = A[id]; if (!a) return; const [dx, dz] = doorW(); a.x = dx; a.z = dz; a.h = Math.atan2(-0.83, -0.55); a.hide = false;
+          const s2 = DSPOT[id]; this.walk(a, [[dx - 2.0, dz - 1.2], [s2[0] + 0.4, s2[1] + 1.4], [s2[0], s2[1]]], 1.3 + (i % 3) * 0.06, () => { a.face = [POD.x, 0, POD.z - 0.4]; });
+        }));
+      };
+      // the rotor / turbine and the POD
+      const rotor = this.loopOn('heliRotor', { kind: 'light', x: 600, y: 100, z: 2960, rate: 1, load: 0.5, level: 1 }), turb = this.loopOn('heliTurbine', { x: 600, y: 100, z: 2960, rate: 1, load: 0.5, level: 0.8 });
+      let podOpen = 0, podOpening = false;
+      F.tick = (dt) => {
+        const ft = F.ft = (F.ft || 0) + dt * sp;
+        const v = pose(ft), p = hs.p;
+        if (heli) {
+          heli.group.position.set(p[0], p[1], p[2]); heli.group.rotation.set(hs.pitch, hs.h, hs.roll);
+          hs.rpm = ft < 26 ? 1 : Math.max(0.28, 1 - (ft - 26) * 0.045);
+          try { heli.update(dt, { rpm: hs.rpm, coll: ft < 25.5 ? 0.5 : 0.1, night: false, fx, cam: H.camera, land: p[1] - PY < 4 }); } catch (e) {}
+          if (ft > 27 && hs.door < 1) { hs.door = Math.min(1, hs.door + dt * sp); try { heli.setDoor('R', ease(hs.door)); } catch (e) {} }
+        }
+        // the POD hangs under the hook until it is down, then it stays
+        if (pod) {
+          if (hs.slung) { if (heli) { heli.group.updateMatrixWorld(true); if (heli.anchors && heli.anchors.hook) heli.anchors.hook.getWorldPosition(hv); else hv.set(p[0], p[1] + 0.5, p[2]); } else hv.set(p[0], p[1] + 0.5, p[2]);
+            const sw = ft < 16 ? Math.sin(ft * 1.3) * 0.25 * clamp((16 - ft) / 6, 0, 1) : 0;
+            hs.podY = Math.max(PY, hv.y - CABLE - RING); pod.group.position.set(hv.x + sw, hs.podY, hv.z + sw * 0.4); pod.group.rotation.y = hs.h * 0.6 + sw * 0.2;
+            if (!hs.down && hs.podY <= PY + 0.001 && ft > 15) { hs.down = true; this.sfx('titanLand', { x: POD.x, y: PY, z: POD.z, vol: 0.55 }); this.sfx('vaultClamp', { x: POD.x, y: PY, z: POD.z, vol: 0.5 });
+              if (fx) { try { fx.burst('dust', POD.x, PY + 0.2, POD.z, { n: 16, speed: 3.2, size: 1.4, life: 1.6, spread: 1, color: [0.78, 0.76, 0.72] }); } catch (e) {} } }
+          }
+          if (ft > 17.6 && hs.slung) { hs.slung = false; sling.visible = false; this.sfx('hookClunk', { x: p[0], y: p[1], z: p[2], vol: 0.7 }); pod.group.rotation.y = 0; pod.group.position.set(POD.x, PY, POD.z); }
+          if (sling.visible && pod.rings) { let k2 = 0; for (const r of pod.rings) { r.getWorldPosition(rv); lp[k2++] = hv.x; lp[k2++] = hv.y; lp[k2++] = hv.z; lp[k2++] = rv.x; lp[k2++] = rv.y; lp[k2++] = rv.z; } lg.attributes.position.needsUpdate = true; }
+          if (podOpening && podOpen < 1) { podOpen = Math.min(1, podOpen + dt * sp / 2.4); try { pod.setOpen(ease(podOpen)); } catch (e) {} }
+        }
+        if (!hs.landed && ft > 25.4) { hs.landed = true; this.sfx('stomp', { x: HL.x, y: PY, z: HL.z, vol: 0.35 }); }
+        const cp = H.camera.position, near = Math.hypot(cp.x - p[0], cp.z - p[2]) < 8;
+        if (rotor) { try { rotor.set({ x: p[0], y: p[1] + 3, z: p[2], rate: hs.rpm, load: ft < 25.5 ? 0.55 : 0.15, level: near ? 0.8 : 1 }); } catch (e) {} }
+        if (turb) { try { turb.set({ x: p[0], y: p[1] + 2, z: p[2], rate: ft < 26 ? 1 : Math.max(0.3, 1 - (ft - 26) * 0.05), load: ft < 25.5 ? 0.6 : 0.1 }); } catch (e) {} }
+      };
+      const Y = PY;
+      const C = {
+        sea: { dur: 14, near: 0.5, far: 12000, ease: 'lin', fn: (k, ct, o) => { o.p[0] = lerp(372, 380, k); o.p[1] = Y + 16; o.p[2] = lerp(3268, 3262, k); const p = hs.p; o.l[0] = lerp(p[0], 414, 0.3); o.l[1] = lerp(p[1] - 4, Y + 6, 0.3); o.l[2] = lerp(p[2], 3194, 0.3); o.fov = 40; } },
+        deck: { dur: 7, near: 0.3, ease: 'lin', fn: (k, ct, o) => { o.p[0] = 398.6; o.p[1] = Y + 1.15; o.p[2] = 3201.2; o.l[0] = POD.x; o.l[1] = Y + 2.2 + (hs.podY - Y) * 0.55; o.l[2] = POD.z; o.fov = 50; } },
+        settle: { dur: 9, near: 0.3, ease: 'lin', fn: (k, ct, o) => { o.p[0] = 433.5; o.p[1] = Y + 1.7; o.p[2] = 3187.6 + k * 0.8; const p = hs.p; o.l[0] = p[0]; o.l[1] = p[1] + 1.8; o.l[2] = p[2]; o.fov = 44; } },
+        exit: { a: [401.8, Y + 1.7, 3197.6], b: [402.4, Y + 1.66, 3197.2], la: [416.5, Y + 1.3, 3197.4], lb: [413.5, Y + 1.25, 3196.4], fov: 42, dur: 12, near: 0.3, ease: 'lin' },
+        keys: { a: [411.4, Y + 1.78, 3199.0], b: [411.0, Y + 1.74, 3198.5], la: [409.4, Y + 1.35, 3192.2], lb: [409.4, Y + 1.3, 3192.3], fov: 38, dur: 8, near: 0.25, ease: 'lin' },
+        vault: { a: [411.75, Y + 1.5, 3191.4], b: [411.6, Y + 1.45, 3191.7], la: [408.4, Y + 1.45, 3195.2], lb: [408.6, Y + 1.4, 3195.2], fov: 44, dur: 10, near: 0.1, ease: 'lin' },
+        cans: { a: [409.6, Y + 1.3, 3193.0], b: [409.6, Y + 1.2, 3192.85], la: [409.5, Y + 0.32, 3190.45], lb: [409.5, Y + 0.3, 3190.45], fov: 40, dur: 6, near: 0.1, ease: 'lin' },
+        arrive: { a: [419.6, Y + 1.6, 3190.5], b: [419.0, Y + 1.6, 3191.0], la: [412.5, Y + 1.2, 3195.2], lb: [411.5, Y + 1.2, 3195.0], fov: 46, dur: 14, near: 0.3, ease: 'lin' },
+        pa: { a: [404.2, Y + 0.9, 3199.6], b: [404.6, Y + 0.95, 3199.2], la: [470, Y + 13, 3197], lb: [488, Y + 17, 3196], fov: 40, dur: 9, near: 0.3, ease: 'lin' },
+        crane: { a: [403.5, Y + 2.2, 3203.5], b: [372, Y + 52, 3258], la: [410, Y + 1.2, 3194.6], lb: [428, Y + 4, 3186], fov: 44, dur: 15, near: 0.3, far: 12000, ease: 'io' },
+      };
+      const go = (cam, extra) => ({ fn: () => { this.cut(cam); if (extra) extra(); }, gap: 0 });
+      const vo = (who, key, o) => ({ say: [who, key, Object.assign({}, o || {})] });
+      const beats = [
+        go(C.sea, () => this.sup(t('c4f_sup5'), '', 5.5)), { wait: 2.2 },
+        vo('sunny', 'c4f_od1', { radio: true }), vo('ido', 'c4f_od2', { radio: true }),
+        { until: 12.2 }, go(C.deck), { until: 16.9 },
+        vo('hadar', 'c4f_od3', { radio: true }), { until: 18.2 },
+        go(C.settle), { until: 27.2 },
+        go(C.exit, () => { exitCrew(); this.music('la_dawn', 2); }), { wait: 6.2 },
+        { say: ['gefen', 'c4f_od4'], cam: 'single:gefen' },
+        { fn: () => { if (A.yoav) A.yoav.pose = 'point'; }, cam: C.keys, say: ['yoav', 'c4f_od5'] },
+        { fn: () => { podOpening = true; this.sfx('lockOpen', { vol: 0.7 }); this.sfx('safeOpen', { vol: 0.5 }); if (pod && pod.setLit) { try { pod.setLit(true); } catch (e) {} } if (A.yoav) A.yoav.pose = 'idle'; }, wait: 1.4 },
+        go(C.vault, () => { this.music('la_dawn', 3); this.at(this.k(1.4), () => { for (const id of ['dolev', 'nehorai']) if (A[id]) { A[id].pose = 'cheer'; A[id].pk = 1; } this.sfx('cashRiffle', { vol: 0.4 }); }); }), { wait: 1.2 },
+        vo('dolev', 'c4f_od6'), vo('nehorai', 'c4f_od7'),
+        { fn: () => { for (const id of ['dolev', 'nehorai']) if (A[id]) A[id].pose = 'idle'; if (sunny) { sunny.hide = false; this.walk(sunny, [[430, 3214.2], [417.5, 3212.6], [415.6, 3197.5], [414.3, 3194.4]], 1.25, () => { sunny.face = [POD.x, 0, POD.z + 2.4]; sunny.pose = 'crossed'; sunny.pk = 0.6; }); } }, cam: C.cans, say: ['yoav', 'c4f_od8'] },
+        ['dolev', 'c4f_od9', {}, 'single'], ['hadar', 'c4f_od10', {}, 'single'], ['gefen', 'c4f_od11', {}, 'single'],
+        go(C.arrive), { wait: 2.4 }, { fn: () => { for (const id of IDS) if (A[id] && sunny) A[id].face = sunny; }, say: ['sunny', 'c4f_od12'] },
+        ['gefen', 'c4f_od13', {}, () => this.single('gefen', { to: 'sunny' })], ['sunny', 'c4f_od14', {}, () => this.two('sunny', 'gefen')],
+        ['nehorai', 'c4f_od15', {}, 'single'], ['sunny', 'c4f_od16', {}, () => this.single('sunny', { to: 'nehorai' })], ['ido', 'c4f_od17', {}, 'single'],
+        ['dolev', 'c4f_od18', {}, 'single'], { wait: 0.8 },
+        { fn: () => { this.sfx('megaphone', { vol: 0.35 }); this.music('la_dawn', 1); for (const id of IDS) if (A[id]) A[id].look = [488, Y + 17, 3196]; }, cam: C.pa, wait: 0.9 },
+        vo('director', 'c4f_od19', { pa: true }),
+        { fn: () => { for (const id of IDS) if (A[id]) A[id].look = null; }, say: ['yoav', 'c4f_od20'], cam: 'single:yoav' }, ['hadar', 'c4f_od21', {}, 'single'],
+        { cam: () => this.group(null, { from: 2.6, fov: 44, up: 0.5, dur: 12 }), say: ['director', 'c4f_od22', { pa: true }] },
+        ['gefen', 'c4f_od23', {}, 'single'], ['sunny', 'c4f_od24', {}, () => this.two('sunny', 'gefen')],
+        go(C.crane, () => this.music('la_dawn', 2)), { wait: 7.5 },
+      ];
+      let outed = false;
+      const out = () => { if (run !== this.run || outed) return; outed = true; this.skipFn = null; if (window.HLAKit) HLAKit.sayClear(); this.fin(); };
+      this.skipFn = out;
+      this.play(beats, out, 0.3);
+    },
+  });
+
+  /* ============================================================================ the results: the job in numbers + Sunny's ledger */
+  const LEDGER = { take: 40000000, cut: 4000000, debt: 18000, interest: 2750, camel: 640 };
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  const CSSR = `
+    #hresults.c4-res.c4r .panel { width:980px; max-width:96%; max-height:96vh; padding:14px 24px 16px; text-align:center; }
+    #hresults.c4r .c4r-head .c4-pass { font-size:17px; letter-spacing:4px; }
+    #hresults.c4r .c4r-head h2.c4-rt { font-size:40px; letter-spacing:5px; }
+    #hresults.c4r .c4-crew i { width:40px; height:40px; }
+    #hresults.c4r .c4r-tail { display:flex; justify-content:center; align-items:baseline; gap:6px 18px; flex-wrap:wrap; margin:0 0 9px; }
+    #hresults.c4r .c4r-tail p { margin:0; }
+    #hresults.c4r .c4-next { margin:0; font-size:17px; }
+    #hresults.c4r .c4r-head { display:grid; grid-template-columns:1fr auto; align-items:end; gap:4px 18px; text-align:start; border-bottom:1px solid rgba(255,201,74,.28); padding-bottom:8px; margin-bottom:10px; }
+    #hresults.c4r .c4r-head .c4-pass { grid-column:1; }
+    #hresults.c4r .c4r-head h2.c4-rt { grid-column:1; line-height:.95; }
+    #hresults.c4r .c4r-head .c4r-sub { grid-column:1; margin:2px 0 0; color:#f3dcc0; font-size:15px; opacity:.9; }
+    #hresults.c4r .c4r-head .c4-crew { grid-column:2; grid-row:1 / span 3; margin:0; align-self:center; }
+    #hresults.c4r .c4r-cols { display:grid; grid-template-columns:1.1fr 1fr; gap:14px; text-align:start; }
+    #hresults.c4r .c4r-card { position:relative; background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:10px 14px 11px; overflow:hidden; }
+    #hresults.c4r .c4r-card h3 { margin:0 0 7px; font:400 19px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:4px; color:#ffc94a; }
+    [dir="rtl"] #hresults.c4r .c4r-card h3 { font-family:'Secular One','Bebas Neue',sans-serif; letter-spacing:1px; }
+    #hresults.c4r .c4r-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+    #hresults.c4r .c4r-grid > div { background:rgba(0,0,0,.28); border-radius:8px; padding:5px 9px; min-width:0; }
+    #hresults.c4r .c4r-grid span, #hresults.c4r .c4r-fac > span { display:block; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; opacity:.7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #hresults.c4r .c4r-grid b { display:block; font-size:18px; margin-top:1px; color:#fff; }
+    #hresults.c4r .c4r-grid .c4r-wide { grid-column:span 3; display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:4px 12px; }
+    #hresults.c4r .c4r-grid .c4r-wide b { margin:0; }
+    #hresults.c4r .c4r-bar { display:block; height:8px; border-radius:4px; background:rgba(255,255,255,.12); overflow:hidden; }
+    #hresults.c4r .c4r-bar em { display:block; height:100%; border-radius:4px; background:linear-gradient(90deg, #ff6a3d, #ffc94a 55%, #7dffb0); }
+    #hresults.c4r .c4r-fac { margin-top:7px; }
+    #hresults.c4r .c4r-fac div { display:flex; gap:8px; margin-top:5px; flex-wrap:wrap; }
+    #hresults.c4r .c4r-fac i { font-style:normal; display:inline-flex; align-items:center; gap:7px; padding:5px 11px 5px 9px; border-radius:999px; background:rgba(0,0,0,.35); border:1px solid var(--fc); font-size:13px; }
+    #hresults.c4r .c4r-fac i::before { content:''; width:9px; height:9px; border-radius:50%; background:var(--fc); box-shadow:0 0 8px var(--fc); }
+    #hresults.c4r .c4r-fac i b { font-size:16px; color:#fff; }
+    #hresults.c4r .c4r-ledger { background:linear-gradient(180deg, #f3ead6, #e6dabf); color:#2a2118; border-color:rgba(0,0,0,.2); box-shadow:inset 0 0 30px rgba(120,90,40,.18); }
+    #hresults.c4r .c4r-ledger h3 { color:#8a3b12; }
+    #hresults.c4r .c4r-ledger ol { list-style:none; margin:0; padding:0; font:500 14px/1.25 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+    #hresults.c4r .c4r-ledger li { display:flex; align-items:baseline; gap:6px; padding:2px 0; }
+    #hresults.c4r .c4r-ledger li span { font-family:var(--body, system-ui); font-size:13px; white-space:nowrap; }
+    #hresults.c4r .c4r-ledger li::after { content:''; order:1; flex:1; border-bottom:1px dotted rgba(42,33,24,.45); transform:translateY(-3px); }
+    #hresults.c4r .c4r-ledger li b { order:2; font-weight:700; white-space:nowrap; }
+    #hresults.c4r .c4r-ledger li.neg b { color:#a3341a; }
+    #hresults.c4r .c4r-ledger li.tot { border-top:2px solid #2a2118; margin-top:4px; padding-top:6px; }
+    #hresults.c4r .c4r-ledger li.tot b, #hresults.c4r .c4r-ledger li.each b { color:#16602f; font-size:16px; }
+    #hresults.c4r .c4r-ledger li.heli b { font-family:var(--body, system-ui); font-style:italic; font-weight:600; color:#5b3d8a; }
+    #hresults.c4r .c4r-stamp { position:absolute; inset-inline-end:34%; top:7px; transform:rotate(-9deg); border:3px solid rgba(190,40,30,.75); color:rgba(190,40,30,.8); border-radius:7px; padding:1px 9px; font:400 20px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:4px; pointer-events:none; }
+    #hresults.c4r .c4r-score { display:flex; align-items:baseline; justify-content:center; gap:12px; margin:8px 0 2px; flex-wrap:wrap; }
+    #hresults.c4r .c4r-score span { font-size:13px; letter-spacing:3px; text-transform:uppercase; opacity:.75; }
+    #hresults.c4r .c4r-score b { font:400 38px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:2px; color:#ffc94a; text-shadow:0 0 24px rgba(255,170,60,.5); }
+    #hresults.c4r .c4r-score em { font-style:normal; font-size:13px; font-weight:700; color:#0d1a12; background:#7dffb0; padding:3px 9px; border-radius:999px; }
+    #hresults.c4r .c4r-score small { font-size:13px; opacity:.65; }
+    #hresults.c4r .c4-end { margin:2px 0 2px; }
+    #hresults.c4r .c4r-btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    #hresults.c4r .c4r-btns .btn { margin:0; font-size:17px; padding:10px 28px; min-width:0; min-height:0; height:auto; line-height:1.2; }
+    #hresults.c4r .c4r-btns .btn.big { padding:10px 40px; }
+    @media (max-width: 720px) { #hresults.c4r .c4r-cols { grid-template-columns:1fr; } #hresults.c4r .c4r-head { grid-template-columns:1fr; } #hresults.c4r .c4r-head .c4-crew { grid-column:1; grid-row:auto; justify-content:flex-start; } }
+    @media (max-height: 500px) {
+      #hresults.c4-res.c4r .panel { padding:8px 14px 10px; max-height:98vh; }
+      #hresults.c4r .c4r-head { margin-bottom:6px; padding-bottom:5px; }
+      #hresults.c4r .c4r-head h2.c4-rt { font-size:28px; } #hresults.c4r .c4r-head .c4-pass { font-size:12px; } #hresults.c4r .c4r-head .c4r-sub { font-size:11px; }
+      #hresults.c4r .c4r-btns .btn { font-size:14px; padding:7px 18px; } #hresults.c4r .c4r-btns .btn.big { padding:7px 28px; }
+      #hresults.c4r .c4r-card { padding:7px 10px 8px; } #hresults.c4r .c4r-card h3 { font-size:14px; margin-bottom:5px; }
+      #hresults.c4r .c4r-grid { gap:5px; } #hresults.c4r .c4r-grid > div { padding:4px 7px; } #hresults.c4r .c4r-grid b { font-size:15px; } #hresults.c4r .c4r-grid span, #hresults.c4r .c4r-fac > span { font-size:9px; }
+      #hresults.c4r .c4r-fac { margin-top:5px; } #hresults.c4r .c4r-fac i { font-size:11px; padding:3px 8px 3px 7px; } #hresults.c4r .c4r-fac i b { font-size:13px; }
+      #hresults.c4r .c4r-ledger ol { font-size:11.5px; } #hresults.c4r .c4r-ledger li { padding:1px 0; } #hresults.c4r .c4r-ledger li span { font-size:11px; }
+      #hresults.c4r .c4r-ledger li.tot b, #hresults.c4r .c4r-ledger li.each b { font-size:13px; } #hresults.c4r .c4r-stamp { font-size:14px; top:5px; }
+      #hresults.c4r .c4r-score { margin:5px 0 2px; gap:8px; } #hresults.c4r .c4r-score b { font-size:30px; }
+      #hresults.c4r .c4-end { font-size:11px; margin:0; } #hresults.c4r .c4-next { font-size:13px; } #hresults.c4r .c4r-tail { margin-bottom:5px; } #hresults.c4r .c4-crew i { width:26px; height:26px; } #hresults.c4r .c4-crew { gap:6px; }
+    }`;
+  Object.assign(S4, {
+    results() {
+      let prev = 0; try { prev = +(localStorage.getItem('kotc_crew4_best') || 0); } catch (e) {}
+      this.supOff();
+      ORIG.results.call(this);
+      const el = document.getElementById('hresults'), R = this.lastResult; if (!el || !R || !el.classList.contains('c4-res')) return;
+      try { this.resultsView(el, R, prev); } catch (e) { console.error(e); }
+    },
+    resultsView(el, R, prev) {
+      if (!document.getElementById('c4r-style')) { const st = document.createElement('style'); st.id = 'c4r-style'; st.textContent = CSSR; document.head.appendChild(st); }
+      const st = R.stats || {}, k = st.kills || { jackal: 0, cobra: 0, gardener: 0 }, L = x => this.ltr(x);
+      const acc = st.shots > 0 ? Math.round(100 * st.hits / st.shots) : 0, podK = st.podHp === null || st.podHp === undefined ? null : clamp(st.podHp, 0, 1);
+      const isNew = R.score > prev && prev > 0, best = Math.max(prev, R.score);
+      const crewHTML = (el.querySelector('.c4-crew') || {}).innerHTML || '', endTxt = (el.querySelector('.c4-end') || {}).textContent || '';
+      const FC = (window.HFly && HFly.FACTION) || { jackal: { col: '#d2611c' }, cobra: { col: '#39ff14' }, gardener: { col: '#9a5cf0' } };
+      const left = LEDGER.take - LEDGER.cut - LEDGER.debt - LEDGER.interest - LEDGER.camel, each = Math.floor(left / 6);
+      const li = (key, v, cls) => `<li${cls ? ` class="${cls}"` : ''}><span>${t(key)}</span><b dir="ltr">${v}</b></li>`;
+      el.classList.add('c4r');
+      el.innerHTML = `<div class="c4-bg"></div><div class="panel">
+        <header class="c4r-head"><span class="c4-pass">${t('c4_passed')}</span><h2 class="c4-rt">${t('c4_resTitle')}</h2><p class="c4r-sub">${t('c4_resText')}</p><div class="c4-crew">${crewHTML}</div></header>
+        <div class="c4r-cols">
+          <section class="c4r-card c4r-stats"><h3>${t('c4f_rStats')}</h3>
+            <div class="c4r-grid">
+              <div><span>${t('c4f_rTime')}</span><b dir="ltr">${this.clock(R.time)}</b></div>
+              <div><span>${t('c4_r_acc')}</span><b dir="ltr">${acc}%</b></div>
+              <div><span>${t('c4_r_air')}</span><b dir="ltr">${st.air || 0}</b></div>
+              <div><span>${t('c4_r_medal')}</span><b class="m-${R.medal || 'none'}">${t('c4_m_' + (R.medal || 'none'))}</b></div>
+              <div><span>${t('c4_r_retries')}</span><b dir="ltr">${st.retries || 0}</b></div>
+              <div><span>${t('c4f_rBest')}</span><b dir="ltr">${best.toLocaleString('en-US')}</b></div>
+              <div class="c4r-wide"><span>${t('c4_r_pod')}</span><b dir="ltr">${podK === null ? '—' : Math.round(podK * 100) + '%'}</b><i class="c4r-bar"><em style="width:${podK === null ? 0 : Math.round(podK * 100)}%"></em></i></div>
+            </div>
+            <div class="c4r-fac"><span>${t('c4f_rFac')}</span><div>
+              <i style="--fc:${FC.jackal.col}">${t('c4f_fJ')} <b dir="ltr">${k.jackal || 0}</b></i><i style="--fc:${FC.cobra.col}">${t('c4f_fC')} <b dir="ltr">${k.cobra || 0}</b></i><i style="--fc:${FC.gardener.col}">${t('c4f_fG')} <b dir="ltr">${k.gardener || 0}</b></i>
+            </div></div>
+          </section>
+          <section class="c4r-card c4r-ledger"><h3>${t('c4f_rLedger')}</h3><div class="c4r-stamp">${t('c4f_rPaid')}</div>
+            <ol>${li('c4f_l1', money(LEDGER.take))}${li('c4f_l2', '−' + money(LEDGER.cut), 'neg')}${li('c4f_l3', '−' + money(LEDGER.debt), 'neg')}${li('c4f_l4', '−' + money(LEDGER.interest), 'neg')}${li('c4f_l5', '−' + money(LEDGER.camel), 'neg')}
+            ${li('c4f_l6', money(left), 'tot')}${li('c4f_l7', money(each), 'each')}<li class="heli"><span>${t('c4f_l8')}</span><b>${t('c4f_l8v')}</b></li></ol>
+          </section>
+        </div>
+        <div class="c4r-score"><span>${t('c4_r_score')}</span><b dir="ltr">${R.score.toLocaleString('en-US')}</b>${isNew ? `<em>${t('c4_r_new')}</em>` : ''}</div>
+        <div class="c4r-tail"><p class="c4-end"></p><p class="c4-next">${t('c4_next')}</p></div>
+        <div class="c4r-btns"><button class="btn big" type="button" data-a="menu">${t('quit')}</button><button class="btn" type="button" data-a="free">${t('c4_free')}</button></div></div>`;
+      el.querySelector('.c4-end').textContent = endTxt;
+      const H = this.H;
+      el.querySelector('[data-a=menu]').addEventListener('click', () => { el.remove(); H.quit(); });
+      el.querySelector('[data-a=free]').addEventListener('click', () => { el.remove(); this.toFree(); });
+      setTimeout(() => { const bt = el.querySelector('[data-a=menu]'); if (bt && el.isConnected) { try { bt.focus({ preventScroll: true }); } catch (e) { bt.focus(); } const pn = el.querySelector('.panel'); if (pn) pn.scrollTop = 0; } }, 80);
     },
   });
 
