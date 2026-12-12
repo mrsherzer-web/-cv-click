@@ -64,7 +64,10 @@
    - Extra API and events beyond the contract (listed above): spawn, foes, timer, hud, objective, seat, setCrew, say, on, debug, the
      'line' 'phase' 'jump' 'reset' 'red' 'use' events, the reset / at / speed / autoDrive / autoReset / offLimit / music options.
    - The wave of cars is two tags ('cars', then the late SUV as 'cars2'), so each allDead fires once.
-   - On touch the minimap disc sits top-left (above the move stick), as HFly does; bottom-left on desktop.
+   - HUD: the ride draws its own panel (#rd-ui: seat / hp / foes chips, help line, speed, heat, minimap, crosshair, subtitles) and uses
+     HHud only for setObjective, banner, prompt('') and help('') (cleared on open, as the ride has its own help line).
+   - On touch the minimap disc sits in a top corner (top-left in Hebrew, top-right in English; clear of the move stick), as HFly does;
+     bottom-left on desktop.
    - Budgets (worst views of s_look.js, which include the gunner and cine shots; s_bud.js splits world / ride): high 298 calls / 1.35M
      tris / 8 rigs (wash), 219 / 1.26M / 21 (cruise); phone med 225 / 694k / 8 (wash), 173 / 613k / 17 (cruise); low 116 / 359k / 7
      (wash), 119 / 375k / 8 (cruise). On low the world alone is 334-341k triangles in those views, so the frame is over 350k; the ride's
@@ -1494,7 +1497,7 @@
     S.btn0 = Input.BTN; Input.BTN = { dash: { x: -9999, y: -9999 }, special: { x: -9999, y: -9999 }, r: 38, hit: 0 };
     S.mod = { preUpdate() {} }; H.mods.unshift(S.mod);
     if (H.extraScenes && H.extraScenes.indexOf(scene) < 0) H.extraScenes.push(scene);
-    bindInput(); hudOpen(); try { if (window.HHud && HHud.prompt) HHud.prompt('', ''); } catch (e) {}
+    bindInput(); hudOpen(); try { if (window.HHud && HHud.prompt) HHud.prompt('', ''); if (window.HHud && HHud.help) HHud.help(''); } catch (e) {} /* the ride has its own help line; an empty HHud help shows as a bare grey pill */
     HRide.active = true; HRide.phase = 'open'; HRide._last = null;
     setCrew(o.crew || {}); if (o.seat === 'gunner' && S.car.rig.gun) HRide.seat('gunner', true);
     try { if (window.HAudio && o.music !== false) { HAudio.music(mode === 'cruise' ? 'la_day' : 'la_chase'); music(mode === 'cruise' ? 1 : 1); } } catch (e) {}
