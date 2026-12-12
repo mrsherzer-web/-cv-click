@@ -760,6 +760,9 @@
     const sh = Math.sin(S.h), ch = Math.cos(S.h);
     // horizontal: the wanted velocity -> an acceleration (drag compensated) -> the tilt that gives it
     let cvx = c.vx, cvz = c.vz; if (S.grounded) { const m = hyp(cvx, cvz); if (m > 4) { cvx *= 4 / m; cvz *= 4 / m; } } // on the skids: no dragging along the ground
+    // a wall close ahead that the climb assist cannot clear: the wanted speed toward it bleeds off (a bump instead of a fatal strike)
+    // (S.wallD: a wall straight ahead whose top the climb cannot reach in time: the wanted speed is held to what still stops short of it)
+    else if (S.hand && S.wallD > 0 && F.assist > 0 && !c.land) { const cm = hyp(cvx, cvz); if (cm > 1 && (cvx * V.x + cvz * V.z) > 0) { const vc = Math.sqrt(2 * 5.5 * Math.max(0, S.wallD - 14)), tv = spd > vc ? Math.max(0, vc - 2 * (spd - vc)) : vc; if (cm > tv) { cvx *= tv / cm; cvz *= tv / cm; } } }
     const dk = FM.drag1 + FM.drag2 * spd; let ax = (cvx - V.x) * FM.kv + V.x * dk, az = (cvz - V.z) * FM.kv + V.z * dk;
     if (S.slAttached) { ax -= S.slFx * 0.8; az -= S.slFz * 0.8; }
     const amax = G9 * Math.tan(FM.tilt), am = hyp(ax, az); if (am > amax) { ax *= amax / am; az *= amax / am; }
@@ -783,8 +786,12 @@
     S.pull = 0;
     if (!S.grounded && F.assist > 0) {
       if (spd > 12 && S.agl < FM.floor && !c.land) vs = Math.max(vs, (FM.floor - S.agl) * 1.4);
-      S.laT -= dt; if (S.laT <= 0) { S.laT = 0.1; S.ahead = 0; if (spd > 9) { const l = spd * 1.7 + 14, R = FM_R() * 0.9, sx = -V.z / spd * R, sz = V.x / spd * R; Vs.b.set(V.x / spd, Math.min(0, V.y / spd) - 0.04, V.z / spd).normalize();
-        for (let k = -1; k <= 1; k++) { Vs.c.set(P.x + sx * k, P.y + (k ? 3.6 : 1.6), P.z + sz * k); const r = W.ray(Vs.c, Vs.b, l); if (r && !(r.ny > 0.9 && S.agl < 4)) S.ahead = Math.max(S.ahead, 1 - r.t / l); } } }
+      S.laT -= dt; if (S.laT <= 0) { S.laT = 0.1; S.ahead = 0; S.tti = 99; S.wallD = 0; if (spd > 9) { const l = spd * 2.1 + 14, R = FM_R() * 0.9, sx = -V.z / spd * R, sz = V.x / spd * R; Vs.b.set(V.x / spd, Math.min(0, V.y / spd) - 0.04, V.z / spd).normalize();
+        for (let k = -1; k <= 1; k++) { Vs.c.set(P.x + sx * k, P.y + (k ? 3.6 : 1.6), P.z + sz * k); const r = W.ray(Vs.c, Vs.b, l); if (r && !(r.ny > 0.9 && S.agl < 4)) S.ahead = Math.max(S.ahead, 1 - r.t / l); }
+        // the PULL UP warning looks further: a wall straight ahead within ~3.5 s (the climb above only starts nearer)
+        if (spd > 15) { Vs.c.set(P.x, P.y + 2.4, P.z); const l2 = spd * 3.5 + 20, r2 = W.ray(Vs.c, Vs.b, l2); if (r2 && Math.abs(r2.ny) < 0.7) { S.tti = r2.t / spd;
+          let top = r2.y; const n2 = W.solids(r2.x - r2.nx * 1.5, r2.z - r2.nz * 1.5, 1, _sol2); for (let i = 0; i < n2; i++) if (_sol2[i].y0 < r2.y + 1 && _sol2[i].y1 > top) top = _sol2[i].y1;
+          if (top + 6 - P.y > 9 * S.tti) S.wallD = r2.t; } } } }
       if (S.ahead > 0) { S.pull = S.ahead; vs = Math.max(vs, 6 + 14 * S.ahead); }
     }
     if (vs < 0 && !S.grounded) vs = Math.max(vs, -Math.max(c.land ? 0.9 : 1.3, S.agl * (c.land ? 0.45 : 0.7)));
@@ -834,6 +841,7 @@
   }
 
   /* ---- buildings: the fuselage (four circles along it) and the rotor disc against every collider near; a hard hit is fatal */
+  const _sol2 = [];
   const BODY = [[3.6, 1.35], [0.6, 1.6], [-3.3, 0.95], [-7.0, 0.85]];
   function collide(dt) {
     const P = S.p, V = S.v, W = S.world, R = FM_R(), hub = (S.rig && S.rig.hubY) || 3.9, sh = Math.sin(S.h), ch = Math.cos(S.h);
@@ -1797,7 +1805,8 @@
     const hv = S.hoverT.find(h => !h.done); setC('hvc', $.hv, 'fl-hv g' + (hv ? ' on' : '') + (hv && hv.inside ? ' in' : '')); if (hv) setS('hvw', $.hvI, 'width', ((hv.k * 100) | 0) + '%');
     // warnings: the lock, PULL UP, bounds, short messages
     const lk = S.lockK; setS('lk', $.lock, 'opacity', lk > 0 ? (S.missileIn ? (Math.sin(S.time * 30) > 0 ? '1' : '0.3') : (0.6 + 0.4 * Math.sin(S.time * 12)).toFixed(2)) : '0'); setT('lkt', $.lock, tx(S.missileIn ? 'fl_missile' : 'fl_lock'));
-    let wk = ''; if (HUD.warnT > 0) { HUD.warnT -= dt; wk = HUD.warnK; } else if (S.pull > 0.25 && spd > 15) wk = 'fl_pull'; else if (S.bnd) wk = 'fl_bounds';
+    let wk = ''; if (HUD.warnT > 0) { HUD.warnT -= dt; wk = HUD.warnK; } else if ((S.pull > 0.25 || S.tti < 3.2) && spd > 15) { wk = 'fl_pull'; if (!HUD.pullOn) { HUD.pullOn = true; sfx('heliAlarm', { kind: 'pull' }); } } else if (S.bnd) wk = 'fl_bounds';
+    if (wk !== 'fl_pull') HUD.pullOn = false;
     setT('warn', $.warn, wk ? tx(wk) : ''); setS('warnO', $.warn, 'opacity', wk ? (Math.sin(S.time * 10) > -0.3 ? '1' : '0.5') : '0');
     if (HUD.toastT > 0) { HUD.toastT -= dt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
     if (HUD.helpT > 0) { HUD.helpT -= dt; setS('helpO', $.help, 'opacity', HUD.helpT > 0.8 ? '1' : '0'); } else setS('helpO', $.help, 'opacity', '0');
@@ -2082,12 +2091,12 @@
     }
     hookInput(dt);
     // who flies
-    c.land = false;
+    c.land = false; S.hand = false;
     if (S.dead) { c.vx = c.vz = 0; c.vs = null; }
     else if (F.T.bot) botTick(dt);
     else if (S.frozen) { c.vx = c.vz = 0; c.vs = null; c.h = S.h; }
     else if (S.seat === 'gunner') autoCtl(dt);
-    else pilotCtl(dt);
+    else { pilotCtl(dt); S.hand = true; }
     engineTick(dt, I);
     if (S.dead) deadTick(dt); else flight(dt);
     slingTick(dt); contact(dt); if (!S.dead || S.grounded === false) collide(dt);
