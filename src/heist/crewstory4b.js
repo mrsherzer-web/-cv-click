@@ -526,7 +526,7 @@
       // cameras of the opening
       const C = {
         // low: lower and narrower (HLA shows tiles out to tileR + 0.6 x the height over 60 m: the tri budget)
-        basin: this.H.q === 'low' ? { a: [-1500, 250, 1780], b: [-1260, 225, 1520], la: [260, 175, -260], lb: [240, 175, -240], fov: 36, dur: 14, ease: 'lin', far: 4200 }
+        basin: this.H.q === 'low' ? { a: [-2050, 220, 2350], b: [-1985, 214, 2300], la: [260, 300, -260], lb: [200, 280, -240], fov: 32, dur: 14, ease: 'lin', far: 4200 }
           : { a: [-1500, 430, 1780], b: [-1240, 380, 1500], la: [260, 150, -260], lb: [240, 150, -240], fov: 50, dur: 14, ease: 'lin', far: 16000 },
         fwy: { a: [2180, 34, 250], b: [2080, 30, 285], la: [860, 6, 610], lb: [860, 6, 610], fov: 26, dur: 9, ease: 'lin' },
         // the sign sits in a notch behind a ridge (z -2770, 450 m): seen from high in front
@@ -1080,7 +1080,7 @@
       this.brOff(() => { for (const h of sk) { try { h.stop(); } catch (e) {} } });
       const st = () => heli ? heli._st : [500, 140, 300, 0], S0 = spots[1] || [690, 450], pass = { p: null };
       const C = {
-        chase: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 22 + Math.cos(h) * 7; o.p[1] = p[1] + 6; o.p[2] = p[2] - Math.cos(h) * 22 - Math.sin(h) * 7; o.l[0] = p[0] + Math.sin(h) * 26; o.l[1] = p[1] - 16; o.l[2] = p[2] + Math.cos(h) * 26; o.fov = 50; } },
+        chase: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 22 + Math.cos(h) * 7; o.p[1] = p[1] + 6; o.p[2] = p[2] - Math.cos(h) * 22 - Math.sin(h) * 7; o.l[0] = p[0] + Math.sin(h) * 26; o.l[1] = p[1] - (this.H.q === 'low' ? 7 : 16); o.l[2] = p[2] + Math.cos(h) * 26; o.fov = this.H.q === 'low' ? 44 : 50; } },
         down: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = 3.6 + k * 0.25; o.p[0] = S0[0] + Math.cos(a) * 62; o.p[1] = W.ground(S0[0], S0[1]) + 40 - k * 4; o.p[2] = S0[1] + Math.sin(a) * 62; o.l[0] = S0[0]; o.l[1] = W.ground(S0[0], S0[1]) + 1; o.l[2] = S0[1]; o.fov = 36; } },
         // a fly-by: the camera waits where NESHER will be in 3 s, 16 m to the side, and turns with it
         pass: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); if (!pass.p) { const q = this.fly(A0, A1, 28, [0, 0, 0, 0, 0, 0], (F.ft || 0) + 3.2), h = q[3]; pass.p = [q[0] + Math.cos(h) * 16, q[1] - 5, q[2] - Math.sin(h) * 16]; } o.p[0] = pass.p[0]; o.p[1] = pass.p[1]; o.p[2] = pass.p[2]; o.l[0] = p[0]; o.l[1] = p[1] + 1; o.l[2] = p[2]; o.fov = 50; } },
