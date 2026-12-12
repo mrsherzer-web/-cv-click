@@ -724,7 +724,7 @@
     { const r = rng(3); for (const t of L.trees) { c.fillStyle = ['#3f5a2c', '#4a6630', '#55702f', '#3a5232'][(t.c * 4) | 0] || '#4a6630'; c.beginPath(); c.arc(X(t.x), Z(t.z), Math.max(0.6, t.r * kx * 1.1), 0, TAU); c.fill(); }
       c.fillStyle = '#5d7a3a'; for (const p of L.palms) { c.beginPath(); c.arc(X(p.x), Z(p.z), Math.max(0.6, 3.4 * kx), 0, TAU); c.fill(); } void r; }
     for (const s of L.set.stacks) { const w = s.nx * 2.6, dd = s.nz * 12.4, r = rng(s.seed); for (let a = 0; a < s.nx; a++) for (let b = 0; b < s.nz; b++) rect(s.x - w / 2 + a * 2.6, s.z - dd / 2 + b * 12.4, s.x - w / 2 + a * 2.6 + 2.4, s.z - dd / 2 + b * 12.4 + 12.1, ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#c8c8c0'][(r() * 6) | 0]); }
-    const tx = new TH.CanvasTexture(cv); tx.encoding = TH.sRGBEncoding; tx.wrapS = tx.wrapT = TH.ClampToEdgeWrapping; tx.anisotropy = Math.min(8, R.H.renderer.capabilities.getMaxAnisotropy ? R.H.renderer.capabilities.getMaxAnisotropy() : 1);
+    const tx = new TH.CanvasTexture(cv); tx.flipY = false; tx.encoding = TH.sRGBEncoding; tx.wrapS = tx.wrapT = TH.ClampToEdgeWrapping; tx.anisotropy = Math.min(8, R.H.renderer.capabilities.getMaxAnisotropy ? R.H.renderer.capabilities.getMaxAnisotropy() : 1);
     tx.minFilter = TH.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.userData = { cv }; R.tex.city = keep(tx); R.cityCanvas = cv;
   }
   // the night bake: R sodium (local streets, the houses' porch lights), G white LED (arterials, freeways, downtown, the port), B warm windows (shops, apartments)
@@ -745,7 +745,7 @@
     // blur it a little (the glow spreads past the street)
     try { const c2 = document.createElement('canvas'); c2.width = W; c2.height = Hh; const x2 = c2.getContext('2d'); x2.filter = 'blur(' + Math.max(1, W / 1024) + 'px)'; x2.drawImage(cv, 0, 0); c.clearRect(0, 0, W, Hh); c.drawImage(cv, 0, 0); c.globalAlpha = 0.85; c.drawImage(c2, 0, 0); c.globalAlpha = 1; } catch (e) {}
     yield 'lite';
-    const tx = new TH.CanvasTexture(cv); tx.encoding = TH.LinearEncoding; tx.wrapS = tx.wrapT = TH.ClampToEdgeWrapping; tx.minFilter = TH.LinearMipmapLinearFilter; tx.generateMipmaps = true; R.tex.lite = keep(tx);
+    const tx = new TH.CanvasTexture(cv); tx.flipY = false; tx.encoding = TH.LinearEncoding; tx.wrapS = tx.wrapT = TH.ClampToEdgeWrapping; tx.minFilter = TH.LinearMipmapLinearFilter; tx.generateMipmaps = true; R.tex.lite = keep(tx);
   }
 
   /* ======================================================================= materials (built-in PBR patched where the city needs its own pattern) */
@@ -1067,24 +1067,34 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     const T = TH, g = new T.PlaneGeometry(52000, 52000, 8, 8); g.rotateX(-PI / 2); keep(g);
     const m = new T.Mesh(g, R.mats.sea); m.position.set(0, SEA_Y, 0); m.receiveShadow = true; m.userData.rlSkip = true; m.name = 'la-sea'; R.scene.add(m); R.sea = m; m.updateMatrix(); m.matrixAutoUpdate = false;
   }
+  // the far ranges: silhouettes a shade darker than the haze they stand in (any preset), faces toward the sun a little lighter, snow on the tops
+  function mtnMat() {
+    const T = TH, K = kit(), U = { uFog: { value: new T.Color(0.3, 0.3, 0.35) }, uSun: { value: new T.Vector3(0, 1, 0) } };
+    const m = K.shader({ uniforms: U, depthA: 1, side: T.DoubleSide,
+      vertexShader: 'varying vec3 vN; varying vec3 vW; attribute vec3 color; varying vec3 vC;\nvoid main() { vN = normal; vC = color; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 uFog; uniform vec3 uSun; varying vec3 vN; varying vec3 vW; varying vec3 vC;\nvoid main() { vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ); if ( n.y < 0.0 ) n = -n; float sh = 0.8 + 0.4 * max( dot( n, normalize( uSun ) ), 0.0 ); float h = clamp( vW.y / 1700.0, 0.0, 1.0 );\n' +
+        '  vec3 base = uFog * ( 0.5 + 0.22 * h ) * sh; base = mix( base, uFog * 1.12, smoothstep( 1150.0, 1350.0, vW.y ) * 0.6 );\n' +
+        '  float d = length( vW.xz - cameraPosition.xz ); vec3 col = mix( base, uFog, 0.12 + 0.45 * smoothstep( 7000.0, 16000.0, d ) );\n  gl_FragColor = vec4( col, 1.0 ); }' });
+    m.userData.laU = U; return m;
+  }
   function buildHorizon() {
     const K = kit(); if (!K) return; const g = K.geo(), r = rng(311);
     // the city floor: rings outside the terrain rectangle, land only (east of the coast, north of the south shore), out to 16 km
     { const ds = [0, 400, 900, 1600, 2600, 4000, 6000, 9000, 13000, 16500], seg = 72, cx = 0, cz = 0, base = Math.hypot(TB.x1, TB.z1) * 0 + 3600; g.rm(1, 0);
       const vidx = []; for (let j = 0; j < ds.length; j++) { const row = []; for (let k = 0; k <= seg; k++) { const a = k / seg * TAU, rr = base + ds[j], x = cx + Math.cos(a) * rr * 1.0, z = cz + Math.sin(a) * rr * 1.15;
-        const land = !(x < coastX(z) + 40 || (z > southZ(x) - 40 && x < 1500) || z > 4300), north = z < -4800; g._c = land ? (north ? [0.16, 0.15, 0.1] : [1, 1, 1]) : [0.03, 0.08, 0.1];
-        const y = land ? (north ? 120 + Math.min(600, (-4800 - z) * 0.16) : -0.6) : SEA_Y - 0.4; row.push(g.nv()); g.v(x, y, z, 0, 1, 0, x, z); } vidx.push(row); }
+        const land = !(x < coastX(z) + 40 || (z > southZ(x) - 40 && x < 1500) || z > 4300), north = z < -4800; g._c = land ? (z < -1500 ? [0.22, 0.2, 0.13] : [1, 1, 1]) : [0.03, 0.08, 0.1];
+        const inTB = x > TB.x0 && x < TB.x1 && z > TB.z0 && z < TB.z1, hy = z < -1500 ? Math.max(30, hillRaw(x, z) * 0.85 + (fbm(x / 900, z / 900, 5, 3) - 0.5) * 160) : 0, y = land ? (z < -1500 ? hy - (inTB ? 25 : 0) : -0.6) : SEA_Y - 0.4; row.push(g.nv()); g.v(x, y, z, 0, 1, 0, x, z); } vidx.push(row); }
       for (let j = 0; j < ds.length - 1; j++) for (let k = 0; k < seg; k++) { const a = vidx[j][k], b = vidx[j][k + 1], c = vidx[j + 1][k + 1], d = vidx[j + 1][k]; g.i.push(a, d, c, a, c, b); }
       const fm = K.mesh(g, 'basin'); fm.castShadow = false; fm.receiveShadow = false; fm.userData.rlSkip = true; fm.name = 'la-horizon-floor'; R.scene.add(fm); R.horizon = [fm];
       // cut the inner rectangle: the terrain covers it (the ring starts at 3.6 km radius; the corners of the terrain rectangle overlap it, under it by 0.6 m)
     }
     // the mountains: three ranges round the north and the east, 9-13 km out (flat shaded, hazed by the look)
     { const g2 = K.geo(), rows = [], N = 64;
-      for (let k = 0; k < 4; k++) { const row = []; for (let i = 0; i <= N; i++) { const a = lerp(-PI * 0.85, PI * 0.18, i / N), rr = [8800, 10200, 11400, 12600][k] + (k === 1 || k === 2 ? (h2(i, k, 3) - 0.5) * 900 : 0);
+      for (let k = 0; k < 4; k++) { const row = []; for (let i = 0; i <= N; i++) { const a = lerp(-PI * 0.85, PI * 0.18, i / N), rr = [8800, 10200, 11400, 12600][k] + (k === 1 || k === 2 ? (h2(i, k, 3) - 0.5) * 500 : 0);
         const ridge = 700 + 600 * Math.abs(Math.sin(i * 0.37 + 0.6)) * (0.5 + h2(i, 9, 1) * 0.7) + 500 * Math.exp(-Math.pow((a + 1.3) / 0.5, 2)) - 380 * sstep(-0.3, 0.18, a);
         const y = [0, 0.55, 1, 0.6][k] * ridge * (k === 1 || k === 2 ? 0.8 + h2(i, k, 4) * 0.4 : 1); row.push([Math.cos(a) * rr, y - (k ? 0 : 20), Math.sin(a) * rr]); } rows.push(row); }
       const i0 = g2.nv(); g2.col('#5d6278').rm(1, 0).loft(rows, { flat: true }); g2.tint(i0, (x, y, z, r0, g0, b0) => { const v = 0.82 + h2(Math.round(x / 400), Math.round(y / 90), 2, 9) * 0.3, snow = y > 1250 ? 0.35 : 0; return [lerp(r0 * v, 0.8, snow), lerp(g0 * v, 0.82, snow), lerp(b0 * v, 0.86, snow)]; });
-      const mm = K.mesh(g2, 'paint'); mm.castShadow = false; mm.receiveShadow = false; mm.userData.rlSkip = true; mm.name = 'la-mountains'; R.scene.add(mm); R.horizon.push(mm); }
+      const geo = g2.build(); keep(geo); R.mats.mtn = mtnMat(); const mm = new TH.Mesh(geo, R.mats.mtn); mm.castShadow = false; mm.receiveShadow = false; mm.userData.rlSkip = true; mm.name = 'la-mountains'; mm.frustumCulled = false; R.scene.add(mm); R.horizon.push(mm); }
     void r;
   }
 
@@ -1495,6 +1505,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     for (const tl of R.tiles) { const d = hyp(tl.x - cx, tl.z - cz) - TILE * 0.7; _fr.s.center.set(tl.x, 30, tl.z); const inF = d < 320 || _fr.f.intersectsSphere(_fr.s);
       if (tl.mesh) tl.mesh.visible = d < Q.tileR + hh; if (tl.tm) { tl.tm.visible = inF && d < Q.treeR + hh * 0.5; tl.tm.castShadow = d < 60; } if (tl.pm) { tl.pm.visible = inF && d < Q.palmR + hh * 0.5; tl.pm.castShadow = d < 60; } }
     const pu = R.mats.points.userData.laU; pu.uPx.value = R.H.renderer.domElement.height / (2 * Math.tan((cam.fov || 60) * PI / 360));
+    if (R.mats.mtn && R.scene.fog) { const u = R.mats.mtn.userData.laU; u.uFog.value.copy(R.scene.fog.color); if (R.look && R.look.sunDir) u.uSun.value.copy(R.look.sunDir); }
     trafficTick(dt, cam); airTick(dt); skirmTick(dt);
     if (R.wheel) R.wheel.rotation.x += dt * 0.045;
     if (R.podLift) { const pl = R.podLift; pl.k = Math.min(1, pl.k + dt / 6); if (R.podG) R.podG.position.y = lerp(pl.y0, pl.y1, sstep(0, 1, pl.k)); }
@@ -1566,7 +1577,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
         for (const sc of R.scatters || []) { try { if (sc.userData.dispose) sc.userData.dispose(); } catch (e) {} }
         R.scene.traverse(o => { if (o.geometry && K && K._geos) { const i = K._geos.indexOf(o.geometry); if (i >= 0 && !o.isInstancedMesh) { K._geos.splice(i, 1); try { o.geometry.dispose(); } catch (e) {} } } });
         if (H && H.extraScenes) { const i = H.extraScenes.indexOf(R.scene); if (i >= 0) H.extraScenes.splice(i, 1); } }
-      for (const x of R.own) { try { x.dispose(); } catch (e) {} } if (R.mats.points && K && K._mats) { const i = K._mats.indexOf(R.mats.points); if (i >= 0) K._mats.splice(i, 1); try { R.mats.points.dispose(); } catch (e) {} }
+      for (const x of R.own) { try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
       Object.assign(R, { own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
       HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null;
