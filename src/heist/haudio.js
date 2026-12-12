@@ -12,7 +12,73 @@
  * and while AudioSys.live() is false. Continuous voices (engine, skid, siren) fade out on their own
  * if the game stops calling them for ~0.35 s, so a paused or crashed frame loop never leaves a stuck drone.
  *
- * MISSION 4 (stub header)
+ * ================================ CHAPTER 3, MISSION 4 "LOS ANGELES" - THE API AS BUILT ================================
+ * Additive: nothing older changed (heli(), jet(), engineVoice(), every older sfx / track / bed render as before).
+ *
+ * 1. PLACED ONE-SHOTS   HAudio.sfx(name, o)
+ *    o = { x, y, z }  world metres, the listener is Heist.camera (its matrixWorld)   - or -   { dist, pan }   - or neither (at the ear)
+ *        + vol 0..2, intensity 0..1, pitch (x, 0.4..2.5), occl 0..1 (a wall / a roof in the way: duller and 45% quieter), per-sound keys.
+ *    HAudio does ALL the distance work - never scale vol by distance: the level (a reference distance and a roll-off per kind), the
+ *    air's lowpass, the stereo place, the wet share, a dist / 343 s delay (ramped in between 40 and 60 m, full beyond), the far
+ *    variants of the guns and the blasts (the crack goes, a thud and its slap-back stay), out of earshot = not played at all.
+ *    Earshot: gunfire 900 m (full level inside 7 m), blasts 3500 m (22 m), impacts / glass / voices 300 m (5 m), small foley 80 m
+ *    (2.5 m), big machines 2800 m (18 m). The player's own feedback is never placed.
+ *    The gap of each name (GAP) is passed by a clearly nearer one (1.5 x the level of the last that played).
+ *    Names (all in HAudio.sfxNames):
+ *      firearms   gunPistol gunSmg gunRifle gunShotgun gunSniper gunLmg gunMounted gunGl rocketFire
+ *      handling   dryFire  reloadOut / reloadIn / reloadBolt (kind: 'pump' | 'belt')  shellTink (kind: 'shotgun')  grenadePin
+ *                 grenadeBounce (intensity: how hard)
+ *      blasts     explSmall explBig (intensity: size; fire: false = no burning after)  explFar (never nearer than far; without a
+ *                 position: a blast somewhere in the city)
+ *      impacts    bulletWhiz hitBody hitMetal hitConcrete hitGlass hitDirt glassBig ricochet meleeHit
+ *      the squad  pickupAmmo pickupHealth armorBreak downed reviveUp  abilityOn (kind: 'eye' | 'suppress' | 'focus' | 'tip' |
+ *                 'medic' | 'oops')  hitMarker (head: true)  killMarker  radioChirp (kind: 'out')
+ *      the heli   heliStart (about 7.5 s; duration scales it; start the two loops ~2.5 s in)  heliAlarm (kind: 'low' | 'fire')
+ *                 heliHit (intensity: how many rounds)  heliCrash  lockTone (one beep per call, intensity = how tight the lock)
+ *                 lockWarn  flare (intensity: how many)  hookClunk (open: true = the release)  jetFlyby (duration, default 5 s)
+ *      the yard   craneMagnet (kind: 'on' | 'off' | 'grab')  carCrush (about 3 s; kind: 'drop' = a car let go)  metalGroan (duration)
+ *      the club   vaultClamp (open: false = it bites)  crowdPanic (about 4 s; intensity: how many)  sprayCan (duration)  cashRiffle
+ *      the port   shipHorn (duration, default 2.6 s)
+ *    Every loop below is ALSO a one-shot of the same name: sfx('heliRotor', { ..., duration }) holds it that long (1.5 s by
+ *    default, 0.3 s for gunAuto / minigunFire) - so minigunFire, rocketFly, heliTurbine, tyreScreech ... are in sfxNames too.
+ *
+ * 2. LOOPS   var h = HAudio.loop(name, o)  ->  { set(o), stop(fade = 0.3) }, or null when audio is not ready / the name is unknown
+ *    o = { x, y, z | dist, pan, level 0..2, rate 0..1, load 0..1, cabin 0..1, kind, pitch, occl }. set(o) changes what it is given
+ *    and keeps the rest; call it every frame with the position. HAudio.loopNames lists them:
+ *      gunAuto      kind 'pistol' | 'smg' | 'rifle' | 'lmg' | 'mounted' | 'shotgun' | 'sniper' | 'minigun'; the rounds are the same
+ *                   ones the single shots play, and the tail rings out when it stops (keep stop()'s fade short).
+ *      minigunFire  rate 0..1 = 1300..3200 rounds a minute      minigunSpin  rate = barrel speed
+ *      rocketFly, missileFly (doppler from the handle's own movement)
+ *      heliTurbine  rate = N1, load = collective, cabin      heliRotor  rate = rotor rpm, load = blade slap, cabin, kind 'light' | 'heavy'
+ *      carEngine (kind 'van' | 'pickup' | 'suv' | 'muscle' | 'sport'), bikeEngine, truckEngine   rate = rpm, load = throttle
+ *      tyreScreech  level = how hard, rate = how high      winch  rate = speed, load      cableStrain  load (strands ping near the limit)
+ *      sprinkler, alarmClub
+ *
+ * 3. BEDS   HAudio.ambience(level, { la, yard, sky, club, port, night })   each 0..1, a key left out = 0, all 0 = off.
+ * 4. MUSIC  HAudio.music('la_day' | 'la_deal' | 'la_fight' | 'la_chase' | 'la_air' | 'la_war' | 'la_orchid' | 'la_heist' | 'la_dawn'),
+ *    all looped, all with musicIntensity 0..3 layers (la_orchid from outside the club: muffle(0.85)).
+ *
+ * DIFFERENCES FROM LA_SPEC B3 (what a caller must know):
+ *  - gunAuto's `rate` is the rate of fire in rounds per minute / 1000 (0.66 = 660 rpm; a plain rpm above 4 is understood too), not
+ *    a 0..1 dial. A 'mounted' gun asked for 950 rpm or more IS the door minigun (gun.js clamps the minigun's 1500 rpm to 1).
+ *  - set() returns true, and false once the handle has ended (stop(), stopAll(), a new audio context): drop it and ask for a new one.
+ *  - A handle that is not set for 0.5 s fades out and SLEEPS (a paused game); the next set() wakes it. Only stop() / stopAll() end it.
+ *  - Real voices are capped per name (gunAuto 8, rocketFly / missileFly 4, heliRotor 4, heliTurbine 3, carEngine 5, bikeEngine 4,
+ *    truckEngine 3, the rest 2..3). More handles than that is fine: the nearest / loudest sound, the others are silent and take
+ *    over when there is room. More than 96 live handles: the stalest is ended.
+ *  - The delay starts ramping in at 40 m (the spec said 60 m: it is complete there), so nothing jumps as a fight moves away.
+ *  - The busy-battle limiter is two things: every shot / blast lowers the next ones while a lot is going on (the player's own gun,
+ *    inside 10 m, never by more than 3 dB), and all gunfire and blasts share one limiter bus in front of the game's compressor.
+ *    Lab: thirty automatic weapons + single shots + grenades + a rocket over la_fight at intensity 3 peak at -1.5 dBFS, 0 clipped.
+ *  - `club` is also a key of the home city's bed. It is the LA club only in a call without any of the city's keys (rain, wind,
+ *    crowd, suburb, birds, crickets, booms, village); a call with la / yard / sky / port is always LA. The LA beds are a scene
+ *    of their own: they let the city bed and mission 3's beds go, and a plain ambience(level > 0, {...city keys}) lets them go.
+ *    A plain ambience(0) / ambience(0, {}) switches them off too; the engine's own interior call (level 0 WITH the city's keys)
+ *    leaves them alone.
+ *  - Extra, not in the spec: `occl`, `pitch`, `night` (la: crickets for birds), the `kind`s above, HAudio.loopNames,
+ *    HAudio._test.la4() -> { loops, real, rounds, battle }.
+ *  - tyreScreech existed only as skid() (the player's car): it is a loop here. carEngine is a loop of its own, not engine().
+ *  - While muted: sfx are not played, loops and beds hold at zero and come back on unmute.
  */
 var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudio : (function () {
   'use strict';
@@ -568,7 +634,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     var l = enabled() ? clamp(level, 0, 1) : 0, v = S.voices.amb, t = now(), fresh = false;
     if (l >= 0.01) sceneOff(t);            // the city bed is back: a scene bed gives way
     if (l >= 0.01) bed3City(t);            // ...and so do mission 3's apartment / sea / airfield (the beach stays)
-    if (l >= 0.01) bedLACity(t);           // ...and mission 4's beds
+    if (l >= 0.01 || bedLAOff(opts)) bedLACity(t);     // ...and mission 4's beds (a plain ambience(0) too)
     if (!v) { if (l < 0.01) return; v = ambBuild(); fresh = true; }
     v.seen = t;
     if (l < 0.01) { if (!v.killAt) vrelease(v, t, 0.4, 3); v.level = 0; return; }
@@ -3253,7 +3319,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     gunLmg: [0.045, 1, 2, 'g'], gunMounted: [0.05, 1, 2, 'g'], gunGl: [0.08, 0.4, 2, 'g'], rocketFire: [0.12, 0.55, 2, 'g'],
     dryFire: [0.08, 1.8, 2, 's'], reloadOut: [0.12, 2.6, 0, 's'], reloadIn: [0.12, 1.25, 0, 's'], reloadBolt: [0.12, 1, 0, 's'], shellTink: [0.03, 0.8, 1, 's'],
     grenadePin: [0.15, 1.55, 0, 's'], grenadeBounce: [0.05, 1, 1, 's'],
-    explSmall: [0.07, 0.5, 2, 'x'], explBig: [0.1, 0.75, 2, 'x'], explFar: [0.12, 0.3, 0, 'x'],
+    explSmall: [0.07, 0.5, 2, 'x'], explBig: [0.1, 0.75, 2, 'x'], explFar: [0.12, 1, 0, 'x'],
     bulletWhiz: [0.05, 1, 1, 's'], hitBody: [0.04, 0.65, 1, 'm'], hitMetal: [0.04, 1.25, 1, 'm'], hitConcrete: [0.04, 0.8, 1, 'm'], hitGlass: [0.04, 1.6, 1, 'm'],
     hitDirt: [0.04, 0.68, 1, 'm'], glassBig: [0.12, 1, 2, 'm'], ricochet: [0.07, 2.6, 1, 'm'], meleeHit: [0.1, 0.68, 2, 's'],
     pickupAmmo: [0.1, 1.3, 2, 'u'], pickupHealth: [0.2, 1.55, 2, 'u'], armorBreak: [0.2, 0.8, 2, 'm'], downed: [0.3, 0.6, 2, 'm'], reviveUp: [0.3, 1.1, 2, 'm'],
@@ -3270,7 +3336,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   for (var c4l in C4L) { GAP[c4l] = C4L[c4l][0]; TRIM[c4l] = C4L[c4l][1]; if (C4L[c4l][2] === 1) LOWPRIO[c4l] = 1; else if (C4L[c4l][2] === 2) CRIT[c4l] = 1; }
   // how each kind carries: [reference distance m (full level inside it), roll-off exponent, out of earshot m, air (the lowpass's e-fold m),
   // where the far variant starts m, where it is complete m]
-  var HEAR = { g: [7, 0.65, 900, 170, 35, 260], x: [22, 0.7, 3500, 330, 110, 650], m: [5, 1, 300, 150, 30, 150], s: [2.5, 1.1, 80, 120, 15, 60],
+  var HEAR = { g: [7, 0.65, 900, 120, 35, 260], x: [22, 0.7, 3500, 330, 110, 650], m: [5, 1, 300, 150, 30, 150], s: [2.5, 1.1, 80, 120, 15, 60],
     b: [18, 0.75, 2800, 300, 100, 600], r: [30, 0.8, 3200, 260, 150, 900], e: [9, 0.9, 700, 200, 40, 300] };
   var HP = { dist: 0, pan: 0, pos: false, g: 1, cls: 'u', occl: 0 };   // where the sound being made is heard from
   var la4Last = {};                                           // the level of the last one of each name that played (a nearer one passes the gap)
@@ -3303,12 +3369,14 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
      the game's own compressor: one shot passes untouched, thirty are held, and the score does not pump. A compressor node ducks for
      its first tenth of a second (measured: -10 dB rising to 0 over ~0.1 s), so the bus is warmed up by anything of mission 4 that
      comes first (the beds, a loop, any of its sounds) and a shot fired inside that window goes round it. */
-  var BAT_MAKEUP = 0.647;                   // undoes the node's built-in make-up gain (+3.78 dB at these settings, measured)
+  var BAT_IN = 0.4, BAT_MAKEUP = 0.607;     // into the limiter at -8 dB (one big gun's peak then sits at its threshold); 0.607 undoes
+                                            // the node's built-in make-up gain (+4.34 dB at these settings, measured)
   function batBus() {
     if (S.bat) return S.bat.inp;
     var c = S.ctx, b = S.bat = { inp: c.createGain(), comp: c.createDynamicsCompressor(), post: c.createGain(), n: 0, at: 0, born: c.currentTime };
-    b.comp.threshold.value = -9; b.comp.knee.value = 6; b.comp.ratio.value = 12; b.comp.attack.value = 0.001; b.comp.release.value = 0.09;
-    b.post.gain.value = BAT_MAKEUP;
+    // 8 ms of attack: a shot's crack passes whole, the sustained roar of many is what gets held
+    b.inp.gain.value = BAT_IN; b.comp.threshold.value = -12; b.comp.knee.value = 8; b.comp.ratio.value = 6; b.comp.attack.value = 0.008; b.comp.release.value = 0.15;
+    b.post.gain.value = BAT_MAKEUP / BAT_IN;
     b.inp.connect(b.comp); b.comp.connect(b.post); b.post.connect(S.sfxOut); S.pn += 3;
     return b.inp;
   }
@@ -3356,7 +3424,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
      [Hz -> Hz, s, level]; th: the thump in the chest [Hz -> Hz, s, level]; tl: the tail rolling off the walls [band Hz, s, level];
      m: the action cycling [band Hz, after s, level]; len: the take's length s; pk: its peak; rpm: the default rate of fire. */
   var GUNS = {
-    pistol:  { c: [3300, 0.8, 0.030, 0.9],  k: [620, 1.1, 0.045, 1.0],  b: [5200, 700, 0.085, 0.75], th: [190, 95, 0.06, 0.26],   tl: [1150, 0.42, 0.2],  m: [4300, 0.03, 0.1],   len: 0.16, pk: 0.6,  rpm: 620, seed: 11 },
+    pistol:  { c: [3300, 0.8, 0.030, 0.9],  k: [620, 1.1, 0.045, 1.0],  b: [5200, 700, 0.085, 0.75], th: [190, 95, 0.06, 0.26],   tl: [1150, 0.42, 0.2],  m: [4300, 0.03, 0.1],   len: 0.16, pk: 0.52, rpm: 620, seed: 11 },
     smg:     { c: [4300, 0.9, 0.022, 0.9],  k: [640, 1.0, 0.03, 1.0],   b: [6800, 1300, 0.05, 0.7],  th: [230, 130, 0.04, 0.24],  tl: [1500, 0.3, 0.16],  m: [5200, 0.022, 0.16], len: 0.1,  pk: 0.5,  rpm: 860, seed: 12 },
     rifle:   { c: [2700, 0.6, 0.04, 0.8],   k: [330, 0.9, 0.065, 1.4],   b: [6200, 420, 0.13, 0.95],  th: [140, 62, 0.1, 0.34],    tl: [850, 0.8, 0.26],   m: [3500, 0.036, 0.1],  len: 0.2,  pk: 0.72, rpm: 660, seed: 13 },
     shotgun: { c: [1500, 0.45, 0.05, 0.7],  k: [250, 0.8, 0.12, 1.6],   b: [3600, 190, 0.3, 1.25],   th: [92, 40, 0.24, 0.48],    tl: [460, 1.0, 0.3],    m: null,                len: 0.42, pk: 0.86, rpm: 72,  seed: 14, drive: 2.2 },
@@ -3500,7 +3568,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   SFX.explBig = lean(function (t, o, I, p, vol) { blast4(put(t, 6, vol, 0.22), 0.7 + 0.3 * (o.intensity != null ? I : 0.6), o); });
   SFX.explFar = lean(function (t, o, I, p, vol) {
     // a blast somewhere else in the city (the gangs' war from the air): placed like the others, but never nearer than far
-    var P = put(t, 6, vol * (HP.pos ? 1 : 0.16), 0.25); if (P.far < 0.85) { P.far = 0.85; P.near = 0.15; }
+    var P = put(t, 6, vol * (HP.pos ? 1 : 0.2), 0.25); if (P.far < 0.85) { P.far = 0.85; P.near = 0.15; }
     blast4(P, 0.3 + 0.6 * I, o);
   });
 
@@ -4041,7 +4109,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (!v.shots || !enabled()) return 0;
     var G = v.B.G, at = Math.max(t, v.last) + 0.004;
     bufShot(at, v.B.tail, v.k, G.tl[2] * (1.1 + 1.4 * h.far), v.mix, true);
-    return (at - t) + G.tl[1] * 1.6 + 0.2;
+    return (at - t) + G.tl[1] * 1.05 + 0.12;       // the voice lives until the tail is 36 dB down, then goes
   }
   // gunAuto: kind 'pistol' | 'smg' | 'rifle' | 'lmg' | 'mounted' | 'shotgun' | 'sniper' | 'minigun'; rate = rounds per minute / 1000 (a
   // plain rpm is understood too). A 'mounted' gun asked for 950 rpm or more is the door minigun (gun.js clamps its 1500 rpm to 1).
@@ -4074,7 +4142,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   // a pulse train for a gain: osc (saw / rotor wave) -> the chop curve -> dest (an AudioParam)
   function vpulse(v, type, f, dest) { var o = vo(v, type, f), sh = vn(v, S.ctx.createWaveShaper()); sh.curve = chopCurve(); o.connect(sh); sh.connect(dest); return o; }
   // the barrels spinning (before the first round, and winding down after): the motor's whine and six barrels cutting the air
-  LOOPS.minigunSpin = { cls: 'm', cap: 3, gain: 0.5, wet: 0.05,
+  LOOPS.minigunSpin = { cls: 'm', cap: 3, gain: 1.5, wet: 0.05,
     build: function (v) {
       v.m = vo(v, 'sawtooth', 120); v.mb = vf(v, 'bandpass', 360, 3); v.m.connect(v.mb); v.mg = vg(v, 0.3, v.mix); v.mb.connect(v.mg);
       v.nz = vnoise(v, S.white, 1); v.nb = vf(v, 'bandpass', 2600, 1.2); v.nz.connect(v.nb); v.am = vg(v, 0); v.nb.connect(v.am); v.ag = vg(v, 0.5, v.mix); v.am.connect(v.ag);
@@ -4103,9 +4171,9 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   /* ---- the helicopters. Two loops per machine: the turbines (rate = N1, load = the collective pulled) and the rotor (rate = rotor
      rpm, load = blade slap in hard turns and descents). cabin 0..1 = heard from inside: the whine and the chop go dull, the thump is
      felt through the seat. Far away the air takes the whine first and the thump carries. Mission 3's heli() is a voice of its own. */
-  LOOPS.heliTurbine = { cls: 'r', cap: 3, gain: 0.8, wet: 0.04, dop: true, atk: 0.2,
+  LOOPS.heliTurbine = { cls: 'r', cap: 3, gain: 2.2, wet: 0.04, dop: true, atk: 0.2,
     build: function (v) {
-      v.cab = vf(v, 'lowpass', 20000, 0.6, v.mix);
+      v.cabG = vg(v, 1, v.mix); v.cab = vf(v, 'lowpass', 20000, 0.6, v.cabG);
       v.wh1 = vo(v, 'sine', 6150); v.wh2 = vo(v, 'sine', 3075); v.whG = vg(v, 0.01, v.cab); v.wh1.connect(v.whG); v.w2 = vg(v, 0.5, v.whG); v.wh2.connect(v.w2);
       v.tn = vnoise(v, S.white, 1); v.tb = vf(v, 'bandpass', 3400, 1.6); v.tn.connect(v.tb); v.tG = vg(v, 0.03, v.cab); v.tb.connect(v.tG);
       v.ex = vnoise(v, S.pink, 1); v.eb = vf(v, 'bandpass', 520, 0.6); v.ex.connect(v.eb); v.eG = vg(v, 0.1, v.cab); v.eb.connect(v.eG);
@@ -4118,15 +4186,16 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       glide(v.tn.playbackRate, k, t, 0.15); glide(v.ex.playbackRate, k, t, 0.15);
       glide(v.whG.gain, 0.012 * r * r * (1 - 0.75 * cab), t, 0.2); glide(v.tG.gain, 0.035 * r * (0.7 + 0.6 * ld), t, 0.2); glide(v.eG.gain, 0.11 * r * (0.5 + ld), t, 0.2);
       glide(v.rG.gain, 0.2 * r * (0.6 + 0.8 * ld) * (1 + 0.9 * cab), t, 0.2); glide(v.gG.gain, 0.005 * r * (1 + 2 * cab), t, 0.2);
-      glide(v.cab.frequency, 20000 * Math.pow(0.11, cab), t, 0.25);
+      glide(v.cab.frequency, 20000 * Math.pow(0.11, cab), t, 0.25); glide(v.cabG.gain, 1 - 0.6 * cab, t, 0.25);
     } };
   LOOPS.heliRotor = { cls: 'r', cap: 4, gain: 0.85, wet: 0.05, dop: true, atk: 0.15,
     build: function (v) {
       var c = S.ctx; if (!S.wRotor) S.wRotor = rotorWave(c); chopCurve();
-      v.cab = vf(v, 'lowpass', 20000, 0.6, v.mix);
+      v.post = vg(v, 0.55, v.mix); v.sat = vn(v, c.createWaveShaper()); v.sat.curve = S.cSoft; v.sat.connect(v.post); v.all = vg(v, 1.5, v.sat);    // the blades' peaks rounded off
+      v.cab = vf(v, 'lowpass', 20000, 0.6, v.all);
       v.rot = vo(v, S.wRotor, 23);
-      v.thLp = vf(v, 'lowpass', 240, 0.8); v.rot.connect(v.thLp); v.thG = vg(v, 0.75, v.mix); v.thLp.connect(v.thG);            // the thump (felt in the cabin too)
-      v.ch = vnoise(v, S.pink, 1); v.chBp = vf(v, 'bandpass', 950, 0.65); v.ch.connect(v.chBp); v.chAm = vg(v, 0); v.chBp.connect(v.chAm); v.chG = vg(v, 0.9, v.cab); v.chAm.connect(v.chG);
+      v.thLp = vf(v, 'lowpass', 240, 0.8); v.rot.connect(v.thLp); v.thG = vg(v, 0.75, v.all); v.thLp.connect(v.thG);            // the thump (felt in the cabin too)
+      v.ch = vnoise(v, S.pink, 1); v.chBp = vf(v, 'bandpass', 770, 0.5); v.ch.connect(v.chBp); v.chAm = vg(v, 0.4); v.chBp.connect(v.chAm); v.chG = vg(v, 0.9, v.cab); v.chAm.connect(v.chG);
       v.chSh = vn(v, c.createWaveShaper()); v.chSh.curve = S.cChop; v.rot.connect(v.chSh); v.chSh.connect(v.chAm.gain);          // the blade chop, gated by the same pulses
       v.tail = vo(v, 'sawtooth', 96); v.tBp = vf(v, 'bandpass', 460, 1.3); v.tail.connect(v.tBp); v.tG = vg(v, 0.07, v.cab); v.tBp.connect(v.tG);
       v.tAm = vg(v, 0.25, v.tG.gain); v.rot.connect(v.tAm);
@@ -4136,10 +4205,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       var r = clamp(p.rate != null ? p.rate : 1, 0, 1.1), ld = clamp(p.load != null ? p.load : 0.3, 0, 1), cab = clamp(p.cabin, 0, 1), big = p.kind === 'light' ? 1.22 : p.kind === 'heavy' ? 0.86 : 1;
       var f = (3 + 20 * r) * big * k, lv = Math.min(1, r * 1.6);
       glide(v.rot.frequency, f, t, 0.12); glide(v.tail.frequency, (20 + 76 * r) * big * k, t, 0.12); glide(v.ch.playbackRate, k, t, 0.12);
-      glide(v.thG.gain, lv * (0.7 + 0.3 * ld) * (1 + 0.35 * cab), t, 0.2); glide(v.thLp.frequency, 240 - 90 * cab, t, 0.2);
-      glide(v.chG.gain, lv * (0.5 + 0.95 * ld) * (1 - 0.45 * cab) * (1 - 0.5 * h.far), t, 0.2); glide(v.chBp.frequency, 800 + 500 * ld, t, 0.2);
+      glide(v.thG.gain, 0.5 * lv * (0.7 + 0.3 * ld) * (1 + 0.35 * cab), t, 0.2); glide(v.thLp.frequency, 240 - 90 * cab, t, 0.2);
+      glide(v.chG.gain, 1.5 * lv * (0.5 + 0.95 * ld) * (1 - 0.45 * cab) * (1 - 0.5 * h.far), t, 0.2); glide(v.chBp.frequency, 620 + 500 * ld, t, 0.2);
       glide(v.tG.gain, 0.07 * lv * (1 - 0.8 * cab), t, 0.2); glide(v.wG.gain, 0.2 * lv * (0.5 + 0.5 * ld), t, 0.2);
-      glide(v.cab.frequency, 20000 * Math.pow(0.09, cab), t, 0.25);
+      glide(v.cab.frequency, 20000 * Math.pow(0.09, cab), t, 0.25); glide(v.post.gain, 0.55 * (1 - 0.5 * cab), t, 0.25);
     } };
 
   /* ---- the things on wheels: one engine voice with a profile per loop (rate = rpm 0..1, load = throttle). carEngine kinds: 'car',
@@ -4179,7 +4248,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   }
   LOOPS.carEngine = { cls: 'e', cap: 5, gain: 0.7, wet: 0.03, dop: true, atk: 0.08, build: engBuild(ENG4.car), set: engSet(ENG4.car) };
   LOOPS.bikeEngine = { cls: 'e', cap: 4, gain: 0.7, wet: 0.03, dop: true, atk: 0.06, build: engBuild(ENG4.bike), set: engSet(ENG4.bike) };
-  LOOPS.truckEngine = { cls: 'e', cap: 3, gain: 0.8, wet: 0.03, dop: true, atk: 0.1, build: engBuild(ENG4.truck), set: engSet(ENG4.truck) };
+  LOOPS.truckEngine = { cls: 'e', cap: 3, gain: 0.6, wet: 0.03, dop: true, atk: 0.1, build: engBuild(ENG4.truck), set: engSet(ENG4.truck) };
   // tyres letting go (level = how hard, rate = how high it sings): two squeal resonances that flutter, the rubber's rumble under them
   LOOPS.tyreScreech = { cls: 'e', cap: 3, gain: 0.5, wet: 0.06, dop: true, atk: 0.03,
     build: function (v) {
@@ -4191,7 +4260,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     set: function (v, p, t, k) { var r = clamp(p.rate != null ? p.rate : 0.5, 0, 1), f = (1250 + 950 * r) * k; glide(v.b1.frequency, f, t, 0.06); glide(v.b2.frequency, f * 1.48, t, 0.06); } };
 
   /* ---- the hook: the winch (rate = how fast it runs, load = what hangs on it) and the cable under strain (load = how close to the limit) */
-  LOOPS.winch = { cls: 'm', cap: 2, gain: 0.5, wet: 0.05,
+  LOOPS.winch = { cls: 'm', cap: 2, gain: 0.9, wet: 0.05,
     build: function (v) {
       v.m = vo(v, 'sawtooth', 130); v.mb = vf(v, 'bandpass', 390, 2); v.m.connect(v.mb); v.mg = vg(v, 0.3, v.mix); v.mb.connect(v.mg);
       v.w = vo(v, 'triangle', 950); v.wg = vg(v, 0.04, v.mix); v.w.connect(v.wg);
@@ -4205,7 +4274,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       glide(v.m.frequency, f, t, 0.08); glide(v.mb.frequency, f * 3, t, 0.08); glide(v.w.frequency, f * 7.3, t, 0.08); glide(v.rt.frequency, 9 + 18 * r, t, 0.08);
       glide(v.mg.gain, 0.3 * (0.4 + 0.6 * r) * (1 + 0.5 * ld), t, 0.1); glide(v.gg.gain, 0.25 * ld, t, 0.2); glide(v.gr.frequency, 52 * (1 - 0.15 * ld), t, 0.3);
     } };
-  LOOPS.cableStrain = { cls: 'm', cap: 2, gain: 0.55, wet: 0.12,
+  LOOPS.cableStrain = { cls: 'm', cap: 2, gain: 2, wet: 0.12,
     build: function (v, p, t) {
       v.s = vo(v, 'sawtooth', 24); v.b1 = vf(v, 'bandpass', 310, 9); v.b2 = vf(v, 'bandpass', 715, 11); v.s.connect(v.b1); v.s.connect(v.b2); v.cg = vg(v, 0.2, v.mix); v.b1.connect(v.cg); v.b2.connect(v.cg);
       v.jt = vnoise(v, S.smooth, 1.6); v.jg = vg(v, 7); v.jt.connect(v.jg); v.jg.connect(v.s.frequency);                              // stick-slip: the rate wanders
@@ -4225,7 +4294,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     } };
 
   /* ---- the club: the sprinklers over the greenhouse and the Orchid's alarm (an invented two-tone warble with a ping riding on it) */
-  LOOPS.sprinkler = { cls: 'm', cap: 2, gain: 0.5, wet: 0.06, atk: 0.3,
+  LOOPS.sprinkler = { cls: 'm', cap: 2, gain: 0.65, wet: 0.06, atk: 0.3,
     build: function (v) {
       v.hi = vnoise(v, S.white, 1); v.hp = vf(v, 'highpass', 3600, 0.7); v.hi.connect(v.hp); v.hg = vg(v, 0.16, v.mix); v.hp.connect(v.hg);
       v.bd = vnoise(v, S.pink, 1); v.bb = vf(v, 'bandpass', 1400, 0.5); v.bd.connect(v.bb); v.bg = vg(v, 0.3, v.mix); v.bb.connect(v.bg);
@@ -4234,7 +4303,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       v.hum = vo(v, 'sine', 118); v.ug = vg(v, 0.02, v.mix); v.hum.connect(v.ug);
     },
     set: function () {} };
-  LOOPS.alarmClub = { cls: 'e', cap: 2, gain: 0.45, wet: 0.25, atk: 0.02,
+  LOOPS.alarmClub = { cls: 'e', cap: 2, gain: 0.75, wet: 0.25, atk: 0.02,
     build: function (v) {
       v.o = vo(v, S.wSiren, 740); v.l = vo(v, 'square', 1.6); v.lg = vg(v, 105); v.l.connect(v.lg); v.lg.connect(v.o.frequency);
       v.horn = vf(v, 'bandpass', 1500, 0.8); v.o.connect(v.horn); v.g1 = vg(v, 0.3, v.mix); v.horn.connect(v.g1);
@@ -4248,13 +4317,14 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
      (a key left out = 0; all 0 lets the voice go). `club` alone also counts, as long as the call carries none of the home city's keys
      (rain, wind, crowd, suburb, birds, crickets, booms, village): with one of those it is still the old city bed's muffled party.
      They are scenes of their own: they let the city bed and mission 3's beds go, and a plain ambience(level > 0) lets them go.
+     A plain ambience(0) or ambience(0, {}) also lets them go.
      Optional: night 0..1 (la: the birds give way to crickets; yard: no crows). While muted the bed holds at zero (no events).
      la: the freeway's wash far off, the city's air, palms in the breeze, finches and a mockingbird, a far siren, a horn, a light
      aircraft. yard: wind through the stacked wrecks, sheet metal banging loose, a chain, a generator, steel creaking, a dog two lots
      away, crows. sky: the wind at height - its roar, its whistle in the rebar and the cables, plastic sheeting cracking, the city far
      below. club: the Orchid's party before the first shot - well-dressed murmur, glasses, a laugh, the air conditioning, ice.
      port: water slapping the quay and the hull, gulls, a buoy bell, a far crane's clank, a chain, rope creaking, a ship's horn. */
-  var BLK = ['la', 'yard', 'sky', 'club', 'port'], BLG = { la: 0.55, yard: 0.5, sky: 0.6, club: 0.5, port: 0.55 };
+  var BLK = ['la', 'yard', 'sky', 'club', 'port'], BLG = { la: 0.42, yard: 0.5, sky: 0.5, club: 1, port: 0.55 };
   function bedLAHas(o) {
     if (!o) return false;
     if (o.la != null || o.yard != null || o.sky != null || o.port != null) return true;
@@ -4280,6 +4350,8 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     v.lv = want;
     v.audible = enabled(); glide(v.out.gain, v.audible ? 1 : 0, t, 0.3);
   }
+  // a plain ambience(0) / ambience(0, {}) is "everything off": the LA beds go too (the engine's own level-0 call carries the city's keys)
+  function bedLAOff(o) { if (!o) return true; for (var k in o) return false; return true; }
   // the engine's plain city call: the home city is back -> the LA beds go
   function bedLACity(t) { var v = S.voices.bedLA; if (v && !v.dead && !v.killAt) { vrelease(v, t, 0.6, 3); v.lv = {}; } }
   // a noise layer: buffer -> filter -> gain -> dest, its level breathing with a slow random swell (depth 0..1 of the level)
@@ -4290,10 +4362,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   }
   var BEDLA = {
     la: function (v, d) {
-      bedN(v, S.brown, 'lowpass', 430, 0.5, 0.5, d, 0.35, 0.02);             // the freeway, a mile off
-      bedN(v, S.pink, 'bandpass', 950, 0.4, 0.045, d, 0.5, 0.035);           // tyres on concrete, when the air carries them
-      bedN(v, S.white, 'highpass', 6500, 0.7, 0.003, d);                     // the city's air
-      bedN(v, S.white, 'bandpass', 4300, 0.7, 0.012, d, 0.95, 0.06);         // palm fronds
+      bedN(v, S.brown, 'lowpass', 430, 0.5, 0.3, d, 0.35, 0.02);             // the freeway, a mile off
+      bedN(v, S.pink, 'bandpass', 950, 0.4, 0.07, d, 0.5, 0.035);            // tyres on concrete, when the air carries them
+      bedN(v, S.white, 'highpass', 6500, 0.7, 0.006, d);                     // the city's air
+      bedN(v, S.white, 'bandpass', 4300, 0.7, 0.03, d, 0.95, 0.06);          // palm fronds
     },
     yard: function (v, d) {
       bedN(v, S.pink, 'bandpass', 520, 0.9, 0.16, d, 0.7, 0.05);             // wind through the stacks
@@ -4302,10 +4374,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       bedN(v, S.white, 'bandpass', 2900, 2.5, 0.006, d, 0.9, 0.12);          // loose tin singing in the gusts
     },
     sky: function (v, d) {
-      bedN(v, S.brown, 'lowpass', 300, 0.6, 0.55, d, 0.45, 0.05);            // the wind's roar
-      bedN(v, S.pink, 'bandpass', 1700, 0.5, 0.05, d, 0.6, 0.07);
-      var w = bedN(v, S.white, 'bandpass', 950, 14, 0.035, d, 0.95, 0.08), m = vnoise(v, S.smooth, 0.05), mg = vg(v, 500, w.detune); m.connect(mg);   // its whistle in the rebar
-      bedN(v, S.brown, 'lowpass', 110, 0.6, 0.22, d);                        // the city, far below
+      bedN(v, S.brown, 'lowpass', 300, 0.6, 0.34, d, 0.45, 0.05);            // the wind's roar
+      bedN(v, S.pink, 'bandpass', 1700, 0.5, 0.08, d, 0.6, 0.07);
+      var w = bedN(v, S.white, 'bandpass', 950, 14, 0.06, d, 0.95, 0.08), m = vnoise(v, S.smooth, 0.05), mg = vg(v, 500, w.detune); m.connect(mg);   // its whistle in the rebar
+      bedN(v, S.brown, 'lowpass', 110, 0.6, 0.14, d);                        // the city, far below
     },
     club: function (v, d) {
       bedN(v, S.pink, 'bandpass', 480, 0.7, 0.2, d, 0.5, 0.35);              // the room talking
@@ -5123,9 +5195,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       [[0, 76, 6], [6, 74, 2], [8, 72, 4], [12, 69, 4]], [[0, 72, 3], [3, 67, 3], [6, 69, 2], [8, 72, 8]]],
     clav: [[2, 0], [3, 2], [7, 1], [10, 3], [11, 2], [14, 1]],
     build: function (tr) {
-      tr.keys = Pad(tr, { n: 4, type: 'triangle', cut: 2200, q: 0.9, lvl: 0.2, spread: 0.5, dest: [[tr.cho, 1], [tr.verb, 0.3], [tr.dly, 0.15]] });
+      tr.drums.gain.value = 0.62;
+      tr.keys = Pad(tr, { n: 4, type: 'triangle', cut: 2200, q: 0.9, lvl: 0.16, spread: 0.5, dest: [[tr.cho, 1], [tr.verb, 0.3], [tr.dly, 0.15]] });
       tr.pad = Pad(tr, { n: 4, cut: 900, q: 0.7, lvl: 0.03, spread: 1.1, dest: [[tr.cho, 1], [tr.verb, 0.5]] });
-      tr.bass = Mono(tr, { osc: [['sawtooth', 0, 0, 0.55], ['sine', 0, 0, 1], ['square', -12, 0, 0.2]], cut: 520, q: 3.2, lvl: 0.23, dest: [[tr.out, 1]] });
+      tr.bass = Mono(tr, { osc: [['sawtooth', 0, 0, 0.55], ['sine', 0, 0, 1], ['square', -12, 0, 0.2]], cut: 520, q: 3.2, lvl: 0.18, dest: [[tr.out, 1]] });
       tr.lead = Mono(tr, { osc: [['sine', 0, 0, 1], ['sawtooth', 0, 5, 0.22]], cut: 3600, q: 1, vib: 16, lvl: 0.06, dest: [[tr.cho, 1], [tr.dly, 0.3], [tr.verb, 0.4]] });
       tr.clav = Mono(tr, { osc: [['square', 0, 0, 1], ['sawtooth', 12, 4, 0.3]], cut: 1100, q: 5, lvl: 0.05, dest: [[tr.out, 1], [tr.dly, 0.25], [tr.verb, 0.15]] });
     },
@@ -5316,9 +5389,10 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       { b: 26, p: [57, 60, 64, 65] }, { b: 26, p: [57, 60, 64, 65] }, { b: 28, p: [56, 62, 67, 68] }, { b: 28, p: [56, 59, 62, 68] }],
     pl: [[[0, 76, 2], [3, 72, 2], [6, 74, 2], [10, 69, 2], [12, 72, 3]], [[3, 76, 2], [6, 79, 3], [11, 76, 3]], [[0, 76, 2], [3, 72, 2], [6, 69, 2], [10, 67, 2], [12, 69, 3]], [[3, 72, 2], [6, 76, 5]]],
     build: function (tr) {
+      tr.drums.gain.value = 0.68;
       tr.keys = Pad(tr, { n: 4, type: 'square', cut: 1500, q: 1.3, lvl: 0.085, spread: 0.6, dest: [[tr.cho, 1], [tr.dly, 0.4], [tr.verb, 0.35]] });
       tr.pad = Pad(tr, { n: 4, cut: 800, q: 0.8, lvl: 0.04, spread: 1.3, dest: [[tr.cho, 1], [tr.verb, 0.6]] });
-      tr.bass = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 0, 0, 0.5], ['sawtooth', 0, 0, 0.15]], cut: 380, q: 1.5, lvl: 0.27, dest: [[tr.out, 1]] });
+      tr.bass = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 0, 0, 0.5], ['sawtooth', 0, 0, 0.15]], cut: 380, q: 1.5, lvl: 0.21, dest: [[tr.out, 1]] });
       tr.pl = Mono(tr, { osc: [['triangle', 0, 0, 1], ['sine', 12, 0, 0.4]], cut: 2600, q: 1.5, lvl: 0.06, dest: [[tr.out, 1], [tr.dly, 0.6], [tr.verb, 0.4]] });
     },
     step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
