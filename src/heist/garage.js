@@ -39,6 +39,10 @@
    Test hooks: T = { fast, bot, god }; goto(phase); win() (finishes the current phase: skip a film, end the tutorial, end the course, leave);
      lose(kind) (forces a wipe: HGun.lose); shot(name) (a CAM shot: est street forecourt office wall bays bench lowrider van range lanes house pit
      mg course top back gary; else HGun.shot); debug(); retry(); CAM, STEPS, STATIONS, MEDAL, PHASES.
+   BUDGETS (measured on the worst of 16 named shots, stepped headless Chromium, ANGLE software GL; draw calls incl. the shadow pass / triangles /
+     skinned rigs / GPU textures = HLAKit's + the garage's atlas): high 254 / 256k / 7 / 54 + 5 MB, med (and phone 844 x 390) 198 / 212k / 7 / 37 + 5 MB,
+     low 129 / 113k / 7 / 18 + 4 MB. Point lights: none of its own (fx owns the pool). Gefen's HD scan (17 MB) is the story's rig, not counted here.
+     T.fast + bot plays all seven phases in about 4 500 updates at dt 1/30 (29 tutorial steps, the course in about 21 s, gold).
    DIFFERENCES FROM THE SPEC (A6)
      - Extra opts: phase, seen, loadouts, unlocked, medal, best, quality, onFail (the spec names members / active / onDone).
      - Extra result fields beyond { ok, time, retries, phase, stats, medal, loadouts }: best, course, unlocked, choices, tutorial, gags, cardboard.
