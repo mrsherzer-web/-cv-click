@@ -15,7 +15,8 @@
      scene, view { near: 1, far: 16000 }, look (the HLAKit look: interior, update, sunDir...), bounds { minX, minZ, maxX,
      maxZ: +-3500, ceil: 900 }, lm (= HLA.LM), pads [{ id, x, y, z, r, hover? }] (tower, overwatch, garage, canyon, orchid
      (hover only, over the greenhouse roof), ship, airport), roads { nodes [{ x, y, z }], edges [{ a, b, w, kind: street |
-     boulevard | freeway | wash }], route(ax, az, bx, bz, { avoid }) -> [[x, y, z]...] (A*), nearest(x, z) },
+     boulevard | freeway | wash }], route(ax, az, bx, bz, { avoid }) -> [[x, y, z]...] (A*; both ends snap to the nearest node of the
+     main connected piece that is not freeway-only), nearest(x, z, noFwy), pieces },
      ground(x, z) (terrain / street / wash bed / sea surface; never a deck or roof), solids(x, z, r, out) -> colliders
      { minX, minZ, maxX, maxZ, y0, y1, flat, kind }, ray(o, d, max) -> one reused { t, x, y, z, nx, ny, nz, mat, col } | null
      (mat: concrete | metal | glass | dirt | sand | water | plant ...), minimap(ctx, { x, z, r, heading, size }) (blits a
@@ -530,13 +531,23 @@
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = s.x + a * 128, z = s.z + b * 100; col(x - 1.5, z - 1.5, x + 1.5, z + 1.5, 0, 52, 'crane', false); } }
     { S.rail = []; const r = rng(55); for (let k = 0; k < 9; k++) { const x = RAILR.x0 + 14 + k * 12.5; let z = RAILR.z0 + 30 + r() * 80; while (z < RAILR.z1 - 60) { const n = 3 + ((r() * 9) | 0), len = n * 17.5; if (r() < 0.6) { S.rail.push({ x, z0: z, z1: Math.min(RAILR.z1 - 40, z + len), c: r() }); col(x - 1.6, z, x + 1.6, Math.min(RAILR.z1 - 40, z + len), 0, 4.3, 'building'); } z += len + 15 + r() * 120; } } }
     // the port: the quay, container stacks, gantry cranes; GOLDEN PELICAN alongside with her deck pad clear
-    { const r = rng(91); S.stacks = []; S.cranes = [];
-      for (let bx = PORTR.x0 + 60; bx < PORTR.x1 - 80; bx += 96) for (let bz = PORTR.z0 + 60; bz < HB.z - 80; bz += 64) {
-        if (bx < 120 && bz < 2800) continue; if (r() < 0.18) continue;
-        const nx = 3 + ((r() * 3) | 0), nz = 3 + ((r() * 2) | 0), lev = 1 + ((r() * 4) | 0); const w = nx * 2.6, d = nz * 12.4;
-        S.stacks.push({ x: bx, z: bz, nx, nz, lev, seed: (r() * 999) | 0 }); col(bx - w / 2, bz - d / 2, bx + w / 2, bz + d / 2, 0, lev * 2.6, 'container'); }
-      for (let i = 0; i < 6; i++) { const x = PORTR.x0 + 210 + i * 230, z = HB.z - 14; if (Math.abs(x - LM.ship.x) < 40) continue; S.cranes.push({ x, z, c: i % 3 === 1 ? '#3a6aa8' : '#c8482a' });
+    { const r = rng(91); S.stacks = []; S.cranes = []; const CW = 2.6, CL = 12.4, zq = HB.z - 96;
+      // blocks of nx columns (2.6 m) x nz containers (12.4 m) on the container grid (the stack shader draws the seams by world position), 9 m lanes
+      // between them, 16 m between rows, a cross lane now and then; the quay apron (the cranes' rails) and the wash stay clear
+      for (let bx = PORTR.x0 + 40; bx < PORTR.x1 - 60;) { const nx = 6 + ((r() * 3) | 0), w = nx * CW; if (r() < 0.1) { bx += 32; continue; }
+        for (let bz = PORTR.z0 + 46; ;) { const nz = 4 + ((r() * 2) | 0), d = nz * CL; if (bz + d > zq) break;
+          const x0 = Math.round(bx / CW) * CW, z0 = Math.round(bz / CL) * CL, cx = x0 + w / 2, cz = z0 + d / 2;
+          const wet = Math.min(Math.abs(washD(x0, z0)), Math.abs(washD(x0 + w, z0)), Math.abs(washD(x0, z0 + d)), Math.abs(washD(x0 + w, z0 + d)), Math.abs(washD(cx, cz))) < WASH.lip + 14;
+          if (!(cx < 120 && cz < 2800) && !wet && r() > 0.07) { const lev = []; for (let a = 0; a < nx; a++) lev.push(1 + ((r() * 4.3) | 0));
+            S.stacks.push({ x: cx, z: cz, x0, z0, nx, nz, lev, seed: (r() * 999) | 0 }); col(x0, z0, x0 + w, z0 + d, 0, Math.max(...lev) * 2.6, 'container'); }
+          bz += d + 16; }
+        bx += w + 9; }
+      for (let i = 0; i < 11; i++) { const x = PORTR.x0 + 140 + i * 165, z = HB.z - 14; if (Math.abs(x - LM.ship.x) < 110 || x > PORTR.x1 - 30) continue; S.cranes.push({ x, z, c: i % 3 === 1 ? '#3a6aa8' : '#c8482a' });
         for (const sx of [-9, 9]) for (const sz of [-9, 9]) col(x + sx - 0.9, z + sz - 0.9, x + sx + 0.9, z + sz + 0.9, 0, 46, 'crane', false); col(x - 10, z - 12, x + 10, z + 50, 44, 50, 'crane'); }
+      // high masts (30 m, LED heads) on a 130 x 120 m grid in the lanes
+      S.masts = []; for (let x = PORTR.x0 + 70; x < PORTR.x1 - 40; x += 130) for (let z = PORTR.z0 + 70; z < HB.z - 60; z += 120) { let mx = x, mz = z;
+        for (const st of S.stacks) if (mx > st.x0 - 2 && mx < st.x0 + st.nx * 2.6 + 2 && mz > st.z0 - 2 && mz < st.z0 + st.nz * 12.4 + 2) mx = st.x0 - 4.5;
+        if (Math.abs(washD(mx, mz)) < WASH.lip + 4) continue; S.masts.push([mx, mz]); col(mx - 0.4, mz - 0.4, mx + 0.4, mz + 0.4, 0, 31, 'crane', false); }
       const sh = LM.ship; S.ship = { x: sh.x, z: sh.z, len: 210, beam: 32, deck: sh.deckY, x0: sh.x - 110, x1: sh.x + 100 };
       col(S.ship.x0, sh.z - 16, S.ship.x1, sh.z + 16, -9, sh.deckY, 'ship');
       col(sh.x + 60, sh.z - 14, sh.x + 92, sh.z + 14, sh.deckY, sh.deckY + 22, 'ship');                         // the bridge house aft (east)
@@ -664,7 +675,11 @@
     for (const hr of L.hroads) { let prev = -1; for (let i = 0; i < hr.path.length; i += 6) { const p = hr.path[i], n = node(p[0], p[2], p[1]); if (prev >= 0) edge(prev, n, hr.w, 'street'); else { const g = nearGrid(p[0], p[2], 140); if (g >= 0) edge(n, g, hr.w, 'street'); } prev = n; } }
     // a coarse index for nearest-node lookups (200 m cells)
     const idx = new Map(); nodes.forEach((n, i) => { const k = Math.floor(n.x / 200) * 1000 + Math.floor(n.z / 200); let l = idx.get(k); if (!l) idx.set(k, l = []); l.push(i); });
-    const nearest = (x, z, noFwy) => { let b = -1, bd = 1e18; for (let r = 0; r < 6 && b < 0; r++) { const cx = Math.floor(x / 200), cz = Math.floor(z / 200); for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { if (Math.max(Math.abs(a), Math.abs(c)) !== r) continue; const l = idx.get((cx + a) * 1000 + cz + c); if (!l) continue; for (const n of l) { if (noFwy && nodes[n].y > 2) continue; const d = (nodes[n].x - x) ** 2 + (nodes[n].z - z) ** 2; if (d < bd) { bd = d; b = n; } } } } return b; };
+    // the connected pieces: nearest() only answers nodes of the largest one, so a route never starts on an island; noFwy skips nodes whose every edge is freeway
+    const comp = new Int32Array(nodes.length).fill(-1), csz = []; for (let n0 = 0; n0 < nodes.length; n0++) { if (comp[n0] >= 0) continue; const id = csz.length, st = [n0]; comp[n0] = id; let k = 0;
+      while (st.length) { const n = st.pop(); k++; for (const ei of adj[n]) { const ed = edges[ei], m = ed.a === n ? ed.b : ed.a; if (comp[m] < 0) { comp[m] = id; st.push(m); } } } csz.push(k); }
+    const main = csz.indexOf(Math.max(...csz)), fwyOnly = new Uint8Array(nodes.length); for (let n = 0; n < nodes.length; n++) fwyOnly[n] = adj[n].every(ei => edges[ei].kind === 'freeway') ? 1 : 0;
+    const nearest = (x, z, noFwy) => { let b = -1, bd = 1e18; const cx = Math.floor(x / 200), cz = Math.floor(z / 200); for (let r = 0; r < 16 && (b < 0 || (r - 1) * 200 < Math.sqrt(bd)); r++) { for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { if (Math.max(Math.abs(a), Math.abs(c)) !== r) continue; const l = idx.get((cx + a) * 1000 + cz + c); if (!l) continue; for (const n of l) { if (comp[n] !== main || (noFwy && fwyOnly[n])) continue; const d = (nodes[n].x - x) ** 2 + (nodes[n].z - z) ** 2; if (d < bd) { bd = d; b = n; } } } } return b; };
     // A*: the cost is length (boulevards x 0.8, freeways x 0.5, the wash x 0.9)
     const COST = { street: 1, boulevard: 0.8, freeway: 0.5, wash: 0.9 };
     const route = (ax, az, bx, bz, o) => { o = o || EMPTY; const s = nearest(ax, az, true), e = nearest(bx, bz, true); if (s < 0 || e < 0) return [];
@@ -673,7 +688,7 @@
       while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (fs[open[i]] < fs[open[bi]]) bi = i; const n = open[bi]; open[bi] = open[open.length - 1]; open.pop(); if (n === e) break; if (done[n]) continue; done[n] = 1;
         for (const ei of adj[n]) { const ed = edges[ei]; if (o.avoid && o.avoid.indexOf(ed.kind) >= 0) continue; const m = ed.a === n ? ed.b : ed.a; if (done[m]) continue; const c = g[n] + ed.len * (COST[ed.kind] || 1); if (c < g[m]) { g[m] = c; prev[m] = n; fs[m] = c + h(m); open.push(m); } } }
       const out = []; for (let n = e; n >= 0; n = prev[n]) { out.unshift([nodes[n].x, nodes[n].y, nodes[n].z]); if (n === s) break; } return out; };
-    L.roads = { nodes, edges, route, nearest };
+    L.roads = { nodes, edges, route, nearest, pieces: csz.length };
   }
   // the pads (ids of the shared table)
   function layoutPads() {
@@ -757,7 +772,14 @@
       gc(GOLF.x, GOLF.z, GOLF.rx, GOLF.rz, '#6f8f4a'); const r = rng(7); for (let k = 0; k < 14; k++) { const a = r() * TAU, rr = r() * 0.75; gc(GOLF.x + Math.cos(a) * GOLF.rx * rr, GOLF.z + Math.sin(a) * GOLF.rz * rr, 40 + r() * 50, 14 + r() * 10, '#86a85a'); if (r() < 0.6) gc(GOLF.x + Math.cos(a) * GOLF.rx * rr + 20, GOLF.z + Math.sin(a) * GOLF.rz * rr, 7, 5, '#e0d2a8'); }
       gc(LM.stadium.x, LM.stadium.z, 185, 185, '#7a7974'); gc(LM.stadium.x, LM.stadium.z, 120, 92, '#c8c4ba'); gc(LM.stadium.x, LM.stadium.z, 62, 40, '#4f8a3a');
       rect(RAILR.x0, RAILR.z0, RAILR.x1, RAILR.z1, '#8a7f70'); c.fillStyle = 'rgba(60,50,44,0.9)'; for (let x = RAILR.x0 + 8; x < RAILR.x1 - 4; x += 6.25) c.fillRect(X(x), Z(RAILR.z0), Math.max(0.6, 1.6 * kx), (RAILR.z1 - RAILR.z0) * kz);
-      rect(PORTR.x0, PORTR.z0, PORTR.x1, HB.z, '#7e7c76'); rect(AIRPORT.x0, AIRPORT.z0, AIRPORT.x1, AIRPORT.z1, '#8c8a74');
+      // the terminal: dark asphalt, a lighter pad under each block, the quay apron's concrete, the cranes' yellow rails, the rail spur on the north edge
+      rect(PORTR.x0, PORTR.z0, PORTR.x1, HB.z, '#585752'); { const r2 = rng(12); for (let k = 0; k < 160; k++) { const x = PORTR.x0 + r2() * (PORTR.x1 - PORTR.x0), z = PORTR.z0 + r2() * (HB.z - PORTR.z0), a = r2() < 0.5;
+        c.fillStyle = a ? 'rgba(40,38,36,0.35)' : 'rgba(150,146,136,0.25)'; c.fillRect(X(x), Z(z), (20 + r2() * 90) * kx, (10 + r2() * 40) * kz); } }
+      for (const s of L.set.stacks) rect(s.x0 - 1.6, s.z0 - 1.6, s.x0 + s.nx * 2.6 + 1.6, s.z0 + s.nz * 12.4 + 1.6, '#727069');
+      rect(PORTR.x0, HB.z - 72, PORTR.x1, HB.z - 1, '#7a7871'); c.fillStyle = '#c8aa50'; for (const zz of [HB.z - 5, HB.z - 23]) c.fillRect(X(PORTR.x0), Z(zz), (PORTR.x1 - PORTR.x0) * kx, Math.max(0.6, 0.9 * kz));
+      c.fillStyle = 'rgba(58,50,44,0.95)'; for (const zz of [PORTR.z0 + 12, PORTR.z0 + 18, PORTR.z0 + 24]) c.fillRect(X(PORTR.x0 + 120), Z(zz), (PORTR.x1 - PORTR.x0 - 240) * kx, Math.max(0.6, 1.3 * kz));
+      c.fillStyle = 'rgba(230,226,210,0.55)'; for (let x = PORTR.x0 + 20; x < PORTR.x1; x += 9) c.fillRect(X(x), Z(HB.z - 60), Math.max(0.5, 5 * kx), Math.max(0.5, 0.5 * kz));
+      rect(AIRPORT.x0, AIRPORT.z0, AIRPORT.x1, AIRPORT.z1, '#8c8a74');
       c.fillStyle = '#8b8a62'; for (let k = 0; k < 40; k++) { const x = AIRPORT.x0 + r() * (AIRPORT.x1 - AIRPORT.x0), z = AIRPORT.z0 + r() * (AIRPORT.z1 - AIRPORT.z0); c.beginPath(); c.ellipse(X(x), Z(z), 60 * kx, 90 * kz, 0, 0, TAU); c.fill(); }
       rect(LM.runwayX - 30, 300, LM.runwayX + 30, 2520, '#55565a'); rect(LM.runwayX - 140, 360, LM.runwayX - 116, 2460, '#646568'); const ap = [2560, 980, 2880, 1560]; rect(ap[0], ap[1], ap[2], ap[3], '#8e8c88');
       rect(2600, 1250 - 8, LM.runwayX - 116, 1250 + 8, '#646568'); rect(2600, 700, LM.runwayX - 116, 716, '#646568'); rect(2600, 1800, LM.runwayX - 116, 1816, '#646568');
@@ -806,7 +828,10 @@
     for (const f of FWY) { c.strokeStyle = 'rgba(0,170,0,1)'; c.lineWidth = f.W * kx * 0.8; c.beginPath(); let on = false; for (let i = 0; i < f.n; i += 3) { if (f.y[i] < -50) { on = false; continue; } if (on) c.lineTo(X(f.sp.x[i]), Z(f.sp.z[i])); else { c.moveTo(X(f.sp.x[i]), Z(f.sp.z[i])); on = true; } } c.stroke(); }
     for (const b of L.boxes) { if (b.st === 7 || b.y0 > 0.5 && b.st !== 1) continue; const k = b.st === 1 ? 0.9 : b.st === 2 || b.st === 3 || b.st === 4 ? 0.55 : b.st === 0 ? 0.28 : 0.12; c.fillStyle = 'rgba(0,0,' + ((k * 255) | 0) + ',1)'; c.fillRect(X(b.x0) - 0.5, Z(b.z0) - 0.5, (b.x1 - b.x0) * kx + 1, (b.z1 - b.z0) * kz + 1); }
     for (const t of L.towers) { c.fillStyle = 'rgba(0,60,200,1)'; c.fillRect(X(t.x - t.w / 2) - 1, Z(t.z - t.d / 2) - 1, t.w * kx + 2, t.d * kz + 2); }
-    c.fillStyle = 'rgba(0,200,40,1)'; c.fillRect(X(PORTR.x0), Z(PORTR.z0), (PORTR.x1 - PORTR.x0) * kx, (HB.z - PORTR.z0) * kz * 0.9);
+    // the port: pools under its high masts (white LED) on a faint floor; the quay brighter (the cranes' floods)
+    c.fillStyle = 'rgba(0,26,8,1)'; c.fillRect(X(PORTR.x0), Z(PORTR.z0), (PORTR.x1 - PORTR.x0) * kx, (HB.z - PORTR.z0) * kz);
+    for (const m of L.set.masts) { const R0 = Math.max(2, 62 * kx), g = c.createRadialGradient(X(m[0]), Z(m[1]), 0, X(m[0]), Z(m[1]), R0); g.addColorStop(0, 'rgba(0,150,45,1)'); g.addColorStop(0.5, 'rgba(0,60,18,1)'); g.addColorStop(1, 'rgba(0,0,0,1)'); c.fillStyle = g; c.fillRect(X(m[0]) - R0, Z(m[1]) - R0, 2 * R0, 2 * R0); }
+    c.fillStyle = 'rgba(0,70,22,1)'; c.fillRect(X(PORTR.x0), Z(HB.z - 60), (PORTR.x1 - PORTR.x0) * kx, 58 * kz);
     c.fillStyle = 'rgba(0,120,60,1)'; c.fillRect(X(2560), Z(980), 320 * kx, 580 * kz);
     c.globalCompositeOperation = 'source-over';
     // blur it a little (the glow spreads past the street)
@@ -1143,7 +1168,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       vertexShader: 'varying vec3 vN; varying vec3 vW; attribute vec3 color; varying vec3 vC;\nvoid main() { vN = normal; vC = color; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: 'uniform vec3 uFog; uniform vec3 uSun; varying vec3 vN; varying vec3 vW; varying vec3 vC;\nvoid main() { vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ); if ( n.y < 0.0 ) n = -n; float sh = 0.8 + 0.4 * max( dot( n, normalize( uSun ) ), 0.0 ); float h = clamp( vW.y / 1700.0, 0.0, 1.0 );\n' +
         '  vec3 base = uFog * ( 0.5 + 0.22 * h ) * sh; base = mix( base, uFog * 1.12, smoothstep( 1150.0, 1350.0, vW.y ) * 0.6 );\n' +
-        '  float d = length( vW.xz - cameraPosition.xz ); vec3 col = mix( base, uFog, 0.12 + 0.45 * smoothstep( 7000.0, 16000.0, d ) );\n  gl_FragColor = vec4( col, 1.0 ); }' });
+        '  float d = length( vW.xz - cameraPosition.xz ); vec3 col = mix( base, uFog, 0.12 + 0.45 * smoothstep( 7000.0, 16000.0, d ) );\n  col = mix( col, uFog * 1.04, ( 1.0 - smoothstep( 0.0, 460.0, vW.y ) ) * 0.7 );\n  gl_FragColor = vec4( col, 1.0 ); }' });
     m.userData.laU = U; return m;
   }
   function buildHorizon() {
@@ -1160,8 +1185,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     // the mountains: three ranges round the north and the east, 9-13 km out (flat shaded, hazed by the look)
     { const g2 = K.geo(), rows = [], N = 64;
       for (let k = 0; k < 4; k++) { const row = []; for (let i = 0; i <= N; i++) { const a = lerp(-PI * 0.85, PI * 0.18, i / N), rr = [8800, 10200, 11400, 12600][k] + (k === 1 || k === 2 ? (h2(i, k, 3) - 0.5) * 500 : 0);
-        const ridge = 700 + 600 * Math.abs(Math.sin(i * 0.37 + 0.6)) * (0.5 + h2(i, 9, 1) * 0.7) + 500 * Math.exp(-Math.pow((a + 1.3) / 0.5, 2)) - 380 * sstep(-0.3, 0.18, a);
-        const y = [0, 0.55, 1, 0.6][k] * ridge * (k === 1 || k === 2 ? 0.8 + h2(i, k, 4) * 0.4 : 1); row.push([Math.cos(a) * rr, y - (k ? 0 : 20), Math.sin(a) * rr]); } rows.push(row); }
+        const ridge = 700 + 600 * Math.abs(Math.sin(i * 0.37 + 0.6)) * (0.5 + h2(i, 9, 1) * 0.7) + 500 * Math.exp(-Math.pow((a + 1.3) / 0.5, 2)) - 380 * sstep(-0.3, 0.18, a); const tap = sstep(0, 0.1, i / N) * sstep(1, 0.86, i / N);
+        const y = [0, 0.55, 1, 0.6][k] * ridge * tap * (k === 1 || k === 2 ? 0.8 + h2(i, k, 4) * 0.4 : 1); row.push([Math.cos(a) * rr, y - (k ? 0 : 20), Math.sin(a) * rr]); } rows.push(row); }
       const i0 = g2.nv(); g2.col('#5d6278').rm(1, 0).loft(rows, { flat: true }); g2.tint(i0, (x, y, z, r0, g0, b0) => { const v = 0.82 + h2(Math.round(x / 400), Math.round(y / 90), 2, 9) * 0.3, snow = y > 1250 ? 0.35 : 0; return [lerp(r0 * v, 0.8, snow), lerp(g0 * v, 0.82, snow), lerp(b0 * v, 0.86, snow)]; });
       const geo = g2.build(); keep(geo); R.mats.mtn = mtnMat(); const mm = new TH.Mesh(geo, R.mats.mtn); mm.castShadow = false; mm.receiveShadow = false; mm.userData.rlSkip = true; mm.name = 'la-mountains'; mm.frustumCulled = false; R.scene.add(mm); R.horizon.push(mm); }
     void r;
@@ -1329,7 +1354,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       g.col('#e8e2c8'); g.box((HB.x0 + HB.x1) / 2, 0.02, HB.z - 2, HB.x1 - HB.x0, 0.1, 0.4);
       for (const cr of S.cranes) { const x = cr.x, z = cr.z; g.col(cr.c).rm(0.6, 0.35); for (const sx of [-9, 9]) for (const sz of [-9, 9]) g.box(x + sx, 0, z + sz, 1.6, 46, 1.6); g.box(x, 30, z, 20, 1.4, 20).box(x, 44, z + 18, 4, 3, 66).box(x, 46, z - 4, 6, 10, 6); g.col('#d8d8d0').box(x, 42.4, z + 4, 3.4, 2.4, 3.4);
         g.col(cr.c).tube([[x, 56, z - 4], [x, 47, z + 50]], 0.25, 4, {}).tube([[x, 56, z - 4], [x, 47, z - 14]], 0.25, 4, {}); pt(x, 56.6, z - 4, RED, 1.2, 2, h2(x | 0, 1, 1)); pt(x, 47.4, z + 51, RED, 1, 2, h2(x | 0, 2, 1)); for (let k = 0; k < 3; k++) pt(x - 6 + k * 6, 29.4, z + 2, SOD, 1.4, 0); }
-      const r = rng(4), list = []; for (const s of S.stacks) { const rr = rng(s.seed); for (let a = 0; a < s.nx; a++) for (let b = 0; b < s.nz; b++) { const lv = Math.max(1, s.lev - ((rr() < 0.25) ? 1 : 0)); for (let l = 0; l < lv; l++) list.push([s.x - s.nx * 1.3 + a * 2.6 + 1.3, l * 2.6, s.z - s.nz * 6.2 + b * 12.4 + 6.2, (rr() * 6) | 0]); } }
+      // the high masts: a grey pole, a ring of LED heads
+      for (const m of S.masts) { g.col('#8a8c8e').rm(0.6, 0.6).cyl(m[0], 0, m[1], 0.32, 0.2, 30, 5, { caps: '' }).box(m[0], 30, m[1], 3.2, 0.5, 3.2); g.col('#e8eef0').rm(0.3, 0, 1.8, 1).box(m[0], 29.7, m[1], 2.8, 0.3, 2.8); pt(m[0], 29.6, m[1], WHITE, 2.2, 0); }
+      const r = rng(4), list = [];
       const sh = S.ship; for (let k = 0; k < 4; k++) { const x0 = sh.x - 102 + k * 21; for (let a = 0; a < 7; a++) for (let l = 0; l < 2 + (k & 1); l++) for (let b = 0; b < 1; b++) list.push([x0 + 9, sh.deck + l * 2.6, sh.z - 9.1 + a * 2.6, (r() * 6) | 0, 1]); }
       R.containers = list;
       // the ship: a lofted hull (white over dark red), the deck, the bridge house aft, the funnel, the name
@@ -1495,7 +1522,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     const pl = []; for (let i = 0; i < C; i++) pl.push(0, 0, 0, 1, 1, 1, 1.15, 3, 0, 0); TR.pts = pointsOf(pl, true); TR.pts.name = 'la-traffic-lights'; R.scene.add(TR.pts);
     // the near cars: one InstancedMesh per kind
     TR.kinds = []; if (K) { const kinds = ['sedan', 'suv', 'van', 'pickup', 'truck'], cap = qs().cars, Q = new T.Color();
-      for (const kd of kinds) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, kd === 'truck' ? Math.ceil(cap * 0.15) : Math.ceil(cap * 0.3)); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.userData.rlSkip = true; m.name = 'la-cars-' + kd;
+      for (const kd of kinds) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, kd === 'truck' ? Math.ceil(cap * 0.15) : Math.ceil(cap * 0.3)); m.count = 0; m.frustumCulled = false; m.castShadow = R.q === 'high'; m.receiveShadow = true; m.userData.rlSkip = true; m.name = 'la-cars-' + kd;
         for (let i = 0; i < m.instanceMatrix.count; i++) { Q.set(v.colors[(i * 7) % v.colors.length]); m.setColorAt(i, Q); } if (m.instanceColor) m.instanceColor.needsUpdate = true; R.scene.add(m); TR.kinds.push({ kd, m, len: v.dims.length, cap: m.instanceMatrix.count }); } }
     TR.on = true;
   }
@@ -1539,12 +1566,37 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   /* ======================================================================= near detail (street level): within Q.nearR of the camera, while it is
      under 160 m above the ground, the kit's real lamps, signals and palms (the far palm LOD steps aside), parked cars in the lots and a few
      cars driving the grid streets. Fixed-capacity instanced meshes, rewritten when the camera has moved 35 m. */
-  const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null };
+  const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] };
   // instanced meshes with instance colours get their own copy of the kit's paint: in three.js r128 a material's program does not follow
   // instanceColor, so sharing one material between coloured and plain instanced meshes (the kit's scatters) breaks the plain ones
   // what a kit call makes for this one object (a neon sign, the POD): freed by dispose() (the kit's shared caches are left alone)
   function kitOwn(fn) { const K = kit(), g0 = K._geos.length, m0 = K._mats.length, t0 = K._texs.length, r = fn(), cached = new Set(Object.values(K._matC || {}));
     R.kitOwn = (R.kitOwn || []).concat(K._geos.slice(g0), K._mats.slice(m0).filter(m => !cached.has(m)), K._texs.slice(t0)); return r; }
+  /* the terminal's stacks: one instance per column of a block (a unit box scaled to 2.44 m x its levels x the block's length); the shader
+     cuts it into containers by world position (the blocks sit on the 2.6 x 12.4 m container grid): a colour per container from a hash,
+     the seams between them, corrugated sides, ribbed doors on the ends, a darker roof */
+  function buildStacks() {
+    const K = kit(), T = TH, st = L.set.stacks; let n = 0; for (const s of st) n += s.nx;
+    const bx = K.geo(); bx.col('#ffffff').rm(0.72, 0.35).box(0, 0, 0, 1, 1, 1, { skip: 'b' }); const geo = keep(bx.build());
+    const base = paintI(), m = base.clone(); m.defines = Object.assign({}, base.defines); m.userData = Object.assign({}, base.userData); const PAL = ['#a83c28', '#2b5a84', '#c99a2c', '#3a7444', '#86898c', '#d4d4cc', '#c8642a', '#2e2f33', '#5c88aa', '#7a2a2e'];
+    const pal = PAL.map(c => { const q = new T.Color(c); q.convertSRGBToLinear(); return new T.Vector3(q.r, q.g, q.b); });
+    m.onBeforeCompile = (sh, rr) => { base.onBeforeCompile(sh, rr); sh.uniforms.uPal = { value: pal };
+      sh.vertexShader = 'varying vec3 vLkW; varying vec3 vLkN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 lkP = vec4( transformed, 1.0 ); vec3 lkN = objectNormal;\n#ifdef USE_INSTANCING\nlkP = instanceMatrix * lkP; lkN = mat3( instanceMatrix ) * lkN;\n#endif\nvLkW = ( modelMatrix * lkP ).xyz; vLkN = mat3( modelMatrix ) * lkN; }');
+      sh.fragmentShader = 'uniform vec3 uPal[10]; varying vec3 vLkW; varying vec3 vLkN;\n' + GLSL_H + sh.fragmentShader.replace('#include <color_fragment>', `
+{ vec3 w = vLkW, an = abs( normalize( vLkN ) ); float cy = floor( ( w.y + 0.02 ) / 2.6 ), cx = floor( w.x / 2.6 ), cz = floor( w.z / 12.4 );
+  float hh = laH( vec3( cx * 1.7, cy * 3.1, cz * 2.3 ) + 11.0 ); int pi = int( floor( hh * 9.999 ) ); vec3 pc = uPal[ 0 ];
+  for ( int k = 1; k < 10; k++ ) if ( k == pi ) pc = uPal[ k ];
+  pc *= 0.82 + 0.3 * laH( vec3( cx, cy, cz ) + 3.7 );
+  float fz = fract( w.z / 12.4 ), fy = fract( ( w.y + 0.02 ) / 2.6 ), fx = fract( w.x / 2.6 );
+  float seam = min( smoothstep( 0.0, 0.006, fz ), smoothstep( 1.0, 0.994, fz ) ) * ( an.y > 0.5 ? 1.0 : min( smoothstep( 0.0, 0.025, fy ), smoothstep( 1.0, 0.985, fy ) ) );
+  float rib = an.x > 0.5 ? 0.9 + 0.1 * step( 0.5, fract( w.z * 3.6 ) ) : an.z > 0.5 ? ( 0.88 + 0.12 * step( 0.5, fract( w.x * 4.0 ) ) ) * ( 1.0 - 0.6 * ( 1.0 - smoothstep( 0.012, 0.03, abs( fx - 0.5 ) ) ) ) : 0.8;
+  diffuseColor.rgb *= pc * rib * mix( 0.25, 1.0, seam ); }`);
+    };
+    m.customProgramCacheKey = () => 'laStacks'; keep(m);
+    const im = new T.InstancedMesh(geo, m, n), M = new T.Matrix4(); let i = 0;
+    for (const s of st) for (let a = 0; a < s.nx; a++) { const lv = s.lev[a]; M.makeScale(2.44, lv * 2.6 - 0.04, s.nz * 12.4 - 0.2); M.setPosition(s.x0 + a * 2.6 + 1.3, 0, s.z0 + s.nz * 6.2); im.setMatrixAt(i++, M); }
+    im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-stacks'; R.scene.add(im); R.stk = im;
+  }
   function paintI() { const K = kit(); return R.paintI || (R.paintI = K.material('paint', { rough: 0.913 })); }
   function capScatter(name, opts, n) { const K = kit(), list = []; for (let i = 0; i < n; i++) list.push({ name, x: 0, y: -500, z: 0, opts }); const g = K.scatter(list);
     g.children.forEach(im => { im.frustumCulled = false; im.count = 0; im.userData.rlSkip = true; if (R.q !== 'high') im.castShadow = false; }); g.name = 'la-near-' + name; g.visible = false; R.scene.add(g); (R.scatters || (R.scatters = [])).push(g); NR.groups.push(g); g.userData.cap = n; return g; }
@@ -1559,6 +1611,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     NR.palm = capScatter('palm', R.q === 'high' ? { h: 20 } : { h: 20, lod: true }, Math.round(70 * k));
     NR.tree = capScatter('jacaranda', { lod: true }, Math.round(60 * k));
     NR.sigA = capScatter('signal', { state: 'green' }, Math.round(24 * k)); NR.sigB = capScatter('signal', { state: 'red' }, Math.round(24 * k));
+    NR.bus = capScatter('busStop', {}, Math.round(10 * k) + 1); NR.hyd = capScatter('hydrant', {}, Math.round(30 * k));
+    // people on the sidewalks (high): legs, torso, arms, head in one instanced mesh, shirts tinted per instance; they walk the arterials' sidewalks
+    if (R.q === 'high') { const g = K.geo(); g.col('#2a2c34').rm(0.85, 0).box(-0.09, 0, 0, 0.14, 0.84, 0.17).box(0.09, 0, 0, 0.14, 0.84, 0.17); g.col('#ffffff').rm(0.8, 0).box(0, 0.84, 0, 0.42, 0.56, 0.24).box(-0.26, 0.86, 0, 0.1, 0.52, 0.12).box(0.26, 0.86, 0, 0.1, 0.52, 0.12);
+      g.col('#8a6248').rm(0.7, 0).box(0, 1.42, 0, 0.2, 0.25, 0.22); g.col('#1e1a18').box(0, 1.6, -0.01, 0.21, 0.08, 0.23);
+      const geo = keep(g.build()), im = new T.InstancedMesh(geo, paintI(), 48); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.rlSkip = true; im.name = 'la-near-people'; im.visible = false; im.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(im); NR.ped = im;
+      for (let i = 0; i < 48; i++) NR.peds.push({ ax: 0, c: 0, off: 0, along: 0, dir: 1, v: 1 + Math.random() * 0.6, col: Math.random(), ph: Math.random() * 7, on: false }); }
     // parked cars: a 24-triangle body + cabin, tinted per instance
     { const g = K.geo(); g.col('#ffffff').rm(0.35, 0.4).box(0, 0.25, 0, 1.82, 0.78, 4.5); g.col('#1a1e22').rm(0.1, 0.3).box(0, 1.03, -0.2, 1.62, 0.56, 2.3); const geo = g.build(); keep(geo);
       const im = new T.InstancedMesh(geo, paintI(), Math.round(260 * k)); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-near-parked'; im.visible = false; R.scene.add(im); NR.park = im;
@@ -1578,9 +1636,15 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (!(artX(i) || artZ(j))) continue; if (!L.hsAt(i, j) && !L.hsAt(i - 1, j)) continue; if (!L.vsAt(i, j) && !L.vsAt(i, j - 1)) continue;
       const x = GX(i), z = GZ(j), oN = ROAD(artX(i)) / 2 + 1.2, oE = ROAD(artZ(j)) / 2 + 1.2; if (reserved(x, z)) continue;
       sa.push({ x: x + oN, y: 0, z: z - oE, h: PI }, { x: x - oN, y: 0, z: z + oE, h: 0 }); sb.push({ x: x + oN, y: 0, z: z + oE, h: -PI / 2 }, { x: x - oN, y: 0, z: z - oE, h: PI / 2 }); }
+    // a bus stop on every third arterial block (alternate sides), a hydrant at one corner of each crossing
+    const bus = [], hyd = [];
+    for (let i = i0 - 1; i <= i1; i++) for (let j = j0 - 1; j <= j1; j++) { const x = GX(i), z = GZ(j);
+      if (artX(i) && L.vsAt(i, j) && h2(i, j, 41) < 0.34) { const sd = h2(i, j, 42) < 0.5 ? 1 : -1, bx = x + sd * (ROAD(1) / 2 + 1.9), bz = z + GRID.s * 0.5 + (h2(i, j, 43) - 0.5) * 30; if (!reserved(bx, bz)) bus.push({ x: bx, y: ground(bx, bz), z: bz, h: sd > 0 ? -PI / 2 : PI / 2 }); }
+      if (artZ(j) && L.hsAt(i, j) && h2(i, j, 44) < 0.34) { const sd = h2(i, j, 45) < 0.5 ? 1 : -1, bz = z + sd * (ROAD(1) / 2 + 1.9), bx = x + GRID.s * 0.5 + (h2(i, j, 46) - 0.5) * 30; if (!reserved(bx, bz)) bus.push({ x: bx, y: ground(bx, bz), z: bz, h: sd > 0 ? PI : 0 }); }
+      if ((L.hsAt(i, j) || L.hsAt(i - 1, j)) && (L.vsAt(i, j) || L.vsAt(i, j - 1))) { const q = h2(i, j, 47), sx = q < 0.5 ? 1 : -1, sz = (q * 4 | 0) & 1 ? 1 : -1, hx = x + sx * (ROAD(artX(i)) / 2 + 0.7), hz = z + sz * (ROAD(artZ(j)) / 2 + 3.5); if (!reserved(hx, hz)) hyd.push({ x: hx, y: ground(hx, hz), z: hz, h: q * TAU }); } }
     const byD = (a, b) => ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2);
-    for (const a of [lamps, leds, palms, sa, sb, trees]) a.sort(byD);
-    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees);
+    for (const a of [lamps, leds, palms, sa, sb, trees, bus, hyd]) a.sort(byD);
+    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
     // the far palm LOD steps aside where the real palms stand
     const T = TH, M = _N.M; restoreLOD();
     const stepAside = (list, cap, im0, key, src) => { const lim = Math.min(list.length, cap); if (!lim) return; const l2 = (list[lim - 1].x - cx) ** 2 + (list[lim - 1].z - cz) ** 2 + 0.01; M.makeScale(0, 0, 0);
@@ -1603,9 +1667,11 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
-    if (R.yardSc) R.yardSc.visible = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2 < (R.q === 'high' ? 1100 : 650) ** 2;
+    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : 650) ** 2;
+      if (R.yardSc.userData.cs !== cs) { R.yardSc.userData.cs = cs; R.yardSc.traverse(o => { if (o.isMesh) o.castShadow = cs; }); } }
     if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
-    if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
+    if (R.stk) R.stk.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1500 : R.q === 'med' ? 2200 : 3000) ** 2;
+    if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; if (NR.ped) NR.ped.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
     if (!on) return; const Rn = Q.nearR;
     if ((cx - NR.cx) ** 2 + (cz - NR.cz) ** 2 > 35 * 35) { NR.cx = cx; NR.cz = cz; nearRefresh(cx, cz, Rn); }
     const cnt = [0, 0, 0], C = _N.C || (_N.C = new TH.Color()), M = _N.M; dt = Math.min(dt, 0.1);
@@ -1614,6 +1680,21 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const kk = NR.dk[d.kind]; if (cnt[d.kind] >= kk.m.instanceMatrix.count) continue; const h = d.ax ? (d.dir > 0 ? 0 : PI) : (d.dir > 0 ? PI / 2 : -PI / 2);
       _N.P.set(x, ground(x, z) + 0.02, z); _N.Q.setFromAxisAngle(_N.UP, h); _N.S.set(1, 1, 1); M.compose(_N.P, _N.Q, _N.S); kk.m.setMatrixAt(cnt[d.kind], M); C.set(kk.cols && kk.cols.length ? kk.cols[(d.col * kk.cols.length) | 0] : '#888888'); kk.m.setColorAt(cnt[d.kind], C); cnt[d.kind]++; }
     NR.dk.forEach((k, i) => { k.m.count = cnt[i]; k.m.instanceMatrix.needsUpdate = true; if (k.m.instanceColor) k.m.instanceColor.needsUpdate = true; });
+    if (NR.ped) { let n = 0; const im = NR.ped, Rp = Math.min(Rn, 120);
+      for (const p of NR.peds) { if (!p.on) dealPed(p, cx, cz, Rp); if (!p.on) continue; p.along += p.dir * p.v * dt; p.ph += dt * p.v * 5.5; if (Math.abs(p.along - (p.ax ? cz : cx)) > Rp) { dealPed(p, cx, cz, Rp); if (!p.on) continue; }
+        const x = p.ax ? p.c + p.off : p.along, z = p.ax ? p.along : p.c + p.off; if (reserved(x, z)) { p.on = false; continue; }
+        _N.P.set(x, ground(x, z) + Math.abs(Math.sin(p.ph)) * 0.04, z); _N.Q.setFromAxisAngle(_N.UP, p.ax ? (p.dir > 0 ? 0 : PI) : (p.dir > 0 ? PI / 2 : -PI / 2)); _N.S.set(1, 0.92 + p.col * 0.16, 1); M.compose(_N.P, _N.Q, _N.S); im.setMatrixAt(n, M);
+        C.set(PEDC[(p.col * 977 | 0) % PEDC.length]); im.setColorAt(n, C); n++; }
+      im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  }
+  const PEDC = ['#c8402e', '#2e5a9a', '#e8e4da', '#3a3a3e', '#d8a83a', '#4a8a5a', '#8a3a7a', '#e88a5a', '#5aa8c8', '#f0f0f0'];
+  // a walker on a sidewalk (arterials mostly, a quarter on local streets), in a window round the camera
+  function dealPed(p, cx, cz, Rp) {
+    for (let t = 0; t < 12; t++) { const hor = Math.random() < 0.5, k = ((Math.random() * 5) | 0) - 2;
+      if (hor) { const j = Math.round((cz - GRID.z0) / GRID.s) + k, i = Math.floor((cx - GRID.x0) / GRID.s); if (!L.hsAt(i, j)) continue; const a = artZ(j); if (!a && Math.random() < 0.75) continue; p.ax = 0; p.c = GZ(j); p.off = (Math.random() < 0.5 ? 1 : -1) * (ROAD(a) / 2 + 1.1 + Math.random() * (ROW(a) / 2 - ROAD(a) / 2 - 2.2)); }
+      else { const i = Math.round((cx - GRID.x0) / GRID.s) + k, j = Math.floor((cz - GRID.z0) / GRID.s); if (!L.vsAt(i, j)) continue; const a = artX(i); if (!a && Math.random() < 0.75) continue; p.ax = 1; p.c = GX(i); p.off = (Math.random() < 0.5 ? 1 : -1) * (ROAD(a) / 2 + 1.1 + Math.random() * (ROW(a) / 2 - ROAD(a) / 2 - 2.2)); }
+      p.dir = Math.random() < 0.5 ? 1 : -1; p.along = (p.ax ? cz : cx) + (Math.random() - 0.5) * Rp * 1.6; p.on = true; p.col = Math.random(); return; }
+    p.on = false;
   }
 
   /* ======================================================================= the far airliners (three, on long straight lines with their lights) */
@@ -1696,9 +1777,10 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     yield* buildTerrain(); yield* buildWash(); buildSea(); buildHorizon(); yield 'horizon';
     yield* buildTiles(); yield* buildFwy(); yield* buildLand(); buildPoints(); yield 'points'; buildTraffic(); buildNear(); buildAirliners(); buildMinimap(); yield 'traffic';
     if (K && K.scatter && R.yardStacks && R.yardStacks.length) { const sc = K.scatter(R.yardStacks); sc.name = 'la-yard-stacks'; R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); R.yardSc = sc; }
-    if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = box.build(), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
+    if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = keep(box.build()), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
       R.containers.forEach((c, i) => { M.makeTranslation(c[0], c[1] + (c[4] ? 0 : 0), c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-containers'; R.scene.add(im); R.cont = im; }
+    if (K && L.set.stacks.length) buildStacks();
     if (K && L.billboards.length) { const nb = R.q === 'high' ? 26 : R.q === 'med' ? 12 : 5; NR.bb = []; for (let a = 0; a < 4; a++) { const g = capScatter('billboard', { ad: a * 2, lit: true }, nb); g.visible = true; NR.groups.splice(NR.groups.indexOf(g), 1); NR.bb.push(g); } }
     yield 'props';
     // the look
@@ -1736,8 +1818,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
         if (H && H.extraScenes) { const i = H.extraScenes.indexOf(R.scene); if (i >= 0) H.extraScenes.splice(i, 1); } }
       for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
-      Object.assign(R, { kitOwn: [], paintI: null, figs: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
-      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null });
+      Object.assign(R, { kitOwn: [], paintI: null, figs: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
+      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
     },
     stop() { HLA.dispose(); },
     setTime(preset, seconds) { if (R.look) R.look.set(preset, seconds || 0); R.preset = preset; if (R.world) R.world.preset = preset; TR.density = preset === 'night' ? 0.55 : preset === 'dawn' ? 0.45 : preset === 'golden' || preset === 'dusk' ? 1.5 : 1; },
