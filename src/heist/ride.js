@@ -6,12 +6,14 @@
     rd_title_cruise: 'הבוקר הראשון', rd_sub_cruise: 'הוואן של סאני · 07:40 · בדרך למוסך', rd_title_wash: 'הוואדי', rd_sub_wash: 'מרדף · שעת הזהב',
     rd_kmh: 'קמ״ש', rd_seat_driver: 'נהג', rd_seat_gunner: 'מקלע', rd_hull_pickup: 'הטנדר', rd_hull_van: 'הוואן', rd_heat: 'חום', rd_over: 'המקלע התחמם!',
     rd_foes: 'תנים', rd_dist: '{n} מ׳', rd_cp: 'נקודת ביקורת', rd_limit: 'מהירות מותרת',
-    rd_help_drive: 'WASD נהיגה · רווח בלם יד · עכבר מסתכל · C מושב · V מצלמה · H צופר',
-    rd_help_drive2: 'WASD נהיגה · רווח בלם יד · C למקלע · V מצלמה',
-    rd_help_gun: 'עכבר מכוון · לחצן שמאלי יורה · ימני זום · C להגה',
+    rd_help_drive: 'WASD נהיגה · רווח בלם יד · עכבר מסתכל · V מצלמה · H צופר · E רדיו',
+    rd_help_drive2: 'WASD נהיגה · רווח בלם יד · C למקלע · V מצלמה · E יואב יורה',
+    rd_help_gun: 'עכבר מכוון · לחצן שמאלי יורה · ימני זום · C להגה · E יואב יורה',
     rd_help_touch: 'מקל שמאלי: גז, בלם והגה · גררו בצד ימין להסתכל', rd_help_touchG: 'גררו על אש כדי לכוון · החזיקו כדי לירות',
-    rd_t_fire: 'אש', rd_t_hb: 'בלם יד', rd_t_seat: 'מושב', rd_t_cam: 'מצלמה', rd_t_horn: 'צופר', rd_t_zoom: 'זום',
+    rd_t_fire: 'אש', rd_t_hb: 'בלם יד', rd_t_seat: 'מושב', rd_t_cam: 'מצלמה', rd_t_horn: 'צופר', rd_t_zoom: 'זום', rd_t_yoav: 'יואב', rd_t_radio: 'רדיו',
     rd_off: 'חזרו למסלול', rd_wrong: 'נתיב נגדי!', rd_red: 'עברתם באדום', rd_arrive: 'הגעתם למוסך', rd_wreck: 'הטנדר גמור', rd_lost: 'יצאתם מהמסלול יותר מדי זמן',
+    rd_ra1: 'קויוטה 88.3, הרוק הכבד של העמק. מי שמחליף תחנה - מפסיד.', rd_ra0: 'שקט. סוף סוף.|רגע, היה טוב עם הפאנק.|סאני, מי שם את הרדיו על הכפתור הזה?', rd_ra2: 'אל תיגעו לי ברדיו. זה רדיו מ-1987.|הכפתור הזה מחזיק את כל הוואן ביחד.|תחנה אחת. תחנה אחת יש בוואן הזה.',
+    rd_st0: 'רדיו: WASH FM 101.9', rd_st1: 'רדיו: קויוטה 88.3', rd_stoff: 'רדיו כבוי', rd_ywait: 'יואב טוען', rd_ycall: 'יואב, תוריד אותו!|יואב! זה שלך!|יואב, עכשיו!',
     rd_cam_near: 'מצלמה קרובה', rd_cam_far: 'מצלמה רחוקה', rd_cam_hood: 'מצלמת מכסה מנוע', rd_to_gun: 'הדר על המקלע', rd_to_drive: 'עידו על ההגה',
     rd_o_cruise: 'למוסך של סאני', rd_o_cruise1: 'סעו לפי הקו הצהוב', rd_o_cruise2: 'עוצרים באדום. סאני רצינית.', rd_o_cruise3: 'חנו מול המוסך',
     rd_o_wash: 'בריחה דרך הוואדי', rd_o_wash1: 'תשאירו את התנים מאחור', rd_o_wash2: 'למנהרה בסוף הוואדי', rd_o_tech: 'הטכני של בורג', rd_o_gate: 'עברו את שער ההצפה',
@@ -70,12 +72,14 @@
     rd_title_cruise: 'FIRST MORNING', rd_sub_cruise: "Sunny's van · 07:40 · to the garage", rd_title_wash: 'THE WASH', rd_sub_wash: 'Chase · golden hour',
     rd_kmh: 'KM/H', rd_seat_driver: 'DRIVER', rd_seat_gunner: 'GUNNER', rd_hull_pickup: 'TRUCK', rd_hull_van: 'VAN', rd_heat: 'HEAT', rd_over: 'GUN OVERHEATED!',
     rd_foes: 'JACKALS', rd_dist: '{n} m', rd_cp: 'Checkpoint', rd_limit: 'Speed limit',
-    rd_help_drive: 'WASD drive · Space handbrake · mouse looks · C seat · V camera · H horn',
-    rd_help_drive2: 'WASD drive · Space handbrake · C to the gun · V camera',
-    rd_help_gun: 'Mouse aims · LMB fires · RMB zoom · C to the wheel',
+    rd_help_drive: 'WASD drive · Space handbrake · mouse looks · V camera · H horn · E radio',
+    rd_help_drive2: 'WASD drive · Space handbrake · C to the gun · V camera · E Yoav shoots',
+    rd_help_gun: 'Mouse aims · LMB fires · RMB zoom · C to the wheel · E Yoav shoots',
     rd_help_touch: 'Left stick: gas, brake and steering · drag on the right to look', rd_help_touchG: 'Drag on FIRE to aim · hold it to shoot',
-    rd_t_fire: 'FIRE', rd_t_hb: 'BRAKE', rd_t_seat: 'SEAT', rd_t_cam: 'CAM', rd_t_horn: 'HORN', rd_t_zoom: 'ZOOM',
+    rd_t_fire: 'FIRE', rd_t_hb: 'BRAKE', rd_t_seat: 'SEAT', rd_t_cam: 'CAM', rd_t_horn: 'HORN', rd_t_zoom: 'ZOOM', rd_t_yoav: 'YOAV', rd_t_radio: 'RADIO',
     rd_off: 'Back to the route', rd_wrong: 'Oncoming lane!', rd_red: 'You ran a red light', rd_arrive: 'You made it to the garage', rd_wreck: 'The truck is done for', rd_lost: 'Off the route for too long',
+    rd_ra1: "KOYOTE 88.3, the valley's heavy rock. Whoever changes the station, loses.", rd_ra0: 'Silence. Finally.|Wait, the funk was good.|Sunny, who put the radio on this knob?', rd_ra2: "Don't touch my radio. It's a 1987 radio.|That knob holds the whole van together.|One station. This van has one station.",
+    rd_st0: 'Radio: WASH FM 101.9', rd_st1: 'Radio: KOYOTE 88.3', rd_stoff: 'Radio off', rd_ywait: 'Yoav is reloading', rd_ycall: 'Yoav, take him!|Yoav! Yours!|Yoav, now!',
     rd_cam_near: 'Near camera', rd_cam_far: 'Far camera', rd_cam_hood: 'Hood camera', rd_to_gun: 'Hadar on the gun', rd_to_drive: 'Ido at the wheel',
     rd_o_cruise: "To Sunny's garage", rd_o_cruise1: 'Follow the yellow line', rd_o_cruise2: 'Stop at red lights. Sunny means it.', rd_o_cruise3: 'Park in front of the garage',
     rd_o_wash: 'Escape down the wash', rd_o_wash1: 'Keep the Jackals off you', rd_o_wash2: 'Make the tunnel at the end of the wash', rd_o_tech: "Screw's technical", rd_o_gate: 'Get through the flood gate',
@@ -336,23 +340,26 @@
     add(window, 'mouseup', e => { if (!S) return; if (e.button === 0) S.mb &= ~1; else if (e.button === 2) S.mb &= ~2; });
     add(window, 'blur', () => { if (S) S.mb = 0; });
     add(cv, 'wheel', e => { if (!S) return; e.preventDefault(); }, { passive: false });
+    // the one-shot keys: queued on keydown (not on auto-repeat), taken by the next update
+    add(window, 'keydown', e => { if (!S || e.repeat) return; const k = KQ[e.code]; if (k) S.kq[k] = true; });
     add(document, 'pointerlockchange', () => { if (!S) return; if (document.pointerLockElement !== cv) { S.mb = 0; if (S.hadLock && HRide.active && !H.paused && !S.frozen && !Input.touchMode && !(window.HHack && HHack.active) && H.interior === S.int) { try { H.pause(); } catch (e) {} } S.hadLock = false; } else S.hadLock = true; });
   }
   function unbindInput() { for (const l of S.listeners) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) {} } S.listeners.length = 0; }
-  // a key press acts once, however many updates one frame runs (the pressed set lives until the frame ends)
-  const _kp = { c: false, v: false, h: false, e: false };
-  function edge(k, code) { const H = S.H, on = H.pressed(code) || H.key(code), r = on && !_kp[k]; _kp[k] = on; return r; }
+  // a key press acts once, however many updates a frame runs
+  const KQ = { KeyC: 'c', KeyV: 'v', KeyH: 'h', KeyE: 'e' };
+  function edge(k) { const q = S.kq, r = !!q[k]; q[k] = false; return r; }
   function readInput() {
     const I = S.inp, H = S.H, tb = S.tb; I.thr = I.brk = I.st = 0; I.hb = I.fire = I.zoom = false; I.lookX = I.lookY = 0; I.seat = I.cam = I.horn = I.use = false;
     const touch = S.touch = !!Input.touchMode;
     if (H.paused) { S.mb = 0; tb.fire = tb.hb = false; }
+    if (S.frozen || H.paused || (window.HHack && HHack.active)) { S.kq.c = S.kq.v = S.kq.h = S.kq.e = false; }
     if (S.frozen || (window.HHack && HHack.active)) { H.mouse.dx = H.mouse.dy = 0; S.mb = 0; S.aimPrev = null; for (const n in tb.p) tb.p[n] = false; tb.dx = tb.dy = 0; return; }
     if (!touch) {
       const spike = Math.abs(H.mouse.dx) > 320 || Math.abs(H.mouse.dy) > 320, k = HRide.sens * fovK();
       I.lookX = spike ? 0 : -H.mouse.dx * k; I.lookY = spike ? 0 : -H.mouse.dy * k * (HRide.invertY ? -1 : 1); H.mouse.dx = H.mouse.dy = 0;
       const up = H.key('KeyW', 'ArrowUp'), dn = H.key('KeyS', 'ArrowDown'); I.thr = up ? 1 : 0; I.brk = dn ? 1 : 0;
       I.st = (H.key('KeyD', 'ArrowRight') ? 1 : 0) - (H.key('KeyA', 'ArrowLeft') ? 1 : 0); I.hb = H.key('Space');
-      I.fire = !!(S.mb & 1); I.zoom = !!(S.mb & 2); I.seat = edge('c', 'KeyC'); I.cam = edge('v', 'KeyV'); I.horn = edge('h', 'KeyH'); I.use = edge('e', 'KeyE');
+      I.fire = !!(S.mb & 1); I.zoom = !!(S.mb & 2); I.seat = edge('c'); I.cam = edge('v'); I.horn = edge('h'); I.use = edge('e');
     } else {
       H.mouse.dx = H.mouse.dy = 0; const st = Input.sticks.aim, k = HRide.sensTouch * fovK();
       if (st) { if (S.aimPrev && S.aimPrev.id === st.id) { I.lookX = -(st.x - S.aimPrev.x) * k; I.lookY = -(st.y - S.aimPrev.y) * k; S.aimPrev.x = st.x; S.aimPrev.y = st.y; } else S.aimPrev = { id: st.id, x: st.x, y: st.y }; } else S.aimPrev = null;
@@ -1122,9 +1129,9 @@
     // the checkpoints every 350 m (the reset point after a wreck)
     const ci = Math.floor(sAt / 350); if (ci > S.cpI && !S.dead) { S.cpI = ci; S.resetAt = { s: ci * 350 }; S.stats.gates++; emit('gate', { id: 'cp' + ci, i: ci, s: ci * 350, z: S.car.z, state: 'pass' }); if (ci > 0) hudToast(tx('rd_cp')); }
     // Yoav takes a shot from the cab now and then
-    sc.yoavT -= dt; if (sc.yoavT <= 0) { sc.yoavT = rs(7, 12) / (HRide.T.fast ? 2 : 1); let best = null, bd = 55; for (const e of S.foes) { if (!e.alive) continue; const d = hyp(e.car.x - c.x, e.car.z - c.z); if (d < bd) { bd = d; best = e; } }
+    sc.yoavT -= dt; if (sc.yoavT <= 0) { sc.yoavT = rs(7, 12) / (HRide.T.fast ? 2 : 1); const call = sc.yoavCall; sc.yoavCall = false; let best = null, bd = 55; for (const e of S.foes) { if (!e.alive) continue; const d = hyp(e.car.x - c.x, e.car.z - c.z); if (d < bd) { bd = d; best = e; } }
       if (best) { sfx('gunRifle', { x: c.x, y: c.y + 1.4, z: c.z, vol: 0.9 }); if (S.fx) S.fx.tracer(c.x, c.y + 1.5, c.z, best.car.x, best.car.y + 1.1, best.car.z, { color: '#fff0c0', speed: 500 });
-        if (rnd() < 0.55) { foeDamage(best, best.kind === 'bike' ? 99 : 6, 'ai', best.car.x, best.car.y + 1, best.car.z, best.kind === 'bike' ? 'rider' : 'body'); S.stats.yoav++; if (S.time - S.killSayT > 2) S.sayQ.push(['yoav', 'rd_yv', 0.1, true]); } } }
+        if (rnd() < (call ? 0.9 : 0.55)) { foeDamage(best, best.kind === 'bike' ? 99 : 6, 'ai', best.car.x, best.car.y + 1, best.car.z, best.kind === 'bike' ? 'rider' : 'body'); S.stats.yoav++; if (S.time - S.killSayT > 2) S.sayQ.push(['yoav', 'rd_yv', 0.1, true]); } } }
     // pursuers that fell too far behind come back in a fresh run (keep a fight going while a wave is live)
   }
   // the cruise's beats by distance along the route ('@sun' / '@drv' = whoever is Sunny / at the wheel)
@@ -1277,7 +1284,7 @@
       <div class="rd-map"><canvas width="180" height="180"></canvas></div>
       <div class="rd-warn"></div><div class="rd-toast"></div><div class="rd-help"></div><div class="rd-arc"><i></i></div><div class="rd-arc"><i></i></div><div class="rd-arc"><i></i></div><div class="rd-hurt"></div><div class="rd-sub"></div>
       <div class="rd-tb">${B('fire', tx('rd_t_fire'), 1150, 575, 64, gun ? '' : ' hidden')}${B('hb', tx('rd_t_hb'), 1150, 575, 58, gun ? ' hidden' : '')}${B('zoom', tx('rd_t_zoom'), 1010, 645, 40, gun ? '' : ' hidden')}
-        ${B('seat', tx('rd_t_seat'), 1236, 440, 36, gun ? '' : ' hidden')}${B('cam', tx('rd_t_cam'), 1236, 300, 30)}${B('horn', tx('rd_t_horn'), 1010, 645, 40, gun ? ' hidden' : '')}</div><div class="rd-fade"></div>`;
+        ${B('seat', tx('rd_t_seat'), 1236, 440, 36, gun ? '' : ' hidden')}${B('cam', tx('rd_t_cam'), 1236, 300, 30)}${B('horn', tx('rd_t_horn'), 1010, 645, 40, gun ? ' hidden' : '')}${B('use', tx(S.mode === 'wash' ? 'rd_t_yoav' : 'rd_t_radio'), gun ? 1072 : 1236, gun ? 455 : 440, 34, '')}</div><div class="rd-fade"></div>`;
     (H.stage || document.body).appendChild(el);
     const q = s => el.querySelector(s), qa = s => Array.from(el.querySelectorAll(s));
     HUD.$ = { ret: q('.rd-ret'), hm: q('.rd-hm'), hb: q('.rd-top .hb'), hbI: q('.rd-top .hb i'), seat: q('.rd-top .seat'), foes: q('.rd-top .foes'), spd: q('.rd-spd b'), lim: q('.rd-spd .lim'), heat: q('.rd-heat'), heatI: q('.rd-heat .bar i'),
@@ -1371,7 +1378,7 @@
     const mode = o.mode === 'wash' ? 'wash' : 'cruise', vkind = o.vehicle === 'pickup' || o.vehicle === 'van' ? o.vehicle : (mode === 'wash' ? 'pickup' : 'van'), q = CAPS[o.quality] ? o.quality : CAPS[H.q] ? H.q : 'high';
     _sd = (o.seed | 0) || 1234567; const c0 = H.camera, scene = world.scene;
     S = { H, o, world, scene, mode, vkind, q, fx: null, grp: new TH.Group(), geos: [], ownRigs: [], ownMeshes: [], scatters: [], ramps: [], obs: [], loops: {}, listeners: [], mb: 0, hadLock: false,
-      inp: newInp(), tb: { fire: false, hb: false, zoomOn: false, dx: 0, dy: 0, p: { seat: false, cam: false, horn: false, use: false } }, aimPrev: null, touch: !!Input.touchMode,
+      inp: newInp(), tb: { fire: false, hb: false, zoomOn: false, dx: 0, dy: 0, p: { seat: false, cam: false, horn: false, use: false } }, kq: { c: false, v: false, h: false, e: false }, aimPrev: null, touch: !!Input.touchMode,
       crew: { driver: null, gunner: null, pax: [] }, borrowed: [], seat: 'driver', frozen: false, finished: false, hideHud: false, shot: null,
       time: 0, stats: newStats(), hp: 1, dead: false, deadT: 0, retries: 0, resetAt: null, cpI: 0, lowSaid: false, hitSayT: -9, killSayT: -9, ramSayT: -9, barkT: -9, sayQ: [], sayWait: 0, hornT: 0, lastHitKind: null, ambT: 0,
       cam: { mode: o.cam === 'far' || o.cam === 'hood' ? o.cam : 'chase', vis: 'chase', yaw: 0, yawOff: 0, pitchOff: 0, lookT: 0, aimYaw: 0, aimPitch: -0.05, trauma: 0, kick: 0, snap: true, init: false, close: false, cine: null, px: 0, py: 0, pz: 0, fov: undefined, zoom: false, shotSnap: false },
@@ -1403,12 +1410,20 @@
     bindInput(); hudOpen(); try { if (window.HHud && HHud.prompt) HHud.prompt('', ''); } catch (e) {}
     HRide.active = true; HRide.phase = 'open'; HRide._last = null;
     setCrew(o.crew || {}); if (o.seat === 'gunner' && S.car.rig.gun) HRide.seat('gunner', true);
-    try { if (window.HAudio) { HAudio.music(mode === 'cruise' ? 'la_day' : 'la_chase'); music(mode === 'cruise' ? 1 : 1); } } catch (e) {}
+    try { if (window.HAudio && o.music !== false) { HAudio.music(mode === 'cruise' ? 'la_day' : 'la_chase'); music(mode === 'cruise' ? 1 : 1); } } catch (e) {}
     if (S.tr) trafficTick(0); camera(0, H.camera);
     try { if (world.look && world.look.sweep) world.look.sweep(); H.renderer.compile(scene, H.camera); } catch (e) {}
     return true;
   };
   const _noBtn = [];
+  // E: in the van, the radio's knob (WASH FM -> KOYOTE 88.3 -> off -> ...); in the pickup, "Yoav, take him" (a called shot, 6 s between)
+  const RADIO = ['la_day', 'la_fight', null];
+  function useAction() {
+    if (S.mode === 'cruise') { S.radio = ((S.radio || 0) + 1) % RADIO.length; const tr = RADIO[S.radio]; try { if (window.HAudio && S.o.music !== false) { HAudio.music(tr, { fade: 0.6 }); if (tr) HAudio.musicIntensity(1); } } catch (e) {}
+      sfx('click', { vol: 0.6 }); if (S.radio === 1) S.sayQ.push(['dj', 'rd_ra1', 0.3]); else if (S.radio === 2) S.sayQ.push([rnd() < 0.5 ? 'gefen' : 'hadar', 'rd_ra0', 0.4]); else S.sayQ.push(['@sun', 'rd_ra2', 0.4]);
+      hudToast(tx(tr ? (S.radio ? 'rd_st1' : 'rd_st0') : 'rd_stoff')); emit('use', { what: 'radio', station: S.radio }); return; }
+    if (S.useCD > 0) { hudToast(tx('rd_ywait')); return; } S.useCD = 6; S.script.yoavT = 0; S.script.yoavCall = true; S.sayQ.push([crewId('driver', 'ido') === 'yoav' ? 'hadar' : 'yoav', 'rd_ycall', 0, true]); emit('use', { what: 'yoav' });
+  }
   function frame(dt) {
     if (!S) return; const H = S.H, I = S.inp, c = S.car; dt = Math.min(dt, 0.1); S.time += dt; S.stats.time = S.time;
     readInput();
@@ -1417,7 +1432,8 @@
       if (I.cam) { if (S.seat === 'gunner') { S.tb.zoomOn = !S.tb.zoomOn; } else { S.cam.mode = S.cam.mode === 'chase' ? 'far' : S.cam.mode === 'far' ? 'hood' : 'chase'; S.cam.snap = true; hudToast(tx(S.cam.mode === 'chase' ? 'rd_cam_near' : S.cam.mode === 'far' ? 'rd_cam_far' : 'rd_cam_hood')); } }
       if (I.horn && S.mode === 'cruise') { sfx('horn', { vol: 0.9 }); S.hornT = 1.2; S.stats.horns = (S.stats.horns || 0) + 1; if (once('hk')) S.sayQ.push(['@sun', 'rd_hk', 0.3]); else if (S.time - (S.hkSayT || -9) > 20) { S.hkSayT = S.time; S.sayQ.push(['@sun', 'rd_hk', 0.2, true]); } }
     }
-    S.hornT = Math.max(0, S.hornT - dt);
+    if (I.use && !S.frozen && !S.dead) useAction();
+    S.hornT = Math.max(0, S.hornT - dt); S.useCD = Math.max(0, (S.useCD || 0) - dt);
     // who drives
     if (S.dead || S.frozen || S.finished && S.mode === 'cruise' && S.script.arrived) { c.ctl.thr = 0; c.ctl.brk = S.dead ? 0.5 : 1; c.ctl.st = 0; c.ctl.hb = S.dead ? 1 : 0; if (S.frozen && S.mode === 'wash' && !S.dead) aiDrive(dt); }
     else if (HRide.T.bot || S.seat === 'gunner' || S.o.autoDrive) aiDrive(dt);
