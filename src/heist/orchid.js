@@ -767,12 +767,12 @@ const HOrchid = (function () {
     for (const z of [-10.8, 8.8]) emis(G, '#ffcf96', 2.2).box(-4, MAIN_CEIL - 0.12, z, 43, 0.05, 0.12);
     for (const x of [-24.8, 16.8]) emis(G, '#ffcf96', 2.2).box(x, MAIN_CEIL - 0.12, -1, 0.12, 0.05, 21);
     // the dance floor: LED tiles (a static pattern of purple / magenta / blue under frosted glass; the beams move in the systems)
-    { const g = G('emis'); for (let i = 0; i < 14; i++) for (let k = 0; k < 10; k++) { const v = hash(i, k, 9), c = v < 0.35 ? '#8a3cff' : v < 0.6 ? '#ff3cb4' : v < 0.8 ? '#3c6cff' : '#200a30'; g.col(c).rm(0.15, 0, v < 0.8 ? 1.4 + hash(k, i, 2) * 1.6 : 0.2, 0).box(-5.5 + i, 0.005, -7.5 + k, 0.94, 0.012, 0.94); } }
+    { const g = G('emis'); for (let i = 0; i < 14; i++) for (let k = 0; k < 10; k++) { const v = hash(i, k, 9), c = v < 0.35 ? '#8a3cff' : v < 0.6 ? '#ff3cb4' : v < 0.8 ? '#3c6cff' : '#200a30'; g.col(c).rm(0.15, 0, v < 0.8 ? 0.38 + hash(k, i, 2) * 0.55 : 0.1, 0).box(-5.5 + i, 0.005, -7.5 + k, 0.94, 0.012, 0.94); } }
     for (let i = 0; i < 6; i++) pool(G, -5 + i * 2.4, MAIN_CEIL - 4.55, -3, 2.4, PURPLE, 0.18);
     // the DJ booth: the decks, two speaker stacks, a light wall behind
     G('steel').col('#101014').rm(0.5, 0.3).box(14.6, 0.45, -2.6, 1.2, 2.4, 1.0).box(14.6, 0.45, 2.6, 1.2, 2.4, 1.0).box(13.0, 1.45, 0, 0.9, 0.08, 3.0);
     emis(G, '#40e0ff', 3).box(13.0, 1.53, -0.6, 0.5, 0.01, 0.5).box(13.0, 1.53, 0.6, 0.5, 0.01, 0.5);
-    { const g = G('emis'); for (let k = 0; k < 8; k++) for (let j = 0; j < 4; j++) g.col(['#b04cff', '#ff3cb4', '#ffffff', '#3c6cff'][(k + j) % 4]).rm(0.3, 0, 2.2, 0).box(15.9, 0.9 + j * 0.85, -3.5 + k, 0.06, 0.7, 0.85); }
+    { const g = G('emis'); for (let k = 0; k < 8; k++) for (let j = 0; j < 4; j++) g.col(['#b04cff', '#ff3cb4', '#ffe8d0', '#3c6cff'][(k + j) % 4]).rm(0.3, 0, 1.1 + hash(k, j, 5) * 0.6, 0).box(15.9, 0.9 + j * 0.85, -3.5 + k, 0.06, 0.7, 0.85); }
     // the bar: an onyx top lit from inside, the back bar's shelves of bottles in amber light
     emis(G, '#ffcf8a', 1.6).box(-11, 1.08, 7.15, 18, 0.04, 1.1); G('bar').col('#ffffff').box(-11, 0, 7.15, 18.1, 0.12, 1.2);
     { const g = G('emis'); for (let s2 = 0; s2 < 3; s2++) { g.col('#ffb050').rm(0.3, 0, 2.2, 0).box(-11, 1.15 + s2 * 0.5, 9.15, 17.6, 0.03, 0.4); for (let x = -19.6; x < -2.3; x += 0.16) { const v = hash(Math.round(x * 10), s2, 4), c = v < 0.3 ? '#3a6a2a' : v < 0.55 ? '#6a2a1a' : v < 0.8 ? '#c8a050' : '#d8d8e0'; g.col(c).rm(0.15, 0, 0.5 + v, 0).cyl(x, 1.18 + s2 * 0.5, 9.3, 0.04, 0.035, 0.3, 5); } } }
@@ -786,7 +786,12 @@ const HOrchid = (function () {
     for (const [x, z] of [[-24, -10], [-24, 12], [-4, -10], [-4, 12]]) { scallop(G, x < -10 ? -25.75 : -2.25, SVC, z, x < -10 ? 1 : -1, 0, 2, 4, WARM, 0.3); }
     G('ceil').col('#efe6d8').box(-14, -0.42, 1, 24, 0.06, 26); for (let x = -23; x <= -5; x += 3) for (let z = -9; z <= 11; z += 4) { emis(G, '#fff0d8', 3).cyl(x, -0.44, z, 0.08, 0.08, 0.02, 6, { caps: 'b' }); pool(G, x, SVC, z, 1.3, WARM, 0.12); }
     // the service wing: strip lights, the kitchen's hood and shelves, the lockers' bench
-    for (const [x0, x1, z] of [[5, 25, 0], [5, 15, 5], [5, 15, 11], [17, 25, 8]]) { emis(G, '#f0f6ff', 2.6).box((x0 + x1) / 2, -0.47, z, x1 - x0, 0.05, 0.14); for (let x = x0 + 1; x < x1; x += 3) pool(G, x, SVC, z, 1.5, COOL, 0.08); }
+    for (const [x0, x1, z] of [[5, 25, 0], [5, 15, 5], [5, 15, 11], [17, 25, 8]]) { emis(G, '#f0f6ff', 2.6).box((x0 + x1) / 2, -0.47, z, x1 - x0, 0.05, 0.14); for (let x = x0 + 1; x < x1; x += 3) pool(G, x, SVC, z, 2.1, COOL, 0.2); }
+    // the kitchen's and the corridor's walls catch the strips (cool scallops), the pass under a warm heat lamp
+    for (let x = 5.5; x < 16; x += 2.5) { scallop(G, x, SVC, 13.95, 0, -1, 2.2, 4.0, COOL, 0.26); scallop(G, x, SVC, 2.05, 0, 1, 2.2, 4.0, COOL, 0.16); }
+    for (let z = 3.5; z < 14; z += 2.6) scallop(G, 4.05, SVC, z, 1, 0, 2.2, 4.0, COOL, 0.24);
+    for (let x = 17.5; x < 26; x += 2.6) scallop(G, x, SVC, 13.95, 0, -1, 2.2, 4.0, COOL, 0.12);
+    for (const x of [7.5, 10, 12.5]) for (const z of [6.6, 10.2]) { emis(G, '#ffb060', 3).cyl(x, SVC + 2.1, z, 0.12, 0.05, 0.16, 8); G('steel').col('#2a2a2a').cyl(x, SVC + 2.26, z, 0.006, 0.006, 1.9, 3); pool(G, x, SVC + 0.93, z, 0.75, WARM, 0.32); }
     G('steel').col('#9aa0a6').rm(0.3, 0.95).box(4.7, -1.6, 8, 1.2, 0.9, 10).box(10, 1.2 - 4.5 + 2.2, 13.4, 10, 0.05, 0.6);
     for (let x = 5.5; x < 15.5; x += 0.7) G('steel').col(['#c84a2a', '#d8d8d8', '#2a2a2a'][Math.floor(hash(Math.round(x * 10), 1, 7) * 3)]).cyl(x, SVC + 0.92, 13.4, 0.16, 0.16, 0.22, 8);
     // the wine wall: racks behind the glass (a lit canvas), the wine room's ceiling glow
@@ -1021,11 +1026,16 @@ const HOrchid = (function () {
       if (k === 'svc') D.m.position.x = 19 + D.k * 1.9; else if (k === 'north') D.m.position.x = D.k * 3.0; else if (k === 'bridge') D.m.position.x = D.k * 2.9; else D.m.position.z = -30 + D.k * 2.0; } }
 
   /* ---- the club's lights: moving beams over the dance floor (additive cones), the wine wall (a lit canvas) */
+  // an additive light cone: brighter where its wall faces the eye (a soft volume), fading out within a few metres of the camera
+  function coneMat(T, r, g, b, near) { const m = new T.ShaderMaterial({ uniforms: { uC: { value: new T.Color(r, g, b) }, uN: { value: near || 4 } }, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+      vertexShader: 'varying vec3 vC; varying vec3 vW; varying vec3 vN; void main(){ vC = color; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 uC; uniform float uN; varying vec3 vC; varying vec3 vW; varying vec3 vN; void main(){ vec3 e = cameraPosition - vW; float d = length(e); float f = abs(dot(normalize(vN), e / d)); float k = pow(f, 1.4) * smoothstep(uN * 0.25, uN, d); gl_FragColor = vec4(vC * uC * k, 1.0); }' });
+    M._dispose.push(m); return m; }
   function clubLights(T, K) {
     const grp = new T.Group(); grp.name = 'oc-beams'; const cone = new T.CylinderGeometry(0.06, 1.3, 1, 18, 1, true); cone.translate(0, -0.5, 0); M._dispose.push(cone);
     const cols = cone.attributes.position, ca = new Float32Array(cols.count * 3); for (let i = 0; i < cols.count; i++) { const k = clamp(-cols.getY(i), 0, 1), v = Math.pow(1 - k, 1.6) * 0.5; ca[i * 3] = ca[i * 3 + 1] = ca[i * 3 + 2] = v; } cone.setAttribute('color', new T.BufferAttribute(ca, 3));
     const beams = []; const C3 = [[0.7, 0.25, 1.0], [1.0, 0.2, 0.75], [0.25, 0.45, 1.0]];
-    for (let i = 0; i < (M.q === 'low' ? 3 : 6); i++) { const c = C3[i % 3], mt = new T.MeshBasicMaterial({ color: new T.Color(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }); M._dispose.push(mt);
+    for (let i = 0; i < (M.q === 'low' ? 3 : 6); i++) { const c = C3[i % 3], mt = coneMat(T, c[0] * 0.42, c[1] * 0.42, c[2] * 0.42, 3);
       const m = new T.Mesh(cone, mt); m.position.set(-5 + (i % 3) * 5, MAIN_CEIL - 0.25, i < 3 ? -6.5 : 0.5); m.scale.set(1, 4.4, 1); m.userData.rlSkip = true; m.renderOrder = 9; grp.add(m); beams.push({ m, ph: i * 1.3 }); }
     M.scene.add(grp); M.crowd.beamG = grp; M.crowd.beams = beams;
     // the wine wall: cubbies of bottle ends, lit warm from behind
@@ -1051,8 +1061,8 @@ const HOrchid = (function () {
       idx.set([i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2], i * 6); }
     const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(pos, 3)); rg.setAttribute('aS', new T.BufferAttribute(sd, 4)); rg.setIndex(new T.BufferAttribute(idx, 1)); M._dispose.push(rg);
     const rm = new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: 'attribute vec4 aS; uniform float uT; varying float vA; void main(){ float H = 6.2; float y = H - mod(uT * aS.w + aS.z * H, H); vec4 mv = modelViewMatrix * vec4(position.x, y + aS.y * 0.42, position.z, 1.0); mv.x += aS.x * 0.007; vA = aS.y * (0.35 + 0.65 * smoothstep(0.0, 1.2, y)); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform float uK; varying float vA; void main(){ gl_FragColor = vec4(vec3(0.55, 0.62, 0.72) * vA * uK * 0.55, 1.0); }' });
+      vertexShader: 'attribute vec4 aS; uniform float uT; varying float vA; void main(){ float H = 6.2; float y = H - mod(uT * aS.w + aS.z * H, H); vec4 mv = modelViewMatrix * vec4(position.x, y + aS.y * 0.34, position.z, 1.0); mv.x += aS.x * 0.006; vA = aS.y * (0.35 + 0.65 * smoothstep(0.0, 1.2, y)) * smoothstep(0.6, 3.5, -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float uK; varying float vA; void main(){ gl_FragColor = vec4(vec3(0.55, 0.62, 0.72) * vA * uK * 0.36, 1.0); }' });
     M._dispose.push(rm); const rain = new T.Mesh(rg, rm); rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 10; rain.userData.rlSkip = true; M.scene.add(rain); M.rain = { mesh: rain, mat: rm, k: 0, on: false };
     M._wet = 0; M.glass = 0; M.benchesBroken = 0; M._mistT = 3; }
   function sprinklers(on) { if (!M.rain) return; M.rain.on = !!on; if (on && !M._sprSnd) { M._sprSnd = loopH('sprinkler', { x: 0, y: 5, z: GZ, level: 0.8 }); sfx('sprinkler', { x: 0, y: 5, z: GZ }); } if (!on && M._sprSnd) { try { M._sprSnd.stop(0.6); } catch (e) {} M._sprSnd = null; } }
@@ -1069,6 +1079,12 @@ const HOrchid = (function () {
         _q1.setFromAxisAngle(_v1.set(0, 1, 0), Math.atan2(p1[0] - p0[0], p1[1] - p0[1]) - PI / 2 + Math.sin(M.t * 6 + i) * 0.15); _v2.set(p0[0], -0.3, GZ + p0[1]); _m1.compose(_v2, _q1, _v1.set(1, 1, 1)); im.setMatrixAt(i, _m1); } im.instanceMatrix.needsUpdate = true; }
     // misters: puffs over the benches before the alarm (high / med)
     if (!M.loud && M.q !== 'low' && M.fx && M._where === 'gh' && (M._mistT -= dt) <= 0) { M._mistT = 5 + rnd() * 4; for (const b of M.art.benches) { if (b.broken || rnd() > 0.5) continue; try { M.fx.burst('smoke', b.x, 2.0, (b.z0 + b.z1) / 2, { n: 2, size: 0.7, speed: 0.25, life: 2.6, color: '#d8e6f0' }); } catch (e) {} } } }
+  // the rappel ropes: four dark lines from the broken panes to the floor, thrown when wave 2 drops in (sway a little, stay till the roof goes)
+  function ropesShow(on) { const T = M.H.T; if (on && !M.ropes) { const g = new T.CylinderGeometry(0.016, 0.016, 1, 5, 1, true); g.translate(0, -0.5, 0); M._dispose.push(g);
+      const m = new T.MeshStandardMaterial({ color: 0x1e2418, roughness: 0.9 }); m.defines = { LK_AP: '' }; M._dispose.push(m); M.ropes = [];
+      for (const p of RAPPEL) { const y = RIDGE - Math.abs(p[1] - GZ) / 9 * (RIDGE - EAVE) + 0.3, r = new T.Mesh(g, m); r.position.set(p[0], y, p[1]); r.scale.set(1, y, 1); r.castShadow = false; r.userData.rlSkip = true; r.visible = false; M.scene.add(r); M.ropes.push({ m: r, ph: hash(p[0], p[1], 3) * TAU, t: 0 }); } }
+    if (M.ropes) for (const r of M.ropes) { r.m.visible = !!on; r.t = 0; } }
+  function ropesTick(dt) { if (!M.ropes) return; for (const r of M.ropes) { if (!r.m.visible) continue; r.t += dt; const k = Math.exp(-r.t * 0.35); r.m.rotation.set(Math.sin(M.t * 1.7 + r.ph) * 0.03 * (0.3 + k), 0, Math.cos(M.t * 1.3 + r.ph) * 0.03 * (0.3 + k)); } }
   function glassRain(p) { M.glass = (M.glass | 0) + 1; const x = (p.x0 + p.x1) / 2, z = (p.z0 + p.z1) / 2, y = p.y0 + p.h * 0.5;
     try { if (M.fx) { M.fx.burst('glass', x, y, z, { n: M.q === 'low' ? 10 : 24, speed: 2.4, floor: 0 }); M.fx.burst('glass', x, p.y0 + p.h - 0.3, z, { n: 10, speed: 1.2, floor: 0 }); } } catch (e) {}
     if (M.glass === 1) RUN2.push([['say', 'nehorai', 'oc_glass1']]); else if (M.glass === 8) RUN2.push([['say', 'gefen', 'oc_glass2']]); }
@@ -1091,7 +1107,7 @@ const HOrchid = (function () {
     // the searchlight: an additive cone from the nose down to the floor, and its pool
     const cone = new T.CylinderGeometry(0.25, 5.5, 1, 24, 1, true); cone.translate(0, -0.5, 0); M._dispose.push(cone);
     const cp = cone.attributes.position, ca = new Float32Array(cp.count * 3); for (let i = 0; i < cp.count; i++) { const k = clamp(-cp.getY(i), 0, 1), v = 0.18 * Math.pow(1 - k, 1.3) + 0.02; ca[i * 3] = v; ca[i * 3 + 1] = v * 1.02; ca[i * 3 + 2] = v * 1.08; } cone.setAttribute('color', new T.BufferAttribute(ca, 3));
-    const lm = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }); M._dispose.push(lm);
+    const lm = coneMat(T, 1, 1, 1, 7);
     const beam = new T.Mesh(cone, lm); beam.visible = false; beam.renderOrder = 11; beam.userData.rlSkip = true; M.scene.add(beam);
     const pg = new T.PlaneGeometry(11, 11); pg.rotateX(-PI / 2); M._dispose.push(pg); const pm = new T.MeshBasicMaterial({ map: M.art.MAT.add.map, color: new T.Color(0.9, 0.92, 1.0), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }); M._dispose.push(pm);
     // (the pool texture is the left half of the light atlas)
@@ -1159,10 +1175,10 @@ const HOrchid = (function () {
   const CAM = {
     est: { pos: [62, 2, 128], look: [4, -4, 10], fov: 42, ease: 0 }, gardens: { pos: [40, -9.5, 58], look: [4, -9.5, 30], fov: 52 }, door: { pos: [24.5, SVC + 1.7, 20], look: [19, SVC + 1.3, 14], fov: 46 },
     kitchen: { pos: [14.6, SVC + 1.8, 12.8], look: [8, SVC + 1.0, 8], fov: 52 }, front: { pos: [-42, SVC + 2.2, 9], look: [-26, SVC + 1.6, 0], fov: 50 },
-    party: { pos: [9.5, 2.3, -10.5], look: [-6, 1.2, 3], fov: 56 }, bar: { pos: [-12.6, 1.65, 1.2], look: [-16.8, 1.25, 6.2], fov: 44 }, dj: { pos: [4, 1.8, 2.5], look: [14.4, 1.9, 0], fov: 44 },
+    party: { pos: [11, 2.5, -1.2], look: [-6, 1.1, -3], fov: 56 }, bar: { pos: [-12.6, 1.65, 1.2], look: [-16.8, 1.25, 6.2], fov: 44 }, dj: { pos: [4, 1.8, 2.5], look: [14.4, 1.9, 0], fov: 44 },
     bridge: { pos: [3.5, 1.8, -8.5], look: [0, 1.3, -14], fov: 50 }, gh: { pos: [12.6, 2.6, -22.6], look: [-2, 1.2, -33], fov: 56 }, pod: { pos: [4.6, 1.6, -25.2], look: [0, 1.5, -30], fov: 50 },
     console: { pos: [2.4, 1.7, -33.6], look: [0, 1.0, -36.8], fov: 46 }, catwalk: { pos: [5.2, 5.9, -24.6], look: [-4, 4.6, -34.5], fov: 54 }, roof: { pos: [9.5, 1.1, -21.8], look: [0, 7.6, -30], fov: 62 },
-    heli: { pos: [12, 2.6, -21.4], look: [0, 18, -30], fov: 54 }, hook: { pos: [4.4, 3.9, -25.6], look: [0, 2.6, -30], fov: 52 }, outside: { pos: [34, 14, -8], look: [0, 4, -30], fov: 50 },
+    heli: { pos: [3.2, 5.9, -35.1], look: [0, 24, -29], fov: 64 }, hook: { pos: [4.4, 3.9, -25.6], look: [0, 2.6, -30], fov: 52 }, outside: { pos: [34, 14, -8], look: [0, 4, -30], fov: 50 },
   };
   const NQ = (h, m, l) => (M.q === 'high' ? h : M.q === 'med' ? m : l);
   M.stats = {};
@@ -1235,7 +1251,7 @@ const HOrchid = (function () {
       if (how === 'retry') { hackStart(true); return; }
       snap(); hackStart(false); },
     alarm(how) { if (how === 'jump') placeCrew('alarm'); M._w2 = false; M._w3 = false; M._wT = 0; peaceFor(); alarmLook(true);
-      if (how === 'retry') { for (const p of M.art.rappelPanes) p.mesh.visible = true; return; }
+      if (how === 'retry') { for (const p of M.art.rappelPanes) p.mesh.visible = true; ropesShow(false); return; }
       if (!M.loud) goLoud('alarm'); M._musicLoud = true; music('la_fight', 2); crowdPanic('alarm'); crowdClear(); doorOpen('north');
       ui.wave(tx('oc_wAlarm'), tx('oc_wAlarmS'), 2.8); for (const p of M.art.rappelPanes) p.mesh.visible = true;
       const W = [{ kind: 'gardener', ai: 'cover' }, { kind: 'gardener', ai: 'rush' }, { kind: 'gardener', ai: 'flank' }, { kind: 'gardener', ai: 'cover' }, { kind: 'gardener', ai: 'rush' }, { kind: 'gardener', ai: 'cover' }].slice(0, NQ(6, 5, 4));
@@ -1330,7 +1346,7 @@ const HOrchid = (function () {
       const k = NQ(4, 4, 2); for (let i = 0; i < k; i++) { const p = RAPPEL[i], roofY = RIDGE - Math.abs(p[1] - GZ) / 9 * (RIDGE - EAVE);
         sp({ kind: 'gardenerTac', ai: i % 2 ? 'flank' : 'rush', x: p[0], z: p[1], y: 0, h: p[0] < 0 ? PI / 2 : -PI / 2, enter: { kind: 'rappel', from: [p[0], roofY - 0.2, p[1]], t: 2.2 + i * 0.35 } }, 'alarm'); }
       for (const rp of M.art.rappelPanes) { if (!rp.mesh.visible) continue; rp.mesh.visible = false; glassRain({ x0: rp.x - 1.5, x1: rp.x + 1.5, z0: rp.z - 1.5, z1: rp.z + 1.5, y0: rp.y - 1, h: 2 }); }
-      sfx('glassBig', { x: 0, y: 8, z: GZ, vol: 1 }); sprinklers(true); RUN2.push([['say', 'gefen', 'oc_a1'], ['say', 'yoav', 'oc_a2'], ['say', 'dolev', 'oc_a3']]); M._obj(); }
+      sfx('glassBig', { x: 0, y: 8, z: GZ, vol: 1 }); sprinklers(true); ropesShow(true); RUN2.push([['say', 'gefen', 'oc_a1'], ['say', 'yoav', 'oc_a2'], ['say', 'dolev', 'oc_a3']]); M._obj(); }
     else if (M._w2 && !M._w3 && (M._wT > 26 / FAST() || (n <= 2 && M._wT > 6))) { M._w3 = true; M._wT = 0; doorOpen('east');
       HGun.wave([{ kind: 'gardenerShield', ai: 'shield' }, { kind: 'gardenerTac', ai: 'rush' }, { kind: 'gardenerShield', ai: 'shield' }, { kind: 'gardenerTac', ai: 'flank' }, { kind: 'gardenerTac', ai: 'cover' }].slice(0, NQ(5, 4, 3)),
         { from: [[-17.4, 0, -30, PI / 2], [17.4, 0, -30, -PI / 2]], tag: 'alarm', gap: 1.1 }); ui.flash(tx('oc_a8'), 1.6); RUN2.push([['say', 'nehorai', 'oc_a8'], ['say', 'yoav', 'oc_a9']]); M._obj(); }
@@ -1364,7 +1380,7 @@ const HOrchid = (function () {
     if (M._fuse <= 0) { M._fuse = undefined; enter('blow', 'fresh'); } }
 
   /* ---- the blow: four charges, the roof section falls in as glass, the night sky; NESHER comes down with its light */
-  function roofOpen(on) { const m = M.art.roofHoleMesh; if (m) m.visible = !on; for (const rp of M.art.rappelPanes) if (Math.abs(rp.x) < 6) rp.mesh.visible = !on; M._roofOpen = !!on; }
+  function roofOpen(on) { const m = M.art.roofHoleMesh; if (m) m.visible = !on; if (on) ropesShow(false); for (const rp of M.art.rappelPanes) if (Math.abs(rp.x) < 6) rp.mesh.visible = !on; M._roofOpen = !!on; }
   function blowStart() { clearUses(); M._film = true; ui.film(true); HGun.cam(CAM.roof); M._blowT = 0;
     for (const P of CHARGES) { try { HGun.explode(P[0], CAT + 0.95, P[2], { r: 3.4, dmg: 35 }); } catch (e) {} try { if (M.fx) M.fx.explosion(P[0], CAT + 0.95, P[2], { r: 3.5, big: true }); } catch (e) {} }
     for (const c of M.charges) { c.on = false; c.m.visible = false; } sfx('explBig', { x: 0, y: 6, z: GZ, vol: 1 }); sfx('glassBig', { x: 0, y: 8, z: GZ, vol: 1 }); sfx('metalGroan', { x: 0, y: 8, z: GZ, vol: 0.8 });
@@ -1403,7 +1419,7 @@ const HOrchid = (function () {
   function update(dt) { if (!M.active) return; M.t += dt;
     try { const G = HGun.T; if (M.T.fast) { G.fast = true; if (HLAKit.T) HLAKit.T.fast = true; } if (M.T.bot) G.bot = true; if (M.T.god) G.god = true; } catch (e) {}
     RUN.tick(dt); RUN2.tick(dt); ui.tick(dt);
-    whereTick(dt); crowdTick(dt); clubTick(dt); ghTick(dt); doorsTick(dt); clampsTick(dt); chargesTick(dt); heliTick(dt); bossTick(dt); phaseTick(dt);
+    whereTick(dt); crowdTick(dt); clubTick(dt); ghTick(dt); doorsTick(dt); clampsTick(dt); chargesTick(dt); heliTick(dt); ropesTick(dt); bossTick(dt); phaseTick(dt);
     if (M._retryT > 0) { M._retryT -= dt; if (M._retryT <= 0) M.retry(); }
     if (M._doneT !== undefined) { M._doneT -= dt; if (M._doneT <= 0) { M._doneT = undefined; const o = M.o, res = M.result; M.close({ black: true }); if (o && o.onDone) { try { o.onDone(res); } catch (e) { console.error(e); } } else try { HHud.fade(0, 0.6); } catch (e) {} } } }
 
@@ -1430,7 +1446,7 @@ const HOrchid = (function () {
   /* ---- the result */
   function finish(ok) { if (M._doneT !== undefined || M.phase === 'done') return; const st = (HGun.stats && HGun.stats()) || {}; let kills = 0; if (st.kills && st.kills.total !== undefined) kills = st.kills.total | 0; else for (const k in (st.kills || {})) kills += st.kills[k] | 0;
     const lo = {}; try { for (const m of HGun.members()) lo[m.id] = m.actor.slots ? m.actor.slots.map(s => s.name) : []; } catch (e) {}
-    M.result = { ok: !!ok, time: +M.t.toFixed(2), retries: M.retries, phase: M.phase, stats: st, kills, downs: st.downs | 0, accuracy: st.shots ? +(st.hits / st.shots).toFixed(3) : 0,
+    M.result = { ok: !!ok, time: +M.t.toFixed(2), retries: M.retries, phase: M.phase, stats: st, kills, downs: st.downs | 0, accuracy: st.shots ? +Math.min(1, st.hits / st.shots).toFixed(3) : 0,
       loadouts: lo, unlocked: (HGun.LOADOUT && HGun.LOADOUT.unlocked || []).slice(), quiet: !M.loud, loudAt: M.loudAt, loudWhy: M.stats.loudWhy || null, card: M.stats.card || null,
       guestsScared: M.crowd ? M.crowd.scared : 0, panic: M.stats.panic || null, glass: M.glass | 0, benches: M.benchesBroken | 0,
       head: { armorBroken: !!M.stats.armorBroken, armorT: M.stats.armorT || null, time: M.stats.headT || null }, charges: M.ch ? M.ch.n : 0,
@@ -1443,7 +1459,7 @@ const HOrchid = (function () {
     if (!window.HGun || !kit()) { console.warn('HOrchid: needs HGun and HLAKit'); return false; }
     const K = kit(), T = H.T; M.H = H; M.o = opts; M.t = 0; M.retries = 0; M.result = null; M._doneT = undefined; M._failing = false; M._retryT = 0; M._film = false; M._seen = false;
     M._dispose = []; M._ownTex = []; M._zones = []; M._uses = []; M.stats = {}; _rs = 12345; M.loud = false; M.loudAt = null; M.card = false; M.party = null; M.ch = null; M.hk = null; M.boss = null; M._fuse = undefined;
-    M._ap = 0; M._w2 = false; M._w3 = false; M._musicLoud = false; M._muf = undefined; M._ambW = null; M._inK = 0; M._hackFb = false; M._hackRes = null; M._hackOn = false; M._snap = null; M._snapDoors = null; M._roofOpen = false; M._alarmSnd = null; M._sprSnd = null; M._fm0 = undefined; M._plateGeo = null;
+    M._ap = 0; M.ropes = null; M._w2 = false; M._w3 = false; M._musicLoud = false; M._muf = undefined; M._ambW = null; M._inK = 0; M._hackFb = false; M._hackRes = null; M._hackOn = false; M._snap = null; M._snapDoors = null; M._roofOpen = false; M._alarmSnd = null; M._sprSnd = null; M._fm0 = undefined; M._plateGeo = null;
     try { if (K.load) K.load(H); } catch (e) {}
     const q = M.q = opts.quality || H.q || 'high';
     const B = build(H, q); M.scene = B.scene; M.sp = B.sp; M.art = B.art; M._own = B.own; M._ownR = B.ownR; M._scatter = B.scatter;
@@ -1481,7 +1497,7 @@ const HOrchid = (function () {
     for (const t of M._ownTex || []) { try { t.dispose(); } catch (e) {} }
     try { if (H && H.extraScenes) { const i = H.extraScenes.indexOf(M.scene); if (i >= 0) H.extraScenes.splice(i, 1); } } catch (e) {}
     try { if (H && H.camera && M._far) { H.camera.far = M._far; H.camera.updateProjectionMatrix(); } } catch (e) {} M._far = 0;
-    M.scene = null; M.sp = null; M.look = null; M._look = null; M.bd = null; M.fx = null; M.heli = null; M.pod = null; M.clamps = null; M.crowd = null; M.doors = null; M.charges = null; M.beacons = null; M.beaconG = null; M.rain = null; M.boss = null;
+    M.scene = null; M.sp = null; M.look = null; M._look = null; M.bd = null; M.fx = null; M.heli = null; M.pod = null; M.clamps = null; M.crowd = null; M.doors = null; M.charges = null; M.beacons = null; M.beaconG = null; M.rain = null; M.ropes = null; M.boss = null;
     M._own = []; M._ownR = null; M._ownTex = []; M._dispose = []; M._scatter = null; M._snap = null; M._zones = []; M._uses = []; M.art = null;
     if (M.phase !== 'done') M.phase = 'off'; };
   M.close = function (o) { if (!M.active && !M.scene) return; M._teardown(); if (!(o && o.black)) try { HHud.fade(0, 0.4); } catch (e) {} };
