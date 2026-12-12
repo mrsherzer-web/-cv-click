@@ -459,7 +459,7 @@
     const d0 = LOD_D[K.q]; if (!d0) return; const T = K.H.T, cam = K.H.camera.position, kit = window.HLAKit;
     if (!K.lod) K.lod = { im: {}, col: new T.Color(), ok: !!(kit && kit.vehicleLOD) };
     const L = K.lod; for (const k in L.im) L.im[k].n = 0;
-    for (const key of ['convoy', 'trucks']) { const list = K.ents[key]; if (!list) continue;
+    for (const key of ['convoy', 'trucks', 'veh']) { const list = K.ents[key]; if (!list) continue;
       for (const e of list) { if (!e || !e.rig || !e.grp || !e.grp.parent) continue;
         if (!e._ns) { e._ns = true; e.rig.group.traverse(o => { if (o.isMesh) o.castShadow = false; }); }   // no car shadows on med / low (the shadow pass doubled their calls)
         const kind = (e.rig.group.name || '').replace('lk-veh-', '') || 'sedan', d = hyp(e.x - cam.x, e.y - cam.y, e.z - cam.z);
@@ -882,6 +882,8 @@
     K.world.scene.add(pod.group); K.props.push(pod.group); K.pod = pod; return pod;
   }
   const podP = () => { const g = K.pod.group.position; return [g.x, g.y, g.z]; };
+  // the vehicles lift / escape spawn: on med / low lodTick draws them far off as instances of HLAKit.vehicleLOD (as the airwar's)
+  const veh = e => { if (e && K) (K.ents.veh || (K.ents.veh = [])).push(e); return e; };
   function podHpSet(hp) { try { const S = F().debug(); if (S && S.sl) { S.sl.hp = hp; S.stats.podHp = hp; } K.pod.setDamage && K.pod.setDamage(1 - hp); } catch (e) {} }
   // the four ride on the POD's roof (children of its group: they swing with it)
   const RIDE = { yoav: [-0.55, -0.5, 'rifleCrouch', 0.4], gefen: [0.55, -0.55, 'cower', -2.6], nehorai: [0.5, 0.55, 'rifleCrouch', 2.4], dolev: [-0.5, 0.5, 'wave', -0.9] };
@@ -972,8 +974,8 @@
     const fl = F(), Lf = K.lift; if (!Lf || K.cp !== 'strain' || K.failed || K.film || !K.hv) return; const k = K.hv.k;
     if (Lf.magnet === 'on') { if (K.hv.t > K.hv.hold * 0.5) K.hv.t = K.hv.hold * 0.5; if (fl.count('magnet') === 0) { Lf.magnet = 'off'; talk([['dolev', 'sk_m5'], ['yoav', 'sk_m6', R]], { clear: true }); K.objKey = ''; } }
     if (Lf.magnet === 'wait' && k >= 0.42) { Lf.magnet = 'rolling'; const gy = K.world.ground(-600, -2655), cy = K.world.ground(-676, -2628);
-      K.ents.magnet = fl.ground({ kind: 'car', vehicle: 'truck', faction: 'gardener', tag: 'magnet', hp: 300, speed: 9, path: [[-575, gy, -2660], [-630, K.world.ground(-630, -2640), -2640], [-676, cy, -2628]] }); }
-    if (Lf.magnet === 'rolling' && k >= 0.49) { Lf.magnet = 'on'; sfx('metalGroan', { x: GHv().x, y: GHv().y, z: GHv().z }); talk([['gardener', 'sk_m1', R], ['yoav', 'sk_m2', R], ['sunny', 'sk_m3', R], ['hadar', 'sk_m4']], { clear: true }); K.objKey = ''; }
+      K.ents.magnet = veh(fl.ground({ kind: 'car', vehicle: 'truck', faction: 'gardener', tag: 'magnet', hp: 300, speed: 9, path: [[-575, gy, -2660], [-630, K.world.ground(-630, -2640), -2640], [-676, cy, -2628]] })); }
+    if (Lf.magnet === 'rolling' && k >= 0.49) { Lf.magnet = 'on'; if (K.ents.magnet) K.ents.magnet.prio = true; sfx('metalGroan', { x: GHv().x, y: GHv().y, z: GHv().z }); talk([['gardener', 'sk_m1', R], ['yoav', 'sk_m2', R], ['sunny', 'sk_m3', R], ['hadar', 'sk_m4'], ['sunny', 'sk_m7', R]], { clear: true }); K.objKey = ''; if (!K.flags.seatUsed) tip('seat', 12); }
     if (!Lf.heli && k >= 0.3) { Lf.heli = true; fl.air({ kind: 'gardener', at: { x: -380, y: 420, z: -2700, h: -PI / 2 }, ai: 'hunt', hp: 380, tag: 'lg', faction: 'gardener' }); talk([['sunny', 'sk_h1', R], ['ido', 'sk_h2'], ['hadar', 'sk_h3']]); }
     if (!Lf.suv2 && k >= 0.18) { Lf.suv2 = true; liftSuvs(1); }
     for (const [i, at] of [[0, 0.25], [1, 0.62], [2, 0.86]]) if (Lf.snaps === i && k >= at) { Lf.snaps = i + 1; snap(i); talk([['yoav', 'sk_s' + (i + 1), R]].concat(i === 0 ? [['dolev', 'sk_s4']] : []), {}); }
@@ -988,7 +990,7 @@
   function liftSuvs(wave) {
     const fl = F(), W = K.world, n = K.q === 'low' ? 1 : 2, list = [];
     for (let i = 0; i < n; i++) { const z0 = -2650 + i * 14 + wave * 6, pts = [[-900, z0 - 10], [-835, z0], [-770, z0 + 8], [-728, -2628 + i * 8]].map(p => [p[0], W.ground(p[0], p[1]), p[1]]);
-      list.push(fl.ground({ kind: 'car', vehicle: 'suv', faction: 'gardener', tag: 'lsuv', hp: 170, speed: 11, path: pts })); }
+      list.push(veh(fl.ground({ kind: 'car', vehicle: 'suv', faction: 'gardener', tag: 'lsuv', hp: 170, speed: 11, path: pts }))); }
     K.ents.lsuv = (K.ents.lsuv || []).concat(list);
   }
   LI.run.strain = function* (how) {
@@ -1001,10 +1003,11 @@
     if (how !== 'retry') card('sk_liCard', 'sk_liCardSub', 4);
     yield* film('roof', 12, filmRoof, [['director', 'sk_r1', PA], ['dolev', 'sk_r2'], ['director', 'sk_r3', PA], ['yoav', 'sk_r4', R], ['ido', 'sk_r5']]);
     K.hv = fl.hoverTask({ x: gh.x, y: STRAIN_Y() + 3, z: gh.z, r: 8, hold: 36, tag: 'strain' }); dimRing(K.hv);
+    fl.autopilot({ path: [[gh.x, STRAIN_Y() + 1.5, gh.z]], loop: true, speed: 6 });   // the gunner seat: Ido holds the hover, the player shoots
     tip('hover', 9); talk([['sunny', 'sk_r6', R], ['hadar', 'sk_r7']]);
     yield* until(() => K.flags.hover_strain);
     // the last clamp: it tears free
-    tip(null); ui.tip(null); fl.objective(null); K.lift.magnet = 'done';
+    tip(null); ui.tip(null); fl.objective(null); K.lift.magnet = 'done'; fl.autopilot(null);
     snap(3); fl.sling.unpin(); sfx('metalGroan', { x: gh.x, y: gh.y + 2, z: gh.z }); K.podAt = fl.sling.hp;
     emitEv({ type: 'podFree' });
     yield* film('tear', 6.5, filmTear, [['yoav', 'sk_t1', R], ['dolev', 'sk_t2', R], ['director', 'sk_t3', PA]]);
@@ -1017,10 +1020,10 @@
     if (how !== 'next') { /* a retry here: the POD already hangs */ }
     // a launcher SUV rolls into the motor court, a second Gardener helicopter comes round the ridge
     const cy = K.world.ground(-690, -2632);
-    fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'lfree', hp: 260, at: { x: -690, y: cy, z: -2632, h: PI / 2 } });
+    veh(fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'lfree', hp: 260, at: { x: -690, y: cy, z: -2632, h: PI / 2 } }));
     fl.air({ kind: 'gardener', at: { x: -1000, y: 430, z: -2450, h: PI / 2 }, ai: 'hunt', hp: 380, tag: 'lg', faction: 'gardener' });
     const ring = { x: gh.x + 30, y: STRAIN_Y() + 64, z: gh.z - 22 };
-    fl.hoverTask({ x: ring.x, y: ring.y, z: ring.z, r: 12, hold: 3, tag: 'up' });
+    fl.hoverTask({ x: ring.x, y: ring.y, z: ring.z, r: 12, hold: 3, tag: 'up' }); fl.autopilot({ path: [[ring.x, ring.y - 1.5, ring.z]], loop: true, speed: 12 });
     objective('sk_o_free', [{ t: tx('sk_o_freeL') }], [ring.x, ring.y, ring.z], 12);
     tip('climb', 8); talk([['sunny', 'sk_f1', R], ['ido', 'sk_f2'], ['gefen', 'sk_f3', R]]);
     let lockSaid = false, heliSaid = false;
@@ -1030,7 +1033,7 @@
       yield;
     }
     // the four climb the cable into the cabin (a short scripted shot)
-    tip(null); fl.objective(null); objective('sk_o_free', [{ t: tx('sk_o_boardL') }], null);
+    tip(null); fl.autopilot(null); fl.objective(null); objective('sk_o_free', [{ t: tx('sk_o_boardL') }], null);
     K.flags.boarded = false; const pp = podP(), top = [pp[0], pp[1] + POD_S, pp[2]];
     for (const id of GROUND4) { const g = rigOf(id).group; g.updateMatrixWorld(true); }
     fl.board(GROUND4.map(id => ({ id, rig: rigOf(id) })), { from: top }); K.riders = null;
@@ -1099,7 +1102,7 @@
   function routeGates(list, set) {
     const fl = F();
     list.forEach((g, i) => { const a = list[i - 1], b = list[i + 1]; let h = 0; if (b) h = Math.atan2(b[0] - g[0], b[2] - g[2]); if (a) { const ha = Math.atan2(g[0] - a[0], g[2] - a[2]); h = b ? ha + wrap(h - ha) / 2 : ha; }
-      fl.gate({ x: g[0], y: g[1], z: g[2], h, r: 15, set, tag: set + i }); });
+      K.gates.push(fl.gate({ x: g[0], y: g[1], z: g[2], h, r: 15, set, tag: set + i })); });
     return list.length;
   }
   function escObj(title, list, extra) {
@@ -1111,9 +1114,10 @@
     if (key !== K.objKey) { K.objKey = key; objective(title, ls, at, 15); }
   }
   function* gatesRun(title, list, set, onGate) {
-    routeGates(list, set); let seen = -1;
-    while ((K.flags.gates || 0) < list.length) { const g = K.flags.gates || 0; if (g !== seen) { seen = g; if (onGate) onGate(g); } K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; escObj(title, list, K.extra); } yield; }
-    escObj(title, list, K.extra);
+    K.gates = []; routeGates(list, set); let seen = -1; const fl = F();
+    while ((K.flags.gates || 0) < list.length) { const g = K.flags.gates || 0; if (g !== seen) { seen = g; if (onGate) onGate(g); fl.autopilot({ path: list.slice(g).map(p => [p[0], p[1] - 1, p[2]]), speed: 24 }); }   // the gunner seat: Ido flies the rest of the leg
+      K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; escObj(title, list, K.extra); } yield; }
+    fl.autopilot(null); escObj(title, list, K.extra);
   }
   // a fight that must be over before the next leg: the tagged helicopters
   function* clearAir(title, tag, key, list) {
@@ -1127,7 +1131,7 @@
     yield* film('escape', 10, filmEscape, [['sunny', 'sk_x1', R], ['ido', 'sk_x2'], ['director', 'sk_x3', R], ['dolev', 'sk_x4']]);
     tip('sink', 8); talk([['sunny', 'sk_x5', R], ['hadar', 'sk_x6'], ['gardener', 'sk_x7', R], ['gefen', 'sk_x8']]);
     yield* gatesRun('sk_o_canyon', ROUTE.canyon, 'cy', g => {
-      if (g === 2) { const W = K.world; for (const p of [[-719, -1760], [-619, -1760]].slice(0, K.q === 'low' ? 1 : 2)) { const q = roadNear(p[0], p[1]); fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'lcy', hp: 240, at: { x: q[0], y: W.ground(q[0], q[1]), z: q[1], h: PI } }); }
+      if (g === 2) { const W = K.world; for (const p of [[-719, -1760], [-619, -1760]].slice(0, K.q === 'low' ? 1 : 2)) { const q = roadNear(p[0], p[1]); veh(fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'lcy', hp: 240, at: { x: q[0], y: W.ground(q[0], q[1]), z: q[1], h: PI } })); }
         talk([['sunny', 'sk_x9', R]]); tip('flare', 8); }
     });
     yield* clearAir('sk_o_canyon', 'gcy', 'sk_o_gardL', []);
@@ -1156,10 +1160,10 @@
     for (let i = 0; i < wl.length; i++) if (wl[i][1] > (wave ? 1200 : 420)) pts.push([wl[i][0], -10, wl[i][1]]);
     const off = (p, o) => [p[0] + o, p[1], p[2]];
     const n = K.q === 'low' ? 1 : 2;
-    for (let i = 0; i < n; i++) fl.ground({ kind: 'technical', faction: 'jackal', tag: 'wtec', hp: 200, speed: 15 + i * 2, path: [off([wave ? 655 : 700, -10, wave ? 1150 - i * 18 : 380 - i * 18], i ? 7 : -7)].concat(pts.map(p => off(p, i ? 7 : -7))) });
+    for (let i = 0; i < n; i++) veh(fl.ground({ kind: 'technical', faction: 'jackal', tag: 'wtec', hp: 200, speed: 15 + i * 2, path: [off([wave ? 655 : 700, -10, wave ? 1150 - i * 18 : 380 - i * 18], i ? 7 : -7)].concat(pts.map(p => off(p, i ? 7 : -7))) }));
     if (!wave) {
       const picked = []; for (const p of [[740, 760], [600, 1150], [690, 1500], [540, 1950]]) { if (picked.length >= (K.q === 'low' ? 2 : 3)) break; const r = roofNear(p[0], p[1], 110, 4, 45, picked, 120); if (r) { picked.push(r); fl.ground({ kind: 'nest', at: { x: r[0], z: r[2] }, faction: 'jackal', tag: 'wnest', hp: 150 }); } }
-      for (const p of [[720, 1260], [575, 2010]].slice(0, K.q === 'low' ? 1 : 2)) { const q = roadNear(p[0], p[1]); fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'wl', hp: 240, at: { x: q[0], y: W.ground(q[0], q[1]), z: q[1] } }); }
+      for (const p of [[720, 1260], [575, 2010]].slice(0, K.q === 'low' ? 1 : 2)) { const q = roadNear(p[0], p[1]); veh(fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'wl', hp: 240, at: { x: q[0], y: W.ground(q[0], q[1]), z: q[1] } })); }
       for (const s of K.skirm) { try { s.stop(); } catch (e) {} } K.skirm.length = 0;
       for (const p of [[735, 1000], [600, 1640], [560, 2250]].slice(0, K.q === 'low' ? 1 : K.q === 'med' ? 2 : 3)) { const q = roadNear(p[0], p[1]); try { const sk = window.HLA.skirmish(q[0], q[1], { a: 'jackal', b: 'cobra', n: K.q === 'low' ? 5 : 8, r: 26 }); if (sk) K.skirm.push(sk); } catch (e) {} }
     }
@@ -1208,8 +1212,9 @@
     // the set-down: the yellow ring on the deck
     music('la_fight', 1); fl.sling.clearZones(); fl.sling.zone({ x: DECK.x, y: DECK.y, z: DECK.z, r: DECK.r }); deckMark(true);
     tip('sink', 10); talk([['sunny', 'sk_dk1', R], ['yoav', 'sk_dk2']]);
+    fl.autopilot({ path: [[DECK.x, DECK.y + POD_S + HANG + ESC_LEN - 1.5, DECK.z]], loop: true, speed: 14 });   // the gunner seat: Ido sets it down himself (slack cable, the POD on the pad)
     while (!K.flags.delivered) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; escObj('sk_o_port', [], Object.assign([{ t: tx('sk_o_deckL') }], { mark: [DECK.x, DECK.y + 2, DECK.z] })); } yield; }
-    tip(null); fl.objective(null); deckMark(false);
+    tip(null); fl.objective(null); fl.autopilot(null); deckMark(false);
     sfx('shipHorn', { x: DECK.x + 70, y: DECK.y + 30, z: DECK.z }); music('la_dawn', 1);
     yield* film('deck', 9, filmDeck, [['dolev', 'sk_dk3'], ['sunny', 'sk_dk4', R], ['gefen', 'sk_dk5'], ['ido', 'sk_dk6']]);
     yield* quiet(10);
@@ -1278,6 +1283,7 @@
   function ddFree() { const Q = K.dd; K.dd = null; if (Q && Q.rig) { try { if (Q.rig.group.parent) Q.rig.group.parent.remove(Q.rig.group); Q.rig.dispose && Q.rig.dispose(); } catch (e) {} } }
   function escTick(dt) {
     if (K.dd) ddTick(dt); dirBeamTick(dt);
+    if (K.gates) { let n = 0; for (const g of K.gates) if (g && !g.passed && g.mesh) g.mesh.visible = n++ < 3; }   // the next three rings only (each is a draw call, and a wall of rings reads worse)
     if (K.failed) return;
     if (K.cp === 'port' && K.dir && !K.dirTaken) { const d = K.dir; if (d.ai === 'boss' && (!d.alive || d.dying || d.hp <= d.maxHp * 0.12)) dirTakeover(); else if (!K.film) salvoTick(dt); }
     if (K.relT !== undefined && K.relT !== null) { K.relT -= dt * fastK(); if (K.relT <= 0) { K.relT = null; if (!K.flags.delivered) fail('podLost'); } }
@@ -1583,6 +1589,8 @@
     sk_m3: ['תשמיד את המשאית. מתוך הטבעת. אל תזוז ממנה.', "Kill the truck. From inside the ring. Don't leave it."],
     sk_m4: ['המשאית שלי.', 'The truck is mine.'],
     sk_m5: ['המגנט כבה! הכננת חזרה למשוך!', 'Magnet off! The winch is pulling again!'],
+    sk_m7: ['עידו מחזיק אותה לבד. C, תעבור לתותח של הדר ותוריד את המשאית.', 'Ido can hold her by himself. Press C, take Hadar\'s gun and kill that truck.'],
+    sk_m7T: ['עידו מחזיק אותה לבד. SEAT, תעבור לתותח של הדר ותוריד את המשאית.', 'Ido can hold her by himself. Tap SEAT, take Hadar\'s gun and kill that truck.'],
     sk_m6: ['עידו, אל תרפה עכשיו.', "Ido, don't let go now."],
     sk_h1: ['מסוק גננים מהמזרח. הם יורים עליך כמו על ברווז על חוט.', "Gardener helicopter from the east. They're shooting at you like a duck on a string."],
     sk_h2: ['אני הברווז?', "I'm the duck?"],

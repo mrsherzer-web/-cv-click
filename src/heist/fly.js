@@ -116,6 +116,8 @@
    - A lost load (broken, cut or crash) that falls into a delivery zone lands as 'down' and never sends 'delivered'.
    - Fixes (sky4 lift / escape): HFly.win() finishes a hover task even while the helicopter is outside its ring (the hold
      drained below 1 before it was checked); the load's damage is scaled by HFly.diff.dmg like ours (it was not).
+     A ground or air entity with prio = true (set on the handle) is the bot's and the auto gunner's first pick (x0.3 range).
+     The route dots to the next gates are 12 on low and 18 on med (26 on high): each is a draw call (escape budget).
    - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
@@ -1479,9 +1481,9 @@
     const tgt = a || (S.padTasks.find(p => !p.done)) || (S.hoverT.find(h => !h.done)) || null;
     if (tgt && !S.frozen && S.o.hud !== false) { pts[0].set(S.p.x, S.p.y + 2, S.p.z); pts[1].set(tgt.x, tgt.y + (a ? 0 : 3), tgt.z); np = 2; if (a && b) { pts[2].set(b.x, b.y, b.z); np = 3; } }
     let L = 0; for (let i = 1; i < np; i++) L += pts[i].distanceTo(pts[i - 1]);
-    const n = R.sprites.length, step = Math.max(10, L / n); let k = 0;
+    const n = Math.min(R.sprites.length, S.q === 'low' ? 12 : S.q === 'med' ? 18 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
     if (np >= 2) { let acc = R.ph * step; for (let i = 1; i < np && k < n; i++) { const l = pts[i].distanceTo(pts[i - 1]); while (acc < l && k < n) { const s = R.sprites[k++], t = acc / l; s.position.lerpVectors(pts[i - 1], pts[i], t); const d = s.position.distanceTo(S.H.camera.position); const sc = clamp(d * 0.012, 0.5, 6) * (i === 1 && acc < 12 ? acc / 12 : 1); s.scale.set(sc, sc, 1); s.visible = d > 6; acc += step; } acc -= l; } }
-    for (; k < n; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
+    for (; k < R.sprites.length; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
   }
   let _dotTex = null;
   function dotTex() { if (_dotTex && _dotTex.r === S.H.renderer) return _dotTex.t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new TH.CanvasTexture(c); own(t); _dotTex = { r: S.H.renderer, t }; return t; }
@@ -2002,7 +2004,7 @@
     botAim(aimE, dt);
   }
   function nearest(list, P, max) { let best = null, bd = max; for (const e of list) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
-  function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
+  function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1) * (e.prio ? 0.3 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
   // gates: line up with the ring's normal, then fly through its centre
   function gateCtl(g, nx_) {
     const c = S.ctl, P = S.p, nx = Math.sin(g.h), nz = Math.cos(g.h), ox = P.x - g.x, oz = P.z - g.z, s = ox * nx + oz * nz, side = s >= 0 ? 1 : -1, lat = Math.abs(ox * nz - oz * nx), ty = g.y - 2;
@@ -2042,7 +2044,7 @@
   }
   function losTo(e) { if (S.time - (e.bLosT === undefined ? -9 : e.bLosT) < 0.4) return e.bLos; e.bLosT = S.time; const Vs = scratch(), f = e.figs ? e.figs.find(q => q.alive) : null, tx = f ? f.x : e.x, ty = f ? f.y + 1.1 : e.y + (e.cy || 1), tz = f ? f.z : e.z;
     Vs.e.set(S.p.x, S.p.y + 1, S.p.z); const dx = tx - Vs.e.x, dy = ty - Vs.e.y, dz = tz - Vs.e.z, l = hyp(dx, dy, dz) || 1; Vs.d.set(dx / l, dy / l, dz / l); e.bLos = !S.world.ray(Vs.e, Vs.d, Math.max(1, l - (f ? 1 : e.r || 2) - 0.5)); return e.bLos; }
-  function pickGround(P) { let best = null, bs = 1e18; for (const e of S.ground) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d > 2200) continue; let s = d * (losTo(e) ? 1 : 2.2) * (e.kind === 'launcher' ? 0.6 : 1); if (e === S.bot.g) s *= 0.75; if (s < bs) { bs = s; best = e; } } return best; }
+  function pickGround(P) { let best = null, bs = 1e18; for (const e of S.ground) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d > 2200) continue; let s = d * (losTo(e) ? 1 : 2.2) * (e.kind === 'launcher' ? 0.6 : 1) * (e.prio ? 0.3 : 1); if (e === S.bot.g) s *= 0.75; if (s < bs) { bs = s; best = e; } } return best; }
   // the bot's eyes: the camera slews onto the target (with lead), fires the gun when on it, rockets when lined up
   function botAim(e, dt) {
     const C = S.cam, B = S.bot, I = S.inp, cam = S.H.camera, P = S.p;
