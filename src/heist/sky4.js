@@ -324,7 +324,7 @@
     for (const p of k.props) { try { if (p.parent) p.parent.remove(p); } catch (e) {} } k.props.length = 0;
     const fl = F(); try { if (fl && fl.active && k.flyOpen) { fl.close(); } } catch (e) { console.error('HSky4 HFly.close', e); }
     try { if (fl && k.diff0) { Object.assign(fl.diff, k.diff0); fl.assist = k.assist0; } } catch (e) {}
-    giveBackAll(k);
+    giveBackAll(k); lodFree(k);
     try { if (H.interior === k.hold) { H.interior = k.prevInt; H.state = k.prevInt ? 'interior' : (k.prevState === 'interior' ? 'play' : k.prevState || 'play'); } } catch (e) {}
     ui.close(); try { if (window.HLAKit && HLAKit.sayClear) HLAKit.sayClear(); } catch (e) {}
     hud(h => { h.setObjective('', []); h.help(''); h.prompt(); if (!co || !co.black) h.fade(0, 0.4); });
@@ -419,8 +419,30 @@
     talkTick(dt);
     try { SEGS[K.seg].tick(dt); } catch (e) { console.error('HSky4 tick', e); }
     standTick(dt);
+    lodTick();
     coTick();
   }
+  /* ---- a vehicle LOD for the cars this file spawns (med / low): past LOD_D metres - and on low every wreck - a car is one
+     instance of HLAKit.vehicleLOD(kind) (one merged mesh; one InstancedMesh per kind, one draw call for all of that kind) */
+  const LOD_D = { high: 0, med: 400, low: 200 };
+  const LOD_COL = { jackal: '#6a3a1c', cobra: '#1d3a24', gardener: '#141416', wreck: '#1a1714' };
+  function lodTick() {
+    const d0 = LOD_D[K.q]; if (!d0) return; const T = K.H.T, cam = K.H.camera.position, kit = window.HLAKit, low = K.q === 'low';
+    if (!K.lod) K.lod = { im: {}, col: new T.Color(), ok: !!(kit && kit.vehicleLOD) };
+    const L = K.lod; for (const k in L.im) L.im[k].n = 0;
+    for (const key of ['convoy', 'trucks']) { const list = K.ents[key]; if (!list) continue;
+      for (const e of list) { if (!e || !e.rig || !e.grp || !e.grp.parent) continue;
+        const kind = (e.rig.group.name || '').replace('lk-veh-', '') || 'sedan', d = hyp(e.x - cam.x, e.y - cam.y, e.z - cam.z);
+        const use = L.ok && kind !== 'bike' && (e.alive ? d > d0 : (low || (e.settled && d > d0)));
+        if (e._lod !== use) { e._lod = use; e.rig.group.visible = !use; }
+        if (!use) continue;
+        let P = L.im[kind]; if (!P) { const lg = kit.vehicleLOD(kind), im = new T.InstancedMesh(lg.geometry, lg.material, 12); im.count = 0; im.frustumCulled = false; im.userData.rlSkip = true; im.name = 'sk-lod-' + kind;
+          im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(36).fill(1), 3); (e.grp.parent).add(im); P = L.im[kind] = { im, n: 0 }; }
+        if (P.n >= 12) { e._lod = false; e.rig.group.visible = true; continue; }
+        e.grp.updateMatrix(); P.im.setMatrixAt(P.n, e.grp.matrix); L.col.set(LOD_COL[e.alive ? e.faction : 'wreck'] || '#303030'); P.im.setColorAt(P.n, L.col); P.n++; } }
+    for (const k in L.im) { const P = L.im[k]; P.im.count = P.n; P.im.visible = P.n > 0; if (P.n) { P.im.instanceMatrix.needsUpdate = true; P.im.instanceColor.needsUpdate = true; } }
+  }
+  function lodFree(k) { const L = k.lod; k.lod = null; if (!L) return; for (const n in L.im) { const im = L.im[n].im; try { if (im.parent) im.parent.remove(im); if (im.dispose) im.dispose(); } catch (e) {} } }
   // the people standing in the world: poses (and they face what matters)
   function standTick(dt) {
     for (const id in K.standing) { const s = K.standing[id], r = rigOf(id); if (!r) continue; try { r.setPose(s.pose, K.time + id.length * 0.37, s.k === undefined ? 1 : s.k); } catch (e) { try { r.setPose('idle', K.time, 1); } catch (er) {} }
@@ -683,7 +705,8 @@
       const nodes = freewayNodes(900, 1360); const fw = nodes.length >= 2 ? nodes : [[926, 9, 592], [1113, 9, 557], [1309, 9, 513]];
       const there = fw.concat(fw.slice(1, -1).reverse());
       const mk = (kind, off, tag) => { const p = there.slice(off).concat(there.slice(0, off)); return fl.ground({ kind, path: p, loop: true, faction: 'jackal', tag, speed: kind === 'launcher' ? 7 : 9, hp: kind === 'launcher' ? 380 : 150 }); };
-      K.ents.trucks = [mk('launcher', 0, 'trucks'), mk('car', 1, 'trucks'), mk('launcher', Math.max(1, (there.length / 2) | 0), 'trucks'), mk('car', Math.max(2, ((there.length / 2) | 0) + 1), 'trucks')];
+      K.ents.trucks = [mk('launcher', 0, 'trucks'), mk('car', 1, 'trucks'), mk('launcher', Math.max(1, (there.length / 2) | 0), 'trucks')];
+      if (K.q !== 'low') K.ents.trucks.push(mk('car', Math.max(2, ((there.length / 2) | 0) + 1), 'trucks'));
     }
     // the Cobra nests round the garage: 270-400 m out (beyond the 260 m the gunners would shoot the garage from)
     if (J.nests.st === 'live') {
@@ -706,7 +729,7 @@
     let path = null; try { path = K.world.roads.route(YARD.x + 66, YARD.z + 20, GAR.x, GAR.z); } catch (e) { path = null; }
     if (!path || path.length < 2) path = [[856, 0, 440], [981, 0, 440], [981, 0, 740], [1681, 0, 740], [GAR.x, 0, GAR.z]];
     const a = path[0], b = path[1], l = hyp(b[0] - a[0], b[2] - a[2]) || 1, dx = (b[0] - a[0]) / l, dz = (b[2] - a[2]) / l;
-    const kinds = ['technical', 'car', 'technical', 'car', 'bike', 'bike'];
+    const kinds = ['technical', 'car', 'technical', 'car', 'bike', 'bike'].slice(0, K.q === 'low' ? 4 : K.q === 'med' ? 5 : 6);
     K.ents.convoy = kinds.map((kind, i) => { const back = i * 15, st = [a[0] - dx * back, a[1], a[2] - dz * back]; return fl.ground({ kind, path: [st].concat(path), faction: 'jackal', tag: 'convoy', speed: 10.5 }); });
     J.convoy.n0 = K.ents.convoy.length;
     talk([['sunny', 'sk_w10', R], ['gefen', 'sk_w11'], ['dolev', 'sk_w12']], { clear: true });
