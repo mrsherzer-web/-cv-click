@@ -1905,7 +1905,9 @@
   // roofs, climbs over them before it gets there (slowing while it climbs), and after a touch it stops, climbs and comes off the wall
   function clearAhead(dt, A) {
     const c = S.ctl, P = S.p, sp = hyp(c.vx, c.vz); A.laT = (A.laT || 0) - dt;
-    if (A.laT <= 0) { A.laT = 0.25; const l = Math.max(70, sp * 3.5 + FM_R() * 2); A.laY = sp > 1 ? lineClear(P.x, P.z, P.x + c.vx / sp * l, P.z + c.vz / sp * l, 0) : groundClear(P.x, P.z, 0); }
+    if (A.laT <= 0) { A.laT = 0.25; const l = Math.max(70, sp * 3.5 + FM_R() * 2); A.laY = sp > 1 ? lineClear(P.x, P.z, P.x + c.vx / sp * l, P.z + c.vz / sp * l, 0) : groundClear(P.x, P.z, 0);
+      // and where the momentum still carries it (a sharp change of course at speed: the old direction is the one that hits)
+      const vs = hyp(S.v.x, S.v.z); if (vs > 8) { const lv = vs * 2.5 + FM_R() * 2; A.laY = Math.max(A.laY, lineClear(P.x, P.z, P.x + S.v.x / vs * lv, P.z + S.v.z / vs * lv, 0)); } }
     if (S.rotorHit > 0 || S.time - S.bumpT < 0.3) A.backT = 1.4;
     if (A.backT > 0) { A.backT -= dt; c.vx = -S.v.x * 0.2; c.vz = -S.v.z * 0.2; c.vs = FM.vup; return; }
     const need = A.laY + FM_R() + 14, gap = need - P.y; if (gap <= -4) return;
