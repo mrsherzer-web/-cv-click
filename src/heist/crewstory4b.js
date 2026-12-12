@@ -29,14 +29,44 @@
      air kills, the POD's condition, the range medal, retries, score / best, and the take as a ledger (Sunny's cut, Gefen's
      debt, the interest, the camel, what is left, per head); buttons menu / free roam.
 
-   DIFFERENCES / NOTES
+   API AS BUILT (HCrewStory4, after this file)
+   - openLand() / openOutro() / bridge(cp, then) / results() are replaced; mapCam / holdBlack / stop / ui are wrapped (the
+     originals run inside). go(cp) / holdBlack / bridge order, saves, checkpoints, retries, skip are the frame's.
+   - film kit: flStart({ preset, amb }) -> F (F.actors, F.by[id], F.cam, F.t, F.ct, F.ft, F.tick, F.solids, F.avoid),
+     flStop(), actor(id, rig, x, z, h, { pose, pk, ph, face, hide, y, talkMask, poseFn }), walk(a, pts, v, then),
+     cut(spec), single(id, { to, side, d, frame, ang, dy, low, push, dur, dof }), two(a, b, { fov, side, dy }),
+     group(ids, { from, fov, up, drift, low }), camOf('single' | 'single:id' | 'two:a,b' | 'group' | fn | spec),
+     play(beats, done, delay) with beats [who, key, opts, cam, gap] | { fn, cam, say, wait, until (film clock F.ft),
+     cond (fn; polled every 0.1 s, max sec), gap } | fn; line(who, key, o) (= HLAKit.say + the talk gesture),
+     sup(text, sub, sec, cls) / supOff(), own(group), vehicleProp(kind, o), heliProp(kind, o), kitMesh(), fxOf(),
+     loopOn(name, o) / loopsOff(), blocked(p, h, skip) (actors, F.solids boxes / spheres, W.ray), segBox / segSph.
+   - bridges: brStart(B, preset, from) (F.tickers + film clock), brHeli(F, path(ft, out[x, y, z, h, pitch, roll]), o),
+     brSling(F, heli, cable), fly(a, b, dur, out, ft, bank), seat(heli, seat, rig, pose), brOff(fn) / brClean();
+     br_<cp>(B, end) for yard river tower heli war orchid lift escape returns the beats; B = { preset, amb, music, mus }.
+     cruise and garage have no film of their own (the frame's card bridge runs).
+   - results(): the frame's results() runs first (score, saves, best), then resultsView(el, R, prevBest) rebuilds
+     #hresults.c4-res (.c4r): header with the crew, stats card (time, accuracy, air kills, medal, retries, best, the POD
+     bar, takedowns per faction), the ledger card (take, Sunny's cut, Gefen's debt, interest, the camel, left, per head,
+     the helicopter, PAID stamp), score / NEW BEST, the hook line, buttons data-a=menu / free (the frame's handlers).
+   - strings: c4f_* in I18N he + en (opening c4f_sup*, c4f_la*, c4f_m*; bridges c4f_br*, c4f_bt*, c4f_bh*, c4f_bw*,
+     c4f_bo*, c4f_bl*; outro c4f_od*; results c4f_r*, c4f_l*, c4f_f*).
+
+   DIFFERENCES / NOTES (from the spec / the frame / the sky contract)
    - All films run on the HLA map (HLA.world) through the story's map interior; with no map they fall back to the old
-     cards of crewstory4.js (holdCard / bridge over black).
-   - Close shots set camera.near to 0.25-0.3 (the map's own near is 1); the story restores near / far / fov at every black
-     hold and at stop().
+     cards of crewstory4.js (holdCard / bridge over black). No arena, no extra textures: assets/m4/ is not used.
+   - The outro replaces the frame's deck() scene (a plate + NESHER + the POD prop of HLAKit, deckPlate() is reused).
+   - Frame strings no longer used (they repeated what a module says): c4_w*, c4_t7..t9, c4_h1/h2, c4_o*, c4_l*, c4_d1..d12.
+     Still used: c4_y1..y6 (yard), c4_t1..t6 (tower), c4_v1..v3 (war), c4_e1..e6 (escape).
+   - DOF (HReal.cine) is off in singles by default (bokeh smeared the hills' bright road lines and missed the subject at
+     near 0.25); spec.dof turns it on for a shot.
+   - Close shots set camera.near to 0.1-0.4 (the map's own near is 1); the story restores near / far / fov at every
+     black hold and at stop().
    - HSky4 owns everything inside the air segments; the bridges only show NESHER as a prop of the story's own
-     (HFly.heli('nesher')) and never touch HFly's state. Every prop / rig of a film is removed at the next holdBlack().
+     (HFly.heli('nesher')) and never touch HFly's state. Every prop / rig of a film is removed at the next holdBlack();
+     rigs seated in a prop heli are taken off the seat at brClean().
    - Lines are HLAKit.say lines; the speaker's 'talk' blend and the listeners' head turns are the story's (HModels poses).
+   - la.js (not mine): the hillside letters sign (LM.sign) sits in a notch behind a ridge (z -2770, 450 m): from the basin it is
+     hidden, so the opening shows it from high up.
 */
 (function () {
   'use strict';
@@ -184,7 +214,7 @@
       const F = this.fl, W = this.world(); if (!F || !W || !rig) return null; o = o || {};
       const a = { id, rig, x, z, h: h || 0, y: 0, path: null, pi: 0, v: 1.35, wt: Math.random() * 2, pose: o.pose || 'idle', pk: o.pk === undefined ? 1 : o.pk,
         ph: o.ph === undefined ? Math.random() * 4 : o.ph, face: o.face === undefined ? null : o.face, look: null, hy: 0, tw: 0, hide: !!o.hide, fixY: o.y,
-        talkMask: o.talkMask || 'upper', poseFn: o.poseFn || null, then: null, hh: (rig.height || 1.75) * 0.93, run: false };
+        talkMask: o.talkMask || 'upper', poseFn: o.poseFn || null, then: null, hh: (rig.height || 1.75) * (rig.hd ? 0.875 : 0.905), run: false };
       const g = rig.group; if (g.parent !== W.scene) { if (g.parent) g.parent.remove(g); W.scene.add(g); }
       g.visible = !a.hide; g.position.set(x, a.fixY !== undefined ? a.fixY : W.ground(x, z), z); g.rotation.set(0, a.h, 0);
       F.actors.push(a); F.by[id] = a;
@@ -192,7 +222,12 @@
     },
     walk(a, pts, v, then) { if (!a) return; a.path = pts.map(p => [p[0], p[1]]); a.pi = 0; a.v = v || 1.35; a.then = then || null; a.run = a.v > 2.6; },
     yOf(a, W) { const F = this.fl; if (a.fixY !== undefined) return a.fixY; if (F && F.yfn) { const y = F.yfn(a.x, a.z); if (y !== undefined && y !== null) return y; } return W.ground(a.x, a.z); },
-    headOf(a, out) { out = out || [0, 0, 0]; out[0] = a.x; out[1] = a.y + a.hh; out[2] = a.z; return out; },
+    headOf(a, out) {
+      out = out || [0, 0, 0]; out[0] = a.x; out[1] = a.y + a.hh; out[2] = a.z;
+      const b = a.rig && a.rig.bones && a.rig.bones[HEAD];
+      if (b && b.name === 'head' && !a.hide && !a.rig.hd) { const v = this._hb || (this._hb = new this.H.T.Vector3()); try { b.getWorldPosition(v); const s = (a.rig.height || 1.8) / 1.8; if (Math.abs(v.y - out[1]) < 0.6 && Math.abs(v.x - a.x) < 0.7 && Math.abs(v.z - a.z) < 0.7) { out[0] = v.x; out[1] = v.y + 0.15 * s; out[2] = v.z; } } catch (e) {} }
+      return out;
+    },
     bl(rig, n, tt, k, w, mask) { try { if (rig.blendPose) rig.blendPose(n, tt, k, w, mask); else if (HModels.blendPose) HModels.blendPose(rig, n, tt, k, w, mask); } catch (e) {} },
     flTick(dt) {
       const F = this.fl, W = this.world(); if (!F || !W) return;
@@ -287,9 +322,19 @@
           if (s > 0.92) continue; const ex = qx - dx * s, ey = qy - dy * s, ez = qz - dz * s; if (Math.hypot(ex, ey, ez) < 0.36) return true;
         }
       }
+      for (const s of F.solids || []) { if (s.box ? this.segBox(p, h, s.box) : this.segSph(p, h, s.s)) return true; }
       const W = this.world(); if (W && W.ray) { try { const v = this._rv || (this._rv = { x: 0, y: 0, z: 0 }), dd = this._rd || (this._rd = { x: 0, y: 0, z: 0 }); v.x = h[0]; v.y = h[1]; v.z = h[2]; dd.x = -dx / L; dd.y = -dy / L; dd.z = -dz / L; const r = W.ray(v, dd, L); if (r && r.t < L - 0.2) return true; } catch (e) {} }
       return false;
     },
+    // the segment p -> h crosses (or p is inside) a box [x0, y0, z0, x1, y1, z1] (+0.2 m) / a sphere [x, y, z, r]
+    segBox(p, h, b) {
+      let t0 = 0, t1 = 1;
+      for (let i = 0; i < 3; i++) { const lo = b[i] - 0.2, hi = b[i + 3] + 0.2, d = h[i] - p[i];
+        if (Math.abs(d) < 1e-6) { if (p[i] < lo || p[i] > hi) return false; continue; }
+        let a = (lo - p[i]) / d, c = (hi - p[i]) / d; if (a > c) { const q = a; a = c; c = q; } t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return false; }
+      return t0 < 0.97;
+    },
+    segSph(p, h, s) { const dx = h[0] - p[0], dy = h[1] - p[1], dz = h[2] - p[2], L2 = dx * dx + dy * dy + dz * dz || 1, qx = s[0] - p[0], qy = s[1] - p[1], qz = s[2] - p[2], k = clamp((qx * dx + qy * dy + qz * dz) / L2, 0, 0.97); return Math.hypot(qx - dx * k, qy - dy * k, qz - dz * k) < s[3]; },
     single(id, o) {
       o = o || {};
       const F = this.fl; if (!F) return null; const a = F.by[id]; if (!a) return null;
@@ -311,7 +356,7 @@
       const fov = 2 * Math.atan(hF / 2 / dist) * 180 / Math.PI;
       const ox = pos[0] - hd[0], oz = pos[2] - hd[2], push = o.push === undefined ? 0.06 : o.push;
       return { dur: o.dur || 8, near: 0.25, dof: o.dof ? a.id : null, dofR: 1.8, fov, ease: 'lin', shake: o.shake === undefined ? 0.006 : o.shake,
-        fn: (k, ct, out) => { const h = this.headOf(a, this._hd || (this._hd = [0, 0, 0])), s = 1 - push * k; out.p[0] = h[0] + ox * s; out.p[1] = h[1] - 0.03 + (o.dy || 0); out.p[2] = h[2] + oz * s; out.l[0] = h[0]; out.l[1] = h[1] - 0.09 - (o.low || 0); out.l[2] = h[2]; out.fov = fov; } };
+        fn: (k, ct, out) => { const h = this.headOf(a, this._hd || (this._hd = [0, 0, 0])), s = 1 - push * k; out.p[0] = h[0] + ox * s; out.p[1] = h[1] - 0.03 + (o.dy || 0); out.p[2] = h[2] + oz * s; out.l[0] = h[0]; out.l[1] = h[1] - 0.09 - hF * 0.08 - (o.low || 0); out.l[2] = h[2]; out.fov = fov; } };
     },
     // something big and near right behind the subject (F.avoid: [{ x, y, z, r }]) makes a bad background
     behind(p, h) {
@@ -368,6 +413,7 @@
         if (run !== this.run) return;
         if (i >= beats.length) { if (done) done(); return; }
         const b = beats[i++]; let d = 0, gap = 0.28;
+        if (b && b.cond) { const t0 = this.fl ? this.fl.t : 0, mx = b.max || 12; const poll = () => { if (run !== this.run) return; let ok = true; try { ok = !!b.cond() || !this.fl || this.fl.t - t0 > this.k(mx); } catch (e) {} if (ok) this.at(this.k(b.gap || 0), next); else this.at(this.k(0.1), poll); }; poll(); return; }
         try {
           if (!b) gap = 0;
           else if (typeof b === 'function') { b(); gap = 0; }
@@ -691,6 +737,9 @@
         if (turb) { try { turb.set({ x: p[0], y: p[1] + 2, z: p[2], rate: ft < 26 ? 1 : Math.max(0.3, 1 - (ft - 26) * 0.05), load: ft < 25.5 ? 0.6 : 0.1 }); } catch (e) {} }
       };
       const Y = PY;
+      { const sh = Math.sin(HL.h), ch = Math.cos(HL.h), S = (lz, y, r) => ({ s: [HL.x + sh * lz, PY + y, HL.z + ch * lz, r] });
+        F.solids = [{ box: [POD.x - 1.25, PY, POD.z - 1.25, POD.x + 1.25, PY + 2.55, POD.z + 2.6] }, S(2.7, 1.4, 1.35), S(0.5, 1.5, 1.5), S(-1.8, 1.5, 1.45), S(-4.4, 1.9, 0.75), S(-6.6, 2.0, 0.7)]; }
+      const settled = () => IDS.every(id => !A[id] || (!A[id].path && !A[id].hide));
       const C = {
         sea: { dur: 14, near: 0.5, far: 12000, ease: 'lin', fn: (k, ct, o) => { o.p[0] = lerp(372, 380, k); o.p[1] = Y + 16; o.p[2] = lerp(3268, 3262, k); const p = hs.p; o.l[0] = lerp(p[0], 414, 0.3); o.l[1] = lerp(p[1] - 4, Y + 6, 0.3); o.l[2] = lerp(p[2], 3194, 0.3); o.fov = 40; } },
         deck: { dur: 7, near: 0.3, ease: 'lin', fn: (k, ct, o) => { o.p[0] = 398.6; o.p[1] = Y + 1.15; o.p[2] = 3201.2; o.l[0] = POD.x; o.l[1] = Y + 2.2 + (hs.podY - Y) * 0.55; o.l[2] = POD.z; o.fov = 50; } },
@@ -711,23 +760,25 @@
         { until: 12.2 }, go(C.deck), { until: 16.9 },
         vo('hadar', 'c4f_od3', { radio: true }), { until: 18.2 },
         go(C.settle), { until: 27.2 },
-        go(C.exit, () => { exitCrew(); this.music('la_dawn', 2); }), { wait: 6.2 },
+        go(C.exit, () => { exitCrew(); this.music('la_dawn', 2); }), { wait: 5.5 }, { cond: settled, max: 6 },
         { say: ['gefen', 'c4f_od4'], cam: 'single:gefen' },
         { fn: () => { if (A.yoav) A.yoav.pose = 'point'; }, cam: C.keys, say: ['yoav', 'c4f_od5'] },
         { fn: () => { podOpening = true; this.sfx('lockOpen', { vol: 0.7 }); this.sfx('safeOpen', { vol: 0.5 }); if (pod && pod.setLit) { try { pod.setLit(true); } catch (e) {} } if (A.yoav) A.yoav.pose = 'idle'; }, wait: 1.4 },
-        go(C.vault, () => { this.music('la_dawn', 3); this.at(this.k(1.4), () => { for (const id of ['dolev', 'nehorai']) if (A[id]) { A[id].pose = 'cheer'; A[id].pk = 1; } this.sfx('cashRiffle', { vol: 0.4 }); }); }), { wait: 1.2 },
+        go(C.vault, () => { this.music('la_dawn', 3);
+          if (sunny) { sunny.hide = false; sunny.x = 418.5; sunny.z = 3213; this.walk(sunny, [[415.8, 3205], [414.9, 3197.5], [414.3, 3194.4]], 1.45, () => { sunny.arrived = true; sunny.face = [POD.x, 0, POD.z + 2.4]; sunny.pose = 'crossed'; sunny.pk = 0.6; }); }
+          this.at(this.k(1.4), () => { for (const id of ['dolev', 'nehorai']) if (A[id]) { A[id].pose = 'cheer'; A[id].pk = 1; } this.sfx('cashRiffle', { vol: 0.4 }); }); }), { wait: 1.2 },
         vo('dolev', 'c4f_od6'), vo('nehorai', 'c4f_od7'),
-        { fn: () => { for (const id of ['dolev', 'nehorai']) if (A[id]) A[id].pose = 'idle'; if (sunny) { sunny.hide = false; this.walk(sunny, [[430, 3214.2], [417.5, 3212.6], [415.6, 3197.5], [414.3, 3194.4]], 1.25, () => { sunny.face = [POD.x, 0, POD.z + 2.4]; sunny.pose = 'crossed'; sunny.pk = 0.6; }); } }, cam: C.cans, say: ['yoav', 'c4f_od8'] },
+        { fn: () => { for (const id of ['dolev', 'nehorai']) if (A[id]) A[id].pose = 'idle'; }, cam: C.cans, say: ['yoav', 'c4f_od8'] },
         ['dolev', 'c4f_od9', {}, 'single'], ['hadar', 'c4f_od10', {}, 'single'], ['gefen', 'c4f_od11', {}, 'single'],
-        go(C.arrive), { wait: 2.4 }, { fn: () => { for (const id of IDS) if (A[id] && sunny) A[id].face = sunny; }, say: ['sunny', 'c4f_od12'] },
-        ['gefen', 'c4f_od13', {}, () => this.single('gefen', { to: 'sunny' })], ['sunny', 'c4f_od14', {}, () => this.two('sunny', 'gefen')],
+        go(C.arrive), { wait: 1.6 }, { cond: () => !sunny || sunny.arrived, max: 9 }, { wait: 0.4 }, { fn: () => { for (const id of IDS) if (A[id] && sunny) A[id].face = sunny; }, say: ['sunny', 'c4f_od12'] },
+        ['gefen', 'c4f_od13', {}, () => this.single('gefen', { to: 'sunny' })], ['sunny', 'c4f_od14', {}, () => this.single('sunny', { to: 'gefen' })],
         ['nehorai', 'c4f_od15', {}, 'single'], ['sunny', 'c4f_od16', {}, () => this.single('sunny', { to: 'nehorai' })], ['ido', 'c4f_od17', {}, 'single'],
         ['dolev', 'c4f_od18', {}, 'single'], { wait: 0.8 },
         { fn: () => { this.sfx('megaphone', { vol: 0.35 }); this.music('la_dawn', 1); for (const id of IDS) if (A[id]) A[id].look = [488, Y + 17, 3196]; }, cam: C.pa, wait: 0.9 },
         vo('director', 'c4f_od19', { pa: true }),
         { fn: () => { for (const id of IDS) if (A[id]) A[id].look = null; }, say: ['yoav', 'c4f_od20'], cam: 'single:yoav' }, ['hadar', 'c4f_od21', {}, 'single'],
         { cam: () => this.group(null, { from: 2.6, fov: 44, up: 0.5, dur: 12 }), say: ['director', 'c4f_od22', { pa: true }] },
-        ['gefen', 'c4f_od23', {}, 'single'], ['sunny', 'c4f_od24', {}, () => this.two('sunny', 'gefen')],
+        ['gefen', 'c4f_od23', {}, 'single'], ['sunny', 'c4f_od24', {}, () => this.single('sunny', { to: 'gefen', frame: 1.3 })],
         go(C.crane, () => this.music('la_dawn', 2)), { wait: 7.5 },
       ];
       let outed = false;
@@ -929,12 +980,12 @@
         van.group.position.set(vs[0], W.ground(vs[0], vs[1]), vs[1]); van.group.rotation.y = vs[2]; this.spin(van, v * dt);
         if (eng) { try { eng.set({ x: vs[0], y: 1, z: vs[1], rate: 0.3 + v / 22, load: 0.35 }); } catch (e) {} } if (tr.d >= L && tr.on) { tr.on = false; this.sfx('carDoor', { vol: 0.4 }); } });
       const C = {
-        high: { a: [1010, 118, 640], b: [985, 104, 604], la: [800, 12, 432], lb: [810, 10, 436], fov: 44, dur: 10, ease: 'lin', far: 12000 },
+        high: { a: [992, 104, 612], b: [966, 96, 592], la: [880, 6, 436], lb: [862, 6, 434], fov: 46, dur: 10, ease: 'lin', far: 12000 },
         side: { dur: 14, near: 0.4, ease: 'lin', fn: (k, ct, o) => { o.p[0] = vs[0] - 7.5; o.p[1] = 1.55; o.p[2] = vs[1] + 6.8; o.l[0] = vs[0] + 0.5; o.l[1] = 1.2; o.l[2] = vs[1]; o.fov = 46; } },
-        gate: { dur: 14, near: 0.4, ease: 'lin', fn: (k, ct, o) => { o.p[0] = 870; o.p[1] = 1.6; o.p[2] = 453; o.l[0] = vs[0] + 2; o.l[1] = 1.3; o.l[2] = vs[1]; o.fov = lerp(30, 40, k); } },
+        gate: { dur: 14, near: 0.4, ease: 'lin', fn: (k, ct, o) => { o.p[0] = 853.5; o.p[1] = 1.45; o.p[2] = 405; o.l[0] = vs[0]; o.l[1] = 1.3; o.l[2] = vs[1]; o.fov = clamp(2 * Math.atan(5.5 / (Math.hypot(vs[0] - 853.5, vs[1] - 405) || 1)) * 180 / Math.PI, 10, 40); } },
       };
       return [
-        { fn: () => this.cut(C.high) }, { wait: 1.6 },
+        { fn: () => { tr.d = 105; this.cut(C.high); } }, { wait: 1.6 },
         { say: ['sunny', 'c4_y1', { radio: true }] },
         { fn: () => { tr.d = 0; this.cut(C.side); }, say: ['yoav', 'c4_y2'] }, { say: ['sunny', 'c4_y3', { radio: true }] }, { say: ['gefen', 'c4_y4'] },
         { fn: () => { tr.d = Math.max(tr.d, L - 70); this.cut(C.gate); }, say: ['hadar', 'c4_y5'] }, { say: ['dolev', 'c4_y6'] }, { wait: 1.2 },
@@ -943,14 +994,14 @@
     // 18:10: Tooth sends every Jackal to the wash (the wash bed, golden hour)
     br_river(B, end) {
       B.amb = [0.4, { la: 0.6 }]; B.music = 'la_chase'; B.mus = 1; const F = this.brStart(B, 'golden'); if (!F) return null; const W = this.world();
-      const wx = z => z < 0 ? lerp(724, 756, -z / 300) : z < 300 ? lerp(724, 700, z / 300) : lerp(700, 684, (z - 300) / 300);
-      const cars = [['pickup', '#d2611c', -60], ['bike', '#2a2a2a', -20], ['pickup', '#8a3b12', 30], ['bike', '#d2611c', 70]].map(([kind, color, z0], i) => { const v = this.vehicleProp(kind, { color, seed: 7 + i, lights: true }); return v && { v, z: z0 - 260, off: (i % 2 ? -4 : 4), sp: 24 + i * 2.5 }; }).filter(Boolean);
+      const wx = HLA.washX ? (z => HLA.washX(z)) : (z => z < 0 ? lerp(724, 756, -z / 300) : z < 300 ? lerp(724, 700, z / 300) : lerp(700, 684, (z - 300) / 300));
+      const cars = [['pickup', '#d2611c', 110], ['bike', '#2a2a2a', 80], ['pickup', '#8a3b12', 140], ['bike', '#d2611c', 50]].map(([kind, color, z0], i) => { const v = this.vehicleProp(kind, { color, seed: 7 + i, lights: true }); return v && { v, z: z0, off: [3.5, -2.5, -5, 1][i], sp: 24 + i * 2.5 }; }).filter(Boolean);
       const eng = this.loopOn('carEngine', { kind: 'pickup', x: 724, y: -9, z: 0, rate: 0.9, load: 0.8, level: 1 });
       F.tickers.push((dt) => { let n = null; for (const c of cars) { c.z += c.sp * dt / this.k(1); const x = wx(c.z) + c.off; c.v.group.position.set(x, W.ground(x, c.z), c.z); c.v.group.rotation.y = Math.atan2(wx(c.z + 5) - wx(c.z), 5); this.spin(c.v, c.sp * dt); if (!n || Math.abs(c.z - 250) < Math.abs(n.z - 250)) n = c; }
         if (eng && n) { try { eng.set({ x: wx(n.z), y: -8, z: n.z, rate: 1, load: 0.8 }); } catch (e) {} } });
       const C = {
-        bed: { a: [wx(250) - 6, -8.2, 252], b: [wx(250) - 5.5, -8.1, 250], la: [wx(60), -6.5, 60], lb: [wx(120), -7, 120], fov: 40, dur: 9, near: 0.4, ease: 'lin' },
-        top: { dur: 10, ease: 'lin', fn: (k, ct, o) => { const c = cars[0] || { z: 200 }; o.p[0] = 640; o.p[1] = 46; o.p[2] = c.z + 60; o.l[0] = wx(c.z) + 6; o.l[1] = -9; o.l[2] = c.z; o.fov = 42; } },
+        bed: { dur: 9, near: 0.4, ease: 'lin', fn: (k, ct, o) => { const cz = 262, bx = wx(cz) - 11; o.p[0] = bx; o.p[1] = W.ground(bx, cz) + 0.9; o.p[2] = cz; const c = cars[0] || { z: 150 }, lz = Math.min(c.z, cz - 25); o.l[0] = wx(lz) + 1; o.l[1] = o.p[1] + 0.6; o.l[2] = lz; o.fov = 42; } },
+        top: { dur: 10, ease: 'lin', near: 0.5, fn: (k, ct, o) => { const c = cars[2] || cars[0] || { z: 300 }, pz = c.z - 34; o.p[0] = wx(pz) - 9; o.p[1] = W.ground(wx(pz), pz) + 20; o.p[2] = pz; o.l[0] = wx(c.z + 14); o.l[1] = W.ground(wx(c.z), c.z) + 1; o.l[2] = c.z + 14; o.fov = 46; } },
       };
       return [
         { fn: () => this.cut(C.bed) }, { wait: 0.8 },
@@ -961,7 +1012,7 @@
     // 19:00: under COBRA TOWER at sunset: the long look up to the roof (and the chopper on it), the six on the kerb
     br_tower(B, end) {
       B.amb = [0.45, { la: 1 }]; B.music = 'la_heist'; const F = this.brStart(B, 'dusk', 'golden'); if (!F) return null;
-      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpm: 0, sound: false });
+      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = -Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpm: 0, sound: false });
       if (heli && heli.setTied) { try { heli.setTied(true); } catch (e) {} }
       const van = this.vehicleProp('van', { color: '#c9b88e', seed: 3, lights: false }); if (van) { van.group.position.set(158, 0, -62.2); van.group.rotation.y = -Math.PI / 2; }
       const crew = this.crew('plain'), sp = { yoav: [150.5, -67.6], gefen: [148.2, -68.2], hadar: [152.8, -68.0], ido: [146.2, -67.4], nehorai: [154.6, -67.2], dolev: [149.6, -66.4] };
@@ -969,36 +1020,38 @@
       const C = {
         up: { a: [161, 1.6, -63.5], b: [160.5, 1.7, -64.2], la: [146, 22, -97], lb: [130, 252, -128], fov: 52, fovB: 34, dur: 13, near: 0.4, ease: 'io' },
         roof: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = 2.2 + k * 0.5; o.p[0] = TWR.x + Math.cos(a) * 46; o.p[1] = TWR.y + 16 - k * 4; o.p[2] = TWR.z + Math.sin(a) * 46; o.l[0] = TWR.x; o.l[1] = TWR.y + 2; o.l[2] = TWR.z; o.fov = 40; } },
-        kerb: { a: [151.5, 0.9, -55.5], b: [151.2, 0.95, -56.2], la: [150.5, 2.6, -68], lb: [150.5, 2.9, -68], fov: 50, dur: 16, near: 0.3, ease: 'lin' },
+        kerb: { a: [157.5, 1.35, -75.2], b: [157.0, 1.4, -74.6], la: [150.3, 1.45, -67.4], lb: [150.3, 1.5, -67.4], fov: 40, dur: 16, near: 0.3, ease: 'lin' },
       };
       return [
         { fn: () => this.cut(C.up) }, { wait: 1.2 },
         { say: ['sunny', 'c4_t1', { radio: true }] }, { say: ['sunny', 'c4_t2', { radio: true }] },
         { fn: () => this.cut(C.roof), say: ['nehorai', 'c4_t3'] }, { say: ['sunny', 'c4_t4', { radio: true }] }, { say: ['nehorai', 'c4_t5'] },
         { fn: () => { this.cut(C.kerb); for (const a of F.actors) a.look = null; }, say: ['yoav', 'c4_t6'] },
-        ['gefen', 'c4f_bt7', {}, 'single'], ['yoav', 'c4f_bt8', {}, () => this.single('yoav', { to: 'gefen' })], ['hadar', 'c4f_bt9', {}, 'single'], ['gefen', 'c4f_bt10', {}, 'single'], { wait: 0.8 },
+        ['gefen', 'c4f_bt7', {}, 'single'], ['yoav', 'c4f_bt8', {}, () => this.single('yoav', { side: 1 })], ['hadar', 'c4f_bt9', {}, 'single'], ['gefen', 'c4f_bt10', {}, 'single'], { wait: 0.8 },
       ];
     },
     // 19:40: on the roof, in the Queen's chopper: Ido and the switches
     br_heli(B, end) {
       B.amb = [0.35, { la: 0.5, sky: 0.6 }]; B.music = 'la_air'; const F = this.brStart(B, 'dusk'); if (!F) return null;
       let rpm = 0;
-      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpmFn: () => rpm, sound: true, level: 0.8 });
+      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = -Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpmFn: () => rpm, sound: true, level: 0.8 });
       if (!heli) return null;
+      if (heli.setDoor) { try { heli.setDoor('L', 1); } catch (e) {} }
       const crew = this.crew('combat'); this.seat(heli, 'pilot', crew.ido, 'pilot'); this.seat(heli, 'copilot', crew.hadar, 'sit'); this.seat(heli, 'pax0', crew.gefen, 'sit'); this.seat(heli, 'pax1', crew.dolev, 'sit');
       F.tickers.push((dt) => { if (rpm > 0 && rpm < 1) rpm = Math.min(1, rpm + dt / this.k(1) * 0.12); });
       const N = (lx, ly, lz, out) => { heli.group.updateMatrixWorld(true); const v = this._bv || (this._bv = new this.H.T.Vector3()); v.set(lx, ly, lz); heli.group.localToWorld(v); out[0] = v.x; out[1] = v.y; out[2] = v.z; return out; };
       const C = {
         wide: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { N(-9 + k * 2, 4.5, 11, o.p); N(0, 1.6, 0, o.l); o.fov = 44; } },
-        glass: { dur: 10, near: 0.1, ease: 'lin', fn: (k, ct, o) => { N(0.05 * k, 1.72, 4.3, o.p); N(0, 1.5, 1.9, o.l); o.fov = 56; } },
-        side: { dur: 10, near: 0.1, ease: 'lin', fn: (k, ct, o) => { N(-2.6, 1.85, 2.4, o.p); N(0.1, 1.5, 1.5, o.l); o.fov = 48; } },
+        glass: { dur: 10, near: 0.2, ease: 'lin', fn: (k, ct, o) => { N(-0.75 + 0.12 * k, 2.1, 6.9, o.p); N(-0.2, 1.62, 2.0, o.l); o.fov = 34; } },
+        glass2: { dur: 10, near: 0.2, ease: 'lin', fn: (k, ct, o) => { N(1.1 - 0.1 * k, 2.0, 6.4, o.p); N(-0.4, 1.66, 2.05, o.l); o.fov = 30; } },
+        side: { dur: 10, near: 0.3, ease: 'lin', far: 12000, fn: (k, ct, o) => { N(7.2 - k * 0.8, 3.0, -5.8, o.p); N(0, 1.7, 0.4, o.l); o.fov = 40; } },
         spin: { dur: 9, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = -0.6 + k * 0.5; N(Math.sin(a) * 16, 6 + k * 2, Math.cos(a) * 16, o.p); N(0, 2.5, 0, o.l); o.fov = 42; } },
       };
       return [
         { fn: () => this.cut(C.wide) }, { wait: 1.0 },
         { fn: () => this.cut(C.glass), say: ['ido', 'c4f_bh1'] }, { say: ['hadar', 'c4f_bh2'] },
         { fn: () => this.cut(C.side), say: ['gefen', 'c4f_bh3'] }, { say: ['ido', 'c4f_bh4'] },
-        { fn: () => this.cut(C.glass), say: ['sunny', 'c4f_bh5', { radio: true }] },
+        { fn: () => this.cut(C.glass2), say: ['sunny', 'c4f_bh5', { radio: true }] },
         { fn: () => { this.cut(C.spin); rpm = 0.02; this.sfx('heliStart', { x: TWR.x, y: TWR.y, z: TWR.z, vol: 0.9 }); this.music('la_air', 2); }, wait: 6.5 },
       ];
     },
@@ -1007,19 +1060,26 @@
       B.amb = [0.4, { la: 0.6, night: 1, sky: 0.5 }]; B.music = 'la_war'; B.mus = 2; const F = this.brStart(B, 'night'); if (!F) return null;
       const A0 = [900, 170, 700], A1 = [520, 150, 250];
       const heli = this.brHeli(F, (ft, o) => this.fly(A0, A1, 28, o, ft, 0.06), { night: true });
-      const sk = []; for (const [x, z, a, b2] of [[690, 430, 'jackal', 'cobra'], [610, 330, 'cobra', 'jackal'], [780, 560, 'jackal', 'cobra']]) { try { const h = HLA.skirmish(x, z, { a, b: b2, n: 10, r: 28 }); if (h) sk.push(h); } catch (e) {} }
+      // the battles: on the streets under the flight path (a street node, never the wash or the yard)
+      const W = this.world(), spots = [];
+      for (const [x, z, a, b2] of [[770, 545, 'jackal', 'cobra'], [688, 452, 'cobra', 'jackal'], [612, 362, 'jackal', 'cobra'], [745, 470, 'cobra', 'jackal']]) {
+        let px = x, pz = z;
+        try { for (let tr2 = 0; tr2 < 4; tr2++) { const ni = W.roads.nearest(px, pz, true), nd = ni >= 0 && W.roads.nodes[ni]; if (!nd) break; const wet = HLA.washX && Math.abs(nd.x - HLA.washX(nd.z)) < 50, yd = nd.x > 728 && nd.x < 852 && nd.z > 368 && nd.z < 472; if (!wet && !yd) { px = nd.x; pz = nd.z; break; } px += 70; pz += 25; } } catch (e) {}
+        spots.push([px, pz]); }
+      const sk = []; spots.forEach(([x, z], i) => { try { const h = HLA.skirmish(x, z, { a: i % 2 ? 'cobra' : 'jackal', b: i % 2 ? 'jackal' : 'cobra', n: 14, r: 24 }); if (h) sk.push(h); } catch (e) {} });
       this.brOff(() => { for (const h of sk) { try { h.stop(); } catch (e) {} } });
-      const st = () => heli ? heli._st : [500, 140, 300, 0];
+      const st = () => heli ? heli._st : [500, 140, 300, 0], S0 = spots[1] || [690, 450], pass = { p: null };
       const C = {
-        chase: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 26 + Math.cos(h) * 7; o.p[1] = p[1] + 7; o.p[2] = p[2] - Math.cos(h) * 26 - Math.sin(h) * 7; o.l[0] = p[0] + Math.sin(h) * 30; o.l[1] = p[1] - 14; o.l[2] = p[2] + Math.cos(h) * 30; o.fov = 50; } },
-        down: { a: [655, 120, 385], b: [664, 116, 396], la: [690, 0, 430], lb: [692, 0, 432], fov: 38, dur: 10, ease: 'lin' },
-        pass: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = 560; o.p[1] = 132; o.p[2] = 236; o.l[0] = p[0]; o.l[1] = p[1]; o.l[2] = p[2]; o.fov = 46; } },
+        chase: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 22 + Math.cos(h) * 7; o.p[1] = p[1] + 6; o.p[2] = p[2] - Math.cos(h) * 22 - Math.sin(h) * 7; o.l[0] = p[0] + Math.sin(h) * 26; o.l[1] = p[1] - 16; o.l[2] = p[2] + Math.cos(h) * 26; o.fov = 50; } },
+        down: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = 3.6 + k * 0.25; o.p[0] = S0[0] + Math.cos(a) * 62; o.p[1] = W.ground(S0[0], S0[1]) + 40 - k * 4; o.p[2] = S0[1] + Math.sin(a) * 62; o.l[0] = S0[0]; o.l[1] = W.ground(S0[0], S0[1]) + 1; o.l[2] = S0[1]; o.fov = 36; } },
+        // a fly-by: the camera waits where NESHER will be in 3 s, 16 m to the side, and turns with it
+        pass: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); if (!pass.p) { const q = this.fly(A0, A1, 28, [0, 0, 0, 0, 0, 0], (F.ft || 0) + 3.2), h = q[3]; pass.p = [q[0] + Math.cos(h) * 16, q[1] - 5, q[2] - Math.sin(h) * 16]; } o.p[0] = pass.p[0]; o.p[1] = pass.p[1]; o.p[2] = pass.p[2]; o.l[0] = p[0]; o.l[1] = p[1] + 1; o.l[2] = p[2]; o.fov = 50; } },
       };
       return [
         { fn: () => this.cut(C.chase) }, { wait: 1.2 },
         { say: ['hadar', 'c4_v1'] }, { say: ['gefen', 'c4_v2'] },
         { fn: () => this.cut(C.down), say: ['jackal', 'c4f_bw1', { radio: true }] }, { say: ['cobra', 'c4f_bw2', { radio: true }] },
-        { fn: () => this.cut(C.pass), say: ['yoav', 'c4f_bw3'] }, { say: ['gefen', 'c4f_bw4'] }, { say: ['sunny', 'c4_v3', { radio: true }] }, { wait: 0.6 },
+        { fn: () => { pass.p = null; this.cut(C.pass); }, say: ['yoav', 'c4f_bw3'] }, { say: ['gefen', 'c4f_bw4'] }, { say: ['sunny', 'c4_v3', { radio: true }] }, { wait: 0.6 },
       ];
     },
     // 23:00: over the hills to the Orchid
@@ -1030,7 +1090,7 @@
       const st = () => heli ? heli._st : [-500, 400, -2100, 0];
       const C = {
         estate: { a: [-560, 352, -2400], b: [-575, 348, -2420], la: [-700, 318, -2575], lb: [-700, 318, -2578], fov: 36, dur: 12, ease: 'lin' },
-        chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 22 - Math.cos(h) * 6; o.p[1] = p[1] + 5; o.p[2] = p[2] - Math.cos(h) * 22 + Math.sin(h) * 6; o.l[0] = -700; o.l[1] = 318; o.l[2] = -2575; o.fov = 46; } },
+        chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3], ex = -700 - p[0], ey = 318 - p[1], ez = -2575 - p[2], eL = Math.hypot(ex, ey, ez) || 1; o.p[0] = p[0] - Math.sin(h) * 15 - Math.cos(h) * 5; o.p[1] = p[1] + 3.5; o.p[2] = p[2] - Math.cos(h) * 15 + Math.sin(h) * 5; o.l[0] = p[0] + ex / eL * 22; o.l[1] = p[1] + ey / eL * 22 - 2; o.l[2] = p[2] + ez / eL * 22; o.fov = 50; } },
       };
       return [
         { fn: () => this.cut(C.estate) }, { wait: 1.2 },
@@ -1043,11 +1103,12 @@
       B.amb = [0.35, { night: 1, sky: 0.6 }]; B.music = 'la_heist'; B.mus = 2; const F = this.brStart(B, 'night'); if (!F) return null;
       const G = (this.world().lm && this.world().lm.greenhouse) || { x: -700, z: -2580, y: 310, ridge: 9 }, top = G.y + (G.ridge || 9);
       try { HLA.orchidRoof(true); } catch (e) {}
-      const heli = this.brHeli(F, (ft, o) => { const k = clamp(ft / 14, 0, 1), e = 1 - (1 - k) * (1 - k); o[0] = lerp(G.x + 40, G.x, e); o[1] = lerp(top + 70, top + 26, e); o[2] = lerp(G.z + 60, G.z, e); o[3] = Math.PI * 0.8; o[4] = 0.1 * (1 - k); o[5] = 0; }, { night: true });
+      const heli = this.brHeli(F, (ft, o) => { const k = clamp(ft / 14, 0, 1), e = 1 - (1 - k) * (1 - k); o[0] = lerp(G.x + 34, G.x, e); o[1] = lerp(top + 44, top + 22, e); o[2] = lerp(G.z + 46, G.z, e); o[3] = Math.PI * 0.8; o[4] = 0.1 * (1 - k); o[5] = 0; }, { night: true });
       const st = () => heli ? heli._st : [G.x, top + 30, G.z, 0];
       const C = {
         roof: { a: [G.x + 34, top + 7, G.z + 26], b: [G.x + 30, top + 9, G.z + 22], la: [G.x, top - 2, G.z], lb: [G.x, top + 10, G.z], fov: 42, dur: 12, ease: 'lin' },
-        up: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = G.x - 8; o.p[1] = top + 1; o.p[2] = G.z + 6; o.l[0] = p[0]; o.l[1] = p[1]; o.l[2] = p[2]; o.fov = 50; } },
+        // from above: NESHER coming down against the open roof's glow
+        up: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = G.x + 26 - k * 3; o.p[1] = top + 62; o.p[2] = G.z - 30; o.l[0] = lerp(p[0], G.x, 0.3); o.l[1] = lerp(p[1], top, 0.3); o.l[2] = lerp(p[2], G.z, 0.3); const d = Math.hypot(o.l[0] - o.p[0], o.l[1] - o.p[1], o.l[2] - o.p[2]); o.fov = clamp(2 * Math.atan(20 / d) * 180 / Math.PI, 24, 60); } },
       };
       return [
         { fn: () => this.cut(C.roof) }, { wait: 1.0 },
@@ -1063,8 +1124,8 @@
       if (heli) this.brSling(F, heli, CABLE);
       const st = () => heli ? heli._st : [0, 170, 0, 0];
       const C = {
-        chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 30 + Math.cos(h) * 10; o.p[1] = p[1] - 6; o.p[2] = p[2] - Math.cos(h) * 30 - Math.sin(h) * 10; o.l[0] = p[0]; o.l[1] = p[1] - 8; o.l[2] = p[2]; o.fov = 48; } },
-        under: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] + Math.sin(h) * 40 + Math.cos(h) * 18; o.p[1] = p[1] - 22; o.p[2] = p[2] + Math.cos(h) * 40 - Math.sin(h) * 18; o.l[0] = p[0]; o.l[1] = p[1] - 9; o.l[2] = p[2]; o.fov = 44; } },
+        chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 30 + Math.cos(h) * 14; o.p[1] = p[1] - 3; o.p[2] = p[2] - Math.cos(h) * 30 - Math.sin(h) * 14; o.l[0] = p[0]; o.l[1] = p[1] - 6.5; o.l[2] = p[2]; o.fov = 52; } },
+        under: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] + Math.sin(h) * 34 + Math.cos(h) * 16; o.p[1] = p[1] - 12; o.p[2] = p[2] + Math.cos(h) * 34 - Math.sin(h) * 16; o.l[0] = p[0]; o.l[1] = p[1] - 3.5; o.l[2] = p[2]; o.fov = 54; } },
       };
       return [
         { fn: () => this.cut(C.chase) }, { wait: 1.0 },
