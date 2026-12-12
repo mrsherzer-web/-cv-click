@@ -554,7 +554,7 @@
   // the NESHER's flight numbers: an arcade model with weight (velocity command through the tilted disc; momentum; the tail lines the
   // flight path up with the nose at speed; auto-level and auto-hover with no input)
   const FM = { vmax: 70, vback: 16, vside: 22, vup: 13, vdown: 15, tilt: 0.6, kv: 0.85, kz: 2.4, tmax: 1.7, yawR: 1.55, yawRfast: 0.7, yawAcc: 3.6,
-    drag1: 0.02, drag2: 0.001, dragY: 0.18, floor: 7, startT: 6.5, align: 0.85, mass: 5200, bankMax: 1.0 };
+    drag1: 0.02, drag2: 0.001, dragY: 0.18, floor: 7, startT: 4.5, align: 0.85, mass: 5200, bankMax: 1.0 };
   F.FM = FM;
   const CAMS = ['chase', 'cockpit'];
   function newInp() { return { fwd: 0, side: 0, up: 0, fire: false, rocket: false, flare: false, hook: false, hookHeld: false, cam: false, seat: false, land: false, lookX: 0, lookY: 0, startHeld: false }; }
@@ -1744,7 +1744,7 @@
   function flyTo(tx, ty, tz, o) {
     o = o || EMPTY; const c = S.ctl, P = S.p, dx = tx - P.x, dz = tz - P.z, d = hyp(dx, dz), vmax = o.vmax || FM.vmax * 0.92;
     const B = S.bot || S.autoS; B.clrT = (B.clrT || 0) - S.dtR; if (B.clrT <= 0 || B.clrK !== tx + tz) { B.clrT = 0.5; B.clrK = tx + tz; B.clrY = d > 40 ? lineClear(P.x, P.z, tx, tz, 0) : -1e9; }
-    let wantY = ty; if (d > 60) wantY = Math.max(ty, B.clrY + 18);
+    let wantY = ty; if (d > 60) wantY = Math.max(ty, B.clrY + 18 + (S.slAttached ? S.sl.len + S.sl.hang + S.sl.objH + 4 : 0));
     const climbK = d > 60 ? sat(1 - (wantY - 10 - P.y) / 50) : 1;
     let sp = Math.min(vmax, Math.max(o.vmin || 0, d * (o.k || 0.42))); sp *= Math.max(0.12, climbK);
     c.vx = d > 0.3 ? dx / d * sp : 0; c.vz = d > 0.3 ? dz / d * sp : 0; c.vs = clamp((wantY - P.y) * (o.kz || 0.7), -FM.vdown, FM.vup);
