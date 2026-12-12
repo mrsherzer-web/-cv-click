@@ -290,16 +290,29 @@
     close() { if (!this.$) return; try { this.$.host.classList.remove('sk-filming'); this.$.root.remove(); } catch (e) {} this.$ = null; },
     film(on) { if (!this.$) return; this.$.root.classList.toggle('film', !!on); try { this.$.host.classList.toggle('sk-filming', !!on); } catch (e) {} },
     skip(on, fn) { const $ = this.$; if (!$) return; $.onSkip = on ? fn : null; $.skip.classList.toggle('on', !!on); },
-    card(title, sub, cls, secs) { const $ = this.$; if (!$) return; if (!title) { $.card.classList.remove('on'); $.cardT = 0; return; } $.cardB.textContent = title; $.cardI.textContent = sub || ''; $.card.className = 'sk-card on ' + (cls || ''); $.cardT = secs === undefined ? 3.4 : secs; },
+    card(title, sub, cls, secs) { const $ = this.$; if (!$) return; if (!title) { $.card.classList.remove('on'); $.cardT = 0; return; } $.cardB.textContent = title; $.cardI.textContent = sub || ''; $.card.className = 'sk-card on ' + (cls || ''); $.cardT = secs === undefined ? 3.4 : secs; $.fitT = 0; },
     // tip: [[key, text], ...] | null; prog: 0..1 shows a bar
     tip(pairs, secs, prog) {
       const $ = this.$; if (!$) return; if (!pairs) { $.tip.classList.remove('on'); $.tipT = 0; $.tipK = ''; return; }
       const key = JSON.stringify(pairs) + (prog === undefined ? '' : 'p'); if (key !== $.tipK) { $.tipK = key; $.tip.innerHTML = ''; for (const p of pairs) { const s = document.createElement('span'); if (p[0]) { const k = document.createElement('kbd'); k.textContent = p[0]; s.appendChild(k); } const t = document.createElement('em'); t.style.fontStyle = 'normal'; t.textContent = p[1]; s.appendChild(t); $.tip.appendChild(s); }
         const u = document.createElement('u'); u.innerHTML = '<i></i>'; $.tip.appendChild(u); $.bar = u; }
       if ($.bar) { $.bar.classList.toggle('on', prog !== undefined); if (prog !== undefined) $.bar.firstChild.style.width = Math.round(sat(prog) * 100) + '%'; }
-      $.tip.classList.add('on'); $.tipT = secs === undefined ? 1e9 : secs;
+      $.tip.classList.add('on'); $.tipT = secs === undefined ? 1e9 : secs; $.fitT = 0;
     },
-    tick(dt) { const $ = this.$; if (!$) return; if ($.cardT > 0) { $.cardT -= dt; if ($.cardT <= 0) $.card.classList.remove('on'); } if ($.tipT > 0 && $.tipT < 1e8) { $.tipT -= dt; if ($.tipT <= 0) $.tip.classList.remove('on'); } },
+    tick(dt) { const $ = this.$; if (!$) return; if ($.cardT > 0) { $.cardT -= dt; if ($.cardT <= 0) $.card.classList.remove('on'); } if ($.tipT > 0 && $.tipT < 1e8) { $.tipT -= dt; if ($.tipT <= 0) $.tip.classList.remove('on'); }
+      $.fitT = ($.fitT || 0) - dt; if ($.fitT <= 0) { $.fitT = 0.25; const tipOn = $.tipT > 0 && $.tip.classList.contains('on'); if (tipOn) this.fit($.tip, false); if ($.cardT > 0) this.fit($.card, tipOn); } },
+    // the key tip / the title card sit centred; on a narrow stage (the phone) the objective panel reaches under them, and the
+    // card can land on the tip: each drops below what it would cover
+    fit(el, underTip) {
+      const $ = this.$; el.style.top = ''; const R = x => x.getBoundingClientRect(), boxes = [];
+      const hh = document.getElementById('hhud'), o = hh && hh.querySelector('.hh-obj');
+      try { if (o && !o.hidden && +getComputedStyle(hh).opacity >= 0.2) boxes.push(R(o)); } catch (e) {}
+      if (underTip) boxes.push(R($.tip)); if (!boxes.length) return;
+      let a = R(el); if (!a.width) return; const hr = R($.host), top0 = hr.top, k = hr.height / ($.host.offsetHeight || hr.height) || 1;   // the stage may be CSS-scaled
+      for (let pass = 0; pass < 3; pass++) { let moved = false;
+        for (const b of boxes) if (b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) { el.style.top = Math.round((b.bottom - top0 + 6) / k) + 'px'; a = R(el); moved = true; }
+        if (!moved) break; }
+    },
   };
   // the key tips: desktop keys or the touch buttons' own labels
   const TIPS = {
@@ -503,7 +516,7 @@
       case 'boarded': K.flags.boarded = true; break;
       case 'dropped': K.flags.dropped = true; break;
       case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; break;
-      case 'lock': if (ev.on) K.flags.lock = (K.flags.lock || 0) + 1; break;
+      case 'lock': if (ev.on) K.flags.lock = (K.flags.lock || 0) + 1; else if (ev.flare) flareCd(ev.by); break;
       case 'friend': if (ev.tag) K.flags['friendHp_' + ev.tag] = ev.hp; break;
       case 'seat': seatEv(ev); break;
     }
@@ -973,6 +986,9 @@
   const podP = () => { const g = K.pod.group.position; return [g.x, g.y, g.z]; };
   // the vehicles lift / escape spawn: on med / low lodTick draws them far off as instances of HLAKit.vehicleLOD (as the airwar's)
   const veh = e => { if (e && K) (K.ents.veh || (K.ents.veh = [])).push(e); return e; };
+  // a flare buys a launcher more quiet than HFly's 2.5 s: the tips teach "flares when they lock on", and two trucks
+  // relocking every 5.7 s ate the 3 flares (+1 per 9 s) in half a minute (QA hand, airwar); 7 s + the 3.2 s lock > 9 s
+  function flareCd(id) { if (!K || id === undefined) return; for (const k in K.ents) { const L = K.ents[k]; if (!Array.isArray(L)) continue; for (const e of L) if (e && e.id === id) { e.lockCd = Math.max(e.lockCd || 0, 7); return; } } }
   function podHpSet(hp) { try { const S = F().debug(); if (S && S.sl) { S.sl.hp = hp; S.stats.podHp = hp; } K.pod.setDamage && K.pod.setDamage(1 - hp); } catch (e) {} }
   // the four ride on the POD's roof (children of its group: they swing with it)
   const RIDE = { yoav: [-0.55, -0.5, 'rifleCrouch', 0.4], gefen: [0.55, -0.55, 'cower', -2.6], nehorai: [0.5, 0.55, 'rifleCrouch', 2.4], dolev: [-0.5, 0.5, 'wave', -0.9] };

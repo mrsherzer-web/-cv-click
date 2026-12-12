@@ -121,6 +121,8 @@
      The route dots to the next gates are 9 on low and 14 on med (26 on high): each is a draw call (escape budget).
    - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
+   - Fix (sky QA): the gunner seat's help line on a touch screen names the touch controls (fl_helpGT: drag on the right,
+     the red button, SEAT); it showed the mouse / LMB / C line.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
      sit on the left in both languages, because the action buttons own the right side.
    - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
@@ -143,6 +145,7 @@
     fl_help: 'עכבר — לאן טסים · W/S קדימה/אחורה · A/D הצידה · רווח למעלה · Shift למטה · לחצן שמאלי מיניגאן · ימני רקטות · F נורים · E נחיתה · V מצלמה · C מושב · G וו',
     fl_helpT: 'שמאל: טסים · גוררים בצד ימין: מכוונים · ▲▼ גובה · הכפתור האדום יורה',
     fl_helpG: 'עכבר — מכוונים · לחצן שמאלי מיניגאן · C חזרה לטייס',
+    fl_helpGT: 'גוררים בצד ימין: מכוונים · הכפתור האדום: מיניגאן · מושב: חזרה לטייס',
     fl_t_gun: 'אש', fl_t_rkt: 'רקטות', fl_t_flr: 'נורים', fl_t_seat: 'מושב', fl_t_hook: 'מנוף', fl_t_land: 'נחיתה', fl_t_cam: 'מצלמה', fl_t_use: 'פעולה',
     fl_f_jackal: 'התנים', fl_f_cobra: 'הקוברות', fl_f_gardener: 'הגננים', fl_f_enemy: 'אויב',
     // the door gunner's calls (variants split by |)
@@ -165,6 +168,7 @@
     fl_help: 'Mouse — where you fly · W/S forward/back · A/D strafe · Space up · Shift down · LMB minigun · RMB rockets · F flares · E land · V camera · C seat · G hook',
     fl_helpT: 'Left: fly · drag on the right: aim · ▲▼ height · the red button fires',
     fl_helpG: 'Mouse — aim · LMB minigun · C back to the pilot seat',
+    fl_helpGT: 'Drag on the right: aim · the red button: minigun · SEAT: back to the pilot seat',
     fl_t_gun: 'FIRE', fl_t_rkt: 'RKT', fl_t_flr: 'FLARE', fl_t_seat: 'SEAT', fl_t_hook: 'HOOK', fl_t_land: 'LAND', fl_t_cam: 'CAM', fl_t_use: 'USE',
     fl_f_jackal: 'JACKALS', fl_f_cobra: 'COBRAS', fl_f_gardener: 'GARDENERS', fl_f_enemy: 'HOSTILE',
     fl_g_air: "Chopper, {n} o'clock!|We've got company, {n} o'clock!|Their bird, {n} o'clock. Mine.", fl_g_ground: "Taking fire from below, {n} o'clock!|MG on the roof, {n} o'clock!|Down there, {n} o'clock. On it.",
@@ -1797,7 +1801,7 @@
       const up = e => { if (b._pid !== e.pointerId) return; b._pid = null; b.classList.remove('on'); if (!S) return; if (n === 'fire') tb.fire = false; else if (n === 'rkt') tb.rkt = false; else if (n === 'up') tb.up = false; else if (n === 'down') tb.down = false; else if (n === 'hook') tb.hookHeld = false; };
       b.addEventListener('pointerdown', down); b.addEventListener('pointermove', move); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
     const hh = document.getElementById('hhud'); if (hh) hh.classList.add('fl-on');
-    HUD.$.help.textContent = tx(S.seat === 'gunner' ? 'fl_helpG' : Input.touchMode ? 'fl_helpT' : 'fl_help');
+    HUD.$.help.textContent = tx(S.seat === 'gunner' ? (Input.touchMode ? 'fl_helpGT' : 'fl_helpG') : Input.touchMode ? 'fl_helpT' : 'fl_help');
   }
   function hudClose() { if (HUD.el) { HUD.el.remove(); HUD.el = null; } HUD.$ = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('fl-on'); try { if (S && S.H.stage) S.H.stage.classList.remove('fl-touch'); } catch (e) {} }
   function hudToast(text) { if (!HUD.$ || !S || S.o.hud === false) return; HUD.$.toast.textContent = text; HUD.$.toast.style.opacity = 1; HUD.toastT = 2; }
@@ -1817,7 +1821,7 @@
   function hudTick(dt) {
     const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, P = S.p, V = S.v, touch = S.touch, show = S.o.hud !== false && !S.shot && !S.hideHud;
     if (C.show !== show) { C.show = show; HUD.el.style.visibility = show ? '' : 'hidden'; } if (!show) return;
-    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); $.help.textContent = tx(S.seat === 'gunner' ? 'fl_helpG' : touch ? 'fl_helpT' : 'fl_help'); }
+    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); $.help.textContent = tx(S.seat === 'gunner' ? (touch ? 'fl_helpGT' : 'fl_helpG') : touch ? 'fl_helpT' : 'fl_help'); }
     const spd = hyp(V.x, V.z), cv = S.cam.vis, gunner = S.seat === 'gunner';
     // reticle: red over a hostile, dashed when the gun cannot reach, amber when the gun is hot
     const A = S.aim, g = gunner ? S.gunG : S.gunP; setC('ret', $.ret, 'fl-ret g' + (A.ent && A.ent.hostile && A.ent.alive ? ' foe' : '') + (g.off > 0.05 ? ' off' : '') + (g.over ? ' hot' : ''));
@@ -2211,7 +2215,7 @@
     if (!S) return false; seat = seat === 'gunner' ? 'gunner' : 'pilot'; if (seat === S.seat) return true; if (seat === 'gunner' && !gunnerGun()) return false;
     S.seat = seat; const C = S.cam; S.mb = 0;
     if (seat === 'gunner') { C.yaw = wrap(S.h + (S.gSide === 'R' ? -PI / 2 : PI / 2)); C.pitch = -0.25; S.autoS = {}; } else { C.yaw = S.h; C.pitch = -0.12; }
-    C.snap = true; if (HUD.$) HUD.$.help.textContent = tx(seat === 'gunner' ? 'fl_helpG' : S.touch ? 'fl_helpT' : 'fl_help'); HUD.helpT = Math.max(HUD.helpT, 4);
+    C.snap = true; if (HUD.$) HUD.$.help.textContent = tx(seat === 'gunner' ? (S.touch ? 'fl_helpGT' : 'fl_helpG') : S.touch ? 'fl_helpT' : 'fl_help'); HUD.helpT = Math.max(HUD.helpT, 4);
     if (!quiet) hudToast(tx(seat === 'gunner' ? 'fl_seat_gunner' : 'fl_seat_pilot')); emit('seat', { seat }); return true;
   };
   F.freeze = function (on) { if (!S) return; S.frozen = !!on; if (on) { S.mb = 0; S.tb.fire = S.tb.rkt = false; S.inp.fire = S.inp.rocket = false; S.autoLand = null; } };
