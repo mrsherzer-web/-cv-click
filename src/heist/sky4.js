@@ -158,13 +158,14 @@
   #sk-ui .sk-card b { display:block; font:400 66px/1 'Bebas Neue', Impact, sans-serif; letter-spacing:4px; color:#fff; text-shadow:0 3px 0 #000, 0 0 26px rgba(255,159,67,.55); }
   #sk-ui .sk-card i { display:block; font-style:normal; font-weight:600; font-size:17px; letter-spacing:2px; color:#ffd7a8; margin-top:8px; text-shadow:0 1px 3px #000, 0 0 8px #000; }
   #sk-ui .sk-card.fail b { color:#ff6a55; text-shadow:0 3px 0 #000, 0 0 26px rgba(255,60,40,.5); }
-  #sk-ui .sk-tip { position:absolute; left:50%; top:60px; transform:translateX(-50%) scale(var(--u,1)); transform-origin:top center; display:flex; gap:14px; align-items:center; padding:7px 15px 7px 13px; border-radius:11px; background:rgba(8,10,12,.66); border:1px solid rgba(255,159,67,.5); box-shadow:0 4px 18px rgba(0,0,0,.45); font-size:16px; font-weight:600; opacity:0; transition:opacity .35s ease; white-space:nowrap; }
+  #sk-ui .sk-tip { position:absolute; left:50%; top:128px; transform:translateX(-50%) scale(var(--u,1)); transform-origin:top center; display:flex; gap:14px; align-items:center; padding:7px 15px 7px 13px; border-radius:11px; background:rgba(8,10,12,.66); border:1px solid rgba(255,159,67,.5); box-shadow:0 4px 18px rgba(0,0,0,.45); font-size:16px; font-weight:600; opacity:0; transition:opacity .35s ease; white-space:nowrap; }
   #sk-ui .sk-tip.on { opacity:1; }
   #sk-ui .sk-tip span { display:flex; gap:7px; align-items:center; }
   #sk-ui .sk-tip kbd { font:700 13px/1 ui-monospace, Menlo, Consolas, monospace; padding:5px 8px 4px; border-radius:6px; background:#ff9f43; color:#141414; box-shadow:0 2px 0 #9a5a1c; direction:ltr; }
   #sk-ui .sk-tip u { text-decoration:none; height:6px; width:110px; border-radius:3px; background:rgba(255,255,255,.18); overflow:hidden; display:none; }
   #sk-ui .sk-tip u.on { display:block; } #sk-ui .sk-tip u i { display:block; height:100%; width:0; background:#ff9f43; }
-  #sk-ui .sk-skip { position:absolute; right:3%; bottom:13%; pointer-events:auto; touch-action:none; display:none; padding:8px 18px; border-radius:20px; border:1px solid rgba(255,255,255,.3); background:rgba(10,10,10,.6); color:#fff; font:700 15px/1 var(--body, Rubik, sans-serif); letter-spacing:1px; }
+  #stage.sk-filming #lk-ui .lk-sub, .sk-filming #lk-ui .lk-sub { bottom:calc(10.5% + 10px); }
+  #sk-ui .sk-skip { position:absolute; right:3%; top:calc(10.5% + 10px); pointer-events:auto; touch-action:none; display:none; padding:8px 18px; border-radius:20px; border:1px solid rgba(255,255,255,.3); background:rgba(10,10,10,.6); color:#fff; font:700 15px/1 var(--body, Rubik, sans-serif); letter-spacing:1px; }
   #sk-ui.film .sk-skip.on { display:block; }
   #stage.compact #sk-ui .sk-skip { font-size:21px; padding:12px 24px; }
   #sk-ui.rtl .sk-tip, #sk-ui.rtl .sk-card { direction:rtl; }
@@ -177,13 +178,13 @@
       const host = (H && H.stage) || document.getElementById('stage') || document.body, root = document.createElement('div'); root.id = 'sk-ui';
       root.innerHTML = '<div class="sk-lb t"></div><div class="sk-lb b"></div><div class="sk-card"><b></b><i></i></div><div class="sk-tip"></div><button class="sk-skip" tabindex="-1" type="button"></button>';
       host.appendChild(root); const q = s => root.querySelector(s);
-      this.$ = { root, card: q('.sk-card'), cardB: q('.sk-card b'), cardI: q('.sk-card i'), tip: q('.sk-tip'), skip: q('.sk-skip'), onSkip: null, cardT: 0, tipT: 0, tipK: '' };
+      this.$ = { root, host, card: q('.sk-card'), cardB: q('.sk-card b'), cardI: q('.sk-card i'), tip: q('.sk-tip'), skip: q('.sk-skip'), onSkip: null, cardT: 0, tipT: 0, tipK: '' };
       const $ = this.$; $.skip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if ($.onSkip) $.onSkip(); });
       this.lang();
     },
     lang() { const $ = this.$; if (!$) return; $.root.classList.toggle('rtl', !en()); $.skip.textContent = tx('sk_skip'); },
-    close() { if (!this.$) return; try { this.$.root.remove(); } catch (e) {} this.$ = null; },
-    film(on) { if (this.$) this.$.root.classList.toggle('film', !!on); },
+    close() { if (!this.$) return; try { this.$.host.classList.remove('sk-filming'); this.$.root.remove(); } catch (e) {} this.$ = null; },
+    film(on) { if (!this.$) return; this.$.root.classList.toggle('film', !!on); try { this.$.host.classList.toggle('sk-filming', !!on); } catch (e) {} },
     skip(on, fn) { const $ = this.$; if (!$) return; $.onSkip = on ? fn : null; $.skip.classList.toggle('on', !!on); },
     card(title, sub, cls, secs) { const $ = this.$; if (!$) return; if (!title) { $.card.classList.remove('on'); $.cardT = 0; return; } $.cardB.textContent = title; $.cardI.textContent = sub || ''; $.card.className = 'sk-card on ' + (cls || ''); $.cardT = secs === undefined ? 3.4 : secs; },
     // tip: [[key, text], ...] | null; prog: 0..1 shows a bar
@@ -209,7 +210,7 @@
     hover: () => touch() ? [['▼', tx('sk_t_low')], ['', tx('sk_t_hoverRing')]] : [['SHIFT', tx('sk_t_low')], ['', tx('sk_t_hoverRing')]],
     cam: () => touch() ? [[tx('sk_k_cam'), tx('sk_t_cam')]] : [['V', tx('sk_t_cam')]],
   };
-  function tip(name, secs, prog) { if (!K) return; K.tipName = name; ui.tip(name ? TIPS[name]() : null, secs, prog); }
+  function tip(name, secs, prog) { if (!K) return; K.tipName = prog === undefined ? name : null; K.tipTouch = touch(); ui.tip(name ? TIPS[name]() : null, secs, prog); }
 
   /* ======================================================================= lines: a paced queue (one line at a time, HLAKit.say's own queue stays short) */
   function sayNow(who, key, o) {
@@ -237,13 +238,13 @@
     if (seenHas(name) && !K.forceFilm) return false;
     const fl = F(); K.film = { name, t: 0, dur, skip: false }; K.films.push(name); emitEv({ type: 'film', name, state: 'start' });
     fl.freeze(true); fl.hud(false); ui.film(true); tip(null); ui.skip(true, () => { if (K && K.film) K.film.skip = true; });
-    fl.cam((dt, cam) => { if (!K || !K.film) return; try { fn(sat(K.film.t / K.film.dur), cam, K.film.t); } catch (e) { console.error('HSky4 film', name, e); } });
+    K.filmCam = (dt, cam) => { if (!K || !K.film) return; try { fn(sat(K.film.t / K.film.dur), cam, K.film.t); } catch (e) { console.error('HSky4 film', name, e); } }; fl.cam(K.filmCam);
     if (lines) talk(lines);
     while (K.film && K.film.t < dur && !K.film.skip) { K.film.t += K.dt * fastK(); yield; }
     const skipped = !!(K.film && K.film.skip); if (skipped) talkClear();
     endFilm(); emitEv({ type: 'film', name, state: 'end', skipped }); return true;
   }
-  function endFilm() { if (!K || !K.film) return; K.film = null; const fl = F(); if (fl && fl.active) { fl.cam(null); fl.freeze(false); fl.hud(true); } ui.film(false); ui.skip(false); }
+  function endFilm() { if (!K || !K.film) return; K.film = null; K.filmCam = null; const fl = F(); if (fl && fl.active) { fl.cam(null); fl.freeze(false); fl.hud(true); } ui.film(false); ui.skip(false); }
   function keyCap(e) {
     if (!K || !K.film || e.repeat) return; const c = e.code;
     if (c === 'Enter' || c === 'Space' || c === 'KeyE' || c === 'NumpadEnter') { e.preventDefault(); e.stopImmediatePropagation(); K.film.skip = true; }
@@ -308,7 +309,7 @@
     try { window.HLA.setTime(seg.preset, 0); } catch (e) {} try { window.HLA.setQuality(K.q); } catch (e) {}
     K.diff0 = Object.assign({}, fl.diff); K.assist0 = fl.assist;
     const cp = seg.cps.indexOf(K.o.cp) >= 0 ? K.o.cp : seg.cps[0], at = seg.at[cp];
-    const ok = fl.open(H, { world, at: { x: at.x, y: at.y, z: at.z, h: at.h }, grounded: !!at.grounded, crew: {}, onEvent: onFly, update: flyTick, quality: K.q, engine: 'on', autoReset: false, phase: K.seg, radarR: 900, help: true });
+    const ok = fl.open(H, { world, at: { x: at.x, y: at.y, z: at.z, h: at.h }, grounded: !!at.grounded, crew: {}, onEvent: onFly, update: flyTick, quality: K.q, engine: 'on', autoReset: false, phase: K.seg, radarR: 900, help: false });   // the lessons' own key tips teach; HFly's full key strip would sit over the objective panel
     if (!ok) { console.error('HSky4: HFly.open failed'); return; }
     K.flyOpen = true; mirror();
     try { const r = fl.debug() && fl.debug().rig; if (r && r.setTag) r.setTag(true); } catch (e) {}  // Dolev's "king of the couch" on the tail boom
@@ -387,7 +388,7 @@
       case 'timeout': if (!K.failed && !K.finishing && ev.tag && ev.tag.indexOf('sk_') === 0) fail('timeout'); break;
       case 'hover': K.flags['hover_' + ev.tag] = true; break;
       case 'pad': K.flags['pad_' + ev.id] = true; break;
-      case 'gate': K.flags.gates = (K.flags.gates || 0) + 1; K.flags.gateLast = ev; break;
+      case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; break;
       case 'boarded': K.flags.boarded = true; break;
       case 'dropped': K.flags.dropped = true; break;
       case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; break;
@@ -410,6 +411,7 @@
   /* ======================================================================= the frame (HFly's update hook: the end of each HFly frame) */
   function flyTick(dt) {
     if (!K) return; K.dt = dt; K.time += dt; ui.tick(dt);
+    if (K.tipName && ui.$ && ui.$.tipT > 0 && K.tipTouch !== touch()) { K.tipTouch = touch(); ui.tip(TIPS[K.tipName](), ui.$.tipT < 1e8 ? ui.$.tipT : undefined); }   // keys <-> touch labels when the input changes
     if (K.finishing) { finishTick(dt); return; }
     if (K.pendingFail === 'crash') { K.crashT += dt * fastK(); if (K.crashT > 2.5) fail('crash'); }
     if (K.autoRetry > 0) { K.autoRetry -= dt; if (K.autoRetry <= 0) doRetry(); return; }
@@ -519,7 +521,7 @@
     tip(null);
     talk([['nehorai', 'sk_p5', R], ['sunny', 'sk_p6', R]]);
     fl.pad({ id: 'ow', x: OW.x, y: OW.y, z: OW.z, r: 9, need: 'land', hold: 0.8, tag: 'pickup' });
-    objective('sk_o_pick', [{ t: tx('sk_o_nestsL', { n: 0 }), done: true }, { t: tx('sk_o_pickL') }], [OW.x, OW.y, OW.z], 12);
+    objective('sk_o_pick', [{ t: tx('sk_o_nestsD'), done: true }, { t: tx('sk_o_pickL') }], [OW.x, OW.y, OW.z], 12);
     tip('land', 14);
     let landSaid = false;
     while (!K.flags.pad_ow) { const s = fl.state(); if (!landSaid && s && hyp(s.x - OW.x, s.z - OW.z) < 70) { landSaid = true; tip('land', 12); talk([['yoav', 'sk_p7', R]]); } yield; }
@@ -584,7 +586,7 @@
   function filmQueen(k, cam) {
     // a: from beside NESHER on the overwatch, a long lens on the tower top she rises behind, then on her; b: alongside her cockpit
     const q = K.queen, P = heliP(), Q = q ? [q.x, q.y, q.z] : [-60, 200, -220], tower = [-22, 236, -222];
-    if (k < 0.62) { const e = k / 0.62, f = sstep(0.25, 0.7, e), cp = [P[0] - 12, P[1] + 9, P[2] - 7];
+    if (k < 0.62) { const e = k / 0.62, f = sstep(0.08, 0.45, e), cp = [P[0] - 12, P[1] + 9, P[2] - 7];
       camSet(cam, cp, [lerp(tower[0], Q[0], f), lerp(tower[1], Q[1] + 2, f), lerp(tower[2], Q[2], f)], lerp(24, 30, f)); }
     else { const e = (k - 0.62) / 0.38, h = q ? q.h : 0; camSet(cam, [Q[0] + Math.sin(h + 1.9) * (24 - 5 * e), Q[1] + 2.5 + 2 * e, Q[2] + Math.cos(h + 1.9) * (24 - 5 * e)], [Q[0], Q[1] + 2, Q[2]], 44); }
   }
@@ -625,8 +627,8 @@
   function qdFree() { const Q = K.qd; K.qd = null; if (Q && Q.rig) { try { if (Q.rig.group.parent) Q.rig.group.parent.remove(Q.rig.group); Q.rig.dispose && Q.rig.dispose(); } catch (e) {} } }
   function filmDown(k, cam) {
     const Q = K.qd; if (!Q) return; const T1 = Q.dur / (Q.dur + 3);
-    if (k < T1 * 0.75) { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0); camSet(cam, [Q.x - Math.sin(a) * 34 + Math.cos(a) * 14, Q.y + 10, Q.z - Math.cos(a) * 34 - Math.sin(a) * 14], [Q.x, Q.y + 1, Q.z], 48); }
-    else { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0) + 1.2; camSet(cam, [Q.tx + Math.sin(a) * 75, Q.gy + 34, Q.tz + Math.cos(a) * 75], [Q.x, Q.y + 1.5, Q.z], lerp(36, 26, sat((k - T1 * 0.75) / (1 - T1 * 0.75)))); }
+    if (k < T1 * 0.75) { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0); camSet(cam, [Q.x - Math.sin(a) * 19 + Math.cos(a) * 21, Q.y + 6, Q.z - Math.cos(a) * 19 - Math.sin(a) * 21], [Q.x, Q.y + 0.5, Q.z], 46); }
+    else { const a = Math.atan2(Q.tx - Q.x0, Q.tz - Q.z0) + 1.2; camSet(cam, [Q.tx + Math.sin(a) * 44, Q.gy + 16, Q.tz + Math.cos(a) * 44], [Q.x, Q.y + 1.2, Q.z], lerp(40, 30, sat((k - T1 * 0.75) / (1 - T1 * 0.75)))); }
   }
 
   /* ================================================================================================================
@@ -664,7 +666,7 @@
     const fl = F(), J = K.jobs; K.warT = 0;
     spawnJobs();
     jobsObj();
-    if (!(K.cp === 'jobs' && how === 'retry')) { talk([['sunny', 'sk_w6', R]]); }
+    if (!(K.cp === 'jobs' && how === 'retry')) { talk([['sunny', 'sk_w6', R]]); tip('guns', 7); }
     yield* quiet(16);
     if (!K.flags.seatUsed) { tip('seat', 14); talk([['sunny', 'sk_w7', R], ['hadar', 'sk_w8'], ['dolev', 'sk_w9']]); }
     while (!(J.convoy.st === 'done' && J.nests.st === 'done' && J.trucks.st === 'done')) yield;
@@ -725,11 +727,11 @@
     const ls = [];
     const gp = Math.round(sat(K.flags.friendHp_garage === undefined ? 1 : K.flags.friendHp_garage) * 100);
     if (J.convoy.st === 'done') ls.push({ t: tx('sk_o_conv'), done: true }); else ls.push({ t: tx('sk_o_conv') + ' ' + (J.convoy.st === 'wait' ? tx('sk_o_convWait') : tx('sk_o_convN', { n: fl.count('convoy') })) + ' · ' + tx('sk_o_garage', { p: gp }) });
-    if (J.nests.st === 'done') ls.push({ t: tx('sk_o_nests2', { n: 0 }), done: true });
+    if (J.nests.st === 'done') ls.push({ t: tx('sk_o_nests2D'), done: true });
     else if (J.nests.st === 'live') ls.push({ t: tx('sk_o_nests2', { n: fl.count('nests') }) });
     else if (J.nests.st === 'land') ls.push({ t: tx('sk_o_land') });
     else ls.push({ t: tx('sk_o_load', { p: Math.round(sat(J.nests.load || 0) * 100) }) });
-    ls.push(J.trucks.st === 'done' ? { t: tx('sk_o_trucks', { n: 0 }), done: true } : { t: tx('sk_o_trucks', { n: fl.count('trucks') }) });
+    ls.push(J.trucks.st === 'done' ? { t: tx('sk_o_trucksD'), done: true } : { t: tx('sk_o_trucks', { n: fl.count('trucks') }) });
     // the marker (and the bot's way): the nearest open job
     const cand = []; if (J.convoy.st === 'wait') cand.push([YARD.x, 60, YARD.z]); else if (J.convoy.st === 'rolling') { const c = (K.ents.convoy || []).find(e => e.alive); if (c) cand.push([c.x, c.y + 20, c.z]); }
     if (J.nests.st === 'live') { const n = (K.ents.nests || []).find(e => e.alive); if (n) cand.push([n.x, n.y + 20, n.z]); } else if (J.nests.st === 'land' || J.nests.st === 'loading') cand.push([GAR.x, 20, GAR.z]);
@@ -761,8 +763,8 @@
   const WAR_BANTER = [['dolev', 'sk_wb1'], ['nehorai', 'sk_wb2'], ['gefen', 'sk_wb3'], ['hadar', 'sk_wb4'], ['yoav', 'sk_wb5'], ['ido', 'sk_wb6'], ['sunny', 'sk_wb7', R], ['dolev', 'sk_wb8']];
   function filmWar(k, cam) {
     const P = heliP();
-    if (k < 0.5) { const e = k / 0.5, a = -0.9 + 0.5 * e; camSet(cam, [1150 + Math.sin(a) * 760, 360 - 40 * e, 470 + Math.cos(a) * 760], [1150, 10, 470], lerp(42, 34, e)); }
-    else if (k < 0.75) { const e = (k - 0.5) / 0.25, sp = K.skirm.length ? 0 : 0; const p = roadNear(1210, 760); void sp; camSet(cam, [p[0] - 90 + 40 * e, 70, p[1] + 120], [p[0], 2, p[1]], 38); }
+    if (k < 0.5) { const e = k / 0.5, a = -0.9 + 0.5 * e; camSet(cam, [1150 + Math.sin(a) * 560, 280 - 40 * e, 470 + Math.cos(a) * 560], [1150, 10, 470], lerp(44, 36, e)); }
+    else if (k < 0.75) { const e = (k - 0.5) / 0.25, p = roadNear(1210, 760), g = K.world.ground(p[0], p[1]); camSet(cam, [p[0] - 26 + 12 * e, g + 12 - 3 * e, p[1] + 30], [p[0], g + 1.2, p[1]], 46); }
     else { const e = (k - 0.75) / 0.25, h = P[3]; camSet(cam, [P[0] - Math.sin(h) * 26 + Math.cos(h) * 9, P[1] + 6 + 2 * e, P[2] - Math.cos(h) * 26 - Math.sin(h) * 9], [P[0] + Math.sin(h) * 60, P[1] - 10, P[2] + Math.cos(h) * 60], 55); }
   }
 
@@ -797,8 +799,12 @@
     finish({ dropped: K.dropped.slice(), jobs: K.jobOrder.slice() });
   };
   function filmDrop(k, cam) {
-    const P = heliP(), e = easeIO(k);
-    camSet(cam, [LZ.x + 16 - 6 * e, LZ.y + 1.6 + 1.2 * e, LZ.z + 14 - 4 * e], [lerp(LZ.x, P[0], e * 0.6), lerp(LZ.y + 1.5, P[1] + 2, e * 0.8), lerp(LZ.z, P[2], e * 0.6)], lerp(50, 58, e));
+    // low on the ground beside the four (their mean spot), looking up past them at NESHER as she climbs out
+    const P = heliP(), e = easeIO(k), W = K.world; let mx = 0, mz = 0, my = 0, n = 0;
+    for (const id of GROUND4) { const st = K.standing[id]; if (st) { mx += st.x; my += st.y; mz += st.z; n++; } }
+    if (n) { mx /= n; my /= n; mz /= n; } else { mx = LZ.x; mz = LZ.z; my = W.ground(LZ.x, LZ.z); }
+    const cx = mx + 13 - 5 * e, cz = mz + 11 - 3 * e, cy = Math.max(W.ground(cx, cz), my) + 1.7 + 1.4 * e;
+    camSet(cam, [cx, cy, cz], [lerp(mx, P[0], e * 0.55), lerp(my + 1.4, P[1] + 2, e * 0.75), lerp(mz, P[2], e * 0.55)], lerp(48, 58, e));
     // NESHER climbs away over the four
     if (k > 0.35) { const fl = F(), s = fl.state(); if (s && !K.flags.climbOut) { K.flags.climbOut = true; fl.autopilot({ path: [[LZ.x + 80, LZ.y + 120, LZ.z + 160]], speed: 16 }); } }
   }
@@ -844,6 +850,7 @@
   SK.shot = function (name) {
     if (!K || !K.flyOpen) return false; const fl = F();
     if (name === 'wide') { const s = fl.state(); fl.cam({ pos: [s.x - 140, s.y + 90, s.z + 160], look: { x: s.x, y: s.y, z: s.z }, fov: 50, ease: 0.01 }); return true; }
+    if (!name && K.film && K.filmCam) { fl.cam(K.filmCam); return true; }   // back to the running film's camera
     return fl.shot(name || null);
   };
   SK.debug = () => K;
@@ -859,13 +866,13 @@
     // objectives
     sk_o_lift: ['להמריא', 'Lift off'], sk_o_liftL: ['לטפס לטבעת שמעל הגג ולהחזיק בה', 'Climb into the ring above the roof and hold it'],
     sk_o_gates: ['המסלול של סאני', "Sunny's course"], sk_o_gatesL: ['לעבור בטבעות ({a}/{b})', 'Fly through the rings ({a}/{b})'],
-    sk_o_nests: ['קנים על הגגות', 'Rooftop nests'], sk_o_nestsL: ['להשמיד את קני הקוברה ({n})', 'Destroy the Cobra nests ({n})'],
+    sk_o_nests: ['קנים על הגגות', 'Rooftop nests'], sk_o_nestsL: ['להשמיד את קני הקוברה ({n})', 'Destroy the Cobra nests ({n})'], sk_o_nestsD: ['קני הקוברה הושמדו', 'Cobra nests destroyed'],
     sk_o_pick: ['האיסוף', 'The pick-up'], sk_o_pickL: ['לנחות על הגג של יואב ונהוראי', "Land on Yoav and Nehorai's roof"], sk_o_board: ['לחכות שיעלו', 'Wait while they climb in'],
     sk_o_queen: ['המלכה', 'The Queen'], sk_o_queenL: ['להפיל את המסוק של המלכה', "Bring down the Queen's helicopter"], sk_o_wingL: ['המלווים שלה ({n})', 'Her escorts ({n})'],
     sk_o_war: ['שלוש משימות, באיזה סדר שבא לכם', 'Three jobs, any order'],
     sk_o_conv: ['לעצור את שיירת התנים בדרך למוסך', 'Stop the Jackal convoy to the garage'], sk_o_convWait: ['(עוד במגרש)', '(still in the yard)'], sk_o_convN: ['({n} כלי רכב)', '({n} vehicles)'], sk_o_garage: ['המוסך {p}%', 'garage {p}%'],
-    sk_o_nests2: ['לנקות את קני הקוברה סביב המוסך ({n})', 'Clear the Cobra nests round the garage ({n})'], sk_o_land: ['לנחות במגרש של סאני ולהעמיס', "Land in Sunny's lot to load the gear"], sk_o_load: ['מעמיסים... {p}%', 'Loading... {p}%'],
-    sk_o_trucks: ['להשמיד את משאיות הטילים על ה-99 ({n})', 'Destroy the launcher trucks on the 99 ({n})'],
+    sk_o_nests2: ['לנקות את קני הקוברה סביב המוסך ({n})', 'Clear the Cobra nests round the garage ({n})'], sk_o_nests2D: ['הגגות סביב המוסך נקיים', 'The roofs round the garage are clear'], sk_o_land: ['לנחות במגרש של סאני ולהעמיס', "Land in Sunny's lot to load the gear"], sk_o_load: ['מעמיסים... {p}%', 'Loading... {p}%'],
+    sk_o_trucks: ['להשמיד את משאיות הטילים על ה-99 ({n})', 'Destroy the launcher trucks on the 99 ({n})'], sk_o_trucksD: ['משאיות הטילים על ה-99 הושמדו', 'The launcher trucks on the 99 are down'],
     sk_o_hills: ['אל הקניון', 'To the canyon'], sk_o_hillsL: ['לטוס לנקודת ההורדה מתחת לאורכידאה', 'Fly to the drop zone under THE ORCHID'], sk_o_gardL: ['מסוקי הגננים ({n})', 'Gardener helicopters ({n})'],
     sk_o_lzL: ['לרחף נמוך מעל הטבעת הכחולה', 'Hover low over the blue ring'], sk_o_dropL: ['הצוות יורד בחבלים', 'The team ropes down'],
     // key tips
