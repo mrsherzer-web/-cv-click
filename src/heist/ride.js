@@ -256,7 +256,7 @@
       const grip = sp.grip * (ctl.hb > 0.1 ? 0.17 : 1) * (c.flat ? 0.55 : 1) * (c.onWater ? 0.8 : 1);
       const vr0 = vr; vr = damp(vr, 0, grip, dt); c.slip = Math.abs(vr0) > 3.2 ? Math.min(1, (Math.abs(vr0) - 3.2) / 6) : 0;
       // yaw: the bicycle model's rate, eased in; the handbrake swings the tail out
-      const vabs = Math.abs(vf), stA = -c.steer * sp.steer / (1 + vabs / 22) + (c.flat ? c.flatPull || 0 : 0), wT = vf * Math.tan(stA) / c.wb * (ctl.hb > 0.1 ? 1.65 : 1);
+      const vabs = Math.abs(vf), stA = -c.steer * sp.steer / (1 + vabs / 22) + (c.flat ? c.flatPull || 0 : 0), wM = (ctl.hb > 0.1 ? 3.2 : 1) * (c.bike ? 17 : 15) / Math.max(vabs, 5), wT = clamp(vf * Math.tan(stA) / c.wb * (ctl.hb > 0.1 ? 1.65 : 1), -wM, wM); // grip caps the yaw rate (~1.5 g)
       c.w = damp(c.w, wT, ctl.hb > 0.1 ? 4 : 10, dt);
     } else { c.w = damp(c.w, 0, 0.6, dt); c.slip = 0; }
     c.vf = vf; c.vr = vr;
@@ -339,6 +339,9 @@
     add(document, 'pointerlockchange', () => { if (!S) return; if (document.pointerLockElement !== cv) { S.mb = 0; if (S.hadLock && HRide.active && !H.paused && !S.frozen && !Input.touchMode && !(window.HHack && HHack.active) && H.interior === S.int) { try { H.pause(); } catch (e) {} } S.hadLock = false; } else S.hadLock = true; });
   }
   function unbindInput() { for (const l of S.listeners) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) {} } S.listeners.length = 0; }
+  // a key press acts once, however many updates one frame runs (the pressed set lives until the frame ends)
+  const _kp = { c: false, v: false, h: false, e: false };
+  function edge(k, code) { const H = S.H, on = H.pressed(code) || H.key(code), r = on && !_kp[k]; _kp[k] = on; return r; }
   function readInput() {
     const I = S.inp, H = S.H, tb = S.tb; I.thr = I.brk = I.st = 0; I.hb = I.fire = I.zoom = false; I.lookX = I.lookY = 0; I.seat = I.cam = I.horn = I.use = false;
     const touch = S.touch = !!Input.touchMode;
@@ -349,7 +352,7 @@
       I.lookX = spike ? 0 : -H.mouse.dx * k; I.lookY = spike ? 0 : -H.mouse.dy * k * (HRide.invertY ? -1 : 1); H.mouse.dx = H.mouse.dy = 0;
       const up = H.key('KeyW', 'ArrowUp'), dn = H.key('KeyS', 'ArrowDown'); I.thr = up ? 1 : 0; I.brk = dn ? 1 : 0;
       I.st = (H.key('KeyD', 'ArrowRight') ? 1 : 0) - (H.key('KeyA', 'ArrowLeft') ? 1 : 0); I.hb = H.key('Space');
-      I.fire = !!(S.mb & 1); I.zoom = !!(S.mb & 2); I.seat = H.pressed('KeyC'); I.cam = H.pressed('KeyV'); I.horn = H.pressed('KeyH'); I.use = H.pressed('KeyE');
+      I.fire = !!(S.mb & 1); I.zoom = !!(S.mb & 2); I.seat = edge('c', 'KeyC'); I.cam = edge('v', 'KeyV'); I.horn = edge('h', 'KeyH'); I.use = edge('e', 'KeyE');
     } else {
       H.mouse.dx = H.mouse.dy = 0; const st = Input.sticks.aim, k = HRide.sensTouch * fovK();
       if (st) { if (S.aimPrev && S.aimPrev.id === st.id) { I.lookX = -(st.x - S.aimPrev.x) * k; I.lookY = -(st.y - S.aimPrev.y) * k; S.aimPrev.x = st.x; S.aimPrev.y = st.y; } else S.aimPrev = { id: st.id, x: st.x, y: st.y }; } else S.aimPrev = null;
@@ -488,7 +491,8 @@
       const kind = ['tyres', 'pallet', 'drum', 'tyres', 'crate', 'pallets', 'drum', 'cone'][i % 8], opts = kind === 'drum' ? { color: i % 5 } : kind === 'tyres' ? { n: 1 + (i % 3) } : kind === 'pallets' ? { n: 2 } : kind === 'crate' ? { s: 1 } : {};
       list.push({ name: kind, x, y: gY(x, z), z, h: rr(i, 4) * TAU, opts }); }
     for (let i = 0; i < 26; i++) { const z = 640 + i * 78, side = i % 2 ? 1 : -1, x = wX(z) + side * 36.2; list.push({ name: 'barrier', x, y: gY(x, z), z, h: 0, opts: { len: 4 } }); }
-    addScatter(list);
+    // in chunks along the wash (one scatter per 400 m), shown only near the truck: a short instance list per draw
+    S.junk = []; for (let z0 = 600; z0 < 2700; z0 += 400) { const part = list.filter(o => o.z >= z0 && o.z < z0 + 400); const jg = addScatter(part); if (jg) S.junk.push({ g: jg, z0, z1: z0 + 400 }); }
     // shopping trolleys (one instanced mesh; knocked flying when hit)
     buildTrolleys();
   }
@@ -532,6 +536,7 @@
       S.cam.trauma = Math.min(1, S.cam.trauma + 0.35); emit('gate', { id: 'flood', state: 'down', z: Gt.z }); scriptEv('gateDown'); }
   }
   // spray off the low-flow channel, dust off the dry bed
+  function junkTick() { if (!S.junk) return; const z = S.car.z, R = S.q === 'low' ? 260 : S.q === 'med' ? 380 : 600; for (const j of S.junk) j.g.visible = z > j.z0 - R && z < j.z1 + R; }
   function sprayTick(dt, c) {
     const sp = hyp(c.vx, c.vz); c.sprT = (c.sprT || 0) - dt; if (c.air || sp < 6 || c.sprT > 0 || !S.fx) return; c.sprT = c.onWater ? 0.045 : (S.q === 'low' ? 0.22 : 0.11);
     const bx = c.x - Math.sin(c.h) * c.L * 0.45, bz = c.z - Math.cos(c.h) * c.L * 0.45, k = Math.min(1, sp / 25);
@@ -906,7 +911,13 @@
   function sigTick(dt, force) {
     const TR = S.tr; TR.t += dt; let dirty = force;
     for (const q of TR.ints) { q.st.x = sigState(q, 'x'); q.st.z = sigState(q, 'z'); if (q.st.x !== q.prev.x || q.st.z !== q.prev.z) { q.prev.x = q.st.x; q.prev.z = q.st.z; dirty = true; } }
-    if (!dirty) return; for (const stt in TR.sigSets) { const set = TR.sigSets[stt]; set.g.children.forEach((im, k) => { const arr = set.mats[k]; for (let i = 0; i < TR.sigList.length; i++) { const sg = TR.sigList[i]; im.setMatrixAt(i, sg.q.st[sg.ax] === stt ? arr[i] : TR.Z); } im.instanceMatrix.needsUpdate = true; }); }
+    // the three state sets keep only the heads lit that way and near enough (a short instance list: no triangles for hidden heads)
+    TR.cullT = (TR.cullT || 0) - dt; if (TR.cullT <= 0) { TR.cullT = 0.5; dirty = true; } if (!dirty) return;
+    const c = S.car, R = S.q === 'low' ? 170 : S.q === 'med' ? 260 : 420, R2 = R * R, L = TR.sigList;
+    for (const stt in TR.sigSets) { const set = TR.sigSets[stt], ch = set.g.children;
+      for (let k = 0; k < ch.length; k++) { const im = ch[k], arr = set.mats[k]; let n = 0;
+        for (let i = 0; i < L.length && i < arr.length; i++) { const sg = L[i]; if (sg.q.st[sg.ax] !== stt) continue; const dx = sg.x - c.x, dz = sg.z - c.z; if (dx * dx + dz * dz > R2) continue; im.setMatrixAt(n++, arr[i]); }
+        im.count = n; im.instanceMatrix.needsUpdate = true; } }
   }
   // one traffic car: the gap to what is ahead (a car, a red stop line, the van), an IDM-like speed law; recycled out of sight at the lane's end
   function trafficTick(dt) {
@@ -967,7 +978,7 @@
     for (let k = 0; k < 6; k++) g.col(k % 2 ? '#ffffff' : '#ff7a2a').rm(0.8, 0).quad([-1.6 + k * 0.533, 2.6, -0.85], [-1.6 + (k + 1) * 0.533, 2.6, -0.85], [-1.6 + (k + 1) * 0.533, 2.25, 0.75], [-1.6 + k * 0.533, 2.25, 0.75]);
     g.pop(); addMesh(g, 'paint'); const nj = K.neon(tx('rd_sign_juice'), '#ffb43a', { size: 0.34, back: true }); S.ownMeshes.push(nj); nj.position.set(jx, gY(jx, jz) + 2.95, jz); nj.rotation.y = a.h + PI / 2; S.grp.add(nj);
     const ven = HModels.person('civ', { seed: 41 }); ven.group.position.set(jx - a.dz * 0.95, gY(jx, jz) + 0.15, jz + a.dx * 0.95); ven.group.rotation.y = a.h + PI / 2; S.grp.add(ven.group); S.ownRigs.push(ven);
-    S.gags.push({ id: 'juice', s: sj - 70, done: false, rig: ven, pose: 'point' }); S.juice = S.gags[S.gags.length - 1];
+    S.gags.push({ id: 'juice', s: sj - 70, at: sj, x: jx, z: jz, done: false, rig: ven, pose: 'point' }); S.juice = S.gags[S.gags.length - 1];
     // 2. the open-top tour bus on the long street north (in the van's lane, slow; overtake it on the left)
     const sb = clamp(C.len * 0.42, 500, C.len - 500), b = C.at(sb); buildBus(b, sb);
     // 3. the film shoot: barriers, cones, a camera on a dolly, lights, a director's chair, the crew; it owns the right lane of the last street
@@ -1172,7 +1183,8 @@
     const C = S.cam, c = S.car, I = S.inp, gunner = S.seat === 'gunner' && !!c.rig.gun;
     C.trauma = Math.max(0, C.trauma - dt * 1.5); C.kick = Math.max(0, (C.kick || 0) - dt * 9);
     let fov = 60, px, py, pz, lx, ly, lz, near = 1;
-    if (S.shot) { const s = S.shot; px = s.pos[0]; py = s.pos[1]; pz = s.pos[2]; lx = s.look.x; ly = s.look.y; lz = s.look.z; fov = s.fov; C.vis = 'shot'; }
+    if (S.shot) { const s = S.shot; if (s.rel) { const R = s.rel, fx = Math.sin(c.h), fz = Math.cos(c.h); px = c.x + fx * R[0] + fz * R[2]; py = c.y + R[1]; pz = c.z + fz * R[0] - fx * R[2]; lx = c.x; ly = c.y + 1.1; lz = c.z; }
+      else { px = s.pos[0]; py = s.pos[1]; pz = s.pos[2]; lx = s.look.x; ly = s.look.y; lz = s.look.z; } fov = s.fov; C.vis = 'shot'; }
     else if (C.cine) { const q = C.cine, fx = Math.sin(c.h), fz = Math.cos(c.h); if (q.follow) { const P = q.pos, L = q.look; px = c.x + fx * P[2] + fz * P[0]; py = c.y + P[1]; pz = c.z + fz * P[2] - fx * P[0]; lx = c.x + fx * L[2] + fz * L[0]; ly = c.y + L[1]; lz = c.z + fz * L[2] - fx * L[0]; }
       else { px = q.pos[0]; py = q.pos[1]; pz = q.pos[2]; lx = q.look[0]; ly = q.look[1]; lz = q.look[2]; } fov = q.fov || 50; C.vis = 'cine'; }
     else if (gunner) {
@@ -1181,8 +1193,9 @@
       const gy = c.rig.gun.yaw; gy.updateWorldMatrix(true, false); const e = gy.matrixWorld.elements, ax = Math.sin(C.aimYaw) * Math.cos(C.aimPitch), ay = Math.sin(C.aimPitch), az = Math.cos(C.aimYaw) * Math.cos(C.aimPitch), rx = -Math.cos(C.aimYaw), rz = Math.sin(C.aimYaw);
       const back = I.zoom ? 1.6 : 3.4; px = e[12] - ax * back + rx * 0.55; py = e[13] + 1.25 - ay * back * 0.5; pz = e[14] - az * back + rz * 0.55; lx = px + ax * 50; ly = py + ay * 50; lz = pz + az * 50;
       fov = I.zoom ? 30 : 64; near = 0.4; C.vis = 'gunner'; C.close = true; C.zoom = I.zoom;
-    } else if (C.mode === 'hood') { const b = c.rig.body || c.rig.group; b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements, sp = (c.rig.seats && c.rig.seats.driver) || [0.42, 0.7, 0];
-      const hx = sp[0], hy = sp[1] + 0.68, hz = sp[2] + 0.12; px = e[0] * hx + e[4] * hy + e[8] * hz + e[12]; py = e[1] * hx + e[5] * hy + e[9] * hz + e[13]; pz = e[2] * hx + e[6] * hy + e[10] * hz + e[14];
+    } else if (C.mode === 'hood') { // on the bonnet, ahead of the cab
+      const b = c.rig.body || c.rig.group; b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements, sp = (c.rig.seats && c.rig.seats.driver) || [0.42, 0.7, 0];
+      const hx = 0, hy = c.H * 0.66 + 0.22, hz = c.L / 2 - 1.05; void sp; px = e[0] * hx + e[4] * hy + e[8] * hz + e[12]; py = e[1] * hx + e[5] * hy + e[9] * hz + e[13]; pz = e[2] * hx + e[6] * hy + e[10] * hz + e[14];
       C.yawOff = damp(C.yawOff + I.lookX, 0, Math.abs(I.lookX) > 1e-4 ? 0 : 2.5, dt); const yw = c.h + clamp(C.yawOff, -2, 2); lx = px + Math.sin(yw) * 30; ly = py - 1.2 + clamp(C.pitchOff += I.lookY, -0.4, 0.4) * 20; lz = pz + Math.cos(yw) * 30; C.pitchOff = damp(C.pitchOff, 0, 2, dt);
       fov = 72 + clamp(Math.abs(c.vf) * 0.25, 0, 10); near = 0.25; C.vis = 'hood'; }
     else { // chase
@@ -1190,12 +1203,12 @@
       if (Math.abs(I.lookX) > 1e-4 || Math.abs(I.lookY) > 1e-4) C.lookT = 1.4; C.lookT -= dt; C.yawOff = wrap(C.yawOff + I.lookX); C.pitchOff = clamp(C.pitchOff + I.lookY, -0.35, 0.5);
       if (C.lookT <= 0) { C.yawOff = damp(C.yawOff, 0, 2.2, dt); C.pitchOff = damp(C.pitchOff, 0, 2.2, dt); }
       C.yaw = C.snap ? base : C.yaw + wrap(base - C.yaw) * (1 - Math.exp(-dt * (c.air ? 1.5 : 4.2)));
-      const far = C.mode === 'far', big = S.vkind === 'pickup' ? 1.08 : 1, dist = (far ? 12.5 : 8.4) * big + clamp(sp * 0.04, 0, 1.5), ht = (far ? 4.6 : 3.0) * big, yw = C.yaw + C.yawOff, pit = 0.16 + C.pitchOff;
+      const far = C.mode === 'far', big = S.vkind === 'pickup' ? 1.08 : 1, dist = (far ? 12 : 6.9) * big + clamp(sp * 0.03, 0, 1.2), ht = (far ? 4.4 : 2.7) * big, yw = C.yaw + C.yawOff, pit = 0.16 + C.pitchOff;
       const tx = c.x, ty = c.y + 1.45, tz = c.z; px = tx - Math.sin(yw) * dist * Math.cos(pit); pz = tz - Math.cos(yw) * dist * Math.cos(pit); py = ty + ht * 0.55 + Math.sin(pit) * dist;
       // keep it out of the ground (the wash banks) and under the culvert roof
       const g = gY(px, pz); if (py < g + 1.2) py = g + 1.2; if (S.tunnel && pz > S.tunnel.z0 - 1 && pz < S.tunnel.z1 + 1 && py > -4.2) py = -4.2;
       lx = tx + Math.sin(yw) * 6; ly = ty + 0.4 - C.pitchOff * 3; lz = tz + Math.cos(yw) * 6;
-      fov = 58 + clamp(sp * 0.42, 0, 15); C.vis = 'chase'; C.close = false; }
+      fov = 57 + clamp(sp * 0.26, 0, 10); C.vis = 'chase'; C.close = false; }
     // smooth the position (the chase), shake, apply
     if (C.vis === 'chase') { if (C.snap || !C.init) { C.px = px; C.py = py; C.pz = pz; C.init = true; } else { const k = 1 - Math.exp(-dt * 12); C.px += (px - C.px) * k; C.py += (py - C.py) * k; C.pz += (pz - C.pz) * k; } px = C.px; py = C.py; pz = C.pz; }
     else if (S.shot || C.cine) { const ease = (S.shot ? S.shot.ease : C.cine.ease) || 0; if (ease > 0 && C.init && !C.shotSnap) { const k = 1 - Math.exp(-dt / ease); C.px += (px - C.px) * k; C.py += (py - C.py) * k; C.pz += (pz - C.pz) * k; px = C.px; py = C.py; pz = C.pz; } else { C.px = px; C.py = py; C.pz = pz; C.shotSnap = false; C.init = true; } }
@@ -1415,7 +1428,7 @@
     if (c.air) S.stats.air += dt; const sp = hyp(c.vx, c.vz); S.stats.dist += sp * dt; S.stats.topSpeed = Math.max(S.stats.topSpeed, sp * 3.6);
     const P = S.mode === 'wash' ? S.path : S.cline; P.near(c.x, c.z, _np2, 30); S.pathS = _np2.s;
     if (S.mode === 'wash') {
-      foesTick(dt); carsCollide(dt); trolTick(dt); scafTick(dt); gateTick(dt);
+      foesTick(dt); carsCollide(dt); trolTick(dt); junkTick(); scafTick(dt); gateTick(dt);
       // the gun: the player on it, or the AI gunner (the bot plays the gunner as the player)
       if (c.rig.gun) { if (S.seat === 'gunner' && !HRide.T.bot && !S.frozen) { aimPoint(); const off = gunTrack(S.gunS, S.aim.x, S.aim.y, S.aim.z, dt, 6.5); gunFire(S.gunS, dt, I.fire && off < 0.5, 'player'); }
         else if (!S.frozen) aiGunner(S.gunS, dt, HRide.T.bot ? 'player' : 'ai'); else gunFire(S.gunS, dt, false, 'ai'); }
@@ -1463,7 +1476,7 @@
     try { if (S.grp.parent) S.grp.parent.remove(S.grp); for (const g of S.geos) g.dispose(); } catch (e) {}
     try { const c = H.camera, s = S.cam0; c.fov = s.fov; c.near = s.near; c.far = s.far; c.updateProjectionMatrix(); } catch (e) {}
     try { if (H.interior === S.int) { H.interior = S.prevInt; H.state = S.prevInt ? 'interior' : (S.prevState === 'interior' ? 'play' : S.prevState || 'play'); } } catch (e) {}
-    try { if (window.HHud && HHud.setObjective && S.o.objective !== false) HHud.setObjective('', []); } catch (e) {}
+    try { if (window.HHud && HHud.setObjective && S.o.objective !== false) HHud.setObjective('', []); if (window.HHud && HHud.hideBanner && S.o.banners !== false) HHud.hideBanner(); } catch (e) {}
     S = null; HRide.active = false; HRide.phase = 'off';
     for (const l of HRide._listeners.slice()) if (l.type === 'close') { try { l.fn({ type: 'close', ev: 'close' }); } catch (e) {} }
   };
@@ -1484,7 +1497,7 @@
   HRide.reset = function (o) { if (!S) return false; o = o || {}; const c = S.car, P = S.mode === 'wash' ? S.path : S.path; let x, z, h;
     if (o.at && o.at.x !== undefined) { x = o.at.x; z = o.at.z; h = o.at.h || 0; } else if (o.x !== undefined) { x = o.x; z = o.z; h = o.h || 0; }
     else { const s = o.s !== undefined ? o.s : (o.at && o.at.s !== undefined ? o.at.s : S.resetAt.s), a = P.at(clamp(s, 2, P.len - 5)); x = a.x; z = a.z; h = a.h; }
-    c.x = x; c.z = z; c.h = h; c.y = gY(x, z); c.vx = Math.sin(h) * (S.mode === 'wash' ? 8 : 0); c.vz = Math.cos(h) * (S.mode === 'wash' ? 8 : 0); c.vy = 0; c.w = 0; c.air = false; c.tumble = null; c.vf = S.mode === 'wash' ? 8 : 0;
+    const v0 = o.speed !== undefined ? +o.speed : (S.mode === 'wash' ? 8 : 0); c.x = x; c.z = z; c.h = h; c.y = gY(x, z); c.vx = Math.sin(h) * v0; c.vz = Math.cos(h) * v0; c.vy = 0; c.w = 0; c.air = false; c.tumble = null; c.vf = v0;
     if (S.dead || o.wreck) { S.dead = false; S.hp = Math.max(S.hp, 0.6); try { c.rig.setDamage((1 - S.hp) * 0.9); } catch (e) {} for (const e of S.foes.slice()) if (e.alive && hyp(e.car.x - x, e.car.z - z) < 60) { e.lost = true; } S.lowSaid = false; }
     S.cam.snap = true; S.cam.yaw = h; emit('reset', { x, z, s: S.pathS }); return true; };
   HRide.timer = (sec, tag) => { if (!S) return false; S.timer = sec > 0 ? { t: sec, tag: tag || null } : null; return true; };
@@ -1501,7 +1514,7 @@
       const order = ['start', 'bikes1', 'van1', 'bikes2', 'ramp1', 'cars', 'cars2', 'scaf', 'tooth', 'tech', 'ramp2', 'ramp2b', 'tun1', 'tun2']; const zs = { start: 0, bikes1: 560, van1: 700, bikes2: 900, ramp1: WZ.ramp1 - 90, cars: 1250, cars2: 1420, scaf: WZ.scaf - 110, tooth: 1740, tech: 1880, ramp2: WZ.ramp2 - 80, ramp2b: WZ.ramp2 + 60, tun1: 2420, tun2: WZ.tun0 + 40 };
       for (const k of order) if (zs[k] < Z[phase] - 1 && k !== 'start') S.script.done[k] = true; S.cpI = Math.floor(s / 350); return true; }
     const Sx = { drive: 0, juice: S.juice ? S.juice.s : 200, bus: S.bus ? S.bus.s0 - 150 : 700, shoot: S.shoot ? S.shoot.s0 - 160 : 1200, arrive: S.cline.len - 40 }; if (Sx[phase] === undefined) return false;
-    const s = clamp(Sx[phase], 2, S.cline.len - 5), a = S.cline.at(s); HRide.reset({ x: a.x - a.dz * LANE_R, z: a.z + a.dx * LANE_R, h: a.h }); return true; };
+    const s = clamp(Sx[phase], 2, S.cline.len - 5), a = S.cline.at(s); HRide.reset({ x: a.x - a.dz * laneBaseAt(s), z: a.z + a.dx * laneBaseAt(s), h: a.h }); return true; };
   HRide.win = function () { if (!S) return false; if (S.mode === 'wash') { if (!S.script.gate) { HRide.goto('outro'); if (S.gate) { S.gate.state = 'down'; S.gate.mesh.position.y = S.gate.y1; S.gate.obs.on = true; scriptEv('gateDown'); } } S.script.done.end = false; return true; }
     const a = S.cline.at(S.cline.len - 3); HRide.reset({ x: S.goal.x, z: S.goal.z, h: a.h }); return true; };
   HRide.lose = function (kind) { if (!S) return false; kind = kind || 'wreck'; if (kind === 'wreck') { const g = HRide.T.god; HRide.T.god = false; hurtUs(2, 'test'); HRide.T.god = g; return true; }
@@ -1509,10 +1522,9 @@
   // contact-sheet cameras: 'chase' 'far' 'hood' 'gunner' 'front' 'side' 'rear' 'top' 'low' 'q34' 'wheel' (null = back to play)
   HRide.shot = function (name) { if (!S) return false; if (!name) { S.shot = null; S.cam.snap = true; return true; }
     if (name === 'chase' || name === 'far' || name === 'hood') { S.shot = null; if (S.seat === 'gunner') HRide.seat('driver', true); S.cam.mode = name; S.cam.snap = true; return true; } if (name === 'gunner') { S.shot = null; return HRide.seat('gunner', true); }
-    const c = S.car, h = c.h, fw = [Math.sin(h), Math.cos(h)], lf = [Math.cos(h), -Math.sin(h)];
-    const V = { front: [fw[0] * 11, 2.2, fw[1] * 11, 45], side: [lf[0] * 10, 1.8, lf[1] * 10, 45], rear: [-fw[0] * 12 + lf[0] * 4, 3, -fw[1] * 12 + lf[1] * 4, 48], top: [fw[0] * 2 + 0.01, 24, fw[1] * 2, 50], low: [fw[0] * 7 - lf[0] * 4, 0.6, fw[1] * 7 - lf[1] * 4, 52],
-      q34: [fw[0] * 9 + lf[0] * 7, 3.2, fw[1] * 9 + lf[1] * 7, 45], wheel: [-lf[0] * 3.4 + fw[0] * 1.6, 1.0, -lf[1] * 3.4 + fw[1] * 1.6, 55], high: [-fw[0] * 30, 22, -fw[1] * 30, 50] }[name];
-    if (!V) return false; S.shot = { pos: [c.x + V[0], c.y + V[1], c.z + V[2]], look: { x: c.x, y: c.y + 1.1, z: c.z }, fov: V[3], ease: 0 }; S.cam.shotSnap = true; return true; };
+    // [forward, up, left, fov] in the car's frame: the camera rides along
+    const V = { front: [11, 2.2, 0, 45], side: [0, 1.8, 10, 45], rear: [-12, 3, 4, 48], top: [2, 24, 0.01, 50], low: [7, 0.6, -4, 52], q34: [9, 3.2, 7, 45], wheel: [1.6, 1.0, -3.4, 55], high: [-30, 22, 0, 50] }[name];
+    if (!V) return false; S.shot = { rel: V, fov: V[3], ease: 0 }; S.cam.shotSnap = true; return true; };
   HRide.debug = () => S;
 
   window.HRide = HRide;
