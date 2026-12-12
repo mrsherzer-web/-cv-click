@@ -108,7 +108,7 @@
     if (v) for (const n in v) r = r.split('{' + n + '}').join(v[n]);
     return r;
   }
-  const touch = () => !!(window.Input && Input.touchMode);
+  const touch = () => !!(typeof Input !== 'undefined' && Input.touchMode);   // Input is a top-level const (not on window)
   // a line key with an optional touch variant (key + 'T')
   const txi = k => tx(touch() && STR[k + 'T'] ? k + 'T' : k);
 
@@ -116,7 +116,9 @@
   const F = () => window.HFly;
   function sfx(n, o) { try { if (window.HAudio && HAudio.sfx) HAudio.sfx(n, o || {}); } catch (e) {} }
   function music(name, k) { try { if (window.HAudio && HAudio.music) { if (K && K.music !== name) { HAudio.music(name); K.music = name; } if (k !== undefined && HAudio.musicIntensity) HAudio.musicIntensity(k); } } catch (e) {} }
-  function hud(fn) { try { if (window.HHud && HHud.$ && HHud.ready !== false) fn(HHud); } catch (e) {} }
+  // Heist, HHud and Input are top-level consts of their scripts (not window properties): reach them by name
+  const HHUD = () => (typeof HHud !== 'undefined' ? HHud : null), HEIST = () => (typeof Heist !== 'undefined' ? Heist : null);
+  function hud(fn) { try { const h = HHUD(); if (h && h.$ && h.ready !== false) fn(h); } catch (e) {} }
   function emitEv(ev) {
     ev.src = 'sky'; if (!K || !K.o.onEvent) return; try { K.o.onEvent(ev); } catch (e) { console.error('HSky4 onEvent', e); }
   }
@@ -286,7 +288,7 @@
   Object.defineProperty(SK, 'T', { enumerable: true, get: () => T, set: v => { Object.assign(T, v || {}); } });
 
   SK.open = function (H, o) {
-    H = H || window.Heist; o = o || {};
+    H = H || HEIST(); o = o || {};
     if (!window.HFly || !window.HLA || !H || !H.renderer) return false;
     if (K) SK.close();
     const seg = SEGS[o.seg] ? o.seg : 'takeoff', q = ['high', 'med', 'low'].indexOf(o.quality) >= 0 ? o.quality : (['high', 'med', 'low'].indexOf(H.q) >= 0 ? H.q : 'high');
@@ -550,7 +552,7 @@
     while (fl.count('lesson') > 0) { const n = fl.count('lesson'); if (n !== left) { left = n; nestObj(); talk([['hadar', 'sk_p4']]); } yield; }
     tip(null);
     talk([['nehorai', 'sk_p5', R], ['sunny', 'sk_p6', R]]);
-    fl.pad({ id: 'ow', x: OW.x, y: OW.y, z: OW.z, r: 9, need: 'land', hold: 0.8, tag: 'pickup' });
+    fl.pad({ id: 'ow', x: OW.x - 4, y: OW.y, z: OW.z, r: 12, need: 'land', hold: 0.8, tag: 'pickup' });   // the roof is x 199..231, z -109..-81: a 12 m ring fits
     objective('sk_o_pick', [{ t: tx('sk_o_nestsD'), done: true }, { t: tx('sk_o_pickL') }], [OW.x, OW.y, OW.z], 12);
     tip('land', 14);
     let landSaid = false;
@@ -848,7 +850,7 @@
   SK.goto = function (seg, cp) {
     if (K && K.flyOpen && K.seg === seg) { const s = SEGS[seg]; if (s.cps.indexOf(cp) < 0) return false; if (K.failed) { K.failed = null; K.autoRetry = 0; ui.card(null); try { F().freeze(false); F().hud(true); } catch (e) {} }
       if (seg === 'airwar' && cp === 'jobs' && !K.jobsSaved) K.jobsSaved = newJobs(); goCp(cp, 'jump'); return true; }
-    const o = Object.assign({}, K ? K.o : {}, { seg, cp }); const H = K ? K.H : window.Heist; return SK.open(H, o);
+    const o = Object.assign({}, K ? K.o : {}, { seg, cp }); const H = K ? K.H : HEIST(); return SK.open(H, o);
   };
   SK.win = function () {
     if (!K) return false; const fl = F();
