@@ -1573,7 +1573,8 @@
     if (rest) { L.p.y = cy + half + L.hang; if (L.v.y < 0) L.v.y = 0; const f = Math.exp(-5 * dt); L.v.x *= f; L.v.z *= f; }
     const thr = rest ? 3.5 : 2.6; if (impact > thr && L.hitT <= 0) slingHit((impact - thr) * 0.035, cx, cy - half, cz, impact, rest === 'ground' ? 'ground' : rest ? 'roof' : 'wall');
     // delivered: resting inside a zone, slow
-    if (rest && hyp(L.v.x, L.v.y, L.v.z) < 2 && L.state !== 'delivered') { for (const z of L.zones) if (hyp(cx - z.x, cz - z.z) < z.r && Math.abs(cy - half - z.y) < 2.5) { L.state = 'delivered'; S.slAttached = false; L.drop = false; sfx('hookClunk', { x: cx, y: cy, z: cz, open: true }); emit('sling', { state: 'delivered', hp: L.hp, x: cx, y: cy - half, z: cz }); hudToast(tx('fl_delivered')); return; }
+    // a load that was lost (broken / cut) and fell is never 'delivered', even if it comes to rest inside the zone (flyqa)
+    if (rest && hyp(L.v.x, L.v.y, L.v.z) < 2 && L.state !== 'delivered') { if (!L.lostPending) for (const z of L.zones) if (hyp(cx - z.x, cz - z.z) < z.r && Math.abs(cy - half - z.y) < 2.5) { L.state = 'delivered'; S.slAttached = false; L.drop = false; sfx('hookClunk', { x: cx, y: cy, z: cz, open: true }); emit('sling', { state: 'delivered', hp: L.hp, x: cx, y: cy - half, z: cz }); hudToast(tx('fl_delivered')); return; }
       if (L.state === 'dropped') { L.state = 'down'; emit('sling', { state: 'down', hp: L.hp, x: cx, y: cy - half, z: cz }); } }
   }
   function slingHit(k, x, y, z, imp, what) {
