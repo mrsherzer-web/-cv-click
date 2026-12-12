@@ -1,8 +1,75 @@
-/* HLA (window.HLA): chapter 3, mission 4 "LOS ANGELES" — the one coherent Los Angeles that is flown over and driven through
+/* HLA (window.HLA): chapter 3, mission 4 "LOS ANGELES" - the one coherent Los Angeles that is flown over and driven through
    (LA_SPEC.md, B6). three.js r128 (Heist.T), no imports, no external assets: everything is procedural (canvas textures,
-   geometry in code) on top of HLAKit (look, fx, props, vehicles, materials) when it is loaded. Hebrew first + English.
+   geometry in code) on top of HLAKit (look, fx, props, vehicles, materials). Hebrew first + English (I18N la_*).
    Everything here is invented (names, signs, liveries); only the general geography of the basin is real.
-   (The full API as built is documented at the END of this comment block once the step is finished.)
+
+   ======================================================================================= THE API AS BUILT
+   HLA.build(H, { preset = 'dusk', q = H.q, onProgress(k 0..1) }) -> Promise<world>
+     A generator run in slices of <= 9 ms (setTimeout between): the layout once per page (blocks, hills, landmarks, colliders,
+     roads, pads), then per renderer the textures (the city bake + the night light bake), the terrain, the wash, the sea,
+     the horizon, the city tiles, the freeways, the landmarks, the lights, the traffic, the near detail, the look
+     (HLAKit.look(scene, preset, { shadow, far: 16000 })), and renderer.compile. About 2-3 s on a desktop, 730 steps.
+     Idempotent: a second call while built returns the same world (applies preset / q only); a call while building returns
+     the same promise. Adds world.scene to H.extraScenes. Needs HLAKit (lakit.js) loaded first.
+   world (the B4 adapter, the shape HFly.testWorld has):
+     scene, view { near: 1, far: 16000 }, look (the HLAKit look: interior, update, sunDir...), bounds { minX, minZ, maxX,
+     maxZ: +-3500, ceil: 900 }, lm (= HLA.LM), pads [{ id, x, y, z, r, hover? }] (tower, overwatch, garage, canyon, orchid
+     (hover only, over the greenhouse roof), ship, airport), roads { nodes [{ x, y, z }], edges [{ a, b, w, kind: street |
+     boulevard | freeway | wash }], route(ax, az, bx, bz, { avoid }) -> [[x, y, z]...] (A*), nearest(x, z) },
+     ground(x, z) (terrain / street / wash bed / sea surface; never a deck or roof), solids(x, z, r, out) -> colliders
+     { minX, minZ, maxX, maxZ, y0, y1, flat, kind }, ray(o, d, max) -> one reused { t, x, y, z, nx, ny, nz, mat, col } | null
+     (mat: concrete | metal | glass | dirt | sand | water | plant ...), minimap(ctx, { x, z, r, heading, size }) (blits a
+     pre-rendered map), update(dt, focus, camera) (tile / tree / palm culling, the near detail round the camera, traffic,
+     the wheel, the airliners, skirmishes, the POD lift), dispose() (a no-op: only HLA.dispose() frees the map),
+     jet { group, x, y, z, h, move(x, y, z, h, pitch (+ = nose up), roll), park() } (Gefen's 4X-GEF on the apron; its
+     colliders are on only while it is parked), cols (all colliders), q, preset, la: true.
+   HLA.dispose() / HLA.stop()   frees everything the map made (scene, look, fx, textures, geometry, materials, kit objects
+     made for it) and takes the scene out of H.extraScenes. Two build / dispose cycles leave the kit's lists as they were.
+   HLA.setTime(preset, seconds)   through the look (presets of HLAKit.PRESETS: dawn morning noon golden dusk night); also
+     sets the traffic density for the hour. HLA.setQuality(q) (near radius, culling ranges; the geometry stays as built).
+   HLA.traffic(density 0..2) -> density   the freeways' flowing traffic (white heads / red tails at night) + near cars.
+   HLA.orchidRoof(open) -> the POD prop | null   the greenhouse roof blown (glass gone, shards on the floor, its collider
+     off) and the POD rising on its lift to the roof line in 6 s; orchidRoof(false) puts all back.
+   HLA.skirmish(x, z, { a, b, n = 8, r = 30 }) -> { stop(), active }   cosmetic street battle: n fighters in faction colours
+     (jackal / cobra / gardener / police) in one instanced mesh, tracers, muzzle flashes, smoke + fire from a burning
+     wreck (kit 'wreck', a pool of 4), an explosion every 9-19 s. Nobody is hurt.
+   HLA.film(name, t seconds) -> one reused { pos: [x, y, z], look: [x, y, z], fov, subject, done, dur, name }
+     names (HLA.films): approach (22 s; subject = the jet's path down the 3-degree slope onto the runway, touchdown at
+     14 s, roll-out: { x, y, z, h, pitch, roll }, feed it to world.jet.move), downtown, hills, port, coast, wash (12 s;
+     subject null). Passes straight to HFly.cam(). HLA.jetPath(t) is the subject alone.
+   HLA.backdrop(scene, { from = 'tower' (an LM key) | [x, y, z], preset, size = 512, y = 12 }) -> cube texture (HalfFloat,
+     linear), also set as scene.background when a scene is given; the last capture is kept until dispose.
+   HLA.LM (the landmark table of Shared conventions, exact; extras: greenhouse, runwayX, yardSize, freeway7, sunwheel,
+     skybridge, stadium, centuryCity), HLA.BOUNDS, HLA.T { fast, bot, god }, HLA.active, HLA.phase ('off' | 'building' |
+     'ready'), HLA.world, HLA.stats() -> { tiles (visible), boxes, towers, cols, palms, trees, lamps, cars, steps, roads },
+     HLA.minimap, HLA.update, HLA.ground / solids / ray / washD / washX / footZ / coastX / fwyNear (map functions).
+
+   THE MAP (7 x 7 km + a horizon ring to 16.5 km): the flat basin on a 100 m street grid (arterials every 6th street,
+     ~30k buildings in 700 m tile meshes + 4 always-drawn skyline meshes), downtown (61 towers, 11 silhouettes, crown lights,
+     pads, COBRA TOWER from HTower.PLAN with slabs, core, pad and crane), Century City, the hills to the north with 5 ridge
+     roads and villas, the canyon to the LZ, THE ORCHID + greenhouse + POD, the sign, the observatory, THE 99 and THE 7
+     freeways with an interchange, THE WASH (concrete channel, low-flow water, bridges, the yard's ramp), JACKAL SALVAGE
+     from HYard.PLAN, the garage, the rail yard, the stadium (THE BOWL), the golf course, the port (quay, gantry cranes,
+     containers, the GOLDEN PELICAN with its pad), the coast (beach, surf, the pier with the SUNWHEEL), the airport
+     (runway, apron, terminal, tower, hangars, the jet), billboards, far ranges, three airliners far away.
+     Far: a 2048 px bake of the whole map + a night light bake (sodium / LED / windows); near (within 3.2 x the near radius):
+     the street grid drawn analytically in the ground shader (asphalt, lane paint, crosswalks, stop bars, kerbs, parkway
+     strips, lamp pools). Facades by shader (window grids by style, lit at random at night, shop bands).
+     Street level (camera under 110 m high / 80 m med-low): the kit's lamps, LED lamps, signals, fan palms, jacarandas,
+     parked cars, cars driving the grid; the far LOD palms / trees step aside where the real ones stand.
+
+   DIFFERENCES FROM THE SPEC (what callers must know)
+   - build slices are <= 9 ms (spec: <= 12). A second build() also applies q.
+   - film(name, t): t is in seconds; the result also carries dur and name; 'coast' and 'wash' are extra paths.
+   - backdrop(scene, o): o.size and o.y (metres above the landmark) are extra; `from` also takes [x, y, z].
+   - world.jet.move takes pitch (nose up +) and roll; world.jet.park() puts it back on its stand.
+   - skirmish: no fleeing traffic; fighters are simple instanced figures (no rigs).
+   - Near the ground: no people on the sidewalks, no bus stops; storefronts are the shop band of the facade shader (lit
+     at night), no readable shop signs. Building colliders are boxes (towers: their bounding prisms).
+   - Facades have no parallax interiors (a lit / unlit window grid with blinds); the marine layer is the look's haze.
+   - The day / night light switch is the kit's lamp level (HLAKit.U.lamp); there are no real lights in the map (fx owns
+     the 4 / 2 / 0 point lights).
+   - Measured (stepped headless Chromium, software GL, 960 x 540; frame ms there are not GPU numbers): see BUDGETS below.
 */
 (function () {
   'use strict';
@@ -587,9 +654,9 @@
       if ((k++ % 5) === 2 || f.y[i] < 1) { const g = nearGrid(f.sp.x[i], f.sp.z[i], 160); if (g >= 0) edge(n, g, 8, 'freeway'); } } }
     // the wash: its bed from the culvert to the harbour mouth; in at the yard ramp, out at the bridges' ends every ~1.2 km
     { let prev = -1; for (let z = Math.ceil(LM.wash[0][1] / 100) * 100; z <= 3100; z += 100) { const x = washX(z), n = node(x, z, -WASH.depth + 0.1); if (prev >= 0) edge(prev, n, 40, 'wash'); prev = n;
-      if (Math.abs(z - 500) < 50) { const top = node(LM.yard.x - 55 + 6, 548, 0); edge(n, top, 10, 'wash'); const gate = node(LM.yard.x + 55 + 4, LM.yard.z, 0); edge(top, gate, 8, 'street'); } } }
+      if (Math.abs(z - 500) < 50) { const top = node(LM.yard.x - 55 + 6, 548, 0, 'yardRamp'); edge(n, top, 10, 'wash'); const gate = node(LM.yard.x + 55 + 4, LM.yard.z, 0, 'yardGate'); edge(top, gate, 8, 'street'); } } }
     // the yard's street (x = 856) between the grid lines and the gate; the garage's lot; the airport road
-    { const y0 = node(856, 340, 0), y1 = node(856, 440, 0), g = node(LM.yard.x + 55 + 4, LM.yard.z, 0); edge(y0, y1, 12, 'street'); edge(y1, g, 10, 'street');
+    { const y0 = node(856, 340, 0), y1 = node(856, 440, 0), g = node(LM.yard.x + 55 + 4, LM.yard.z, 0, 'yardGate'); edge(y0, y1, 12, 'street'); edge(y1, g, 10, 'street');
       const a = nearGrid(881, 340, 30), b = nearGrid(881, 440, 30); if (a >= 0) edge(y0, a, 12, 'street'); if (b >= 0) edge(y1, b, 12, 'street');
       const ga = node(LM.garage.x, LM.garage.z, 0), gb = nearGrid(1650, 740, 80); if (gb >= 0) edge(ga, gb, 10, 'street');
       const a0 = nearGrid(2381, 1340, 30), a1 = node(2560, 1340, 0), a2 = node(LM.airport.x, LM.airport.z, 0); if (a0 >= 0) edge(a0, a1, 22, 'boulevard'); edge(a1, a2, 22, 'boulevard'); }
@@ -636,8 +703,8 @@
   const keep = x => { R.own.push(x); return x; };
   const QS = { // per tier: what is drawn how far
     high: { tileR: 2600, treeR: 1100, palmR: 2200, carR: 420, cars: 90, city: 2048, lite: 1024, hillF: 12.5, hill: 25, hillFar: 50, near: 260, people: true, nearR: 230 },
-    med: { tileR: 1800, treeR: 750, palmR: 1500, carR: 300, cars: 50, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
-    low: { tileR: 1250, treeR: 480, palmR: 950, carR: 200, cars: 24, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
+    med: { tileR: 1800, treeR: 600, palmR: 1500, carR: 300, cars: 36, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
+    low: { tileR: 1250, treeR: 420, palmR: 950, carR: 200, cars: 16, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
   };
   const qs = () => QS[R.q] || QS.high;
   // the tiling noise (R coarse, G medium, B fine, A cells): 256 x 256, repeat, mipmapped
@@ -707,8 +774,8 @@
     c.strokeStyle = '#66656a'; c.lineCap = 'round'; c.lineJoin = 'round';
     const line = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = Math.max(0.8, w * kx); c.beginPath(); pts.forEach((p, k) => { if (k) c.lineTo(X(p[0]), Z(p[1])); else c.moveTo(X(p[0]), Z(p[1])); }); c.stroke(); };
     line([[856, 340], [856, 440], [LM.yard.x + 60, LM.yard.z]], 12, '#68676a'); line([[2381, 1340], [2560, 1340], [LM.airport.x, LM.airport.z]], 22, '#5a5a5b');
-    for (const hr of L.hroads) line(hr.path.map(p => [p[0], p[2]]), hr.w + 2, '#8c8577');
-    for (const hr of L.hroads) line(hr.path.map(p => [p[0], p[2]]), hr.w - 1, '#6e6c69');
+    for (const hr of L.hroads) line(hr.path.map(p => [p[0], p[2]]), hr.w + 2, '#6c665b');
+    for (const hr of L.hroads) line(hr.path.map(p => [p[0], p[2]]), hr.w - 1, '#4c4b48');
     yield 'bake';
     // 4. the wash (concrete, the low-flow channel), the freeways (under the decks: their shadow line), the yard ramp
     { for (let z = WASH.z0; z < WASH.z1; z += 3) { const x = washX(z), ca = WASH.ca[z - WASH.z0]; rect(x - WASH.lip / ca, z, x + WASH.lip / ca, z + 3, '#c2beb2'); rect(x - WASH.bed / ca, z, x + WASH.bed / ca, z + 3, '#b0aca2'); rect(x - WASH.low / ca, z, x + WASH.low / ca, z + 3, '#4a5a52'); } }
@@ -1053,7 +1120,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     const P = [], I = [], prof = [-56, -45, -WASH.lip - 1.5, -WASH.lip, -WASH.half, -30, -WASH.bed, -12, -WASH.low - 1.2, -WASH.low, -1.5, 0, 1.5, WASH.low, WASH.low + 1.2, 12, WASH.bed, 30, WASH.half, WASH.lip, WASH.lip + 1.5, 45, 56];
     const n = prof.length, z0 = Math.ceil(LM.wash[0][1]), z1 = Math.min(HB.z + 30, WASH.z1); let rows = 0;
     const W = [], WI = [];
-    for (let z = z0; z <= z1; z += 6) { const xc = washX(z), ca = WASH.ca[clamp(z - WASH.z0, 0, WASH.ca.length - 1)];
+    const dzW = R.q === 'high' ? 6 : 9; for (let z = z0; z <= z1; z += dzW) { const xc = washX(z), ca = WASH.ca[clamp(z - WASH.z0, 0, WASH.ca.length - 1)];
       for (const d of prof) { const x = xc + d / ca; let y = ground(x, z); if (Math.abs(d) > WASH.lip + 0.1) y = ground0(x, z) - 0.03; if (z > HB.z && y < SEA_Y) y = Math.max(y, -12); P.push(x, y, z); }
       const lowY = (z < -1300 ? hillAt(xc, z) : 0) - WASH.depth - 0.32; W.push(xc - (WASH.low + 0.6) / ca, z > HB.z - 80 ? SEA_Y : lowY, z, xc + (WASH.low + 0.6) / ca, z > HB.z - 80 ? SEA_Y : lowY, z);
       if (rows) { const a = (rows - 1) * n, b = rows * n; for (let k = 0; k < n - 1; k++) I.push(a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1); const wa = (rows - 1) * 2, wb = rows * 2; WI.push(wa, wb, wb + 1, wa, wb + 1, wa + 1); }
@@ -1273,7 +1340,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       g.col('#d8a020').rm(0.5, 0.2).box(sh.x + 96, sh.deck, sh.z, 8, 30, 10); g.col('#1c1c1e').box(sh.x + 96, sh.deck + 30, sh.z, 8.2, 2, 10.2);
       padMark(g, sh.x, sh.deck + 0.03, sh.z, 11); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; pt(sh.x + Math.cos(a) * 13, sh.deck + 0.3, sh.z + Math.sin(a) * 13, AMBER, 0.6, 0); }
       pt(sh.x + 96, sh.deck + 33, sh.z, RED, 1.2, 2, 0.5); pt(sh.x0, sh.deck + 8, sh.z, WHITE, 1.2, 0); for (let k = 0; k < 5; k++) pt(sh.x + 62 + k * 7, sh.deck + 22.4, sh.z - 14.4, SOD, 0.8, 0);
-      const nm = K.neon(tx('la_ship'), '#ffd27a', { size: 2.4, back: false }); nm.position.set(sh.x + 60, sh.deck - 4.5, sh.z + sh.beam / 2 + 0.25); R.scene.add(nm); R.land.push(nm);
+      const nm = kitOwn(() => K.neon(tx('la_ship'), '#ffd27a', { size: 2.4, back: false })); nm.position.set(sh.x + 60, sh.deck - 4.5, sh.z + sh.beam / 2 + 0.25); R.scene.add(nm); R.land.push(nm);
       const nm2 = nm.clone(); nm2.position.set(sh.x + 60, sh.deck - 4.5, sh.z - sh.beam / 2 - 0.25); nm2.rotation.y = PI; R.scene.add(nm2); R.land.push(nm2); }
     yield 'land';
     // ---- the pier and the SUNWHEEL (the wheel turns: its own group)
@@ -1339,9 +1406,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const br = K.geo(); br.col('#d8e4e8').rm(0.1, 0.2); const rr = rng(5); for (let k = 0; k < 26; k++) { const x = fx0 + rr() * gh.w, z = fz0 + rr() * gh.d, s = 0.6 + rr() * 1.6; br.push().tr(x, gh.y + 0.05, z).ry(rr() * TAU).box(0, 0, 0, s, 0.04, s * 0.6).pop(); }
       const bm = K.mesh(br, 'paint'); bm.visible = false; bm.userData.rlSkip = true; R.scene.add(bm); R.ghDebris = bm; R.land.push(bm);
       g.col('#5a5c5e').rm(0.6, 0.5).box(gh.x, gh.y - 0.6, gh.z, 6, 0.6, 6);
-      try { const pod = K.prop('pod'); const pg = pod.group || pod; pg.position.set(gh.x, gh.y, gh.z); R.scene.add(pg); R.pod = pod; R.podG = pg; R.land.push(pg); } catch (e) { console.error(e); }
+      try { const pod = kitOwn(() => K.prop('pod')); const pg = pod.group || pod; pg.position.set(gh.x, gh.y, gh.z); R.scene.add(pg); R.pod = pod; R.podG = pg; R.land.push(pg); } catch (e) { console.error(e); }
       // the sign of the club (neon) and the drive's lights
-      const sg = K.neon('THE ORCHID', '#ff7ad8', { size: 3.2, back: true }); sg.position.set(o.x - 3, y0 + 12.5, o.z + 40.6); R.scene.add(sg); R.land.push(sg);
+      const sg = kitOwn(() => K.neon('THE ORCHID', '#ff7ad8', { size: 3.2, back: true })); sg.position.set(o.x - 3, y0 + 12.5, o.z + 40.6); R.scene.add(sg); R.land.push(sg);
       for (let k = 0; k < 12; k++) pt(o.x - 44 + k * 7.6, y0 - 2.2, o.z + 61, [2.6, 1.4, 2.8], 0.8, 0); for (let k = 0; k < 6; k++) pt(fx0 + k * gh.w / 5, eave + 0.2, fz0 - 0.2, [2.4, 2.2, 1.8], 0.5, 0); }
     // ---- the canyon LZ: a dirt clearing with flares; the observatory; the sign
     { const lz = S.lz; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3; pt(lz.x + Math.cos(a) * 15, lz.y + 0.4, lz.z + Math.sin(a) * 15, [3.2, 0.6, 0.2], 0.9, 1); }
@@ -1475,9 +1542,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null };
   // instanced meshes with instance colours get their own copy of the kit's paint: in three.js r128 a material's program does not follow
   // instanceColor, so sharing one material between coloured and plain instanced meshes (the kit's scatters) breaks the plain ones
+  // what a kit call makes for this one object (a neon sign, the POD): freed by dispose() (the kit's shared caches are left alone)
+  function kitOwn(fn) { const K = kit(), g0 = K._geos.length, m0 = K._mats.length, t0 = K._texs.length, r = fn(), cached = new Set(Object.values(K._matC || {}));
+    R.kitOwn = (R.kitOwn || []).concat(K._geos.slice(g0), K._mats.slice(m0).filter(m => !cached.has(m)), K._texs.slice(t0)); return r; }
   function paintI() { const K = kit(); return R.paintI || (R.paintI = K.material('paint', { rough: 0.913 })); }
   function capScatter(name, opts, n) { const K = kit(), list = []; for (let i = 0; i < n; i++) list.push({ name, x: 0, y: -500, z: 0, opts }); const g = K.scatter(list);
-    g.children.forEach(im => { im.frustumCulled = false; im.count = 0; im.userData.rlSkip = true; }); g.name = 'la-near-' + name; g.visible = false; R.scene.add(g); (R.scatters || (R.scatters = [])).push(g); NR.groups.push(g); g.userData.cap = n; return g; }
+    g.children.forEach(im => { im.frustumCulled = false; im.count = 0; im.userData.rlSkip = true; if (R.q !== 'high') im.castShadow = false; }); g.name = 'la-near-' + name; g.visible = false; R.scene.add(g); (R.scatters || (R.scatters = [])).push(g); NR.groups.push(g); g.userData.cap = n; return g; }
   const _N = { M: null, P: null, Q: null, S: null, UP: null };
   function restoreLOD() { for (const d of NR.dirty) { d[0].instanceMatrix.array.set(d[1]); d[0].instanceMatrix.needsUpdate = true; } NR.dirty.length = 0; }
   function fillScatter(g, items) { const M = _N.M, P = _N.P, Q = _N.Q, S = _N.S, n = Math.min(items.length, g.userData.cap);
@@ -1494,7 +1564,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const im = new T.InstancedMesh(geo, paintI(), Math.round(260 * k)); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-near-parked'; im.visible = false; R.scene.add(im); NR.park = im;
       im.setColorAt(0, new T.Color(1, 1, 1)); }
     // driving cars: the kit's vehicle LOD, one InstancedMesh per kind
-    NR.dk = []; for (const kd of ['sedan', 'suv', 'van']) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, Math.round(8 * k) + 1); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.userData.rlSkip = true; m.name = 'la-near-cars-' + kd; m.visible = false; m.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(m); NR.dk.push({ m, cols: v.colors }); }
+    NR.dk = []; for (const kd of ['sedan', 'suv', 'van']) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, Math.round(8 * k) + 1); m.count = 0; m.frustumCulled = false; m.castShadow = R.q === 'high'; m.userData.rlSkip = true; m.name = 'la-near-cars-' + kd; m.visible = false; m.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(m); NR.dk.push({ m, cols: v.colors }); }
     const nD = Math.round(22 * k); for (let i = 0; i < nD; i++) NR.drive.push({ ax: 0, along: 0, c: 0, lane: 0, dir: 1, v: 9 + Math.random() * 5, kind: i % 3, col: Math.random(), on: false });
   }
   const PALC = ['#e8e8e8', '#1c1c1e', '#7a7f86', '#a01e1e', '#1e3a6a', '#c8c0b0', '#2a4a3a', '#d0a040'];
@@ -1502,7 +1572,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     const R2 = Rn * Rn, lamps = [], leds = [], palms = [], sa = [], sb = [], lp = L.lampPos;
     for (let i = 0; i < lp.length; i += 4) { const dx = lp[i] - cx, dz = lp[i + 1] - cz; if (dx * dx + dz * dz > R2) continue; (lp[i + 2] > 0.5 ? leds : lamps).push({ x: lp[i], y: ground(lp[i], lp[i + 1]), z: lp[i + 1], h: lp[i + 3] }); }
     for (const p of L.palms) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz > R2) continue; palms.push({ x: p.x, y: p.y, z: p.z, h: p.s * TAU, s: p.h / 20 }); }
-    const trees = [], RT = Math.min(Rn, 140); for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; trees.push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9 }); }
+    const trees = [], RT = Math.min(Rn, R.q === 'low' ? 90 : 140); for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; trees.push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9 }); }
     // signals at the arterial crossings
     const i0 = Math.ceil((cx - Rn - GRID.x0) / GRID.s), i1 = Math.floor((cx + Rn - GRID.x0) / GRID.s), j0 = Math.ceil((cz - Rn - GRID.z0) / GRID.s), j1 = Math.floor((cz + Rn - GRID.z0) / GRID.s);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (!(artX(i) || artZ(j))) continue; if (!L.hsAt(i, j) && !L.hsAt(i - 1, j)) continue; if (!L.vsAt(i, j) && !L.vsAt(i, j - 1)) continue;
@@ -1530,10 +1600,11 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     d.on = false;
   }
   function nearTick(dt, cam) {
-    if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < 160 && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
+    if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
-    if (R.yardSc) R.yardSc.visible = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2 < 1500 * 1500;
+    if (R.yardSc) R.yardSc.visible = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2 < (R.q === 'high' ? 1100 : 650) ** 2;
+    if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
     if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
     if (!on) return; const Rn = Q.nearR;
     if ((cx - NR.cx) ** 2 + (cz - NR.cz) ** 2 > 35 * 35) { NR.cx = cx; NR.cz = cz; nearRefresh(cx, cz, Rn); }
@@ -1560,9 +1631,13 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
 
   /* ======================================================================= cosmetic street battles: tracers, muzzle flashes, smoke and the odd
      blast between two sides at a spot (nobody is hurt: they are seen from the air) */
-  const SK = [];
+  const SK = [], FAC = { jackal: '#d0a03a', cobra: '#b8282a', gardener: '#3a8a40', police: '#2a4a9a' };
+  function figMesh() { if (R.figs) return R.figs; const K = kit(), T = TH, g = K.geo(); g.col('#ffffff').rm(0.8, 0).box(-0.1, 0, 0, 0.16, 0.86, 0.22).box(0.1, 0, 0, 0.16, 0.86, 0.22).box(0, 0.86, 0, 0.5, 0.62, 0.3).box(0, 1.5, 0, 0.21, 0.24, 0.23); g.col('#202020').box(0.3, 1.18, 0.25, 0.08, 0.08, 0.7);
+    const geo = g.build(); keep(geo); const im = new T.InstancedMesh(geo, paintI(), 96); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.rlSkip = true; im.name = 'la-fighters'; im.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(im); return R.figs = im; }
   function skirmTick(dt) {
+    if (R.figs && !SK.length) R.figs.count = 0;
     if (!SK.length || !R.scene) return; const K = kit(); if (!K) return; const fx = K.fx(R.scene);
+    const fm = figMesh(), M = _N.M || new TH.Matrix4(), C = new TH.Color(); let nf = 0;
     for (let i = SK.length - 1; i >= 0; i--) { const s = SK[i]; if (s.stopped) { SK.splice(i, 1); continue; } s.t += dt; s.acc += dt * s.n * 1.4;
       while (s.acc > 1) { s.acc -= 1; const A = s.f[(Math.random() * s.f.length) | 0], Bs = s.f.filter(q => q[2] !== A[2]); if (!Bs.length) break; const B = Bs[(Math.random() * Bs.length) | 0];
         const y0 = ground(A[0], A[1]) + 1.3, y1 = ground(B[0], B[1]) + 1.0; fx.tracer(A[0], y0, A[1], B[0] + (Math.random() - 0.5) * 3, y1, B[1] + (Math.random() - 0.5) * 3, { color: A[2] ? s.cb : s.ca, speed: 380 });
@@ -1570,7 +1645,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       s.smoke -= dt; if (s.smoke <= 0) { s.smoke = 0.35; fx.burst('smoke', s.x + (Math.random() - 0.5) * 6, ground(s.x, s.z) + 1.5, s.z + (Math.random() - 0.5) * 6, { n: 1, size: 6, speed: 2, life: 5, dir: [0.2, 1, 0], spread: 0.3 }); fx.burst('fire', s.x, ground(s.x, s.z) + 0.8, s.z, { n: 1, size: 2.2, life: 0.7, speed: 1 }); }
       s.boom -= dt; if (s.boom <= 0) { s.boom = 9 + Math.random() * 10; const F = s.f[(Math.random() * s.f.length) | 0]; fx.explosion(F[0] + (Math.random() - 0.5) * 8, ground(F[0], F[1]) + 0.5, F[1] + (Math.random() - 0.5) * 8, { r: 3 }); }
       // the fighters drift between cover spots
-      for (const F of s.f) { F[0] += (Math.random() - 0.5) * dt * 2; F[1] += (Math.random() - 0.5) * dt * 2; } }
+      for (const F of s.f) { F[0] += (Math.random() - 0.5) * dt * 2; F[1] += (Math.random() - 0.5) * dt * 2;
+        if (nf < fm.instanceMatrix.count && _N.P) { const o = s.f.find(q => q[2] !== F[2]) || F, h = Math.atan2(o[0] - F[0], o[1] - F[1]); _N.P.set(F[0], ground(F[0], F[1]), F[1]); _N.Q.setFromAxisAngle(_N.UP, h); _N.S.set(1, 1 + 0.03 * Math.sin(s.t * 9 + F[0]), 1); M.compose(_N.P, _N.Q, _N.S); fm.setMatrixAt(nf, M); C.set(FAC[F[2] ? s.b : s.a] || '#888888'); fm.setColorAt(nf, C); nf++; } } }
+    fm.count = nf; fm.instanceMatrix.needsUpdate = true; if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
   }
 
   /* ======================================================================= the world adapter (B4's shape) and its per-frame update */
@@ -1581,7 +1658,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     cam.updateMatrixWorld(); _fr.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.f.setFromProjectionMatrix(_fr.m);
     const cx = cam.position.x, cz = cam.position.z, hh = Math.max(0, cam.position.y - 60) * 0.6;
     for (const tl of R.tiles) { const d = hyp(tl.x - cx, tl.z - cz) - TILE * 0.7; _fr.s.center.set(tl.x, 30, tl.z); const inF = d < 320 || _fr.f.intersectsSphere(_fr.s);
-      if (tl.mesh) tl.mesh.visible = d < Q.tileR + hh; if (tl.tm) { tl.tm.visible = inF && d < Q.treeR + hh * 0.5; tl.tm.castShadow = d < 60; } if (tl.pm) { tl.pm.visible = inF && d < Q.palmR + hh * 0.5; tl.pm.castShadow = d < 60; } }
+      if (tl.mesh) { tl.mesh.visible = d < Q.tileR + hh; tl.mesh.castShadow = d < (R.q === 'high' ? 120 : 0); } if (tl.tm) { tl.tm.visible = inF && d < Q.treeR + hh * 0.5; tl.tm.castShadow = d < 60; } if (tl.pm) { tl.pm.visible = inF && d < Q.palmR + hh * 0.5; tl.pm.castShadow = d < 60; } }
     const pu = R.mats.points.userData.laU; pu.uPx.value = R.H.renderer.domElement.height / (2 * Math.tan((cam.fov || 60) * PI / 360));
     if (R.mats.mtn && R.scene.fog) { const u = R.mats.mtn.userData.laU; u.uFog.value.copy(R.scene.fog.color); if (R.look && R.look.sunDir) u.uSun.value.copy(R.look.sunDir); }
     trafficTick(dt, cam); nearTick(dt, cam); airTick(dt); skirmTick(dt);
@@ -1593,7 +1670,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     const W = {
       scene: R.scene, view: { near: 1, far: 16000 }, ground, solids, ray, bounds: BOUNDS, pads: L.pads, roads: L.roads, lm: LM, look, minimap, update, H: R.H, q: R.q, la: true,
       jet: { group: R.jet, x: L.set.air.jet.x, y: 0, z: L.set.air.jet.z, h: L.set.air.jet.h,
-        move(x, y, z, h, pitch) { const g = R.jet; if (!g) return; g.position.set(x, y, z); g.rotation.set(pitch || 0, h, 0, 'YXZ'); this.x = x; this.y = y; this.z = z; this.h = h; for (const c of L.set.air.jetCols) c.off = true; } },
+        move(x, y, z, h, pitch, roll) { const g = R.jet; if (!g) return; g.position.set(x, y, z); g.rotation.set(-(pitch || 0), h, roll || 0, 'YXZ'); this.x = x; this.y = y; this.z = z; this.h = h;
+          const j = L.set.air.jet, home = Math.abs(x - j.x) < 0.5 && Math.abs(z - j.z) < 0.5 && Math.abs(y) < 0.3 && Math.abs(h - j.h) < 0.01; for (const c of L.set.air.jetCols) c.off = !home; },
+        park() { const j = L.set.air.jet; this.move(j.x, 0, j.z, j.h, 0, 0); } },
       cols: L.cols, preset: R.preset,
       dispose() {},   // the map is the mission's: only HLA.dispose() frees it
     };
@@ -1620,7 +1699,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = box.build(), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
       R.containers.forEach((c, i) => { M.makeTranslation(c[0], c[1] + (c[4] ? 0 : 0), c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-containers'; R.scene.add(im); R.cont = im; }
-    if (K && L.billboards.length) { const nb = R.q === 'high' ? 26 : R.q === 'med' ? 14 : 7; NR.bb = []; for (let a = 0; a < 4; a++) { const g = capScatter('billboard', { ad: a * 2, lit: true }, nb); g.visible = true; NR.groups.splice(NR.groups.indexOf(g), 1); NR.bb.push(g); } }
+    if (K && L.billboards.length) { const nb = R.q === 'high' ? 26 : R.q === 'med' ? 12 : 5; NR.bb = []; for (let a = 0; a < 4; a++) { const g = capScatter('billboard', { ad: a * 2, lit: true }, nb); g.visible = true; NR.groups.splice(NR.groups.indexOf(g), 1); NR.bb.push(g); } }
     yield 'props';
     // the look
     const look = K ? K.look(R.scene, o.preset || 'dusk', { shadow: { size: 170, depth: 1600, height: 600 }, cityDir: 200, far: 16000 }) : null; R.look = look; R.preset = o.preset || 'dusk';
@@ -1655,9 +1734,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
         for (const sc of R.scatters || []) { try { if (sc.userData.dispose) sc.userData.dispose(); } catch (e) {} }
         R.scene.traverse(o => { if (o.geometry && K && K._geos) { const i = K._geos.indexOf(o.geometry); if (i >= 0 && !o.isInstancedMesh) { K._geos.splice(i, 1); try { o.geometry.dispose(); } catch (e) {} } } });
         if (H && H.extraScenes) { const i = H.extraScenes.indexOf(R.scene); if (i >= 0) H.extraScenes.splice(i, 1); } }
-      for (const x of R.own) { try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
+      for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
-      Object.assign(R, { paintI: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
+      Object.assign(R, { kitOwn: [], paintI: null, figs: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
       HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null });
     },
     stop() { HLA.dispose(); },
@@ -1669,30 +1748,50 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const gh = LM.greenhouse; if (R.podG) { if (open) R.podLift = { k: 0, y0: R.podG.position.y, y1: gh.y + gh.ridge * 0.62 }; else { R.podLift = null; R.podG.position.y = gh.y; } } return R.pod || null; },
     skirmish(x, z, o) { o = o || {}; const n = o.n || 8, r = o.r || 30, f = []; for (let i = 0; i < n; i++) { const side = i & 1, a = Math.random() * TAU, d = r * (0.3 + Math.random() * 0.7); f.push([x + Math.cos(a) * d + (side ? r * 0.5 : -r * 0.5), z + Math.sin(a) * d, side]); }
       const s = { x, z, n, r, f, t: 0, acc: 0, smoke: 0, boom: 4 + Math.random() * 5, ca: o.a === 'cobra' ? '#ff6a5a' : '#ffd27a', cb: o.b === 'cobra' ? '#ff6a5a' : o.b === 'gardener' ? '#9aff7a' : '#ffd27a', stopped: false, a: o.a || 'jackal', b: o.b || 'cobra' };
-      SK.push(s); return { stop() { s.stopped = true; }, get active() { return !s.stopped; } }; },
+      const K = kit(); if (K && R.scene) { R.wrecks = R.wrecks || []; let w = R.wrecks.find(q => !q.userData.busy); if (!w && R.wrecks.length < 4) { w = K.prop('wreck', { kind: R.wrecks.length % 5, rust: 0.5 }); R.scene.add(w); R.wrecks.push(w); }
+        if (w) { w.userData.busy = true; w.visible = true; w.position.set(x, ground(x, z), z); w.rotation.y = Math.random() * TAU; s.wreck = w; } }
+      SK.push(s); return { stop() { s.stopped = true; if (s.wreck) { s.wreck.visible = false; s.wreck.userData.busy = false; s.wreck = null; } }, get active() { return !s.stopped; } }; },
     stats() { const vis = R.tiles ? R.tiles.filter(t => t.mesh && t.mesh.visible).length : 0; return { tiles: vis, boxes: L.boxes ? L.boxes.length : 0, towers: L.towers ? L.towers.length : 0, cols: L.cols ? L.cols.length : 0, palms: L.palms ? L.palms.length : 0, trees: L.trees ? L.trees.length : 0, lamps: L.lampPos ? L.lampPos.length / 4 : 0, cars: TR.n || 0, steps: R.nSteps || 0, roads: L.roads ? L.roads.nodes.length : 0 }; },
   };
-  /* ---- film paths: HLA.film(name, t 0..1) -> one reused { x, y, z, tx, ty, tz, fov } for the story's establishing shots */
+  /* ---- film: HLA.film(name, t seconds) -> one reused { pos: [x, y, z], look: [x, y, z], fov, subject, done, dur } (HFly.cam takes it as
+     it is). Keyframes [x, y, z, lookX, lookY, lookZ] eased between; 'approach' also gives the jet's path down to the runway as subject. */
   const FILM = {
-    approach: [[3300, 520, 2600, 600, 120, 300], [1600, 300, 900, 140, 150, -120], [520, 230, 120, 140, 200, -120]],
-    downtown: [[-260, 180, 260, 100, 140, -100], [60, 150, 230, 140, 170, -120], [330, 190, -40, 40, 150, -150]],
-    hills:    [[-300, 520, -1500, -100, 380, -2850], [-560, 460, -2000, -700, 320, -2560], [-900, 420, -2300, -700, 330, -2560]],
-    port:     [[-200, 160, 2600, 420, 20, 3200], [300, 90, 2860, 420, 16, 3200], [620, 60, 3050, 420, 18, 3200]],
-    coast:    [[-2400, 220, 1200, -3150, 10, 300], [-2900, 120, 800, -3330, 30, 300], [-3000, 60, 500, -3330, 34, 300]],
-    wash:     [[900, 120, -1400, 760, 0, -300], [820, 60, -700, 720, 0, 200], [760, 40, 0, 700, 0, 500]],
+    approach: { dur: 22, k: [[2860, 90, -560, 2950, 50, -380], [2880, 40, 120, 2950, 22, 200], [2880, 12, 480, 2950, 3, 520], [2905, 9, 860, 2950, 4, 700]] },
+    downtown: { dur: 12, k: [[-260, 180, 260, 100, 140, -100], [60, 150, 230, 140, 170, -120], [330, 190, -40, 40, 150, -150]] },
+    hills:    { dur: 12, k: [[-300, 520, -1500, -100, 380, -2850], [-560, 460, -2000, -700, 320, -2560], [-900, 420, -2300, -700, 330, -2560]] },
+    port:     { dur: 12, k: [[-200, 160, 2600, 420, 20, 3200], [300, 90, 2860, 420, 16, 3200], [620, 60, 3050, 420, 18, 3200]] },
+    coast:    { dur: 12, k: [[-2400, 220, 1200, -3150, 10, 300], [-2900, 120, 800, -3330, 30, 300], [-3000, 60, 500, -3330, 34, 300]] },
+    wash:     { dur: 12, k: [[900, 120, -1400, 760, 0, -300], [820, 60, -700, 720, 0, 200], [760, 40, 0, 700, 0, 500]] },
   };
-  const _film = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 50 };
-  function film(name, t) { const P = FILM[name] || FILM.approach, n = P.length - 1, u = clamp(t || 0, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), f = sstep(0, 1, u - i), a = P[i], b = P[i + 1];
-    _film.x = lerp(a[0], b[0], f); _film.y = lerp(a[1], b[1], f); _film.z = lerp(a[2], b[2], f); _film.tx = lerp(a[3], b[3], f); _film.ty = lerp(a[4], b[4], f); _film.tz = lerp(a[5], b[5], f);
-    const g = ground(_film.x, _film.z); if (_film.y < g + 8) _film.y = g + 8; _film.fov = name === 'port' ? 42 : 50; return _film; }
-  HLA.film = film; HLA.films = Object.keys(FILM);
-  /* ---- backdrop: the map as a cube texture seen from (x, y, z), for a menu or a far interior window (captured once, HalfFloat) */
-  HLA.backdrop = function (x, y, z, size) {
-    if (!R.scene || !R.H) return null; const T = TH, r = R.H.renderer; size = size || 256;
-    if (R.bdRT) { R.bdRT.dispose(); R.bdRT = null; }
+  const _film = { pos: [0, 0, 0], look: [0, 0, 0], fov: 50, subject: null, done: false, dur: 0, name: '' }, _subj = { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 };
+  // the jet on approach: 3 degrees down the glide slope from the north onto the runway's threshold, flare, touchdown at 14 s, roll-out to 22 s
+  function jetPath(t) { const rx = LM.runwayX, zT = 430, v0 = 72; let z, y, p = 0.05;
+    if (t < 14) { z = zT - v0 * (14 - t); y = Math.max(0, (zT - z) * Math.tan(3 * PI / 180)); if (t > 12) { const f = (t - 12) / 2; y *= 1 - 0.5 * f; p = 0.05 + 0.08 * f; } }
+    else { const tt = Math.min(t - 14, 8), a = (v0 - 14) / 8; z = zT + v0 * tt - 0.5 * a * tt * tt; y = 0; p = Math.max(0, 0.13 - tt * 0.05); }
+    _subj.x = rx; _subj.y = y + (y > 0 ? 0 : 0); _subj.z = z; _subj.h = 0; _subj.pitch = p; _subj.roll = 0; return _subj; }
+  function film(name, t) {
+    const F = FILM[name] || FILM.approach, P = F.k, n = P.length - 1; t = Math.max(0, t || 0); const u = clamp(t / F.dur, 0, 1) * n, i = Math.min(n - 1, Math.floor(u)), f = sstep(0, 1, u - i), a = P[i], b = P[i + 1];
+    const o = _film; o.name = name; o.dur = F.dur; o.done = t >= F.dur; o.fov = name === 'port' ? 42 : name === 'approach' ? 38 : 50;
+    o.pos[0] = lerp(a[0], b[0], f); o.pos[1] = lerp(a[1], b[1], f); o.pos[2] = lerp(a[2], b[2], f); o.look[0] = lerp(a[3], b[3], f); o.look[1] = lerp(a[4], b[4], f); o.look[2] = lerp(a[5], b[5], f);
+    o.subject = null;
+    if (name === 'approach') { const s = jetPath(t); o.subject = s; o.look[0] = s.x; o.look[1] = s.y + 3; o.look[2] = s.z; }
+    const g = ground(o.pos[0], o.pos[2]); if (o.pos[1] < g + 4) o.pos[1] = g + 4; return o;
+  }
+  HLA.film = film; HLA.films = Object.keys(FILM); HLA.jetPath = jetPath;
+  /* ---- backdrop: HLA.backdrop(scene, { from, preset, size, y }) -> the map captured as a cube texture (HalfFloat, linear) from a landmark
+     (a key of HLA.LM, or [x, y, z]) and set as scene.background when a scene is given. One capture is kept (the last); dispose() frees it. */
+  HLA.backdrop = function (scene, o) {
+    if (!R.scene || !R.H) return null; o = o || EMPTY; const T = TH, r = R.H.renderer, size = o.size || 512;
+    let p = o.from || 'tower'; if (typeof p === 'string') { const m = LM[p] || LM.tower; const x = m.x !== undefined ? m.x : m[0][0], z = m.z !== undefined ? m.z : m[0][1]; p = [x, (m.padY || m.y || m.deckY || ground(x, z)) + (o.y === undefined ? 12 : o.y), z]; }
+    const prev = R.preset; if (o.preset && o.preset !== R.preset) HLA.setTime(o.preset, 0);
+    if (R.bdRT) { const i = R.own.indexOf(R.bdRT); if (i >= 0) R.own.splice(i, 1); R.bdRT.dispose(); R.bdRT = null; }
     const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); const cc = new T.CubeCamera(1, 16000, rt);
-    cc.position.set(x || 140, y || 300, z || -120); R.scene.add(cc); const tm = r.toneMapping, oe = r.outputEncoding; r.toneMapping = T.NoToneMapping; r.outputEncoding = T.LinearEncoding;
-    try { cc.update(r, R.scene); } catch (e) { console.error(e); } r.toneMapping = tm; r.outputEncoding = oe; R.scene.remove(cc); R.bdRT = rt; R.own.push(rt); return rt.texture; };
+    cc.position.set(p[0], p[1], p[2]); R.scene.add(cc); const tm = r.toneMapping, oe = r.outputEncoding, cam = R.H.camera;
+    try { const sv = cam.position.clone(); cam.position.copy(cc.position); cam.updateMatrixWorld(); if (R.look) R.look.update(0, cam); update(0, null, cam); cam.position.copy(sv); cam.updateMatrixWorld();
+      r.toneMapping = T.NoToneMapping; r.outputEncoding = T.LinearEncoding; cc.update(r, R.scene); } catch (e) { console.error('HLA.backdrop', e); }
+    r.toneMapping = tm; r.outputEncoding = oe; R.scene.remove(cc); if (o.preset && prev && prev !== o.preset) HLA.setTime(prev, 0);
+    R.bdRT = rt; R.own.push(rt); if (scene) scene.background = rt.texture; return rt.texture;
+  };
   HLA.minimap = minimap; HLA.update = update; HLA.washX = washX; HLA.fwyNear = fwyNear;
 
   window.HLA = HLA;
