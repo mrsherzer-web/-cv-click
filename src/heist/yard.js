@@ -733,7 +733,10 @@ const HYard = (function () {
     else if (TK.state === 'drive' && TK.path) { const q = TK.path[TK.pi]; if (!q) { TK.v = 0; } else { const dx = q[0] - TK.x, dz = q[2] - TK.z, d = hyp(dx, dz), v = TK.v * dt; TK.v = Math.min(TK.vmax || 9, TK.v + dt * 4); if (d < v + 0.1) { TK.x = q[0]; TK.z = q[2]; TK.y = q[1]; TK.pi++; } else { TK.x += dx / d * v; TK.z += dz / d * v; TK.y = lerp(TK.y || 0, q[1], clamp(v / Math.max(d, 0.01), 0, 1)); TK.h = TK.h + wrapA(Math.atan2(dx, dz) - TK.h) * clamp(dt * 5, 0, 1); } } }
     const gy = TK.state === 'drive' ? (TK.y || 0) : 0; rig.group.position.set(TK.x, gy, TK.z); rig.group.rotation.set(TK.state === 'drive' && TK.pitchK ? TK.pitchK : 0, TK.h, 0);
     const spin = TK.v * dt / (rig.dims.wheelRadius || 0.4); for (const w of rig.wheels) w.spin.rotation.x += spin; rig.body.rotation.z = TK.flats ? Math.sin(TK.wob * 2) * 0.02 : 0;
-    if (TK.engine < 0.55 || TK.wrecked) rig.burn(Y.fx, dt, TK.wrecked ? 1 : 0.6 - TK.engine); rig.setDamage(clamp(0.25 + (1 - TK.hp / TECH_HP) * 0.75, 0, 1));
+    if (TK.wrecked) TK.burnT = (TK.burnT || 0) + dt; else TK.burnT = 0;
+    // down: it burns for a few seconds, then only smokes (the crew drive it out of here)
+    if (TK.wrecked && (TK.burnT > 6 || Y.phase === 'exit')) { TK.smT = (TK.smT || 0) - dt; if (TK.smT <= 0 && Y.fx && rig.parts.engine) { TK.smT = 0.22; if (!_tv) { _tv = new Y.H.T.Vector3(); _tm = new Y.H.T.Vector3(); } const p = rig.parts.engine.getWorldPosition(_tv); Y.fx.burst('smoke', p.x, p.y + 0.6, p.z, { n: 2 }); } }
+    else if (TK.engine < 0.55 || TK.wrecked) rig.burn(Y.fx, dt, TK.wrecked ? 1 : 0.6 - TK.engine); rig.setDamage(clamp(0.25 + (1 - TK.hp / TECH_HP) * 0.75, 0, 1));
     if (!_tv) { _tv = new T.Vector3(); _tm = new T.Vector3(); }
     for (const k in TK.flat) if (TK.flat[k] && TK.v > 2 && Y.fx && rnd() < dt * 14) { const p = TK.rig.parts[k].getWorldPosition(_tv); Y.fx.burst('sparks', p.x, 0.15, p.z, { n: 3, speed: 5 }); }
     if (TK.eng) { if (TK.wrecked && TK.v < 0.3 && TK.state !== 'drive') { try { TK.eng.stop(0.8); } catch (e) {} TK.eng = null; } else try { TK.eng.set({ x: TK.x, y: 1, z: TK.z, rate: clamp(0.25 + TK.v / 14, 0, 1), load: TK.state === 'drive' || TK.v > 6 ? 0.8 : 0.4 }); } catch (e) {} }
@@ -798,7 +801,7 @@ const HYard = (function () {
     crew: { pos: [-1.1, 1.7, -2.8], look: [3.6, 1.5, 0.2], fov: 42, ease: 0.5 }, gefen: { pos: [2.1, 1.72, 4.5], look: [4.8, 1.6, 2.4], fov: 38, ease: 0.5 },
     yard: { pos: [6.5, 5.6, 10.5], look: [-6, 1.6, -8], fov: 55, ease: 0.8 }, low: { pos: [-0.3, 0.85, 0.5], look: [-2.4, 2.0, -1.0], fov: 38, ease: 0.4 },
     crane: { pos: [-14, 3.2, 4], look: [-30, 6, 14], fov: 50 }, shed: { pos: [8, 2.4, 2], look: [22, 2, 16], fov: 50 }, tower: { pos: [-18, 2.2, -4], look: [-32, 5, -16], fov: 48 },
-    over: { pos: [62, 34, 50], look: [0, 0, 0], fov: 55 }, wash: { pos: [-49, 5, 28], look: [-63, -6, 56], fov: 55 }, street: { pos: [70, 2, 20], look: [55, 3, 0], fov: 55 },
+    over: { pos: [62, 34, 50], look: [0, 0, 0], fov: 55 }, wash: { pos: [-70, -5.5, 92], look: [-58, -1.5, 42], fov: 55 }, street: { pos: [70, 2, 20], look: [55, 3, 0], fov: 55 },
     office: { pos: [36, 2.2, -4], look: [48, 1.6, -12], fov: 50 }, clearing: { pos: [10.5, 5, -11.5], look: [0, 0.6, -1], fov: 48 },
   };
   Y.stats = { crane: false };
@@ -971,7 +974,8 @@ const HYard = (function () {
 
   /* ---- open / close / stop */
   Y.open = function (H, opts) {
-    if (Y.active) Y.stop(); opts = opts || {}; if (!window.HGun || !kit()) { console.warn('HYard: needs HGun and HLAKit'); return false; }
+    if (Y.active) Y.stop(); opts = opts || {}; if (!H || !H.renderer || !H.T) return false; // the engine is not running (Heist.start first)
+    if (!window.HGun || !kit()) { console.warn('HYard: needs HGun and HLAKit'); return false; }
     const K = kit(); Y.H = H; Y.o = opts; Y.t = 0; Y.retries = 0; Y.result = null; Y._doneT = undefined; Y._wave = 0; Y._exit = null; Y._failing = false; Y._retryT = 0; Y._barrels = false; Y._adds = false; Y._b10 = false; Y._sniper = null; Y._sniperSaid = false; Y._crateSaid = false; Y._techDown = 0; Y._vanT = 0; Y._choices = [];
     Y._dispose = []; Y.stats = { crane: false }; _rs = 12345; Y._prev = { interior: H.interior, state: H.state };
     try { if (K.load) K.load(H); } catch (e) {}
@@ -979,6 +983,9 @@ const HYard = (function () {
     const B = build(H, q); Y.scene = B.scene; Y.sp = B.sp; Y.art = B.art; Y._own = B.own; Y._scatter = B.scatter;
     Y.look = K.look(Y.scene, 'noon', { shadow: { size: q === 'high' ? 52 : 42 } }); try { Y.look.set('golden', 240); } catch (e) {} // 17:00, sliding into the golden hour
     try { Y.bd = K.backdrop(Y.scene, { from: PLAN.origin, height: 0, inner: 150 }); } catch (e) { Y.bd = null; }
+    // the basin floor lies at y -0.6 and would roof over the wash (its bed is 9 m down): draw it first and let it write no depth,
+    // so everything of the yard (the wash included) paints over it; the shared material is put back right after each draw
+    try { const bm = K.mat.basin; if (Y.bd) Y.bd.traverse(o => { if (o.isMesh && o.material === bm) { o.renderOrder = -10; o.onBeforeRender = () => { bm.depthWrite = false; }; o.onAfterRender = () => { bm.depthWrite = true; }; } }); } catch (e) {}
     try { Y.fx = K.fx(Y.scene); } catch (e) { Y.fx = null; }
     if (H.camera && Y.bd && Y.bd.userData.far && H.camera.far < Y.bd.userData.far) { Y._far = H.camera.far; H.camera.far = Y.bd.userData.far; H.camera.updateProjectionMatrix(); }
     H.extraScenes.push(Y.scene);
@@ -1022,7 +1029,7 @@ const HYard = (function () {
   Y.win = function () { if (!Y.active) return false; const ph = Y.phase;
     if (ph === 'arrive') { enter('deal', 'fresh'); return true; } if (ph === 'deal') { RUN.stop(); dealBreak(); return true; }
     if (ph === 'fight') { HGun.win(); Y._wave = 3; if (Y.van && !Y.van.done) vanArrived(true); Y._waveDone = true; Y._next = 0.01; return true; }
-    if (ph === 'boss') { techDown('win'); HGun.win(); Y._techDown = 2.3; Y._adds = true; return true; }
+    if (ph === 'boss') { if (Y.tech) Y.tech.hp = 0; techDown('win'); HGun.win(); Y._techDown = 2.3; Y._adds = true; return true; }
     if (ph === 'crate') { crateOpen(null); return true; } if (ph === 'exit') { if (!Y._exit) exitGo(); else finish(true); return true; } return false; };
   Y.lose = function (kind) { if (!Y.active) return false; try { HGun.lose(kind); } catch (e) {} return true; };
   Y.shot = function (name) { if (!Y.active) return false; const s = CAM[name]; if (!s) { try { return HGun.shot(name); } catch (e) { return false; } } HGun.cam(Object.assign({}, s, { ease: 0 })); return true; };
