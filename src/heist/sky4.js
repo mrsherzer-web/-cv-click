@@ -18,8 +18,9 @@
    'takeoff' (step 7, golden hour into dusk). Checkpoints liftoff / gates / pickup / dogfight.
      liftoff: NESHER on COBRA TOWER's pad (Ido flies, Hadar on the right door gun, Gefen + Dolev in the back), Cobra
        squads burst onto the roof (film 'lift'); climb into the ring above the roof and hold it.
-     gates: Sunny's course through downtown, 7 rings: off the tower, under the sky-bridge, two streets, back east.
-       Sunny teaches each control as it is needed (desktop and touch wording), with a key tip under the heading tape.
+     gates: Sunny's course through downtown, 6 rings: off the tower, south, west down a street, north up another, under the
+       sky-bridge, back east. Sunny teaches each control as it is needed (desktop and touch wording), with a key tip
+       under the heading tape (HFly's own full key strip is off: help: false; the tips swap keys <-> touch labels live).
      pickup: two Cobra nests pin Yoav and Nehorai on the overwatch roof (the guns / rockets lesson), then land on their
        roof (yellow ring) and they board (HFly.board). A 4-minute timer (timeout).
      dogfight: the Queen's second helicopter rises behind the towers (film 'queen'); a boss in 3 phases (HFly 'boss'),
@@ -27,13 +28,15 @@
        into THE WASH (or the stadium if nearer) and settles there, smoking: she survives (film 'down'). Then onDone.
    'airwar' (step 8, night). Checkpoints war / jobs / canyon.
      war: film 'war' over the east side (HLA.skirmish street battles, burning wrecks, tracers); three jobs in any order:
-       convoy — six Jackal vehicles roll from the yard to Sunny's garage along HLA roads when NESHER comes within 560 m
+       convoy — six Jackal vehicles (5 on med, 4 on low) roll from the yard to Sunny's garage along HLA roads when NESHER comes within 560 m
          of the yard, after 150 s, or when another job is done; they shoot the garage (an HFly friend, 2600 hp) once
          within 260 m; the garage lost = fail 'friendLost'.
        nests — four Cobra rooftop nests and a squad 270-400 m round the garage; then land in Sunny's lot and hold
          6 s while the gear is loaded (NESHER frozen, a breather).
-       trucks — two Jackal launcher trucks and two escorts going back and forth on THE 99 (flares lesson on the first
-         lock).
+       trucks — two Jackal launcher trucks and two escorts (one on low) going back and forth on THE 99 (flares lesson
+         on the first lock).
+       Budget (med / low): past 320 / 200 m a car this file spawns is drawn as one instance of HLAKit.vehicleLOD(kind)
+       (one InstancedMesh per kind), every wreck is that merged mesh in a dark tint, and its cars cast no shadows.
        Seat switching (C / SEAT): pilot -> Hadar's door gun (R) -> Dolev's door gun (L) -> pilot; the autopilot circles.
      jobs: the same as war after the first job is done (a retry keeps the jobs already done; no film).
      canyon: fly to the hills; two Gardener helicopters come off the ridge; then hover low over the canyon LZ under
@@ -50,13 +53,16 @@
    Events (onEvent): everything HFly emits (ev.type as HFly's), plus { type: 'checkpoint', cp, how }, { type: 'film',
      name, state: 'start' | 'end', skipped }, { type: 'job', job, state }, { type: 'fail', kind, cp },
      { type: 'retry', cp, retries }, { type: 'queenDown', x, z, where }, { type: 'done', result }, all with src: 'sky'.
-   Films: letterboxed, HFly frozen, the flight HUD hidden; skip = Enter / Space / E, or the skip button (touch).
+   Films: letterboxed, HFly frozen, the flight HUD hidden; skip = Enter / Space / E, or the skip button (touch, top
+     right under the bar). While a film runs the stage gets the class 'sk-filming', which lifts HLAKit's subtitles
+     (#lk-ui .lk-sub) above the bottom bar.
      Names: lift, queen, down (takeoff); war, drop (airwar). opts.seen skips them; T.fast plays them 6x faster.
    TESTS: HSky4.T = { bot, fast, god } (mirrored into HFly.T and HLA.T, and fast into HLAKit.T.fast);
      HSky4.goto(seg, cp) (jumps inside the open segment or opens it at cp), HSky4.win() (finishes the current beat: a
      film, the climb, a gate, the nests, the landing, the boarding, the Queen, a job, the Gardeners, the drop; repeated
      calls finish the segment), HSky4.lose(kind), HSky4.shot(name) ('chase' 'cockpit' 'gunner' 'front' 'side' 'rear'
-     'top' 'low' 'door' 'q34' through HFly.shot, plus 'wide' (a high view of the current beat) and null), HSky4.debug().
+     'top' 'low' 'door' 'q34' through HFly.shot, plus 'wide' (a high view of the current beat) and null; null during a
+     film goes back to the film's camera), HSky4.debug().
      With T.bot the segment plays itself to the end (the HFly bot flies, films are skipped when T.fast is on too).
 
    ======================================================================================= DIFFERENCES FROM THE CONTRACT
@@ -68,8 +74,9 @@
      (films, cp, queenDown, jobs, dropped, stub), close({ black }).
    - kills.air counts every helicopter brought down (escorts, Gardeners); the Queen is not a kill (she survives):
      result.queenDown says she went down.
-   - Core edit (fix level): fly.js HFly.objective passed plain strings to HHud.setObjective, which reads { t, done }:
-     the objective lines showed empty. Fixed in fly.js (noted in its header).
+   - Core edits (fix level): fly.js HFly.objective passed plain strings to HHud.setObjective, which reads { t, done }:
+     the objective lines showed empty. Fixed in fly.js (noted in its header). la.js: on low the salvage yard's car
+     stacks (~80k tris) are culled past 420 m (was 650 m): the airwar view over the yard went over the low budget.
 */
 (function () {
   'use strict';
@@ -422,18 +429,19 @@
     lodTick();
     coTick();
   }
-  /* ---- a vehicle LOD for the cars this file spawns (med / low): past LOD_D metres - and on low every wreck - a car is one
+  /* ---- a vehicle LOD for the cars this file spawns (med / low): past LOD_D metres - and every wreck - a car is one
      instance of HLAKit.vehicleLOD(kind) (one merged mesh; one InstancedMesh per kind, one draw call for all of that kind) */
-  const LOD_D = { high: 0, med: 400, low: 200 };
+  const LOD_D = { high: 0, med: 320, low: 200 };
   const LOD_COL = { jackal: '#6a3a1c', cobra: '#1d3a24', gardener: '#141416', wreck: '#1a1714' };
   function lodTick() {
-    const d0 = LOD_D[K.q]; if (!d0) return; const T = K.H.T, cam = K.H.camera.position, kit = window.HLAKit, low = K.q === 'low';
+    const d0 = LOD_D[K.q]; if (!d0) return; const T = K.H.T, cam = K.H.camera.position, kit = window.HLAKit;
     if (!K.lod) K.lod = { im: {}, col: new T.Color(), ok: !!(kit && kit.vehicleLOD) };
     const L = K.lod; for (const k in L.im) L.im[k].n = 0;
     for (const key of ['convoy', 'trucks']) { const list = K.ents[key]; if (!list) continue;
       for (const e of list) { if (!e || !e.rig || !e.grp || !e.grp.parent) continue;
+        if (!e._ns) { e._ns = true; e.rig.group.traverse(o => { if (o.isMesh) o.castShadow = false; }); }   // no car shadows on med / low (the shadow pass doubled their calls)
         const kind = (e.rig.group.name || '').replace('lk-veh-', '') || 'sedan', d = hyp(e.x - cam.x, e.y - cam.y, e.z - cam.z);
-        const use = L.ok && kind !== 'bike' && (e.alive ? d > d0 : (low || (e.settled && d > d0)));
+        const use = L.ok && kind !== 'bike' && (e.alive ? d > d0 : true);   // a wreck is always the merged mesh (dark) on med / low
         if (e._lod !== use) { e._lod = use; e.rig.group.visible = !use; }
         if (!use) continue;
         let P = L.im[kind]; if (!P) { const lg = kit.vehicleLOD(kind), im = new T.InstancedMesh(lg.geometry, lg.material, 12); im.count = 0; im.frustumCulled = false; im.userData.rlSkip = true; im.name = 'sk-lod-' + kind;
