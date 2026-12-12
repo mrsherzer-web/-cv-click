@@ -300,15 +300,23 @@ const HYard = (function () {
   /* ================================================================ the build: scene, collision space, art
      Everything static is merged per material (a handful of draw calls); props go through HLAKit.scatter (instanced).
      sp boxes and the art come from the same calls, so what blocks a bullet is what you see. */
-  const STACK_H = { 1: 1.0, 2: 1.95, 3: 2.7, 4: 3.55 };
-  function build(H) {
-    const T = H.T, K = kit(), scene = new T.Scene(), sp = HGun.space(), q = H.q || 'high';
+  const STACK_H = { 1: 0.9, 2: 1.6, 3: 2.2, 4: 2.85 }; // the collision tops follow the kit's carStack (cars squashed to 0.5-0.62)
+  const SLAB_COL = ['#7a2e22', '#3a4a5e', '#8c8880', '#2e4434', '#6e5a3a', '#4a3040', '#a09a8e', '#5a2a1e', '#2a2e34', '#7a6a4a'];
+  // a stack of crushed cars as plain slabs (med far / low): one merged mesh, about 30 triangles a car
+  function slabStack(g, x, z, n, alongX, seed) { const r = rng(seed * 977 + n * 31 + Math.round(x * 13 + z * 7) + 5000), step = STACK_H[n] / n; let y = 0;
+    for (let i = 0; i < n; i++) { const H = step + 0.04, L = 4.25 + r() * 0.5, W = 1.7 + r() * 0.14, c = SLAB_COL[(r() * SLAB_COL.length) | 0];
+      g.push().tr(x + (r() - 0.5) * 0.25, y, z + (r() - 0.5) * 0.35).ry((alongX ? PI / 2 : 0) + (r() - 0.5) * 0.12 + (r() > 0.5 ? PI : 0)).rz((r() - 0.5) * 0.06);
+      g.col(c).rm(0.72, 0.35).box(0, 0, 0, W, H * 0.6, L, { t: [0.97, 0.985] }); g.col('#1c1e20').rm(0.35, 0.2).box(0, H * 0.6, -0.15, W * 0.86, H * 0.34, L * 0.44, { t: [0.82, 0.66] });
+      g.col(c).rm(0.72, 0.35).box(0, H * 0.6, -0.15 + L * 0.13, W * 0.87, H * 0.36, L * 0.18, { t: [0.84, 0.6] }); g.col('#26221e').rm(0.9, 0).box(0, 0.02, L * 0.34, W * 1.01, H * 0.22, 0.5).box(0, 0.02, -L * 0.34, W * 1.01, H * 0.22, 0.5);
+      g.pop(); y += step; } }
+  function build(H, q) {
+    const T = H.T, K = kit(), scene = new T.Scene(), sp = HGun.space(); q = q || H.q || 'high';
     scene.name = 'yard';
     const geos = {}, G = k => geos[k] || (geos[k] = K.geo());
     const own = []; // geometries / materials / textures this module made (freed in close)
     const B = (x0, z0, x1, z1, o, art, col, rm) => { o = o || {}; const s = sp.box(x0, z0, x1, z1, o); if (art) { const y0 = o.y0 || 0, h = o.h === undefined ? 3 : o.h, g = G(art); if (col) g.col(col); if (rm) g.rm(rm[0], rm[1]); g.box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, h, z1 - z0); } return s; };
     const scat = []; // HLAKit.scatter list
-    const P = (name, x, z, h, opts, y, s) => scat.push({ name, x, y: y || 0, z, h: h || 0, s: s || 1, opts: opts || {} });
+    const P = (name, x, z, h, opts, y, s) => { opts = opts || {}; if (q !== 'high') { if (name === 'drum') opts = { color: (opts.color | 0) % 2 }; if (name === 'pallets') opts = { n: 4 }; if (name === 'wreck') opts = { kind: (opts.kind | 0) % 2, rust: 1 }; if (name === 'palm' && opts.h) { s = (s || 1) * opts.h / 19; opts = { h: 19, lod: 1 }; } } scat.push({ name, x, y: y || 0, z, h: h || 0, s: s || 1, opts }); };
     const lin = c => new T.Color(c).convertSRGBToLinear();
     const art = { stacks: [] };
     sp.bounds(-55, -45, 75, 45, { yMin: -12 });
@@ -550,17 +558,20 @@ const HYard = (function () {
       const o = art.office; pl(0, 1.6, 0.4, o.x0 - 0.04, 2.75, o.cz, -PI / 2); pl(1, 1.0, 0.25, o.dog[0] - 0.63, 0.9, o.dog[1], -PI / 2); pl(1, 1.3, 0.33, 54.78, 1.9, -7.2, -PI / 2); pl(2, 3.2, 0.8, 20, 5.3, 7.85, PI); }
     for (const m of signs) scene.add(m);
 
+    // the stacks and bales through the kit's scatter: a few variants per height so neighbours differ
+    for (const s of art.stacks) { const n = s[2], v = (Math.abs(Math.round(s[0] * 7 + s[1] * 13)) % 3); if (!(q === 'high' || (q === 'med' && hyp(s[0], s[1] + 2) < 25))) { slabStack(G('paint'), s[0], s[1], n, s[3], v); continue; } scat.push({ name: 'carStack', x: s[0], y: 0, z: s[1], h: (s[3] ? PI / 2 : 0) + (v === 1 ? PI : 0), s: 1, opts: { n, seed: q === 'high' ? v : 0 } }); }
+    // bales: one merged mesh of crushed-car cubes (paint)
+    { const g = G('paint'), cols = ['#7a3a2a', '#3a4a6a', '#8a8a86', '#2a4a3a', '#6a5a3a', '#4a2a3a']; for (const b of art.bales) { g.push().tr(b[0], b[1], b[2]).ry(b[3]); g.col(cols[b[4]]).rm(0.7, 0.5).box(0, 0, 0, 1.38, 1.22, 1.38); g.col('#2a2826').rm(0.8, 0.4); for (let k = 0; k < 4; k++) g.box(0, 0.15 + k * 0.28, 0.7, 1.3, 0.05, 0.02); g.col('#9aa0a4').rm(0.3, 0.9).box(0.3, 0.5, 0.7, 0.25, 0.18, 0.02); g.pop(); }
+    }
     /* ---- bake: merged static meshes, the instanced props, the space */
     const MAT = { paint: 'paint', wallA: K.material('corrugated', { color: '#bdb6aa' }), wallB: K.material('corrugated', { color: '#b0623a' }), wallC: K.material('rust'), shedW: K.material('corrugated', { color: '#8a958e' }), roof: K.material('corrugated', { color: '#77746e' }),
       conc: K.mat.concrete, pad: K.material('concrete', { color: '#aba79c', tile: 7 }), dirt: K.material('dirt', { tile: 9 }), road: K.material('dirt', { color: '#5a4636', tile: 7 }), asph: K.mat.asphaltOld, kerb: K.mat.kerb, chain: K.mat.chainlink, wash: K.mat.concreteWash, rust: K.mat.rust };
     const statics = [];
     for (const k in geos) { if (!geos[k].i.length) continue; const m = K.mesh(geos[k], MAT[k] || 'paint'); m.name = 'yd-' + k; if (k === 'dirt' || k === 'road' || k === 'pad' || k === 'asph' || k === 'wash' || k === 'kerb') { m.castShadow = false; } if (k === 'wash') m.userData.rlSkip = true; scene.add(m); statics.push(m); own.push(m.geometry); }
-    // the stacks and bales through the kit's scatter: a few variants per height so neighbours differ
-    for (const s of art.stacks) { const n = s[2], v = (Math.abs(Math.round(s[0] * 7 + s[1] * 13)) % 3); scat.push({ name: 'carStack', x: s[0], y: 0, z: s[1], h: (s[3] ? PI / 2 : 0) + (v === 1 ? PI : 0), s: 1, opts: { n, seed: v } }); }
     const scatter = K.scatter(scat, scene);
-    // bales: one merged mesh of crushed-car cubes (paint)
-    { const g = K.geo(), cols = ['#7a3a2a', '#3a4a6a', '#8a8a86', '#2a4a3a', '#6a5a3a', '#4a2a3a']; for (const b of art.bales) { g.push().tr(b[0], b[1], b[2]).ry(b[3]); g.col(cols[b[4]]).rm(0.7, 0.5).box(0, 0, 0, 1.38, 1.22, 1.38); g.col('#2a2826').rm(0.8, 0.4); for (let k = 0; k < 4; k++) g.box(0, 0.15 + k * 0.28, 0.7, 1.3, 0.05, 0.02); g.col('#9aa0a4').rm(0.3, 0.9).box(0.3, 0.5, 0.7, 0.25, 0.18, 0.02); g.pop(); }
-      if (g.i.length) { const m = K.mesh(g, 'paint'); scene.add(m); own.push(m.geometry); } }
+    art.scatKeys = {}; for (const it of scat) { const k = it.name + '|' + JSON.stringify(it.opts); art.scatKeys[k] = (art.scatKeys[k] || 0) + 1; }
+    // off high, only the props bigger than a man cast shadows (each caster is one more draw in the shadow pass)
+    if (q !== 'high') scatter.children.forEach(im => { const a = im.geometry.attributes.position.array; let r = 0; for (let i = 0; i < a.length; i += 3) r = Math.max(r, a[i] * a[i] + a[i + 2] * a[i + 2], a[i + 1] * a[i + 1] * 0.5); if (r < 1.7 * 1.7) im.castShadow = false; });
     sp.done();
     return { scene, sp, own, scatter, art };
   }
@@ -690,9 +701,10 @@ const HYard = (function () {
     const bx = new T.Mesh(new T.BoxGeometry(1.9, 1.15, 5.2), new T.MeshBasicMaterial()); bx.visible = false; bx.position.set(0, 1.12, 0); rig.body.add(bx); Y._dispose.push(bx.geometry, bx.material);
     const TK = Y.tech = { rig, box: bx, on: false, state: 'off', x: 40, z: -70, h: 0, s: 0, v: 0, hp: TECH_HP, flats: 0, flat: {}, engine: 1, eng0: 380, tgt: null, gunner: null, gunnerOn: false, gunT: 0, gunnerBack: 0, gunners: 0,
       fireT: 4, teleT: 0, burstT: 0, shotT: 0, yaw: 0, pitch: 0, mg: null, eng: null, wob: 0, path: null, pi: 0, wrecked: false, tilt: 0, enterK: 0, ouch: false, said: {} };
-    // Tooth at the wheel, the gunner on the bed
-    if (Y.tooth) { const r = Y.tooth.rig, s = rig.seats.driver; Y.tooth.seat = true; Y.scene.remove(r.group); r.group.position.set(s[0], s[1] - (r.seatHeight || 0.5), s[2]); r.group.rotation.set(0, 0, 0); rig.body.add(r.group); r.group.visible = true; pose(r, 'drive', 'sit', 0, 1); }
     techGunner(true); return TK; }
+  // Tooth at the wheel (from the boss on; until then he is on foot)
+  function toothSeat() { const TK = Y.tech, TO = Y.tooth; if (!TK || !TO || TO.seat) return; const r = TO.rig, s = TK.rig.seats.driver; TO.seat = true; TO.run = false; TO.hide = false; if (r.group.parent) r.group.parent.remove(r.group);
+    r.group.position.set(s[0], s[1] - (r.seatHeight || 0.5), s[2]); r.group.rotation.set(0, 0, 0); TK.rig.body.add(r.group); r.group.visible = true; pose(r, 'drive', 'sit', 0, 1); }
   function techGunner(on) { const TK = Y.tech; if (!TK) return; const s = TK.rig.seats.gunner;
     if (on) { if (!TK.gunner) { try { TK.gunner = HModels.person('jackal', { seed: 5 + TK.gunners }); } catch (e) { TK.gunner = null; } if (TK.gunner) TK.rig.body.add(TK.gunner.group); }
       if (TK.gunner) { TK.gunner.group.position.set(s[0], s[1], s[2] - 0.15); TK.gunner.group.rotation.set(0, 0, 0); TK.gunner.group.visible = true; } TK.gunnerOn = true; TK.gunT = 0; TK.fireT = 2.5;
@@ -751,7 +763,7 @@ const HYard = (function () {
     else if (hit && Y.fx) Y.fx.impact(hit.mat || 'metal', ex, ey, ez, hit.nx || 0, hit.ny || 1, hit.nz || 0, 1);
     if (Y.fx) { if ((TK.shots = (TK.shots || 0) + 1) % 2 === 0) Y.fx.tracer(mz.x, mz.y, mz.z, ex, ey, ez, { color: 0xffb070, speed: 300, width: 0.05 }); Y.fx.flash(mz.x, mz.y, mz.z, { color: 0xffc080, power: 0.9, life: 0.05 }); }
     if (!TK.mg) sfx('gunRifle', { x: mz.x, y: mz.y, z: mz.z, vol: 0.7 }); }
-  function techStart() { const TK = Y.tech; if (!TK) return; TK.on = true; TK.state = 'enter'; TK.x = 40; TK.z = -62; TK.v = 8; TK.h = 0; TK.rig.group.visible = true; gatesSet('n', true); techArm();
+  function techStart() { const TK = Y.tech; if (!TK) return; toothSeat(); TK.on = true; TK.state = 'enter'; TK.x = 40; TK.z = -62; TK.v = 8; TK.h = 0; TK.rig.group.visible = true; gatesSet('n', true); techArm();
     if (!TK.eng) TK.eng = loopH('carEngine', { kind: 'pickup', x: TK.x, y: 1, z: TK.z }); }
   function techStop() { const TK = Y.tech; if (!TK) return; for (const k of ['mg', 'eng']) if (TK[k]) { try { TK[k].stop(0.2); } catch (e) {} TK[k] = null; } }
 
@@ -782,12 +794,12 @@ const HYard = (function () {
   const FROM_ALL = [[-12, -36], [8, -36], [-46, -14], [-46, 22], [24, 36], [-14, 36]], FROM_N = [[-12, -36], [8, -36], [26, -36]], FROM_W = [[-46, -14], [-46, 22], [-14, 36]];
   const CAM = {
     est: { pos: [80, 17, 31], look: [28, 1, -4], fov: 50, ease: 0 }, gate: { pos: [67.5, 2.1, -8.5], look: [55, 4.2, 0], fov: 42, ease: 2.6 },
-    wide: { pos: [9.8, 2.7, 7.2], look: [-1.5, 1.3, -1.5], fov: 46, ease: 0.6 }, tooth: { pos: [1.3, 1.72, 0.9], look: [-2.4, 1.95, -1.2], fov: 36, ease: 0.5 },
-    crew: { pos: [-1.1, 1.7, -2.8], look: [3.6, 1.5, 0.2], fov: 42, ease: 0.5 }, gefen: { pos: [1.7, 1.68, 0.4], look: [4.8, 1.62, 2.4], fov: 30, ease: 0.5 },
+    wide: { pos: [9.8, 2.7, 7.2], look: [-1.5, 1.3, -1.5], fov: 46, ease: 0.6 }, tooth: { pos: [0.4, 1.78, 0.6], look: [-2.4, 1.85, -1.1], fov: 40, ease: 0.5 },
+    crew: { pos: [-1.1, 1.7, -2.8], look: [3.6, 1.5, 0.2], fov: 42, ease: 0.5 }, gefen: { pos: [2.1, 1.72, 4.5], look: [4.8, 1.6, 2.4], fov: 38, ease: 0.5 },
     yard: { pos: [6.5, 5.6, 10.5], look: [-6, 1.6, -8], fov: 55, ease: 0.8 }, low: { pos: [-0.3, 0.85, 0.5], look: [-2.4, 2.0, -1.0], fov: 38, ease: 0.4 },
     crane: { pos: [-14, 3.2, 4], look: [-30, 6, 14], fov: 50 }, shed: { pos: [8, 2.4, 2], look: [22, 2, 16], fov: 50 }, tower: { pos: [-18, 2.2, -4], look: [-32, 5, -16], fov: 48 },
-    over: { pos: [62, 34, 50], look: [0, 0, 0], fov: 55 }, wash: { pos: [-40, 8, 54], look: [-60, -5, 40], fov: 55 }, street: { pos: [70, 2, 20], look: [55, 3, 0], fov: 55 },
-    office: { pos: [36, 2.2, -4], look: [48, 1.6, -12], fov: 50 }, clearing: { pos: [14, 5, 10], look: [0, 0.6, -1], fov: 48 },
+    over: { pos: [62, 34, 50], look: [0, 0, 0], fov: 55 }, wash: { pos: [-49, 5, 28], look: [-63, -6, 56], fov: 55 }, street: { pos: [70, 2, 20], look: [55, 3, 0], fov: 55 },
+    office: { pos: [36, 2.2, -4], look: [48, 1.6, -12], fov: 50 }, clearing: { pos: [10.5, 5, -11.5], look: [0, 0.6, -1], fov: 48 },
   };
   Y.stats = { crane: false };
 
@@ -933,7 +945,7 @@ const HYard = (function () {
     const k = ph + Y._wave + HGun.count() + (Y.crate && Y.crate.opened ? 1 : 0) + (Y.van && Y.van.done ? 1 : 0) + (Y._sniper && Y._sniper.alive ? 1 : 0); if (k !== Y._objK) try { Y._obj(); } catch (e) {} }
 
   function update(dt) { if (!Y.active) return; Y.t += dt;
-    try { const G = HGun.T; if (Y.T.fast) G.fast = true; if (Y.T.bot) G.bot = true; if (Y.T.god) G.god = true; } catch (e) {}
+    try { const G = HGun.T; if (Y.T.fast) { G.fast = true; if (HLAKit.T) HLAKit.T.fast = true; } if (Y.T.bot) G.bot = true; if (Y.T.god) G.god = true; } catch (e) {}
     RUN.tick(dt); RUN2.tick(dt); ui.tick(dt);
     gatesTick(dt); craneTick(dt); crateTick(dt); toothTick(dt); techTick(dt); vanTick(dt); phaseTick(dt);
     if (Y._retryT > 0) { Y._retryT -= dt; if (Y._retryT <= 0) Y.retry(); }
@@ -964,7 +976,7 @@ const HYard = (function () {
     Y._dispose = []; Y.stats = { crane: false }; _rs = 12345; Y._prev = { interior: H.interior, state: H.state };
     try { if (K.load) K.load(H); } catch (e) {}
     const q = Y.q = opts.quality || H.q || 'high';
-    const B = build(H); Y.scene = B.scene; Y.sp = B.sp; Y.art = B.art; Y._own = B.own; Y._scatter = B.scatter;
+    const B = build(H, q); Y.scene = B.scene; Y.sp = B.sp; Y.art = B.art; Y._own = B.own; Y._scatter = B.scatter;
     Y.look = K.look(Y.scene, 'noon', { shadow: { size: q === 'high' ? 52 : 42 } }); try { Y.look.set('golden', 240); } catch (e) {} // 17:00, sliding into the golden hour
     try { Y.bd = K.backdrop(Y.scene, { from: PLAN.origin, height: 0, inner: 150 }); } catch (e) { Y.bd = null; }
     try { Y.fx = K.fx(Y.scene); } catch (e) { Y.fx = null; }
@@ -1001,7 +1013,7 @@ const HYard = (function () {
 
   /* ---- test hooks */
   Y.goto = function (ph) { if (!Y.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); ui.card(false); ui.film(false); ui.skip(false); HGun.freeze(false); HGun.cam(null);
-    if (PHASES.indexOf(ph) >= 2) { Y._seen = true; if (Y.tooth && !Y.tooth.seat) Y.tooth.hide = true; gatesSet('e', false, true); HGun.peace(false); barrels(); }
+    if (PHASES.indexOf(ph) >= 2) { Y._seen = true; if (Y.tooth && !Y.tooth.seat) Y.tooth.hide = true; gatesSet('e', false, true); HGun.peace(false); barrels(); placeCrew(MARKS, -PI / 2); }
     try { HGun.win(); } catch (e) {} try { for (const a of HGun.actors()) if (a.alive && a.team !== 0) a.kill(); } catch (e) {}
     if (ph === 'fight') { Y._wave = 1; enter('fight', 'jump'); }
     else if (ph === 'boss') { Y._wave = 3; enter('boss', 'jump'); }
