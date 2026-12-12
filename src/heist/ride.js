@@ -65,10 +65,11 @@
      'line' 'phase' 'jump' 'reset' 'red' 'use' events, the reset / at / speed / autoDrive / autoReset / offLimit / music options.
    - The wave of cars is two tags ('cars', then the late SUV as 'cars2'), so each allDead fires once.
    - On touch the minimap disc sits top-left (above the move stick), as HFly does; bottom-left on desktop.
-   - Budgets (measured with s_bud.js / s_look.js, worst views): high 298 calls / 1.35M tris / 8 rigs (wash), 219 / 1.26M / 21 (cruise);
-     phone med 199 / 623k / 8 (wash), 173 / 613k / 17 (cruise); low 116 / 368k / 7 (wash), 119 / 375k / 8 (cruise). On low the
-     world alone is 334-341k triangles in those views, so the frame is over 350k; the ride's own share there is <= 41k (signals and junk
-     are distance-culled instance lists). fx caps are HLAKit's; no lights added (the kit's pooled fx lights only); the shadow is the look's.
+   - Budgets (worst views of s_look.js, which include the gunner and cine shots; s_bud.js splits world / ride): high 298 calls / 1.35M
+     tris / 8 rigs (wash), 219 / 1.26M / 21 (cruise); phone med 225 / 694k / 8 (wash), 173 / 613k / 17 (cruise); low 116 / 359k / 7
+     (wash), 119 / 375k / 8 (cruise). On low the world alone is 334-341k triangles in those views, so the frame is over 350k; the ride's
+     own share there is <= 41k (signals, junk and trolleys are distance-windowed instance lists). fx caps are HLAKit's; no lights are
+     added (the kit's pooled fx lights only); the shadow is the look's.
 */
 (function () {
   'use strict';
@@ -570,7 +571,7 @@
       list.push({ name: kind, x, y: gY(x, z), z, h: rr(i, 4) * TAU, opts }); }
     for (let i = 0; i < 26; i++) { const z = 640 + i * 78, side = i % 2 ? 1 : -1, x = wX(z) + side * 36.2; list.push({ name: 'barrier', x, y: gY(x, z), z, h: 0, opts: { len: 4 } }); }
     // in chunks along the wash (one scatter per 400 m), shown only near the truck: a short instance list per draw
-    S.junk = []; for (let z0 = 600; z0 < 2700; z0 += 400) { const part = list.filter(o => o.z >= z0 && o.z < z0 + 400); const jg = addScatter(part); if (jg) S.junk.push({ g: jg, z0, z1: z0 + 400 }); }
+    S.junk = []; for (let z0 = 600; z0 < 2700; z0 += 400) { const part = list.filter(o => o.z >= z0 && o.z < z0 + 400); const jg = addScatter(part); if (!jg) continue; if (S.q !== 'high') jg.traverse(m => { m.castShadow = false; }); S.junk.push({ g: jg, z0, z1: z0 + 400 }); }
     // shopping trolleys (one instanced mesh; knocked flying when hit)
     buildTrolleys();
   }
@@ -584,11 +585,14 @@
     S.trol = { im, n, list: [], M: new TH.Matrix4(), Q: new TH.Quaternion(), E: new TH.Euler(), P: new TH.Vector3(), Sc: new TH.Vector3(1, 1, 1) };
     const P = S.path; for (let i = 0; i < n; i++) { const s = 260 + i * 140 + (i % 3) * 23, a = P.at(s), off = ((i * 7) % 5 - 2) * 1.6; const x = a.x - a.dz * off, z = a.z + a.dx * off;
       S.trol.list.push({ x, y: gY(x, z), z, h: i * 1.7, p: 0, r: 0, vx: 0, vy: 0, vz: 0, wy: 0, wp: 0, wr: 0, mov: false, hit: false }); }
-    for (let i = 0; i < n; i++) trolMat(i); im.instanceMatrix.needsUpdate = true;
+    S.trol.i0 = 0; S.trol.i1 = n - 1; for (let i = 0; i < n; i++) trolMat(i); im.instanceMatrix.needsUpdate = true;
   }
-  function trolMat(i) { const T = S.trol, o = T.list[i]; T.E.set(o.p, o.h, o.r, 'YXZ'); T.Q.setFromEuler(T.E); T.P.set(o.x, o.y, o.z); T.M.compose(T.P, T.Q, T.Sc); T.im.setMatrixAt(i, T.M); }
+  function trolMat(i) { const T = S.trol, o = T.list[i]; if (i < T.i0 || i > T.i1) return; T.E.set(o.p, o.h, o.r, 'YXZ'); T.Q.setFromEuler(T.E); T.P.set(o.x, o.y, o.z); T.M.compose(T.P, T.Q, T.Sc); T.im.setMatrixAt(i - T.i0, T.M); }
   function trolTick(dt) {
     const T = S.trol; if (!T) return; let dirty = false; const cars = S.carsAll;
+    // only the trolleys near the truck are drawn: they lie in path order, so the near ones are one run of indices, packed from slot 0
+    const R = S.q === 'low' ? 120 : S.q === 'med' ? 200 : 380, z = S.car.z; let i0 = T.n, i1 = -1; for (let i = 0; i < T.n; i++) if (Math.abs(T.list[i].z - z) < R) { if (i < i0) i0 = i; i1 = i; }
+    if (i0 !== T.i0 || i1 !== T.i1) { T.i0 = i0; T.i1 = i1; T.im.count = Math.max(0, i1 - i0 + 1); for (let i = i0; i <= i1; i++) trolMat(i); dirty = true; }
     for (let i = 0; i < T.n; i++) { const o = T.list[i];
       if (!o.hit) { for (const c of cars) { if (c.dead && !c.tumble) continue; const dx = o.x - c.x, dz = o.z - c.z; if (dx * dx + dz * dz > 6.5) continue; if (Math.abs(o.y - c.y) > 2) continue;
           const sp = hyp(c.vx, c.vz); if (sp < 2) continue; o.hit = o.mov = true; o.vx = c.vx * 1.15 + dx * 2; o.vz = c.vz * 1.15 + dz * 2; o.vy = 3 + sp * 0.22; o.wy = rs(-8, 8); o.wp = rs(-9, 9); o.wr = rs(-9, 9);
@@ -614,7 +618,7 @@
       S.cam.trauma = Math.min(1, S.cam.trauma + 0.35); emit('gate', { id: 'flood', state: 'down', z: Gt.z }); scriptEv('gateDown'); }
   }
   // spray off the low-flow channel, dust off the dry bed
-  function junkTick() { if (!S.junk) return; const z = S.car.z, R = S.q === 'low' ? 260 : S.q === 'med' ? 380 : 600; for (const j of S.junk) j.g.visible = z > j.z0 - R && z < j.z1 + R; }
+  function junkTick() { if (!S.junk) return; const z = S.car.z, R = S.q === 'low' ? 140 : S.q === 'med' ? 220 : 520; for (const j of S.junk) j.g.visible = z > j.z0 - R && z < j.z1 + R; }
   function sprayTick(dt, c) {
     const sp = hyp(c.vx, c.vz); c.sprT = (c.sprT || 0) - dt; if (c.air || sp < 6 || c.sprT > 0 || !S.fx) return; c.sprT = c.onWater ? 0.045 : (S.q === 'low' ? 0.22 : 0.11);
     const bx = c.x - Math.sin(c.h) * c.L * 0.45, bz = c.z - Math.cos(c.h) * c.L * 0.45, k = Math.min(1, sp / 25);
