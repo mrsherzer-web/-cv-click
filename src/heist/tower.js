@@ -153,13 +153,13 @@ const HTower = (function () {
     points: {
       pad: [-11.5, 13.2, -12.5], padH: 13.2, hoist: [24.85, 0, -5.6], floorY: FY.slice(),
       core: [9, 0, 2.5], coreStair: [13.1, 0, 5.8], scaffold: [-25.2, 4, -11], ramp: [-2.8, 8, 14], crane: [12, 0, 26.5], craneTop: [12, 33, 26.5],
-      overwatch: [75, -18.8, 25], mast: [63, -18.8, 17], queenHeli: [-28.6, 12.4, -12], nesher: [-11.5, 13.2, -12.5],
+      overwatch: [75, -18.8, 25], mast: [63, -18.8, 25], queenHeli: [-28.6, 12.4, -12], nesher: [-11.5, 13.2, -12.5],
     },
     floorplate: [-23, -23, 23, 23], core: [2, -3, 16, 8], stair: [10.6, -2.65, 15.65, 7.65], roofSouth: 8.5,
     pad: [-23, -23, -0.5, -2.5], hoistCage: [23.15, -7.2, 26.55, -4.0], overwatchBox: [59, 11, 91, 39],
   };
   const NESHER_AT = { x: -11.5, y: 13.2, z: -12.5, h: PI / 2 };
-  const PERCH = [[62.2, 3, 17.2], [62.2, 7, 17.2], [62.2, 11, 17.2], [62.2, 16, 17.2]]; // Yoav's platforms on the overwatch mast (one per floor)
+  const PERCH = [[60.9, 3, 25.0], [60.9, 7, 25.0], [60.9, 11, 25.0], [60.9, 16, 25.0]]; // Yoav's platforms on the overwatch mast (one per floor)
 
   /* ================================================================ the module object */
   const M = {
@@ -320,6 +320,7 @@ const HTower = (function () {
     W(15.65, -2.65, 16, 4.4, -6, 21.5); W(15.65, 6.8, 16, 7.65, -6, 21.5); W(15.65, 4.4, 16, 6.8, -6, 18); W(15.65, 4.4, 16, 6.8, 14.2, 1.3); // east wall, the roof door
     W(10.6, 7.65, 12.6, 8, -6, 21.5); W(14.8, 7.65, 16, 8, -6, 21.5);                    // south wall, doors at x 12.6..14.8 on 58 / 59 / 60
     for (const r of [[-6, 0], [2.2, 4], [6.2, 8], [10.2, 15.5]]) W(12.6, 7.65, 14.8, 8, r[0], r[1] - r[0]);
+    for (const N of [0, 4, 8]) { sp.floor(12.55, 7.6, 14.85, 8.05, N); G('stair').box(13.7, N - 0.3, 7.825, 2.3, 0.3, 0.45); } sp.floor(15.6, 4.35, 16.05, 6.85, 12); G('stair').box(15.825, 11.7, 5.6, 0.45, 0.3, 2.5); // the thresholds
     G('core').box(13.3, 15.5, 2.5, 5.4, 0.25, 11);                                     // the stair house's roof
     for (const N of [0, 4, 8]) {
       sp.floor(13.2, -0.1, 15.65, 3.9, N + 2, N, 'z');                                  // flight A: N at the landing -> N + 2 north
@@ -398,7 +399,7 @@ const HTower = (function () {
     const MAT = { slab: K.material('concrete', { color: '#bdb7aa', tile: 5 }), col: K.material('concrete', { color: '#c9c3b6', tile: 3 }), core: K.material('concrete', { color: '#b3ada2', tile: 3.5 }),
       stair: K.material('concrete', { color: '#aaa59a', tile: 2 }), roof: K.material('asphalt', { color: '#6a665e', tile: 6 }), parapet: K.material('concrete', { color: '#c4beb2', tile: 3 }),
       pad: K.material('asphaltOld', { color: '#5e6266', tile: 6 }), padLine: 'paint', plank: K.mat.plywood, ply: K.mat.plywood, net: K.material('chainlink', { color: '#3c8a5c', tile: 1.2 }),
-      cw: K.mat.glassLit, cw2: K.material('glassLit', { color: '#c9d4dc' }), ow: K.material('concrete', { color: '#cfc6b4', tile: 4 }), rebar: 'paint', rail: 'paint', paint: 'paint', block: K.material('concrete', { color: '#a19d94', tile: 1.6 }),
+      cw: K.mat.glass, cw2: K.material('glassLit', { color: '#c9d4dc' }), ow: K.material('concrete', { color: '#cfc6b4', tile: 4 }), rebar: 'paint', rail: 'paint', paint: 'paint', block: K.material('concrete', { color: '#a19d94', tile: 1.6 }),
       corr: K.material('corrugated', { color: '#7f8a84' }), tarp: K.mat.tarp, pool: K.material('concrete', { color: '#d8d4ca', tile: 2 }) };
     const statics = [];
     for (const k in geos) { if (!geos[k].i.length) continue; const m = K.mesh(geos[k], MAT[k] || 'paint'); m.name = 'tw-' + k; if (k === 'cw' || k === 'cw2' || k === 'ow' || k === 'net') { m.castShadow = false; } if (k === 'cw' || k === 'cw2' || k === 'ow') m.receiveShadow = false; m.userData.rlSkip = true; scene.add(m); statics.push(m); own.push(m.geometry); }
@@ -533,9 +534,9 @@ const HTower = (function () {
     G('cw2').box(cx, -232, cz, w, 232 + top - 1.2, d, { skip: 'b' }); G('ow').box(cx, top - 1.2, cz, w + 0.4, 1.2, d + 0.4); G('ow').box(cx, top, cz, w + 0.4, 1.1, 0.4, { }).box(cx, top, b[1], w + 0.4, 1.1, 0.4);
     const g = G('paint'); g.col('#8a8e90').rm(0.7, 0.4).box(cx + 6, top, cz + 4, 6, 2.2, 4).box(cx - 7, top, cz + 8, 4, 1.6, 3); g.col('#6a6e70').rm(0.6, 0.6).cyl(cx + 9, top, cz - 6, 2.0, 2.0, 4, 12);
     const m = PLAN.points.mast; mastArt(g, m[0], m[2], top, 20, 1.6, '#d8d4cc');
-    g.col('#c4321e').rm(0.5, 0.5); for (let y = top + 6; y < 20; y += 8) g.box(m[0], y, m[2], 1.7, 2.0, 1.7);
+    g.col('#c4321e').rm(0.5, 0.5); for (let y = top + 4; y < 19; y += 6.5) { if (PERCH.some(p => Math.abs(p[1] + 1 - y) < 2.4)) continue; g.box(m[0], y, m[2], 1.66, 1.6, 1.66); }
     g.col('#ff2a1a').rm(0.4, 0, 5, 0).sph(m[0], 20.5, m[2], 0.25, 0.25, 0.25, 6, 3);
-    g.col('#3a3e42').rm(0.6, 0.7); for (const p of PERCH) { g.box(p[0] + 0.3, p[1] - 0.15, p[2] - 0.2, 2.6, 0.15, 2.2); art.perches.push(p); }
+    g.col('#3a3e42').rm(0.6, 0.7); for (const p of PERCH) { g.box(p[0] + 0.2, p[1] - 0.15, p[2], 2.6, 0.15, 2.4); g.col('#d8b020').rm(0.5, 0.5).tube([[p[0] - 1.05, p[1] + 1.0, p[2] - 1.15], [p[0] - 1.05, p[1] + 1.0, p[2] + 1.15]], 0.025, 3, {}).col('#3a3e42').rm(0.6, 0.7); art.perches.push(p); }
     g.col('#9aa0a4').rm(0.4, 0.8); for (let y = top; y < 18; y += 0.35) g.box(m[0] + 0.95, y, m[2] + 0.5, 0.04, 0.03, 0.45);
   }
 
@@ -814,7 +815,7 @@ const HTower = (function () {
 
   /* ---- Yoav on the antenna across the street: mark with T while aiming (HGun.action), he takes it from off-screen */
   const OW = { cd: 0, pend: null, marks: 0, shots: 0, kills: 0, perch: 0, nagT: 0, botT: 4, ac: null, rigs: null, laser: null };
-  const OW_CD = 9;
+  const OW_CD = 9, _ot = [0, 0, 0];
   function owMake(T, K) {
     OW.cd = 0; OW.pend = null; OW.marks = 0; OW.shots = 0; OW.kills = 0; OW.perch = 0; OW.botT = 4; OW.rigs = {};
     if (window.HModels && HModels.person) for (const id of ['yoav', 'nehorai']) { try { const r = HModels.person(id, { outfit: 'combat' }); M.scene.add(r.group); OW.rigs[id] = r; try { if (K.casters) K.casters(r.group); } catch (e) {} } catch (e) {} }
@@ -824,11 +825,12 @@ const HTower = (function () {
     OW.ac = HGun.action({ id: 'tw-ow', key: 'KeyT', label: tx('tw_mark'), icon: 'eye', cooldown: OW_CD, can: (m, a) => owCan(a, true), onPress: (m, a) => owMark(owPick(a)) });
   }
   function owPerch(i) { OW.perch = clamp(i, 0, PERCH.length - 1); const p = PERCH[OW.perch], R = OW.rigs || {}, h = Math.atan2(-p[0], -p[2]);
-    if (R.yoav) { R.yoav.group.position.set(p[0] + 0.2, p[1], p[2] - 0.5); R.yoav.group.rotation.y = h; }
-    if (R.nehorai) { R.nehorai.group.position.set(p[0] + 0.9, p[1], p[2] + 0.6); R.nehorai.group.rotation.y = h + 0.2; } }
-  const owFrom = () => { const p = PERCH[OW.perch]; _of[0] = p[0] - 0.4; _of[1] = p[1] + 1.05; _of[2] = p[2] - 0.6; return _of; }, _of = [0, 0, 0];
+    if (R.yoav) { R.yoav.group.position.set(p[0] - 0.35, p[1], p[2] - 0.45); R.yoav.group.rotation.y = h; }
+    if (R.nehorai) { R.nehorai.group.position.set(p[0] + 0.45, p[1], p[2] + 0.7); R.nehorai.group.rotation.y = h + 0.25; } }
+  const owFrom = () => { const p = PERCH[OW.perch]; _of[0] = p[0] - 0.95; _of[1] = p[1] + 1.05; _of[2] = p[2] - 0.6; return _of; }, _of = [0, 0, 0];
   const owLive = () => M.active && ['floor58', 'floor59', 'floor60', 'pad'].indexOf(M.phase) >= 0 && !M._film;
-  function owSees(a) { const f = owFrom(); try { return M.sp._clearShot(f[0], f[1], f[2], a.x, a.y + 1.3, a.z) || M.sp._clearShot(f[0], f[1], f[2], a.x, a.y + 1.6, a.z); } catch (e) { return true; } }
+  const aimY = a => a.y + (a.crouch && !(a.coverK > 0.5) ? 0.8 : 1.2);
+  function owSees(a) { const f = owFrom(); try { return M.sp._clearShot(f[0], f[1], f[2], a.x, aimY(a), a.z) || M.sp._clearShot(f[0], f[1], f[2], a.x, aimY(a) + 0.35, a.z); } catch (e) { return true; } }
   function owOk(a) { return a && a.alive && a.hostile !== false && a.team !== 0 && !a.enter && a.rig; }
   // the target: what is under the reticle, else the hostile nearest the middle of the screen (within 9 degrees)
   function owPick(aimed) { if (owOk(aimed)) return aimed; const H = M.H, c = H && H.camera; if (!c) return null; const e = c.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], px = e[12], py = e[13], pz = e[14];
@@ -845,7 +847,9 @@ const HTower = (function () {
     const P = OW.pend, L = OW.laser;
     if (P) { const a = P.a; if (!owOk(a)) { OW.pend = null; if (L) L.visible = false; return; }
       if (L) { const f = owFrom(); L.position.set(f[0], f[1], f[2]); L.lookAt(a.x, a.y + 1.25, a.z); L.scale.z = hyp(a.x - f[0], a.y + 1.25 - f[1], a.z - f[2]); L.visible = true; }
-      P.t -= dt; if (P.t <= 0) { const f = owFrom(); OW.shots++; let hit = false; try { hit = HGun.shot(f, a, { by: 'yoav', dmg: a.spawn && a.spawn.ai === 'heavy' ? 260 : 420, tracer: true, snd: 'gunSniper' }); } catch (e) {}
+      P.t -= dt; if (P.t <= 0) { const f = owFrom(); OW.shots++; let hit = false; _ot[0] = a.x; _ot[1] = aimY(a); _ot[2] = a.z; const hp0 = a.hp;
+        try { hit = HGun.shot(f, _ot, { by: 'yoav', dmg: a.spawn && a.spawn.ai === 'heavy' ? 260 : 420, tracer: true, snd: 'gunSniper' }); } catch (e) {}
+        if (a.alive && a.hp === hp0 && a.shield && a.spawn && a.spawn.ai === 'shield' && owSees(a)) { try { a.kill(); } catch (e) {} } // his round goes through the plastic
         P.n--; if (!a.alive) { OW.kills++; OW.pend = null; if (L) L.visible = false; RUN2.push([['radio', 'yoav', 'tw_owK' + (1 + (OW.kills % 3))]]); }
         else if (P.n > 0) P.t = M.T.fast ? 0.15 : 0.9; else { OW.pend = null; if (L) L.visible = false; if (!hit) RUN2.push([['radio', 'yoav', 'tw_owMiss']]); } } }
     else if (L) L.visible = false;
@@ -892,16 +896,16 @@ const HTower = (function () {
   const PHASES = ['hoist', 'floor58', 'floor59', 'floor60', 'pad', 'board'];
   const CAGE_SPOTS = [[24.1, -6.5], [25.7, -6.5], [24.1, -4.7], [25.7, -4.7]];
   const ENTRY = { floor58: [[21.6, -6.6], [21.6, -4.6], [20.6, -7.4], [20.6, -3.8]], floor59: [[12.9, 9.6], [14.5, 9.6], [12.9, 10.8], [14.5, 10.8]], floor60: [[12.9, 9.6], [14.5, 9.6], [12.9, 10.8], [14.5, 10.8]],
-    pad: [[17.6, 4.8], [17.6, 6.4], [19.0, 4.8], [19.0, 6.4]], board: [[-4.5, -6.5], [-3.0, -6.5], [-4.5, -8.0], [-3.0, -8.0]] };
+    pad: [[20.4, -6.2], [20.4, -4.6], [21.6, -5.4], [19.4, -5.6]], board: [[-4.5, -6.5], [-3.0, -6.5], [-4.5, -8.0], [-3.0, -8.0]] };
   const FLOOR_Y = { floor58: 0, floor59: 4, floor60: 8, pad: 12, board: 12 };
   // where the next floor starts (the objective point once a floor is clear) and its zone
   const NEXT = { floor58: { ph: 'floor59', at: [13.7, 4, 9.6], key: 'tw_o_up', f: 59 }, floor59: { ph: 'floor60', at: [13.7, 8, 9.6], key: 'tw_o_up60', f: 60 }, floor60: { ph: 'pad', at: [17.6, 12, 5.6], key: 'tw_o_roof', f: 0 } };
   const STAIR_DOWN = y => [12.0, y - 2, -1.4];   // the half landing above a floor: where reinforcements come down from
   const CAM = {
     est: { pos: [58, 6, -40], look: [10, -2, 0], fov: 46, ease: 0 }, cage: { pos: [34, 2.5, -16], look: [24.8, 1.2, -5.6], fov: 48, ease: 0.8 },
-    floor58: { pos: [15.5, 1.75, -1.0], look: [24, 1.1, -6.2], fov: 46, ease: 0.5 }, cards: { pos: [21.8, 1.6, -3.2], look: [18.6, 1.0, -6.4], fov: 40, ease: 0.4 },
+    floor58: { pos: [18.2, 1.75, -0.6], look: [24.6, 1.2, -6.2], fov: 50, ease: 0.5 }, cards: { pos: [21.8, 1.6, -3.2], look: [18.6, 1.0, -6.4], fov: 40, ease: 0.4 },
     lounge: { pos: [-4, 2.6, 6], look: [-15, 1, 15], fov: 52 }, f59: { pos: [18, 6.2, 18], look: [-6, 4.5, -4], fov: 56 }, f60: { pos: [6, 10.2, 21], look: [-15, 8.5, 14], fov: 54 },
-    crane: { pos: [2, 9.6, 12], look: [12, 18, 25], fov: 50 }, roof: { pos: [14, 15.5, 4], look: [-11, 13, -12], fov: 52 }, pad: { pos: [4, 14.6, -2], look: [-14, 14, -14], fov: 48, ease: 0.6 },
+    crane: { pos: [2, 9.6, 12], look: [12, 18, 25], fov: 50 }, roof: { pos: [21.5, 15.6, -21.5], look: [-11, 13.4, -11], fov: 52 }, pad: { pos: [4, 14.6, -2], look: [-14, 14, -14], fov: 48, ease: 0.6 },
     queen: { pos: [-3.2, 14.9, -3.6], look: [-6.4, 14.6, -6.4], fov: 38, ease: 0.5 }, heli: { pos: [-8, 15.5, -2], look: [-28, 15, -12], fov: 46, ease: 0.6 },
     nesher: { pos: [-2.5, 15.6, -3.0], look: [-12, 14.6, -12.5], fov: 46 }, overwatch: { pos: [55, 4.6, 9], look: [62.4, 3.4, 17], fov: 40 }, city: { pos: [20, 16, -28], look: [-40, -60, -140], fov: 60 },
     hoistTop: { pos: [30, 3.5, -12], look: [22, 0.5, -4], fov: 50 },
@@ -942,7 +946,7 @@ const HTower = (function () {
       cardGuards(); if (how === 'retry') return; snap();
       HGun.freeze(true); ui.film(true); M._film = true; ui.card(true, tx('tw_title'), tx('tw_sub')); music('la_fight', 0);
       ui.skip(true, () => hoistDone(true));
-      HGun.cam((dt, cam) => { const C = M.cage, k = M._pt; cam.position.set(36 - k * 0.25, C.y + 3.2 + Math.sin(k * 0.2) * 0.6, -19 + k * 0.12); cam.lookAt(24.8, C.y + 1.3, -5.6); cam.fov = 48; cam.updateProjectionMatrix(); });
+      HGun.cam((dt, cam) => { const C = M.cage, k = M._pt, a = -0.9 + k * 0.035; cam.position.set(24.85 + Math.cos(a) * 8.5, C.y + 2.6 - k * 0.02, HZ + Math.sin(a) * 8.5); cam.lookAt(24.6, C.y + 1.0 - Math.min(2, k * 0.08), HZ); cam.fov = 54; cam.updateProjectionMatrix(); });
       RUN.run([['wait', 3.2], ['fn', () => ui.card(false)], ['say', 'ido', 'tw_h1'], ['say', 'hadar', 'tw_h2'], ['say', 'dolev', 'tw_h3'], ['say', 'gefen', 'tw_h4'],
         ['fn', () => HGun.cam(CAM.overwatch)], ['radio', 'yoav', 'tw_h5'], ['radio', 'nehorai', 'tw_h6'], ['radio', 'yoav', touch() ? 'tw_h7t' : 'tw_h7'],
         ['fn', () => HGun.cam((dt, cam) => { const C = M.cage; cam.position.set(31, C.y + 2.2, -13.5); cam.lookAt(24.8, C.y + 1.2, -5.6); cam.fov = 50; cam.updateProjectionMatrix(); })],
@@ -967,13 +971,13 @@ const HTower = (function () {
     floor60(how) { M._clear = false; M._w2 = false; M._wT = 0; HGun.peace(false); if (how === 'jump') placeCrew(ENTRY.floor60, 8, 0);
       if (how === 'retry') { HGun.alert('f60'); HGun.alert('crane'); return; }
       ui.wave(tx('tw_w60'), tx('tw_w60s'), 2.8); music('la_fight', 2); owPerch(2); try { M.look.set('dusk', M.T.fast ? 1 : 240); } catch (e) {}
-      sp({ kind: 'cobraSniper', ai: 'sniper', x: 9.6, y: 16, z: 26.6, h: PI }, 'crane'); sp({ kind: 'cobraSniper', ai: 'sniper', x: 13.6, y: 24, z: 24.7, h: PI }, 'crane');
+      sp({ kind: 'cobraSniper', ai: 'sniper', x: 9.6, y: 16, z: 26.6, h: PI }, 'crane'); if (HGun.count('crane') < 2) sp({ kind: 'cobraSniper', ai: 'sniper', x: 12.4, y: 5.6, z: 24.7, h: PI }, 'crane');
       sp({ kind: 'cobraShield', ai: 'shield', x: -8.6, y: 8, z: 4.2, h: 1.6 }, 'f60'); sp({ kind: 'cobraShield', ai: 'shield', x: 4.4, y: 8, z: 16.4, h: 3 }, 'f60');
       sp({ kind: 'cobra', ai: 'cover', x: -15.6, y: 8, z: 9.6, h: 2.4 }, 'f60'); sp({ kind: 'cobra', ai: 'cover', x: -18.6, y: 8, z: 20.2, h: 1.6 }, 'f60'); sp({ kind: 'cobra', ai: 'rush', x: -2.6, y: 8, z: -14.6, h: 0.4 }, 'f60');
       sp({ kind: 'cobra', ai: 'flank', x: 18.6, y: 8, z: -16.6, h: -0.8 }, 'f60');
       HGun.alert('f60'); HGun.alert('crane'); HGun.pickup('ammo', 19.6, 8, 18.6); HGun.pickup('health', -19.6, 8, -18.6); HGun.pickup('frag', 6.4, 8, -3.6);
       RUN.run([['say', 'queen', 'tw_60a', { pa: true }], ['say', 'ido', 'tw_60b'], ['radio', 'yoav', 'tw_60c'], ['wait', 4], ['say', 'gefen', 'tw_60d'], ['say', 'dolev', 'tw_60e'], ['say', 'hadar', 'tw_60f']]); snap(); },
-    pad(how) { HGun.peace(false); if (how === 'jump') placeCrew(ENTRY.pad, 12, -PI / 2); owPerch(3);
+    pad(how) { HGun.peace(false); if (how === 'jump') placeCrew(ENTRY.pad, 12, -PI / 2 - 0.25); owPerch(3);
       if (how === 'retry') { HGun.alert('pad'); HGun.alert('crane'); if (QH.st === 'arrive' || QH.st === 'wait') queenSkip(); return; }
       ui.wave(tx('tw_wPad'), tx('tw_wPadS'), 2.8); music('la_fight', 3); try { M.look.set('dusk', M.T.fast ? 1 : 90); } catch (e) {}
       queenStart();
@@ -1098,7 +1102,7 @@ const HTower = (function () {
     if (ty === 'wipe') fail('wipe');
     else if (ty === 'restore' && !M._restoring) phaseRetry();
     else if (ty === 'break') onBreak(ev);
-    else if (ty === 'fall') { M.stats.falls++; if (!ev.a || ev.a.team === 0 || ev.team === 0) RUN2.push([['say', ['dolev', 'gefen', 'ido'][M.stats.falls % 3], 'tw_fall' + (1 + (M.stats.falls % 3))]]); } }
+    else if (ty === 'fall' && ev.actor && ev.actor.team === 0) { M.stats.falls++; if (M.stats.falls < 9) RUN2.push([['say', ['dolev', 'gefen', 'ido'][M.stats.falls % 3], 'tw_fall' + (1 + (M.stats.falls % 3))]]); } }
   function fail(kind) { if (M._failing) return; M._failing = true; M.retries++; const o = M.o || {}; if (o.onFail) { try { o.onFail(kind, () => M.retry()); } catch (e) { console.error(e); } } else M._retryT = 2; }
   function phaseRetry() { const ph = M.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); M._film = false; HGun.freeze(false); HGun.cam(null);
     for (const gp of M.art.gas || []) if (gp.boom || !gp.tgt || gp.tgt.dead) gasArm(gp);
@@ -1106,7 +1110,7 @@ const HTower = (function () {
   M.retry = function () { if (!M.active) return false; M._retryT = 0; M._restoring = true; let ok = false; try { ok = HGun.restore(M._snap); } catch (e) { console.error(e); } M._restoring = false; phaseRetry(); M._failing = false; return ok; };
 
   /* ---- the result */
-  function finish(ok) { if (M._doneT !== undefined || M.phase === 'done') return; const st = (HGun.stats && HGun.stats()) || {}; let kills = 0; for (const k in (st.kills || {})) kills += st.kills[k] | 0;
+  function finish(ok) { if (M._doneT !== undefined || M.phase === 'done') return; const st = (HGun.stats && HGun.stats()) || {}; let kills = 0; if (st.kills && st.kills.total !== undefined) kills = st.kills.total | 0; else for (const k in (st.kills || {})) kills += st.kills[k] | 0;
     const lo = {}; try { for (const m of HGun.members()) lo[m.id] = m.actor.slots ? m.actor.slots.map(s => s.name) : []; } catch (e) {}
     M.result = { ok: !!ok, time: +M.t.toFixed(2), retries: M.retries, phase: M.phase, stats: st, kills, downs: st.downs | 0, accuracy: st.shots ? +(st.hits / st.shots).toFixed(3) : 0,
       loadouts: lo, unlocked: (HGun.LOADOUT && HGun.LOADOUT.unlocked || []).slice(), overwatch: { marks: OW.marks, shots: OW.shots, kills: OW.kills },
