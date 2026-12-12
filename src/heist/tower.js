@@ -396,11 +396,11 @@ const HTower = (function () {
     const sheetGeo = K.geo(); sheets(sheetGeo, sp, art);
 
     /* ---- bake: merged static meshes, the instanced props, the space */
-    const MAT = { slab: K.material('concrete', { color: '#bdb7aa', tile: 5 }), col: K.material('concrete', { color: '#c9c3b6', tile: 3 }), core: K.material('concrete', { color: '#b3ada2', tile: 3.5 }),
-      stair: K.material('concrete', { color: '#aaa59a', tile: 2 }), roof: K.material('asphalt', { color: '#6a665e', tile: 6 }), parapet: K.material('concrete', { color: '#c4beb2', tile: 3 }),
-      pad: K.material('asphaltOld', { color: '#5e6266', tile: 6 }), padLine: 'paint', plank: K.mat.plywood, ply: K.mat.plywood, net: K.material('chainlink', { color: '#3c8a5c', tile: 1.2 }),
-      cw: K.mat.glass, cw2: K.material('glassLit', { color: '#c9d4dc' }), ow: K.material('concrete', { color: '#cfc6b4', tile: 4 }), rebar: 'paint', rail: 'paint', paint: 'paint', block: K.material('concrete', { color: '#a19d94', tile: 1.6 }),
-      corr: K.material('corrugated', { color: '#7f8a84' }), tarp: K.mat.tarp, pool: K.material('concrete', { color: '#d8d4ca', tile: 2 }) };
+    const MAT = { slab: K.material('concrete', { color: '#bdb7aa' }), col: K.material('concrete', { color: '#c9c3b6' }), core: K.material('concrete', { color: '#b3ada2' }),
+      stair: K.material('concrete', { color: '#aaa59a' }), roof: K.material('asphalt', { color: '#6a665e' }), parapet: K.material('concrete', { color: '#c4beb2' }),
+      pad: K.material('asphaltOld', { color: '#5e6266' }), padLine: 'paint', plank: K.mat.plywood, ply: K.mat.plywood, net: K.material('chainlink', { color: '#3c8a5c' }),
+      cw: K.mat.glass, cw2: K.material('glassLit', { color: '#c9d4dc' }), ow: K.material('concrete', { color: '#cfc6b4' }), rebar: 'paint', rail: 'paint', paint: 'paint', block: K.material('concrete', { color: '#a19d94' }),
+      corr: K.material('corrugated', { color: '#7f8a84' }), tarp: K.mat.tarp, pool: K.material('concrete', { color: '#d8d4ca' }) };
     const statics = [];
     for (const k in geos) { if (!geos[k].i.length) continue; const m = K.mesh(geos[k], MAT[k] || 'paint'); m.name = 'tw-' + k; if (k === 'cw' || k === 'cw2' || k === 'ow' || k === 'net') { m.castShadow = false; } if (k === 'cw' || k === 'cw2' || k === 'ow') m.receiveShadow = false; m.userData.rlSkip = true; scene.add(m); statics.push(m); own.push(m.geometry); }
     if (sheetGeo.i.length) { const sm = sheetMat(T, K, own), m = K.mesh(sheetGeo, sm); m.name = 'tw-sheets'; m.castShadow = false; m.userData.rlSkip = true; m.renderOrder = 2; scene.add(m); own.push(m.geometry); art.sheets = m; }
@@ -469,7 +469,7 @@ const HTower = (function () {
     g.col('#3a3e42').rm(0.6, 0.7).box(x1 + 0.12, 0.4, cz, 0.3, 1.8, 1.0); // the drive unit on the mast side
     const m = K.mesh(g, 'paint'); own.push(m.geometry);
     const ng = K.geo(); netPanel(ng, x0, 0.1, z0 + 0.02, x1, 2.5, z0 + 0.02); netPanel(ng, x0, 0.1, z1 - 0.02, x1, 2.5, z1 - 0.02); netPanel(ng, x1 - 0.02, 0.1, z0, x1 - 0.02, 2.5, z1);
-    const gate = K.geo(); gate.col('#e0b018').rm(0.45, 0.6).box(x0 + 0.06, 0, cz, 0.06, 2.4, d - 0.2); const nm = K.mesh(ng, K.material('chainlink', { color: '#c8c8c0', tile: 1 })); own.push(nm.geometry);
+    const gate = K.geo(); gate.col('#e0b018').rm(0.45, 0.6).box(x0 + 0.06, 0, cz, 0.06, 2.4, d - 0.2); const nm = K.mesh(ng, K.material('chainlink', { color: '#c8c8c0' })); own.push(nm.geometry);
     const gm = K.mesh(gate, 'paint'); own.push(gm.geometry); gm.name = 'gate';
     const grp = new T.Group(); grp.name = 'tw-cage'; grp.add(m, nm, gm); grp.userData.gate = gm; return grp;
   }
@@ -814,7 +814,7 @@ const HTower = (function () {
     M._creak = (M._creak || 6) - dt; if (M._creak <= 0) { M._creak = rr(9, 16); sfx('metalGroan', { x: -6, y: 20, z: 26.5, vol: 0.35, duration: 1.8 }); } }
 
   /* ---- Yoav on the antenna across the street: mark with T while aiming (HGun.action), he takes it from off-screen */
-  const OW = { cd: 0, pend: null, marks: 0, shots: 0, kills: 0, perch: 0, nagT: 0, botT: 4, ac: null, rigs: null, laser: null };
+  const OW = { log: [], cd: 0, pend: null, marks: 0, shots: 0, kills: 0, perch: 0, nagT: 0, botT: 4, ac: null, rigs: null, laser: null };
   const OW_CD = 9, _ot = [0, 0, 0];
   function owMake(T, K) {
     OW.cd = 0; OW.pend = null; OW.marks = 0; OW.shots = 0; OW.kills = 0; OW.perch = 0; OW.botT = 4; OW.rigs = {};
@@ -848,7 +848,9 @@ const HTower = (function () {
     if (P) { const a = P.a; if (!owOk(a)) { OW.pend = null; if (L) L.visible = false; return; }
       if (L) { const f = owFrom(); L.position.set(f[0], f[1], f[2]); L.lookAt(a.x, a.y + 1.25, a.z); L.scale.z = hyp(a.x - f[0], a.y + 1.25 - f[1], a.z - f[2]); L.visible = true; }
       P.t -= dt; if (P.t <= 0) { const f = owFrom(); OW.shots++; let hit = false; _ot[0] = a.x; _ot[1] = aimY(a); _ot[2] = a.z; const hp0 = a.hp;
-        try { hit = HGun.shot(f, _ot, { by: 'yoav', dmg: a.spawn && a.spawn.ai === 'heavy' ? 260 : 420, tracer: true, snd: 'gunSniper' }); } catch (e) {}
+        try { hit = HGun.shot(f, _ot, { by: 'yoav', dmg: a.spawn && a.spawn.ai === 'heavy' ? 520 : 420, tracer: true, snd: 'gunSniper' }); } catch (e) {}
+        if (a.alive && a.hp < hp0 && a.hp <= 1.01) { try { a.kill(); } catch (e) {} } // HGun spares a target an AI teammate would one-shot (the kill is the player's); Yoav's .50 is not a teammate's rifle
+        if (OW.log.length > 11) OW.log.shift(); OW.log.push({ ai: a.spawn && a.spawn.ai, hit: !!hit, alive: a.alive, hp0: Math.round(hp0), hp: Math.round(a.hp), cr: !!a.crouch, ck: +(a.coverK || 0).toFixed(2), y: +a.y.toFixed(1), d: Math.round(hyp(a.x - f[0], a.z - f[2])) });
         if (a.alive && a.hp === hp0 && a.shield && a.spawn && a.spawn.ai === 'shield' && owSees(a)) { try { a.kill(); } catch (e) {} } // his round goes through the plastic
         P.n--; if (!a.alive) { OW.kills++; OW.pend = null; if (L) L.visible = false; RUN2.push([['radio', 'yoav', 'tw_owK' + (1 + (OW.kills % 3))]]); }
         else if (P.n > 0) P.t = M.T.fast ? 0.15 : 0.9; else { OW.pend = null; if (L) L.visible = false; if (!hit) RUN2.push([['radio', 'yoav', 'tw_owMiss']]); } } }
@@ -1167,7 +1169,7 @@ const HTower = (function () {
   M.setQuality = function (q) { M.q = q; try { HGun.setQuality(q); } catch (e) {} try { if (M.look) M.look.shadow({ size: q === 'high' ? 62 : 52 }); } catch (e) {} };
 
   /* ---- test hooks */
-  M.goto = function (ph) { if (!M.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); ui.card(false); ui.film(false); ui.skip(false); M._film = false; HGun.freeze(false); HGun.cam(null); RIDE.on = false; clearZone();
+  M.goto = function (ph) { if (!M.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); try { if (kit() && HLAKit.sayClear) HLAKit.sayClear(); } catch (e) {} ui.card(false); ui.film(false); ui.skip(false); M._film = false; HGun.freeze(false); HGun.cam(null); RIDE.on = false; clearZone();
     try { HGun.win(); } catch (e) {} try { for (const a of HGun.actors()) if (a.alive && a.team !== 0) a.kill(); } catch (e) {} try { HGun.session.queue.length = 0; } catch (e) {}
     if (PHASES.indexOf(ph) >= 1) { M._seen = true; cageSet(0); HGun.peace(false); }
     if (PHASES.indexOf(ph) < 4 && QH.st !== 'off') { queenGone(); QH.st = 'off'; }
@@ -1180,7 +1182,7 @@ const HTower = (function () {
   M.lose = function (kind) { if (!M.active) return false; try { HGun.lose(kind); } catch (e) {} return true; };
   M.shot = function (name) { if (!M.active) return false; const s = CAM[name]; if (!s) { try { return HGun.shotCam(name); } catch (e) { return false; } } HGun.cam(Object.assign({}, s, { ease: 0 })); return true; };
   M.debug = function () { return { phase: M.phase, t: +M.t.toFixed(1), count: HGun.active ? HGun.count() : -1, clear: M._clear, w2: M._w2, cage: M.cage ? +M.cage.y.toFixed(2) : null, queen: { st: QH.st, qs: QH.qs, dmg: +QH.dmg.toFixed(2), x: +QH.x.toFixed(1), y: +QH.y.toFixed(1), z: +QH.z.toFixed(1) },
-    ow: { cd: +OW.cd.toFixed(1), marks: OW.marks, shots: OW.shots, kills: OW.kills, perch: OW.perch }, board: M.board ? { straps: M.board.straps, door: !!M.board.door, fin: !!M.board.fin, g: gathered() } : null, hz: Object.assign({}, HZ_ST), falls: M.stats.falls, run: RUN.busy, retries: M.retries, heliKind: M.nesher ? (M.nesher._hf ? 'HFly' : 'standIn') : null, bdCut: M._bdCut | 0 }; };
+    ow: { cd: +OW.cd.toFixed(1), marks: OW.marks, shots: OW.shots, kills: OW.kills, perch: OW.perch, log: OW.log.slice(-6) }, board: M.board ? { straps: M.board.straps, door: !!M.board.door, fin: !!M.board.fin, g: gathered() } : null, hz: Object.assign({}, HZ_ST), falls: M.stats.falls, run: RUN.busy, retries: M.retries, heliKind: M.nesher ? (M.nesher._hf ? 'HFly' : 'standIn') : null, bdCut: M._bdCut | 0 }; };
 
   return M;
 })();
