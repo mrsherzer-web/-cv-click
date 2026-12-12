@@ -114,6 +114,8 @@
      leaves after its fall. Enemy crew and squad rigs are pooled per look and reused. rig.dispose() frees the rig's
      geometry. close() frees the pool and everything the session made, its own NESHER included.
    - A lost load (broken, cut or crash) that falls into a delivery zone lands as 'down' and never sends 'delivered'.
+   - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
+     empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
      sit on the left in both languages, because the action buttons own the right side.
    - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
@@ -1519,7 +1521,7 @@
   /* ---- the objective: the HUD text + a world marker + a radar pip */
   F.objective = function (o) {
     if (!S) return; S.objArg = o || null; if (!o || !o.at) S.obj = null; else { const p = xyz(o.at, {}); S.obj = { x: p.x, y: p.y, z: p.z, r: o.r || 20 }; }
-    if (S.o.hud !== false && window.HHud && HHud.setObjective) { try { HHud.setObjective(o ? o.title || '' : '', o ? (o.lines || []).map(l => typeof l === 'string' ? l : (l.done ? '✓ ' : '') + (l.t || '')) : []); } catch (e) {} }
+    if (S.o.hud !== false && window.HHud && HHud.setObjective) { try { HHud.setObjective(o ? o.title || '' : '', o ? (o.lines || []).map(l => typeof l === 'string' ? { t: l } : { t: l.t || '', done: !!l.done, cur: !!l.cur }) : []); } catch (e) {} }
   };
 
   /* ---- the sling: lower the hook, hang a load (pendulum physics that pulls on the helicopter), set it down inside a zone */
