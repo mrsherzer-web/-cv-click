@@ -551,7 +551,9 @@
       const sh = LM.ship; S.ship = { x: sh.x, z: sh.z, len: 210, beam: 32, deck: sh.deckY, x0: sh.x - 110, x1: sh.x + 100 };
       col(S.ship.x0, sh.z - 16, S.ship.x1, sh.z + 16, -9, sh.deckY, 'ship');
       col(sh.x + 60, sh.z - 14, sh.x + 92, sh.z + 14, sh.deckY, sh.deckY + 22, 'ship');                         // the bridge house aft (east)
-      for (let k = 0; k < 4; k++) { const x0 = sh.x - 102 + k * 21; col(x0, sh.z - 12, x0 + 18, sh.z + 12, sh.deckY, sh.deckY + 2.6 * (2 + (k & 1)), 'container'); } }
+      // deck cargo: bays of 12.4 m along the hull, ten boxes across, two or three high; the pad amidships (x 408..432) stays clear
+      S.bays = [[-80, 2], [-66, 3], [-52, 3], [-38, 2], [16, 3], [30, 2], [44, 2]].map(b => ({ x0: sh.x + b[0], lev: b[1] }));
+      for (const b of S.bays) col(b.x0, sh.z - 13, b.x0 + 12.4, sh.z + 13, sh.deckY, sh.deckY + 2.6 * b.lev, 'container'); }
     // the pier and the SUNWHEEL
     { const z = LM.pier.z, x0 = coastX(z) + 60, x1 = LM.sunwheel.x - 120; S.pier = { z, x0, x1, y: 5, w: 16 };
       col(x1, z - 8, x0, z + 8, 0, 5, 'pier'); const sw = LM.sunwheel; col(sw.x - 3, sw.z - sw.r, sw.x + 3, sw.z + sw.r, sw.y - sw.r, sw.y + sw.r, 'crane', false); }
@@ -1147,7 +1149,10 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     const W = [], WI = [];
     const dzW = R.q === 'high' ? 6 : 9; for (let z = z0; z <= z1; z += dzW) { const xc = washX(z), ca = WASH.ca[clamp(z - WASH.z0, 0, WASH.ca.length - 1)];
       for (const d of prof) { const x = xc + d / ca; let y = ground(x, z); if (Math.abs(d) > WASH.lip + 0.1) y = ground0(x, z) - 0.03; if (z > HB.z && y < SEA_Y) y = Math.max(y, -12); P.push(x, y, z); }
-      const lowY = (z < -1300 ? hillAt(xc, z) : 0) - WASH.depth - 0.32; W.push(xc - (WASH.low + 0.6) / ca, z > HB.z - 80 ? SEA_Y : lowY, z, xc + (WASH.low + 0.6) / ca, z > HB.z - 80 ? SEA_Y : lowY, z);
+      // the low-flow ribbon; towards the harbour the tide fills the channel: the water rises to the sea and widens to the banks
+      const lowY = (z < -1300 ? hillAt(xc, z) : 0) - WASH.depth - 0.32, kT = sstep(HB.z - 190, HB.z - 70, z), wy = lerp(lowY, SEA_Y, kT);
+      let wl = WASH.low + 0.6, wr = wl; if (kT > 0) { for (wl = WASH.low; wl < WASH.lip; wl += 0.5) if (ground(xc - wl / ca, z) > wy) break; for (wr = WASH.low; wr < WASH.lip; wr += 0.5) if (ground(xc + wr / ca, z) > wy) break; wl += 0.8; wr += 0.8; }
+      W.push(xc - wl / ca, wy, z, xc + wr / ca, wy, z);
       if (rows) { const a = (rows - 1) * n, b = rows * n; for (let k = 0; k < n - 1; k++) I.push(a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1); const wa = (rows - 1) * 2, wb = rows * 2; WI.push(wa, wb, wb + 1, wa, wb + 1, wa + 1); }
       rows++; if ((rows & 63) === 0) yield 'wash'; }
     // the culvert's end wall at the top
@@ -1357,7 +1362,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       // the high masts: a grey pole, a ring of LED heads
       for (const m of S.masts) { g.col('#8a8c8e').rm(0.6, 0.6).cyl(m[0], 0, m[1], 0.32, 0.2, 30, 5, { caps: '' }).box(m[0], 30, m[1], 3.2, 0.5, 3.2); g.col('#e8eef0').rm(0.3, 0, 1.8, 1).box(m[0], 29.7, m[1], 2.8, 0.3, 2.8); pt(m[0], 29.6, m[1], WHITE, 2.2, 0); }
       const r = rng(4), list = [];
-      const sh = S.ship; for (let k = 0; k < 4; k++) { const x0 = sh.x - 102 + k * 21; for (let a = 0; a < 7; a++) for (let l = 0; l < 2 + (k & 1); l++) for (let b = 0; b < 1; b++) list.push([x0 + 9, sh.deck + l * 2.6, sh.z - 9.1 + a * 2.6, (r() * 6) | 0, 1]); }
+      const sh = S.ship; for (const b of S.bays) for (let a = 0; a < 10; a++) { const lv = b.lev - (r() < 0.2 ? 1 : 0); for (let l = 0; l < lv; l++) list.push([b.x0 + 6.2, sh.deck + l * 2.6, sh.z - 11.7 + a * 2.6, (r() * 6) | 0, 1]); }
       R.containers = list;
       // the ship: a lofted hull (white over dark red), the deck, the bridge house aft, the funnel, the name
       const hull = []; for (let k = 0; k <= 16; k++) { const u = k / 16, x = sh.x0 + (sh.x1 - sh.x0) * u, bw = sh.beam / 2 * (u < 0.15 ? 0.25 + 0.75 * sstep(0, 0.15, u) : u > 0.9 ? 1 - 0.25 * sstep(0.9, 1, u) : 1);
@@ -1778,7 +1783,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     yield* buildTiles(); yield* buildFwy(); yield* buildLand(); buildPoints(); yield 'points'; buildTraffic(); buildNear(); buildAirliners(); buildMinimap(); yield 'traffic';
     if (K && K.scatter && R.yardStacks && R.yardStacks.length) { const sc = K.scatter(R.yardStacks); sc.name = 'la-yard-stacks'; R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); R.yardSc = sc; }
     if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = keep(box.build()), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
-      R.containers.forEach((c, i) => { M.makeTranslation(c[0], c[1] + (c[4] ? 0 : 0), c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
+      R.containers.forEach((c, i) => { if (c[4]) M.makeRotationY(PI / 2).setPosition(c[0], c[1], c[2]); else M.makeTranslation(c[0], c[1], c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-containers'; R.scene.add(im); R.cont = im; }
     if (K && L.set.stacks.length) buildStacks();
     if (K && L.billboards.length) { const nb = R.q === 'high' ? 26 : R.q === 'med' ? 12 : 5; NR.bb = []; for (let a = 0; a < 4; a++) { const g = capScatter('billboard', { ad: a * 2, lit: true }, nb); g.visible = true; NR.groups.splice(NR.groups.indexOf(g), 1); NR.bb.push(g); } }
