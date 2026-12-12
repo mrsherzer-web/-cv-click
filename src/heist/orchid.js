@@ -47,8 +47,11 @@
  *     breakable solid each) and every bench (breakable low cover) can be shot apart; HGun restores them on a retry.
  *   boss: the Head Gardener ('headGardener', ai heavy, the MINIGUN; hp 1100, armour 700) from the north door; armour plates on his
  *     bones fly off at HGun's armorBreak (a bar shows health with the armour hatched over it); adds from the side doors.
- *   charges: four holds (1.4 s, the member kneels) at the catwalk's corner posts (ladders east and west), each puts an
- *     HModels.thermalCharge() on its post with thermalBeep; after the fourth a 4 s fuse ("off the catwalk").
+ *   charges: four holds (1.4 s, the member kneels) at the catwalk's corner posts, each puts an HModels.thermalCharge() on its
+ *     post with thermalBeep; after the fourth a 4 s fuse ("off the catwalk"). The catwalk has two hatch ladders (east and west):
+ *     each foot stands under the catwalk on the moat side and the ladder climbs outward through a hatch, so walking off it toward
+ *     the POD never climbs it again (HGun takes a ladder when the mover pushes along it at its foot). The koi moat's kerb is
+ *     0.5 m (over HGun's step): the POD's lift is reached by the two footbridges, north and south.
  *   blow (film): four HGun.explode on the truss, the 12 x 12 m roof section falls in as glass; NESHER comes down to hover 24 m up
  *     with its searchlight on the floor.
  *   hook: four slings hang from NESHER's hook; four holds on the POD's roof (the ladder on its west side) clip them to its corner
@@ -591,9 +594,9 @@ const HOrchid = (function () {
       art.benches.push({ x, z0, z1, s, tag, broken: false }); }
     // the koi moat: a stone kerb ring round the lift (low cover), water inside it; two footbridges (north, south)
     const MO = [-4.5, -34.5, 4.5, -25.5], LI = PLAN.podLift;
-    const moat = (x0, z0, x1, z1) => B(x0, z0, x1, z1, { y0: -0.6, h: 0.95, cover: 'low', mat: 'concrete' });
+    const moat = (x0, z0, x1, z1) => B(x0, z0, x1, z1, { y0: -0.6, h: 1.1, cover: 'low', mat: 'concrete' });   // top 0.5: over a step, so nobody walks on the water
     moat(MO[0], MO[1], -0.8, LI[1]); moat(0.8, MO[1], MO[2], LI[1]); moat(MO[0], LI[3], -0.8, MO[3]); moat(0.8, LI[3], MO[2], MO[3]); moat(MO[0], LI[1], LI[0], LI[3]); moat(LI[2], LI[1], MO[2], LI[3]);
-    { const k = G('trav'); k.col('#ffffff').rm(1, 0); const ring = (x0, z0, x1, z1) => { k.box((x0 + x1) / 2, -0.05, z0 + 0.2, x1 - x0, 0.4, 0.4).box((x0 + x1) / 2, -0.05, z1 - 0.2, x1 - x0, 0.4, 0.4).box(x0 + 0.2, -0.05, (z0 + z1) / 2, 0.4, 0.4, z1 - z0 - 0.8).box(x1 - 0.2, -0.05, (z0 + z1) / 2, 0.4, 0.4, z1 - z0 - 0.8); };
+    { const k = G('trav'); k.col('#ffffff').rm(1, 0); const ring = (x0, z0, x1, z1) => { for (const [a0, a1] of [[x0, -0.8], [0.8, x1]]) k.box((a0 + a1) / 2, -0.05, z0 + 0.2, a1 - a0, 0.55, 0.4).box((a0 + a1) / 2, -0.05, z1 - 0.2, a1 - a0, 0.55, 0.4); k.box(x0 + 0.2, -0.05, (z0 + z1) / 2, 0.4, 0.55, z1 - z0 - 0.8).box(x1 - 0.2, -0.05, (z0 + z1) / 2, 0.4, 0.55, z1 - z0 - 0.8); };
       ring(MO[0], MO[1], MO[2], MO[3]); G('tileP').box(0, -0.62, GZ, 8.2, 0.05, 8.2); G('water').box(0, -0.6, GZ, 8.2, 0.42, 8.2); art.moat = MO; }
     F(-0.8, MO[1], 0.8, LI[1], 0.15, 'teak', 0.15); F(-0.8, LI[3], 0.8, MO[3], 0.15, 'teak', 0.15);
     // the lift platform (a steel deck, the four clamp housings) and the POD box (high cover); its roof is a floor, a ladder up its west side
@@ -604,14 +607,19 @@ const HOrchid = (function () {
     { const g = G('steel'); g.col('#2a2c30').rm(0.5, 0.8); for (const z of [GZ - 0.32, GZ + 0.32]) g.box(-1.32, LIFT, z, 0.05, POD_S + 0.6, 0.05); for (let y = LIFT + 0.3; y < LIFT + POD_S; y += 0.3) g.box(-1.32, y, GZ, 0.05, 0.035, 0.64); }
     // the console (north of the moat): a pedestal with a screen
     B(-0.7, -37.2, 0.7, -36.4, { y0: 0, h: 1.1, cover: 'low', mat: 'metal' }, 'steel', '#1c1e22', [0.4, 0.7]);
-    // the catwalk ring at 4.2 (grating; closed ledges = railings), hung from the rafters; two ladders (east / west)
+    // the catwalk ring at 4.2 (grating; closed ledges = railings), hung from the rafters; two hatch ladders (east / west). Each foot stands
+    // under the catwalk on the moat side and the ladder climbs outward through a hatch, so walking off it toward the POD never climbs it
+    // again (HGun takes a ladder when the mover pushes along it at its foot)
     for (const [x0, z0, x1, z1] of [[HOLE[0], HOLE[1], HOLE[2], -34.2], [HOLE[0], -25.8, HOLE[2], HOLE[3]], [HOLE[0], -34.2, -4.2, -25.8], [4.2, -34.2, HOLE[2], -25.8]]) { sp.floor(x0, z0, x1, z1, CAT); G('grate').box((x0 + x1) / 2, CAT - 0.08, (z0 + z1) / 2, x1 - x0, 0.08, z1 - z0); }
-    sp.link(7.0, GZ, 0, 5.3, GZ, CAT, { kind: 'ladder', both: true }); sp.link(-7.0, GZ, 0, -5.3, GZ, CAT, { kind: 'ladder', both: true });
+    sp.link(5.0, GZ, 0, 5.85, GZ, CAT, { kind: 'ladder', both: true }); sp.link(-5.0, GZ, 0, -5.85, GZ, CAT, { kind: 'ladder', both: true });
     { const g = G('steel'); g.col('#3a3c42').rm(0.4, 0.85);
-      for (const s of [-1, 1]) { for (const z of [GZ - 0.3, GZ + 0.3]) g.box(s * 6.05, 0, z, 0.05, CAT + 1.0, 0.05); for (let y = 0.3; y < CAT + 0.9; y += 0.3) g.box(s * 6.05, y, GZ, 0.05, 0.035, 0.6); }
+      for (const s of [-1, 1]) { for (const z of [GZ - 0.3, GZ + 0.3]) g.box(s * 5.45, 0, z, 0.05, CAT + 1.0, 0.05); for (let y = 0.3; y < CAT - 0.1; y += 0.3) g.box(s * 5.45, y, GZ, 0.05, 0.035, 0.6);
+        // the hatch: a frame round the opening in the grating, its lid folded up against the outer rail
+        g.col('#c8a040').rm(0.5, 0.6).box(s * 5.45, CAT - 0.02, GZ - 0.42, 0.9, 0.05, 0.05).box(s * 5.45, CAT - 0.02, GZ + 0.42, 0.9, 0.05, 0.05).box(s * 5.03, CAT - 0.02, GZ, 0.05, 0.05, 0.84).box(s * 5.87, CAT - 0.02, GZ, 0.05, 0.05, 0.84)
+          .col('#3a3c42').rm(0.4, 0.85).box(s * 5.93, CAT, GZ, 0.04, 0.8, 0.8); }
       // railings: posts + two rails on the outer and inner edges, gaps at the ladder tops
       const rail = (x0, z0, x1, z1) => { const L = hyp(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.5)); for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); g.box(x, CAT, z, 0.05, 1.05, 0.05); } g.tube([[x0, CAT + 1.05, z0], [x1, CAT + 1.05, z1]], 0.025, 4).tube([[x0, CAT + 0.55, z0], [x1, CAT + 0.55, z1]], 0.018, 4); };
-      rail(-6, -36, 6, -36); rail(-6, -24, 6, -24); rail(-6, -36, -6, -30.5); rail(-6, -29.5, -6, -24); rail(6, -36, 6, -30.5); rail(6, -29.5, 6, -24);
+      rail(-6, -36, 6, -36); rail(-6, -24, 6, -24); rail(-6, -36, -6, -24); rail(6, -36, 6, -24);
       rail(-4.2, -34.2, 4.2, -34.2); rail(-4.2, -25.8, 4.2, -25.8); rail(-4.2, -34.2, -4.2, -25.8); rail(4.2, -34.2, 4.2, -25.8);
       // hangers from the rafters, and the four corner posts that carry the charges
       for (const x of [-6, -3, 0, 3, 6]) for (const z of [-36, -34.2, -25.8, -24]) { if (Math.abs(x) < 4 && (z === -34.2 || z === -25.8)) continue; const yR = RIDGE - Math.abs(z - GZ) / 9 * (RIDGE - EAVE); g.box(x, CAT, z, 0.03, yR - CAT, 0.03); }
@@ -1168,7 +1176,7 @@ const HOrchid = (function () {
     greenhouse: [[-0.6, -17.6, 0, PI], [0.6, -17.6, 0, PI], [-0.6, -16.2, 0, PI], [0.6, -16.2, 0, PI]],
     hack: [[-1.2, -35.5, 0, PI], [1.2, -35.5, 0, PI], [-2.8, -35.4, 0, PI], [2.8, -35.4, 0, PI]],
     boss: [[-2.5, -23.8, 0, PI], [2.5, -23.8, 0, PI], [-5.5, -24, 0, PI], [5.5, -24, 0, PI]],
-    charges: [[7.0, -29.6, 0, -PI / 2], [7.0, -30.6, 0, -PI / 2], [-7.0, -29.6, 0, PI / 2], [-7.0, -30.6, 0, PI / 2]],
+    charges: [[5.1, -29.0, 0, -PI / 2], [5.1, -31.0, 0, -PI / 2], [-5.1, -29.0, 0, PI / 2], [-5.1, -31.0, 0, PI / 2]],
     hook: [[-2.5, -23.8, 0, PI], [2.5, -23.8, 0, PI], [-2.5, -35.6, 0, 0], [2.5, -35.6, 0, 0]],
   };
   ENTRY.alarm = ENTRY.hack; ENTRY.blow = ENTRY.hook;
@@ -1178,7 +1186,7 @@ const HOrchid = (function () {
     party: { pos: [11, 2.5, -1.2], look: [-6, 1.1, -3], fov: 56 }, bar: { pos: [-12.6, 1.65, 1.2], look: [-16.8, 1.25, 6.2], fov: 44 }, dj: { pos: [4, 1.8, 2.5], look: [14.4, 1.9, 0], fov: 44 },
     bridge: { pos: [3.5, 1.8, -8.5], look: [0, 1.3, -14], fov: 50 }, gh: { pos: [12.6, 2.6, -22.6], look: [-2, 1.2, -33], fov: 56 }, pod: { pos: [4.6, 1.6, -25.2], look: [0, 1.5, -30], fov: 50 },
     console: { pos: [2.4, 1.7, -33.6], look: [0, 1.0, -36.8], fov: 46 }, catwalk: { pos: [5.2, 5.9, -24.6], look: [-4, 4.6, -34.5], fov: 54 }, roof: { pos: [9.5, 1.1, -21.8], look: [0, 7.6, -30], fov: 62 },
-    heli: { pos: [3.2, 5.9, -35.1], look: [0, 24, -29], fov: 64 }, hook: { pos: [4.4, 3.9, -25.6], look: [0, 2.6, -30], fov: 52 }, outside: { pos: [34, 14, -8], look: [0, 4, -30], fov: 50 },
+    heli: { pos: [-13, 2.2, -46], look: [0, 19, -30], fov: 56 }, hook: { pos: [4.4, 3.9, -25.6], look: [0, 2.6, -30], fov: 52 }, outside: { pos: [34, 14, -8], look: [0, 4, -30], fov: 50 },
   };
   const NQ = (h, m, l) => (M.q === 'high' ? h : M.q === 'med' ? m : l);
   M.stats = {};
