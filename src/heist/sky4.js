@@ -1153,7 +1153,7 @@
   // a: low on the POD's roof, the four starting up the cable; b: wide, the whole climb from the POD to the door
   function filmBoard(k, cam) {
     const P = heliP(), pp = podP(), mid = [(P[0] + pp[0]) / 2, (P[1] + pp[1]) / 2, (P[2] + pp[2]) / 2];
-    if (k < 0.45) { const e = k / 0.45, a = P[3] + 0.9 + 0.3 * e; camSet(cam, [pp[0] + Math.sin(a) * 8, pp[1] + 1.5 + 2 * e, pp[2] + Math.cos(a) * 8], [pp[0], pp[1] + 5 + 4 * e, pp[2]], 62); }
+    if (k < 0.45) { const e = k / 0.45, a = P[3] + 0.9 + 0.3 * e; camSet(cam, [pp[0] + Math.sin(a) * 10, pp[1] + 10 + 3 * e, pp[2] + Math.cos(a) * 10], [pp[0], pp[1] + 2.5 + 4 * e, pp[2]], 60); }   // above them, looking down: the climbers and the POD against the lit club (from below they floated in a black sky)
     else { const e = easeIO((k - 0.45) / 0.55), a = P[3] + 1.4 + 0.5 * e, up = [lerp(pp[0], P[0], 0.45), lerp(pp[1], P[1], 0.45), lerp(pp[2], P[2], 0.45)];   // level with NESHER, aside: NESHER, the cable, the climbers and the POD against the lit club below (a dark sky hid them)
       camSet(cam, [up[0] + Math.sin(a) * (26 + 2 * e), P[1] + 1 + 2 * e, up[2] + Math.cos(a) * (26 + 2 * e)], [up[0], up[1] - 1, up[2]], 58); }
   }
@@ -1328,7 +1328,7 @@
   }
   // the Director's salvos at the POD (phase 3): a warning, then four rockets at where it will be; a dodge of ~8 m clears them
   function salvoTick(dt) {
-    const d = K.dir, Sv = K.salvo; if (!d || !d.alive || K.dirTaken || !Sv || (K.flags.phase_dir || 1) < 3) return; const S = F().debug(); if (!S || !S.sl) return; const L = S.sl;
+    const d = K.dir, Sv = K.salvo; if (!d || !d.alive || K.dirTaken || K.film || !Sv || (K.flags.phase_dir || 1) < 3) return;   // no salvo (nor its 'move it!' warning) while a film holds the stick const S = F().debug(); if (!S || !S.sl) return; const L = S.sl;
     Sv.t -= dt * fastK();
     if (Sv.st === 'idle' && Sv.t <= 0) { Sv.st = 'warn'; Sv.t = 1.6; sfx('lockWarn', { x: L.p.x, y: L.p.y, z: L.p.z }); hud(h => h.toast(tx('sk_salvo'), '#ff6a55')); try { F().say('hadar', tx('sk_dr10'), { bark: true }); } catch (e) {} }
     else if (Sv.st === 'warn' && Sv.t <= 0) { Sv.st = 'fly'; Sv.t = 0.9; Sv.n = 0; const lead = 1.1; Sv.aim = [L.p.x + L.v.x * lead, L.p.y - HANG - 1.2 + L.v.y * lead, L.p.z + L.v.z * lead];
