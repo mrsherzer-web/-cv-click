@@ -42,6 +42,9 @@
    HFly.stats() -> { time, shots, hits, airKills, groundKills: { jackal, cobra, gardener }, damage, crashes, podHp, gates,
      rockets, flares, bumps } (after close: the last session's).
    HFly.on(type | '*', fn) -> { remove() } . HFly.off(type, fn)
+     (listeners belong to HFly, not to a session: they outlive close() and also hear the next session; remove() them.)
+   Heist.stop() does not know HFly: the integration calls HFly.stop() in the heist teardown (quit / restart), as it does
+     for the other modules. close() and stop() are safe in either order and twice.
 
    THREATS / FRIENDS (entities are their own handles: { id, x, y, z, hp, alive, remove(), tag, kind, ... })
    HFly.air({ kind: 'cobra2' | 'gardener' | 'director' | 'news', at, ai: 'hunt' | 'strafe' | 'flee' | 'boss', hp, tag,
@@ -99,6 +102,24 @@
    - HFly.T.fast speeds up the waits (engine start, reloads, hover / pad holds, the winch, the auto-reset); with T.bot the
      whole course (gates, dogfight, ground units, hover, sling through gates, landing) takes about 11-13k updates at
      30 Hz (budget 40 000).
+   - Look-ahead (flyqa): the autopilot, the gunner-seat autopilot and the test bot check the line ahead along both the
+     commanded direction and the current momentum (about 2.5 s of travel) and climb over what is in the way.
+   - Player safety net (assist > 0, the player's own flying only; the autopilot, the bot and story cams are not
+     touched): a forward ray every 0.1 s over about 3.5 s of travel. When the wall ahead is too tall to climb over in
+     time, PULL UP shows about 3 s before impact with the alarm (once per warning), and the commanded speed toward it is
+     capped so the helicopter can stop about 14 m short (it brakes at about 5.5 m/s2). assist 0 turns both off.
+   - reset({ sling }) places the helicopter before it hangs the load; teleport() carries a hanging load along.
+   - Lifetimes (flyqa): an air wreck leaves the world once it has burnt out. Settled ground wrecks are pruned to 8 / 5 / 3
+     (high / med / low): the oldest one out of view goes first, and at twice the cap the oldest one anywhere. A squad
+     leaves after its fall. Enemy crew and squad rigs are pooled per look and reused. rig.dispose() frees the rig's
+     geometry. close() frees the pool and everything the session made, its own NESHER included.
+   - A lost load (broken, cut or crash) that falls into a delivery zone lands as 'down' and never sends 'delivered'.
+   - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
+     sit on the left in both languages, because the action buttons own the right side.
+   - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
+     <= 211k, particle quads <= 819, point lights <= 4, rigs <= 21, decals at the cap 256. Phone (med), 6 min: <= 157 /
+     179k / 877 / 2 / 13. Low, 6 min: <= 108 / 93k / 585 / 0 / 8. The bot course on high: calls 81-95, triangles about
+     90k.
 */
 (function () {
   'use strict';
