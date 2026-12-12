@@ -89,6 +89,17 @@
     c4f_l6: 'נשאר', c4f_l7: 'לכל אחד מהשישה', c4f_l8: 'המסוק', c4f_l8v: 'עידו שומר',
     c4f_rBest: 'שיא', c4f_rTime: 'זמן', c4f_rFac: 'הוצאו מכלל פעולה',
     c4f_fJ: 'תנים', c4f_fC: 'קוברות', c4f_fG: 'גננים',
+    // the bridges (new lines; the frame's c4_w*, c4_t7-9, c4_h1/2, c4_o*, c4_l* repeated the modules and are not used)
+    c4f_br1: 'כל התנים לוואדי! מי שמחזיר לי את הטנדר — שלו.', c4f_br2: 'גם עם המקלע?', c4f_br3: '…בלי המקלע.',
+    c4f_br4: 'רק שנבין: גנבנו טנדר עם מקלע מבן אדם עם שן אחת.', c4f_br5: 'שאלנו. אני אחזיר אותו. כנראה.',
+    c4f_bt7: 'ומה אני עושה?', c4f_bt8: 'אתה דופק בדלת הראשית ואומר שלום.', c4f_bt9: 'עם רובים.', c4f_bt10: 'נימוס זה עניין תרבותי.',
+    c4f_bh1: 'שלושים מתגים, ואף אחד מהם לא כתוב עליו "לטוס".', c4f_bh2: 'תלחץ על כולם.', c4f_bh3: 'לא על האדום!',
+    c4f_bh4: '…כולם אדומים.', c4f_bh5: 'שלב אחד: נושמים. שלב שתיים: לא נוגעים באדום.',
+    c4f_bw1: 'תנים לכל היחידות: הקוברות גנבו לשן את הטנדר!', c4f_bw2: 'קוברות לכל היחידות: התנים גנבו למלכה את המסוק!',
+    c4f_bw3: 'טכנית, שניהם צודקים.', c4f_bw4: 'רק טעו בכתובת.',
+    c4f_bo1: 'אוזניות, תגים, חיוכים. אנחנו הצוות של המסיבה.', c4f_bo2: 'זה מועדון לחברים בלבד. ואני חבר.', c4f_bo3: 'באמת?',
+    c4f_bo4: 'הייתי. עד הצ׳ק.', c4f_bo5: 'איזה צ׳ק?', c4f_bo6: 'זה שחזר.',
+    c4f_bl1: 'הגג פתוח, התרמיל עולה. עידו, איפה אתה?', c4f_bl2: 'מעליך. תסתכל למעלה.', c4f_bl3: 'הוא חיכה כל החיים להגיד את המשפט הזה.',
   });
   Object.assign(I18N.en, {
     c4f_sup1: 'LOS ANGELES · 06:12', c4f_sup2: 'THE 99', c4f_sup3: 'ORCHID HILLS', c4f_sup4: 'VAN DORA EXECUTIVE AIRPORT',
@@ -131,6 +142,16 @@
     c4f_l6: 'Left', c4f_l7: 'Each of the six', c4f_l8: 'The helicopter', c4f_l8v: 'Ido\'s keeping it',
     c4f_rBest: 'Best', c4f_rTime: 'Time', c4f_rFac: 'Takedowns',
     c4f_fJ: 'Jackals', c4f_fC: 'Cobras', c4f_fG: 'Gardeners',
+    c4f_br1: 'All Jackals to the wash! Whoever brings my truck back, keeps it.', c4f_br2: 'With the gun too?', c4f_br3: '…Without the gun.',
+    c4f_br4: 'Just so we\'re clear: we stole a pickup with a machine gun from a man with one tooth.', c4f_br5: 'Borrowed. I\'ll bring it back. Probably.',
+    c4f_bt7: 'And what do I do?', c4f_bt8: 'You knock on the front door and say hello.', c4f_bt9: 'With rifles.', c4f_bt10: 'Courtesy is cultural.',
+    c4f_bh1: 'Thirty switches, and not one of them says "fly".', c4f_bh2: 'Press all of them.', c4f_bh3: 'Not the red one!',
+    c4f_bh4: '…They\'re all red.', c4f_bh5: 'Step one: breathe. Step two: don\'t touch the red one.',
+    c4f_bw1: 'Jackals, all units: the Cobras stole Tooth\'s truck!', c4f_bw2: 'Cobras, all units: the Jackals stole the Queen\'s chopper!',
+    c4f_bw3: 'Technically, they\'re both right.', c4f_bw4: 'Just the wrong address.',
+    c4f_bo1: 'Earpieces, badges, smiles. We\'re the party staff.', c4f_bo2: 'It\'s a members-only club. And I\'m a member.', c4f_bo3: 'Really?',
+    c4f_bo4: 'I was. Until the cheque.', c4f_bo5: 'What cheque?', c4f_bo6: 'The one that bounced.',
+    c4f_bl1: 'The roof\'s open, the POD is coming up. Ido, where are you?', c4f_bl2: 'Above you. Look up.', c4f_bl3: 'He\'s waited his whole life to say that.',
   });
 
   const IDS = S4.IDS;
@@ -571,8 +592,8 @@
         });
       });
     },
-    // everyone into the van (it faces east: the sliding door and Sunny's door on the south side, by the group; Ido round the front to the
-    // driver's door); the van goes when the last one is in (or after 12 s)
+    // everyone into the van (it faces east; -z is north: the driver's door on the north side, by the group, the sliding door and
+    // Sunny's door on the south side, round the back / the front); the van goes when the last one is in (or after 12 s)
     boardVan(A, sunny, then) {
       const vx = VAN.x, vz = VAN.z, ord = ['ido', 'gefen', 'yoav', 'hadar', 'nehorai', 'dolev'], run = this.run; let left = 0, gone = false;
       const go = () => { if (gone || run !== this.run) return; gone = true; this.sfx('carDoor', { vol: 0.5 }); if (then) then(); };
@@ -580,11 +601,11 @@
       ord.forEach((id, i) => {
         const a = A[id]; if (!a) return; a.face = null; a.look = null; left++;
         this.at(this.k(id === 'ido' ? 0.2 : 0.5 + i * 0.55), () => {
-          if (id === 'ido') this.walk(a, [[vx + 3.2, vz - 2.0], [vx + 3.4, vz + 1.4], [vx + 1.1, vz + 1.45]], 1.5, () => inside(a, true));
-          else this.walk(a, [[vx - 0.7 + (i % 2) * 0.5, vz - 2.6], [vx - 0.6, vz - 1.55]], 1.35, () => inside(a, false));
+          if (id === 'ido') this.walk(a, [[vx + 1.0, vz - 2.1], [vx + 1.05, vz - 1.4]], 1.4, () => inside(a, true));
+          else this.walk(a, [[vx - 3.3, vz - 2.0 - (i % 2) * 0.4], [vx - 3.5, vz + 1.8], [vx - 0.6, vz + 1.6]], 1.45, () => inside(a, false));
         });
       });
-      if (sunny) { left++; sunny.face = null; sunny.look = null; this.at(this.k(1.4), () => this.walk(sunny, [[vx + 1.3, vz - 2.0], [vx + 1.25, vz - 1.5]], 1.2, () => inside(sunny, true))); }
+      if (sunny) { left++; sunny.face = null; sunny.look = null; this.at(this.k(1.0), () => this.walk(sunny, [[vx + 3.4, vz - 1.9], [vx + 3.5, vz + 1.7], [vx + 1.25, vz + 1.5]], 1.3, () => inside(sunny, true))); }
       this.at(this.k(12), go);
     },
   });
@@ -832,6 +853,224 @@
       el.querySelector('[data-a=menu]').addEventListener('click', () => { el.remove(); H.quit(); });
       el.querySelector('[data-a=free]').addEventListener('click', () => { el.remove(); this.toFree(); });
       setTimeout(() => { const bt = el.querySelector('[data-a=menu]'); if (bt && el.isConnected) { try { bt.focus({ preventScroll: true }); } catch (e) { bt.focus(); } const pn = el.querySelector('.panel'); if (pn) pn.scrollTop = 0; } }, 80);
+    },
+  });
+
+  /* ============================================================================ the bridges: a short film between two steps */
+  const YARD_ROAD = [[1062, 440], [881, 440], [856, 440], [851, 428]];
+  const TWR = { x: 128, z: -133, y: 244 };
+  // a point along a polyline at distance d (x, z, heading)
+  const along = (P, d, o) => { for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= L || i === P.length - 2) { const k = clamp(d / (L || 1), 0, 1); o[0] = lerp(a[0], b[0], k); o[1] = lerp(a[1], b[1], k); o[2] = Math.atan2(b[0] - a[0], b[1] - a[1]); return o; } d -= L; } return o; };
+  const plen = P => { let L = 0; for (let i = 0; i < P.length - 1; i++) L += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); return L; };
+  Object.assign(S4, {
+    bridge(cp, then) {
+      const fn = this['br_' + cp]; if (!fn || !this.world()) return ORIG.bridge.call(this, cp, then);
+      const run = this.run; let done = false;
+      const end = () => { if (done || run !== this.run) return; done = true; this.skipFn = null; if (window.HLAKit && HLAKit.sayClear) HLAKit.sayClear(); this.cine(false); HHud.fade(1, 0.35);
+        this.at(this.k(0.4), () => { this.brClean(); then(); }); };
+      const B = { preset: 'golden', amb: null, music: null, mus: 1 };
+      let beats = null;
+      try { beats = fn.call(this, B, end); } catch (e) { console.error(e); beats = null; }
+      if (!beats || !this.fl) { this.brClean(); return ORIG.bridge.call(this, cp, then); }
+      this.card(cp, 4);
+      if (B.music) this.music(B.music, B.mus);
+      this.cine(true); HHud.fade(0, 0.7);
+      this.skipFn = end;
+      this.play(beats, end, 0.4);
+    },
+    brClean() {
+      for (const f of this._brOff || []) { try { f(); } catch (e) {} } this._brOff = [];
+      this.flStop(); this.loopsOff();
+    },
+    brOff(f) { (this._brOff || (this._brOff = [])).push(f); },
+    // a film of the bridge: the map at that hour, ticks of its own
+    brStart(B, preset, from) { B.preset = preset; const F = this.flStart({ preset, amb: B.amb }); if (F && from) { try { HLA.setTime(from, 0); HLA.setTime(preset, this.T.fast ? 2 : 30); } catch (e) {} } F && (F.tickers = []); if (F) F.tick = (dt) => { F.ft = (F.ft || 0) + dt / this.k(1); for (const f of F.tickers) { try { f(dt, F.ft); } catch (e) { console.error(e); } } }; return F; },
+    // a NESHER of the film's own (rotor on), moved by its own path function each frame: path(ft, out[x, y, z, h, pitch, roll])
+    brHeli(F, path, o) {
+      o = o || {}; const H = this.H, heli = this.heliProp('nesher', { doors: 0 }); if (!heli) return null;
+      heli.group.rotation.order = 'YXZ'; const st = [0, 0, 0, 0, 0, 0], fx = this.fxOf();
+      const rot = o.sound === false ? null : this.loopOn('heliRotor', { kind: 'light', x: 0, y: 0, z: 0, rate: o.rpm || 1, load: 0.5, level: o.level || 1 });
+      const tick = (dt, ft) => { path(ft, st); heli.group.position.set(st[0], st[1], st[2]); heli.group.rotation.set(st[4], st[3], st[5]);
+        const rpm = o.rpmFn ? o.rpmFn(ft) : (o.rpm === undefined ? 1 : o.rpm);
+        try { heli.update(dt, { rpm, coll: 0.5, night: !!o.night, fx, cam: H.camera, land: false }); } catch (e) {}
+        if (rot) { try { rot.set({ x: st[0], y: st[1] + 3, z: st[2], rate: Math.max(0.05, rpm), load: 0.5 }); } catch (e) {} } };
+      tick(0, 0); F.tickers.push(tick); heli._st = st; return heli;
+    },
+    // the POD on four slings under a heli (the slings follow every frame)
+    brSling(F, heli, cable) {
+      const T = this.H.T; let pod = null; try { pod = HLAKit.prop('pod'); this.own(pod.group); } catch (e) { return null; }
+      const lg = new T.BufferGeometry(), lp = new Float32Array(24); lg.setAttribute('position', new T.BufferAttribute(lp, 3));
+      const sl = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x23262a })); sl.frustumCulled = false; this.own(sl);
+      const hv = new T.Vector3(), rv = new T.Vector3(); let sw = 0;
+      F.tickers.push((dt, ft) => {
+        heli.group.updateMatrixWorld(true); if (heli.anchors && heli.anchors.hook) heli.anchors.hook.getWorldPosition(hv); else hv.copy(heli.group.position);
+        sw = Math.sin(ft * 1.1) * 0.6; pod.group.position.set(hv.x + sw * Math.cos(heli._st[3]), hv.y - cable - RING, hv.z - sw * Math.sin(heli._st[3])); pod.group.rotation.y = heli._st[3] * 0.8 + sw * 0.1;
+        let k = 0; for (const r of pod.rings) { r.getWorldPosition(rv); lp[k++] = hv.x; lp[k++] = hv.y; lp[k++] = hv.z; lp[k++] = rv.x; lp[k++] = rv.y; lp[k++] = rv.z; } lg.attributes.position.needsUpdate = true;
+      });
+      return pod;
+    },
+    // a straight flight: from a to b ([x, y, z]) over dur seconds, heading along it, a little nose-down
+    fly(a, b, dur, out, ft, bank) { const k = clamp(ft / dur, 0, 1); for (let i = 0; i < 3; i++) out[i] = lerp(a[i], b[i], k); out[3] = Math.atan2(b[0] - a[0], b[2] - a[2]); out[4] = 0.09; out[5] = (bank || 0) * Math.sin(ft * 0.4); return out; },
+    // seat a rig in a heli seat (pilot pose); taken out again when the bridge ends
+    seat(heli, seatName, rig, pose) {
+      if (!heli || !rig || !heli.seats || !heli.seats[seatName]) return;
+      const g = rig.group; if (g.parent) g.parent.remove(g); heli.seats[seatName].add(g); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true;
+      try { rig.setPose(pose || 'pilot', 0, 1); } catch (e) {}
+      const F = this.fl; if (F) F.tickers.push((dt, ft) => { try { rig.setPose(pose || 'pilot', ft, 1); } catch (e) {} });
+      this.brOff(() => { if (g.parent) g.parent.remove(g); g.position.set(0, 0, 0); });
+    },
+
+    // 17:00: the van to Tooth's scrapyard
+    br_yard(B, end) {
+      B.amb = [0.4, { la: 1 }]; B.music = 'la_deal'; const F = this.brStart(B, 'golden'); if (!F) return null; const W = this.world();
+      const van = this.vehicleProp('van', { color: '#c9b88e', seed: 3, lights: false }), L = plen(YARD_ROAD), vs = [0, 0, 0], tr = { d: 0, on: true };
+      const eng = this.loopOn('carEngine', { kind: 'van', x: 1062, y: 1, z: 440, rate: 0.6, load: 0.4, level: 0.9 });
+      F.tickers.push((dt) => { if (!van) return; const v = tr.d > L - 26 ? Math.max(0, (L - tr.d) / 26) * 11 + 0.4 : 11; if (tr.on) tr.d = Math.min(L, tr.d + v * dt / this.k(1)); along(YARD_ROAD, tr.d, vs);
+        van.group.position.set(vs[0], W.ground(vs[0], vs[1]), vs[1]); van.group.rotation.y = vs[2]; this.spin(van, v * dt);
+        if (eng) { try { eng.set({ x: vs[0], y: 1, z: vs[1], rate: 0.3 + v / 22, load: 0.35 }); } catch (e) {} } if (tr.d >= L && tr.on) { tr.on = false; this.sfx('carDoor', { vol: 0.4 }); } });
+      const C = {
+        high: { a: [1010, 118, 640], b: [985, 104, 604], la: [800, 12, 432], lb: [810, 10, 436], fov: 44, dur: 10, ease: 'lin', far: 12000 },
+        side: { dur: 14, near: 0.4, ease: 'lin', fn: (k, ct, o) => { o.p[0] = vs[0] - 7.5; o.p[1] = 1.55; o.p[2] = vs[1] + 6.8; o.l[0] = vs[0] + 0.5; o.l[1] = 1.2; o.l[2] = vs[1]; o.fov = 46; } },
+        gate: { dur: 14, near: 0.4, ease: 'lin', fn: (k, ct, o) => { o.p[0] = 870; o.p[1] = 1.6; o.p[2] = 453; o.l[0] = vs[0] + 2; o.l[1] = 1.3; o.l[2] = vs[1]; o.fov = lerp(30, 40, k); } },
+      };
+      return [
+        { fn: () => this.cut(C.high) }, { wait: 1.6 },
+        { say: ['sunny', 'c4_y1', { radio: true }] },
+        { fn: () => { tr.d = 0; this.cut(C.side); }, say: ['yoav', 'c4_y2'] }, { say: ['sunny', 'c4_y3', { radio: true }] }, { say: ['gefen', 'c4_y4'] },
+        { fn: () => { tr.d = Math.max(tr.d, L - 70); this.cut(C.gate); }, say: ['hadar', 'c4_y5'] }, { say: ['dolev', 'c4_y6'] }, { wait: 1.2 },
+      ];
+    },
+    // 18:10: Tooth sends every Jackal to the wash (the wash bed, golden hour)
+    br_river(B, end) {
+      B.amb = [0.4, { la: 0.6 }]; B.music = 'la_chase'; B.mus = 1; const F = this.brStart(B, 'golden'); if (!F) return null; const W = this.world();
+      const wx = z => z < 0 ? lerp(724, 756, -z / 300) : z < 300 ? lerp(724, 700, z / 300) : lerp(700, 684, (z - 300) / 300);
+      const cars = [['pickup', '#d2611c', -60], ['bike', '#2a2a2a', -20], ['pickup', '#8a3b12', 30], ['bike', '#d2611c', 70]].map(([kind, color, z0], i) => { const v = this.vehicleProp(kind, { color, seed: 7 + i, lights: true }); return v && { v, z: z0 - 260, off: (i % 2 ? -4 : 4), sp: 24 + i * 2.5 }; }).filter(Boolean);
+      const eng = this.loopOn('carEngine', { kind: 'pickup', x: 724, y: -9, z: 0, rate: 0.9, load: 0.8, level: 1 });
+      F.tickers.push((dt) => { let n = null; for (const c of cars) { c.z += c.sp * dt / this.k(1); const x = wx(c.z) + c.off; c.v.group.position.set(x, W.ground(x, c.z), c.z); c.v.group.rotation.y = Math.atan2(wx(c.z + 5) - wx(c.z), 5); this.spin(c.v, c.sp * dt); if (!n || Math.abs(c.z - 250) < Math.abs(n.z - 250)) n = c; }
+        if (eng && n) { try { eng.set({ x: wx(n.z), y: -8, z: n.z, rate: 1, load: 0.8 }); } catch (e) {} } });
+      const C = {
+        bed: { a: [wx(250) - 6, -8.2, 252], b: [wx(250) - 5.5, -8.1, 250], la: [wx(60), -6.5, 60], lb: [wx(120), -7, 120], fov: 40, dur: 9, near: 0.4, ease: 'lin' },
+        top: { dur: 10, ease: 'lin', fn: (k, ct, o) => { const c = cars[0] || { z: 200 }; o.p[0] = 640; o.p[1] = 46; o.p[2] = c.z + 60; o.l[0] = wx(c.z) + 6; o.l[1] = -9; o.l[2] = c.z; o.fov = 42; } },
+      };
+      return [
+        { fn: () => this.cut(C.bed) }, { wait: 0.8 },
+        { say: ['tooth', 'c4f_br1', { radio: true }] }, { say: ['jackal', 'c4f_br2', { radio: true }] }, { say: ['tooth', 'c4f_br3', { radio: true }] },
+        { fn: () => this.cut(C.top), say: ['dolev', 'c4f_br4'] }, { say: ['gefen', 'c4f_br5'] }, { wait: 0.6 },
+      ];
+    },
+    // 19:00: under COBRA TOWER at sunset: the long look up to the roof (and the chopper on it), the six on the kerb
+    br_tower(B, end) {
+      B.amb = [0.45, { la: 1 }]; B.music = 'la_heist'; const F = this.brStart(B, 'dusk', 'golden'); if (!F) return null;
+      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpm: 0, sound: false });
+      if (heli && heli.setTied) { try { heli.setTied(true); } catch (e) {} }
+      const van = this.vehicleProp('van', { color: '#c9b88e', seed: 3, lights: false }); if (van) { van.group.position.set(158, 0, -62.2); van.group.rotation.y = -Math.PI / 2; }
+      const crew = this.crew('plain'), sp = { yoav: [150.5, -67.6], gefen: [148.2, -68.2], hadar: [152.8, -68.0], ido: [146.2, -67.4], nehorai: [154.6, -67.2], dolev: [149.6, -66.4] };
+      for (const id of IDS) { const a = this.actor(id, crew[id], sp[id][0], sp[id][1], Math.PI, { pose: 'idle' }); if (a) { a.face = [TWR.x + 10, 0, TWR.z]; a.look = [140, 200, -120]; } }
+      const C = {
+        up: { a: [161, 1.6, -63.5], b: [160.5, 1.7, -64.2], la: [146, 22, -97], lb: [130, 252, -128], fov: 52, fovB: 34, dur: 13, near: 0.4, ease: 'io' },
+        roof: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = 2.2 + k * 0.5; o.p[0] = TWR.x + Math.cos(a) * 46; o.p[1] = TWR.y + 16 - k * 4; o.p[2] = TWR.z + Math.sin(a) * 46; o.l[0] = TWR.x; o.l[1] = TWR.y + 2; o.l[2] = TWR.z; o.fov = 40; } },
+        kerb: { a: [151.5, 0.9, -55.5], b: [151.2, 0.95, -56.2], la: [150.5, 2.6, -68], lb: [150.5, 2.9, -68], fov: 50, dur: 16, near: 0.3, ease: 'lin' },
+      };
+      return [
+        { fn: () => this.cut(C.up) }, { wait: 1.2 },
+        { say: ['sunny', 'c4_t1', { radio: true }] }, { say: ['sunny', 'c4_t2', { radio: true }] },
+        { fn: () => this.cut(C.roof), say: ['nehorai', 'c4_t3'] }, { say: ['sunny', 'c4_t4', { radio: true }] }, { say: ['nehorai', 'c4_t5'] },
+        { fn: () => { this.cut(C.kerb); for (const a of F.actors) a.look = null; }, say: ['yoav', 'c4_t6'] },
+        ['gefen', 'c4f_bt7', {}, 'single'], ['yoav', 'c4f_bt8', {}, () => this.single('yoav', { to: 'gefen' })], ['hadar', 'c4f_bt9', {}, 'single'], ['gefen', 'c4f_bt10', {}, 'single'], { wait: 0.8 },
+      ];
+    },
+    // 19:40: on the roof, in the Queen's chopper: Ido and the switches
+    br_heli(B, end) {
+      B.amb = [0.35, { la: 0.5, sky: 0.6 }]; B.music = 'la_air'; const F = this.brStart(B, 'dusk'); if (!F) return null;
+      let rpm = 0;
+      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpmFn: () => rpm, sound: true, level: 0.8 });
+      if (!heli) return null;
+      const crew = this.crew('combat'); this.seat(heli, 'pilot', crew.ido, 'pilot'); this.seat(heli, 'copilot', crew.hadar, 'sit'); this.seat(heli, 'pax0', crew.gefen, 'sit'); this.seat(heli, 'pax1', crew.dolev, 'sit');
+      F.tickers.push((dt) => { if (rpm > 0 && rpm < 1) rpm = Math.min(1, rpm + dt / this.k(1) * 0.12); });
+      const N = (lx, ly, lz, out) => { heli.group.updateMatrixWorld(true); const v = this._bv || (this._bv = new this.H.T.Vector3()); v.set(lx, ly, lz); heli.group.localToWorld(v); out[0] = v.x; out[1] = v.y; out[2] = v.z; return out; };
+      const C = {
+        wide: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { N(-9 + k * 2, 4.5, 11, o.p); N(0, 1.6, 0, o.l); o.fov = 44; } },
+        glass: { dur: 10, near: 0.1, ease: 'lin', fn: (k, ct, o) => { N(0.05 * k, 1.72, 4.3, o.p); N(0, 1.5, 1.9, o.l); o.fov = 56; } },
+        side: { dur: 10, near: 0.1, ease: 'lin', fn: (k, ct, o) => { N(-2.6, 1.85, 2.4, o.p); N(0.1, 1.5, 1.5, o.l); o.fov = 48; } },
+        spin: { dur: 9, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = -0.6 + k * 0.5; N(Math.sin(a) * 16, 6 + k * 2, Math.cos(a) * 16, o.p); N(0, 2.5, 0, o.l); o.fov = 42; } },
+      };
+      return [
+        { fn: () => this.cut(C.wide) }, { wait: 1.0 },
+        { fn: () => this.cut(C.glass), say: ['ido', 'c4f_bh1'] }, { say: ['hadar', 'c4f_bh2'] },
+        { fn: () => this.cut(C.side), say: ['gefen', 'c4f_bh3'] }, { say: ['ido', 'c4f_bh4'] },
+        { fn: () => this.cut(C.glass), say: ['sunny', 'c4f_bh5', { radio: true }] },
+        { fn: () => { this.cut(C.spin); rpm = 0.02; this.sfx('heliStart', { x: TWR.x, y: TWR.y, z: TWR.z, vol: 0.9 }); this.music('la_air', 2); }, wait: 6.5 },
+      ];
+    },
+    // 21:00: the city at war under them (from the air)
+    br_war(B, end) {
+      B.amb = [0.4, { la: 0.6, night: 1, sky: 0.5 }]; B.music = 'la_war'; B.mus = 2; const F = this.brStart(B, 'night'); if (!F) return null;
+      const A0 = [900, 170, 700], A1 = [520, 150, 250];
+      const heli = this.brHeli(F, (ft, o) => this.fly(A0, A1, 28, o, ft, 0.06), { night: true });
+      const sk = []; for (const [x, z, a, b2] of [[690, 430, 'jackal', 'cobra'], [610, 330, 'cobra', 'jackal'], [780, 560, 'jackal', 'cobra']]) { try { const h = HLA.skirmish(x, z, { a, b: b2, n: 10, r: 28 }); if (h) sk.push(h); } catch (e) {} }
+      this.brOff(() => { for (const h of sk) { try { h.stop(); } catch (e) {} } });
+      const st = () => heli ? heli._st : [500, 140, 300, 0];
+      const C = {
+        chase: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 26 + Math.cos(h) * 7; o.p[1] = p[1] + 7; o.p[2] = p[2] - Math.cos(h) * 26 - Math.sin(h) * 7; o.l[0] = p[0] + Math.sin(h) * 30; o.l[1] = p[1] - 14; o.l[2] = p[2] + Math.cos(h) * 30; o.fov = 50; } },
+        down: { a: [655, 120, 385], b: [664, 116, 396], la: [690, 0, 430], lb: [692, 0, 432], fov: 38, dur: 10, ease: 'lin' },
+        pass: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = 560; o.p[1] = 132; o.p[2] = 236; o.l[0] = p[0]; o.l[1] = p[1]; o.l[2] = p[2]; o.fov = 46; } },
+      };
+      return [
+        { fn: () => this.cut(C.chase) }, { wait: 1.2 },
+        { say: ['hadar', 'c4_v1'] }, { say: ['gefen', 'c4_v2'] },
+        { fn: () => this.cut(C.down), say: ['jackal', 'c4f_bw1', { radio: true }] }, { say: ['cobra', 'c4f_bw2', { radio: true }] },
+        { fn: () => this.cut(C.pass), say: ['yoav', 'c4f_bw3'] }, { say: ['gefen', 'c4f_bw4'] }, { say: ['sunny', 'c4_v3', { radio: true }] }, { wait: 0.6 },
+      ];
+    },
+    // 23:00: over the hills to the Orchid
+    br_orchid(B, end) {
+      B.amb = [0.35, { night: 1, sky: 0.6 }]; B.music = 'la_orchid'; B.mus = 0; const F = this.brStart(B, 'night'); if (!F) return null;
+      const A0 = [-380, 470, -1980], A1 = [-600, 330, -2290];
+      const heli = this.brHeli(F, (ft, o) => this.fly(A0, A1, 30, o, ft, 0.04), { night: true });
+      const st = () => heli ? heli._st : [-500, 400, -2100, 0];
+      const C = {
+        estate: { a: [-560, 352, -2400], b: [-575, 348, -2420], la: [-700, 318, -2575], lb: [-700, 318, -2578], fov: 36, dur: 12, ease: 'lin' },
+        chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 22 - Math.cos(h) * 6; o.p[1] = p[1] + 5; o.p[2] = p[2] - Math.cos(h) * 22 + Math.sin(h) * 6; o.l[0] = -700; o.l[1] = 318; o.l[2] = -2575; o.fov = 46; } },
+      };
+      return [
+        { fn: () => this.cut(C.estate) }, { wait: 1.2 },
+        { say: ['yoav', 'c4f_bo1'] }, { say: ['gefen', 'c4f_bo2'] }, { say: ['nehorai', 'c4f_bo3'] },
+        { fn: () => this.cut(C.chase), say: ['gefen', 'c4f_bo4'] }, { say: ['hadar', 'c4f_bo5'] }, { say: ['gefen', 'c4f_bo6'] }, { wait: 1.0 },
+      ];
+    },
+    // 23:40: the roof is open, the POD comes up, NESHER comes down
+    br_lift(B, end) {
+      B.amb = [0.35, { night: 1, sky: 0.6 }]; B.music = 'la_heist'; B.mus = 2; const F = this.brStart(B, 'night'); if (!F) return null;
+      const G = (this.world().lm && this.world().lm.greenhouse) || { x: -700, z: -2580, y: 310, ridge: 9 }, top = G.y + (G.ridge || 9);
+      try { HLA.orchidRoof(true); } catch (e) {}
+      const heli = this.brHeli(F, (ft, o) => { const k = clamp(ft / 14, 0, 1), e = 1 - (1 - k) * (1 - k); o[0] = lerp(G.x + 40, G.x, e); o[1] = lerp(top + 70, top + 26, e); o[2] = lerp(G.z + 60, G.z, e); o[3] = Math.PI * 0.8; o[4] = 0.1 * (1 - k); o[5] = 0; }, { night: true });
+      const st = () => heli ? heli._st : [G.x, top + 30, G.z, 0];
+      const C = {
+        roof: { a: [G.x + 34, top + 7, G.z + 26], b: [G.x + 30, top + 9, G.z + 22], la: [G.x, top - 2, G.z], lb: [G.x, top + 10, G.z], fov: 42, dur: 12, ease: 'lin' },
+        up: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = G.x - 8; o.p[1] = top + 1; o.p[2] = G.z + 6; o.l[0] = p[0]; o.l[1] = p[1]; o.l[2] = p[2]; o.fov = 50; } },
+      };
+      return [
+        { fn: () => this.cut(C.roof) }, { wait: 1.0 },
+        { say: ['hadar', 'c4f_bl1', { radio: true }] },
+        { fn: () => this.cut(C.up), say: ['ido', 'c4f_bl2', { radio: true }] }, { say: ['gefen', 'c4f_bl3', { radio: true }] }, { wait: 1.4 },
+      ];
+    },
+    // 00:10: the POD under NESHER over the city, the whole city after them
+    br_escape(B, end) {
+      B.amb = [0.4, { la: 0.6, night: 1, sky: 0.6 }]; B.music = 'la_air'; B.mus = 3; const F = this.brStart(B, 'night'); if (!F) return null;
+      const A0 = [-600, 200, -300], A1 = [-200, 170, 500];
+      const heli = this.brHeli(F, (ft, o) => this.fly(A0, A1, 34, o, ft, 0.05), { night: true });
+      if (heli) this.brSling(F, heli, CABLE);
+      const st = () => heli ? heli._st : [0, 170, 0, 0];
+      const C = {
+        chase: { dur: 14, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] - Math.sin(h) * 30 + Math.cos(h) * 10; o.p[1] = p[1] - 6; o.p[2] = p[2] - Math.cos(h) * 30 - Math.sin(h) * 10; o.l[0] = p[0]; o.l[1] = p[1] - 8; o.l[2] = p[2]; o.fov = 48; } },
+        under: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(), h = p[3]; o.p[0] = p[0] + Math.sin(h) * 40 + Math.cos(h) * 18; o.p[1] = p[1] - 22; o.p[2] = p[2] + Math.cos(h) * 40 - Math.sin(h) * 18; o.l[0] = p[0]; o.l[1] = p[1] - 9; o.l[2] = p[2]; o.fov = 44; } },
+      };
+      return [
+        { fn: () => this.cut(C.chase) }, { wait: 1.0 },
+        { say: ['hadar', 'c4_e1'] }, { say: ['ido', 'c4_e2'] }, { say: ['sunny', 'c4_e3', { radio: true }] },
+        { fn: () => this.cut(C.under), say: ['gefen', 'c4_e4'] }, { say: ['dolev', 'c4_e5'] }, { wait: 0.4 }, { say: ['dolev', 'c4_e6'] }, { wait: 0.8 },
+      ];
     },
   });
 
