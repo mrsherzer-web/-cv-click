@@ -1,6 +1,73 @@
-/* HYard — JACKAL SALVAGE: the deal with Tooth and gang battle 1 (chapter 3, mission 4 "LOS ANGELES", step `deal` [cp yard]).
-   On HGun (on-foot combat) + HLAKit (look, props, vehicles, subtitles). Everything here is invented.
-   (header in progress: the full API-as-built and the differences from LA_SPEC A3 are written at the end of the step) */
+/* HYard — JACKAL SALVAGE: the deal with Tooth and gang battle 1 (chapter 3, mission 4 "LOS ANGELES", LA_SPEC A3).
+   On HGun (on-foot combat, the bot, waves, targets, snapshots) + HLAKit (look, backdrop, props, vehicles, fx, subtitles).
+   Everything here is invented: the yard, the gang, the signs, every line. No binary assets: canvas textures only.
+
+   API AS BUILT
+     HYard.open(H, opts) -> true | false        H = Heist (running: H.renderer / H.T; false when the engine is stopped or
+                                                HGun / HLAKit are missing). opts:
+         members   ['yoav', 'hadar', 'ido', 'gefen'] (default; ids or { id }). 'nehorai' / 'dolev' are taken out of the
+                   list: they always come later, in the van, in wave 3 (HGun.addMember), with or without being listed.
+         active    the member under control (default the first)
+         phase     start straight in a later phase ('deal' | 'fight' | 'boss' | 'crate' | 'exit'), like goto()
+         quality   'high' | 'med' | 'low' (default H.q)
+         seen      true: the deal is skippable the first time too (it is anyway once seen in this page session)
+         onDone(result)        called once, after close(), with the screen left black (the villa pattern)
+         onFail(kind, retry)   on a wipe (kind 'wipe'); call retry() to restart the current phase. Without it: retry in 2 s.
+     HYard.close()   HYard.stop() (both idempotent, safe after Heist.stop())   HYard.setQuality(q)
+     HYard.active  HYard.phase ('off' | 'arrive' | 'deal' | 'fight' | 'boss' | 'crate' | 'exit' | 'done')  HYard.result
+     HYard.retries  HYard.PLAN  HYard.T = { fast, bot, god } (mirrored into HGun.T and HLAKit.T.fast every frame)
+     HYard.retry()   restart the current phase from its snapshot now (what onFail's retry calls)
+     Test hooks:  goto(phase)  win() (the current phase is won: arrive -> deal, deal -> the break, fight -> every wave
+                  cleared + the van in, boss -> the technical down, crate -> opened, exit -> the drive out / the result)  lose(kind) (the
+                  crew goes down -> wipe -> onFail)  shot(name) (a fixed camera: est gate wide tooth crew gefen yard low
+                  crane shed tower over wash street office clearing; any other name goes to HGun.shot)  debug() -> state
+     Result: { ok, time (s of play), retries, phase: 'exit', stats (HGun.stats()), kills, downs, accuracy (hits / shots),
+               crane: { used, drops, kills, techHits }, loadouts: { id: [weapon names] }, unlocked: [weapon names],
+               crateBy (member id), choices: ['a'|'b'|'c', 'a'|'b'|'c'] (the two deal choices), boss: { down: 'hp' |
+               'tyres' | 'engine' | 'crane' | 'win', gunners (how many gunners were shot off) } }
+     HYard.PLAN = { size: [110, 90], origin: [790, 420] (map metres, HLA.LM.yard), points { gate, washRamp, crane, crate,
+               office, crusher, tower, shed, northGate, van, tooth, cab, clearing, street }, walls { h, gate, northGate,
+               washGate }, ring (the technical's lap), crane, shed, office, crusher }: arena-local metres, north = -z, the
+               west wall on the wash's east bank, the street gate in the east wall (x = 55), the ramp at the SW corner.
+
+   THE PHASES
+     arrive  the street, the gate opens, the walk in to the clearing (Jackal guards asleep at their posts, peace);
+             walking off / drawing on them breaks the deal early.
+     deal    the scene with Tooth (cameras, he / en lines, two choices on the HUD: 1-3 or a tap); skippable once seen.
+             It ends with the double-cross: Tooth runs for his truck, the guards wake, the east gate slams.
+     fight   wave 1 (the guards + rushers from the stacks), wave 2 (the sniper on the crusher tower + one on container
+             C2, heavies, a shield, flankers), wave 3 (runners through the shed and over its catwalk, more from north
+             and west; at 7 s the van rams the street gate: Nehorai + Dolev join). Pickups between waves; barrels.
+     boss    Tooth's technical laps the yard (a rounded-rectangle road): the gunner (shoot him off: 2 replacements at
+             most, 9 s apart), the tyres (3 flats and it stalls), the engine (the hood: x0.8, it burns), the body (x1).
+             The crate opens from here on (SHOFAR to whoever opens it, 4 rockets). The crane: climb to the cab (E at the
+             levers) or shoot the red release box on the magnet: the car drops (520 to people under it, 720 to the
+             technical). Adds at hp < 62 % / 2 flats / 55 s.
+     crate   Tooth climbs out with his hands up, the lines, the crate (if not opened yet): the weapons in hand
+             (HGun.LOADOUT.crate via setLoadout; HAMSA / SABABA 40 / SHOFAR unlocked).
+     exit    E at the truck: a cutscene, everyone in Tooth's pickup (Ido drives, Hadar on the gun), out of the wash
+             gate and down the ramp into the wash; the van behind. Then the result.
+
+   DIFFERENCES FROM THE SPEC / THE SHARED CONVENTIONS (callers must know)
+     - open() takes more opts than { members, active, onDone }: phase, quality, seen, onFail (see above).
+     - The result carries more than "time, kills, downs, accuracy, crane": stats, retries, loadouts, unlocked, crateBy,
+       choices, boss. `crane` is an object ({ used, ... }), not a boolean.
+     - Nehorai and Dolev are never members before the van, whatever `members` says.
+     - A wipe restarts the CURRENT phase; inside `fight` that is the current wave (one snapshot per wave), in `boss`
+       the technical is reset to full. HGun itself also restores 3.5 s after a wipe when nobody calls retry: the
+       retry offered to onFail stays valid either way.
+     - The deal guards spawn asleep and non-hostile (HGun alerts a calm actor that sees a sprinting member).
+     - Tooth is a scripted rig (HModels 'tooth'), not an HGun actor: he cannot be shot.
+     - The crane cab use point is `bot: false` (the bot never climbs; it still may shoot the release box).
+     - The exit is a cutscene (no player driving): the drive down THE WASH is the next step's.
+     - shot(name) uses the yard's own camera names first.
+     - The basin floor of HLAKit.backdrop is drawn first without depth writes while the yard is open, so the 9 m deep
+       wash shows under it (the shared material is put back after each draw).
+     - Off 'high' the car stacks away from the clearing are merged crushed-car slabs, the scatter uses fewer variants
+       and only props bigger than a man cast shadows (the budgets: see NOTES).
+     - Retries / budgets / dt: gameplay runs on dt only; T.fast + T.bot finishes in about 7 500 - 10 000 updates.
+
+   Strings: I18N.he / I18N.en, prefix yd_ (155 keys each). CSS prefix yd. window.HYard at the end. */
 const HYard = (function () {
   'use strict';
   if (typeof I18N !== 'undefined') {
