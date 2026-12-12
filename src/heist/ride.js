@@ -822,15 +822,23 @@
   const ART = 11, LOC = 6, ROWA = 15, ROWL = 9, LANE_R = 5.65, LANE_L = 2.0;
   const isArtX = x => { const i = Math.round((x - 81) / 100); return i % 6 === 3; }, isArtZ = z => { const j = Math.round((z - 40) / 100); return j % 6 === 1 || j === 12; };
   function cruiseRoute() {
-    const W = S.world, LM = W.lm || HLA.LM, a = S.o.from || LM.airport, b = S.o.to || LM.garage; let r = null;
-    try { r = W.roads.route(a.x, a.z, b.x, b.z); } catch (e) { r = null; }
-    if (!r || r.length < 2) r = [[a.x, 0, a.z], [b.x, 0, b.z]];
+    const W = S.world, LM = W.lm || HLA.LM, b = S.o.to || LM.garage; let r = null;
+    // the pick-up: the terminal's landside kerb (x = 2381, the street along the terminal's west face); the map's own airport road runs into the terminal block
+    const a = S.o.from || null;
+    try { r = a ? W.roads.route(a.x, a.z, b.x, b.z) : W.roads.route(2381, 1340, b.x, b.z); } catch (e) { r = null; }
+    if (!r || r.length < 2) r = [[2381, 0, 1340], [b.x, 0, b.z]];
+    if (!a) r = [[2381, 0, 1532], [2381, 0, 1440]].concat(r);
     S.route0 = r.map(p => [p[0], 0, p[2]]); const rp = roundPath(S.route0, 14, 2.5); S.cline = mkPath(rp);
-    // the drive line: the right lane, tapering in from the airport road and out into the garage's forecourt
-    const C = S.cline, pts = [], tmp = {}; // right of travel = (-dz, dx)
-    for (let s = 0; s <= C.len; s += 2.5) { C.at(s, tmp); const off = LANE_R * sstep(0, 40, s) * sstep(C.len, C.len - 35, s); pts.push([tmp.x - tmp.dz * off, 0, tmp.z + tmp.dx * off]); }
+    // the drive line: the right lane (the outer lane of a boulevard, the only lane of a street), smoothed round the corners, tapering out into the garage's forecourt
+    const C = S.cline, pts = [], tmp = {}, n = Math.floor(C.len / 2.5) + 1, raw = new Float32Array(n), base = new Float32Array(n); // right of travel = (-dz, dx)
+    for (let i = 0; i < n; i++) { C.at(i * 2.5, tmp); const art = Math.abs(tmp.dz) > Math.abs(tmp.dx) ? isArtX(tmp.x) : isArtZ(tmp.z); raw[i] = art ? LANE_R : LANE_L; }
+    for (let i = 0; i < n; i++) { let t = 0, k = 0; for (let j = Math.max(0, i - 8); j <= Math.min(n - 1, i + 8); j++) { t += raw[j]; k++; } base[i] = t / k; }
+    S.laneBase = base;
+    for (let i = 0; i < n; i++) { const s = i * 2.5; C.at(s, tmp); const off = base[i] * sstep(C.len, C.len - 35, s); pts.push([tmp.x - tmp.dz * off, 0, tmp.z + tmp.dx * off]); }
     S.path = mkPath(pts); S.goal = { x: b.x, z: b.z };
+    C.at(0, tmp); S.start = { x: tmp.x - tmp.dz * base[0], z: tmp.z + tmp.dx * base[0], h: Math.atan2(tmp.dx, tmp.dz) };
   }
+  const laneBaseAt = s => { const B = S.laneBase; if (!B) return LANE_R; const i = clamp(Math.round(s / 2.5), 0, B.length - 1); return B[i]; };
   // the streets the route runs on (long straight pieces), the crossings on them, which of those have signals
   function cruiseStreets() {
     const R = S.route0, out = []; for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = hyp(dx, dz); if (L < 60) continue;
@@ -1015,7 +1023,7 @@
   function shootTick(dt) { const sh = S.shoot; if (!sh) return; for (const c of sh.crew) { try { c.rig.setPose(sh.cut ? 'point' : c.pose, S.time + c.rig.group.id, 1); } catch (e) {} } }
   // where the driven line sits across the road: the right lane, the left one past the shoot and to overtake the bus
   const _bn = {};
-  function cruiseLaneOff(s) { let off = LANE_R; if (S.shoot && s > S.shoot.s0 - 30 && s < S.shoot.s1 + 10) off = LANE_L; const B = S.bus; if (B && B.on && !B.passed) { const bs = S.cline.near(B.car.x, B.car.z, _bn, 0).s; if (s > bs - 45 && s < bs + 18) off = LANE_L; } return off; }
+  function cruiseLaneOff(s) { let off = laneBaseAt(s); if (S.shoot && s > S.shoot.s0 - 30 && s < S.shoot.s1 + 10) off = LANE_L; const B = S.bus; if (B && B.on && !B.passed) { const bs = S.cline.near(B.car.x, B.car.z, _bn, 0).s; if (s > bs - 45 && s < bs + 18) off = LANE_L; } return off; }
 
   /* ================================================================ who drives: the player (keys / stick), the AI (the corridor or the lane), nobody (frozen, wrecked) */
   const _np = {}, _ap = {}, _ap2 = {};
