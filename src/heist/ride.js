@@ -1,4 +1,75 @@
-/* HRide (src/heist/ride.js) - chapter 3 mission 4 "LOS ANGELES", step B7: ground vehicles on HLA (header written at the end of the step) */
+/* HRide (src/heist/ride.js) - chapter 3 mission 4 "LOS ANGELES", step B7: ground vehicles on HLA (the map is HLA's; this file adds the
+   cars, the people in them, the traffic, the gags, the wash's set pieces, the fight, the cameras, the HUD).
+
+   API AS BUILT
+   HRide.open(H, opts) -> true | false        (false: no HLAKit / HLA / world; a second open closes the first)
+     opts: world (HLA.world; default HLA.world)   mode 'cruise' | 'wash'   vehicle 'van' | 'pickup' (default: van in cruise, pickup in wash)
+           crew { driver: { id, rig }, gunner: { id, rig }, pax: [{ id, rig }] }  (rigs are borrowed: parented to the car's seats, given back
+             to their old parent / transform on close; missing rigs are simply not drawn)
+           seat 'driver' | 'gunner' (the player's seat; gunner only on the pickup)   onEvent(e)   onDone(result)   update(dt) (called each update)
+           cruise: from { x, z } / to { x, z } (route ends; default the terminal kerb -> the garage), offLimit (s off the route before 'timeout', 45)
+           at { s } | { x, z, h } (start), speed (start speed), seed, rig (use this vehicle rig instead of a new one), color (new rig's paint)
+           autoDrive (the AI drives while the player is the driver), autoReset (seconds after a wreck before the reset to the last
+           checkpoint; false = never; default 4), quality ('high'|'med'|'low'; default H.q), music (false: leave the score alone),
+           banners / objective / help / hud / shake (false: off), noLock (fire without pointer lock)
+   HRide.close()  HRide.stop() (= close; idempotent, safe after Heist.stop())   HRide.active   HRide.phase
+     phases: cruise 'drive' -> 'arrive' -> 'done'; wash 'ramp' -> 'bikes' -> 'cars' -> 'tech' -> 'tunnel' -> 'outro' -> 'done'
+   result (onDone, the 'done' event, HRide._last): { ok, time, retries, phase, stats, mode, hp }
+   HRide.stats() -> { time, dist, topSpeed, shots, hits, kills, killsBy { player, ai, other }, bikes, cars, tech, riders, spawned, damage,
+     rams, wrecks, gates, trolleys, yoav, reds, speeding, bumps, peds, wrongSide, sidewalk, timeouts, busPassed, cut, jumps, air, horns,
+     hp, phase, alive, mode, s, len }
+   HRide.freeze(on)  (input off, fight paused, the AI keeps the truck in its lane)   HRide.seat('driver'|'gunner', quiet)   HRide.setCrew(crew)
+   HRide.cam(null | 'chase' | 'far' | 'hood' | 'gunner' | { pos: [x,y,z], look: [x,y,z], fov, ease, follow })  (follow: pos/look in the car's
+     frame [left, up, forward])   HRide.hud(on)   HRide.objective() (re-sends the objective lines to HHud)
+   HRide.reset({ at } | { s } | { x, z, h }, wreck, speed)   HRide.timer(sec, tag) (-> 'timeout' { tag })   HRide.say(who, text, o) -> seconds
+   HRide.spawn(kind 'bike'|'sedan'|'lowrider'|'suv'|'tech', { tag, behind, d, side, v }) -> id   HRide.foes(tag) -> alive count
+   HRide.on(type, fn) -> { remove() }   HRide.setQuality(q)   HRide.sens / sensTouch / invertY
+   events (onEvent and HRide.on; { type, ... }): 'arrive' { x, z, time } 'kill' { who (kind | 'techGunner'), tag, by ('player'|'ai'|
+     'other'|'gate'|...), x, z, name } 'damage' { hp, amount, kind } 'wreck' { who: 'player', why, x, z } 'seat' { seat, who }
+     'gate' { id: 'cp<i>' (a checkpoint every 350 m) | 'flood' (the gate came down), state } 'done' 'allDead' { tag } 'timeout' { tag | why }
+     and also 'line' { who, key, text } 'phase' { phase } 'jump' { air } 'reset' { x, z, s } 'red' { x, z } (a red light run) 'use' { what }
+   wash tags: 'bikes1' 'bikes2' 'cars' 'cars2' 'tech' 'techB' (+ whatever HRide.spawn gets)
+   tests: HRide.T = { fast, bot, god }   HRide.goto(phase)  (wash: ramp bikes cars scaffold tech tunnel gate outro; cruise: drive juice bus shoot
+     arrive)   HRide.win()   HRide.lose('wreck'|'timeout')   HRide.shot(name | null)  (chase far hood gunner front side rear top low q34 wheel
+     high; the shot rides along with the car)   HRide.debug() -> the session state
+   controls: WASD / arrows drive, Space handbrake, C seat (pickup), V camera (gunner: zoom), H horn (van), E use (van: the radio knob, WASH FM ->
+     KOYOTE 88.3 -> off; pickup: "Yoav, take him" - a called shot, 6 s between), LMB fire, RMB zoom, mouse looks / aims.
+     Touch: the engine's move stick drives (up = gas, down = brake), drag on the right looks, buttons FIRE (drag on it aims) / BRAKE / ZOOM /
+     SEAT / CAM / HORN / YOAV or RADIO.
+
+   WHAT IT IS
+   cruise: Sunny's van from the airport to the garage (1526 m: north on x = 2381 past the terminal, west on the z = 1340 boulevard, north on
+     x = 2181, west on z = 740, into the garage's forecourt). Lawful traffic in both directions on every street of the route and across it at
+     the crossings (an IDM-like follower that stops at red lines, brakes for the van, honks, gets bumped), signals on a 37 s cycle, people on
+     the crosswalks who dodge, the radio (la_day + the DJ), the banter, the gags (the juice stand "PRESSED & BLESSED" with its vendor, the
+     open-top tour bus in the van's lane to overtake, the film shoot that owns the right lane: a lowrider under lights, a dolly, a director who
+     yells CUT), lines for speeding / red lights / the wrong side / the sidewalk / the horn. No fail: leaving the route for offLimit seconds
+     emits 'timeout' and puts the van back on it.
+   wash: the pickup down THE WASH from the yard's ramp (z 452) to past the flood gate (z ~2935), 2.5 km: sloped banks that turn into a wall,
+     the low-flow channel (spray), bridges with pillars (colliders; tags on their faces), storm drains, bank graffiti, junk, sixteen shopping
+     trolleys that fly when hit, two ramps (z 1150, 2140), a scaffold on the bank that collapses onto whoever is under it (z 1657), the
+     culvert tunnel (z 2700-2860, sodium strips) and the flood gate that drops behind the truck and crushes / cuts off the pursuers.
+     Jackal pursuers in waves: bikes flank and shoot (riders fall off and tumble), cars ram, the technical with a gunner and a name ('Screw');
+     damage by part (rider / gunner / tyres / engine / body): smoke, fire, a tumbling, burning wreck. The pickup has a hull (S.hp 0..1); at 0
+     it wrecks and, after autoReset seconds, goes back to the last checkpoint (retries++). Ido drives + Hadar on the MG; the player takes
+     either seat (the AI does the other); Yoav and Gefen ride in the cab (Yoav snipes now and then); Nehorai and Dolev talk from the van.
+   Session-owner duties (it owns H.interior): world.update(dt, car, camera), look.update + exposure / grade / bloomTh copied each frame,
+   fx.update. Every open ends with H.renderer.compile(scene, H.camera). Nothing allocates in the per-update code (scratch objects).
+
+   DIFFERENCES FROM THE SPEC (B7)
+   - The cruise starts at the terminal's landside kerb (2381, 1532), not at LM.airport: HLA's airport road ((2381,1340) -> (2560,1340) ->
+     (2700,1250)) runs into the terminal's collider (2420..2520 x 1020..1480). It is 1526 m (spec ~1.6 km). opts.from / to override.
+   - The wash's tunnel and flood gate are built here (HLA has none) at the south end of the wash, before the tide; the escape is "through
+     the tunnel, the gate comes down behind you", then 'done'.
+   - Extra API and events beyond the contract (listed above): spawn, foes, timer, hud, objective, seat, setCrew, say, on, debug, the
+     'line' 'phase' 'jump' 'reset' 'red' 'use' events, the reset / at / speed / autoDrive / autoReset / offLimit / music options.
+   - The wave of cars is two tags ('cars', then the late SUV as 'cars2'), so each allDead fires once.
+   - On touch the minimap disc sits top-left (above the move stick), as HFly does; bottom-left on desktop.
+   - Budgets (measured with s_bud.js / s_look.js, worst views): high 298 calls / 1.35M tris / 8 rigs (wash), 219 / 1.26M / 21 (cruise);
+     phone med 199 / 623k / 8 (wash), 173 / 613k / 17 (cruise); low 116 / 368k / 7 (wash), 119 / 375k / 8 (cruise). On low the
+     world alone is 334-341k triangles in those views, so the frame is over 350k; the ride's own share there is <= 41k (signals and junk
+     are distance-culled instance lists). fx caps are HLAKit's; no lights added (the kit's pooled fx lights only); the shadow is the look's.
+*/
 (function () {
   'use strict';
   if (typeof I18N === 'undefined') return;
@@ -1110,7 +1181,7 @@
     if (z > WZ.ramp1 - 90 && once('ramp1')) seq([['yoav', 'rd_e1'], [crewId('driver', 'ido'), 'rd_e2'], ['gefen', 'rd_e3', 1.6]]);
     if (z > 1250 && once('cars')) { setPhase('cars'); banner('rd_wave2', 'rd_wave2s'); S.tagsLive.cars = true; spawnFoe('lowrider', { s: sAt - 75, d: -5, tag: 'cars', side: -1, v: 28 }); spawnFoe('sedan', { s: sAt - 95, d: 5, tag: 'cars', side: 1, v: 28 });
       seq([[crewId('driver', 'ido'), 'rd_e5', 2.5]]); music(3); }
-    if (z > 1420 && once('cars2')) { spawnFoe('suv', { s: sAt - 85, d: 0, tag: 'cars', side: rnd() < 0.5 ? 1 : -1, v: 29 }); }
+    if (z > 1420 && once('cars2')) { S.tagsLive.cars2 = true; spawnFoe('suv', { s: sAt - 85, d: 0, tag: 'cars2', side: rnd() < 0.5 ? 1 : -1, v: 29 }); }
     if (z > WZ.scaf - 110 && once('scaf')) seq([['hadar', 'rd_e9'], [crewId('driver', 'ido'), 'rd_e10']]);
     if (z > 1740 && once('tooth')) seq([['tooth', 'rd_w5', 0.5], ['gefen', 'rd_w6'], ['tooth', 'rd_e6', 0.5], ['yoav', 'rd_e7'], ['hadar', 'rd_e8']]);
     if (z > 1880 && once('tech')) { setPhase('tech'); banner('rd_wave3', 'rd_wave3s'); S.tagsLive.tech = true; S.tagsLive.techB = true; const t = spawnFoe('tech', { s: sAt - 95, d: 0, tag: 'tech', side: 1, v: 30, name: 'screw' }); S.techE = t;
