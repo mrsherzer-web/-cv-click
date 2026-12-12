@@ -89,6 +89,8 @@
    HSky4's airwar jobs view over the yard went over the low budget (350k) with them in sight.
    Fix (sky4 escape): on low the salvage yard's car stacks are two cars high (2-4 elsewhere): the escape flies along THE
      WASH right past the yard, where the map alone came to ~360k triangles on low.
+   Fix (sky4 escape): on low the freeways' structure drops the median jersey wall and builds the piers 6-sided (was 8):
+     the escape's towers leg flies along freeway 7, where the map alone came to ~345-360k triangles on low.
    Fix (sky4 lift / escape): GOLDEN PELICAN's deck plate was lofted with its face down, so from above the deck showed the sea
    through it (the POD is set down there); the loft's rows are swapped.
 */
@@ -1288,7 +1290,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
 
   /* ---- the freeways: the deck (its own lane shader), the fascia / underside / barriers / columns (paint), in ~1 km pieces */
   function* buildFwy() {
-    const K = kit(); R.fwy = [];
+    const K = kit(); R.fwy = []; const lo = R.q === 'low', walls = lo ? [-1, 1] : [-1, 1, 0], pSeg = lo ? 6 : 8;   // low: no median wall, 6-sided piers (sky4 budget fix)
     for (const f of FWY) {
       const mat = R.mats['fwy' + f.lanes] || (R.mats['fwy' + f.lanes] = fwyMat(f.lanes)); let i = 0;
       while (i < f.n - 1) {
@@ -1301,13 +1303,13 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
           if (g && k < e) { const k2 = k + 1, h2_ = f.sp.h[k2], mx = Math.cos(h2_), mz = -Math.sin(h2_), x2 = f.sp.x[k2], z2 = f.sp.z[k2], y2 = Math.max(f.y[k2], 0.12);
             // barriers both sides and the median (jersey walls), the fascia and the underside where raised
             g.col('#b9b4a8').rm(0.85, 0);
-            for (const s of [-1, 1, 0]) { const o = s * (hw - 0.3), w2 = s ? 0.5 : 0.7, ax = x + nx * o, az = z + nz * o, bx = x2 + mx * o, bz = z2 + mz * o, yy = y, hh = s ? 1.05 : 0.95;
+            for (const s of walls) { const o = s * (hw - 0.3), w2 = s ? 0.5 : 0.7, ax = x + nx * o, az = z + nz * o, bx = x2 + mx * o, bz = z2 + mz * o, yy = y, hh = s ? 1.05 : 0.95;
               g.quad([ax + nx * w2 / 2, yy, az + nz * w2 / 2], [bx + mx * w2 / 2, y2, bz + mz * w2 / 2], [bx + mx * w2 / 4, y2 + hh, bz + mz * w2 / 4], [ax + nx * w2 / 4, yy + hh, az + nz * w2 / 4]);
               g.quad([bx - mx * w2 / 2, y2, bz - mz * w2 / 2], [ax - nx * w2 / 2, yy, az - nz * w2 / 2], [ax - nx * w2 / 4, yy + hh, az - nz * w2 / 4], [bx - mx * w2 / 4, y2 + hh, bz - mz * w2 / 4]);
               g.quad([ax + nx * w2 / 4, yy + hh, az + nz * w2 / 4], [bx + mx * w2 / 4, y2 + hh, bz + mz * w2 / 4], [bx - mx * w2 / 4, y2 + hh, bz - mz * w2 / 4], [ax - nx * w2 / 4, yy + hh, az - nz * w2 / 4]); }
             if (f.y[k] > 2) { g.col('#a8a398').rm(0.9, 0); for (const s of [-1, 1]) { const ax = x + nx * hw * s, az = z + nz * hw * s, bx = x2 + mx * hw * s, bz = z2 + mz * hw * s; if (s > 0) g.quad([ax, y - 1.6, az], [bx, y2 - 1.6, bz], [bx, y2, bz], [ax, y, az]); else g.quad([bx, y2 - 1.6, bz], [ax, y - 1.6, az], [ax, y, az], [bx, y2, bz]); }
               g.col('#7a766e'); g.quad([x - nx * hw, y - 1.6, z - nz * hw], [x2 - mx * hw, y2 - 1.6, z2 - mz * hw], [x2 + mx * hw, y2 - 1.6, z2 + mz * hw], [x + nx * hw, y - 1.6, z + nz * hw]); }
-            if (k % 6 === 0 && f.y[k] > 5) { g.col('#bdb7aa').rm(0.85, 0); for (const s of [-0.3, 0.3]) g.cyl(x + nx * f.W * s, 0, z + nz * f.W * s, 1.15, 1.0, y - 2.6, 8, { caps: '' }); g.push().tr(x, y - 2.6, z).ry(h).box(0, 0, 0, f.W * 0.78, 1.0, 2.4).pop(); }
+            if (k % 6 === 0 && f.y[k] > 5) { g.col('#bdb7aa').rm(0.85, 0); for (const s of [-0.3, 0.3]) g.cyl(x + nx * f.W * s, 0, z + nz * f.W * s, 1.15, 1.0, y - 2.6, pSeg, { caps: '' }); g.push().tr(x, y - 2.6, z).ry(h).box(0, 0, 0, f.W * 0.78, 1.0, 2.4).pop(); }
             // the lights along the median (LED, every 40 m)
             if (k % 8 === 4) { (R.pts || (R.pts = [])).push(x, y + 11, z, 2.1, 2.2, 2.4, 2.6, 0, 0, 0); g.col('#7a7e84').rm(0.5, 0.6).cyl(x, y + 0.9, z, 0.13, 0.1, 10.2, 5, {}).box(x, y + 10.9, z, 0.5, 0.25, 6); }
           }

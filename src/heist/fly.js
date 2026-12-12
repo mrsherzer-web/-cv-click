@@ -117,7 +117,8 @@
    - Fixes (sky4 lift / escape): HFly.win() finishes a hover task even while the helicopter is outside its ring (the hold
      drained below 1 before it was checked); the load's damage is scaled by HFly.diff.dmg like ours (it was not).
      A ground or air entity with prio = true (set on the handle) is the bot's and the auto gunner's first pick (x0.3 range).
-     The route dots to the next gates are 12 on low and 18 on med (26 on high): each is a draw call (escape budget).
+     The bot steps away from a wall it is closing on (it only slowed before): rotor strikes in sky4's towers corridor.
+     The route dots to the next gates are 9 on low and 14 on med (26 on high): each is a draw call (escape budget).
    - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
@@ -1481,7 +1482,7 @@
     const tgt = a || (S.padTasks.find(p => !p.done)) || (S.hoverT.find(h => !h.done)) || null;
     if (tgt && !S.frozen && S.o.hud !== false) { pts[0].set(S.p.x, S.p.y + 2, S.p.z); pts[1].set(tgt.x, tgt.y + (a ? 0 : 3), tgt.z); np = 2; if (a && b) { pts[2].set(b.x, b.y, b.z); np = 3; } }
     let L = 0; for (let i = 1; i < np; i++) L += pts[i].distanceTo(pts[i - 1]);
-    const n = Math.min(R.sprites.length, S.q === 'low' ? 12 : S.q === 'med' ? 18 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
+    const n = Math.min(R.sprites.length, S.q === 'low' ? 9 : S.q === 'med' ? 14 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
     if (np >= 2) { let acc = R.ph * step; for (let i = 1; i < np && k < n; i++) { const l = pts[i].distanceTo(pts[i - 1]); while (acc < l && k < n) { const s = R.sprites[k++], t = acc / l; s.position.lerpVectors(pts[i - 1], pts[i], t); const d = s.position.distanceTo(S.H.camera.position); const sc = clamp(d * 0.012, 0.5, 6) * (i === 1 && acc < 12 ? acc / 12 : 1); s.scale.set(sc, sc, 1); s.visible = d > 6; acc += step; } acc -= l; } }
     for (; k < R.sprites.length; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
   }
@@ -1998,8 +1999,10 @@
     // with a sling load on: gentle (the load swings), never below its height over the roofs
     if (L.state === 'attached') { const sp = hyp(c.vx, c.vz), mx = task === 'gate' ? 34 : 26; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; } const need = groundClear(P.x, P.z, L.len + L.hang + L.objH + 6) ; if (task !== 'deliver' && P.y < need) c.vs = Math.max(c.vs === null ? 0 : c.vs, (need - P.y) * 0.8); }
     // between towers: slow (the bot keeps its rotor off the walls the way a careful pilot would)
-    B.wallT = (B.wallT || 0) - dt; if (B.wallT <= 0) { B.wallT = 0.2; B.wall = false; const n = S.world.solids(P.x + S.v.x * 0.8, P.z + S.v.z * 0.8, FM_R() + 16, _sol); for (let i = 0; i < n; i++) { const q = _sol[i]; if (q.y1 > P.y - 1 && q.y0 < P.y + 5) { B.wall = true; break; } } }
-    if (B.wall) { const sp = hyp(c.vx, c.vz), mx = 17; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; } }
+    B.wallT = (B.wallT || 0) - dt; if (B.wallT <= 0) { B.wallT = 0.2; B.wall = false; const n = S.world.solids(P.x + S.v.x * 0.8, P.z + S.v.z * 0.8, FM_R() + 16, _sol); B.walls = B.walls || []; B.walls.length = 0; for (let i = 0; i < n; i++) { const q = _sol[i]; if (q.y1 > P.y - 1 && q.y0 < P.y + 5) { B.wall = true; B.walls.push(q); } } }
+    if (B.wall) { const sp = hyp(c.vx, c.vz), mx = 17; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; }
+      // and step away from the wall itself: the rotor strikes came from drifting sideways in the towers corridor (sky4)
+      const lim = FM_R() + 9; for (const q of B.walls) { const qx = clamp(P.x, q.minX, q.maxX), qz = clamp(P.z, q.minZ, q.maxZ), d = hyp(P.x - qx, P.z - qz); if (d > 0.01 && d < lim) { const k = (lim - d) / lim * 16; c.vx += (P.x - qx) / d * k; c.vz += (P.z - qz) / d * k; } } }
     // aim + fire
     botAim(aimE, dt);
   }

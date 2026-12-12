@@ -63,14 +63,14 @@
      canyon: film 'escape'; down the canyon (8 rings); two Gardener helicopters off the club must be shot down; two
        launcher SUVs (flares) on the road below.
      towers: between the towers (10 rings, the corridor at 78 m): Cobra nests on the tower roofs, Jackal squads on the
-       low roofs, the Queen on the radio and her two cobra2 escorts (must be shot down).
+       low roofs (both come up at the third ring), the Queen on the radio and her two cobra2 escorts (must be shot down).
      wash: along THE WASH (9 rings, out north round the tower first): Jackal technicals in the bed, Jackal nests on the
        banks, Gardener launcher SUVs, both gangs' street skirmishes (HLA.skirmish).
      port: a ring over the port; the Director's black gunship rises from behind GOLDEN PELICAN (film 'director'; its
        searchlight hunts the POD and burns red while he locks on); a boss in 3 phases (HFly 'boss', 2200 hp): two
        Gardener escorts at 66 %; at 33 % his salvos at the POD (a lock warning, 1.6 s, then four rockets at where the
        POD will be: a dodge of ~8 m clears them; a hit takes 2-9 % and never below 12 %). At 12 % he limps out to sea,
-       smoking (event directorFled, film 'dirOut'): he survives. Then the deck stage (checkpoint event how 'deck'):
+       burning, his searchlight sputtering (event directorFled, film 'dirOut'): he survives. Then the deck stage (checkpoint event how 'deck'):
        a yellow ring on the deck pad; set the POD down in it (delivered = at rest inside, slow) -> film 'deck', onDone.
      In the gunner seat the autopilot flies these for the player: the strain hover, the climb ring, every leg's rings,
        an orbit round the Director, the set-down (HFly.autopilot; the player shoots).
@@ -140,8 +140,10 @@
    - Core edits (fix level), noted in fly.js's header: HFly.win() finishes a hover task while NESHER is outside its
      ring (the hold drained below its end first: the win never landed); the load's damage is scaled by HFly.diff.dmg
      like the helicopter's; an entity with prio = true is the bot's / auto gunner's first pick (the magnet truck); the
-     route dots are 12 on low and 18 on med (26 on high), each is a draw call. la.js: GOLDEN PELICAN's deck plate was
-     lofted face down (the deck showed the sea from above): rows swapped, noted in its header.
+     route dots are 9 on low and 14 on med (26 on high), each is a draw call. la.js: GOLDEN PELICAN's deck plate was
+     lofted face down (the deck showed the sea from above): rows swapped; on low the salvage yard's car stacks are two
+     cars high and the freeways drop the median wall with 6-sided piers (the wash and towers legs over the low budget);
+     all noted in its header.
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
@@ -1130,8 +1132,8 @@
   function filmBoard(k, cam) {
     const P = heliP(), pp = podP(), mid = [(P[0] + pp[0]) / 2, (P[1] + pp[1]) / 2, (P[2] + pp[2]) / 2];
     if (k < 0.45) { const e = k / 0.45, a = P[3] + 0.9 + 0.3 * e; camSet(cam, [pp[0] + Math.sin(a) * 8, pp[1] + 1.5 + 2 * e, pp[2] + Math.cos(a) * 8], [pp[0], pp[1] + 5 + 4 * e, pp[2]], 62); }
-    else { const e = easeIO((k - 0.45) / 0.55), a = P[3] + 1.4 + 0.5 * e, up = [lerp(pp[0], P[0], 0.62), lerp(pp[1], P[1], 0.62), lerp(pp[2], P[2], 0.62)];   // on the climbers, NESHER's door above them
-      camSet(cam, [up[0] + Math.sin(a) * 21, up[1] - 2 + 2 * e, up[2] + Math.cos(a) * 21], [up[0], up[1] + 1.5 * e, up[2]], 52); }
+    else { const e = easeIO((k - 0.45) / 0.55), a = P[3] + 1.4 + 0.5 * e, up = [lerp(pp[0], P[0], 0.45), lerp(pp[1], P[1], 0.45), lerp(pp[2], P[2], 0.45)];   // level with NESHER, aside: NESHER, the cable, the climbers and the POD against the lit club below (a dark sky hid them)
+      camSet(cam, [up[0] + Math.sin(a) * (26 + 2 * e), P[1] + 1 + 2 * e, up[2] + Math.cos(a) * (26 + 2 * e)], [up[0], up[1] - 1, up[2]], 58); }
   }
 
   /* ================================================================================================================
@@ -1206,13 +1208,14 @@
   ES.run.towers = function* (how) {
     const fl = F(); diff('pod'); music('la_chase', 2); K.podAt = fl.sling.hp; K.extra = null;
     if (how !== 'retry') card('sk_twCard', 'sk_twCardSub', 4);
-    // both gangs on the roofs along the corridor: Cobra nests up on the towers, Jackal squads on the low roofs
-    const picked = [], nN = K.q === 'low' ? 3 : K.q === 'med' ? 4 : 5;
-    for (const p of [[-80, -409], [42, -409], [-64, -215], [35, -211], [-68, -13], [27, -10], [35, 87]]) { if (picked.length >= nN) break; const r = roofNear(p[0], p[1], 45, 110, 300, picked, 60); if (r) { picked.push(r); fl.ground({ kind: 'nest', at: { x: r[0], z: r[2] }, faction: 'cobra', tag: 'tnest', hp: 160 }); } }
-    const low = []; for (const p of [[-45, -520], [10, -300], [-50, 120]]) { if (low.length >= (K.q === 'low' ? 1 : 2)) break; const r = roofNear(p[0], p[1], 60, 12, 70, low.concat(picked), 50); if (r) { low.push(r); fl.ground({ kind: 'squad', at: { x: r[0], z: r[2] }, n: K.q === 'low' ? 3 : 4, faction: 'jackal', tag: 'tsq' }); } }
+    // both gangs on the roofs along the corridor: Cobra nests up on the towers, Jackal squads on the low roofs; they come
+    // up at the third ring (the corridor is 1-1.5 km off at the leg's start: they were draw calls and nothing else)
+    const gangs = () => { const picked = [], nN = K.q === 'high' ? 5 : 3;
+      for (const p of [[-80, -409], [42, -409], [-64, -215], [35, -211], [-68, -13], [27, -10], [35, 87]]) { if (picked.length >= nN) break; const r = roofNear(p[0], p[1], 45, 110, 300, picked, 60); if (r) { picked.push(r); fl.ground({ kind: 'nest', at: { x: r[0], z: r[2] }, faction: 'cobra', tag: 'tnest', hp: 160 }); } }
+      const low = []; for (const p of [[-45, -520], [10, -300], [-50, 120]]) { if (low.length >= (K.q === 'low' ? 1 : 2)) break; const r = roofNear(p[0], p[1], 60, 12, 70, low.concat(picked), 50); if (r) { low.push(r); fl.ground({ kind: 'squad', at: { x: r[0], z: r[2] }, n: K.q === 'low' ? 3 : 4, faction: 'jackal', tag: 'tsq' }); } } };
     talk([['sunny', 'sk_tw1', R], ['queen', 'sk_tw2', R], ['ido', 'sk_tw3'], ['queen', 'sk_tw4', R]]);
     yield* gatesRun('sk_o_towers', ROUTE.towers, 'tw', g => {
-      if (g === 2) talk([['yoav', 'sk_tw5'], ['nehorai', 'sk_tw6']]);
+      if (g === 2) { gangs(); talk([['yoav', 'sk_tw5'], ['nehorai', 'sk_tw6']]); }
       if (g === 4) { for (const s of [-1, 1]) fl.air({ kind: 'cobra2', at: { x: 260, y: 190, z: -60 + 90 * s, h: -PI / 2 }, ai: 'hunt', hp: 300, tag: 'qwing', faction: 'cobra' }); talk([['hadar', 'sk_tw7'], ['dolev', 'sk_tw8'], ['gefen', 'sk_tw9']], { clear: true }); }
     });
     yield* clearAir('sk_o_towers', 'qwing', 'sk_o_cobL', []);
@@ -1323,8 +1326,12 @@
     K.dirBeam = { b, m, up: new T.Vector3(0, 1, 0), v: new T.Vector3(), t: 0 };
   }
   function dirBeamTick(dt) {
-    const B = K.dirBeam; if (!B) return; const d = K.dir, on = !!(d && d.alive && !K.dirTaken); B.b.visible = on; if (!on) return;
+    // the beam stays on the burning gunship as he limps out to sea (the night hid him), sputtering
+    const B = K.dirBeam; if (!B) return; const tk = !!K.dirTaken, d = tk ? K.dd : K.dir, on = !!(d && (tk || d.alive)); B.b.visible = on; if (!on) return;
     const S = F().debug(); B.t += dt; let tx_ = d.x + Math.sin(d.h || 0) * 30, ty = d.y - 40, tz = d.z + Math.cos(d.h || 0) * 30;
+    if (tk) { const fl_ = Math.sin(B.t * 23) * Math.sin(B.t * 7.3) > -0.35; tx_ = d.x + Math.sin(d.h) * 45 + 8 * Math.sin(B.t * 2.1); ty = d.y - 30; tz = d.z + Math.cos(d.h) * 45;
+      B.v.set(tx_ - d.x, ty - (d.y - 1.2), tz - d.z); const len = Math.min(130, B.v.length() + 25); B.v.normalize(); B.b.position.set(d.x, d.y - 1.2, d.z); B.b.quaternion.setFromUnitVectors(B.up, B.v); B.b.scale.setScalar(len);
+      B.m.color.setHex(0xffd8a0); B.m.opacity = fl_ ? 0.15 : 0.03; return; }
     if (S && S.sl && (S.sl.state === 'attached' || S.sl.state === 'pinned') && !K.film) { const L = S.sl.p, w = 1.6 * Math.sin(B.t * 1.3); tx_ = L.x + w; ty = L.y - HANG; tz = L.z + w * 0.6; }
     B.v.set(tx_ - d.x, ty - (d.y - 1.2), tz - d.z); const len = Math.min(130, Math.max(20, B.v.length() + 25)); B.v.normalize();
     B.b.position.set(d.x, d.y - 1.2, d.z); B.b.quaternion.setFromUnitVectors(B.up, B.v); B.b.scale.setScalar(len);
@@ -1343,7 +1350,7 @@
     const k = Q.t / 14, tx_ = Q.x0 + 900, tz = Q.z0 + 2200, a = Math.atan2(tx_ - Q.x0, tz - Q.z0);
     Q.h = Q.h + wrap(a - Q.h) * sat(dt * 0.8); const sp = 22 + 30 * sat(k); Q.x += Math.sin(Q.h) * sp * dt * fastK(); Q.z += Math.cos(Q.h) * sp * dt * fastK(); Q.y = lerp(Q.y, Math.max(40, Q.y0 - 10 + 60 * sat(k)), sat(dt * 0.5));
     if (Q.rig) { Q.rig.group.position.set(Q.x, Q.y, Q.z); Q.rig.group.rotation.set(0.12, Q.h, 0.15 * Math.sin(Q.t * 1.7), 'YXZ'); try { Q.rig.update(dt, { rpm: 1, night: 1 }); } catch (e) {} }
-    Q.smokeT -= dt; if (fx && Q.smokeT <= 0) { Q.smokeT = K.q === 'low' ? 0.12 : 0.06; fx.burst('smoke', Q.x, Q.y + 2.5, Q.z, { n: 1, size: 4, life: 3, speed: 2, color: '#262626', dir: [0, 1, 0] }); if (Math.random() < 0.25) fx.burst('fire', Q.x, Q.y + 2.2, Q.z, { n: 1, size: 1.4, life: 0.5, speed: 1, dir: [0, 1, 0] }); }
+    Q.smokeT -= dt; if (fx && Q.smokeT <= 0) { Q.smokeT = K.q === 'low' ? 0.12 : 0.06; fx.burst('smoke', Q.x, Q.y + 2.5, Q.z, { n: 1, size: 4, life: 3, speed: 2, color: '#262626', dir: [0, 1, 0] }); if (Math.random() < 0.6) fx.burst('fire', Q.x, Q.y + 2.2, Q.z, { n: 1, size: 2, life: 0.6, speed: 1, dir: [0, 1, 0] }); }   // the fire reads at night, the smoke barely
     if (Q.t > 24) ddFree();
   }
   function ddFree() { const Q = K.dd; K.dd = null; if (Q && Q.rig) { try { if (Q.rig.group.parent) Q.rig.group.parent.remove(Q.rig.group); Q.rig.dispose && Q.rig.dispose(); } catch (e) {} } }
@@ -1386,7 +1393,8 @@
   function filmDeck(k, cam) {
     const pp = podP(), P = heliP();
     if (k < 0.5) { const e = easeIO(k / 0.5); camSet(cam, [pp[0] - 5.5 + 1.5 * e, pp[1] + 3.4 - 0.6 * e, pp[2] + 6.5 - 0.5 * e], [pp[0], pp[1] + 1.2, pp[2]], 50); }
-    else { const e = easeIO((k - 0.5) / 0.5); camSet(cam, [pp[0] - 20 + 4 * e, pp[1] + 7 + 13 * e, pp[2] + 24], [lerp(pp[0], P[0], 0.4), lerp(pp[1] + 2, P[1], 0.4), lerp(pp[2], P[2], 0.4)], 50); }
+    else { const e = easeIO((k - 0.5) / 0.5), w = hyp(P[0] - pp[0], P[2] - pp[2]) < 60 ? 0.4 : 0;   // NESHER into the frame only while she is over the deck
+      camSet(cam, [pp[0] - 20 + 4 * e, pp[1] + 7 + 13 * e, pp[2] + 24], [lerp(pp[0], P[0], w), lerp(pp[1] + 2, P[1], w), lerp(pp[2], P[2], w)], 50); }
   }
 
   /* ======================================================================= test hooks */
