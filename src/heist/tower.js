@@ -1,25 +1,57 @@
 /* HTower — chapter 3, mission 4 "LOS ANGELES", step A4: COBRA TOWER's top at sunset -> dusk (an HGun arena, three floors + the roof).
  *
- *   HTower.open(H, opts) -> true | false        opts = { members: [id | { id, loadout }], loadouts: { id: [weapons] }, active, phase, quality,
- *                                                         onDone(result), onFail(kind, retry), seen }
- *     needs a running Heist (H.renderer), HGun, HLAKit (+ HModels for people / gas cylinders; HFly for the real helicopters, else stand-ins).
- *     Remembers H.interior / H.state and puts them back in close() (null -> 'play'). Never touches localStorage.
- *   HTower.close() / stop() (idempotent, safe after Heist.stop())   .active  .phase  .result  .PLAN  .T = { fast, bot, god }
+ * API AS BUILT
+ *   HTower.open(H, opts) -> true | false
+ *     opts = { members: [id | { id, loadout }], loadouts: { id: [weapons] }, active: id, phase, quality, onDone(result), onFail(kind, retry) }
+ *     needs a running Heist (H.renderer, H.T), HGun and HLAKit (HModels for people / gas cylinders; HFly for the real helicopters, else
+ *     in-module stand-ins with the same rig shape). Remembers H.interior / H.state, puts them back in close() (null -> 'play').
+ *     Pushes one entry on H.mods (created if missing; removed on close). Never touches localStorage. Calls H.renderer.compile at the end.
+ *     Loadouts: opts.loadouts / members[i].loadout, else HGun.LOADOUT.crate.
+ *   HTower.close() / stop()   idempotent, safe after Heist.stop()          .active  .phase  .result  .PLAN  .T = { fast, bot, god }
  *   test hooks: goto(phase), win(), lose(kind), shot(name), setQuality(q), retry(), debug()
- *   phases: 'hoist' (film: the cage climbs the east face) -> 'floor58' -> 'floor59' -> 'floor60' -> 'pad' (the Queen leaves in her
- *           second helicopter under fire) -> 'board' (four straps, everyone near NESHER, E at the pilot's door) -> 'done'
+ *   phases: 'hoist' (film: the cage climbs the east face to floor 58; Enter / Space / the button skip it) -> 'floor58' -> 'floor59'
+ *           -> 'floor60' -> 'pad' (the Queen runs to her second helicopter and leaves under fire) -> 'board' (untie four straps,
+ *           everyone near NESHER, E at the pilot's door -> finale film) -> 'done'
+ *   fail: only a wipe (kind 'wipe'). onFail(kind, retry), or without it retry after 2 s; retry restores the phase's snapshot.
  *   result -> onDone: { ok, time, retries, phase, stats (HGun.stats()), kills, downs, accuracy, loadouts, unlocked,
  *                       overwatch: { marks, shots, kills }, queenHeli: { damage 0..1 }, hazards: { glass, gas }, falls, tagged, pilot }
- *   PLAN = { size, origin (map x, z of HLA.LM.tower), base (world y of floor 58), floorY, padH,
+ *   PLAN = { size, origin (map x, z of HLA.LM.tower), base (world y of floor 58 = 230.8), floorY, padH,
  *            points: { pad, padH, hoist, floorY, core, coreStair, scaffold, ramp, crane, craneTop, overwatch, mast, queenHeli, nesher },
- *            floorplate, core, stair, roofSouth, pad, hoistCage, overwatchBox }   (arena-local metres: y 0 = floor 58's slab top, north = -z)
+ *            floorplate, core, stair, roofSouth, pad, hoistCage, overwatchBox }
+ *          arena-local metres: y 0 = floor 58's slab top, floorY = [0, 4, 8, 12] = floors 58, 59, 60 and the roof, the pad deck at
+ *          13.2 (= world 244 = HLA.LM.tower.padY), north = -z.
  *
- * Members on the tower: hadar, ido, gefen, dolev (yoav and nehorai are filtered out: they are on the antenna across the street).
- * Overwatch: T while aiming (an HGun.action, key 'KeyT', HUD button on touch) marks what is under the reticle (or the hostile nearest
- *   the middle of the screen within 9 degrees); Yoav fires HGun.shot from his perch 0.75 s later with a tracer (a red laser shows the
- *   mark), heavies take two; 9 s cooldown; no line of sight from the perch = "no angle". X stays the member's ability.
- *   With T.bot the module marks on its own (snipers, then heavies).
- * Falling off an open edge (red tape) is HGun's fall: back at the last safe spot, -25 hp. Never a fail; the only fail is a wipe.
+ * HOW IT PLAYS
+ *   Each floor: an entry wave, a second wave (after 30 s or when 2 are left), riot shields (flank them or blow them up), shotgun
+ *   rushers, a heavy from floor 59 on, snipers on the crane platforms. Clearing a floor opens its plywood gates (stairs, scaffold,
+ *   plank ramp) and, on 58 and 59, the hoist (hold E at the cage: a fade cut one floor up). Reaching the next floor starts its phase.
+ *   Hazards: glass pallets (break -> a small blast), gas cylinders (shoot -> a big blast), fuel drums (HGun.barrel).
+ *   Overwatch: T (an HGun.action, key 'KeyT', a button on touch) marks the hostile under the reticle, or the one nearest the middle
+ *   of the screen within 9 degrees; a red laser shows the mark and Yoav fires HGun.shot from his perch 0.75 s later with a tracer;
+ *   heavies take two shots; a shield is no cover from him; 9 s cooldown; no line from the perch = "no angle" (a bark, no shot).
+ *   X stays the member's ability. With T.bot the module marks on its own (snipers first, then heavies).
+ *   Falling off an open edge (red tape) is HGun's fall: back at the last safe spot, -25 hp, counted in result.falls; never a fail.
+ *
+ * DIFFERENCES FROM LA_SPEC A4 (callers must know)
+ *   - Light: HLAKit has no 'sunset' preset: 'golden' at open, blending to 'dusk' over 240 s from floor 60 and over 90 s on the pad.
+ *   - T marks with or without aiming (reticle target first, else the nearest hostile within 9 degrees of the screen centre).
+ *   - Yoav's shot: HGun caps an AI teammate's one-shot at hp - 1, so a Yoav hit that leaves a target at <= 1 hp finishes it (kill()).
+ *   - Yoav and Nehorai are rigs on a lattice antenna across the street (PLAN.points.mast, one perch per floor), not HGun members:
+ *     'yoav' / 'nehorai' are filtered out of opts.members; Nehorai (the spotter) is not built on q 'low'.
+ *   - The hoist between floors is a use + fade cut (58 -> 59 -> 60), not a ridden lift; the bot takes the stairs (use has bot: false).
+ *   - Progress is gated: plywood gates on the routes up open only when the floor is clear (both waves down).
+ *   - Crane snipers (tag 'crane') do not count for a floor's clear; 90 s after the Queen is gone the last ones are removed.
+ *   - The Queen and her helicopter are not HGun actors: she runs to the west edge and boards; her helicopter is an HGun.target
+ *     (damage 0..1, shown on a bar) that strafes the pad with team-1 HGun.shot bursts and leaves after 26 s or at 60 % damage. She
+ *     always gets away (the story needs her); result.queenHeli.damage is the score. Her exit is a 3.6 s telephoto cut (the world
+ *     holds still); skipped with T.fast / T.bot.
+ *   - Boarding: four tie-down straps (hold E at each; a wave comes up the core stair after the second), everyone within 9 m of NESHER,
+ *     then E at the pilot's door: the finale (Dolev, or Gefen, tags the tail, Ido takes the pilot's seat, rotors spool), then onDone.
+ *   - Helicopters: HFly.heli('nesher') and HFly's attack helicopter when HFly is loaded (debug().heliKind 'HFly'); otherwise the
+ *     module's own stand-ins (boxier, same rig interface).
+ *   - PLAN carries more than the spec's { size, points: { pad, padH, hoist, floorY } } (all of those are there).
+ *   - result carries more than the spec's fields (kills, downs, accuracy, overwatch, queenHeli, hazards, falls, tagged, pilot).
+ *   - Not loaded by index.html yet (the story step owns it): src/heist/tower.js after lakit.js and gun.js (and fly.js if present).
  */
 const HTower = (function () {
   'use strict';
