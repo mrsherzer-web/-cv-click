@@ -241,7 +241,7 @@
       const f = { id: floors.length, x0, z0, x1, z1, y0, y1, ax: y1 === y0 ? 0 : ax === 'z' ? 2 : 1, yMax: Math.max(y0, y1), yMin: Math.min(y0, y1), thick: o.thick || SLAB, mat: o.mat || 'concrete', tag: o.tag || null, implied: false }; floors.push(f); return f; };
     sp.bounds = (x0, z0, x1, z1, o) => { o = o || {}; sp.B = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), yMin: o.yMin === undefined ? -3 : o.yMin, yMax: o.yMax === undefined ? 60 : o.yMax, ground: o.ground !== false }; return sp; };
     sp.edge = (x0, z0, x1, z1, y, o) => { edges.push({ x0, z0, x1, z1, y, open: !o || o.open !== false }); return sp; };
-    sp.link = (ax, az, ay, bx, bz, by, o) => { o = o || {}; const l = { id: links.length, ax, az, ay, bx, bz, by, kind: o.kind || 'vault', both: o.both !== false && o.kind !== 'drop', na: -1, nb: -1, len: hyp(bx - ax, by - ay, bz - az) }; links.push(l); if (sp.baked) linkNodes(l); return l; };
+    sp.link = (ax, az, ay, bx, bz, by, o) => { o = o || {}; const l = { id: links.length, ax, az, ay, bx, bz, by, kind: o.kind || 'vault', both: o.both !== false && o.kind !== 'drop', na: -1, nb: -1, len: hyp(bx - ax, by - ay, bz - az) }; links.push(l); if (sp.baked) { linkNodes(l); secDirty = true; } return l; };
     const fh = (f, x, z) => f.ax === 0 ? f.y0 : f.ax === 1 ? f.y0 + clamp((x - f.x0) / (f.x1 - f.x0), 0, 1) * (f.y1 - f.y0) : f.y0 + clamp((z - f.z0) / (f.z1 - f.z0), 0, 1) * (f.y1 - f.y0);
     sp.floorH = fh;
 
@@ -274,7 +274,7 @@
       N = start[nc]; nY = new Float32Array(N); nBlk = new Uint8Array(N); nDead = new Uint8Array(N); nClr = new Uint8Array(N); nFl = new Int16Array(N);
       cnt.fill(0);
       for (const f of floors) each(f.x0, f.z0, f.x1, f.z1, (c, x, z) => { if (cnt[c] >= 250) return; const k = start[c] + cnt[c]++; nY[k] = fh(f, x, z); nFl[k] = f.id; });
-      for (let c = 0; c < nc; c++) for (let a = start[c]; a < start[c + 1]; a++) for (let b = a + 1; b < start[c + 1]; b++) if (!nDead[a] && !nDead[b] && Math.abs(nY[a] - nY[b]) < 0.3) nDead[nY[a] < nY[b] ? a : b] = 1;
+      for (let c = 0; c < nc; c++) for (let a = start[c]; a < start[c + 1]; a++) for (let b = a + 1; b < start[c + 1]; b++) if (!nDead[a] && !nDead[b] && Math.abs(nY[a] - nY[b]) <= STEP + 0.02) nDead[nY[a] < nY[b] ? a : b] = 1; // two floors within a step of each other are one place to stand: the higher one (as sp.ground answers); with two live nodes a neighbour found the lower first and a ramp's foot over another floor was a dead end
       // a slab above with less than standing room, or a floor edge higher than a step, closes the node
       for (const f of floors) { if (f.implied) continue; each(f.x0 - RN, f.z0 - RN, f.x1 + RN, f.z1 + RN, (c, x, z) => { const top = fh(f, clamp(x, f.x0, f.x1), clamp(z, f.z0, f.z1)), bot = top - f.thick;
         for (let k = start[c]; k < start[c + 1]; k++) if (nFl[k] !== f.id && nY[k] + STEP < top && bot < nY[k] + 1.7) nDead[k] = 1; }); }
@@ -282,7 +282,7 @@
       clrRect(B.x0, B.z0, B.x1, B.z1);
       sp.nodes = N;
     }
-    function navBlock(s, d) { if (!start) return; sp._each(s.x0 - RN, s.z0 - RN, s.x1 + RN, s.z1 + RN, (c, x, z) => { if (s.t === 1 && hyp(x - s.cx, z - s.cz) > s.r + RN) return;
+    function navBlock(s, d) { if (!start) return; secDirty = true; sp._each(s.x0 - RN, s.z0 - RN, s.x1 + RN, s.z1 + RN, (c, x, z) => { if (s.t === 1 && hyp(x - s.cx, z - s.cz) > s.r + RN) return;
       for (let k = start[c]; k < start[c + 1]; k++) if (s.y1 > nY[k] + STEP && s.y0 < nY[k] + 1.7) nBlk[k] = Math.max(0, nBlk[k] + d); }); }
     const walk = k => k >= 0 && !nDead[k] && nBlk[k] === 0;
     function nbr(k, c, dx, dz) { const ix = c % nx + dx, iz = ((c / nx) | 0) + dz; if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return -1; const c2 = iz * nx + ix, y = nY[k];
@@ -310,15 +310,47 @@
     const hPush = (n, f) => { if (hLen >= hN.length) { const a = new Int32Array(hLen * 2), b = new Float32Array(hLen * 2); a.set(hN); b.set(hF); hN = a; hF = b; } let i = hLen++; while (i > 0) { const p = (i - 1) >> 1; if (hF[p] <= f) break; hN[i] = hN[p]; hF[i] = hF[p]; i = p; } hN[i] = n; hF[i] = f; };
     const hPop = () => { const top = hN[0]; hLen--; if (hLen > 0) { const n = hN[hLen], f = hF[hLen]; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= hLen) break; if (c + 1 < hLen && hF[c + 1] < hF[c]) c++; if (hF[c] >= f) break; hN[i] = hN[c]; hF[i] = hF[c]; i = c; } hN[i] = n; hF[i] = f; } return top; };
     const pBuf = new Int32Array(4096), pLk = new Int16Array(4096);
+    /* ---- sectors: the nav graph at 4 m (blocks of 8 x 8 cells; one sector per connected patch of a block, links included).
+       A flood from the goal over the sectors gives the search a heuristic that knows where the stairs and the links are, so a
+       route to another level costs a corridor of nodes instead of a flood of the whole floor (with the plain distance
+       heuristic the roof of a four-level tower was out of reach of the AI's budget). Rebuilt lazily after sp.set / a break. */
+    const SB = 8, fields = []; let nSec = null, secN = 0, secX = null, secZ = null, secY = null, secRev = null, secDirty = true, fieldI = 0;
+    function bakeSectors() {
+      secDirty = false; if (!nSec || nSec.length < N) nSec = new Int32Array(N); nSec.fill(-1); const X = [], Z = [], Y = [], nc = nx * nz; let st = new Int32Array(1024), id = 0;
+      for (let c0 = 0; c0 < nc; c0++) for (let k0 = start[c0]; k0 < start[c0 + 1]; k0++) { if (nSec[k0] >= 0 || nDead[k0] || nBlk[k0]) continue;
+        const bx = ((c0 % nx) / SB) | 0, bz = (((c0 / nx) | 0) / SB) | 0; let sn = 0, sx = 0, sz = 0, sy = 0, cnt = 0; st[sn++] = k0; st[sn++] = c0; nSec[k0] = id;
+        while (sn > 0) { const c = st[--sn], k = st[--sn], ix = c % nx, iz = (c / nx) | 0; sx += ix; sz += iz; sy += nY[k]; cnt++;
+          for (let q = 0; q < 4; q++) { const jx = ix + DX8[q], jz = iz + DZ8[q]; if (jx < 0 || jz < 0 || ((jx / SB) | 0) !== bx || ((jz / SB) | 0) !== bz) continue; const n = nbr(k, c, DX8[q], DZ8[q]); if (n < 0 || nSec[n] >= 0) continue;
+            nSec[n] = id; if (sn + 2 > st.length) { const g2 = new Int32Array(st.length * 2); g2.set(st); st = g2; } st[sn++] = n; st[sn++] = jz * nx + jx; } }
+        X.push(sp.B.x0 + (sx / cnt + 0.5) * NC); Z.push(sp.B.z0 + (sz / cnt + 0.5) * NC); Y.push(sy / cnt); id++; }
+      secN = id; secX = X; secZ = Z; secY = Y; secRev = new Array(id); for (let i = 0; i < id; i++) secRev[i] = [];
+      const edge = (a2, b2, cost) => { const L = secRev[b2]; for (let i = 0; i < L.length; i += 2) if (L[i] === a2) { if (cost < L[i + 1]) L[i + 1] = cost; return; } L.push(a2, cost); }; // a -> b, kept on b: the flood runs back from the goal
+      for (let c = 0; c < nc; c++) for (let k = start[c]; k < start[c + 1]; k++) { const a2 = nSec[k]; if (a2 < 0) continue; for (let q = 0; q < 4; q++) { const n = nbr(k, c, DX8[q], DZ8[q]); if (n < 0) continue; const b2 = nSec[n]; if (b2 < 0 || b2 === a2) continue; edge(a2, b2, Math.max(0.5, hyp(X[a2] - X[b2], Y[a2] - Y[b2], Z[a2] - Z[b2]))); } }
+      for (const l of links) { if (l.na < 0 || l.nb < 0) continue; const a2 = nSec[l.na], b2 = nSec[l.nb]; if (a2 < 0 || b2 < 0 || a2 === b2) continue; edge(a2, b2, l.len * 1.6 + 1); if (l.both) edge(b2, a2, l.len * 1.6 + 1); }
+      fields.length = 0; fieldI = 0; sp.sectors = id;
+    }
+    // the distance of every sector to the goal's sector (kept for the last 8 goals: a pack that hunts one man shares one flood)
+    function field(gs) { for (let i = 0; i < fields.length; i++) if (fields[i].g === gs) return fields[i];
+      let f; if (fields.length < 8) { f = { g: gs, D: new Float32Array(secN), P: new Int32Array(secN) }; fields.push(f); } else { f = fields[fieldI]; fieldI = (fieldI + 1) % 8; f.g = gs; }
+      const D = f.D, Pr = f.P; D.fill(1e30); Pr.fill(-1); D[gs] = 0; hLen = 0; hPush(gs, 0);
+      while (hLen > 0) { const d = hF[0], s2 = hPop(); if (d > D[s2]) continue; const L = secRev[s2]; for (let i = 0; i < L.length; i += 2) { const a2 = L[i], nd = d + L[i + 1]; if (nd < D[a2]) { D[a2] = nd; Pr[a2] = s2; hPush(a2, nd); } } }
+      return f; }
+    let hGs = -1, hD = null, hP = null, hGx = 0, hGz = 0, hGy = 0;
+    function hf(k, ix, iz) { // guided: on to the next sector of the flood, then what the flood says is left; in the goal's own sector (or unguided) the plain distance
+      if (hD) { const s2 = nSec[k]; if (s2 !== hGs) { const p = hP[s2]; if (p < 0) return 1e30; if (p !== hGs) { const ex = Math.abs(sp.B.x0 + (ix + 0.5) * NC - secX[p]), ez = Math.abs(sp.B.z0 + (iz + 0.5) * NC - secZ[p]); return hD[p] + Math.max(ex, ez) + 0.4142 * Math.min(ex, ez) + Math.abs(nY[k] - secY[p]); } } }
+      const ex = Math.abs(ix - hGx), ez = Math.abs(iz - hGz); return (Math.max(ex, ez) + 0.4142 * Math.min(ex, ez)) * NC + Math.abs(nY[k] - hGy); }
     function astar(ks, kg, maxExp) {
       if (ks < 0 || kg < 0) return 0; if (!aG || aG.length < N) { aG = new Float32Array(N); aP = new Int32Array(N); aSt = new Int32Array(N); aCell = new Int32Array(N); aLink = new Int16Array(N); aGen = 0; }
+      if (secDirty) bakeSectors();
+      const gc = nCellOf(kg); hGx = gc % nx; hGz = (gc / nx) | 0; hGy = nY[kg]; hGs = nSec[kg]; hD = null; hP = null;
+      if (hGs >= 0 && nSec[ks] >= 0) { const f = field(hGs); if (f.D[nSec[ks]] < 1e29) { hD = f.D; hP = f.P; } }
+      if (!hD) maxExp = Math.min(maxExp, 3000); // the sectors say there is no way there: only the nearest spot that can be reached is wanted
       aGen += 2; const open = aGen, closed = aGen + 1; hLen = 0;
-      const gc = nCellOf(kg), gx = gc % nx, gz = (gc / nx) | 0, gy = nY[kg];
       const sc = nCellOf(ks); aG[ks] = 0; aP[ks] = -1; aSt[ks] = open; aCell[ks] = sc; aLink[ks] = -1; hPush(ks, 0);
-      let exp = 0, bestK = ks, bestH = 1e9;
+      let exp = 0, bestK = ks, bestH = 1e31; const HW = hD ? (sp._hw || 1.5) : 1; // guided, the estimate is weighted: the flood is a real route, so the search may run along it
       while (hLen > 0) {
         const k = hPop(); if (aSt[k] === closed) continue; aSt[k] = closed; const c = aCell[k];
-        const ix = c % nx, iz = (c / nx) | 0, ddx = Math.abs(ix - gx), ddz = Math.abs(iz - gz), h0 = (Math.max(ddx, ddz) + 0.4142 * Math.min(ddx, ddz)) * NC + Math.abs(nY[k] - gy);
+        const ix = c % nx, iz = (c / nx) | 0, h0 = hf(k, ix, iz);
         if (h0 < bestH) { bestH = h0; bestK = k; }
         if (k === kg) { bestK = k; break; } if (++exp > maxExp) break;
         const g = aG[k];
@@ -326,12 +358,13 @@
           if (q >= 4 && (nbr(k, c, DX8[q], 0) < 0 || nbr(k, c, 0, DZ8[q]) < 0)) continue;
           const g2 = g + DC8[q] * NC + Math.abs(nY[n] - nY[k]) + (nClr[n] < 2 ? 0.45 : 0);
           if (aSt[n] === open && aG[n] <= g2) continue; const c2 = (iz + DZ8[q]) * nx + ix + DX8[q];
-          aG[n] = g2; aP[n] = k; aSt[n] = open; aCell[n] = c2; aLink[n] = -1; const ex = Math.abs(ix + DX8[q] - gx), ez = Math.abs(iz + DZ8[q] - gz);
-          hPush(n, g2 + (Math.max(ex, ez) + 0.4142 * Math.min(ex, ez)) * NC + Math.abs(nY[n] - gy)); }
+          aG[n] = g2; aP[n] = k; aSt[n] = open; aCell[n] = c2; aLink[n] = -1;
+          hPush(n, g2 + hf(n, ix + DX8[q], iz + DZ8[q]) * HW); }
         for (let li = 0; li < links.length; li++) { const l = links[li]; let n = -1; if (l.na === k) n = l.nb; else if (l.both && l.nb === k) n = l.na; if (n < 0 || aSt[n] === closed || !walk(n)) continue;
           const g2 = g + l.len * 1.6 + 1; if (aSt[n] === open && aG[n] <= g2) continue; aG[n] = g2; aP[n] = k; aSt[n] = open; aCell[n] = nCellOf(n); aLink[n] = li;
-          const c2 = aCell[n], ex = Math.abs(c2 % nx - gx), ez = Math.abs(((c2 / nx) | 0) - gz); hPush(n, g2 + (Math.max(ex, ez) + 0.4142 * Math.min(ex, ez)) * NC + Math.abs(nY[n] - gy)); }
+          const c2 = aCell[n]; hPush(n, g2 + hf(n, c2 % nx, (c2 / nx) | 0) * HW); }
       }
+      sp._lastExp = exp;
       let n = 0, k = bestK; while (k >= 0 && n < pBuf.length) { pBuf[n] = k; pLk[n] = aLink[k]; n++; k = aP[k]; }
       return bestK === kg ? n : -n; // negative = partial (closest reachable)
     }
@@ -446,7 +479,8 @@
             const top = fh(f, clamp(out.x, f.x0, f.x1), clamp(out.z, f.z0, f.z1)); if (top <= y + STEP || top - f.thick >= y + h) continue; if (pushBox(f, out.x, out.z, r, out)) any = true; } }
         for (let q = 0; q < dyn.length; q++) { const s = dyn[q]; if (!s.on || !s.solid || s === skip || s.y1 <= y + STEP || s.y0 >= y + h) continue; if (s.t === 0 ? pushBox(s, out.x, out.z, r, out) : pushCyl(s, out.x, out.z, r, out)) { any = true; out.solid = s; } }
         if (!any) break; out.hit = true; }
-      const B = sp.B; if (out.x < B.x0 + r) { out.x = B.x0 + r; out.hit = true; } else if (out.x > B.x1 - r) { out.x = B.x1 - r; out.hit = true; } if (out.z < B.z0 + r) { out.z = B.z0 + r; out.hit = true; } else if (out.z > B.z1 - r) { out.z = B.z1 - r; out.hit = true; }
+      const B = sp.B; if (edges.length && (out.x < B.x0 + r || out.x > B.x1 - r || out.z < B.z0 + r || out.z > B.z1 - r) && sp._openEdge(out.x, out.z, y)) return out; // an open ledge on the bounds' own edge stays open
+      if (out.x < B.x0 + r) { out.x = B.x0 + r; out.hit = true; } else if (out.x > B.x1 - r) { out.x = B.x1 - r; out.hit = true; } if (out.z < B.z0 + r) { out.z = B.z0 + r; out.hit = true; } else if (out.z > B.z1 - r) { out.z = B.z1 - r; out.hit = true; }
       return out; };
     // the low cover within reach in a direction (vault / pop-up / cover test): returns the solid or null
     sp._coverNear = (x, z, y, dirx, dirz, reach, lowOnly) => { let best = null, bd = reach; gen++;
@@ -726,6 +760,10 @@
 
   /* ---- rigs */
   function isLAKind(kind) { return !!(window.HModels && HModels.LA_KINDS && HModels.LA_KINDS.indexOf(kind) >= 0); }
+  function laPose(n) { return !!(window.HModels && HModels.LA_POSES && HModels.LA_POSES.indexOf(n) >= 0); }
+  /* a kind may carry its variant in the name: 'jackalHeavy', 'cobraShield', 'gardenerTac', 'cobraSniper' = the cast's base kind + its flag (the faction follows the base) */
+  const _kb = { base: '', opts: null };
+  function kindBase(kind) { _kb.base = kind; _kb.opts = null; const m = /^(jackal|cobra|gardener)([A-Z][A-Za-z]*)$/.exec(kind); if (m) { _kb.base = m[1]; if (/Heavy/.test(m[2])) _kb.opts = { heavy: true }; else if (/Shield/.test(m[2])) _kb.opts = { shield: true }; else if (/Tac/.test(m[2])) _kb.opts = { tac: true }; } return _kb; }
   function makeCrewRig(id) { let rig = null; try { if (id === 'gefen' && window.HHD && HHD.ready && HHD.person) rig = HHD.person('gefen', {}); } catch (e) { rig = null; }
     if (!rig) rig = HModels.person(id, {}); return rig; }
   // an HD rig layers poses over its mocap through its proxy's blendPose: give the proxy one when it has none (HModels.blendPose is the same code)
@@ -739,7 +777,7 @@
     let rig = pool.pop();
     if (!rig) { const la = isLAKind(kind); const o = Object.assign({ seed }, la ? opts || {} : {});
       try { rig = HModels.person(la ? kind : 'civ', o); } catch (e) { rig = HModels.person('civ', { seed }); }
-      rig._gnKey = key; rig._gnLA = la; if (!la) { try { tintMat(rig, KIND_FACTION[kind] || 'enemy'); } catch (e) {} }
+      rig._gnKey = key; rig._gnLA = la; if (!la) { try { tintMat(rig, KIND_FACTION[kind] || KIND_FACTION[kindBase(kind).base] || 'enemy'); } catch (e) {} }
       S.rigCount++; }
     return rig; }
   function freeEnemyRig(rig) { if (!rig) return; if (rig.group.parent) rig.group.parent.remove(rig.group); if (rig._gnKey && S && S.rigPool[rig._gnKey]) S.rigPool[rig._gnKey].push(rig); }
@@ -843,7 +881,7 @@
   function fallBack(a) { a.falling = false; a.grounded = true; a.vy = 0; a.x = a.gx; a.y = a.gy; a.z = a.gz; a.kx = a.kz = 0;
     // step back from the edge
     const k = S.sp._nodeAt(a.x, a.z, a.y, 4); if (k >= 0 && S.sp._clr(k) < 2) { let best = k; for (let r = 1; r <= 3 && S.sp._clr(best) < 2; r++) for (let q = 0; q < 8; q++) { const n = S.sp._nodeAt(a.x + Math.sin(q * PI / 4) * r * 0.6, a.z + Math.cos(q * PI / 4) * r * 0.6, a.y, 0); if (n >= 0 && S.sp._clr(n) > S.sp._clr(best)) best = n; } a.x = S.sp._nodeX(best); a.z = S.sp._nodeZ(best); a.y = S.sp._nodeY(best); }
-    if (a.team === 0) { a.inv = 1.5; if (!G.T.god) { a.hp = Math.max(1, a.hp - 25); a.lastHurt = S.time; } if (a === S.cur) S.fadeT = 0.5; } else if (a.alive) { a.armor = 0; damage(a, 1e6, null, { part: 'body', force: true, fall: true }); } }
+    if (a.team === 0) { a.inv = 1.5; if (!G.T.god) { a.hp = Math.max(1, a.hp - 25); a.lastHurt = S.time; a.regenT = 4; } if (a === S.cur) S.fadeT = 0.5; } else if (a.alive) { a.armor = 0; damage(a, 1e6, null, { part: 'body', force: true, fall: true }); } }
   // push apart the living: the crew walk through each other softly, enemies and crew shove
   function separate(dt) {
     const A = S.actors, n = A.length;
@@ -996,6 +1034,7 @@
   const _dmgO0 = { part: 'body' };
   function die(a, by, o) {
     a.alive = false; a.hp = 0; a.deadT = 0; a.stag = 0; a.dieDx = o && o.dx !== undefined ? o.dx : -Math.sin(a.h); a.dieDz = o && o.dz !== undefined ? o.dz : -Math.cos(a.h); a.dieHead = !!(o && o.part === 'head');
+    { /* which way he goes down (the cast's directional falls): pushed back, forward, to a side; a head shot often folds him on his knees */ const fx = Math.sin(a.h), fz = Math.cos(a.h), fd = a.dieDx * fx + a.dieDz * fz, sd = -a.dieDx * fz + a.dieDz * fx; a.dieP = a.dieHead && !(o && o.expl) && rnd() < 0.5 ? 'dieKnees' : fd < -0.45 ? 'dieBack' : fd > 0.45 ? 'dieFront' : sd > 0 ? 'dieRight' : 'dieLeft'; a.dieH = a.h; }
     if (a.cover) { a.cover.taken = null; a.cover = null; } if (a.mount) leaveMount(a); if (a.loopH) { try { a.loopH.stop(0.1); } catch (e) {} a.loopH = null; }
     if (o && o.expl) { a.kx += (o.dx || 0) * 5; a.kz += (o.dz || 0) * 5; }
     const f = a.faction; S.stats.kills[f] = (S.stats.kills[f] || 0) + 1; S.stats.kills.total++; const head = !!(o && o.part === 'head'), crewKill = !!(by && by.team === 0);
@@ -1075,7 +1114,7 @@
   function mkDyn(b, mat, solid, target, part) { const s = { t: 0, id: -1, x0: b[0], y0: b[1], z0: b[2], x1: b[3], y1: b[4], z1: b[5], cx: (b[0] + b[3]) / 2, cz: (b[2] + b[5]) / 2, r: 0, mat: mat || 'metal', see: !solid, shoot: false, solid: !!solid, on: true, hp0: 0, hp: 0, tag: target ? target.tag : null, target, part, cover: null, vx: 0, vz: 0, px: 0, pz: 0 }; S.sp.dyn.push(s); return s; }
   function rmDyn(s) { const i = S.sp.dyn.indexOf(s); if (i >= 0) S.sp.dyn.splice(i, 1); }
   function target(o) {
-    const t = { hp: o.hp === undefined ? 100 : o.hp, hp0: o.hp === undefined ? 100 : o.hp, mat: o.mat || 'metal', tag: o.tag || null, solid: !!o.solid, moving: !!o.moving, obj: o.obj || null, onHit: o.onHit || null, onDead: o.onDead || null, dead: false, parts: [], explK: o.explK === undefined ? 1 : o.explK, faction: o.faction || null, hostile: !!o.hostile, x: 0, y: 0, z: 0, isTarget: true,
+    const t = { hp: o.hp === undefined ? 100 : o.hp, hp0: o.hp === undefined ? 100 : o.hp, mat: o.mat || 'metal', tag: o.tag || null, solid: !!o.solid, moving: !!o.moving, obj: o.obj || null, onHit: o.onHit || null, onDead: o.onDead || null, dead: false, parts: [], explK: o.explK === undefined ? 1 : o.explK, knock: o.knock === undefined ? true : o.knock, faction: o.faction || null, hostile: !!o.hostile, x: 0, y: 0, z: 0, isTarget: true,
       remove() { for (const p of this.parts) rmDyn(p.solid); const i = S ? S.targets.indexOf(this) : -1; if (i >= 0) S.targets.splice(i, 1); this.dead = true; } };
     const b = [0, 0, 0, 0, 0, 0]; const add = (name, src, hp, mul, mat) => { if (src.isObject3D) { src.updateWorldMatrix(true, true); boxOf(src, b); } else for (let i = 0; i < 6; i++) b[i] = src[i];
       const p = { name, obj: src.isObject3D ? src : null, hp: hp === undefined ? 0 : hp, hp0: hp === undefined ? 0 : hp, mul: mul === undefined ? 1 : mul, dead: false, solid: null, loc: null }; p.solid = mkDyn(b, mat || t.mat, t.solid, t, p);
@@ -1099,7 +1138,9 @@
   function targetsTick(dt) { for (const t of S.targets) { if (!t.moving) continue; for (const p of t.parts) { if (!p.obj || !p.loc) continue; const s = p.solid, L = p.loc; p.obj.updateWorldMatrix(true, false); const m = p.obj.matrixWorld; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
         for (let i = 0; i < 8; i++) { V.a.set(i & 1 ? L[3] : L[0], i & 2 ? L[4] : L[1], i & 4 ? L[5] : L[2]).applyMatrix4(m); x0 = Math.min(x0, V.a.x); y0 = Math.min(y0, V.a.y); z0 = Math.min(z0, V.a.z); x1 = Math.max(x1, V.a.x); y1 = Math.max(y1, V.a.y); z1 = Math.max(z1, V.a.z); }
         const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (dt > 0) { s.vx = (cx - s.cx) / dt; s.vz = (cz - s.cz) / dt; } s.x0 = x0; s.y0 = y0; s.z0 = z0; s.x1 = x1; s.y1 = y1; s.z1 = z1; s.cx = cx; s.cz = cz;
-        if (p === t.parts[0]) { t.x = cx; t.y = (y0 + y1) / 2; t.z = cz; const sp2 = hyp(s.vx, s.vz); if (t.solid && sp2 > 4 && sp2 < 80) for (const a of S.actors) { if (!a.alive || a.inv > 0 || a.enter || a.y > y1 || a.y + 1.6 < y0) continue; if (a.x > x0 - 0.4 && a.x < x1 + 0.4 && a.z > z0 - 0.4 && a.z < z1 + 0.4) { a.kx += s.vx * 0.8; a.kz += s.vz * 0.8; a.stag = Math.max(a.stag, 1); _dmgO.part = 'body'; _dmgO.dx = s.vx / sp2; _dmgO.dz = s.vz / sp2; _dmgO.expl = true; _dmgO.force = false; _dmgO.script = false; _dmgO.fall = false; damage(a, a.team === 0 ? 30 : 70, null, _dmgO); _dmgO.expl = false; a.inv = Math.max(a.inv, 0.6); } } } } } }
+        if (p === t.parts[0]) { t.x = cx; t.y = (y0 + y1) / 2; t.z = cz; const sp2 = hyp(s.vx, s.vz); if (t.solid && sp2 > 0.05 && sp2 < 80) for (const a of S.actors) { if (!a.alive || a.enter || a.mount || a.falling || a.vaultT > 0 || a.y > y1 || a.y + 1.6 < y0) continue; if (!(a.x > x0 - 0.4 && a.x < x1 + 0.4 && a.z > z0 - 0.4 && a.z < z1 + 0.4)) continue;
+            if (sp2 <= 4 || a.inv > 0 || t.knock === false || (t.knock === 'enemy' && a.team === 0)) { pushA(a, 0, 0); continue; } /* a slow mover (or one told not to knock) shoves whoever stands in it, the sleeping, the held and the frozen too */
+            { a.kx += s.vx * 0.8; a.kz += s.vz * 0.8; a.stag = Math.max(a.stag, 1); _dmgO.part = 'body'; _dmgO.dx = s.vx / sp2; _dmgO.dz = s.vz / sp2; _dmgO.expl = true; _dmgO.force = false; _dmgO.script = false; _dmgO.fall = false; damage(a, a.team === 0 ? 30 : 70, null, _dmgO); _dmgO.expl = false; a.inv = Math.max(a.inv, 0.6); } } } } } }
 
   /* ---- barrels, pickups, mounted guns */
   function barrel(x, y, z, o) { o = o || {}; const g = propModel('barrel'); if (y === undefined || y === null) y = S.sp.ground(x, z, 100) || 0; g.position.set(x, y, z); g.rotation.y = rnd() * TAU; S.scene.add(g);
@@ -1155,7 +1196,10 @@
 
   /* ---- chatter */
   function say(who, text, o) { SAY.say(who, text, o); }
-  function crewBark(a, kind, force) { if (!S || S.quiet || (!force && S.time - S.barkT < 2.5)) return; let k = 'gn_b_' + kind + '_' + a.id; if (!has(k)) k = 'gn_b_' + kind; if (!has(k)) return; S.barkT = S.time; a.lastSaid = S.time; say(a.id, txv(k), { dur: 2.2, bark: a !== S.cur && kind !== 'downed' && false }); }
+  // is a line on the subtitle band (or waiting for it)? The crew's own chatter never pushes an arena's line out of the queue
+  function lineBusy() { if (window.HLAKit && HLAKit.say) { try { return !!(HLAKit.saying && HLAKit.saying()); } catch (e) { return false; } } return !!(SAY.cur || SAY.q.length); }
+  function crewBark(a, kind, force) { if (!S || S.quiet || (!force && S.time - S.barkT < 2.5)) return; let k = 'gn_b_' + kind + '_' + a.id; if (!has(k)) k = 'gn_b_' + kind; if (!has(k)) return; const busy = lineBusy(); if (busy && !force) return; /* chatter waits for a free band; a call that matters (down, revive) goes out as the small unqueued line */
+    S.barkT = S.time; a.lastSaid = S.time; say(a.id, txv(k), { dur: 2.2, bark: busy, name: busy ? nameOf(a.id) : undefined, color: busy ? ACC[a.id] : undefined }); }
   function enemyBark(a, kind) { if (!S || S.quiet || S.time - S.ebarkT < 3.2 || a.vdist > 45) return; let k = 'gn_e_' + a.faction + '_' + kind; if (!has(k)) k = 'gn_e_' + kind; if (!has(k)) return; S.ebarkT = S.time; say(a.faction, txv(k), { bark: true, dur: 1.7, name: tx('gn_f_' + (FACTION[a.faction] ? a.faction : 'enemy')), color: (FACTION[a.faction] || FACTION.enemy).css }); }
 
   /* ======================================================================= poses: locomotion from the rig, the weapon hold by our own two-bone arm IK
@@ -1184,7 +1228,7 @@
     if (g.parent !== S.scene) S.scene.add(g);
     if (a.gone || a.hidden || a.away) { g.visible = false; return; }
     g.position.set(a.x, a.y, a.z); g.rotation.set(0, a.h, 0);
-    if (!a.alive) { const u = clamp(a.deadT / 0.6, 0, 1); rig.setPose('fall', t, u * u * (3 - 2 * u)); g.visible = true; g.rotation.y = Math.atan2(-a.dieDx, -a.dieDz); if (a.deadT > 5.2) g.position.y = a.y - (a.deadT - 5.2) * 0.75; if (a.wm) a.wm.visible = false; if (a.wm2) a.wm2.visible = false; if (a.shield) a.shield.visible = a.deadT < 0.3; if (rig.shadow) rig.shadow.visible = a.deadT < 5; return; }
+    if (!a.alive) { g.visible = true; if (S.castP.die && !rig.hd && a.dieP) { rig.setPose(a.dieP, t, clamp(a.deadT / 0.7, 0, 1)); g.rotation.y = a.dieH; } else { const u = clamp(a.deadT / 0.6, 0, 1); rig.setPose('fall', t, u * u * (3 - 2 * u)); g.rotation.y = Math.atan2(-a.dieDx, -a.dieDz); } if (a.deadT > 5.2) g.position.y = a.y - (a.deadT - 5.2) * 0.75; if (a.wm) a.wm.visible = false; if (a.wm2) a.wm2.visible = false; if (a.shield) a.shield.visible = a.deadT < 0.3; if (rig.shadow) rig.shadow.visible = a.deadT < 5; return; }
     if (a.enter && a.enter.kind === 'rappel') { rig.setPose('idle', t, 1); g.visible = true; B[4].rotation.set(-2.9, 0, 0.15); B[6].rotation.set(-2.9, 0, -0.15); B[8].rotation.x = -0.5; B[9].rotation.x = 0.9; B[10].rotation.x = -0.3; B[11].rotation.x = 0.7; if (a.wm) a.wm.visible = false; return; }
     if (a.falling) { rig.setPose('fall', t, 0.4); g.visible = true; g.rotation.x = 0.3; return; }
     g.visible = !(a === S.cur && S.cam.hideRig);
@@ -1193,7 +1237,7 @@
     if (a.vaultT > 0) { const u = 1 - a.vaultT / a.vaultD; if (a.vaultKind === 'ladder') { rig.setPose('walk', a.moveT * 2 + t * 6, 0.6); B[4].rotation.set(-2.3 + Math.sin(t * 9) * 0.5, 0, 0.1); B[6].rotation.set(-2.3 - Math.sin(t * 9) * 0.5, 0, -0.1); } else { rig.setPose('run', t * 2, 1); B[0].rotation.x = 0.5 * Math.sin(u * PI); B[8].rotation.x = -1.5 * Math.sin(u * PI); B[9].rotation.x = 1.4 * Math.sin(u * PI); B[4].rotation.set(-1.2, 0, 0.3); B[5].rotation.x = -0.6; } weaponRest(a); return; }
     // locomotion
     const sp_ = a.spd, cr = a.crouch ? 1 - a.coverK : 0;
-    if (a.stag > 0.25 && !a.shield) { rig.setPose('hurt', t, clamp(a.stag * 1.6, 0, 1.1)); weaponRest(a); return; }
+    if (a.stag > 0.25 && !a.shield) { if (S.castP.stag && !rig.hd) { /* the cast's stagger leans away from where the hit came from */ const sx = -a.flx, sz = -a.flz; rig.hitYaw = Math.abs(sx) + Math.abs(sz) > 0.02 ? Math.atan2(sx * Math.cos(a.h) - sz * Math.sin(a.h), sx * Math.sin(a.h) + sz * Math.cos(a.h)) : 0; rig.setPose('stagger', t, clamp(a.stag * 1.7, 0, 1.3)); } else rig.setPose('hurt', t, clamp(a.stag * 1.6, 0, 1.1)); weaponRest(a); return; }
     if (sp_ < 0.25) rig.setPose('idle', t, 1); else if (sp_ < 3.9 || cr > 0.5) rig.setPose('walk', a.moveT * (rig.hd ? 1 : 1.35), clamp(sp_ / 2.6, 0.3, 1)); else rig.setPose('run', a.moveT * (rig.hd ? 1 : 0.62), clamp(sp_ / 6, 0.5, 1));
     if (cr > 0.02 && !rig.hd) { // a low combat crouch on top of the cycle
       const sw = sp_ > 0.25 ? Math.sin(a.moveT * 4.2) * 0.35 : 0; B[1].position.y -= 0.5 * cr; B[8].rotation.x = lerp(B[8].rotation.x, -1.5 + sw, cr); B[9].rotation.x = lerp(B[9].rotation.x, 2.25 - sw * 0.4, cr); B[10].rotation.x = lerp(B[10].rotation.x, -0.95 - sw, cr); B[11].rotation.x = lerp(B[11].rotation.x, 2.2 + sw * 0.4, cr); B[2].rotation.x += 0.32 * cr; B[3].rotation.x -= 0.25 * cr; }
@@ -1459,7 +1503,7 @@
     if (sp._ray(p1x, p0y, p1z, -dx, -dy, -dz, wantD + 0.3, MODE_CAM, _hit3)) dist = Math.max(0.25, _hit3.t - 0.3);
     c.dist = c.snap || dist < c.dist ? dist : damp(c.dist, dist, 5, rdt); c.snap = false;
     let px = p1x - dx * c.dist, py = p0y - dy * c.dist, pz = p1z - dz * c.dist;
-    const g = sp.ground(px, pz, py + 0.5); if (g !== null && py < g + 0.18) py = g + 0.18;
+    const g = sp.ground(px, pz, Math.min(py + 0.5, p0y - STEP)); if (g !== null && py < g + 0.18) py = g + 0.18; // the floor under the camera, never the slab above the player's head (it used to pop the camera up onto the next level)
     let fov = lerp(hint.fov || 62, d ? d.fov : 50, aimK) + (a.sprintK || 0) * 7 - c.kickFov * 1.3;
     if (scope) { px = a.x + dx * 0.25 + rx * 0.05; py = eyeY(a) + 0.02; pz = a.z + dz * 0.25 + rz * 0.05; }
     c.hideRig = scope || c.dist < 0.65; c.scope = scope;
@@ -1554,6 +1598,7 @@
     const ai = a.ai, sp = S.sp; if (!ai) return;
     if (a.enter) { const e = a.enter; e.u += dt / e.t; if (e.kind === 'rappel') { const u = clamp(e.u, 0, 1); a.x = e.to[0]; a.z = e.to[2]; a.y = lerp(e.from[1], e.to[1], u * u * (3 - 2 * u)); a.spd = 0; if (u >= 1) { a.enter = null; a.gx = a.x; a.gy = a.y; a.gz = a.z; SND.at('land', a.x, a.y, a.z, 0.8); alertActor(a, S.cur); } return; }
       if (e.u >= 1 || !a.hasGoal) { a.enter = null; alertActor(a, null); } else { drive(a, ai, dt, 5.6); return; } }
+    if ((!a.awake || S.frozen) && ai.order && ai.state === 'goto' && !a.mount) { /* an order is an order: actor.goto() walks a sleeper, and it walks during a freeze (a cut-scene) */ ai.ready = false; a.aiming = false; a.crouch = false; if (a.stag > 0) { moveActor(a, 0, 0, dt); return; } if (!drive(a, ai, dt, a.run ? 5.2 : 2.2) && !a.hasGoal) { ai.order = 0; ai.state = 'idle'; a.vx = a.vz = 0; } return; }
     if (!a.awake || S.frozen) { a.vx = a.vz = 0; a.spd = 0; ai.ready = false; a.aiming = false; return; }
     if (a.stag > 0) { a.aiming = false; moveActor(a, 0, 0, dt); return; }
     if (a.mount && a.mount.user === a) { gunnerTick(a, ai, dt); return; }
@@ -1613,12 +1658,13 @@
 
   /* ---- the squad: follow in formation, fight from cover near the leader, pick people up */
   const SLOT = [[-1.5, -2.2], [1.5, -2.4], [-2.9, -3.8], [2.9, -3.8], [0, -4.6]];
+  function holdWalk(a, ai, dt) { const h = ai.hold; ai.ready = false; a.aiming = false; a.sprint = false; if (hyp(h[0] - a.x, h[2] - a.z) > 0.6 || Math.abs(h[1] - a.y) > 1.2) { if (!a.hasGoal) setGoal(a, h[0], h[1], h[2], !h.walk); drive(a, ai, dt, h.walk ? 2.2 : 4.8); } else { a.vx = a.vz = 0; moveActor(a, 0, 0, dt); if (h[3] !== undefined && h[3] !== null) { a.h = dampA(a.h, h[3], 6, dt); a.yaw = a.h; } } }
   function squadTick(a, dt, k) {
     const ai = a.ai, sp = S.sp, L = S.cur; if (!ai || a.away) return;
     if (a.down || !a.alive) { a.spd = 0; ai.ready = false; if (a.down && a.downT > 0 && !S.wiped) { a.downT -= dt; if (a.downT <= 0) { a.out = true; a.down = true; if (S.cur !== a) hudToast(tx('gn_out', { n: nameOf(a.id) })); } } return; }
-    if (S.frozen) { a.vx = a.vz = 0; a.spd = 0; ai.ready = false; a.aiming = false; return; }
+    if (S.frozen && !ai.hold) { a.vx = a.vz = 0; a.spd = 0; ai.ready = false; a.aiming = false; return; }
     if (a.falling || a.vaultT > 0 || a.stag > 0) { moveActor(a, 0, 0, dt); return; }
-    if (ai.hold) { ai.ready = false; a.aiming = false; const h = ai.hold; if (hyp(h[0] - a.x, h[2] - a.z) > 0.6) { if (!a.hasGoal) setGoal(a, h[0], h[1], h[2], true); drive(a, ai, dt, 4.8); } else { a.vx = a.vz = 0; moveActor(a, 0, 0, dt); if (h[3] !== undefined && h[3] !== null) a.h = dampA(a.h, h[3], 6, dt); } if (!h.fight) return; }
+    if (ai.hold) { holdWalk(a, ai, dt); if (!ai.hold.fight || S.frozen) return; } /* a held member walks to his mark in a freeze too: that is how a cut-scene stages the crew */
     ai.t -= dt; const think = ai.t <= 0; let tdt = 0;
     if (think) { tdt = 0.15 + rnd() * 0.06; ai.t = tdt;
       // who to shoot: the nearest visible hostile (a bias to whoever the player is fighting)
@@ -1975,9 +2021,10 @@
   function giveRigBack(a) { unequip(a); if (a.shield) { if (a.shield.parent) a.shield.parent.remove(a.shield); a.shield = null; } const rig = a.rig, g = rig.group; g.scale.set(1, 1, 1); g.rotation.set(0, a.h, 0);
     try { rig.setPose('idle', 0, 1); } catch (e) {} if (a.mine || a.team !== 0) { if (a.team !== 0 && rig._gnKey) freeEnemyRig(rig); else if (g.parent) g.parent.remove(g); } else g.visible = true; }
   function spawnA(o) {
-    o = o || {}; const kind = o.kind || 'thug', role = ROLE[o.ai] ? o.ai : 'cover', R = ROLE[role], faction = o.faction || KIND_FACTION[kind] || 'enemy';
+    o = o || {}; const kind = o.kind || 'thug', role = ROLE[o.ai] ? o.ai : 'cover', R = ROLE[role], kb = kindBase(kind), base = kb.base, kopts = kb.opts, faction = o.faction || KIND_FACTION[kind] || KIND_FACTION[base] || 'enemy';
     let x = o.x || 0, z = o.z || 0, y = o.y === undefined || o.y === null ? groundAt(x, z) : o.y; const n = S.seedN++;
-    const rig = o.rig || enemyRig(kind, n % 6, o.opts || (role === 'heavy' ? { heavy: true } : role === 'shield' ? { shield: true } : null));
+    const looks = (isLAKind(base) && HModels.LA_VARIANTS && HModels.LA_VARIANTS[base]) || 6; // the cast deals a kind's looks by seed: use them all, neighbours differ
+    const rig = o.rig || enemyRig(base, n % Math.min(12, looks), o.opts || kopts || (role === 'heavy' ? { heavy: true } : role === 'shield' ? { shield: true } : null));
     const a = newActor({ kind, tag: o.tag, team: 1, faction, rig, x, y, z, h: o.h || 0, hp: Math.round((o.hp || R.hp) * G.diff.hp), armor: o.armor === undefined ? (R.armor || 0) : o.armor, hostile: o.hostile, sleep: o.sleep, spawn: o });
     if (o.id) a.id = o.id; a.ownRig = !o.rig; a.ai = enemyBrain(a, role, o); setSlots(a, [W[o.weapon] ? o.weapon : R.w[n % R.w.length]]);
     if (role === 'heavy' && !rig._gnLA) rig.group.scale.setScalar(1.13); else rig.group.scale.setScalar(1);
@@ -2003,7 +2050,7 @@
     if (S.o.update) { try { S.o.update(dt, rdt); } catch (e) { console.error('HGun: arena update', e); } if (S !== ses) return; }
     readInput(dt); if (S.tapSwitch) { S.inp.switchTo = S.tapSwitch; S.tapSwitch = null; }
     let a = S.cur;
-    if (a) { if (S.frozen) { a.vx = a.vz = 0; a.aiming = false; a.sprint = false; if (!a.falling && a.vaultT <= 0) { a.spd = 0; } else moveActor(a, 0, 0, dt); S.inp.fire = false; }
+    if (a) { if (S.frozen) { if (a.ai && a.ai.hold && !a.down && a.alive && !a.mount && !a.falling && a.vaultT <= 0 && !(a.stag > 0)) { a.crouch = false; holdWalk(a, a.ai, dt); } /* frozen + held: the player's own member walks to his mark as well */ else { a.vx = a.vz = 0; a.aiming = false; a.sprint = false; if (!a.falling && a.vaultT <= 0) { a.spd = 0; } else moveActor(a, 0, 0, dt); } S.inp.fire = false; }
       else { control(a, dt); if (S !== ses) return; a = S.cur; }
       if (a.down && !S.wiped && !S.frozen) { if (a.reviveT > 0) a.reviveT -= dt; else a.downT -= dt; if (a.downT <= 0) { a.out = true; const id = nextUp(a.id); if (id) { hudToast(tx('gn_out', { n: nameOf(a.id) })); setActive(id, false); a = S.cur; } else { S.wiped = true; S.wipeT = 0.6; } } } }
     let k = 0; for (const m of S.members) { if (m === S.cur) { k++; continue; } if (m.reviveT > 0) m.reviveT -= dt; squadTick(m, dt, k++); }
@@ -2068,7 +2115,7 @@
     let sp = o.space; if (!sp) { sp = makeSpace(); sp.bounds(-60, -60, 60, 60); } if (!sp.baked) sp.done();
     const q = CAP[o.quality] ? o.quality : CAP[H.q] ? H.q : 'high', scene = o.scene || new T.Scene();
     S = { H, o, scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [],
-      rigPool: {}, rigCount: 0, seedN: 0, stats: { shots: 0, hits: 0, kills: { total: 0 }, headshots: 0, downs: 0, revives: 0, score: 0 }, retries: 0,
+      rigPool: {}, rigCount: 0, seedN: 0, castP: { die: laPose('dieBack') && laPose('dieFront') && laPose('dieRight') && laPose('dieLeft') && laPose('dieKnees'), stag: laPose('stagger') }, stats: { shots: 0, hits: 0, kills: { total: 0 }, headshots: 0, downs: 0, revives: 0, score: 0 }, retries: 0,
       hud: { block: 0, hitM: 0, hitHead: false, killM: 0, killHead: false, hurt: 0, nadeT: 0, downT: 0, sniperT: 0, sniperA: null, dirty: true },
       cam: { yaw: 0, pitch: PITCH0, side: 1, sideK: 1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
       inp: newInput(), keys: { tab: false, n: 0, x: false }, tb: { fire: false, aim: false, use: false, dx: 0, dy: 0, p: { reload: false, weapon: false, nade: false, roll: false, crouch: false, use: false, melee: false, ability: false, action: null } },
@@ -2128,7 +2175,7 @@
   G.setLoadout = (id, list) => { if (!S) return false; const m = memberOf(id); if (!m) return false; m.loadout = list.slice(); m.wi = 0; setSlots(m, list); if (m.wm) m.wm.visible = m.drawn; S.hud.dirty = true; return true; };
   G.give = (id, weapon, ammo) => { if (!S) return false; const m = memberOf(id); if (!m) return false; if (weapon === 'FRAG' || weapon === 'frag') { m.frags = Math.min(8, m.frags + (ammo || 1)); return true; } if (weapon === 'armor' || weapon === 'armour') { m.armor0 = 100; m.armor = Math.min(100, m.armor + (ammo || 100)); return true; } if (weapon === 'health') { m.hp = Math.min(m.hp0, m.hp + (ammo || m.hp0)); return true; }
     if (!W[weapon]) return false; const have = m.slots.find(s => s.name === weapon); if (have) { have.reserve = have.d.reserve < 0 ? -1 : Math.min(have.d.reserve * 2, have.reserve + (ammo === undefined ? have.d.reserve : ammo)); return true; }
-    const s = mkSlot(weapon, ammo); if (m.slots.length >= 3) { m.slots[m.slots.length - 1] = s; if (m.wi === m.slots.length - 1) equip(m, m.wi, true); } else m.slots.push(s); emit('pickup', m, { kind: weapon, weapon: true, given: true }); return true; };
+    const s = mkSlot(weapon, ammo); if (ammo !== undefined && s.d.mag > 0) { s.mag = Math.min(s.d.mag, Math.max(0, ammo)); s.reserve = s.d.reserve < 0 ? -1 : Math.max(0, ammo - s.mag); } /* `ammo` is everything he gets with a new weapon: give(id, 'SHOFAR', 4) = one in the tube + 3 */ if (m.slots.length >= 3) { m.slots[m.slots.length - 1] = s; if (m.wi === m.slots.length - 1) equip(m, m.wi, true); } else m.slots.push(s); emit('pickup', m, { kind: weapon, weapon: true, given: true }); return true; };
   G.freeze = on => { if (!S) return; S.frozen = !!on; if (on) { S.mb = 0; S.tb.fire = false; S.inp.fire = false; for (const m of S.members) { m.aiming = false; m.sprint = false; m.vx = m.vz = 0; } } };
   G.cam = s => { if (!S) return; S.shot = s || null; if (s && typeof s === 'object') { s._first = true; s._t = undefined; } S.cam.snap = true; };
   G.say = (who, text, o) => { if (S) SAY.say(who, text, o); };
@@ -2144,7 +2191,7 @@
     S.members.splice(S.members.indexOf(m), 1); const i = S.actors.indexOf(m); if (i >= 0) S.actors.splice(i, 1); if (m.cover) m.cover.taken = null; if (m.mount) leaveMount(m); giveRigBack(m); if (m.mine) disposeRig(m.rig); S.order = S.order.filter(q => q !== id); hudCrew(); return true; };
   G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; hdFix(rig); unequip(m); const old = m.rig; if (m.mine && old !== rig) disposeRig(old); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
   G.setAway = (id, away) => { if (!S) return false; const m = memberOf(id); if (!m) return false; m.away = !!away; if (m.away && m === S.cur) { const n = nextUp(id); if (n) setActive(n, false); } S.hud.dirty = true; return true; };
-  G.hold = (id, at) => { if (!S) return false; const m = memberOf(id); if (!m || !m.ai) return false; m.ai.hold = at ? [at[0], at[1], at[2], at[3], at.fight] : null; if (at && at.fight) m.ai.hold.fight = true; clearGoal(m); return true; };
+  G.hold = (id, at, o) => { if (!S) return false; const m = memberOf(id); if (!m || !m.ai) return false; m.ai.hold = at ? [at[0], at[1], at[2], at[3], at.fight] : null; if (at) { if (at.fight || (o && o.fight)) m.ai.hold.fight = true; if (at.walk || (o && o.walk)) m.ai.hold.walk = true; } clearGoal(m); return true; };
   G.members = () => (S ? S.members.map(m => ({ id: m.id, x: m.x, y: m.y, z: m.z, h: m.h, hp: m.hp, down: m.down || m.out, out: m.out, away: !!m.away, ai: m !== S.cur, actor: m })) : []);
   G.actors = tag => (S ? S.enemies.filter(e => e.alive && (tag === undefined || tag === null || e.tag === tag)) : []);
   G.alert = tag => { if (!S) return 0; let n = 0; for (const e of S.enemies) { if (!e.alive || (tag !== null && tag !== undefined && e.tag !== tag)) continue; e.hostile = true; e.awake = true; if (e.ai) { e.ai.calm = false; alertActor(e, S.cur); } n++; } return n; };
