@@ -398,7 +398,7 @@ const HTower = (function () {
     /* ---- bake: merged static meshes, the instanced props, the space */
     const MAT = { slab: K.material('concrete', { color: '#bdb7aa' }), col: K.material('concrete', { color: '#c9c3b6' }), core: K.material('concrete', { color: '#b3ada2' }),
       stair: K.material('concrete', { color: '#aaa59a' }), roof: K.material('asphalt', { color: '#6a665e' }), parapet: K.material('concrete', { color: '#c4beb2' }),
-      pad: K.material('asphaltOld', { color: '#5e6266' }), padLine: 'paint', plank: K.mat.plywood, ply: K.mat.plywood, net: K.material('chainlink', { color: '#3c8a5c' }),
+      pad: K.material(K.q === 'high' ? 'asphaltOld' : 'asphalt', { color: '#5e6266' }), padLine: 'paint', plank: K.mat.plywood, ply: K.mat.plywood, net: K.material('chainlink', { color: '#3c8a5c' }),
       cw: K.mat.glass, cw2: K.material('glassLit', { color: '#c9d4dc' }), ow: K.material('concrete', { color: '#cfc6b4' }), rebar: 'paint', rail: 'paint', paint: 'paint', block: K.material('concrete', { color: '#a19d94' }),
       corr: K.material('corrugated', { color: '#7f8a84' }), tarp: K.mat.tarp, pool: K.material('concrete', { color: '#d8d4ca' }) };
     const statics = [];
@@ -818,7 +818,7 @@ const HTower = (function () {
   const OW_CD = 9, _ot = [0, 0, 0];
   function owMake(T, K) {
     OW.cd = 0; OW.pend = null; OW.marks = 0; OW.shots = 0; OW.kills = 0; OW.perch = 0; OW.botT = 4; OW.rigs = {};
-    if (window.HModels && HModels.person) for (const id of ['yoav', 'nehorai']) { try { const r = HModels.person(id, { outfit: 'combat' }); M.scene.add(r.group); OW.rigs[id] = r; try { if (K.casters) K.casters(r.group); } catch (e) {} } catch (e) {} }
+    if (window.HModels && HModels.person) for (const id of (M.q === 'low' ? ['yoav'] : ['yoav', 'nehorai'])) { try { const r = HModels.person(id, { outfit: 'combat' }); M.scene.add(r.group); OW.rigs[id] = r; try { if (K.casters) K.casters(r.group); } catch (e) {} } catch (e) {} }
     const lm = new T.MeshBasicMaterial({ color: new T.Color(3, 0.15, 0.1), transparent: true, opacity: 0.55, depthWrite: false, fog: false }); M._dispose.push(lm);
     const lg = new T.BoxGeometry(0.025, 0.025, 1); lg.translate(0, 0, 0.5); M._dispose.push(lg); OW.laser = new T.Mesh(lg, lm); OW.laser.visible = false; OW.laser.renderOrder = 15; OW.laser.userData.rlSkip = true; M.scene.add(OW.laser);
     owPerch(0);
@@ -876,7 +876,7 @@ const HTower = (function () {
 
   /* ---- signs: the floor number by the stair door, the lounge, the helmet rule, the helipad (one canvas, laid out at open in the current language) */
   function makeSigns(T, K) { const list = M.art.signs || []; if (!list.length) return;
-    const W = 1024, Hc = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = Hc; const c = cv.getContext('2d'), cell = (i) => [(i % 4) * 256, ((i / 4) | 0) * 128], he = lang() === 'he';
+    const W = 1024, Hc = 512, sc = M.q === 'low' ? 0.5 : 1, cv = document.createElement('canvas'); cv.width = W * sc; cv.height = Hc * sc; const c = cv.getContext('2d'); c.scale(sc, sc); const cell = (i) => [(i % 4) * 256, ((i / 4) | 0) * 128], he = lang() === 'he';
     const TXT = { lounge: [tx('tw_sLounge'), '#2fd468', '#101214'], out: [tx('tw_sOut'), '#ffffff', '#b8261a'], helmet: [tx('tw_sHelmet'), '#101214', '#f2c418'], helipad: ['H', '#101214', '#f2c418'], office: [tx('tw_sOffice'), '#101214', '#e8e4da'] };
     const cells = []; let n = 0; const g = K.geo();
     for (const s of list) { if (n >= 16) break; const kind = s[0]; let txt, fg, bg; if (kind === 'floor') { txt = tx('tw_sFloor', { f: s[5] }); fg = '#101214'; bg = '#e8e4da'; } else if (TXT[kind]) { [txt, fg, bg] = TXT[kind]; } else continue;
@@ -1024,6 +1024,10 @@ const HTower = (function () {
   function rideTick(dt) { const R = M._ride; if (!R) return; R.t += dt; if (R.t > 0.35 || M.T.fast) { cageSet(R.to); R.ids.forEach((id, i) => { const p = CAGE_SPOTS[i % 4]; try { HGun.teleport(id, p[0] - 3.4, p[1], R.to, -PI / 2); } catch (e) {} }); M._ride = null; sfx('hookClunk', { x: 24.85, y: R.to, z: HZ }); } }
 
   /* ---- the Queen and her second helicopter */
+  // her exit as a short cut (not with T.fast / T.bot): the world holds still, a camera on the pad's north edge zooms after her
+  function qCut(on) { if (on) { if (M._film || M.T.fast || M.T.bot || !HGun.active) return; M._qcut = { t: 0 }; M._film = true; HGun.freeze(true); ui.film(true);
+      HGun.cam((dt, cam) => { const k = M._qcut ? M._qcut.t : 0; cam.position.set(-12 - k * 0.2, 14.7 + k * 0.1, -22.2); cam.lookAt(QH.x, QH.y + 1.2, QH.z); cam.fov = Math.max(14, 42 - k * 8); cam.updateProjectionMatrix(); }); return; }
+    if (!M._qcut) return; M._qcut = null; M._film = false; try { HGun.freeze(false); HGun.cam(null); } catch (e) {} ui.film(false); }
   const QH = { st: 'off', t: 0, x: -140, y: 50, z: -40, h: PI, rig: null, tgt: null, dmg: 0, fireT: 0, burst: 0, rpm: 1, q: null, qs: 'off', box: null, snd: null };
   const HOVER = { x: -25.6, y: 12.6, z: -12, h: PI };
   function queenMake(T) {
@@ -1038,7 +1042,7 @@ const HTower = (function () {
       ['wait', 5], ['say', 'dolev', 'tw_p7'], ['say', 'hadar', 'tw_p8'], ['until', () => QH.st === 'leave' || QH.st === 'gone'], ['say', 'queen', 'tw_p9', { radio: true }], ['radio', 'yoav', 'tw_p10'],
       ['fn', () => { if (QH.dmg > 0.25) RUN.list.splice(RUN.i, 0, ['radio', 'nehorai', 'tw_p11'], ['say', 'gefen', 'tw_p12']); }]]); }
   function queenSkip() { if (QH.st === 'arrive' || QH.st === 'wait') { QH.st = 'strafe'; QH.t = 0; QH.qs = 'aboard'; } }
-  function queenGone() { QH.st = 'gone'; QH.qs = 'gone'; if (QH.q) QH.q.group.visible = false; if (QH.rig) QH.rig.group.visible = false; if (QH.snd) { try { QH.snd.stop(0.5); } catch (e) {} QH.snd = null; } if (QH.tgt) { try { QH.tgt.remove(); } catch (e) {} QH.tgt = null; } ui.bar(false, 1); }
+  function queenGone() { qCut(false); QH.st = 'gone'; QH.qs = 'gone'; if (QH.q) QH.q.group.visible = false; if (QH.rig) QH.rig.group.visible = false; if (QH.snd) { try { QH.snd.stop(0.5); } catch (e) {} QH.snd = null; } if (QH.tgt) { try { QH.tgt.remove(); } catch (e) {} QH.tgt = null; } ui.bar(false, 1); }
   const _qv = [0, 0, 0];
   function queenTick(dt) { if (QH.st === 'off' || QH.st === 'gone') return; QH.t += dt; const r = QH.rig, F = FAST();
     const go = (x, y, z, k) => { const a = 1 - Math.exp(-dt * k * F); QH.x += (x - QH.x) * a; QH.y += (y - QH.y) * a; QH.z += (z - QH.z) * a; };
@@ -1047,9 +1051,10 @@ const HTower = (function () {
     else if (QH.st === 'strafe') { const a = -1.2 + QH.t * 0.05 * F, R = 44, tx0 = -11 + Math.sin(a) * R, tz0 = -12 - Math.cos(a) * R * 0.85; go(tx0, 22 + Math.sin(QH.t * 0.4) * 2, tz0, 0.45);
       const want = Math.atan2(-11 - QH.x, -12 - QH.z); let dh = want - QH.h; while (dh > PI) dh -= TAU; while (dh < -PI) dh += TAU; QH.h += dh * (1 - Math.exp(-dt * 1.4 * F));
       QH.fireT -= dt; if (QH.fireT <= 0 && !M._film) { QH.fireT = QH.burst > 0 ? 0.1 : rr(1.2, 2.0) / F; if (QH.burst <= 0) QH.burst = 4; QH.burst--; heliShoot(); }
-      ui.bar(true, 1 - QH.dmg); if (QH.t > 26 / F || QH.dmg >= 0.6) { QH.st = 'leave'; QH.t = 0; } }
+      ui.bar(true, 1 - QH.dmg); if (QH.t > 26 / F || QH.dmg >= 0.6) { QH.st = 'leave'; QH.t = 0; qCut(true); } }
     else if (QH.st === 'leave') { go(-260, 70, -240, 0.25); const want = Math.atan2(-260 - QH.x, -240 - QH.z); let dh = want - QH.h; while (dh > PI) dh -= TAU; while (dh < -PI) dh += TAU; QH.h += dh * (1 - Math.exp(-dt * 1.2 * F));
       ui.bar(true, 1 - QH.dmg); if (QH.t > 9 / F) { M.stats.heliDmg = QH.dmg; queenGone(); } }
+    if (M._qcut) { M._qcut.t += dt; if (M._qcut.t > 3.6) qCut(false); }
     if (r) { r.group.position.set(QH.x, QH.y, QH.z); r.group.rotation.y = QH.h; r.group.rotation.z = QH.st === 'strafe' ? Math.sin(QH.t * 0.7) * 0.08 : 0; r.group.rotation.x = QH.st === 'leave' ? 0.18 : QH.st === 'arrive' ? -0.12 : 0.04; try { r.update(dt, { rpm: 1 }); } catch (e) {} if (r.setDamage) try { r.setDamage(QH.dmg); } catch (e) {} }
     if (QH.snd) try { QH.snd.set({ x: QH.x, y: QH.y, z: QH.z }); } catch (e) {}
     // the Queen: stands by NESHER's nose, runs to the west edge when her ride hovers, hops onto its skid
@@ -1106,7 +1111,7 @@ const HTower = (function () {
     else if (ty === 'break') onBreak(ev);
     else if (ty === 'fall' && ev.actor && ev.actor.team === 0) { M.stats.falls++; if (M.stats.falls < 9) RUN2.push([['say', ['dolev', 'gefen', 'ido'][M.stats.falls % 3], 'tw_fall' + (1 + (M.stats.falls % 3))]]); } }
   function fail(kind) { if (M._failing) return; M._failing = true; M.retries++; const o = M.o || {}; if (o.onFail) { try { o.onFail(kind, () => M.retry()); } catch (e) { console.error(e); } } else M._retryT = 2; }
-  function phaseRetry() { const ph = M.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); M._film = false; HGun.freeze(false); HGun.cam(null);
+  function phaseRetry() { const ph = M.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); M._film = false; M._qcut = null; HGun.freeze(false); HGun.cam(null);
     for (const gp of M.art.gas || []) if (gp.boom || !gp.tgt || gp.tgt.dead) gasArm(gp);
     if (ph === 'hoist') { enter('floor58', 'jump'); } else enter(ph, 'retry'); M._failing = false; }
   M.retry = function () { if (!M.active) return false; M._retryT = 0; M._restoring = true; let ok = false; try { ok = HGun.restore(M._snap); } catch (e) { console.error(e); } M._restoring = false; phaseRetry(); M._failing = false; return ok; };
@@ -1123,7 +1128,7 @@ const HTower = (function () {
   M.open = function (H, opts) {
     if (M.active) M.stop(); opts = opts || {}; if (!H || !H.renderer || !H.T) return false;
     if (!window.HGun || !kit()) { console.warn('HTower: needs HGun and HLAKit'); return false; }
-    const K = kit(), T = H.T; M.H = H; M.o = opts; M.t = 0; M.retries = 0; M.result = null; M._doneT = undefined; M._failing = false; M._retryT = 0; M._clear = false; M._w2 = false; M._film = false; M._padDone = false; M._spin = 0; M._pilot = null; M._ride = null; M._hoistU = null; M._zone = null; M.board = null;
+    const K = kit(), T = H.T; M.H = H; M.o = opts; M.t = 0; M.retries = 0; M.result = null; M._doneT = undefined; M._failing = false; M._retryT = 0; M._clear = false; M._w2 = false; M._film = false; M._padDone = false; M._spin = 0; M._pilot = null; M._ride = null; M._hoistU = null; M._zone = null; M.board = null; M._qcut = null;
     M._dispose = []; M.stats = { falls: 0 }; _rs = 12345; M._prev = { interior: H.interior, state: H.state }; QH.st = 'off'; QH.dmg = 0; QH.q = null; QH.rig = null; QH.tgt = null; QH.snd = null;
     try { if (K.load) K.load(H); } catch (e) {}
     const q = M.q = opts.quality || H.q || 'high';
@@ -1169,7 +1174,7 @@ const HTower = (function () {
   M.setQuality = function (q) { M.q = q; try { HGun.setQuality(q); } catch (e) {} try { if (M.look) M.look.shadow({ size: q === 'high' ? 62 : 52 }); } catch (e) {} };
 
   /* ---- test hooks */
-  M.goto = function (ph) { if (!M.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); try { if (kit() && HLAKit.sayClear) HLAKit.sayClear(); } catch (e) {} ui.card(false); ui.film(false); ui.skip(false); M._film = false; HGun.freeze(false); HGun.cam(null); RIDE.on = false; clearZone();
+  M.goto = function (ph) { if (!M.active || PHASES.indexOf(ph) < 0) return false; RUN.stop(); RUN2.stop(); try { if (kit() && HLAKit.sayClear) HLAKit.sayClear(); } catch (e) {} ui.card(false); ui.film(false); ui.skip(false); M._film = false; M._qcut = null; HGun.freeze(false); HGun.cam(null); RIDE.on = false; clearZone();
     try { HGun.win(); } catch (e) {} try { for (const a of HGun.actors()) if (a.alive && a.team !== 0) a.kill(); } catch (e) {} try { HGun.session.queue.length = 0; } catch (e) {}
     if (PHASES.indexOf(ph) >= 1) { M._seen = true; cageSet(0); HGun.peace(false); }
     if (PHASES.indexOf(ph) < 4 && QH.st !== 'off') { queenGone(); QH.st = 'off'; }
