@@ -23,7 +23,8 @@
        look.sweep()                 tag new materials of the scene for the aerial perspective NOW (update does it every
                                     0.25 s); call it after building, before renderer.compile(scene, camera)
        look.sunDir (Vector3, toward the light), look.sun (the DirectionalLight), look.hemi, look.fill, look.env, look.sky,
-       look.lamp (0..1: how much the street lamps / windows are on), look.dispose()
+       look.lamp (0..1: how much the street lamps / windows are on), look.dispose() (frees the look's own sky, glare and
+       env-bake geometry + shader materials at once: open / close cycles of a scene do not grow renderer.info.memory)
    Looks are counted: renderer.shadowMap goes on with the first (never on low) and back with the last; the first look
    enables HReal's 'interior' preset when HReal is loaded and off, the last one puts the previous state back.
 
@@ -99,7 +100,8 @@
        fx.tracer(x0, y0, z0, x1, y1, z1, { color, speed = 320, width = 0.03 })
        fx.flash(x, y, z, { color, power = 1, life = 0.06 })   a pooled point light + a flash sprite
        fx.explosion(x, y, z, { r = 5, big, scorch })          scorch: true also leaves a ground decal under it
-       fx.decal('hole' | 'scorch', x, y, z, nx, ny, nz, size, mat?)
+       fx.decal('hole' | 'scorch', x, y, z, nx, ny, nz, size, mat?)   decals MULTIPLY the surface under them (they take its
+         light and shadow and never come out brighter than it; the aerial perspective fades them out with distance)
        fx.clear(), fx.update(dt, camera), fx.dispose(); fx.count() -> { quads, decals, tracers, lights, cap, dcap }
        Point lights: 4 high / 2 med / 0 low, made once, parked at intensity 0, never added / removed / hidden later.
        Caps (the budgets table): 3000 quads + 256 decals high, 1500 + 128 med, 600 + 64 low; the oldest are reused.
@@ -661,6 +663,11 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
         for (const o of [sun, sun.target, hemi, fill, fill && fill.target, sky, glare]) if (o && o.parent) o.parent.remove(o);
         if (sun.shadow && sun.shadow.map && !lost) { sun.shadow.map.dispose(); sun.shadow.map = null; }
         if (envT && !lost) envT.dispose(); envT = null;
+        // the look's own sky / glare / bake geometry and shader materials (they used to live on until HLAKit.stop())
+        const own = [skyGeo]; if (sky) own.push(sky.material); if (glare) own.push(glare.material, glare.geometry);
+        if (bakeScene) bakeScene.traverse(o => { if (o.isMesh && o.material) own.push(o.material); });
+        for (const o of own) { let j = K._geos.indexOf(o); if (j >= 0) K._geos.splice(j, 1); j = K._mats.indexOf(o); if (j >= 0) K._mats.splice(j, 1); if (!lost) { try { o.dispose(); } catch (e) {} } }
+        bakeScene = null; sky = null; glare = null; L.sky = null; L.glare = null;
         if (scene.environment === L.env) scene.environment = prevEnv || null;
         if (useFog) scene.fog = prevFog || null;
         scene.traverse(o => { if (o.userData.lkS) delete o.userData.lkS; });
@@ -774,14 +781,19 @@ void main() { float e = 1.0 - abs( vQ.y ); float a = e * e * ( 0.15 + 0.85 * vQ.
 void main() { vUv = uv; vCol = aCol; vec4 mvPosition = viewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
-  const D_FS = `uniform sampler2D tAtlas; uniform vec3 uAmb, uSunC; varying vec2 vUv; varying vec4 vCol;
+  // decals MULTIPLY what is under them (blend: dst * src): a hole / scorch takes the surface's own light and shadow and
+  // can never be brighter than the wall it sits on. The aerial perspective fades the multiplier back to 1 with distance;
+  // uEnc = 1 when the frame is drawn straight to the sRGB screen (q low: no HDR pass), so the encode is undone.
+  const D_FS = `uniform sampler2D tAtlas; uniform float uEnc; varying vec2 vUv; varying vec4 vCol;
 #include <fog_pars_fragment>
 void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a < 0.01 ) discard;
-  vec3 c = t.rgb * vCol.rgb * ( uAmb + uSunC * 0.45 + 0.02 );
-  #if defined( USE_FOG ) && defined( FOG_EXP2 )
-    c = lkFog( c, vLkV );
+  vec3 m = mix( vec3( 1.0 ), min( t.rgb * vCol.rgb, vec3( 1.0 ) ), clamp( a, 0.0, 1.0 ) );
+  #if defined( USE_FOG ) && defined( FOG_EXP2 ) && defined( LK_AP )
+    float keep = clamp( lkFog( vec3( 1.0 ), vLkV ).g - lkFog( vec3( 0.0 ), vLkV ).g, 0.0, 1.0 );
+    m = mix( vec3( 1.0 ), m, keep );
   #endif
-  gl_FragColor = vec4( c * a, a ); }`;
+  if ( uEnc > 0.5 ) m = pow( m, vec3( 2.2 ) );
+  gl_FragColor = vec4( m, 1.0 ); }`;
   //            frame add  grav  drag  s0     s1    life  alpha speed stretch spin  colour (linear)
   const PK = {
     dust:   [0, 0, 0.5, 2.4, 0.22, 1.0, 0.9, 0.5, 1.6, 0, 1.2, [0.42, 0.4, 0.36]],
@@ -831,7 +843,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     const dg = new T.BufferGeometry(), dP = new T.BufferAttribute(new Float32Array(DMAX * 12), 3), dU = new T.BufferAttribute(new Float32Array(DMAX * 8), 2), dC = new T.BufferAttribute(new Float32Array(DMAX * 16), 4), di = new Uint16Array(DMAX * 6);
     for (let i = 0; i < DMAX; i++) di.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     for (const a of [dP, dU, dC]) a.setUsage(T.DynamicDrawUsage); dg.setAttribute('position', dP); dg.setAttribute('uv', dU); dg.setAttribute('aCol', dC); dg.setIndex(new T.BufferAttribute(di, 1));
-    const dm = this.shader(Object.assign({ uniforms: { tAtlas: { value: decalAtlas() }, uAmb: U.amb, uSunC: U.sunC }, vertexShader: D_VS, fragmentShader: D_FS, fog: true, depthA: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, blendPre(T)));
+    const dm = this.shader({ uniforms: { tAtlas: { value: decalAtlas() }, uEnc: { value: 0 } }, vertexShader: D_VS, fragmentShader: D_FS, fog: true, depthA: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      transparent: true, depthWrite: false, toneMapped: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
     const dmesh = new T.Mesh(dg, dm); dmesh.frustumCulled = false; dmesh.renderOrder = 5; dmesh.name = 'lk-fx-d'; dmesh.userData.rlSkip = true; scene.add(dmesh);
     let dw = 0, dn = 0, dDirty = false;
     // ---- flash lights: made once, parked at 0
@@ -908,6 +921,7 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
         for (let i = 0; i < lights.length; i++) { lights[i].intensity = 0; LT[i * 3] = 0; }
       },
       update(dt, camera) {
+        { const Hh = K.H; dm.uniforms.uEnc.value = Hh && !Hh.bloom ? 1 : 0; }
         // particles
         const ap = aPos.array, ac = aCol.array, am = aMisc.array, av = aVel.array;
         for (let i = 0; i < n; i++) {
@@ -947,7 +961,7 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
       dispose() {
         for (const m of [pmesh, tmesh, dmesh]) { if (m.parent) m.parent.remove(m); }
         for (const l of lights) if (l.parent) l.parent.remove(l);
-        for (const g of [ig, tg, dg, quad]) { try { g.dispose(); } catch (e) {} } for (const m of [pm, tm, dm]) { try { m.dispose(); } catch (e) {} }
+        for (const g of [ig, tg, dg, quad]) { try { g.dispose(); } catch (e) {} } for (const m of [pm, tm, dm]) { const j = K._mats.indexOf(m); if (j >= 0) K._mats.splice(j, 1); try { m.dispose(); } catch (e) {} }
         if (scene.userData.lkFx === fx) delete scene.userData.lkFx;
       },
     };
