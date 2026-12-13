@@ -161,9 +161,16 @@
      teach "flares when they lock on", and with 3 flares (+1 per 9 s) two trucks relocking every 5.7 s left a
      first-timer dry in half a minute. HFly itself is unchanged (sky1-3 keep their balance).
    - No Director salvo (nor its warning) while a film runs; the board film's first shot looks down at the climbers.
+   - An escape retry resumes the leg at the ring that was missed, or at the leg's fight (the Gardeners, the Queen's
+     escorts) when every ring was flown: NESHER and the POD wait in the last ring flown, what those rings brought comes
+     back without its lines (the canyon / towers / wash opening lines are skipped too). next / goto start at ring 0.
+   - Airwar's canyon: a retry plays Yoav's "to the hills" and Sunny's warning, not the ride's banter again.
+   - Escape's first canyon ring is at 360 m (was 349): 39 m over the club's roofs under the leg into it.
    - Core edits (fix level): la.js on low hides the freeway structure chunks past 1400 m (airwar's garage view west
-     383k -> 342k triangles); fly.js shows the touch wording of the gunner seat's help on a touch screen (fl_helpGT).
-     Both noted in their headers.
+     383k -> 342k triangles); fly.js: the touch wording of the gunner seat's help (fl_helpGT), reset() clears the
+     HELICOPTER DOWN warning (it stood 4 s into every retry), and on a touch screen the heading tape and the hull / seat
+     row slide into the gap between HHud's objective panel and the radar when the panel would lie under them. All
+     noted in their headers.
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
