@@ -23,6 +23,10 @@
    helps (yard: the wash at golden hour, tower: downtown at dusk, orchid: the hills at night) or over black.
    An AIR step without window.HSky4 (or HSky4.open() -> false) plays a holding card ("in the air: <segment>", what happens
    there, a film of the city behind it) and continues after ~6 s. Any module missing / refusing to open does the same.
+   The same holding card when HSky4 hands the segment back (onDone({ skipped: true, reason }), at any time) and, as a watchdog,
+   when HSky4.phase is still 'loading' 20 s after open (real time or the frame's own time, whichever runs faster; the pause
+   menu does not count): the story closes HSky4 itself. Once per open, whichever comes first (this.sky = { cp, run, wait,
+   skip } while one runs; this.skySkipped[cp] remembers it, so the outro's arrival plays when the escape was a card).
 
    API AS BUILT
    HCrewStory4.preload(H, prog) -> Promise   HHD + HReal + HLAKit.load + HLA.build(H, { preset: 'dawn', q: H.q }) behind the
@@ -42,7 +46,12 @@
                lose(kind) (the current module's lose()), debug() -> { step, cp, mod, save, playT, ... }
    saved state (localStorage, the story's only keys): kotc_crew4_cp = JSON { v: 1, cp, loadouts, unlocked, stats, medal,
      best, seen, steps (seconds per checkpoint), t (play seconds) }; kotc_crew4_done = '1'; kotc_crew4_best = best score.
-     Modules never touch localStorage. kotc_crew4_cp is written when a step starts and removed at the results.
+     Modules never touch localStorage. kotc_crew4_cp is written when a step starts and removed at the results; persist()
+     rewrites it mid-step (same checkpoint; the retries so far, the play time, the step's seconds so far) on every fail card,
+     every 15 s of play and at stop() (quit), so quitting and continuing keeps the retries and the time (the score's -250 a
+     retry and the 4-retries ending cannot be dodged). load() cleans every field (clean(o): wrong types, unknown weapons, NaN
+     fall back to fresh()'s); bestScore() reads kotc_crew4_best as a non-negative integer (a bad value is rewritten at the
+     next results). clearHud() empties HHud's objective / help / prompt / banner / toasts at quit and under the continue card.
    rigs: made once per run: HModels.person(id) (plain) and HModels.person(id, { outfit: 'combat' }) for the five, ONE Gefen
      HModels.person('gefen', { outfit: 'combat' }) (the HD scan when HHD is ready) whose rig.setKitLA(on) is switched per
      step (plain in land / cruise / garage / outro), HModels.person('sunny'); lent to every module (members[].rig / crew)
@@ -122,16 +131,16 @@
     c4_s_escape: 'הבריחה', c4_s_outro: 'הנמל',
     c4_air: 'באוויר', c4_h_heli: 'עידו מטיס את נשר מהגג של מגדל הקוברה, אוסף את יואב ונהוראי מהגג ממול, והמלכה יוצאת לרדוף אחריהם.',
     c4_h_war: 'שלוש עבודות מעל עיר בוערת, ואז מורידים את הצוות בקניון מתחת לאורכידאה.',
-    c4_h_lift: 'נשר מרים את התרמיל מהחממה על כבל, והגננים פותחים באש מכל הגבעה.',
-    c4_h_escape: 'כל העיר באוויר. מורידים את התרמיל על הסיפון של שקנאי הזהב.',
+    c4_h_lift: 'נשר מרים את הפוד מהחממה על כבל, והגננים פותחים באש מכל הגבעה.',
+    c4_h_escape: 'כל העיר באוויר. מורידים את הפוד על הסיפון של שקנאי הזהב.',
     c4_h_other: 'הצוות ממשיך הלאה.',
     c4_contQ: 'להמשיך מאיפה שעצרתם?', c4_cont: 'להמשיך', c4_restart: 'מההתחלה',
-    c4_f_wipe: 'כל הצוות למטה', c4_f_crash: 'התרסקתם', c4_f_podLost: 'התרמיל אבד', c4_f_timeout: 'נגמר הזמן',
+    c4_f_wipe: 'כל הצוות למטה', c4_f_crash: 'התרסקתם', c4_f_podLost: 'הפוד אבד', c4_f_timeout: 'נגמר הזמן',
     c4_f_friendLost: 'איבדתם חבר', c4_f_garage: 'המוסך של סאני נפל', c4_f_wreck: 'הרכב הושמד', c4_f_other: 'המשימה נכשלה',
     c4_f_sub: 'חוזרים לנקודת הביקורת האחרונה…', c4_retry: 'שוב',
     c4_passed: 'המשימה הושלמה', c4_resTitle: 'לוס אנג׳לס', c4_resText: 'החוב שולם. פחות או יותר.',
     c4_r_acc: 'דיוק', c4_r_down: 'הוצאו מכלל פעולה', c4_r_downV: 'תנים {a} · קוברות {b} · גננים {c}', c4_r_air: 'הפלות באוויר',
-    c4_r_pod: 'מצב התרמיל', c4_r_medal: 'מדליית המטווח', c4_m_gold: 'זהב', c4_m_silver: 'כסף', c4_m_bronze: 'ארד', c4_m_none: '—',
+    c4_r_pod: 'מצב הפוד', c4_r_medal: 'מדליית המטווח', c4_m_gold: 'זהב', c4_m_silver: 'כסף', c4_m_bronze: 'ארד', c4_m_none: '—',
     c4_r_take: 'השלל', c4_r_retries: 'ניסיונות חוזרים', c4_r_score: 'ניקוד', c4_r_new: 'שיא חדש!', c4_next: 'המשך יבוא…', c4_free: 'שיטוט חופשי',
     c4_p_step: 'שלב', c4_p_clock: 'השעה בלוס אנג׳לס', c4_p_down: 'הוצאו מכלל פעולה', c4_p_retries: 'ניסיונות חוזרים',
     c4_end1: 'אמרתי לכם. לא התגעגעתי. ספרתי.', c4_end2: 'אפשר עוד טייק? הפעם בלי ליפול.', c4_end3: 'ואת המסוק אני עדיין שומר.',
@@ -140,13 +149,13 @@
     c4_a1: 'גבירותיי ורבותיי, מתחילים בהנמכה ללוס אנג׳לס. שש וחצי בבוקר, והחשבון על הדלק נשלח לגפן.',
     c4_a2: 'מי אישר את הכריזה הזאת?', c4_a3: 'שש וחצי? אצלנו בבית זה כבר ערב. אני רעב לארוחת ערב ולארוחת בוקר ביחד.',
     c4_a4: 'תסתכלו על הכבישים. שמונה נתיבים ועדיין פקק.', c4_a5: 'גפן, תזכיר לי למה טסנו לפה?',
-    c4_a6: 'ברוכים הבאים ללוס אנג׳לס. העיר שבה אף אחד לא מכיר אותי.', c4_a7: 'שמור את המשפט הזה. הוא הולך להזדקן רע.',
+    c4_a6: 'ברוכים הבאים ללוס אנג׳לס. העיר שבה אף אחד לא מכיר אותי.', c4_a7: 'שמור את המשפט הזה. עוד נזכיר לך אותו.',
     c4_a8: 'מי מחכה לנו למטה?', c4_a9: 'סאני. חברה ותיקה. היא תעזור לנו.', c4_a10: 'חברה ותיקה, או מישהי שאתה חייב לה כסף?',
     c4_a11: '…למה זה חייב להיות או-או?',
     c4_m1: 'גפן. שמונה־עשר אלף דולר.', c4_m2: 'סאני! גם אני התגעגעתי.', c4_m3: 'לא התגעגעתי. ספרתי.', c4_m4: 'אני כבר אוהב אותה.',
     c4_m5: 'שמונה־עשר אלף, פלוס ריבית, פלוס הפעם ההיא עם הגמל.', c4_m6: 'איזה גמל?', c4_m7: 'אל תשאל על הגמל.',
     c4_m8: 'יש לי עבודה בשבילכם. אתם סוגרים לי את החוב, ואולי גם יוצאים עם משהו. לוואן.',
-    c4_m9: 'אני נוהג. תני מפתחות.', c4_m10: 'ילד טוב. אל תהרוג לי את הוואן.', c4_m11: 'הוא לא מבטיח כלום. תאמיני לי.',
+    c4_m9: 'אני נוהג. תני מפתחות.', c4_m10: 'ילד טוב. אל תהרוס לי את הוואן.', c4_m11: 'הוא לא מבטיח כלום. תאמיני לי.',
     // the bridges
     c4_y1: 'שן מחכה לכם במגרש הגרוטאות ליד הוואדי. הוא מוכר את הנשק הכי כבד בעיר, והוא לא אוהב הפתעות.',
     c4_y2: 'מי קורא לעצמו "שן"?', c4_y3: 'מי שנשארה לו רק אחת.', c4_y4: 'תנו לי לדבר איתו. אני לא מתמקח. אני מנהל משא ומתן.',
@@ -158,14 +167,14 @@
     c4_t6: 'אני ונהוראי על הגג ממול, עם הרובים. אתם עולים.', c4_t7: 'ומי מטיס את המסוק?',
     c4_t8: 'אתה, עידו. ראית פעם סרטון הדרכה.', c4_t9: 'חצי סרטון.',
     c4_h1: 'אוקיי. קולקטיב, ציקליק, דוושות. מה כבר יכול להשתבש?', c4_h2: 'אל תגיד את זה!',
-    c4_v1: 'השן והקוברות נלחמים ברחובות. מלחמת כנופיות מלאה, בגללנו.', c4_v2: '"בגללנו" זו מילה חזקה. נגיד… בהשראתנו.',
+    c4_v1: 'התנים והקוברות נלחמים ברחובות. מלחמת כנופיות מלאה, בגללנו.', c4_v2: '"בגללנו" זו מילה חזקה. נגיד… בהשראתנו.',
     c4_v3: 'יש לכם שלוש עבודות לפני האורכידאה. ואז הורדה בקניון.',
     c4_o1: 'הורדתי אתכם בקניון. אני מחכה באוויר.', c4_o2: 'מעילי מלצרים לכולם. אנחנו הצוות של המסיבה.',
     c4_o3: 'אז מותר לי לאכול מהמגשים?', c4_o4: 'אסור לך לאכול מהמגשים.', c4_o5: 'אז למה אני מלצר?',
-    c4_o6: 'אני בקשר. האורכידאה בחממה, מתחת לרצפה. תעשו את זה בשקט.', c4_o7: 'בשקט. ברור. מתי עשינו משהו לא בשקט?',
+    c4_o6: 'אני בקשר. הפוד בחממה, מתחת לרצפה. תעשו את זה בשקט.', c4_o7: 'בשקט. ברור. מתי עשינו משהו לא בשקט?',
     c4_l1: 'הכבל מחובר. כולם להחזיק, אני מרים!', c4_l2: 'לאט! זה לא שק תפוחי אדמה, זה ארבעים מיליון דולר!',
     c4_e1: 'יש לנו את הקופסה. עכשיו רק צריך לצאת מפה בחיים.', c4_e2: 'סאני, איפה הספינה?',
-    c4_e3: 'בנמל. שקנאי הזהב. תורידו את התרמיל על הסיפון ואל תשרטו לי את הצבע.', c4_e4: 'כמה מסוקים אחרינו?', c4_e5: 'אחד.', c4_e6: '…שלושה.',
+    c4_e3: 'בנמל. שקנאי הזהב. תורידו את הפוד על הסיפון ואל תשרטו לי את הצבע.', c4_e4: 'כמה מסוקים אחרינו?', c4_e5: 'אחד.', c4_e6: '…שלושה.',
     // the outro on deck
     c4_d1: 'המכס בדרך. יש לנו עשר דקות.', c4_d2: 'פתחו.', c4_d3: 'מזומן. זהב. ו… גלילי סרט?',
     c4_d4: 'למה שמישהו יחביא סרטים בכספת?', c4_d5: 'אולי אנחנו בסרט.', c4_d6: 'אם אנחנו בסרט, אני רוצה כפיל לפעלולים.',
@@ -186,11 +195,11 @@
     c4_s_escape: 'The escape', c4_s_outro: 'The port',
     c4_air: 'In the air', c4_h_heli: 'Ido flies NESHER off the roof of Cobra Tower, picks up Yoav and Nehorai from the roof across the street, and the Queen gives chase.',
     c4_h_war: 'Three jobs over a burning city, then the crew drops into the canyon below the Orchid.',
-    c4_h_lift: 'NESHER lifts the pod out of the greenhouse on a cable while the Gardeners open fire from the whole hill.',
-    c4_h_escape: 'The whole city takes to the air. Set the pod down on the deck of the GOLDEN PELICAN.',
+    c4_h_lift: 'NESHER lifts the POD out of the greenhouse on a cable while the Gardeners open fire from the whole hill.',
+    c4_h_escape: 'The whole city takes to the air. Set the POD down on the deck of the GOLDEN PELICAN.',
     c4_h_other: 'The crew moves on.',
     c4_contQ: 'Continue where you left off?', c4_cont: 'Continue', c4_restart: 'From the start',
-    c4_f_wipe: 'The whole crew is down', c4_f_crash: 'You crashed', c4_f_podLost: 'The pod is lost', c4_f_timeout: 'Out of time',
+    c4_f_wipe: 'The whole crew is down', c4_f_crash: 'You crashed', c4_f_podLost: 'The POD is lost', c4_f_timeout: 'Out of time',
     c4_f_friendLost: 'You lost a friend', c4_f_garage: 'Sunny\'s garage fell', c4_f_wreck: 'The vehicle is wrecked', c4_f_other: 'Mission failed',
     c4_f_sub: 'Back to the last checkpoint…', c4_retry: 'Retry',
     c4_passed: 'MISSION COMPLETE', c4_resTitle: 'LOS ANGELES', c4_resText: 'The debt is paid. More or less.',
@@ -203,13 +212,13 @@
     c4_a1: 'Ladies and gentlemen, we are starting our descent into Los Angeles. Six thirty in the morning, and the fuel bill has been sent to Gefen.',
     c4_a2: 'Who approved that announcement?', c4_a3: 'Six thirty? Back home it\'s already evening. I\'m hungry for dinner and breakfast at the same time.',
     c4_a4: 'Look at those roads. Eight lanes and still a traffic jam.', c4_a5: 'Gefen, remind me why we flew here?',
-    c4_a6: 'Welcome to Los Angeles. The city where nobody knows me.', c4_a7: 'Hold on to that sentence. It is going to age badly.',
+    c4_a6: 'Welcome to Los Angeles. The city where nobody knows me.', c4_a7: 'Hold on to that sentence. We will remind you of it.',
     c4_a8: 'Who is waiting for us down there?', c4_a9: 'Sunny. An old friend. She\'ll help us.', c4_a10: 'An old friend, or someone you owe money to?',
     c4_a11: '…Why does it have to be one or the other?',
     c4_m1: 'Gefen. Eighteen thousand dollars.', c4_m2: 'Sunny! I missed you too.', c4_m3: 'I didn\'t miss you. I counted.', c4_m4: 'I already love her.',
     c4_m5: 'Eighteen thousand, plus interest, plus that time with the camel.', c4_m6: 'What camel?', c4_m7: 'Don\'t ask about the camel.',
     c4_m8: 'I have a job for you. You clear my debt, and maybe you even walk away with something. In the van.',
-    c4_m9: 'I\'m driving. Keys.', c4_m10: 'Good boy. Don\'t kill my van.', c4_m11: 'He promises nothing. Trust me.',
+    c4_m9: 'I\'m driving. Keys.', c4_m10: 'Good boy. Don\'t wreck my van.', c4_m11: 'He promises nothing. Trust me.',
     c4_y1: 'Tooth is waiting for you at the scrapyard by the wash. He sells the heaviest guns in town, and he doesn\'t like surprises.',
     c4_y2: 'Who calls himself "Tooth"?', c4_y3: 'Someone who has only one left.', c4_y4: 'Let me talk to him. I don\'t haggle. I negotiate.',
     c4_y5: 'Same thing, only with a tie.', c4_y6: 'And if it goes wrong, I\'m taking the crate with the shiny things.',
@@ -220,14 +229,14 @@
     c4_t6: 'Nehorai and I take the roof across the street, with the rifles. You go up.', c4_t7: 'And who flies the chopper?',
     c4_t8: 'You, Ido. You watched a tutorial once.', c4_t9: 'Half a tutorial.',
     c4_h1: 'Okay. Collective, cyclic, pedals. What could possibly go wrong?', c4_h2: 'Don\'t say that!',
-    c4_v1: 'Tooth and the Cobras are fighting in the streets. A full gang war, because of us.', c4_v2: '"Because of us" is a strong phrase. Let\'s say… inspired by us.',
+    c4_v1: 'The Jackals and the Cobras are fighting in the streets. A full gang war, because of us.', c4_v2: '"Because of us" is a strong phrase. Let\'s say… inspired by us.',
     c4_v3: 'You have three jobs before the Orchid. Then a drop in the canyon.',
     c4_o1: 'Dropped you in the canyon. I\'m waiting in the air.', c4_o2: 'Waiter jackets for everyone. We are the party staff.',
     c4_o3: 'So I can eat from the trays?', c4_o4: 'You can\'t eat from the trays.', c4_o5: 'Then why am I a waiter?',
-    c4_o6: 'I\'m on the radio. The Orchid is in the greenhouse, under the floor. Do it quietly.', c4_o7: 'Quietly. Sure. When did we ever do anything loud?',
+    c4_o6: 'I\'m on the radio. The POD is in the greenhouse, under the floor. Do it quietly.', c4_o7: 'Quietly. Sure. When did we ever do anything loud?',
     c4_l1: 'Cable\'s hooked. Everyone hold on, I\'m lifting!', c4_l2: 'Slowly! That\'s not a sack of potatoes, that\'s forty million dollars!',
     c4_e1: 'We\'ve got the box. Now we just have to get out of here alive.', c4_e2: 'Sunny, where\'s the ship?',
-    c4_e3: 'At the port. The GOLDEN PELICAN. Put the pod down on the deck and don\'t scratch my paint.', c4_e4: 'How many choppers behind us?', c4_e5: 'One.', c4_e6: '…Three.',
+    c4_e3: 'At the port. The GOLDEN PELICAN. Put the POD down on the deck and don\'t scratch my paint.', c4_e4: 'How many choppers behind us?', c4_e5: 'One.', c4_e6: '…Three.',
     c4_d1: 'Customs are on their way. We have ten minutes.', c4_d2: 'Open it.', c4_d3: 'Cash. Gold. And… film reels?',
     c4_d4: 'Why would anyone hide films in a vault?', c4_d5: 'Maybe we\'re in a movie.', c4_d6: 'If we\'re in a movie, I want a stunt double.',
     c4_d7: 'My cut, the debt, the interest. And the camel.', c4_d8: 'And how much is left for us?', c4_d9: 'Depends if you count the helicopter.', c4_d10: 'I\'m keeping the helicopter.',
@@ -239,7 +248,7 @@
   const STEP_CP = { land: 'land', cruise: 'cruise', garage: 'garage', deal: 'yard', yardFight: 'yard', river: 'river', tower: 'tower', takeoff: 'heli', dogfight: 'heli',
     airwar: 'war', orchid: 'orchid', lift: 'lift', escape: 'escape', outro: 'outro', results: 'outro' };
   const FIRST = { land: 'land', cruise: 'cruise', garage: 'garage', yard: 'deal', river: 'river', tower: 'tower', heli: 'takeoff', war: 'airwar', orchid: 'orchid', lift: 'lift', escape: 'escape', outro: 'outro' };
-  const CLOCK = { land: '06:30', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
+  const CLOCK = { land: '06:20', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
   const AIR = { heli: 'takeoff', war: 'airwar', lift: 'lift', escape: 'escape' };
   const KEY_CP = 'kotc_crew4_cp', KEY_DONE = 'kotc_crew4_done', KEY_BEST = 'kotc_crew4_best';
   const BASE_UNLOCKED = window.HGun && HGun.LOADOUT && HGun.LOADOUT.unlocked ? HGun.LOADOUT.unlocked.slice() : [];
@@ -285,7 +294,7 @@
     begin(H, free) {
       this.stop();
       this.H = H; this.active = true; this.run++;
-      this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.cur = null; this.failing = false; this.skipFn = null; this.shot = null; this.sceneTick = null; this.props = [];
+      this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.cur = null; this.failing = false; this.skipFn = null; this.shot = null; this.sceneTick = null; this.props = []; this.sky = null; this.skySkipped = {};
       this.mod = { preUpdate: dt => this.pre(dt), update: dt => this.tick(dt) };
       (H.mods || (H.mods = [])).unshift(this.mod);
       HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
@@ -306,7 +315,8 @@
     },
     stop() {
       const H = this.H;
-      this.run++; this.jobs = []; this.skipFn = null; this.shot = null; this.sceneTick = null; this.failing = false;
+      if (this.active) { try { this.persist(); } catch (e) { console.error(e); } this.clearHud(); }
+      this.run++; this.jobs = []; this.skipFn = null; this.shot = null; this.sceneTick = null; this.failing = false; this.sky = null;
       this.closeMods();
       this.clearProps();
       if (window.HLAKit && HLAKit.sayClear) { try { HLAKit.sayClear(); } catch (e) {} }
@@ -343,10 +353,42 @@
     fresh() { return { v: 1, cp: 'land', loadouts: {}, unlocked: [], stats: { shots: 0, hits: 0, kills: { jackal: 0, cobra: 0, gardener: 0 }, air: 0, downs: 0, retries: 0, podHp: null, crate: 0 }, medal: null, best: null, seen: {}, steps: {}, t: 0 }; },
     load() {
       const s = ls.get(KEY_CP); if (!s) return null;
-      try { const o = JSON.parse(s); if (!o || o.v !== 1 || CPS.indexOf(o.cp) < 0) return null; const f = this.fresh(); o.stats = Object.assign(f.stats, o.stats || {}); o.stats.kills = Object.assign({ jackal: 0, cobra: 0, gardener: 0 }, o.stats.kills || {}); return Object.assign(f, o); } catch (e) { return null; }
+      let o = null; try { o = JSON.parse(s); } catch (e) { return null; }
+      if (!o || typeof o !== 'object' || o.v !== 1 || CPS.indexOf(o.cp) < 0) return null;
+      try { return this.clean(o); } catch (e) { console.error(e); return null; }
     },
+    // a loaded save, field by field: what is not the type fresh() makes falls back to fresh()'s value (a hand-edited or an older
+    // save must never reach a module as null / a string / an unknown weapon)
+    clean(o) {
+      const f = this.fresh(), isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+      const num = (v, d, lo, hi) => { const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? +v : NaN; return Number.isFinite(n) ? clamp(n, lo === undefined ? 0 : lo, hi === undefined ? 1e9 : hi) : d; };
+      const W = window.HGun && HGun.W, gun = n => typeof n === 'string' && n.length < 40 && (!W || !!W[n]);
+      f.cp = o.cp;
+      if (isObj(o.loadouts)) for (const id of IDS) { const L = o.loadouts[id]; if (Array.isArray(L)) { const l = L.filter(gun).slice(0, 4); if (l.length) f.loadouts[id] = l; } }
+      if (Array.isArray(o.unlocked)) for (const w of o.unlocked) if (gun(w) && f.unlocked.indexOf(w) < 0) f.unlocked.push(w);
+      const st = isObj(o.stats) ? o.stats : {}, fs = f.stats;
+      for (const k of ['shots', 'hits', 'air', 'downs', 'retries', 'crate']) fs[k] = Math.round(num(st[k], 0));
+      if (fs.hits > fs.shots) fs.hits = fs.shots;
+      const kl = isObj(st.kills) ? st.kills : {}; for (const k of ['jackal', 'cobra', 'gardener']) fs.kills[k] = Math.round(num(kl[k], 0));
+      fs.podHp = st.podHp === null || st.podHp === undefined ? null : num(st.podHp, null, 0, 1);
+      f.medal = ['gold', 'silver', 'bronze'].indexOf(o.medal) >= 0 ? o.medal : null;
+      if (isObj(o.best)) { const b = o.best, sc = num(b.score, null), tm = num(b.time, null); if (sc !== null || tm !== null) f.best = { time: tm === null ? 0 : tm, medal: ['gold', 'silver', 'bronze', 'none'].indexOf(b.medal) >= 0 ? b.medal : 'none', score: sc === null ? 0 : sc, acc: num(b.acc, 0, 0, 1) }; }
+      if (isObj(o.seen)) for (const k of CPS) if (o.seen[k] === true) f.seen[k] = true;
+      if (isObj(o.steps)) for (const k of CPS) { const v = num(o.steps[k], null); if (v !== null) f.steps[k] = Math.round(v); }
+      f.t = num(o.t, 0);
+      return f;
+    },
+    bestScore() { const n = parseInt(ls.get(KEY_BEST) || '0', 10); return Number.isFinite(n) && n > 0 ? n : 0; },
     setSave(s) { this.save = s; this.baseT = (s.t || 0) - this.playT; this.unlocks(); },
-    store(cp) { const s = this.save; if (!s) return; s.cp = cp; s.t = Math.round(s.t || 0); ls.set(KEY_CP, JSON.stringify(s)); },
+    store(cp) { const s = this.save; if (!s) return; s.cp = cp; s.t = Math.round(s.t || 0); ls.set(KEY_CP, JSON.stringify(s)); this.persistT = this.playT; },
+    // mid-step: the save as it stands (the retries counted so far, the play time, this step's seconds so far) without moving the
+    // checkpoint, so quitting and continuing cannot wipe either; on a fail card, at quit (stop) and every 15 s of play
+    persist() {
+      const s = this.save; this.persistT = this.playT;
+      if (!this.active || !s || !this.cp || this.cp === 'land' || s.cp !== this.cp || this.step === 'results' || this.contOn) return;
+      const o = JSON.parse(JSON.stringify(s)); o.t = Math.round(o.t || 0); o.steps[this.cp] = Math.round((o.steps[this.cp] || 0) + Math.max(0, this.playT - (this.t0 || 0)));
+      ls.set(KEY_CP, JSON.stringify(o)); this.persistT = this.playT;
+    },
     savedLabel() { const s = this.load(); return s && s.cp && s.cp !== 'land' ? CLOCK[s.cp] + ' · ' + this.stepName(s.cp) : ''; },
     tip() { const tch = typeof Input !== 'undefined' && Input.touchMode, n = 1 + Math.floor(Math.random() * 4); return t(n === 2 && tch ? 'c4_tip2T' : 'c4_tip' + n); },
     setStep(id) { this.step = id; if (typeof HMission !== 'undefined') HMission.step = id; },
@@ -666,15 +708,27 @@
       this.holdBlack(); this.syncT();
       // the POD's condition goes from the lift into the escape (HSky4 keeps it per page; from a saved checkpoint it comes from the save)
       const pod = cp === 'escape' && this.save && typeof this.save.stats.podHp === 'number' ? this.save.stats.podHp : undefined;
+      // HSky4 could not run the segment (open() -> false, onDone({ skipped }) at any time, or still 'loading' after the watchdog's
+      // 20 s): close it, the step's holding card, then on. Once per open, whichever comes first.
+      let handed = false;
+      const skip = why => {
+        if (handed || run !== this.run) return; handed = true; this.sky = null; this.cur = null;
+        if (why) console.warn('HCrewStory4: ' + cp + ' plays its holding card (' + why + ')');
+        (this.skySkipped || (this.skySkipped = {}))[cp] = true;
+        try { if (S.active) S.close({ black: true }); } catch (e) { console.error(e); }
+        this.holdBlack(); HHud.setObjective && HHud.setObjective('', []); HHud.fade(1, 0); this.holdCard(cp, 6, () => this.finish(cp));
+      };
       let ok = false;
       try {
         ok = S.open(H, { seg, crew: this.crew('combat'), aboard, seat: 'pilot', quality: H.q, seen: this.seen(cp), podHp: pod, titled: cp !== 'lift',
           onEvent: ev => { if (run !== this.run || !ev) return; if ((ev.type === 'phase' && ev.phase === 'dogfight') || ev.type === 'dogfight') this.setStep('dogfight'); },
           // HSky4 fades to black itself (1.1 s) and closes with { black: true } before onDone: no second fade, straight on
-          onDone: r => { if (run !== this.run) return; this.cur = null; this.bank(cp, r || {}, 'sky'); const live = S.active; HHud.fade(1, live ? 0.5 : 0); this.at(live ? this.k(0.6) : 0, () => { try { S.close({ black: true }); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
-          onFail: (kind, retry) => { if (run !== this.run) return; this.failCard(kind, retry); } });
+          onDone: r => { if (run !== this.run || handed) return; if (r && r.skipped) { skip('skipped: ' + (r.reason || '?')); return; } handed = true; this.sky = null; this.cur = null; if (this.skySkipped) delete this.skySkipped[cp]; this.bank(cp, r || {}, 'sky'); const live = S.active; HHud.fade(1, live ? 0.5 : 0); this.at(live ? this.k(0.6) : 0, () => { try { S.close({ black: true }); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
+          onFail: (kind, retry) => { if (run !== this.run || handed) return; this.failCard(kind, retry); } });
       } catch (e) { console.error(e); ok = false; }
-      if (!ok) { try { S.close({ black: true }); } catch (e) {} this.holdBlack(); this.holdCard(cp, 6, () => this.finish(cp)); return; }
+      if (!ok) { skip(); return; }
+      if (handed) return;
+      this.sky = { cp, run, wait: 0, skip };   // the watchdog (tick): HSky4.phase 'loading' for 20 s of real time -> skip
       this.modOpened(cp, S);
     },
     // no module for this step (or it would not open): a card over a film of the city, then on
@@ -800,7 +854,7 @@
       this.music('la_dawn', 0);
       const score = this.score(), tm = Math.round(s.t || 0);
       let best = 0, isNew = false;
-      ls.set(KEY_DONE, '1'); best = +(ls.get(KEY_BEST) || 0); if (score > best) { ls.set(KEY_BEST, String(score)); isNew = best > 0; }
+      ls.set(KEY_DONE, '1'); best = this.bestScore(); if (score > best || String(best) !== ls.get(KEY_BEST)) ls.set(KEY_BEST, String(Math.max(score, best))); if (score > best) isNew = best > 0;
       ls.del(KEY_CP);
       this.lastResult = { score, time: tm, stats: JSON.parse(JSON.stringify(st)), medal: s.medal, steps: Object.assign({}, s.steps) };
       const acc = st.shots > 0 ? Math.round(100 * st.hits / st.shots) : 0, L = x => this.ltr(x);
@@ -839,7 +893,7 @@
     /* ======================================================================= fail card / continue card */
     failCard(kind, retry) {
       const $ = this.$, run = this.run; if (!$) { if (retry) retry(); return; }
-      if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1;
+      if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1; this.persist();
       this.failing = true;
       // HSky4's 'friendLost' is Sunny's garage (airwar's convoy job); the other kinds read as they are
       const key = kind === 'friendLost' && this.step === 'airwar' ? 'c4_f_garage' : 'c4_f_' + (['wipe', 'crash', 'podLost', 'timeout', 'friendLost', 'wreck'].indexOf(kind) >= 0 ? kind : 'other');
@@ -853,7 +907,7 @@
     },
     contCard() {
       const $ = this.$, s = this.save; if (!$) { this.go(s.cp); return; }
-      this.holdBlack(); HHud.fade(0, 0);
+      this.holdBlack(); this.clearHud(); HHud.fade(0, 0);
       $.contS.textContent = CLOCK[s.cp] + ' · ' + this.stepName(s.cp); $.cont.classList.add('on');
       this.contOn = true;
       setTimeout(() => { try { if (this.$ && this.contOn) this.$.contY.focus(); } catch (e) {} }, 60);
@@ -878,12 +932,21 @@
       const H = this.H, rdt = H && H.timeScale > 0.05 ? dt / H.timeScale : dt; this._dt = rdt;
       this.clockT += rdt; this.playT += rdt;
       if (this.save && this.step !== 'results' && !this.contOn) this.save.t = this.baseT + this.playT; else this.baseT = (this.save ? this.save.t || 0 : 0) - this.playT;
+      if (this.playT - (this.persistT || 0) >= 15) this.persist();
       if (this.jobs.length) {
         const due = this.jobs.filter(j => j.t <= this.clockT); if (due.length) { this.jobs = this.jobs.filter(j => j.t > this.clockT); for (const j of due) if (j.run === this.run) { try { j.fn(); } catch (e) { console.error(e); } } }
       }
       // the step ids inside a module
       if (this.step === 'deal' && window.HYard && HYard.active && ['fight', 'boss', 'crate', 'exit', 'done'].indexOf(HYard.phase) >= 0) this.setStep('yardFight');
       if (this.step === 'takeoff' && window.HSky4 && HSky4.active && HSky4.phase === 'dogfight') this.setStep('dogfight');
+      // the sky watchdog: 20 s, real time or the frame's own (unscaled) time, whichever runs faster; a frame's real share is capped
+      // at 0.25 s and nothing counts while the game is paused (no tick), so a hidden tab or the pause menu does not set it off
+      const sk = this.sky, now = performance.now(), real = this._rt ? Math.min(0.25, Math.max(0, (now - this._rt) / 1000)) : 0; this._rt = now;
+      if (sk) {
+        if (sk.run !== this.run) this.sky = null;
+        else if (window.HSky4 && HSky4.active && HSky4.phase === 'loading') { sk.wait += Math.max(real, rdt); if (sk.wait >= 20) sk.skip('still loading after 20 s'); }
+        else sk.wait = 0;
+      }
       if (this.T.bot || this.T.fast) this.syncT();
     },
 
@@ -922,6 +985,8 @@
     },
 
     /* ======================================================================= UI: cards, letterbox, skip, fail, continue, results */
+    // the HUD a quit session may have left (a module's objective panel, help line, prompt, banner, toasts)
+    clearHud() { try { if (HHud.setObjective) HHud.setObjective('', []); HHud.help(''); HHud.prompt(); if (HHud.hideBanner) HHud.hideBanner(); const ts = HHud.$ && HHud.$.toasts; if (ts) ts.textContent = ''; } catch (e) {} },
     cine(on) { if (HHud.el) HHud.el.classList.toggle('c4-cine', !!on); if (this.$) this.$.root.classList.toggle('cine', !!on); },
     card(cp, sec) {
       const $ = this.$; if (!$) return; const run = this.run;
