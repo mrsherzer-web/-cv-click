@@ -810,12 +810,44 @@ const HTower = (function () {
   function makeBackdrop(K) {
     let bd = null; try { bd = K.backdrop(M.scene, { from: PLAN.origin, height: BASE, inner: 150 }); } catch (e) { console.warn('HTower: backdrop', e); return null; }
     const ob = PLAN.overwatchBox, clr = [[ob[0] - 8, ob[1] - 8, ob[2] + 8, ob[3] + 8], [-45, -45, 45, 45], [-50, 15, 30, 40]];
-    try { const gl = K.mat.glassLit; bd.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.material !== gl) return; const pa = o.geometry.attributes.position, a = pa.array; let hit = 0;
+    // the kit's own downtown is a random cluster: inside NBR_R it gives way to HLA's real towers (makeNeighbours), so the
+    // bridge film's skyline carries on into the arena; its crown masts and beacons (in the paint mesh) go with it
+    try { const gl = K.mat.glassLit, pm = K.mat.paint; bd.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return;
+      if (o.material === pm) { const ix = o.geometry.index, a = o.geometry.attributes.position.array; if (!ix) return; const I = ix.array; let cut = 0;
+        for (let t = 0; t + 2 < I.length; t += 3) { let far = false; for (let e = 0; e < 3; e++) { const q = I[t + e] * 3; if (hyp(a[q], a[q + 2]) > NBR_R + 30 || a[q + 1] < 20 - BASE) far = true; } if (far) continue; I[t + 1] = I[t + 2] = I[t]; cut++; }
+        if (cut) ix.needsUpdate = true; return; }
+      if (o.material !== gl) return; const pa = o.geometry.attributes.position, a = pa.array; let hit = 0;
       for (let v = 0; v + 24 <= pa.count; v += 24) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < 24; k++) { const x = a[(v + k) * 3], z = a[(v + k) * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-        let bad = false; for (const c of clr) if (x1 > c[0] && x0 < c[2] && z1 > c[1] && z0 < c[3]) bad = true; if (!bad) continue;
+        let bad = hyp((x0 + x1) / 2, (z0 + z1) / 2) < NBR_R; for (const c of clr) if (x1 > c[0] && x0 < c[2] && z1 > c[1] && z0 < c[3]) bad = true; if (!bad) continue;
         for (let k = 1; k < 24; k++) { a[(v + k) * 3] = a[v * 3]; a[(v + k) * 3 + 1] = a[v * 3 + 1]; a[(v + k) * 3 + 2] = a[v * 3 + 2]; } hit++; }
       if (hit) { pa.needsUpdate = true; o.geometry.computeBoundingSphere(); } M._bdCut = (M._bdCut | 0) + hit; }); } catch (e) {}
+    try { makeNeighbours(K, bd, clr); } catch (e) { console.warn('HTower: neighbours', e); }
     return bd;
+  }
+  // COBRA TOWER's neighbours: HLA's own building colliders round the tower when the city is loaded, else the same footprints
+  // from NBR ([x, z, w, d, top] arena-local metres, from HLA's layout); curtain-wall boxes (HLAKit glassLit: windows light up
+  // with the look's lamps) with a roof slab, a crown band that glows after dark and a red beacon on the tall ones.
+  // Few draw calls (3 glass tints + 1 paint; 1 + 1 on low, where only towers of 60 m and up are kept); no shadows.
+  const NBR_R = 470;
+  const NBR = [[-609,-189,76,68,64],[-594,-83,31,50,97],[-636,10,21,55,79],[-582,3,21,54,38],[-608,124,49,32,95],[-488,-394,35,49,82],[-482,12,21,59,49],[-482,203,21,60,82],[-410,-294,54,47,114],[-412,-192,19,65,38],[-415,-107,43,28,129],[-393,9,32,60,64],[-426,98,32,40,174],[-393,315,32,55,53],[-420,400,45,41,114],[-312,-101,49,32,178],[-317,200,32,34,170],[-385,410,17,74,40],[-309,-291,30,51,147],[-298,103,38,43,154],[-302,405,51,45,109],[-220,-289,36,55,126],[-204,-95,55,36,239],[-208,107,44,47,215],[-235,410,24,74,36],[-206,408,27,49,131],[-229,510,35,57,42],[-188,509,35,54,60],[-113,-492,54,48,100],[-135,-287,24,68,39],[-136,-195,21,56,38],[-98,-289,43,29,149],[-109,-197,21,58,45],[-105,-91,31,40,170],[-109,8,40,40,214],[-103,9,56,31,246],[-113,110,50,51,275],[-109,112,40,38,182],[-105,207,44,42,282],[-115,410,33,53,153],[-29,-393,35,49,53],[-6,-285,49,33,164],[-14,-88,37,44,201],[8,110,41,74,41],[-29,112,26,55,318],[3,196,33,37,265],[-22,416,39,27,166],[-12,513,34,48,107],[-29,607,35,66,49],[10,-489,30,52,92],[12,-399,35,53,42],[98,-488,36,56,91],[90,-282,55,37,165],[91,-187,76,65,38],[80,-85,44,48,208],[102,119,32,29,183],[75,210,27,50,198],[64,313,21,51,64],[91,412,76,64,68],[81,515,40,52,108],[169,-488,32,66,49],[163,-399,19,50,57],[188,-392,19,58,49],[188,-178,55,32,151],[163,-94,19,50,75],[182,19,44,43,153],[195,516,46,56,102],[207,-490,32,73,49],[215,10,15,74,41],[200,211,33,54,187],[313,-287,32,57,60],[286,-175,32,36,132],[300,21,50,47,141],[269,110,19,61,45],[294,209,70,62,53],[308,305,33,49,115],[296,491,52,30,87],[367,10,29,74,37],[319,113,19,65,57],[391,-294,21,46,38],[407,-203,38,40,95],[399,2,26,51,120],[398,309,40,53,99],[497,-198,44,43,85],[512,109,35,61,45]];
+  function nbrList(clr, low) { const o = PLAN.origin, out = [], H = window.HLA, f = H && H.world && H.world.solids ? H.world.solids : H && H.solids;
+    const ok = (x, z, w, d, top) => { if (hyp(x, z) > 650 || top < (low ? 60 : 30) || w > 90 || d > 90) return false; for (const c of clr) if (x + w / 2 > c[0] && x - w / 2 < c[2] && z + d / 2 > c[1] && z - d / 2 < c[3]) return false; return true; };
+    if (typeof f === 'function') { try { const L = []; f(o[0], o[1], 650, L); for (const c of L) { if (c.kind !== 'building' || c.y0 > 1) continue; const w = c.maxX - c.minX, d = c.maxZ - c.minZ, x = (c.minX + c.maxX) / 2 - o[0], z = (c.minZ + c.maxZ) / 2 - o[1]; if (ok(x, z, w, d, c.y1)) out.push([x, z, w, d, c.y1]); } } catch (e) { out.length = 0; } }
+    M._nbrSrc = out.length >= 12 ? 'hla' : 'list'; if (out.length < 12) { out.length = 0; for (const a of NBR) if (ok(a[0], a[1], a[2], a[3], a[4])) out.push(a); }
+    return out; }
+  function makeNeighbours(K, bd, clr) {
+    const low = M.q === 'low', list = nbrList(clr, low), TINT = low ? ['#ffffff'] : ['#ffffff', '#cfdcea', '#efdcc4'], CROWN = ['#ffffff', '#ffd27a', '#7ad8ff', '#ff6a5a', '#a6ff8a', '#ffb0f0'];
+    const gs = TINT.map(() => K.geo()), gp = K.geo(), hh = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    for (const a of list) { const x = a[0], z = a[1], w = a[2], d = a[3], top = a[4] - BASE, y0 = -BASE - 0.5, g = gs[(hh(x, z, 1) * gs.length) | 0];
+      let tw = w, td = d; g.col('#ffffff');
+      if (a[4] > 100 && hh(x, z, 2) < 0.45) { const y1 = lerp(y0, top, 0.72 + hh(x, z, 3) * 0.12); g.box(x, y0, z, w, y1 - y0, d, { skip: 'b' }); tw = w * 0.74; td = d * 0.74; g.box(x, y1, z, tw, top - y1, td, { skip: 'tb' }); }
+      else g.box(x, y0, z, w, top - y0, d, { skip: 'tb' });
+      gp.col('#7d8085').rm(0.9, 0).box(x, top - 0.1, z, tw + 0.3, 0.7, td + 0.3);
+      if (!low) gp.col(CROWN[(hh(x, z, 4) * CROWN.length) | 0]).rm(0.5, 0, 1.4, 1).box(x, top - 2.2, z, tw + 0.5, 1.4, td + 0.5, { skip: 'tb' });
+      if (!low && a[4] > 60) gp.col('#9a9c9e').rm(0.85, 0).box(x - tw * 0.12, top + 0.6, z + td * 0.08, tw * 0.4, 2.5 + hh(x, z, 5) * 3, td * 0.42);
+      if (a[4] > 110) { gp.col('#2a2e34').rm(0.5, 0.6).box(x, top + 0.6, z, 0.35, 5, 0.35); gp.col('#ff2a1a').rm(0.4, 0, 6, 0).sph(x, top + 6, z, 0.9, 0.9, 0.9, 6, 3); } }
+    const mk = (g, mat) => { if (!g.i.length) return; const m = K.mesh(g, mat); m.name = 'tw-neighbours'; m.castShadow = false; m.receiveShadow = false; m.userData.rlSkip = true; m.userData.lkNoCast = true; bd.add(m); M._own.push(m.geometry); };
+    gs.forEach((g, i) => mk(g, i ? K.material('glassLit', { color: TINT[i] }) : K.mat.glassLit)); mk(gp, 'paint'); M._nbrN = list.length;
   }
 
   /* ---- the hoist cage: one group that rides the mast; its floor and walls in the space are on only where it stands */
