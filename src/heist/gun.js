@@ -33,6 +33,12 @@
      targetDead armorBreak phase restore close.   kill: { tag, kind, faction, by (a member id | null), head, part }.
    ARENA SIDE  spawn({ kind, x, z, y, h, weapon, ai, hp, armor, path, tag, sleep, rig, opts, faction, hostile, enter, mount, nade, id }) -> actor
      wave(list, { delay, from: [[x, z] | [x, y, z] | { x, y, z, h }], tag, gap = 0.45 })   count(tag?) (alive + still queued)   actors(tag?)
+       a list entry with `solo: true` waits while an enemy of its ai role is up (the rest of the wave goes past it): one heavy
+       at a time.   hurry(tag, s = 0) shifts the queued waves of tag so the earliest comes in s seconds (a held second wave).
+       spawn / list entries take dmgK (x on the enemy's damage; ROLE.dmgK by default: shield 0.6, heavy 0.65).
+     ease(k) (0.3..1: x on all enemy damage to the crew until ease(1); the arenas set 0.8 / 0.7 after 2 / 4 wipes of one wave)
+     hint(html, secs) | hint(null)   a one-line pill under the objective box (kbd chips; hidden during a wipe) — the arenas'
+       "tough? C cover · X ability ..." line after 2 wipes (the story's fail card carries no hint).
      zone(box [x0, z0, x1, z1, y0?, y1?] | { x, z, r, y? }, fn(member), { once, tag }) -> { remove() }
      objective({ title, lines: [string | { t, done, cur }], at: [x, y, z] | null, r } | null)   barrel(x, y, z, { r, dmg, tag })
      pickup('ammo'|'health'|'armor'|'frag'|weapon name, x, y, z, { ttl }) -> { remove() }   mounted({ x, y, z, h, arc, kind = 'MOUNTED'
@@ -69,7 +75,14 @@
      friend who stands in it) · only the player's own bullets get the head multiplier · squad damage x0.55 and a squad bullet
      never takes the kill of a healthy big enemy · armour soaks 75 % of a hit on an enemy (66 % on the crew) until the plate
      breaks (event armorBreak) · a downed member is out after 30 s unless picked up; all down = `wipe` 1.6 s later, and when
-     nobody handles it (reviveAll / restore / reviveA) HGun restores the last snapshot itself 3.5 s after that · enemies
+     nobody handles it (reviveAll / restore / reviveA) HGun restores the last snapshot itself 3.5 s after that · FAIRNESS
+     (mission 4 playtest: a no-cover newcomer was wiped ~25 times in the yard's wave 2): the player's member takes at most 70 % of
+     his max health inside any 0.5 s (no single hit, burst or blast downs him from full; falls and scripted damage excepted) ·
+     while the player is up, the LAST other member standing cannot go down (left on 1 hp, 0.8 s invulnerable), so Tab always has
+     somebody to take over · switching from a downed member to a standing one gives him 1.5 s invulnerability and at least
+     half health · a sniper's telegraph (1.35 s, touch 1.7) shows a glint at his scope (additive sprite, 3 at most) and plays
+     lockTone, besides the HUD mark and the "sniper!" warning · a blind rush / heavy / shield walks on to where the target was last
+     seen (it used to stop at its firing range behind a wall for good) · enemies
      fighting at once are capped by tier (16 / 12 / 8), the rest of a wave waits · touch: 2 attack slots instead of 3, enemy
      accuracy x0.78, damage x0.85, longer telegraphs · the AI and the bot shoot at what they can hit (the head over cover) and
      a cover fighter with no line from his cover pushes in · a `hostile: false` actor turns hostile when weapons come out in

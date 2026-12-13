@@ -36,7 +36,7 @@
      deal    the scene with Tooth (cameras, he / en lines, two choices on the HUD: 1-3 or a tap); skippable once seen.
              It ends with the double-cross: Tooth runs for his truck, the guards wake, the east gate slams.
      fight   wave 1 (the guards + rushers from the stacks), wave 2 (the sniper on the crusher tower + one on container
-             C2, heavies, a shield, flankers), wave 3 (runners through the shed and over its catwalk, more from north
+             C2, two heavies one at a time (the second when the first is down), a shield, flankers), wave 3 (runners through the shed and over its catwalk, more from north
              and west; at 7 s the van rams the street gate: Nehorai + Dolev join). Pickups between waves; barrels.
      boss    Tooth's technical laps the yard (a rounded-rectangle road): the gunner (shoot him off: 2 replacements at
              most, 9 s apart), the tyres (3 flats and it stalls), the engine (the hood: x0.8, it burns), the body (x1).
@@ -55,7 +55,12 @@
      - Nehorai and Dolev are never members before the van, whatever `members` says.
      - A wipe restarts the CURRENT phase; inside `fight` that is the current wave (one snapshot per wave), in `boss`
        the technical is reset to full. HGun itself also restores 3.5 s after a wipe when nobody calls retry: the
-       retry offered to onFail stays valid either way.
+       retry offered to onFail stays valid either way. After 2 wipes of the same wave (or the boss) the retry eases off:
+       HGun.ease(0.8) (0.7 from the 4th) and a one-line hint (yd_hint / yd_hintT on touch: cover, ability, Tab); both are
+       cleared when the next wave starts.
+     - Light: the arena opens ~60 % of the way from 'noon' to 'golden' (the bridge film before it is golden) and is fully
+       golden ~100 s later. The arrival camera frames the gate's sign under the title card; the card has a soft dark backing.
+     - #yd-ui is at z-index 4 (under the kit's subtitles and the pause screen; over HGun's HUD).
      - The deal guards spawn asleep and non-hostile (HGun alerts a calm actor that sees a sprinting member).
      - Tooth is a scripted rig (HModels 'tooth'), not an HGun actor: he cannot be shot.
      - The crane cab use point is `bot: false` (the bot never climbs; it still may shoot the release box).
@@ -73,7 +78,7 @@
      - The crate changes only the members whose crate kit differs from the start kit (hadar, dolev): the bench's picks of the
        others are kept.
 
-   Strings: I18N.he / I18N.en, prefix yd_ (155 keys each). CSS prefix yd. window.HYard at the end. */
+   Strings: I18N.he / I18N.en, prefix yd_ (157 keys each). CSS prefix yd. window.HYard at the end. */
 const HYard = (function () {
   'use strict';
   if (typeof I18N !== 'undefined') {

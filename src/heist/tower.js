@@ -13,6 +13,8 @@
  *           -> 'floor60' -> 'pad' (the Queen runs to her second helicopter and leaves under fire) -> 'board' (untie four straps,
  *           everyone near NESHER, E at the pilot's door -> finale film) -> 'done'
  *   fail: only a wipe (kind 'wipe'). onFail(kind, retry), or without it retry after 2 s; retry restores the phase's snapshot.
+ *   After 2 wipes on one phase the retry eases off: HGun.ease(0.8) (0.7 from the 4th) + a one-line hint (tw_hint / tw_hintT:
+ *   cover, ability, T for Yoav); a fresh phase clears both.
  *   result -> onDone: { ok, time, retries, phase, stats (HGun.stats()), kills, downs, accuracy, loadouts, unlocked,
  *                       overwatch: { marks, shots, kills }, queenHeli: { damage 0..1 }, hazards: { glass, gas }, falls, tagged, pilot }
  *   PLAN = { size, origin (map x, z of HLA.LM.tower), base (world y of floor 58 = 230.8), floorY, padH,
@@ -22,7 +24,7 @@
  *          13.2 (= world 244 = HLA.LM.tower.padY), north = -z.
  *
  * HOW IT PLAYS
- *   Each floor: an entry wave, a second wave (after 30 s or when 2 are left), riot shields (flank them or blow them up), shotgun
+ *   Each floor: an entry wave, a second wave, riot shields (flank them or blow them up), shotgun
  *   rushers, a heavy from floor 59 on, snipers on the crane platforms. Clearing a floor opens its plywood gates (stairs, scaffold,
  *   plank ramp) and, on 58 and 59, the hoist (hold E at the cage: a fade cut one floor up). Reaching the next floor starts its phase.
  *   Hazards: glass pallets (break -> a small blast), gas cylinders (shoot -> a big blast), fuel drums (HGun.barrel).
@@ -34,6 +36,13 @@
  *
  * DIFFERENCES FROM LA_SPEC A4 (callers must know)
  *   - Light: HLAKit has no 'sunset' preset: 'golden' at open, blending to 'dusk' over 240 s from floor 60 and over 90 s on the pad.
+ *   - The second wave is queued (in the snapshot) but held: it comes when 2 of the first are left and 4 s have passed, when 4 are
+ *     left after 30 s, or at 75 s (HGun.hurry), so 'left' never jumps up while the first wave is still standing (playtest: floor 60
+ *     went 6 -> 10 at 30 s). Its lines play when it comes; the HUD counts both waves from the start.
+ *   - Neighbours: the kit's random downtown cluster within 470 m gives way to HLA's own buildings round the tower (its colliders,
+ *     101 near COBRA TOWER; a fixed copy of the footprints when HLA is not loaded): glassLit boxes (windows lit by the look),
+ *     roof slab, a crown band that glows after dark, a red beacon over 110 m. 4 draw calls (2 on low, towers of 60 m and up).
+ *   - #tw-ui is at z-index 4 (under the kit's subtitles and the pause screen; over HGun's HUD).
  *   - T marks with or without aiming (reticle target first, else the nearest hostile within 9 degrees of the screen centre).
  *   - Yoav's shot: HGun caps an AI teammate's one-shot at hp - 1, so a Yoav hit that leaves a target at <= 1 hp finishes it (kill()).
  *   - Yoav and Nehorai are rigs on a lattice antenna across the street (PLAN.points.mast, one perch per floor), not HGun members:
