@@ -678,8 +678,11 @@
 
   TK.run.liftoff = function* (how) {
     const fl = F(); diff('lift'); music('la_air', 1);
-    // Cobras burst out of the stair core onto the roof deck (right side of NESHER, where Hadar's gun is)
-    K.ents.roof = [fl.ground({ kind: 'squad', at: { x: 150, z: -104 }, n: K.q === 'low' ? 2 : 3, faction: 'cobra', tag: 'roof' }), fl.ground({ kind: 'squad', at: { x: 158, z: -129 }, n: K.q === 'low' ? 2 : 3, faction: 'cobra', tag: 'roof' })];
+    // Cobras burst out of the stair core's roof door (east face) one by one, rifles up, and take the deck east of the pad (right side
+    // of NESHER, where Hadar's gun is); in the film they fire harmless bursts at her (HFly squads: armed, film, from)
+    const door = [[156.9, -114.4], [158.7, -125]], nn = K.q === 'low' ? 2 : 3;
+    K.ents.roof = [fl.ground({ kind: 'squad', at: { x: 151.5, z: -127.5 }, n: nn, faction: 'cobra', tag: 'roof', armed: true, film: true, from: door, delay: 2.2, stagger: 0.45 }),
+      fl.ground({ kind: 'squad', at: { x: 154.5, z: -134.5 }, n: nn, faction: 'cobra', tag: 'roof', armed: true, film: true, from: door, delay: 2.45, stagger: 0.45 })];
     if (how !== 'retry' && !(how === 'start' && K.o.titled)) card('sk_tkCard', 'sk_tkCardSub', 4);   // opts.titled: the story's own card named this already
     yield* film('lift', 10, filmLift, [['sunny', 'sk_l1', R], ['ido', 'sk_l2'], ['sunny', 'sk_l3', R]]);
     objective('sk_o_lift', [{ t: tx('sk_o_liftL') }], [TWR.x, 272, TWR.z], 12);
@@ -691,9 +694,11 @@
   };
   function filmLift(k, cam) {
     const P = heliP();
-    // a: NESHER on the pad, the city behind it; b: on the deck behind the Cobras coming out of the stairs; c: Ido in the cockpit
+    // a: NESHER on the pad, the city behind it; b: low on the deck's south-east corner, the Cobras running out of the stair door
+    // past the camera with NESHER beyond them (the stair core is off to the right: nothing between the lens and the pad); c: Ido in the cockpit
     if (k < 0.42) camLerp(cam, k / 0.42, { p: [P[0] - 40, P[1] + 15, P[2] - 44], l: [P[0], P[1] + 2.5, P[2]], f: 42 }, { p: [P[0] - 26, P[1] + 7, P[2] - 32], l: [P[0] + 2, P[1] + 2.5, P[2]], f: 40 });
-    else if (k < 0.72) { const e = (k - 0.42) / 0.3; camLerp(cam, e, { p: [156, P[1] + 1.7, -95], l: [P[0], P[1] + 2.5, P[2]], f: 50 }, { p: [160, P[1] + 2.4, -99], l: [P[0] + 4, P[1] + 1.5, P[2] + 6], f: 46 }); }
+    else if (k < 0.72) { const e = (k - 0.42) / 0.3, r0 = K.ents.roof && K.ents.roof[0], dy = r0 && r0.y !== undefined ? r0.y : P[1];
+      camLerp(cam, e, { p: [161.5, dy + 1.6, -142.5], l: [140, P[1] + 2.6, -115], f: 50 }, { p: [159.5, dy + 2.3, -144], l: [136, P[1] + 2.4, -118], f: 46 }); }
     else { const e = (k - 0.72) / 0.28, h = P[3], fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
       camLerp(cam, e, { p: [P[0] + fx * 13 + lx * 7, P[1] + 3.2, P[2] + fz * 13 + lz * 7], l: [P[0] + fx * 2.2, P[1] + 2, P[2] + fz * 2.2], f: 32 }, { p: [P[0] + fx * 12 + lx * 9.5, P[1] + 3.6, P[2] + fz * 12 + lz * 9.5], l: [P[0] + fx * 2.2, P[1] + 2.1, P[2] + fz * 2.2], f: 28 }); }
   }

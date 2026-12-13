@@ -1217,7 +1217,7 @@
     const pool = S.rigPool || (S.rigPool = {}), list = pool[key]; if (list && list.length) { const r = list.pop(); r.group.visible = true; r.group.position.set(0, 0, 0); r.group.rotation.set(0, 0, 0); return r; }
     try { const o = Object.assign({ seed: seed % 6 }, opts || {}); if (fac === 'gardener') o.tac = true; const r = LA ? HModels.person(kind, o) : HModels.person('civ', { seed: seed % 6 }); if (r && kit()) kit().casters(r.group); if (r) r._flPool = key; return r; } catch (e) { return null; }
   }
-  function freeRig(r) { if (!r || !S) return; if (r.group.parent) r.group.parent.remove(r.group); r.group.visible = false; S.rigN = Math.max(0, S.rigN - 1); if (r._flPool) { const pool = S.rigPool || (S.rigPool = {}); (pool[r._flPool] || (pool[r._flPool] = [])).push(r); } }
+  function freeRig(r) { if (!r || !S) return; if (r.group.parent) r.group.parent.remove(r.group); r.group.visible = false; if (r._flGun) r._flGun.visible = false; S.rigN = Math.max(0, S.rigN - 1); if (r._flPool) { const pool = S.rigPool || (S.rigPool = {}); (pool[r._flPool] || (pool[r._flPool] = [])).push(r); } }
   function freePool() { if (!S || !S.rigPool) return; for (const k in S.rigPool) for (const r of S.rigPool[k]) { try { r.group.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); }); } catch (e) {} } S.rigPool = {}; }
   function poseRig(r, name, k, aimP, aimY) { if (!r) return; r.aimPitch = aimP || 0; r.aimYaw = aimY || 0; try { r.setPose(name, S.time, k === undefined ? 1 : k); } catch (e) {} }
 
@@ -1328,8 +1328,11 @@
     if (kind === 'nest') buildNest(e, grp, fac);
     if (kind === 'squad') { e.figs = []; const n = o.n || (S.q === 'low' ? 3 : 4); for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd() * 0.5, rr = 1.6 + rnd() * 2.4, fx_ = e.x + Math.sin(a) * rr, fz = e.z + Math.cos(a) * rr;
         const f = { rig: S.rigN < S.cap.rigs ? personRig(fac, e.id * 3 + i) : null, x: fx_, y: S.world.ground(fx_, fz) > e.y + 2 ? e.y : Math.max(e.y, S.world.ground(fx_, fz)), z: fz, h: 0, hp: (o.hp || K.hp) * F.diff.hp, alive: true, fireT: rnd() * 2, die: 0, ph: rnd() * 6 };
-        if (f.rig) { S.rigN++; S.scene.add(f.rig.group); f.rig.group.position.set(f.x, f.y, f.z); } else { const m = standIn(fac, 0.5, 1.8, 0.4); m.position.set(f.x, f.y + 0.9, f.z); S.scene.add(m); f.box = m; } e.figs.push(f); }
-      e.hp = e.figs.length; e.maxHp = e.figs.length; }
+        if (f.rig) { S.rigN++; S.scene.add(f.rig.group); f.rig.group.position.set(f.x, f.y, f.z); } else { const m = standIn(fac, 0.5, 1.8, 0.4); m.position.set(f.x, f.y + 0.9, f.z); S.scene.add(m); f.box = m; } e.figs.push(f);
+        if (o.armed && f.rig) rifleOn(f.rig, true);
+        // o.from: [[x, z], ...] a way out (a stair door): the figure waits o.delay + i * o.stagger s, then runs the way to its spot
+        if (o.from && o.from.length) { const way = o.from.map(q => [q[0] + rs() * 0.6, q[1] + rs() * 0.6]); way.push([f.x, f.z]); f.run = { way, i: 1, d: (o.delay || 0) + i * (o.stagger || 0.5) }; f.x = way[0][0]; f.z = way[0][1]; if (f.rig) { f.rig.group.position.set(f.x, f.y, f.z); f.rig.group.visible = false; } else if (f.box) { f.box.position.set(f.x, f.y + 0.9, f.z); f.box.visible = false; } e.runIn = true; } }
+      e.hp = e.figs.length; e.maxHp = e.figs.length; e.film = !!o.film; }
     if (!K.veh && kind !== 'nest' && kind !== 'squad') {}
     if (K.veh && !e.rig) { const m = standIn(fac, kind === 'bike' ? 0.8 : 2.2, kind === 'bike' ? 1.2 : 1.8, kind === 'bike' ? 2 : 5); m.position.y = 0.9; grp.add(m); }
     // a gunner on the technical's bed (not on low)
@@ -1362,6 +1365,7 @@
         if (e.rig) { e.rig.setSteer && e.rig.setSteer(clamp(-yr, -1, 1)); for (const w of e.rig.wheels || []) if (w.spin) w.spin.rotation.x += sp / ((e.rig.dims && e.rig.dims.wheelRadius) || 0.4) * dt; } }
       else { e.vx = e.vz = 0; } }
     e.grp.position.set(e.x, e.y, e.z); e.grp.rotation.y = e.h;
+    if (e.figs && (e.runIn || e.film) && squadScript(e, dt)) return;
     if (!e.hostile || S.dead || (S.frozen && !S.o.fightFrozen)) return;
     // who to shoot: us, or a friend nearby while it is easier to hit
     const dx = P.x - e.x, dy = P.y + 1.8 - (e.y + 1.5), dz = P.z - e.z, dist = hyp(dx, dy, dz);
@@ -1373,7 +1377,7 @@
     if (e.gun) { const lx = tx - e.x, lz = tz - e.z, yaw = wrap(Math.atan2(lx, lz) - e.h), el = Math.atan2(ty - e.y - 2, hyp(lx, lz)); e.gun.yaw.rotation.y = lerp(e.gun.yaw.rotation.y, yaw, damp(5, dt)); e.gun.pitch.rotation.x = lerp(e.gun.pitch.rotation.x, -clamp(el, -0.2, 1.2), damp(5, dt)); }
     if (e.gunR) { const lx = tx - e.x, lz = tz - e.z, yaw = wrap(Math.atan2(lx, lz) - e.h), el = Math.atan2(ty - e.y - 1, hyp(lx, lz)); e.gunR.yaw.rotation.y = lerp(e.gunR.yaw.rotation.y, yaw, damp(4, dt)); e.gunR.pitch.rotation.x = lerp(e.gunR.pitch.rotation.x, -clamp(el, -0.2, 1.3), damp(4, dt)); e.gunR.spin = e.burst > 0 ? 1 : 0; }
     if (e.crew) { const lx = tx - e.x, lz = tz - e.z, el = Math.atan2(ty - e.y - 1.5, hyp(lx, lz)); if (e.crewPose === 'drive') poseRig(e.crew, 'drive', 1); else { if (e.kind === 'nest') { e.crew.group.rotation.y = e.gunR ? e.gunR.yaw.rotation.y : 0; } poseRig(e.crew, 'gunner', e.burst > 0 ? 1 : 0, el, e.kind === 'technical' && e.gun ? e.gun.yaw.rotation.y : 0); } }
-    if (e.figs) { for (const f of e.figs) { if (!f.alive) { figDie(f, dt); continue; } const lx = tx - f.x, lz = tz - f.z; f.h = Math.atan2(lx, lz); if (f.rig) { f.rig.group.rotation.y = f.h; poseRig(f.rig, 'rifle', 1, Math.atan2(ty - f.y - 1.5, hyp(lx, lz)), 0); } } }
+    if (e.figs) { for (const f of e.figs) { if (!f.alive) { figDie(f, dt); continue; } const lx = tx - f.x, lz = tz - f.z; f.h = Math.atan2(lx, lz); if (f.run) continue; if (f.rig) { const ap = Math.atan2(ty - f.y - 1.5, hyp(lx, lz)); f.rig.group.rotation.y = f.h; poseRig(f.rig, 'rifle', 1, ap, 0); rifleAim(f.rig, ap); } } }
     // bursts
     const ok = tf ? true : e.los; e.fireT -= dt;
     if (e.burst > 0) { e.burst -= dt; e.rateA += dt * e.rate; while (e.rateA >= 1) { e.rateA -= 1; groundShot(e, tf, dist); } if (e.burst <= 0) e.fireT = 1.6 + rnd() * 1.8; }
@@ -1406,6 +1410,36 @@
       sfx('rocketFire', { x: Vs.e.x, y: Vs.e.y, z: Vs.e.z, intensity: 1 }); sfx('lockWarn', {}); if (S.fx) S.fx.burst('smoke', Vs.e.x, Vs.e.y, Vs.e.z, { n: 6, speed: 6, size: 3, life: 2.5, color: '#bdb8ae' }); emit('missile', { by: e.id, tag: e.tag }); emit('lock', { on: false, by: e.id, tag: e.tag, fired: true });
       if (S.time - S.msSayT > 5) { S.msSayT = S.time; say(pilotId(), pick('fl_p_missile'), { bark: true }); } }
   }
+  // a rifle in the hands of a squad figure (o.armed): one shared geometry, a mesh per rig kept on the rig (hidden when the rig goes
+  // back to the pool); it sits at the right hand of the 'rifle' pose and follows its pitch, slung across the chest at a run
+  function rifleOn(r, on) { if (!r) return; if (!r._flGun && on) { const K_ = kit(); if (!K_) return; if (!S.rifleGeo) { const g = K_.geo(); g.col('#1d1e20').rm(0.45, 0.55).box(0, 0, 0.14, 0.055, 0.09, 0.72).box(0, 0.012, 0.62, 0.028, 0.028, 0.34).box(0, -0.1, 0.2, 0.045, 0.15, 0.07).box(0, -0.06, -0.2, 0.05, 0.13, 0.22); S.rifleGeo = own(g.build()); }
+      const m = new TH.Mesh(S.rifleGeo, K_.mat.paint); m.name = 'fl-rifle'; m.userData.flGeo = true; r.group.add(m); r._flGun = m; }
+    if (r._flGun) r._flGun.visible = !!on; }
+  function rifleAim(r, p, run) { const m = r && r._flGun; if (!m || !m.visible) return; if (run) { m.position.set(-0.04, 1.18, 0.2); m.rotation.set(0.55, 0.5, 0.75); return; }
+    const cp = Math.cos(p), sp = Math.sin(p); m.position.set(-0.11, 1.31 + 0.25 * sp, 0.27 * cp); m.rotation.set(-p, 0, 0); }
+  // squads with a way out (o.from) and squads in a film (o.film): figures run out one by one; while HFly is frozen for a film the
+  // film squads aim at NESHER and fire harmless bursts (tracers and muzzle flashes that miss by metres, no damage) -> true = done
+  function squadScript(e, dt) {
+    const P = S.p; let running = false;
+    for (const f of e.figs) { const r = f.run; if (!f.alive || !r) continue;
+      if (r.d > 0) { r.d -= dt; running = true; continue; }
+      if (f.rig) f.rig.group.visible = true; else if (f.box) f.box.visible = true;
+      const q = r.way[r.i], dx = q[0] - f.x, dz = q[1] - f.z, d = hyp(dx, dz);
+      if (d < 0.25) { if (++r.i >= r.way.length) f.run = null; running = !!f.run; continue; }
+      const st = Math.min(d, 4.8 * dt); f.x += dx / d * st; f.z += dz / d * st; f.h = Math.atan2(dx, dz); running = true;
+      if (f.rig) { f.rig.group.position.set(f.x, f.y, f.z); f.rig.group.rotation.y = f.h; poseRig(f.rig, 'run', 1); rifleAim(f.rig, 0, true); } else if (f.box) f.box.position.set(f.x, f.y + 0.9, f.z); }
+    if (!running) e.runIn = false;
+    if (!e.film || !S.frozen || S.o.fightFrozen || S.dead) return false;
+    for (const f of e.figs) { if (!f.alive || f.run) continue; const lx = P.x - f.x, lz = P.z - f.z, ap = Math.atan2(P.y + 1.8 - f.y - 1.5, hyp(lx, lz)); f.h = Math.atan2(lx, lz); if (f.rig) { f.rig.group.rotation.y = f.h; poseRig(f.rig, 'rifle', 1, ap, 0); rifleAim(f.rig, ap); } }
+    e.filmT = (e.filmT || 0) - dt;
+    if (e.filmT <= 0 && S.fx) { e.filmT = 0.08 + rnd() * 0.16; let n = 0; for (const f of e.figs) if (f.alive && !f.run) n++;
+      if (n) { let k = (rnd() * n) | 0, f = null; for (const g of e.figs) if (g.alive && !g.run && k-- === 0) { f = g; break; }
+        const sh = Math.sin(f.h), ch = Math.cos(f.h), mx = f.x + sh * 0.75 - ch * 0.1, my = f.y + 1.36, mz = f.z + ch * 0.75 + sh * 0.1, miss = 3 + rnd() * 5, a = rnd() * TAU;
+        S.fx.tracer(mx, my, mz, P.x + Math.cos(a) * miss, P.y + 2 + rs() * 3, P.z + Math.sin(a) * miss, { color: e.faction === 'cobra' ? '#b6ff7a' : e.faction === 'gardener' ? '#d0a0ff' : '#ffb06a', speed: 420, width: 0.06 });
+        S.fx.burst('flash', mx, my, mz, FL_MZ); if (rnd() < 0.25) S.fx.flash(mx, my, mz, { color: '#ffb35a', power: 0.5, life: 0.05 }); if (rnd() < 0.3) sfx('gunRifle', { x: mx, y: my, z: mz, intensity: 0.5 }); } }
+    return true;
+  }
+  const FL_MZ = { n: 1, size: 1.3, life: 0.06, speed: 0 };
   function figDie(f, dt) { if (f.die >= 1.6) return; f.die += dt; if (f.rig) { poseRig(f.rig, f.dieP || 'dieBack', Math.min(1, f.die / 0.8)); if (f.die >= 1.6) { freeRig(f.rig); f.rig = null; } } else if (f.box) { f.box.rotation.x = Math.min(1.5, f.die * 3); if (f.die >= 1.6 && f.box.parent) f.box.parent.remove(f.box); } }
   // burnt-out wrecks: only the newest few stay (draw calls and rigs stay flat through a long air war)
   // (the oldest one out of sight goes first; past twice the cap the oldest goes wherever it is)
