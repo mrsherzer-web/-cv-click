@@ -1863,7 +1863,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const a = r() * TAU, y = 700 + k * 380, sp = 75 + r() * 20; grp.userData.fl = { a, y, sp, t: r() * 280, L: 14000 }; R.scene.add(grp); R.planes.push(grp); }
   }
   function airTick(dt) { if (!R.planes) return; for (const p of R.planes) { const f = p.userData.fl; f.t += dt; let s = f.t * f.sp; if (s > f.L) { f.t = 0; s = 0; f.a += 2.1; }
-    const dx = Math.cos(f.a), dz = Math.sin(f.a), ox = -dz * 5200, oz = dx * 5200 - 600; p.position.set(ox + dx * (s - f.L / 2), f.y, oz + dz * (s - f.L / 2)); p.rotation.set(0, Math.atan2(dx, dz), 0); } }
+    const dx = Math.cos(f.a), dz = Math.sin(f.a), ox = -dz * 5200, oz = dx * 5200 - 600; p.position.set(ox + dx * (s - f.L / 2), f.y, oz + dz * (s - f.L / 2)); p.rotation.set(0, Math.atan2(dx, dz), 0);
+    if (p.children[0]) p.children[0].visible = R.q !== 'low'; } }   // on low only their lights (the hull is a few pixels 5 km out: a draw each)
 
   /* ======================================================================= cosmetic street battles: tracers, muzzle flashes, smoke and the odd
      blast between two sides at a spot (nobody is hurt: they are seen from the air) */

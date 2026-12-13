@@ -148,7 +148,7 @@
    - Core edits (fix level), noted in fly.js's header: HFly.win() finishes a hover task while NESHER is outside its
      ring (the hold drained below its end first: the win never landed); the load's damage is scaled by HFly.diff.dmg
      like the helicopter's; an entity with prio = true is the bot's / auto gunner's first pick (the magnet truck); the
-     route dots are 9 on low and 10 on med (26 on high), each is a draw call; the test bot steps away from a wall it
+     route dots are 6 on low and 10 on med (26 on high), each is a draw call; the test bot steps away from a wall it
      closes on (it only slowed: rotor strikes in the towers corridor). la.js: GOLDEN PELICAN's deck plate was
      lofted face down (the deck showed the sea from above): rows swapped; on low the salvage yard's car stacks are two
      cars high and the freeways drop the median wall with 6-sided piers (the wash and towers legs over the low budget);
