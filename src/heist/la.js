@@ -123,7 +123,9 @@
    - Industrial lots get their 12 m trailer box only where the lot is >= 13.2 m deep (it stood on the sidewalk; the same
      random sequence, so the rest of the city is unchanged), pastel colours. Sunny's lot (S.garageProps, scatter
      la-garage-lot, all tiers): barbed fences on the east and south edges with the gate open, 3 containers (2 with
-     colliders), pallets, drums, tyres, a dumpster, 4 parked cars round the clear pad.
+     colliders), pallets, drums, tyres (high only), a dumpster, 4 parked cars round the clear pad. Distance culls (nearTick): the
+     lot past 1000 / 650 / 450 m (high / med / low; ~7 draws), the wash's tags and debris past 1400 / 800 / 600 m from
+     the dressed stretch (z -1700..400).
    - tx fills every {name} of a key (global).
    Measured (stepped headless, draw calls incl. the shadow pass): ride CP river high 232 / 188 / 254 at 2 / 9 / 40 s,
    phone med 128 / 177, low 70 / 96; ride CP cruise high 212-237; outro high 130-155. The sky segments' peaks are in
@@ -1597,14 +1599,14 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     L.bridges.forEach((b, i) => { const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (!out(z)) return; const y0 = Math.max(-WASH.depth, ground(x, z)) + 0.75;
       for (const sz of [-1, 1]) { const tg = PT[(i * 2 + (sz > 0 ? 1 : 0)) % PT.length], big = tg === 'jackals' || tg === 'cobras', w = big ? 2.1 : 2.2, h = big ? 2.1 : 1.1, zf = z + sz * 1.215, hw = w / 2 * -sz;
         gd.sign(tg, [x + hw, y0, zf], [x - hw, y0, zf], [x - hw, y0 + h, zf], [x + hw, y0 + h, zf]); } });
-    if (gd.tris || gd.nv) { const m = kitOwn(() => K.mesh(gd, K.mat.decal)); m.castShadow = false; m.renderOrder = 4; m.userData.rlSkip = true; m.name = 'la-wash-tags'; R.scene.add(m); R.land.push(m); }
+    if (gd.tris || gd.nv) { const m = kitOwn(() => K.mesh(gd, K.mat.decal)); m.castShadow = false; m.renderOrder = 4; m.userData.rlSkip = true; m.name = 'la-wash-tags'; R.scene.add(m); R.land.push(m); R.washTags = m; }
     if (R.q === 'low' || !K.scatter) return;
     const V = R.q === 'high' ? [['tyres', { n: 1 }], ['tyres', { n: 3 }], ['drum', { color: 1 }], ['pallet', {}]] : [['tyres', { n: 1 }], ['drum', { color: 1 }]], list = [], N = R.q === 'high' ? 30 : 16;
     if (R.q === 'high') for (const [z, sd] of [[-842, -1], [-214, 1]]) { const x = washX(z) + sd * 19.5; list.push({ name: 'wreck', x, y: ground(x, z), z, h: 0.4 * sd + PI / 2, s: 1, opts: { kind: 0, rust: 0.95 } }); }   // two burnt-out sedans at the toes
     for (let i = 0; i < N; i++) { const z = lerp(-1700, 400, (i + r(i, 2) * 0.8) / N); if (!out(z) || L.bridges.some(b => Math.abs((b.z0 + b.z1) / 2 - z) < 9)) continue;
       const side = r(i, 3) < 0.5 ? -1 : 1, toe = r(i, 4) < 0.6, d = side * (toe ? 18.8 + r(i, 5) * 2.6 : 4.9 + r(i, 5) * 2.2), x = washX(z) + d, v = V[(i * 7 + (r(i, 6) * 3 | 0)) % V.length];
       list.push({ name: v[0], x, y: ground(x, z), z, h: r(i, 7) * TAU, s: 0.9 + r(i, 8) * 0.25, opts: v[1] }); }
-    if (!list.length) return; const sc = K.scatter(list); sc.name = 'la-wash-debris'; sc.traverse(o => { if (o.isInstancedMesh) { o.userData.rlSkip = true; if (R.q !== 'high') o.castShadow = false; } }); R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc);
+    if (!list.length) return; const sc = K.scatter(list); sc.name = 'la-wash-debris'; sc.traverse(o => { if (o.isInstancedMesh) { o.userData.rlSkip = true; if (R.q !== 'high') o.castShadow = false; } }); R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); R.washDeb = sc;
   }
   // a helipad: the ring and the H, painted (slightly lit at night)
   function padMark(g, x, y, z, r) { g.col('#e8e2c8').rm(0.7, 0, 0.35, 1); const n = 32; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 0.7) / n * TAU, r0 = r - 0.9, r1 = r - 0.25; g.quad([x + Math.cos(a0) * r0, y, z + Math.sin(a0) * r0], [x + Math.cos(a0) * r1, y, z + Math.sin(a0) * r1], [x + Math.cos(a1) * r1, y, z + Math.sin(a1) * r1], [x + Math.cos(a1) * r0, y, z + Math.sin(a1) * r0]); }
@@ -1818,6 +1820,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
     if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 420) ** 2;   // low 420 m: the stacks are ~80k tris (sky4 budget fix)
       if (R.yardSc.userData.cs !== cs) { R.yardSc.userData.cs = cs; R.yardSc.traverse(o => { if (o.isMesh) o.castShadow = cs; }); } }
+    // the fix round's small dressing: Sunny's lot (~7 draws) and the wash's tags + debris (1 + 2-4) are not drawn from far away
+    if (R.lotSc) { const c = R.lotSc.userData.c; R.lotSc.visible = (cx - c[0]) ** 2 + (cz - c[1]) ** 2 < (R.q === 'high' ? 1000 : R.q === 'med' ? 650 : 450) ** 2; }
+    if (R.washTags || R.washDeb) { const wz = clamp(cz, -1700, 400), wd2 = (cx - washX(wz)) ** 2 + (cz - wz) ** 2, wv = wd2 < (R.q === 'high' ? 1400 : R.q === 'med' ? 800 : 600) ** 2; if (R.washTags) R.washTags.visible = wv; if (R.washDeb) R.washDeb.visible = wv; }
     if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
     if (R.stk) R.stk.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1500 : R.q === 'med' ? 2200 : 3000) ** 2;
     if (R.q === 'low' && R.fwy) for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < 1400; }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
@@ -1956,7 +1961,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     yield* buildTerrain(); yield* buildWash(); buildSea(); buildHorizon(); yield 'horizon';
     yield* buildTiles(); yield* buildFwy(); yield* buildLand(); buildPoints(); yield 'points'; buildTraffic(); buildNear(); buildAirliners(); buildMinimap(); yield 'traffic';
     if (K) { try { washDress(); } catch (e) { console.error('HLA washDress', e); } }
-    if (K && K.scatter && L.set.garageProps) { try { const sc = K.scatter(L.set.garageProps); sc.name = 'la-garage-lot'; sc.traverse(o => { if (o.isInstancedMesh) { o.userData.rlSkip = true; if (R.q !== 'high') o.castShadow = false; } }); R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); } catch (e) { console.error('HLA garage lot', e); } }
+    if (K && K.scatter && L.set.garageProps) { try { const gp = R.q === 'high' ? L.set.garageProps : L.set.garageProps.filter(q => q.name !== 'pallets' && q.name !== 'drum' && q.name !== 'tyres'), sc = K.scatter(gp);   // below high: no small clutter (3 draws) sc.name = 'la-garage-lot'; sc.traverse(o => { if (o.isInstancedMesh) { o.userData.rlSkip = true; if (R.q !== 'high') o.castShadow = false; } }); R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc);
+      sc.userData.c = [gp.reduce((a, q) => a + q.x, 0) / gp.length, gp.reduce((a, q) => a + q.z, 0) / gp.length]; R.lotSc = sc; } catch (e) { console.error('HLA garage lot', e); } }
     if (K && K.scatter && R.yardStacks && R.yardStacks.length) { const sc = K.scatter(R.yardStacks); sc.name = 'la-yard-stacks'; R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); R.yardSc = sc; }
     if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = keep(box.build()), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
       R.containers.forEach((c, i) => { if (c[4]) M.makeRotationY(PI / 2).setPosition(c[0], c[1], c[2]); else M.makeTranslation(c[0], c[1], c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
@@ -1999,7 +2005,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
         if (H && H.extraScenes) { const i = H.extraScenes.indexOf(R.scene); if (i >= 0) H.extraScenes.splice(i, 1); } }
       for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
-      Object.assign(R, { kitOwn: [], paintI: null, figs: null, skCars: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
+      Object.assign(R, { kitOwn: [], lotSc: null, washDeb: null, washTags: null, paintI: null, figs: null, skCars: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
       HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
     },
     stop() { HLA.dispose(); },

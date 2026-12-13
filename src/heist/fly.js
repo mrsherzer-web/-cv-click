@@ -5,7 +5,7 @@
 
    ======================================================================================= THE API AS BUILT
    MODELS
-   HFly.heli(kind, { H, rpm = 0, damage, doors = 1, tag, tied, standIn, big }) -> rig
+   HFly.heli(kind, { H, rpm = 0, damage, doors = 1, tag, tied, standIn, big, q }) -> rig
      kind 'nesher' | 'cobra2' | 'gardener' | 'director' (= a bigger gardener) | 'news'. Without HLAKit (or standIn: true)
      a stand-in: a dark box of the same size with a rotor disc, the same anchors / seats / guns.
      nesher rig = { kind, group, body, glass, rotor, rotorSpin, blades, disc, tail, tailSpin, guns: { L, R } (each
@@ -118,7 +118,8 @@
      drained below 1 before it was checked); the load's damage is scaled by HFly.diff.dmg like ours (it was not).
      A ground or air entity with prio = true (set on the handle) is the bot's and the auto gunner's first pick (x0.3 range).
      The bot steps away from a wall it is closing on (it only slowed before): rotor strikes in sky4's towers corridor.
-     The route dots to the next gates are 9 on low and 14 on med (26 on high): each is a draw call (escape budget).
+     The route dots to the next gates are 9 on low and 10 on med (26 on high; med was 14 until the g4 fix round): each is
+     a draw call (escape budget).
    - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - Fix (sky QA): the gunner seat's help line on a touch screen names the touch controls (fl_helpGT: drag on the right,
@@ -138,6 +139,10 @@
      joins its bracket (a count, x3); the distance (past 120 m) shows only on the nearest hostile and on locked targets;
      no label (a target's or the objective's) inside the top band y < 96 of the 1280 x 720 HUD space (the tape, the seat
      chip, the hull bar). Airwar on high at 50 s: 4 labels (was 8 stacked + 5 on the tape).
+     The view's extra pitch under a load is kept in C.pOff (0 in the other modes) and the test bot aims with it: without
+     it the bot's chin gun shot 0.12 rad low with a load on (sky4's lift: the magnet truck was never hit on phone med).
+     HFly.heli takes o.q: below 'high' the guns (door guns, chin gun) cast no shadow; HFly passes its quality for the
+     helicopters it builds itself (NESHER at open, every air entity): 2 shadow draws per gun (sky4 escape on phone).
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
      sit on the left in both languages, because the action buttons own the right side.
    - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
@@ -614,6 +619,8 @@
     let rig = null; if (kit() && !o.standIn) { try { rig = kind === 'nesher' ? buildNesher(o) : buildLight(kind, o); } catch (e) { console.error('HFly.heli', kind, e); rig = null; } }
     if (!rig) rig = buildStandIn(kind, o);
     if (o.rpm !== undefined) rig.setRotor(o.rpm); if (o.damage) rig.setDamage(o.damage);
+    // o.q below 'high': the guns (door guns, chin gun: body + barrels) cast no shadow (budget: 2 shadow draws per gun)
+    if (o.q && o.q !== 'high') for (const gn of [rig.guns && rig.guns.L, rig.guns && rig.guns.R, rig.chin]) if (gn) { if (gn.body) gn.body.castShadow = false; if (gn.bar) gn.bar.castShadow = false; }
     return rig;
   };
 
@@ -954,7 +961,7 @@
     const L_ = S.sl, ldOn = !!(L_ && L_.obj && (L_.state === 'attached' || L_.state === 'pinned'));
     C.ld = C.snap ? (ldOn ? 1 : 0) : lerp(C.ld || 0, ldOn ? 1 : 0, damp(1.6, dt)); if (C.ld < 0.002 && !ldOn) C.ld = 0;
     if (!S.frozen) { C.yaw = wrap(C.yaw + I.lookX); C.pitch = clamp(C.pitch + I.lookY, -1.25, 0.75); }
-    C.trauma = Math.max(0, C.trauma - dt * 1.4); const sk = C.trauma * C.trauma, t = S.time;
+    C.trauma = Math.max(0, C.trauma - dt * 1.4); const sk = C.trauma * C.trauma, t = S.time; C.pOff = 0;   // C.pOff: the view's pitch minus C.pitch (the bot aims with it)
     const shx = sk * (Math.sin(t * 37) * 0.5 + Math.sin(t * 61) * 0.3) * 0.04, shy = sk * (Math.sin(t * 43 + 1) * 0.5 + Math.sin(t * 71) * 0.3) * 0.04;
     let mode = C.mode; if (S.seat === 'gunner' && mode !== 'cine') mode = 'gunner'; if (C.cine > 0) { C.cine -= dt; mode = 'cine'; }
     const vf = W.view || { near: 0.5, far: 9000 }; let near = Math.max(1, vf.near || 1), far = vf.far || 9000, fov = 62;
@@ -967,7 +974,7 @@
     if (mode === 'chase') {
       let lx = 0, ly = 0, lz = 0, lD = 0;
       if (C.ld > 0 && L_ && L_.obj) { const cyL = L_.p.y - (L_.hang || 0) - (L_.objH || 2) * 0.5; ly = clamp(P.y + 3.4 - cyL, 0, 45); lx = clamp(L_.p.x - P.x, -30, 30); lz = clamp(L_.p.z - P.z, -30, 30); lD = (L_.len || 12) * 0.75 + 3; }
-      const ldk = C.ld, pv = C.pitch, up = sat((pv + 0.12) / 0.62), dropK = 0.5 + 0.5 * up;
+      const ldk = C.ld, pv = C.pitch, up = sat((pv + 0.12) / 0.62), dropK = 0.5 + 0.5 * up; C.pOff = -0.12 * ldk * (1 - up);
       Vs.b.set(P.x + V.x * 0.28 + lx * 0.35 * ldk, P.y + 3.4 + V.y * 0.1 - ly * dropK * ldk, P.z + V.z * 0.28 + lz * 0.35 * ldk);
       if (C.snap) { C.tgt.copy(Vs.b); } else C.tgt.lerp(Vs.b, damp(9, dt));
       const dist = (C.dist || 19) + spd * 0.13 + Math.max(S.slAttached ? 9 : 0, lD * ldk), cp = Math.cos(pv), dx = -Math.sin(C.yaw) * cp, dy = -Math.sin(pv), dz = -Math.cos(C.yaw) * cp;
@@ -975,7 +982,7 @@
       Vs.c.set(dx, dy + 0.12, dz).normalize(); let dd = dist; const r = W.ray(C.tgt, Vs.c, dist + 1.5); if (r) dd = Math.max(3.5, r.t - 1.5);
       C.dd = C.snap ? dd : (dd < C.dd ? dd : lerp(C.dd, dd, damp(2.5, dt)));
       const cx = C.tgt.x + Vs.c.x * C.dd, cz = C.tgt.z + Vs.c.z * C.dd; let cy = C.tgt.y + Vs.c.y * C.dd; const gy = W.ground(cx, cz) + 1.2; if (cy < gy) cy = gy;
-      cam.position.set(cx, cy, cz); Vs.eu.set(pv - 0.12 * ldk * (1 - up) + shy, C.yaw + PI + shx, 0, 'YXZ'); cam.quaternion.setFromEuler(Vs.eu);
+      cam.position.set(cx, cy, cz); Vs.eu.set(pv + C.pOff + shy, C.yaw + PI + shx, 0, 'YXZ'); cam.quaternion.setFromEuler(Vs.eu);
       fov = 62 + 12 * sstep(12, 70, spd) + (S.boostFov || 0); C.vis = 'chase';
     } else if (mode === 'cockpit') {
       S.rig.group.updateMatrixWorld(true); (S.rig.eye || S.rig.group).getWorldPosition(Vs.b); cam.position.copy(Vs.b);
@@ -1235,7 +1242,7 @@
   /* ---- enemy helicopters: HFly.air({ kind, at, ai: 'hunt' | 'strafe' | 'flee' | 'boss', hp, tag, faction, path, hostile }) */
   F.air = function (o) {
     if (!S) return null; o = o || {}; const kind = AIRK[o.kind] ? o.kind : 'cobra2', K = AIRK[kind], at = xyz(o.at, {});
-    const rig = F.heli(kind === 'director' ? 'gardener' : kind, { big: kind === 'director', rpm: 1, H: S.H });
+    const rig = F.heli(kind === 'director' ? 'gardener' : kind, { big: kind === 'director', rpm: 1, H: S.H, q: S.q });
     const e = { id: ++_eid, air: true, kind, tag: o.tag || null, faction: o.faction || K.faction, ai: o.ai || (kind === 'news' ? 'flee' : 'hunt'), hostile: o.hostile !== undefined ? !!o.hostile : kind !== 'news',
       rig, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, h: at.h || 0, pit: 0, rol: 0, yawV: 0, hp: (o.hp || K.hp) * F.diff.hp, maxHp: (o.hp || K.hp) * F.diff.hp, alive: true, cy: K.cy * (kind === 'director' ? 1.28 : 1), r: rig ? rig.r : 4,
       speed: o.speed || K.speed, acc: K.acc, st: 'in', stT: 0, orbA: rnd() * TAU, rad: 170 + rnd() * 90, fireT: 2 + rnd() * 2, burst: 0, tele: 0, rkT: 6 + rnd() * 4, expo: 0, avoid: 0, avT: 0, avY: 0, avS: 1, phase: 1, path: o.path || null, pi: 0,
@@ -1546,7 +1553,7 @@
     const tgt = a || (S.padTasks.find(p => !p.done)) || (S.hoverT.find(h => !h.done)) || null;
     if (tgt && !S.frozen && S.o.hud !== false) { pts[0].set(S.p.x, S.p.y + 2, S.p.z); pts[1].set(tgt.x, tgt.y + (a ? 0 : 3), tgt.z); np = 2; if (a && b) { pts[2].set(b.x, b.y, b.z); np = 3; } }
     let L = 0; for (let i = 1; i < np; i++) L += pts[i].distanceTo(pts[i - 1]);
-    const n = Math.min(R.sprites.length, S.q === 'low' ? 9 : S.q === 'med' ? 14 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
+    const n = Math.min(R.sprites.length, S.q === 'low' ? 9 : S.q === 'med' ? 10 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
     if (np >= 2) { let acc = R.ph * step; for (let i = 1; i < np && k < n; i++) { const l = pts[i].distanceTo(pts[i - 1]); while (acc < l && k < n) { const s = R.sprites[k++], t = acc / l; s.position.lerpVectors(pts[i - 1], pts[i], t); const d = s.position.distanceTo(S.H.camera.position); const sc = clamp(d * 0.012, 0.5, 6) * (i === 1 && acc < 12 ? acc / 12 : 1); s.scale.set(sc, sc, 1); s.visible = d > 6; acc += step; } acc -= l; } }
     for (; k < R.sprites.length; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
   }
@@ -2146,7 +2153,7 @@
     const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z), lead = d / 850, f = e.figs ? e.figs.find(q => q.alive) : null;
     const tx = (f ? f.x : e.x) + (e.vx || 0) * lead, ty = (f ? f.y + 1.1 : e.y + e.cy) + (e.vy || 0) * lead, tz = (f ? f.z : e.z) + (e.vz || 0) * lead;
     const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, yT = Math.atan2(tx - cx, tz - cz), pT = Math.atan2(ty - cy, hyp(tx - cx, tz - cz));
-    const ey = wrap(yT - C.yaw), ep = pT - C.pitch; C.yaw = wrap(C.yaw + clamp(ey, -2.6 * dt, 2.6 * dt)); C.pitch = clamp(C.pitch + clamp(ep, -2 * dt, 2 * dt), -1.25, 0.75);
+    const ey = wrap(yT - C.yaw), ep = pT - C.pitch - (C.pOff || 0); C.yaw = wrap(C.yaw + clamp(ey, -2.6 * dt, 2.6 * dt)); C.pitch = clamp(C.pitch + clamp(ep, -2 * dt, 2 * dt), -1.25, 0.75);
     if (S.ctl && S.seat === 'pilot' && hyp(S.ctl.vx, S.ctl.vz) < 30) S.ctl.h = Math.atan2(tx - P.x, tz - P.z);
     const err = Math.abs(ey) + Math.abs(ep), tol = Math.max(0.012, (e.r || 2) * 1.6 / Math.max(1, d)), on = err < tol; B.on = on ? B.on + dt : 0;
     const g = S.seat === 'pilot' ? S.gunP : S.gunG;
@@ -2170,7 +2177,7 @@
     const scene = world.scene, at = xyz(o.at || { x: 0, y: undefined, z: 0, h: 0 }, {});
     const own0 = F._own.length; // what the session makes from here on (the heli it builds included) is freed at close
     let rig = o.heli && o.heli.group ? o.heli : null, ownRig = false, rigParent0 = null;
-    if (!rig) { rig = F.heli(typeof o.heli === 'string' ? o.heli : 'nesher', { H, rpm: 0 }); ownRig = true; } else rigParent0 = rig.group.parent || null;
+    if (!rig) { rig = F.heli(typeof o.heli === 'string' ? o.heli : 'nesher', { H, rpm: 0, q }); ownRig = true; } else rigParent0 = rig.group.parent || null;
     if (rig.group.parent !== scene) { if (rig.group.parent) rig.group.parent.remove(rig.group); scene.add(rig.group); }
     const c0 = H.camera;
     S = { H, o, world, ownWorld, scene, rig, ownRig, rigParent0, rigXf0: rigParent0 ? { p: rig.group.position.clone(), r: rig.group.rotation.clone() } : null, q, cap: CAPS[q], fx: null, own0,
