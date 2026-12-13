@@ -951,7 +951,9 @@ vec3 lite = texture2D( tLite, cuv ).rgb;
 float kF = smoothstep( uNear * 0.35, uNear * 1.1, dist );
 vec3 glow = ( lite.r * vec3( 1.0, 0.42, 0.1 ) * 0.36 + lite.g * vec3( 0.85, 0.8, 0.7 ) * 0.16 + lite.b * vec3( 1.0, 0.62, 0.3 ) * 0.22 ) * lkLamp;
 gE += glow * mix( clamp( col * 3.0, 0.0, 1.0 ) * 0.5, vec3( 1.0 ), kF );
-diffuseColor.rgb = col;
+// at night (the lamps full on) the moon on pale lots, plazas and pavements read as snow from the air: the ground's albedo
+// drops to ~45 % (the asphalt barely changes; the lamp pools and the bake's glow above are emissive and keep their light)
+diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smoothstep( 0.12, 0.3, max( col.r, max( col.g, col.b ) ) ) * ( 1.0 - smoothstep( 1.0, 6.0, vW.y ) ) );   // the basin only (the hills keep their moonlight)
 `;
   function groundMat() {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
