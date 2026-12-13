@@ -23,6 +23,10 @@
    helps (yard: the wash at golden hour, tower: downtown at dusk, orchid: the hills at night) or over black.
    An AIR step without window.HSky4 (or HSky4.open() -> false) plays a holding card ("in the air: <segment>", what happens
    there, a film of the city behind it) and continues after ~6 s. Any module missing / refusing to open does the same.
+   The same holding card when HSky4 hands the segment back (onDone({ skipped: true, reason }), at any time) and, as a watchdog,
+   when HSky4.phase is still 'loading' 20 s after open (real time or the frame's own time, whichever runs faster; the pause
+   menu does not count): the story closes HSky4 itself. Once per open, whichever comes first (this.sky = { cp, run, wait,
+   skip } while one runs; this.skySkipped[cp] remembers it, so the outro's arrival plays when the escape was a card).
 
    API AS BUILT
    HCrewStory4.preload(H, prog) -> Promise   HHD + HReal + HLAKit.load + HLA.build(H, { preset: 'dawn', q: H.q }) behind the
@@ -42,7 +46,12 @@
                lose(kind) (the current module's lose()), debug() -> { step, cp, mod, save, playT, ... }
    saved state (localStorage, the story's only keys): kotc_crew4_cp = JSON { v: 1, cp, loadouts, unlocked, stats, medal,
      best, seen, steps (seconds per checkpoint), t (play seconds) }; kotc_crew4_done = '1'; kotc_crew4_best = best score.
-     Modules never touch localStorage. kotc_crew4_cp is written when a step starts and removed at the results.
+     Modules never touch localStorage. kotc_crew4_cp is written when a step starts and removed at the results; persist()
+     rewrites it mid-step (same checkpoint; the retries so far, the play time, the step's seconds so far) on every fail card,
+     every 15 s of play and at stop() (quit), so quitting and continuing keeps the retries and the time (the score's -250 a
+     retry and the 4-retries ending cannot be dodged). load() cleans every field (clean(o): wrong types, unknown weapons, NaN
+     fall back to fresh()'s); bestScore() reads kotc_crew4_best as a non-negative integer (a bad value is rewritten at the
+     next results). clearHud() empties HHud's objective / help / prompt / banner / toasts at quit and under the continue card.
    rigs: made once per run: HModels.person(id) (plain) and HModels.person(id, { outfit: 'combat' }) for the five, ONE Gefen
      HModels.person('gefen', { outfit: 'combat' }) (the HD scan when HHD is ready) whose rig.setKitLA(on) is switched per
      step (plain in land / cruise / garage / outro), HModels.person('sunny'); lent to every module (members[].rig / crew)
@@ -239,7 +248,7 @@
   const STEP_CP = { land: 'land', cruise: 'cruise', garage: 'garage', deal: 'yard', yardFight: 'yard', river: 'river', tower: 'tower', takeoff: 'heli', dogfight: 'heli',
     airwar: 'war', orchid: 'orchid', lift: 'lift', escape: 'escape', outro: 'outro', results: 'outro' };
   const FIRST = { land: 'land', cruise: 'cruise', garage: 'garage', yard: 'deal', river: 'river', tower: 'tower', heli: 'takeoff', war: 'airwar', orchid: 'orchid', lift: 'lift', escape: 'escape', outro: 'outro' };
-  const CLOCK = { land: '06:30', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
+  const CLOCK = { land: '06:20', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
   const AIR = { heli: 'takeoff', war: 'airwar', lift: 'lift', escape: 'escape' };
   const KEY_CP = 'kotc_crew4_cp', KEY_DONE = 'kotc_crew4_done', KEY_BEST = 'kotc_crew4_best';
   const BASE_UNLOCKED = window.HGun && HGun.LOADOUT && HGun.LOADOUT.unlocked ? HGun.LOADOUT.unlocked.slice() : [];
@@ -285,7 +294,7 @@
     begin(H, free) {
       this.stop();
       this.H = H; this.active = true; this.run++;
-      this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.cur = null; this.failing = false; this.skipFn = null; this.shot = null; this.sceneTick = null; this.props = [];
+      this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.cur = null; this.failing = false; this.skipFn = null; this.shot = null; this.sceneTick = null; this.props = []; this.sky = null; this.skySkipped = {};
       this.mod = { preUpdate: dt => this.pre(dt), update: dt => this.tick(dt) };
       (H.mods || (H.mods = [])).unshift(this.mod);
       HMission.allowCrime = false; HMission.mode = 'story'; this.mode = 'story';
@@ -306,7 +315,8 @@
     },
     stop() {
       const H = this.H;
-      this.run++; this.jobs = []; this.skipFn = null; this.shot = null; this.sceneTick = null; this.failing = false;
+      if (this.active) { try { this.persist(); } catch (e) { console.error(e); } this.clearHud(); }
+      this.run++; this.jobs = []; this.skipFn = null; this.shot = null; this.sceneTick = null; this.failing = false; this.sky = null;
       this.closeMods();
       this.clearProps();
       if (window.HLAKit && HLAKit.sayClear) { try { HLAKit.sayClear(); } catch (e) {} }
@@ -343,10 +353,42 @@
     fresh() { return { v: 1, cp: 'land', loadouts: {}, unlocked: [], stats: { shots: 0, hits: 0, kills: { jackal: 0, cobra: 0, gardener: 0 }, air: 0, downs: 0, retries: 0, podHp: null, crate: 0 }, medal: null, best: null, seen: {}, steps: {}, t: 0 }; },
     load() {
       const s = ls.get(KEY_CP); if (!s) return null;
-      try { const o = JSON.parse(s); if (!o || o.v !== 1 || CPS.indexOf(o.cp) < 0) return null; const f = this.fresh(); o.stats = Object.assign(f.stats, o.stats || {}); o.stats.kills = Object.assign({ jackal: 0, cobra: 0, gardener: 0 }, o.stats.kills || {}); return Object.assign(f, o); } catch (e) { return null; }
+      let o = null; try { o = JSON.parse(s); } catch (e) { return null; }
+      if (!o || typeof o !== 'object' || o.v !== 1 || CPS.indexOf(o.cp) < 0) return null;
+      try { return this.clean(o); } catch (e) { console.error(e); return null; }
     },
+    // a loaded save, field by field: what is not the type fresh() makes falls back to fresh()'s value (a hand-edited or an older
+    // save must never reach a module as null / a string / an unknown weapon)
+    clean(o) {
+      const f = this.fresh(), isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+      const num = (v, d, lo, hi) => { const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? +v : NaN; return Number.isFinite(n) ? clamp(n, lo === undefined ? 0 : lo, hi === undefined ? 1e9 : hi) : d; };
+      const W = window.HGun && HGun.W, gun = n => typeof n === 'string' && n.length < 40 && (!W || !!W[n]);
+      f.cp = o.cp;
+      if (isObj(o.loadouts)) for (const id of IDS) { const L = o.loadouts[id]; if (Array.isArray(L)) { const l = L.filter(gun).slice(0, 4); if (l.length) f.loadouts[id] = l; } }
+      if (Array.isArray(o.unlocked)) for (const w of o.unlocked) if (gun(w) && f.unlocked.indexOf(w) < 0) f.unlocked.push(w);
+      const st = isObj(o.stats) ? o.stats : {}, fs = f.stats;
+      for (const k of ['shots', 'hits', 'air', 'downs', 'retries', 'crate']) fs[k] = Math.round(num(st[k], 0));
+      if (fs.hits > fs.shots) fs.hits = fs.shots;
+      const kl = isObj(st.kills) ? st.kills : {}; for (const k of ['jackal', 'cobra', 'gardener']) fs.kills[k] = Math.round(num(kl[k], 0));
+      fs.podHp = st.podHp === null || st.podHp === undefined ? null : num(st.podHp, null, 0, 1);
+      f.medal = ['gold', 'silver', 'bronze'].indexOf(o.medal) >= 0 ? o.medal : null;
+      if (isObj(o.best)) { const b = o.best, sc = num(b.score, null), tm = num(b.time, null); if (sc !== null || tm !== null) f.best = { time: tm === null ? 0 : tm, medal: ['gold', 'silver', 'bronze', 'none'].indexOf(b.medal) >= 0 ? b.medal : 'none', score: sc === null ? 0 : sc, acc: num(b.acc, 0, 0, 1) }; }
+      if (isObj(o.seen)) for (const k of CPS) if (o.seen[k] === true) f.seen[k] = true;
+      if (isObj(o.steps)) for (const k of CPS) { const v = num(o.steps[k], null); if (v !== null) f.steps[k] = Math.round(v); }
+      f.t = num(o.t, 0);
+      return f;
+    },
+    bestScore() { const n = parseInt(ls.get(KEY_BEST) || '0', 10); return Number.isFinite(n) && n > 0 ? n : 0; },
     setSave(s) { this.save = s; this.baseT = (s.t || 0) - this.playT; this.unlocks(); },
-    store(cp) { const s = this.save; if (!s) return; s.cp = cp; s.t = Math.round(s.t || 0); ls.set(KEY_CP, JSON.stringify(s)); },
+    store(cp) { const s = this.save; if (!s) return; s.cp = cp; s.t = Math.round(s.t || 0); ls.set(KEY_CP, JSON.stringify(s)); this.persistT = this.playT; },
+    // mid-step: the save as it stands (the retries counted so far, the play time, this step's seconds so far) without moving the
+    // checkpoint, so quitting and continuing cannot wipe either; on a fail card, at quit (stop) and every 15 s of play
+    persist() {
+      const s = this.save; this.persistT = this.playT;
+      if (!this.active || !s || !this.cp || this.cp === 'land' || s.cp !== this.cp || this.step === 'results' || this.contOn) return;
+      const o = JSON.parse(JSON.stringify(s)); o.t = Math.round(o.t || 0); o.steps[this.cp] = Math.round((o.steps[this.cp] || 0) + Math.max(0, this.playT - (this.t0 || 0)));
+      ls.set(KEY_CP, JSON.stringify(o)); this.persistT = this.playT;
+    },
     savedLabel() { const s = this.load(); return s && s.cp && s.cp !== 'land' ? CLOCK[s.cp] + ' · ' + this.stepName(s.cp) : ''; },
     tip() { const tch = typeof Input !== 'undefined' && Input.touchMode, n = 1 + Math.floor(Math.random() * 4); return t(n === 2 && tch ? 'c4_tip2T' : 'c4_tip' + n); },
     setStep(id) { this.step = id; if (typeof HMission !== 'undefined') HMission.step = id; },
@@ -666,15 +708,27 @@
       this.holdBlack(); this.syncT();
       // the POD's condition goes from the lift into the escape (HSky4 keeps it per page; from a saved checkpoint it comes from the save)
       const pod = cp === 'escape' && this.save && typeof this.save.stats.podHp === 'number' ? this.save.stats.podHp : undefined;
+      // HSky4 could not run the segment (open() -> false, onDone({ skipped }) at any time, or still 'loading' after the watchdog's
+      // 20 s): close it, the step's holding card, then on. Once per open, whichever comes first.
+      let handed = false;
+      const skip = why => {
+        if (handed || run !== this.run) return; handed = true; this.sky = null; this.cur = null;
+        if (why) console.warn('HCrewStory4: ' + cp + ' plays its holding card (' + why + ')');
+        (this.skySkipped || (this.skySkipped = {}))[cp] = true;
+        try { if (S.active) S.close({ black: true }); } catch (e) { console.error(e); }
+        this.holdBlack(); HHud.setObjective && HHud.setObjective('', []); HHud.fade(1, 0); this.holdCard(cp, 6, () => this.finish(cp));
+      };
       let ok = false;
       try {
         ok = S.open(H, { seg, crew: this.crew('combat'), aboard, seat: 'pilot', quality: H.q, seen: this.seen(cp), podHp: pod, titled: cp !== 'lift',
           onEvent: ev => { if (run !== this.run || !ev) return; if ((ev.type === 'phase' && ev.phase === 'dogfight') || ev.type === 'dogfight') this.setStep('dogfight'); },
           // HSky4 fades to black itself (1.1 s) and closes with { black: true } before onDone: no second fade, straight on
-          onDone: r => { if (run !== this.run) return; this.cur = null; this.bank(cp, r || {}, 'sky'); const live = S.active; HHud.fade(1, live ? 0.5 : 0); this.at(live ? this.k(0.6) : 0, () => { try { S.close({ black: true }); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
-          onFail: (kind, retry) => { if (run !== this.run) return; this.failCard(kind, retry); } });
+          onDone: r => { if (run !== this.run || handed) return; if (r && r.skipped) { skip('skipped: ' + (r.reason || '?')); return; } handed = true; this.sky = null; this.cur = null; if (this.skySkipped) delete this.skySkipped[cp]; this.bank(cp, r || {}, 'sky'); const live = S.active; HHud.fade(1, live ? 0.5 : 0); this.at(live ? this.k(0.6) : 0, () => { try { S.close({ black: true }); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
+          onFail: (kind, retry) => { if (run !== this.run || handed) return; this.failCard(kind, retry); } });
       } catch (e) { console.error(e); ok = false; }
-      if (!ok) { try { S.close({ black: true }); } catch (e) {} this.holdBlack(); this.holdCard(cp, 6, () => this.finish(cp)); return; }
+      if (!ok) { skip(); return; }
+      if (handed) return;
+      this.sky = { cp, run, wait: 0, skip };   // the watchdog (tick): HSky4.phase 'loading' for 20 s of real time -> skip
       this.modOpened(cp, S);
     },
     // no module for this step (or it would not open): a card over a film of the city, then on
@@ -800,7 +854,7 @@
       this.music('la_dawn', 0);
       const score = this.score(), tm = Math.round(s.t || 0);
       let best = 0, isNew = false;
-      ls.set(KEY_DONE, '1'); best = +(ls.get(KEY_BEST) || 0); if (score > best) { ls.set(KEY_BEST, String(score)); isNew = best > 0; }
+      ls.set(KEY_DONE, '1'); best = this.bestScore(); if (score > best || String(best) !== ls.get(KEY_BEST)) ls.set(KEY_BEST, String(Math.max(score, best))); if (score > best) isNew = best > 0;
       ls.del(KEY_CP);
       this.lastResult = { score, time: tm, stats: JSON.parse(JSON.stringify(st)), medal: s.medal, steps: Object.assign({}, s.steps) };
       const acc = st.shots > 0 ? Math.round(100 * st.hits / st.shots) : 0, L = x => this.ltr(x);
@@ -839,7 +893,7 @@
     /* ======================================================================= fail card / continue card */
     failCard(kind, retry) {
       const $ = this.$, run = this.run; if (!$) { if (retry) retry(); return; }
-      if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1;
+      if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1; this.persist();
       this.failing = true;
       // HSky4's 'friendLost' is Sunny's garage (airwar's convoy job); the other kinds read as they are
       const key = kind === 'friendLost' && this.step === 'airwar' ? 'c4_f_garage' : 'c4_f_' + (['wipe', 'crash', 'podLost', 'timeout', 'friendLost', 'wreck'].indexOf(kind) >= 0 ? kind : 'other');
@@ -853,7 +907,7 @@
     },
     contCard() {
       const $ = this.$, s = this.save; if (!$) { this.go(s.cp); return; }
-      this.holdBlack(); HHud.fade(0, 0);
+      this.holdBlack(); this.clearHud(); HHud.fade(0, 0);
       $.contS.textContent = CLOCK[s.cp] + ' · ' + this.stepName(s.cp); $.cont.classList.add('on');
       this.contOn = true;
       setTimeout(() => { try { if (this.$ && this.contOn) this.$.contY.focus(); } catch (e) {} }, 60);
@@ -878,12 +932,21 @@
       const H = this.H, rdt = H && H.timeScale > 0.05 ? dt / H.timeScale : dt; this._dt = rdt;
       this.clockT += rdt; this.playT += rdt;
       if (this.save && this.step !== 'results' && !this.contOn) this.save.t = this.baseT + this.playT; else this.baseT = (this.save ? this.save.t || 0 : 0) - this.playT;
+      if (this.playT - (this.persistT || 0) >= 15) this.persist();
       if (this.jobs.length) {
         const due = this.jobs.filter(j => j.t <= this.clockT); if (due.length) { this.jobs = this.jobs.filter(j => j.t > this.clockT); for (const j of due) if (j.run === this.run) { try { j.fn(); } catch (e) { console.error(e); } } }
       }
       // the step ids inside a module
       if (this.step === 'deal' && window.HYard && HYard.active && ['fight', 'boss', 'crate', 'exit', 'done'].indexOf(HYard.phase) >= 0) this.setStep('yardFight');
       if (this.step === 'takeoff' && window.HSky4 && HSky4.active && HSky4.phase === 'dogfight') this.setStep('dogfight');
+      // the sky watchdog: 20 s, real time or the frame's own (unscaled) time, whichever runs faster; a frame's real share is capped
+      // at 0.25 s and nothing counts while the game is paused (no tick), so a hidden tab or the pause menu does not set it off
+      const sk = this.sky, now = performance.now(), real = this._rt ? Math.min(0.25, Math.max(0, (now - this._rt) / 1000)) : 0; this._rt = now;
+      if (sk) {
+        if (sk.run !== this.run) this.sky = null;
+        else if (window.HSky4 && HSky4.active && HSky4.phase === 'loading') { sk.wait += Math.max(real, rdt); if (sk.wait >= 20) sk.skip('still loading after 20 s'); }
+        else sk.wait = 0;
+      }
       if (this.T.bot || this.T.fast) this.syncT();
     },
 
@@ -922,6 +985,8 @@
     },
 
     /* ======================================================================= UI: cards, letterbox, skip, fail, continue, results */
+    // the HUD a quit session may have left (a module's objective panel, help line, prompt, banner, toasts)
+    clearHud() { try { if (HHud.setObjective) HHud.setObjective('', []); HHud.help(''); HHud.prompt(); if (HHud.hideBanner) HHud.hideBanner(); const ts = HHud.$ && HHud.$.toasts; if (ts) ts.textContent = ''; } catch (e) {} },
     cine(on) { if (HHud.el) HHud.el.classList.toggle('c4-cine', !!on); if (this.$) this.$.root.classList.toggle('cine', !!on); },
     card(cp, sec) {
       const $ = this.$; if (!$) return; const run = this.run;

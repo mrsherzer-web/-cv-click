@@ -18,7 +18,9 @@
    - land: the dawn over the basin (night lights fading: the basin, THE 99's streams, the sign), the title, the jet's approach
      cut between the long lens, the cockpit, the wing, the runway's edge and the roll-out (HLA.jetPath + world.jet.move), the
      taxi onto the stand, Sunny's van crossing the apron (her name card), the door and the airstair, the six down the stairs,
-     the meet (singles / two-shots / the group), boarding the van, the van driving off -> 'cruise'.
+     the meet (singles / two-shots / the group), boarding the van, the van driving off -> 'cruise'. The title ("LOS ANGELES",
+     chapter · mission · 06:20) sits on the low pass up THE 99 toward downtown (C.fwy, ~12-17 s), THE 99's caption after it;
+     sup() captions keep their own time (a newer caption is not hidden by an older one's timer).
    - bridge(cp, then): a short film for every checkpoint between two modules (yard: the drive to the yard at 17:00; river:
      Tooth on the Jackals' radio over the wash; tower: the reveal of COBRA TOWER at sunset, a long crane-up; heli: NESHER on
      the pad in the golden hour, Ido in the cockpit; war: nightfall, the gangs' war seen from the air (HLA.skirmish), radio
@@ -105,7 +107,7 @@
 
   Object.assign(I18N.he, {
     // supers
-    c4f_sup1: 'לוס אנג׳לס · 06:12', c4f_sup2: 'כביש 99', c4f_sup3: 'אורכיד הילס', c4f_sup4: 'נמל התעופה ואן דורה',
+    c4f_sup1: 'לוס אנג׳לס · 06:20', c4f_sup2: 'כביש 99', c4f_sup3: 'אורכיד הילס', c4f_sup4: 'נמל התעופה ואן דורה',
     c4f_sunnyN: 'סאני וגה', c4f_sunnyR: 'מכונאית · מתקנת · נושה',
     // the approach (PA + the cabin)
     c4f_la1: 'גבירותיי ורבותיי, מתחילים בהנמכה ללוס אנג׳לס. השעה שש ועשרים, שמונה עשרה מעלות בחוץ, וחשבון הדלק נשלח לגפן.',
@@ -166,7 +168,7 @@
     c4f_bl1: 'הגג פתוח, התרמיל עולה. עידו, איפה אתה?', c4f_bl2: 'מעליך. תסתכל למעלה.', c4f_bl3: 'הוא חיכה כל החיים להגיד את המשפט הזה.',
   });
   Object.assign(I18N.en, {
-    c4f_sup1: 'LOS ANGELES · 06:12', c4f_sup2: 'THE 99', c4f_sup3: 'ORCHID HILLS', c4f_sup4: 'VAN DORA EXECUTIVE AIRPORT',
+    c4f_sup1: 'LOS ANGELES · 06:20', c4f_sup2: 'THE 99', c4f_sup3: 'ORCHID HILLS', c4f_sup4: 'VAN DORA EXECUTIVE AIRPORT',
     c4f_sunnyN: 'SUNNY VEGA', c4f_sunnyR: 'Mechanic · fixer · creditor',
     c4f_la1: 'Ladies and gentlemen, we have begun our descent into Los Angeles. Local time six twenty, eighteen degrees outside, and the fuel bill has been sent to Gefen.',
     c4f_la2: 'Who approved that announcement?',
@@ -480,9 +482,9 @@
     },
     // a caption on the film: a place / a name card (o.name = the big line, o.sub, o.side 'l' | 'r')
     sup(text, sub, sec, cls) {
-      const $ = this.$; if (!$ || !$.sup) return; const run = this.run;
+      const $ = this.$; if (!$ || !$.sup) return; const run = this.run, tok = this._supTok = (this._supTok || 0) + 1;   // a newer caption keeps its own time
       $.supT.textContent = text || ''; $.supS.textContent = sub || ''; $.sup.className = 'c4-sup on' + (cls ? ' ' + cls : '');
-      this.at(this.k(sec || 4), () => { if (this.$ && run === this.run) this.$.sup.classList.remove('on'); });
+      this.at(this.k(sec || 4), () => { if (this.$ && run === this.run && tok === this._supTok) this.$.sup.classList.remove('on'); });
     },
     supOff() { if (this.$ && this.$.sup) this.$.sup.classList.remove('on'); },
     // a plain mesh group of the story's own, freed with the props
@@ -627,10 +629,12 @@
       const beats = [
         go(C.basin, () => { jet.inside = 1; this.sup(t('c4f_sup1'), '', 5.5); }), { wait: 1.6 },
         vo('pilot', 'c4f_la1', { pa: true }), vo('gefen', 'c4f_la2'),
-        go(C.fwy, () => this.sup(t('c4f_sup2'), '', 4.5)), { wait: 0.4 }, vo('dolev', 'c4f_la3'),
-        go(C.sign, () => this.sup(t('c4f_sup3'), '', 4.5)), { wait: 0.3 }, vo('nehorai', 'c4f_la4'), vo('gefen', 'c4f_la5'),
-        go(C.tele, () => { jet.mode = 'path'; jet.t = 0; jet.inside = 0; const d = est(['c4f_la6', 'c4f_la7']) + 1.2; jet.rate = clamp(8.4 / d, 0.75, 1.1); jet.j1 = 8.6; this.title(true); this.music('la_dawn', 1); }),
-        { wait: 0.8 }, vo('yoav', 'c4f_la6'), vo('gefen', 'c4f_la7'), { wait: 0.5, fn: () => this.title(false) },
+        // the title on the low pass up THE 99 toward downtown (the towers at the end of the freeway's light streams), the film's best
+        // city shot; it fades before the cut to the sign; the road's own name card comes after it
+        go(C.fwy, () => { this.title(true); this.music('la_dawn', 1); this.at(this.k(4.6), () => { if (run === this.run) this.title(false); }); this.at(this.k(5.6), () => { if (run === this.run) this.sup(t('c4f_sup2'), '', 3); }); }), { wait: 0.4 }, vo('dolev', 'c4f_la3'),
+        go(C.sign, () => { this.title(false); this.sup(t('c4f_sup3'), '', 4.5); }), { wait: 0.3 }, vo('nehorai', 'c4f_la4'), vo('gefen', 'c4f_la5'),
+        go(C.tele, () => { jet.mode = 'path'; jet.t = 0; jet.inside = 0; const d = est(['c4f_la6', 'c4f_la7']) + 1.2; jet.rate = clamp(8.4 / d, 0.75, 1.1); jet.j1 = 8.6; }),
+        { wait: 0.8 }, vo('yoav', 'c4f_la6'), vo('gefen', 'c4f_la7'), { wait: 0.5 },
         go(C.nose, () => { jet.t = 8.6; jet.inside = 1; jet.j1 = 12.4; const d = est(['c4f_la8', 'c4f_la9']) + 0.3; jet.rate = clamp(3.8 / d, 0.45, 1); }),
         vo('hadar', 'c4f_la8'), vo('ido', 'c4f_la9'),
         go(C.wing, () => { jet.t = Math.max(jet.t, 12.0); jet.rate = 1; jet.j1 = 22; jet.inside = 0.5; }), { wait: 2.5 },
@@ -730,8 +734,8 @@
       const sling = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x23262a })); sling.frustumCulled = false; this.own(sling);
       const hv = new T.Vector3(), rv = new T.Vector3();
       // parked: HSky4's escape set the POD down on this deck in the night ('deck' film): at first light NESHER stands on the pad, rotor
-      // still, the POD beside it, and the six come out. Without HSky4 (a holding card played the escape) NESHER brings the POD in here.
-      const parked = !!(window.HSky4 && HSky4.open);
+      // still, the POD beside it, and the six come out. Without HSky4, or when the escape was a holding card (this.skySkipped.escape), NESHER brings the POD in here.
+      const parked = !!(window.HSky4 && HSky4.open) && !(this.skySkipped && this.skySkipped.escape);
       const hs = { p: [0, 0, 0], h: -0.68, pitch: 0, roll: 0, rpm: 1, podY: PY + 20, slung: !parked, down: parked, landed: parked, door: 0, doorGo: false };
       if (parked) { sling.visible = false; if (pod) { pod.group.position.set(POD.x, PY, POD.z); pod.group.rotation.y = 0; } hs.podY = PY; }
       const P1 = [[600, 112, 2958], [528, 78, 3056], [436, 46, 3160], [POD.x, 40, POD.z]];
@@ -920,7 +924,7 @@
     }`;
   Object.assign(S4, {
     results() {
-      let prev = 0; try { prev = +(localStorage.getItem('kotc_crew4_best') || 0); } catch (e) {}
+      const prev = this.bestScore ? this.bestScore() : 0;
       this.supOff();
       ORIG.results.call(this);
       const el = document.getElementById('hresults'), R = this.lastResult; if (!el || !R || !el.classList.contains('c4-res')) return;
