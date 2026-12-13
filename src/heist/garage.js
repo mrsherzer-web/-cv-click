@@ -1197,6 +1197,8 @@ const HGarage = (function () {
       const u = HGun.use({ x: g[1][0], z: g[1][2], r: g[2], label: tx(key), bot: false, tag: 'gag', can: () => !RUN.busy && !BENCH.on && M.phase !== 'course' && !(g[0] === 'van' && M.phase === 'leave'), onUse: (m) => { const lines = g[3](m && m.id ? m.id : curId()); if (lines && lines.length && !RUN.busy) RUN2.run(lines); M.stats.gags[g[0]] = (M.stats.gags[g[0]] | 0) + 1; } });
       if (u) M._uses.push(u); } }
   function roamGo() { HGun.peace(true); HGun.freeze(false); HGun.cam(null); releaseAll(); music('la_day', 0); M._radio = true;
+    // the film leaves the player at the van's side door: put him a step clear of it, facing the plan wall (else the camera starts in the van's panel)
+    { const a = cur(); if (a && hyp(a.x + 6.75, a.z - 16.2) < 4.6) { const px = -5.6, pz = 9.9; try { HGun.teleport(a.id, px, pz, 0, facing(px, pz, -19.5, -4.1)); } catch (e) {} } }
     sunnyGo([SUNNY.wall[0], SUNNY.wall[1], facing(SUNNY.wall[0], SUNNY.wall[1], -19.5, -2)]);
     if (!M._wallUse) { M._wallUse = HGun.use({ x: -19.5, z: -4.1, r: 1.7, label: tx('gr_p_wall'), tag: 'wall', can: () => M.phase === 'roam' && !RUN.busy, onUse: () => { if (M.phase === 'roam') enter('plan'); } }); if (M._wallUse) M._uses.push(M._wallUse); }
     setObj('gr_o_title', [tx('gr_o_wall'), { t: tx('gr_o_roam') }], [-19.5, 0, -4.1], 1.2); }
