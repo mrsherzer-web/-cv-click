@@ -237,7 +237,7 @@ const HTower = (function () {
 
   /* ================================================================ the overlay: title card, floor banner, flash, the helicopter bar, skip, letterbox (DOM, class prefix tw) */
   const CSS = `
-  #tw-ui { position:absolute; inset:0; pointer-events:none; z-index:31; font-family: var(--body, "Rubik", system-ui, sans-serif); }
+  #tw-ui { position:absolute; inset:0; pointer-events:none; z-index:4; font-family: var(--body, "Rubik", system-ui, sans-serif); }
   #tw-ui .tw-card { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition: opacity .6s; }
   #tw-ui .tw-card.on { opacity:1; }
   #tw-ui .tw-card b { display:block; font: 900 64px/1 var(--title, "Secular One", "Rubik", system-ui); color:#7dff9a; letter-spacing:.06em; text-shadow: 0 3px 0 #06200e, 0 0 26px rgba(40,255,120,.45), 0 0 30px rgba(0,0,0,.7); }

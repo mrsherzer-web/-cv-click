@@ -286,8 +286,8 @@ const HYard = (function () {
 
   /* ================================================================ the overlay: title card, wave banner, boss bar, choices, skip (DOM, class prefix yd) */
   const CSS = `
-  #yd-ui { position:absolute; inset:0; pointer-events:none; z-index:31; font-family: var(--body, "Rubik", system-ui, sans-serif); }
-  #yd-ui .yd-card { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition: opacity .6s; }
+  #yd-ui { position:absolute; inset:0; pointer-events:none; z-index:4; font-family: var(--body, "Rubik", system-ui, sans-serif); }
+  #yd-ui .yd-card { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition: opacity .6s; padding:22px 64px; background:radial-gradient(ellipse at center, rgba(12,7,4,.5) 0, rgba(12,7,4,.32) 45%, rgba(12,7,4,0) 72%); }
   #yd-ui .yd-card.on { opacity:1; }
   #yd-ui .yd-card b { display:block; font: 900 64px/1 var(--title, "Secular One", "Rubik", system-ui); color:#f4a640; letter-spacing:.06em; text-shadow: 0 3px 0 #2a1406, 0 0 28px rgba(0,0,0,.65); }
   #yd-ui .yd-card i { display:block; margin-top:10px; font: 700 20px/1.2 inherit; font-style:normal; color:#f3eadc; letter-spacing:.12em; text-shadow: 0 2px 8px rgba(0,0,0,.8); }

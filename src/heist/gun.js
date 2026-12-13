@@ -87,6 +87,8 @@
      free in both languages; while HGun is open on touch the stage carries the class gn-touch and the subtitle box (the
      kit's .lk-sub too) is 600 px wide at most and sits 6 % left of centre, clear of AIM and USE. Touch buttons: FIRE (hold; drag it to aim), AIM (toggle), reload, weapon, grenade, crouch,
      roll, melee, ability, USE (shown at a use point), AUTO (auto-fire toggle), the crew strip (tap a face).
+     #gn-ui is at z-index 3: under the kit's subtitles (#lk-ui 5), the pause screen (5) and the arenas' own layers (4), so the
+     scope's black mask never covers a line (desktop or phone).
    THE BOT (T.bot)  fights from cover, reloads, swaps, revives, switches member when down, walks to the objective point and
      uses the use points there (also through links); after 5 stalled seconds it walks off to a nearby point and tries again.
    NOT AS THE SPEC SAYS  open() returns the HGun object (truthy), false when it cannot start; HGun is a core, so it has no
@@ -1812,7 +1814,7 @@
 
   /* ======================================================================= the combat HUD (DOM, 1280 x 720 logical px inside H.stage) + the touch buttons */
   const CSS = `
-  #gn-ui { position:absolute; inset:0; z-index:5; pointer-events:none; font-family:var(--body, Rubik, sans-serif); color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none; }
+  #gn-ui { position:absolute; inset:0; z-index:3; pointer-events:none; font-family:var(--body, Rubik, sans-serif); color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none; }
   #gn-ui[hidden] { display:none; }
   #gn-ui * { box-sizing:border-box; }
   #hhud.gn-on .hh-bl, #hhud.gn-on .hh-tr, #hhud.gn-on .hh-speed { display:none !important; }
