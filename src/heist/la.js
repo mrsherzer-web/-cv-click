@@ -115,7 +115,7 @@
   const PI = Math.PI, TAU = PI * 2, hyp = Math.hypot, EMPTY = Object.freeze({});
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k, sat = v => (v < 0 ? 0 : v > 1 ? 1 : v);
   const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-  const tx = (k, p) => { let s = (typeof t === 'function') ? t(k) : undefined; if (s === undefined || s === null) s = k; if (p) for (const n in p) s = s.replace('{' + n + '}', p[n]); return s; };
+  const tx = (k, p) => { let s = (typeof t === 'function') ? t(k) : undefined; if (s === undefined || s === null) s = k; if (p) for (const n in p) s = s.split('{' + n + '}').join(p[n]); return s; };
   const kit = () => (window.HLAKit && HLAKit.geo && HLAKit._r ? HLAKit : null);
   // deterministic integer hash -> [0, 1)
   function h2(i, j, s) { let h = (Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) + Math.imul((s | 0) + 1013, 2246822519)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }

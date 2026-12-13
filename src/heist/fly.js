@@ -188,8 +188,10 @@
   const wrap = a => { a = (a + PI) % TAU; if (a < 0) a += TAU; return a - PI; };
   const damp = (k, dt) => 1 - Math.exp(-k * dt), sstep = (a, b, x) => { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   const hyp = Math.hypot, rnd = Math.random, rs = () => rnd() * 2 - 1;
-  const tx = (k, p) => { let s = (typeof t === 'function') ? t(k) : undefined; if (s === undefined || s === null) s = k; if (p) for (const n in p) s = s.replace('{' + n + '}', p[n]); return s; };
-  const pick = (k, p) => { const a = tx(k, p).split('|'); return a[(rnd() * a.length) | 0]; };
+  // every {name} is filled (globally: a key with '|' alternatives carries the placeholder once per alternative)
+  const fill = (s, p) => { if (p) for (const n in p) s = s.split('{' + n + '}').join(p[n]); return s; };
+  const tx = (k, p) => { let s = (typeof t === 'function') ? t(k) : undefined; if (s === undefined || s === null) s = k; return fill(s, p); };
+  const pick = (k, p) => { const a = tx(k).split('|'); return fill(a[(rnd() * a.length) | 0], p); };
   const kit = () => (window.HLAKit && HLAKit._r && HLAKit.geo ? HLAKit : null);
   const sfxOK = n => !!(window.HAudio && HAudio.sfx && (!HAudio.sfxNames || HAudio.sfxNames.indexOf(n) >= 0));
   let TH = null; // THREE of the running renderer
