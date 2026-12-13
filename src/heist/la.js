@@ -1498,8 +1498,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   // 4X-GEF parked: an invented large-cabin business jet (pearl white, graphite belly and tail, gold pinstripe); nose toward heading h
   function jetInto(g, x, z, h) {
     g.push().tr(x, 0, z).ry(h);
-    const fus = []; for (let k = 0; k <= 14; k++) { const u = k / 14, zz = 15 - 29 * u, R0 = u < 0.12 ? 1.3 * Math.sqrt(u / 0.12) : u > 0.75 ? 1.3 * (1 - 0.7 * sstep(0.75, 1, u)) : 1.3, yc = 2.9 + (u > 0.75 ? 0.7 * sstep(0.75, 1, u) : 0) - (u < 0.1 ? 0.3 * (1 - u / 0.1) : 0); const ring = []; for (let j = 0; j <= 10; j++) { const a = j / 10 * TAU; ring.push([Math.cos(a) * R0, yc + Math.sin(a) * R0 * 1.05, zz]); } fus.push(ring); }
-    g.col('#f1f0ec').rm(0.3, 0.1).loft(fus, {}); g.col('#2c2e33').rm(0.4, 0.2);
+    const fus = []; for (let k = 0; k <= 14; k++) { const u = k / 14, zz = 15 - 29 * u, R0 = u < 0.12 ? Math.max(0.06, 1.3 * Math.sqrt(u / 0.12)) : u > 0.75 ? 1.3 * (1 - 0.7 * sstep(0.75, 1, u)) : 1.3, yc = 2.9 + (u > 0.75 ? 0.7 * sstep(0.75, 1, u) : 0) - (u < 0.1 ? 0.3 * (1 - u / 0.1) : 0); const ring = []; for (let j = 0; j <= 10; j++) { const a = j / 10 * TAU; ring.push([Math.cos(a) * R0, yc + Math.sin(a) * R0 * 1.05, zz]); } fus.push(ring); }
+    g.col('#f1f0ec').rm(0.3, 0.1).loft(fus, { cap0: true, cap1: true }); g.col('#2c2e33').rm(0.4, 0.2); // the nose ring is not a point (a zero ring gave NaN normals: a black disc) and both ends are capped
     g.quad([-1.33, 2.4, -6], [-1.33, 2.4, 9], [-1.33, 2.7, 9], [-1.33, 2.7, -6]).quad([1.33, 2.4, 9], [1.33, 2.4, -6], [1.33, 2.7, -6], [1.33, 2.7, 9]);
     g.col('#e8e6e0').rm(0.35, 0.1); g.quad([0, 2.1, 2.5], [-14, 2.6, -2.5], [-14, 2.62, -4.2], [0, 2.12, -3.5]).quad([0, 2.12, -3.5], [14, 2.62, -4.2], [14, 2.6, -2.5], [0, 2.1, 2.5]); g.quad([0, 2.12, -3.5], [-14, 2.62, -4.2], [-14, 2.6, -2.5], [0, 2.1, 2.5]).quad([0, 2.1, 2.5], [14, 2.6, -2.5], [14, 2.62, -4.2], [0, 2.12, -3.5]);
     g.col('#2c2e33').rm(0.4, 0.2); g.quad([0, 4.4, -11], [0, 9.2, -14.6], [0, 9.2, -12.8], [0, 4.4, -7.5]).quad([0, 4.4, -7.5], [0, 9.2, -12.8], [0, 9.2, -14.6], [0, 4.4, -11]);
@@ -1736,8 +1736,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   /* ======================================================================= the far airliners (three, on long straight lines with their lights) */
   function buildAirliners() {
     const K = kit(); if (!K) return; R.planes = [];
-    const g = K.geo(); const fus = []; for (let k = 0; k <= 10; k++) { const u = k / 10, zz = 22 - 44 * u, r0 = u < 0.1 ? 2.6 * Math.sqrt(u / 0.1) : u > 0.8 ? 2.6 * (1 - 0.75 * sstep(0.8, 1, u)) : 2.6, ring = []; for (let j = 0; j <= 8; j++) { const a = j / 8 * TAU; ring.push([Math.cos(a) * r0, Math.sin(a) * r0 + (u > 0.8 ? sstep(0.8, 1, u) * 1.5 : 0), zz]); } fus.push(ring); }
-    g.col('#e8eaec').rm(0.4, 0.2).loft(fus, {}); g.quad([0, -0.6, 4], [-19, 0.6, -6], [-19, 0.6, -9], [0, -0.6, -6]).quad([0, -0.6, -6], [19, 0.6, -9], [19, 0.6, -6], [0, -0.6, 4]).quad([0, -0.6, -6], [-19, 0.6, -9], [-19, 0.6, -6], [0, -0.6, 4]).quad([0, -0.6, 4], [19, 0.6, -6], [19, 0.6, -9], [0, -0.6, -6]);
+    const g = K.geo(); const fus = []; for (let k = 0; k <= 10; k++) { const u = k / 10, zz = 22 - 44 * u, r0 = u < 0.1 ? Math.max(0.1, 2.6 * Math.sqrt(u / 0.1)) : u > 0.8 ? 2.6 * (1 - 0.75 * sstep(0.8, 1, u)) : 2.6, ring = []; for (let j = 0; j <= 8; j++) { const a = j / 8 * TAU; ring.push([Math.cos(a) * r0, Math.sin(a) * r0 + (u > 0.8 ? sstep(0.8, 1, u) * 1.5 : 0), zz]); } fus.push(ring); }
+    g.col('#e8eaec').rm(0.4, 0.2).loft(fus, { cap0: true, cap1: true }); g.quad([0, -0.6, 4], [-19, 0.6, -6], [-19, 0.6, -9], [0, -0.6, -6]).quad([0, -0.6, -6], [19, 0.6, -9], [19, 0.6, -6], [0, -0.6, 4]).quad([0, -0.6, -6], [-19, 0.6, -9], [-19, 0.6, -6], [0, -0.6, 4]).quad([0, -0.6, 4], [19, 0.6, -6], [19, 0.6, -9], [0, -0.6, -6]);
     g.col('#2a4a8a').quad([0, 2, -14], [0, 10, -21], [0, 10, -18], [0, 2, -9]).quad([0, 2, -9], [0, 10, -18], [0, 10, -21], [0, 2, -14]);
     const geo = g.build(), r = rng(808);
     for (let k = 0; k < 3; k++) { const m = new TH.Mesh(geo, K.mat.paint); m.castShadow = false; m.userData.rlSkip = true; const grp = new TH.Group(); grp.add(m); grp.add(pointsOf([-19, 0.6, -7.5, ...RED, 1.6, 1, 0, 0, 19, 0.6, -7.5, ...GREEN, 1.6, 1, 0, 0, 0, -2.7, 0, ...RED, 1.8, 2, 0.3, 0, 0, 0.3, -22, ...WHITE, 1.4, 2, 0.7, 0]));
@@ -1908,7 +1908,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   /* ---- film: HLA.film(name, t seconds) -> one reused { pos: [x, y, z], look: [x, y, z], fov, subject, done, dur } (HFly.cam takes it as
      it is). Keyframes [x, y, z, lookX, lookY, lookZ] eased between; 'approach' also gives the jet's path down to the runway as subject. */
   const FILM = {
-    approach: { dur: 22, k: [[2860, 90, -560, 2950, 50, -380], [2880, 40, 120, 2950, 22, 200], [2880, 12, 480, 2950, 3, 520], [2905, 9, 860, 2950, 4, 700]] },
+    approach: { dur: 22, k: [[3300, 68, -640, 2950, 50, -380], [2880, 40, 120, 2950, 22, 200], [2880, 12, 480, 2950, 3, 520], [2905, 9, 860, 2950, 4, 700]] },
     downtown: { dur: 12, k: [[-260, 180, 260, 100, 140, -100], [60, 150, 230, 140, 170, -120], [330, 190, -40, 40, 150, -150]] },
     hills:    { dur: 12, k: [[-300, 520, -1500, -100, 380, -2850], [-560, 460, -2000, -700, 320, -2560], [-900, 420, -2300, -700, 330, -2560]] },
     port:     { dur: 12, k: [[-200, 160, 2600, 420, 20, 3200], [300, 90, 2860, 420, 16, 3200], [620, 60, 3050, 420, 18, 3200]] },
