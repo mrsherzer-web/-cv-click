@@ -1381,9 +1381,12 @@
   .rd-b { position:absolute; pointer-events:auto; touch-action:none; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(10,14,20,.42); color:#fff; font:800 15px/1 var(--body,sans-serif); padding:0; outline:none; -webkit-tap-highlight-color:transparent; text-shadow:0 1px 2px #000; }
   .rd-b.on { background:rgba(255,210,63,.45); border-color:#fff; } .rd-b.fire { background:rgba(190,30,20,.55); border-color:#ff9a8a; font-size:19px; } .rd-b.fire.on { background:rgba(255,70,50,.85); } .rd-b[hidden] { display:none; }
   #rd-ui.touch .rd-map { bottom:auto; top:12px; left:auto; right:84px; width:150px; height:150px; transform-origin:top right; } [dir="rtl"] #rd-ui.touch .rd-map { right:auto; left:84px; transform-origin:top left; }
-  #rd-ui.touch .rd-spd { right:auto; left:50%; bottom:10px; transform:translateX(-50%) scale(var(--u, 1)); transform-origin:bottom center; text-align:center; } #rd-ui.touch .rd-spd b { font-size:46px; }
-  #rd-ui.touch .rd-heat { right:auto; left:22px; bottom:auto; top:calc(30px + 120px * var(--u, 1)); text-align:left; transform-origin:top left; }
-  #rd-ui.touch .rd-help { top:auto; bottom:84px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
+  /* phone: the speed goes under the chips at the top centre (the bottom centre is the subtitles' band), on one line; the help sits above the subtitles */
+  #rd-ui.touch .rd-spd { right:auto; left:50%; bottom:auto; top:calc(16px + 30px * var(--u, 1)); transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; text-align:center; white-space:nowrap; }
+  #rd-ui.touch .rd-spd b { display:inline-block; vertical-align:middle; font-size:38px; } #rd-ui.touch .rd-spd small { display:inline-block; vertical-align:middle; margin-inline-start:6px; } #rd-ui.touch .rd-spd .lim { vertical-align:middle; }
+  #rd-ui.touch .rd-top { left:58%; gap:8px; } [dir="rtl"] #rd-ui.touch .rd-top { left:46%; } #rd-ui.touch .rd-top .hb { width:84px; } #rd-ui.touch .rd-top .chip { padding:3px 7px; } #rd-ui.touch .rd-top .hl { display:none; }
+  #rd-ui.touch .rd-heat { right:84px; bottom:auto; top:calc(22px + 168px * var(--u, 1)); width:150px; transform-origin:top right; } [dir="rtl"] #rd-ui.touch .rd-heat { right:auto; left:84px; text-align:left; transform-origin:top left; }
+  #rd-ui.touch .rd-help { top:auto; bottom:162px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, helpT: 0, mapT: 0, btn: {} };
   function injectCss() { if (document.getElementById('rd-css')) return; const s = document.createElement('style'); s.id = 'rd-css'; s.textContent = CSS; document.head.appendChild(s); }
