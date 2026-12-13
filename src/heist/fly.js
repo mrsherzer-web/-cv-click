@@ -936,6 +936,12 @@
      cine (a crash / a cut: orbits the helicopter), and HFly.cam(shot | fn) for the story */
   function camTick(dt, cam) {
     const C = S.cam, P = S.p, V = S.v, I = S.inp, Vs = scratch(), W = S.world, spd = hyp(V.x, V.z, V.y), H = S.H;
+    // a load on the sling (attached or pinned): the chase camera frames NESHER and the load together (C.ld eases 0..1 over ~1.5 s):
+    // the pivot drops half way down to the load when looking level (all the way down to it when looking 30+ deg up: the
+    // camera sinks to the load's height so both stay in frame) and 35 % toward it across, the camera pulls back by most of the
+    // cable and looks a little further down when level (the reticle is still the screen centre: the aim is unchanged)
+    const L_ = S.sl, ldOn = !!(L_ && L_.obj && (L_.state === 'attached' || L_.state === 'pinned'));
+    C.ld = C.snap ? (ldOn ? 1 : 0) : lerp(C.ld || 0, ldOn ? 1 : 0, damp(1.6, dt)); if (C.ld < 0.002 && !ldOn) C.ld = 0;
     if (!S.frozen) { C.yaw = wrap(C.yaw + I.lookX); C.pitch = clamp(C.pitch + I.lookY, -1.25, 0.75); }
     C.trauma = Math.max(0, C.trauma - dt * 1.4); const sk = C.trauma * C.trauma, t = S.time;
     const shx = sk * (Math.sin(t * 37) * 0.5 + Math.sin(t * 61) * 0.3) * 0.04, shy = sk * (Math.sin(t * 43 + 1) * 0.5 + Math.sin(t * 71) * 0.3) * 0.04;
@@ -948,14 +954,17 @@
       Vs.b.set(sh_.pos[0], sh_.pos[1], sh_.pos[2]); if (C.shotSnap) { cam.position.copy(Vs.b); C.shotSnap = false; } else cam.position.lerp(Vs.b, e); cam.lookAt(lp.x, lp.y, lp.z); setPlanes(cam, near, far, sh_.fov || 50); C.vis = 'shot'; return;
     }
     if (mode === 'chase') {
-      const lk = Math.min(1, spd / 50); Vs.b.set(P.x + V.x * 0.28, P.y + 3.4 + V.y * 0.1, P.z + V.z * 0.28);
+      let lx = 0, ly = 0, lz = 0, lD = 0;
+      if (C.ld > 0 && L_ && L_.obj) { const cyL = L_.p.y - (L_.hang || 0) - (L_.objH || 2) * 0.5; ly = clamp(P.y + 3.4 - cyL, 0, 45); lx = clamp(L_.p.x - P.x, -30, 30); lz = clamp(L_.p.z - P.z, -30, 30); lD = (L_.len || 12) * 0.75 + 3; }
+      const ldk = C.ld, pv = C.pitch, up = sat((pv + 0.12) / 0.62), dropK = 0.5 + 0.5 * up;
+      Vs.b.set(P.x + V.x * 0.28 + lx * 0.35 * ldk, P.y + 3.4 + V.y * 0.1 - ly * dropK * ldk, P.z + V.z * 0.28 + lz * 0.35 * ldk);
       if (C.snap) { C.tgt.copy(Vs.b); } else C.tgt.lerp(Vs.b, damp(9, dt));
-      const dist = (C.dist || 19) + spd * 0.13 + (S.slAttached ? 9 : 0), cp = Math.cos(C.pitch), dx = -Math.sin(C.yaw) * cp, dy = -Math.sin(C.pitch), dz = -Math.cos(C.yaw) * cp;
+      const dist = (C.dist || 19) + spd * 0.13 + Math.max(S.slAttached ? 9 : 0, lD * ldk), cp = Math.cos(pv), dx = -Math.sin(C.yaw) * cp, dy = -Math.sin(pv), dz = -Math.cos(C.yaw) * cp;
       // keep the camera out of walls: a ray from the target back to where it wants to be
       Vs.c.set(dx, dy + 0.12, dz).normalize(); let dd = dist; const r = W.ray(C.tgt, Vs.c, dist + 1.5); if (r) dd = Math.max(3.5, r.t - 1.5);
       C.dd = C.snap ? dd : (dd < C.dd ? dd : lerp(C.dd, dd, damp(2.5, dt)));
       const cx = C.tgt.x + Vs.c.x * C.dd, cz = C.tgt.z + Vs.c.z * C.dd; let cy = C.tgt.y + Vs.c.y * C.dd; const gy = W.ground(cx, cz) + 1.2; if (cy < gy) cy = gy;
-      cam.position.set(cx, cy, cz); Vs.eu.set(C.pitch + shy, C.yaw + PI + shx, 0, 'YXZ'); cam.quaternion.setFromEuler(Vs.eu);
+      cam.position.set(cx, cy, cz); Vs.eu.set(pv - 0.12 * ldk * (1 - up) + shy, C.yaw + PI + shx, 0, 'YXZ'); cam.quaternion.setFromEuler(Vs.eu);
       fov = 62 + 12 * sstep(12, 70, spd) + (S.boostFov || 0); C.vis = 'chase';
     } else if (mode === 'cockpit') {
       S.rig.group.updateMatrixWorld(true); (S.rig.eye || S.rig.group).getWorldPosition(Vs.b); cam.position.copy(Vs.b);
