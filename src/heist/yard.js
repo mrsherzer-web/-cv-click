@@ -870,7 +870,7 @@ const HYard = (function () {
   const MARKS = [[2.7, -2.9], [3.6, -0.7], [2.6, 1.5], [4.8, 2.4], [5.6, -2.2], [6.0, 0.6]];
   const FROM_ALL = [[-12, -36], [8, -36], [-46, -14], [-46, 22], [24, 36], [-14, 36]], FROM_N = [[-12, -36], [8, -36], [26, -36]], FROM_W = [[-46, -14], [-46, 22], [-14, 36]];
   const CAM = {
-    est: { pos: [80, 17, 31], look: [28, 1, -4], fov: 50, ease: 0 }, gate: { pos: [67.5, 2.1, -8.5], look: [55, 4.2, 0], fov: 42, ease: 2.6 },
+    est: { pos: [80, 17, 31], look: [28, 1, -4], fov: 50, ease: 0 }, gate: { pos: [67.5, 2.1, -8.5], look: [55, 6, 0], fov: 42, ease: 2.6 }, // the arch sign sits under the title card (look-12)
     wide: { pos: [9.8, 2.7, 7.2], look: [-1.5, 1.3, -1.5], fov: 46, ease: 0.6 }, tooth: { pos: [0.4, 1.78, 0.6], look: [-2.4, 1.85, -1.1], fov: 40, ease: 0.5 },
     crew: { pos: [-1.1, 1.7, -2.8], look: [3.6, 1.5, 0.2], fov: 42, ease: 0.5 }, gefen: { pos: [2.1, 1.72, 4.5], look: [4.8, 1.6, 2.4], fov: 38, ease: 0.5 },
     yard: { pos: [6.5, 5.6, 10.5], look: [-6, 1.6, -8], fov: 55, ease: 0.8 }, low: { pos: [-0.3, 0.85, 0.5], look: [-2.4, 2.0, -1.0], fov: 38, ease: 0.4 },
@@ -1057,7 +1057,9 @@ const HYard = (function () {
     try { if (K.load) K.load(H); } catch (e) {}
     const q = Y.q = opts.quality || H.q || 'high';
     const B = build(H, q); Y.scene = B.scene; Y.sp = B.sp; Y.art = B.art; Y._own = B.own; Y._scatter = B.scatter;
-    Y.look = K.look(Y.scene, 'noon', { shadow: { size: q === 'high' ? 52 : 42 } }); try { Y.look.set('golden', 240); } catch (e) {} // 17:00, sliding into the golden hour
+    // 17:00, sliding into the golden hour: the arena opens ~60 % of the way from noon to golden (the bridge film before it is
+    // golden, so the cut keeps its warm light; look-11) and reaches full golden ~100 s later, during the deal / the first wave
+    Y.look = K.look(Y.scene, 'noon', { shadow: { size: q === 'high' ? 52 : 42 } }); try { Y.look.set('golden', 240); Y.look.update(140, H.camera); } catch (e) {}
     try { Y.bd = K.backdrop(Y.scene, { from: PLAN.origin, height: 0, inner: 150 }); } catch (e) { Y.bd = null; }
     // the basin floor lies at y -0.6 and would roof over the wash (its bed is 9 m down): draw it first and let it write no depth,
     // so everything of the yard (the wash included) paints over it; the shared material is put back right after each draw
