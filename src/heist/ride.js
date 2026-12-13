@@ -17,7 +17,7 @@
    result (onDone, the 'done' event, HRide._last): { ok, time, retries, phase, stats, mode, hp }
    HRide.stats() -> { time, dist, topSpeed, shots, hits, kills, killsBy { player, ai, other }, bikes, cars, tech, riders, spawned, damage,
      rams, wrecks, gates, trolleys, yoav, reds, speeding, bumps, peds, wrongSide, sidewalk, timeouts, busPassed, cut, jumps, air, horns,
-     hp, phase, alive, mode, s, len }
+     parked (wash: how many times the player stopped the truck long enough for a call-out), hp, phase, alive, mode, s, len }
    HRide.freeze(on)  (input off, fight paused, the AI keeps the truck in its lane)   HRide.seat('driver'|'gunner', quiet)   HRide.setCrew(crew)
    HRide.cam(null | 'chase' | 'far' | 'hood' | 'gunner' | { pos: [x,y,z], look: [x,y,z], fov, ease, follow })  (follow: pos/look in the car's
      frame [left, up, forward])   HRide.hud(on)   HRide.objective() (re-sends the objective lines to HHud)
@@ -28,6 +28,7 @@
      'other'|'gate'|...), x, z, name } 'damage' { hp, amount, kind } 'wreck' { who: 'player', why, x, z } 'seat' { seat, who }
      'gate' { id: 'cp<i>' (a checkpoint every 350 m) | 'flood' (the gate came down), state } 'done' 'allDead' { tag } 'timeout' { tag | why }
      and also 'line' { who, key, text } 'phase' { phase } 'jump' { air } 'reset' { x, z, s } 'red' { x, z } (a red light run) 'use' { what }
+     'parked' { n, spawned, s } (wash: the player at the wheel made under 25 m of progress for 8 s; repeats every 16 s while stopped)
    wash tags: 'bikes1' 'bikes2' 'cars' 'cars2' 'tech' 'techB' (+ whatever HRide.spawn gets)
    tests: HRide.T = { fast, bot, god }   HRide.goto(phase)  (wash: ramp bikes cars scaffold tech tunnel gate outro; cruise: drive juice bus shoot
      arrive)   HRide.win()   HRide.lose('wreck'|'timeout')   HRide.shot(name | null)  (chase far hood gunner front side rear top low q34 wheel
@@ -53,6 +54,11 @@
      damage by part (rider / gunner / tyres / engine / body): smoke, fire, a tumbling, burning wreck. The pickup has a hull (S.hp 0..1); at 0
      it wrecks and, after autoReset seconds, goes back to the last checkpoint (retries++). Ido drives + Hadar on the MG; the player takes
      either seat (the AI does the other); Yoav and Gefen ride in the cab (Yoav snipes now and then); Nehorai and Dolev talk from the van.
+     Stopping does not end the chase: pursuers keep their slots on the truck (foeBrain), and when the player at the wheel stays parked
+     (under 25 m of new progress) for 8 s, Yoav calls it out (rd_stop1, then rd_stop2), the HUD warns (rd_go) and a 'stop' wave of bikes
+     (plus a free car from the second time) spawns 85 m behind, capped at 3 / 4 / 5 live pursuers on low / med / high; again every 16 s.
+     Nothing vanishes in view: dead wrecks and fallen riders are reclaimed or despawned only out of the camera's view (inView: within
+     140 m and 66 deg of the view axis) or after 30 s / 10 s, oldest first.
    Session-owner duties (it owns H.interior): world.update(dt, car, camera), look.update + exposure / grade / bloomTh copied each frame,
    fx.update. Every open ends with H.renderer.compile(scene, H.camera). Nothing allocates in the per-update code (scratch objects).
 
@@ -67,7 +73,9 @@
    - HUD: the ride draws its own panel (#rd-ui: seat / hp / foes chips, help line, speed, heat, minimap, crosshair, subtitles) and uses
      HHud only for setObjective, banner, prompt('') and help('') (cleared on open, as the ride has its own help line).
    - On touch the minimap disc sits in a top corner (top-left in Hebrew, top-right in English; clear of the move stick), as HFly does;
-     bottom-left on desktop.
+     bottom-left on desktop. Also on touch: the speed readout is at the top centre (desktop: bottom right), the seat / hp / foes chips are
+     slimmed and moved off the objective, the help line sits at bottom 162 px and the heat bar under the minimap's side, so none of them
+     covers the subtitle box (HLAKit's .lk-sub) or the touch buttons at 844x390 in he and en (s_hudlay.js: 0 overlaps).
    - Budgets (worst views of s_look.js, which include the gunner and cine shots; s_bud.js splits world / ride): high 298 calls / 1.35M
      tris / 8 rigs (wash), 219 / 1.26M / 21 (cruise); phone med 225 / 694k / 8 (wash), 173 / 613k / 17 (cruise); low 116 / 359k / 7
      (wash), 119 / 375k / 8 (cruise). On low the world alone is 334-341k triangles in those views, so the frame is over 350k; the ride's
@@ -94,7 +102,7 @@
     rd_o_wash: 'בריחה דרך הוואדי', rd_o_wash1: 'תשאירו את התנים מאחור', rd_o_wash2: 'למנהרה בסוף הוואדי', rd_o_tech: 'הטכני של בורג', rd_o_gate: 'עברו את שער ההצפה',
     rd_m_tech: 'בורג', rd_m_gate: 'שער', rd_m_garage: 'מוסך', rd_m_tunnel: 'מנהרה', rd_chain: 'השרשרת!',
     rd_wave1: 'אופנועים', rd_wave1s: 'התנים יורדים לוואדי', rd_wave2: 'מכוניות', rd_wave2s: 'מנסים לדחוף אתכם לקיר', rd_wave3: 'בורג', rd_wave3s: 'הבן דוד של שן, עם מקלע כבד', rd_wave4: 'המנהרה', rd_wave4s: 'שער ההצפה ביציאה',
-    rd_done_cruise: 'ואגה ונובאדי · מוסך ושאר דברים', rd_done_wash: 'יצאתם מהוואדי',
+    rd_done_cruise: 'וגה אנד נובאדי · מוסך ושאר דברים', rd_done_wash: 'יצאתם מהוואדי',
     rd_station: 'WASH FM 101.9', rd_vendor: 'מוכר המיצים', rd_pa: 'עוזר במאי', rd_setdir: 'במאי הפרסומת', rd_driver: 'נהג', rd_tourist: 'תייר', rd_screw: 'בורג',
     rd_sign_juice: 'מיץ בכבישה קרה', rd_sign_tunnel: 'ניקוז 7-ג׳',
     // the radio
@@ -112,7 +120,7 @@
     rd_b8: 'סאני, רציתי להגיד תודה על הוואן...', rd_b9: 'אתה עוד חייב לי על הוואן הקודם.', rd_b10: 'זה היה וואן אחר?', rd_b11: 'זה היה וואן אחר, גפן.',
     rd_b12: 'תראו, דקל! עוד דקל! גם הוא דקל!', rd_b13: 'דולב, כל הרחוב זה דקלים.', rd_b14: 'אני יודע. אני פשוט מתרגש.',
     rd_b15: 'אז מה התוכנית, גפן? רק אל תגיד "נאלתר".', rd_b16: 'יש תוכנית. היא על קיר. במוסך. עם חוטים.', rd_b17: 'כל תוכנית עם חוטים נגמרת בבית סוהר.', rd_b18: 'או בסרט. פה זה אותו דבר.',
-    rd_b19: 'למה כולם פה מחייכים אלינו?', rd_b20: 'כי אנחנו בוואן הכי מכוער בעיר.', rd_b21: 'הוואן הזה עשה יותר קילומטרים ממך, הדר.', rd_b22: 'ועדיין, אני יותר מהירה ממנו.',
+    rd_b19: 'למה כולם פה מחייכים אלינו?', rd_b20: 'כי אנחנו בוואן הכי מכוער בעיר.', rd_b21: 'הוואן הזה עשה יותר קילומטרים ממך, הדר.', rd_b22: 'ועדיין, אני יותר מהיר ממנו.',
     rd_s1: 'זה מייל לשעה, גאון. תוריד רגל.|אנחנו לא באיילון, עידו.|לאט. יש לנו שישה ישראלים בלי ויזת עבודה ברכב.', rd_s2: 'ארבעים מה? מייל? אז זה כמו שישים וחמש. אני בסדר.',
     rd_r1: 'אדום, עידו. אדום זה לעצור.', rd_r2: 'בתל אביב צהוב זו המלצה.', rd_r3: 'פה זה דו״ח. ואף אחד מכם לא קיים פה על הנייר.',
     rd_rr: 'עידו! זה היה אדום!|אני לא ראיתי את זה. אני לא ראיתי את זה.|עוד אחד כזה ואני נוהגת.',
@@ -124,7 +132,7 @@
     rd_t6: 'תראו! ואן אמיתי של אל-איי!|תצלם את הבחור עם הקפוצ׳ון!|הלו! היי!',
     rd_f1: 'צילומים. כל יום שלישי מישהו מצלם פה סרט.', rd_f2: 'אולי הם צריכים ניצב? יש לי פנים של קולנוע.', rd_f3: 'יש לך פנים של "לפני" בפרסומת.',
     rd_f4: 'שקט, מצלמים! עוברים משמאל!', rd_f5: 'קאט! קאט!!! מי הזמין את הוואן?!', rd_f6: 'נהדר. עכשיו אנחנו בסרט.', rd_f7: 'אולי זה סימן. אל-איי אוהבת אותנו.',
-    rd_a1: 'הגענו. ואגה ונובאדי. מוסך ושאר דברים.', rd_a2: 'מי זה "נובאדי"?', rd_a3: 'אף אחד. זה הקטע.', rd_a4: 'יאללה, נכנסים. יש לי קיר עם חוטים להראות לכם.',
+    rd_a1: 'הגענו. וגה אנד נובאדי. מוסך ושאר דברים.', rd_a2: 'ו"שאר דברים" זה מה בדיוק?', rd_a3: 'היום? אתם.', rd_a4: 'יאללה, נכנסים. יש לי קיר עם חוטים להראות לכם.',
     // the wash
     rd_w1: 'תחזיקו חזק! יורדים!', rd_w2: 'אני על המקלע. מי שמתקרב — מתחרט.', rd_w3: 'זו לא בדיוק היציאה השקטה שתכננתי.', rd_w4: 'אופנועים מאחורינו! ארבעה... שישה!',
     rd_w5: 'גפן! זה הטנדר שלי! אני אמצא אותך!', rd_w6: 'שן, אני אחזיר לך אותו. עם מיכל מלא. כנראה.',
@@ -133,7 +141,7 @@
     rd_hit: 'הם פוגעים בנו!|הדר, הם יורים על הטנדר!|תכניסי בהם!|הדלת שלי מלאה חורים!', rd_low: 'הטנדר מתפרק!|יש עשן מהמנוע!|עוד קצת והוא נגמר לנו!',
     rd_ram: 'הוא נכנס בנו!|תחזיקו!|הם רוצים אותנו בקיר!', rd_yv: 'עין.|תפוס.|ירייה אחת.|בדיוק בין העיניים של הפנס.',
     rd_e1: 'יש רמפה! בטון שבור!', rd_e2: 'אני רואה. תחזיקו הכל!', rd_e3: 'אני לא צועק! זה... טוב, אני צועק!',
-    rd_e4: 'מכוניות! יורדים מהגשר!', rd_e5: 'הם מנסים לדחוף אותנו לקיר!', rd_e6: 'הבן דוד שלי בורג בדרך. הוא לא נחמד כמוני.', rd_e7: 'יש בן אדם שקוראים לו בורג?', rd_e8: 'יש בן אדם שקוראים לו שן.',
+    rd_e4: 'אופנועים על הדפנות! יורדים אלינו!', rd_e5: 'הם מנסים לדחוף אותנו לקיר!', rd_e6: 'הבן דוד שלי בורג בדרך. הוא לא נחמד כמוני.', rd_e7: 'יש בן אדם שקוראים לו בורג?', rd_e8: 'יש בן אדם שקוראים לו שן.',
     rd_e9: 'פיגום מתחת לגשר! עידו, משמאל!', rd_e10: 'אני רואה את הבסיס שלו... תנו לי שנייה.', rd_e11: 'וואו. בנייה בלוס אנג׳לס. בדיוק כמו בבית.', rd_e12: 'רכבים מתחת לפיגום! תודה, עירייה!',
     rd_k1: 'כאן בורג. לקחתם את הטנדר של שן. עכשיו אני לוקח אתכם.', rd_k2: 'יש לו מקלע כמו שלי. רק שלי יותר יפה.', rd_k3: 'הדר, את התותחן! ואז את הצמיגים!',
     rd_k4: 'התותחן שלו הלך לישון.', rd_k5: 'צמיג! הוא מאבד שליטה!', rd_k6: 'בורג השתחרר!', rd_k7: 'אני חושב שזה היה הבן דוד האהוב.',
@@ -142,6 +150,7 @@
     rd_u4: 'חושך פה. מישהו נוגע לי ברגל.', rd_u5: 'זו הברך שלי, גפן. אין מקום.', rd_u6: 'השער נפל!', rd_u7: 'גפןןןן!',
     rd_u8: 'שן, תתקשר אליי. יש לי הצעה עסקית.', rd_u9: 'יפה. עכשיו תחזירו לי את הוואן בשלום.', rd_u10: 'הוואן אצל נהוראי ודולב.', rd_u11: '...אוי לא.',
     rd_jk: 'תעצרו!|זה הטנדר של שן!|תפסו אותם!|מימין! מימין!|לא תברחו מהוואדי!',
+    rd_stop1: 'למה עצרנו?! סע! עוד רגע הם עלינו!', rd_stop2: 'עוד מהם מאחורינו! סע כבר!|זה לא חניון! סע!|הם סוגרים עלינו! גז!', rd_go: 'סעו! עוד תנים מגיעים מאחור',
   });
   Object.assign(I18N.en, {
     rd_title_cruise: 'FIRST MORNING', rd_sub_cruise: "Sunny's van · 07:40 · to the garage", rd_title_wash: 'THE WASH', rd_sub_wash: 'Chase · golden hour',
@@ -188,7 +197,7 @@
     rd_t6: 'Look! A real LA van!|Film the guy in the hoodie!|Hello! Hi!',
     rd_f1: "A film shoot. Every Tuesday somebody's shooting a movie here.", rd_f2: 'Maybe they need an extra? I have a movie face.', rd_f3: "You have a 'before' face. From an ad.",
     rd_f4: 'Quiet on set! Go around on the left!', rd_f5: 'CUT! CUT!!! Who booked the van?!', rd_f6: "Great. Now we're in a movie.", rd_f7: "Maybe it's a sign. LA loves us.",
-    rd_a1: 'Here we are. Vega & Nobody. Auto, and other things.', rd_a2: "Who's Nobody?", rd_a3: "Nobody. That's the point.", rd_a4: "Come on in. I've got a wall with string to show you.",
+    rd_a1: 'Here we are. Vega & Nobody. Auto, and other things.', rd_a2: "And 'other things' means what, exactly?", rd_a3: 'Today? You lot.', rd_a4: "Come on in. I've got a wall with string to show you.",
     rd_w1: 'Hold on! Going down!', rd_w2: "I'm on the gun. Whoever gets close regrets it.", rd_w3: 'This is not exactly the quiet exit I planned.', rd_w4: 'Bikes behind us! Four... six!',
     rd_w5: "Gefen! That's my truck! I'll find you!", rd_w6: "Tooth, I'll bring it back. Full tank. Probably.",
     rd_w7: "We're behind you in the van! Well, sort of behind you. This van does fifty downhill.", rd_w8: 'Sunny says if we scratch the van she scratches us.',
@@ -196,7 +205,7 @@
     rd_hit: "They're hitting us!|Hadar, they're shooting the truck!|Light them up!|My door is all holes!", rd_low: "The truck is falling apart!|Smoke from the engine!|A bit more and it's done!",
     rd_ram: "He's ramming us!|Hold on!|They want us in the wall!", rd_yv: 'Eye.|Got him.|One shot.|Right between the headlights.',
     rd_e1: 'Ramp! Broken concrete!', rd_e2: 'I see it. Hold on to everything!', rd_e3: "I'm not screaming! That's... okay, I'm screaming!",
-    rd_e4: 'Cars! Coming off the bridge!', rd_e5: "They're trying to push us into the wall!", rd_e6: "My cousin Screw is on his way. He's not nice like me.", rd_e7: "There's a guy called Screw?", rd_e8: "There's a guy called Tooth.",
+    rd_e4: 'Bikes on the banks! Coming down at us!', rd_e5: "They're trying to push us into the wall!", rd_e6: "My cousin Screw is on his way. He's not nice like me.", rd_e7: "There's a guy called Screw?", rd_e8: "There's a guy called Tooth.",
     rd_e9: 'Scaffolding under the bridge! Ido, go left!', rd_e10: 'I can see its base... give me a second.', rd_e11: 'Wow. Construction in LA. Just like home.', rd_e12: 'Cars under the scaffold! Thank you, city council!',
     rd_k1: "This is Screw. You took Tooth's truck. Now I take you.", rd_k2: "He's got a gun like mine. Mine's prettier.", rd_k3: 'Hadar, the gunner! Then the tyres!',
     rd_k4: "His gunner's taking a nap.", rd_k5: "Tyre! He's losing it!", rd_k6: 'Screw came loose!', rd_k7: 'I think that was the favourite cousin.',
@@ -205,6 +214,7 @@
     rd_u4: "It's dark in here. Somebody's touching my leg.", rd_u5: "That's my knee, Gefen. There's no room.", rd_u6: "Gate's down!", rd_u7: 'GEFEEEN!',
     rd_u8: "Tooth, call me. I've got a business proposal.", rd_u9: 'Nice. Now bring my van back in one piece.', rd_u10: 'Nehorai and Dolev have the van.', rd_u11: '...Oh no.',
     rd_jk: "Pull over!|That's Tooth's truck!|Get them!|Right side! Right side!|You can't outrun the wash!",
+    rd_stop1: "Why did we stop?! Drive! They'll be on us any second!", rd_stop2: "More of them behind us! Just drive!|This isn't a parking lot! Drive!|They're closing in! Gas!", rd_go: 'Drive! More Jackals are coming up behind',
   });
 
   /* ================================================================ module state, helpers */
@@ -657,8 +667,17 @@
     for (let i = 0; i < n.rig; i++) { const r = person('jackal', i); r.group.visible = false; S.grp.add(r.group); S.pool.rigs.push({ rig: r, used: false }); }
     S.tooth = null;
   }
-  function takeVeh(kind) { const v = S.pool.veh.find(p => !p.used && p.kind === kind); if (!v) return null; v.used = true; const r = v.rig; try { r.setWreck(false); r.setDamage(0); } catch (e) {} r.group.visible = true; r.group.rotation.set(0, 0, 0); return v; }
-  function takeRig() { const p = S.pool.rigs.find(q => !q.used); if (!p) return null; p.used = true; p.rig.group.visible = true; return p; }
+  // is a point roughly in the camera's view (within 140 m)? wrecks and bodies are only cleared where nobody watches them go
+  function inView(x, y, z) { const cam = S.H && S.H.camera; if (!cam) return false; const m = cam.matrixWorld.elements, dx = x - m[12], dy = y - m[13], dz = z - m[14], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    return d < 140 && -(dx * m[8] + dy * m[9] + dz * m[10]) / d > 0.4; }
+  // a free pool vehicle; if none, the oldest wreck of that kind out of view (or, failing that, one dead 30 s)
+  function takeVeh(kind) { let v = S.pool.veh.find(p => !p.used && p.kind === kind);
+    if (!v) { let best = null; for (const e of S.foes) if (!e.alive && e.kind === kind && e.deadT > 3 && (!inView(e.car.x, e.car.y, e.car.z) || e.deadT > 30) && (!best || e.deadT > best.deadT)) best = e; if (best) { despawn(best); v = best.veh; } }
+    if (!v || v.used) return null; v.used = true; const r = v.rig; try { r.setWreck(false); r.setDamage(0); } catch (e) {} r.group.visible = true; r.group.rotation.set(0, 0, 0); return v; }
+  function takeRig() { let p = S.pool.rigs.find(q => !q.used);
+    if (!p) { let bi = -1; for (let i = 0; i < S.fallen.length; i++) { const f = S.fallen[i].fall; if (f.t > 4 && (!inView(f.x, f.y + 0.5, f.z) || f.t > 10) && (bi < 0 || f.t > S.fallen[bi].fall.t)) bi = i; }
+      if (bi >= 0) { p = S.fallen[bi].p; freeRig(p); S.fallen.splice(bi, 1); } }
+    if (!p) return null; p.used = true; p.rig.group.visible = true; return p; }
   function freeRig(p) { if (!p) return; p.used = false; const g = p.rig.group; if (g.parent !== S.grp) { if (g.parent) g.parent.remove(g); S.grp.add(g); } g.visible = false; g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1); }
   function seatFoeRig(e, p, seat) { const V = e.car.rig, g = p.rig.group;
     if (seat === 'gunner' && V.gun) { if (g.parent !== V.gun.yaw) { if (g.parent) g.parent.remove(g); V.gun.yaw.add(g); } const gp = V.gun.yaw.position, sp = V.seats.gunner || [0, 0.74, -1.9]; g.position.set(sp[0] - gp.x, sp[1] - gp.y, sp[2] - gp.z + 0.05); g.rotation.set(0, 0, 0); return; }
@@ -724,7 +743,7 @@
       if (f.t < 4) { f.vy -= G * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const gy = gY(f.x, f.z); if (f.y < gy) { f.y = gy; f.vy = Math.abs(f.vy) > 2 ? -f.vy * 0.25 : 0; f.vx = damp(f.vx, 0, 2.2, dt); f.vz = damp(f.vz, 0, 2.2, dt); if (hyp(f.vx, f.vz) > 4 && S.fx && rnd() < 0.3) S.fx.burst('dust', f.x, f.y + 0.1, f.z, { n: 2, speed: 1 }); }
         g.position.set(f.x, f.y, f.z); g.rotation.y += f.spin * dt * Math.max(0, 1 - f.t); }
       try { r.p.rig.setPose(f.pose, Math.min(f.t, 1.4), 1); } catch (e) {}
-      if (f.t > 10 || (S.car && f.z < S.car.z - 160)) { freeRig(r.p); S.fallen.splice(i, 1); } }
+      if ((f.t > 10 || (S.car && f.z < S.car.z - 160)) && !inView(f.x, f.y + 0.5, f.z)) { freeRig(r.p); S.fallen.splice(i, 1); } }
   }
 
   /* ---- their brains: hold a slot by the truck (flank), swing in (ram), keep off the pillars; rubber band on the corridor */
@@ -791,7 +810,7 @@
       else { e.deadT += dt; if (e.fire > 0 && e.kind !== 'bike') { try { e.veh.rig.burn(S.fx, dt, clamp(1 - e.deadT / 14, 0.3, 1)); } catch (er) {} }
         if (c.tumble) { const T = c.tumble; T.r = T.tr === 0 ? T.r : T.r + clamp(T.tr - T.r, -T.rate * dt, T.rate * dt); T.p = damp(T.p, T.wp, 3, dt); }
         if (!e.wob && hyp(c.vx, c.vz) < 1 && e.deadT > 1.5) { e.wob = { on: true, x: c.x, z: c.z, r: e.kind === 'bike' ? 0.6 : c.W * 0.55, y0: c.y - 1, y1: c.y + 1.5, kind: 'wreck' }; S.obs.push(e.wob); }
-        if (e.deadT > 30 || (S.car.z - c.z > 170 && e.deadT > 3)) { despawn(e); continue; } }
+        if ((e.deadT > 30 || (S.car.z - c.z > 170 && e.deadT > 3)) && !inView(c.x, c.y, c.z)) { despawn(e); continue; } }
       // the physics for all of them, alive or wrecked
       const n = carStep(c, dt, true); carCollide(c, dt, n, onFoeHit);
       if (c.tumble) { const T = c.tumble, lift = Math.abs(Math.sin(T.r)) * (e.kind === 'bike' ? 0.3 : c.W / 2) + Math.max(0, -Math.cos(T.r)) * c.H; c.rig.group.position.y = c.y + lift; }
@@ -1193,7 +1212,7 @@
     const sc = S.script, z = S.car.z, c = S.car, sAt = S.pathS;
     if (once('start')) { seq([[crewId('driver', 'ido'), 'rd_w1', 0.6], [crewId('gunner', 'hadar'), 'rd_w2'], ['gefen', 'rd_w3']]); setPhase('ramp'); objective(); }
     if (z > 560 && once('bikes1')) { setPhase('bikes'); banner('rd_wave1', 'rd_wave1s'); S.tagsLive.bikes1 = true; for (let i = 0; i < 3; i++) spawnFoe('bike', { s: sAt - 70 - i * 14, d: (i - 1) * 6, tag: 'bikes1', side: i % 2 ? 1 : -1, lon: -3 + i * 3, v: 26 });
-      seq([['yoav', 'rd_w4', 0.4], ['jk', 'rd_jk', 0, true]]); music(2); }
+      seq([['yoav', 'rd_w4', 0.4], ['jk', 'rd_jk', 0]]); music(2); }
     if (z > 700 && once('van1')) seq([['nehoraiR', 'rd_w7', 1.5], ['dolevR', 'rd_w8', 0.3]]);
     if (z > 900 && once('bikes2')) { S.tagsLive.bikes2 = true; for (let i = 0; i < 2; i++) { const e = spawnFoe('bike', { s: sAt + 55 + i * 12, d: (i ? -1 : 1) * 33.5, y: 0.2, tag: 'bikes2', bank: true, side: i ? -1 : 1, v: 14 }); if (e) { e.car.h = (i ? 0.55 : -0.55); e.car.vx = Math.sin(e.car.h) * 14; e.car.vz = Math.cos(e.car.h) * 14; } }
       spawnFoe('bike', { s: sAt - 80, d: 4, tag: 'bikes2', v: 28 }); seq([['hadar', 'rd_e4', 0.2, false]]); sc.saidBank = true; }
@@ -1222,7 +1241,19 @@
     sc.yoavT -= dt; if (sc.yoavT <= 0) { sc.yoavT = rs(7, 12) / (HRide.T.fast ? 2 : 1); const call = sc.yoavCall; sc.yoavCall = false; let best = null, bd = 55; for (const e of S.foes) { if (!e.alive) continue; const d = hyp(e.car.x - c.x, e.car.z - c.z); if (d < bd) { bd = d; best = e; } }
       if (best) { sfx('gunRifle', { x: c.x, y: c.y + 1.4, z: c.z, vol: 0.9 }); if (S.fx) S.fx.tracer(c.x, c.y + 1.5, c.z, best.car.x, best.car.y + 1.1, best.car.z, { color: '#fff0c0', speed: 500 });
         if (rnd() < (call ? 0.9 : 0.55)) { foeDamage(best, best.kind === 'bike' ? 99 : 6, 'ai', best.car.x, best.car.y + 1, best.car.z, best.kind === 'bike' ? 'rider' : 'body'); S.stats.yoav++; if (S.time - S.killSayT > 2) S.sayQ.push(['yoav', 'rd_yv', 0.1, true]); } } }
-    // pursuers that fell too far behind come back in a fresh run (keep a fight going while a wave is live)
+    stopTick(dt);
+  }
+  // parked with the wheel: the pursuers keep their slots by the truck (their target is in its frame, so they hold station or turn back);
+  // after 8 s without 25 m of new ground Yoav calls it out, the HUD says drive, and a fresh run comes up from 85 m behind (again every 16 s)
+  function stopTick(dt) {
+    const sc = S.script, ph = S.phase, live = ph === 'ramp' || ph === 'bikes' || ph === 'cars' || ph === 'tech' || ph === 'tunnel';
+    if (S.seat !== 'driver' || HRide.T.bot || S.o.autoDrive || S.frozen || S.dead || S.finished || sc.gate || !live || sc.markS === undefined) { sc.markS = S.pathS; sc.stopT = 0; return; }
+    if (S.pathS > sc.markS + 25) { sc.markS = S.pathS; sc.stopT = 0; return; } if (S.pathS < sc.markS) sc.markS = S.pathS;
+    sc.stopT += dt; if (sc.stopT < 8 / fast()) return; sc.stopT = -8 / fast(); const n = sc.stopN = (sc.stopN || 0) + 1, yo = crewId('driver', 'ido') === 'yoav' ? 'hadar' : 'yoav';
+    S.sayQ.unshift([yo, n === 1 ? 'rd_stop1' : 'rd_stop2', 0.1, false]); hudWarn('rd_go', 3); S.stats.parked = n; // next in line, ahead of the chatter
+    const cap = S.q === 'low' ? 3 : S.q === 'med' ? 4 : 5, car = ['sedan', 'lowrider', 'suv'].find(k => S.pool.veh.some(p => !p.used && p.kind === k)), kinds = n === 1 ? ['bike', 'bike'] : ['bike', car || 'bike', 'bike'];
+    let k = 0; for (const kind of kinds) { if (foesAlive() >= cap) break; const e = spawnFoe(kind, { s: S.pathS - 85 - k * 12, d: (k % 2 ? -1 : 1) * 5, tag: 'stop', side: k % 2 ? 1 : -1, v: 26 }); if (e) { S.tagsLive.stop = true; k++; } }
+    emit('parked', { n, spawned: k, s: S.pathS });
   }
   // the cruise's beats by distance along the route ('@sun' / '@drv' = whoever is Sunny / at the wheel)
   const BEATS = [
@@ -1358,9 +1389,12 @@
   .rd-b { position:absolute; pointer-events:auto; touch-action:none; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(10,14,20,.42); color:#fff; font:800 15px/1 var(--body,sans-serif); padding:0; outline:none; -webkit-tap-highlight-color:transparent; text-shadow:0 1px 2px #000; }
   .rd-b.on { background:rgba(255,210,63,.45); border-color:#fff; } .rd-b.fire { background:rgba(190,30,20,.55); border-color:#ff9a8a; font-size:19px; } .rd-b.fire.on { background:rgba(255,70,50,.85); } .rd-b[hidden] { display:none; }
   #rd-ui.touch .rd-map { bottom:auto; top:12px; left:auto; right:84px; width:150px; height:150px; transform-origin:top right; } [dir="rtl"] #rd-ui.touch .rd-map { right:auto; left:84px; transform-origin:top left; }
-  #rd-ui.touch .rd-spd { right:auto; left:50%; bottom:10px; transform:translateX(-50%) scale(var(--u, 1)); transform-origin:bottom center; text-align:center; } #rd-ui.touch .rd-spd b { font-size:46px; }
-  #rd-ui.touch .rd-heat { right:auto; left:22px; bottom:auto; top:calc(30px + 120px * var(--u, 1)); text-align:left; transform-origin:top left; }
-  #rd-ui.touch .rd-help { top:auto; bottom:84px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
+  /* phone: the speed goes under the chips at the top centre (the bottom centre is the subtitles' band), on one line; the help sits above the subtitles */
+  #rd-ui.touch .rd-spd { right:auto; left:50%; bottom:auto; top:calc(16px + 30px * var(--u, 1)); transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; text-align:center; white-space:nowrap; }
+  #rd-ui.touch .rd-spd b { display:inline-block; vertical-align:middle; font-size:38px; } #rd-ui.touch .rd-spd small { display:inline-block; vertical-align:middle; margin-inline-start:6px; } #rd-ui.touch .rd-spd .lim { vertical-align:middle; }
+  #rd-ui.touch .rd-top { left:58%; gap:8px; } [dir="rtl"] #rd-ui.touch .rd-top { left:46%; } #rd-ui.touch .rd-top .hb { width:84px; } #rd-ui.touch .rd-top .chip { padding:3px 7px; } #rd-ui.touch .rd-top .hl { display:none; }
+  #rd-ui.touch .rd-heat { right:84px; bottom:auto; top:calc(22px + 168px * var(--u, 1)); width:150px; transform-origin:top right; } [dir="rtl"] #rd-ui.touch .rd-heat { right:auto; left:84px; text-align:left; transform-origin:top left; }
+  #rd-ui.touch .rd-help { top:auto; bottom:162px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, helpT: 0, mapT: 0, btn: {} };
   function injectCss() { if (document.getElementById('rd-css')) return; const s = document.createElement('style'); s.id = 'rd-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -1461,7 +1495,7 @@
   /* ================================================================ the session: open / one frame / close */
   const CAPS = { high: 1, med: 1, low: 1 };
   function newStats() { return { time: 0, dist: 0, topSpeed: 0, shots: 0, hits: 0, kills: 0, killsBy: { player: 0, ai: 0, other: 0 }, bikes: 0, cars: 0, tech: 0, riders: 0, spawned: 0, damage: 0, rams: 0, wrecks: 0, gates: 0, trolleys: 0, yoav: 0,
-    reds: 0, speeding: 0, bumps: 0, peds: 0, wrongSide: 0, sidewalk: 0, timeouts: 0, busPassed: 0, cut: 0, jumps: 0, air: 0 }; }
+    reds: 0, speeding: 0, bumps: 0, peds: 0, wrongSide: 0, sidewalk: 0, timeouts: 0, busPassed: 0, cut: 0, jumps: 0, air: 0, parked: 0 }; }
   HRide.open = function (H, o) {
     if (S) HRide.close(); o = o || {}; H = H || window.Heist; if (!H || !setTH(H)) return false; if (!window.HLAKit || !HLAKit.vehicle || !window.HLA) { console.error('HRide: needs HLAKit and HLA'); return false; }
     const world = o.world || HLA.world || null; if (!world || !world.scene) { console.error('HRide: no world (HLA.build first)'); return false; }

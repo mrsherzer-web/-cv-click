@@ -76,6 +76,11 @@
  *   - The roof section is art only (the roof panes are not solids); the wall panes are the breakable glass.
  *   - PLAN carries more than the spec's { size, points: { greenhouse, pod, roofHole, pathStart } } (all of those are there).
  *   - result carries more than the spec names.
+ *   - The back stair (service corridor -> the club) is lit by practicals, not real lights: caged wall lamps on both cheek walls
+ *     with warm wall washes, additive pools at the foot and on the flight, a ceiling lamp in the back of house, a lamp at the stair
+ *     head and a green exit sign over the door into the main room (with the party's magenta spill at that door). All of it is
+ *     merged into the existing per-material meshes: no draw calls or lights added (stair luma on high: foot 25 -> 35, top 29 -> 32).
+ *   - keyCap ignores keys while the game is paused (H.paused), so Enter / Space resume the pause menu instead of skipping a film.
  *   - Not loaded by index.html yet (the story step owns it): src/heist/orchid.js after lakit.js, models.js, gun.js (and fly.js,
  *     hack.js if present).
  */
@@ -115,7 +120,7 @@ const HOrchid = (function () {
       oc_p5: 'יש לי תוכנית.', oc_p6: 'כל פעם שאתה אומר את זה, מישהו נהיה רטוב.',
       oc_c1: 'אופס! אלוהים, סליחה, אדוני. זה רק פטרוזיליה.', oc_c2: 'אל תיגע בי!', oc_c3: 'יש כרטיס.',
       oc_r1: 'רגע. אתה גפן! אתה חייב לבעלי יאכטה.', oc_r2: 'גברתי, אני מלצר. אני חייב לבעלך סלט, מקסימום.',
-      oc_b1: 'החממה סגורה. האכלת האורכידאות בעשרים ושלושים.', oc_b2: 'אנחנו ההאכלה.', oc_b3: 'מה? ...טוב. הוראות של הבמאי.',
+      oc_b1: 'החממה סגורה. האכלת האורכידאות באחת עשרה וחצי.', oc_b2: 'אנחנו ההאכלה.', oc_b3: 'מה? ...טוב. הוראות של הבמאי.',
       oc_d1: 'מישהו שלף! אנחנו רועשים!', oc_d2: 'טוב, נגמר להיות מלצרים. ז׳קטים למטה.', oc_d3: 'אורחים, לכיוון היציאה. זה לא חלק מהמסיבה!',
       oc_pan: 'הם בורחים דרך החזית. יופי, פחות עדים.', oc_card2: 'השומר של הגשר נפל. תיקחו לו את הכרטיס.',
       // the greenhouse
@@ -139,7 +144,7 @@ const HOrchid = (function () {
       oc_xD: 'עשב שוטה אחד פחות.', oc_xb1: 'גיזום!', oc_xb2: 'זמן השקיה!', oc_xb3: 'לשורשים!', oc_xb4: 'עונת הקטיף!',
       // the charges
       oc_c0: 'מטענים תרמיים על הקורות. ארבע פינות של המעבר העליון. סולמות משני הצדדים.', oc_cD: 'סוף סוף משהו שאני טוב בו.',
-      oc_cn1: 'אחד.', oc_cn2: 'שניים.', oc_cn3: 'שלושה.', oc_cn4: 'ארבע! ארבע שניות! לרדת מהמעבר!',
+      oc_cn1: 'אחד.', oc_cn2: 'שניים.', oc_cn3: 'שלושה.', oc_cn4: 'ארבעה! ארבע שניות! לרדת מהמעבר!',
       oc_cX: 'זה לא ככה שהסצנה בחממה שלי נגמרת.',
       // the roof blows; NESHER
       oc_l1: 'וואו. זה היה הגג? אני רואה אתכם. יורד.', oc_l2: 'יש לי עיניים על כל הגבעה. אף גנן לא מרים ראש.',
@@ -389,7 +394,7 @@ const HOrchid = (function () {
   };
   // Enter / Space for skip: a CAPTURE listener on window, only while skip is up, so HGun's keys never see them
   function keyCap(e) {
-    if (!M.active || !ui.$) return; const $ = ui.$;
+    if (!M.active || !ui.$) return; const $ = ui.$; if (M.H && M.H.paused) return; // the pause menu's buttons own Enter / Space
     if ($.onSkip && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $.onSkip(); }
   }
 
@@ -800,6 +805,19 @@ const HOrchid = (function () {
     for (let x = 5.5; x < 16; x += 2.5) { scallop(G, x, SVC, 13.95, 0, -1, 2.2, 4.0, COOL, 0.26); scallop(G, x, SVC, 2.05, 0, 1, 2.2, 4.0, COOL, 0.16); }
     for (let z = 3.5; z < 14; z += 2.6) scallop(G, 4.05, SVC, z, 1, 0, 2.2, 4.0, COOL, 0.24);
     for (let x = 17.5; x < 26; x += 2.6) scallop(G, x, SVC, 13.95, 0, -1, 2.2, 4.0, COOL, 0.12);
+    // the back stair (x 21..25, up north from the corridor at z -2 to the back of house at z -10): caged wall lamps on both cheeks with their
+    // washes, a ceiling lamp over the top and its pool, a green exit sign over the door into the main room (x 18, z -7) and the party's spill
+    { const stY = z => -(z + 10) * 0.5625, GREEN = lin3('#3dff8a'), MH0 = 4.6; // MH0: the main floor's ceiling (the build's MH)
+      for (const z of [-2.9, -5.3]) { const y = stY(z), ly = Math.min(y + 1.9, -0.75);
+        for (const [x, nx] of [[21, 1], [25, -1]]) { emis(G, '#ffd9a8', 3.2).box(x + nx * 0.07, ly, z, 0.12, 0.2, 0.36); G('steel').col('#2a2a2a').box(x + nx * 0.14, ly - 0.02, z, 0.03, 0.26, 0.44);
+          scallop(G, x, y - 0.3, z, nx, 0, 2.6, -0.35 - y + 0.3, WARM, 0.5); } }
+      pool(G, 23, SVC, -1.2, 1.6, WARM, 0.22);
+      for (const z of [-3.3, -5.7]) { const g = G('add'), r = 1.7, yA = stY(z + r) + 0.19, yB = stY(z - r) + 0.19; g._c = mul3(WARM, 0.2); g.quad([23 - r, yA, z + r], [23 + r, yA, z + r], [23 + r, yB, z - r], [23 - r, yB, z - r], [0, 0, 0.5, 1]); } // pools on the flight (on its nosing line)
+      emis(G, '#fff0d8', 3).cyl(23, MH0 - 0.06, -9.2, 0.22, 0.22, 0.04, 8, { caps: 'b' }); pool(G, 23, 0, -10.9, 1.7, WARM, 0.3); pool(G, 21.2, 0, -7.6, 1.6, WARM, 0.16);
+      scallop(G, 25.78, 0, -9.5, -1, 0, 3, 3.2, WARM, 0.3); scallop(G, 18.17, 0, -9.6, 1, 0, 2.6, 3.0, WARM, 0.22);
+      emis(G, '#ffd9a8', 3.2).box(23, 2.3, -11.76, 0.36, 0.2, 0.14); G('steel').col('#2a2a2a').box(23, 2.28, -11.83, 0.44, 0.26, 0.03); scallop(G, 23, 0, -11.83, 0, 1, 3.6, 3.4, WARM, 0.42); // the head of the stair (the wall's face is z -11.85)
+      emis(G, '#19e36a', 2.8).box(18.19, 2.92, -7, 0.04, 0.3, 0.74); emis(G, '#f2fff6', 2.2).box(18.22, 2.92, -7.12, 0.02, 0.1, 0.3).box(18.22, 2.92, -6.86, 0.02, 0.18, 0.06);
+      scallop(G, 18.17, 2.55, -7, 1, 0, 1.4, 0.9, GREEN, 0.3); pool(G, 18.9, 0, -7, 1.2, MAG, 0.2); scallop(G, 18.17, 0, -7, 1, 0, 2.4, 2.7, MAG, 0.12); }
     for (const x of [7.5, 10, 12.5]) for (const z of [6.6, 10.2]) { emis(G, '#ffb060', 3).cyl(x, SVC + 2.1, z, 0.12, 0.05, 0.16, 8); G('steel').col('#2a2a2a').cyl(x, SVC + 2.26, z, 0.006, 0.006, 1.9, 3); pool(G, x, SVC + 0.93, z, 0.75, WARM, 0.32); }
     G('steel').col('#9aa0a6').rm(0.3, 0.95).box(4.7, -1.6, 8, 1.2, 0.9, 10).box(10, 1.2 - 4.5 + 2.2, 13.4, 10, 0.05, 0.6);
     for (let x = 5.5; x < 15.5; x += 0.7) G('steel').col(['#c84a2a', '#d8d8d8', '#2a2a2a'][Math.floor(hash(Math.round(x * 10), 1, 7) * 3)]).cyl(x, SVC + 0.92, 13.4, 0.16, 0.16, 0.22, 8);
