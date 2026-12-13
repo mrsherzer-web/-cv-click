@@ -163,7 +163,7 @@
     c4f_fJ: 'תנים', c4f_fC: 'קוברות', c4f_fG: 'גננים',
     // the bridges (new lines; the frame's c4_w*, c4_t7-9, c4_h1/2, c4_o*, c4_l* repeated the modules and are not used)
     c4f_br1: 'כל התנים לוואדי! מי שמחזיר לי את הטנדר — שלו.', c4f_br2: 'גם עם המקלע?', c4f_br3: '…בלי המקלע.',
-    c4f_br4: 'רק שנבין: גנבנו טנדר עם מקלע מבן אדם עם שן אחת.', c4f_br5: 'שאלנו. אני אחזיר אותו. כנראה.',
+    c4f_br4: 'רק שנבין: גנבנו טנדר עם מקלע מבן אדם עם שן אחת.', c4f_br5: '"גנבנו" זאת מילה חזקה. המפתח היה בסוויץ׳.',
     c4f_bt7: 'ומה אני עושה?', c4f_bt8: 'אתה דופק בדלת הראשית ואומר שלום.', c4f_bt9: 'עם רובים.', c4f_bt10: 'נימוס זה עניין תרבותי.',
     c4f_bh1: 'שלושים מתגים, ועל אף אחד מהם לא כתוב "לטוס".', c4f_bh2: 'תלחץ על כולם.', c4f_bh3: 'לא על האדום!',
     c4f_bh4: '…כולם אדומים.', c4f_bh5: 'שלב ראשון: נושמים. שלב שני: לא נוגעים באדום.',
@@ -218,7 +218,7 @@
     c4f_rBest: 'Best', c4f_rTime: 'Time', c4f_rFac: 'Takedowns',
     c4f_fJ: 'Jackals', c4f_fC: 'Cobras', c4f_fG: 'Gardeners',
     c4f_br1: 'All Jackals to the wash! Whoever brings my truck back, keeps it.', c4f_br2: 'With the gun too?', c4f_br3: '…Without the gun.',
-    c4f_br4: 'Just so we\'re clear: we stole a pickup with a machine gun from a man with one tooth.', c4f_br5: 'Borrowed. I\'ll bring it back. Probably.',
+    c4f_br4: 'Just so we\'re clear: we stole a pickup with a machine gun from a man with one tooth.', c4f_br5: '"Stole" is a strong word. The key was in it.',
     c4f_bt7: 'And what do I do?', c4f_bt8: 'You knock on the front door and say hello.', c4f_bt9: 'With rifles.', c4f_bt10: 'Courtesy is cultural.',
     c4f_bh1: 'Thirty switches, and not one of them says "fly".', c4f_bh2: 'Press all of them.', c4f_bh3: 'Not the red one!',
     c4f_bh4: '…They\'re all red.', c4f_bh5: 'Step one: breathe. Step two: don\'t touch the red one.',
