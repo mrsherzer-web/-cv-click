@@ -743,6 +743,9 @@
   let TH = null;                                 // THREE (Heist.T)
   const R = { own: [], scene: null, H: null, q: 'high', tiles: [], mats: {}, tex: {} };   // everything GPU-side of the current build
   const keep = x => { R.own.push(x); return x; };
+  // an InstancedMesh's colour buffer sized to its capacity, white (r128's setColorAt sizes it by .count: after count = 0 it was
+  // empty and every instance drew black — the fighters, the near people and every instanced car)
+  const icol = im => { im.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3); return im; };
   const QS = { // per tier: what is drawn how far
     high: { tileR: 2600, treeR: 1100, palmR: 2200, carR: 420, cars: 90, city: 2048, lite: 1024, hillF: 12.5, hill: 25, hillFar: 50, near: 260, people: true, nearR: 230 },
     med: { tileR: 1800, treeR: 600, palmR: 1500, carR: 300, cars: 36, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
@@ -1553,7 +1556,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     // the near cars: one InstancedMesh per kind
     TR.kinds = []; if (K) { const kinds = ['sedan', 'suv', 'van', 'pickup', 'truck'], cap = qs().cars, Q = new T.Color();
       for (const kd of kinds) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, kd === 'truck' ? Math.ceil(cap * 0.15) : Math.ceil(cap * 0.3)); m.count = 0; m.frustumCulled = false; m.castShadow = R.q === 'high'; m.receiveShadow = true; m.userData.rlSkip = true; m.name = 'la-cars-' + kd;
-        for (let i = 0; i < m.instanceMatrix.count; i++) { Q.set(v.colors[(i * 7) % v.colors.length]); m.setColorAt(i, Q); } if (m.instanceColor) m.instanceColor.needsUpdate = true; R.scene.add(m); TR.kinds.push({ kd, m, len: v.dims.length, cap: m.instanceMatrix.count }); } }
+        icol(m); for (let i = 0; i < m.instanceMatrix.count; i++) { Q.set(v.colors[(i * 7) % v.colors.length]); m.setColorAt(i, Q); } if (m.instanceColor) m.instanceColor.needsUpdate = true; R.scene.add(m); TR.kinds.push({ kd, m, len: v.dims.length, cap: m.instanceMatrix.count }); } }
     TR.on = true;
   }
   const _M = { m: null, p: null, q: null, s: null, up: null };
@@ -1645,14 +1648,14 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     // people on the sidewalks (high): legs, torso, arms, head in one instanced mesh, shirts tinted per instance; they walk the arterials' sidewalks
     if (R.q === 'high') { const g = K.geo(); g.col('#2a2c34').rm(0.85, 0).box(-0.09, 0, 0, 0.14, 0.84, 0.17).box(0.09, 0, 0, 0.14, 0.84, 0.17); g.col('#ffffff').rm(0.8, 0).box(0, 0.84, 0, 0.42, 0.56, 0.24).box(-0.26, 0.86, 0, 0.1, 0.52, 0.12).box(0.26, 0.86, 0, 0.1, 0.52, 0.12);
       g.col('#8a6248').rm(0.7, 0).box(0, 1.42, 0, 0.2, 0.25, 0.22); g.col('#1e1a18').box(0, 1.6, -0.01, 0.21, 0.08, 0.23);
-      const geo = keep(g.build()), im = new T.InstancedMesh(geo, paintI(), 48); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.rlSkip = true; im.name = 'la-near-people'; im.visible = false; im.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(im); NR.ped = im;
+      const geo = keep(g.build()), im = new T.InstancedMesh(geo, paintI(), 48); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.rlSkip = true; im.name = 'la-near-people'; im.visible = false; icol(im); R.scene.add(im); NR.ped = im;
       for (let i = 0; i < 48; i++) NR.peds.push({ ax: 0, c: 0, off: 0, along: 0, dir: 1, v: 1 + Math.random() * 0.6, col: Math.random(), ph: Math.random() * 7, on: false }); }
     // parked cars: a 24-triangle body + cabin, tinted per instance
     { const g = K.geo(); g.col('#ffffff').rm(0.35, 0.4).box(0, 0.25, 0, 1.82, 0.78, 4.5); g.col('#1a1e22').rm(0.1, 0.3).box(0, 1.03, -0.2, 1.62, 0.56, 2.3); const geo = g.build(); keep(geo);
       const im = new T.InstancedMesh(geo, paintI(), Math.round(260 * k)); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-near-parked'; im.visible = false; R.scene.add(im); NR.park = im;
-      im.setColorAt(0, new T.Color(1, 1, 1)); }
+      icol(im); }
     // driving cars: the kit's vehicle LOD, one InstancedMesh per kind
-    NR.dk = []; for (const kd of ['sedan', 'suv', 'van']) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, Math.round(8 * k) + 1); m.count = 0; m.frustumCulled = false; m.castShadow = R.q === 'high'; m.userData.rlSkip = true; m.name = 'la-near-cars-' + kd; m.visible = false; m.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(m); NR.dk.push({ m, cols: v.colors }); }
+    NR.dk = []; for (const kd of ['sedan', 'suv', 'van']) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, Math.round(8 * k) + 1); m.count = 0; m.frustumCulled = false; m.castShadow = R.q === 'high'; m.userData.rlSkip = true; m.name = 'la-near-cars-' + kd; m.visible = false; icol(m); R.scene.add(m); NR.dk.push({ m, cols: v.colors }); }
     const nD = Math.round(22 * k); for (let i = 0; i < nD; i++) NR.drive.push({ ax: 0, along: 0, c: 0, lane: 0, dir: 1, v: 9 + Math.random() * 5, kind: i % 3, col: Math.random(), on: false });
   }
   const PALC = ['#e8e8e8', '#1c1c1e', '#7a7f86', '#a01e1e', '#1e3a6a', '#c8c0b0', '#2a4a3a', '#d0a040'];
@@ -1743,24 +1746,53 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
 
   /* ======================================================================= cosmetic street battles: tracers, muzzle flashes, smoke and the odd
      blast between two sides at a spot (nobody is hurt: they are seen from the air) */
-  const SK = [], FAC = { jackal: '#d0a03a', cobra: '#b8282a', gardener: '#3a8a40', police: '#2a4a9a' };
-  function figMesh() { if (R.figs) return R.figs; const K = kit(), T = TH, g = K.geo(); g.col('#ffffff').rm(0.8, 0).box(-0.1, 0, 0, 0.16, 0.86, 0.22).box(0.1, 0, 0, 0.16, 0.86, 0.22).box(0, 0.86, 0, 0.5, 0.62, 0.3).box(0, 1.5, 0, 0.21, 0.24, 0.23); g.col('#202020').box(0.3, 1.18, 0.25, 0.08, 0.08, 0.7);
-    const geo = g.build(); keep(geo); const im = new T.InstancedMesh(geo, paintI(), 96); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.rlSkip = true; im.name = 'la-fighters'; im.setColorAt(0, new T.Color(1, 1, 1)); R.scene.add(im); return R.figs = im; }
+  // the bible's colours: Jackals rust orange + black, Cobras neon green + black, Gardeners black + purple (torso / car paint,
+  // tracer, muzzle). The torsos glow a little with the lamps (vertex emissive x lkLamp) so the sides read from the air at night.
+  const SK = [], FAC = { jackal: ['#c8561e', '#ff8a3a'], cobra: ['#2ee85a', '#7dff8f'], gardener: ['#6a32b8', '#c890ff'], police: ['#2a4a9a', '#9ab8ff'] };
+  const facC = k => (FAC[k] || FAC.jackal);
+  function figMesh() { if (R.figs) return R.figs; const K = kit(), T = TH, g = K.geo();
+    // legs and head dark (black clothes, masks), the torso and arms in the faction's colour (instance colour), a rifle held up to aim (+z)
+    g.col('#2c2b2a').rm(0.85, 0).box(-0.1, 0, 0, 0.16, 0.86, 0.22).box(0.1, 0, 0, 0.16, 0.86, 0.22).col('#3a3330').box(0, 1.5, 0, 0.21, 0.24, 0.23);
+    g.col('#ffffff').rm(0.7, 0, 0.32, 1).box(0, 0.86, 0, 0.5, 0.62, 0.3).box(0.2, 1.17, 0.2, 0.1, 0.1, 0.44).box(-0.06, 1.15, 0.3, 0.1, 0.1, 0.4);
+    g.col('#1c1c1c').rm(0.5, 0.6).box(0.09, 1.2, 0.52, 0.07, 0.09, 0.8);
+    const geo = g.build(); keep(geo); const im = new T.InstancedMesh(geo, paintI(), 96); im.count = 0; im.frustumCulled = false; im.castShadow = R.q !== 'low'; im.userData.rlSkip = true; im.name = 'la-fighters'; icol(im); R.scene.add(im); return R.figs = im; }
+  // the sides' cars (faction paint), parked askew as cover: one InstancedMesh of the kit's SUV LOD (high / med; none on low)
+  function skCarMesh() { if (R.skCars !== undefined && R.skCars !== null) return R.skCars; const K = kit(); if (!K || !K.vehicleLOD || R.q === 'low') return R.skCars = false;
+    const v = K.vehicleLOD('suv'), im = new TH.InstancedMesh(v.geometry, v.material, 12); im.count = 0; im.frustumCulled = false; im.castShadow = R.q === 'high'; im.userData.rlSkip = true; im.name = 'la-skcars'; icol(im); R.scene.add(im); return R.skCars = im; }
+  const _skE = { x: 0, y: 0, z: 0 }, SKF = { n: 1, size: 2.8, life: 0.75, speed: 1.4, dir: [0, 1, 0], spread: 0.35 }, SKG = { n: 1, size: 9, life: 0.32, speed: 0, color: [1.5, 0.5, 0.1] },
+    SKS = { n: 1, size: 5, speed: 2.2, life: 4.2, dir: [0.25, 1, 0.1], spread: 0.25, color: '#4e4a46' }, SKM = { n: 1, size: 1.6, life: 0.07, speed: 0 }, SKL = { color: '#ff7a2a', power: 1.3, life: 0.4 }, SKT = { color: '#fff', speed: 260, width: 0.1 };
   function skirmTick(dt) {
-    if (R.figs && !SK.length) R.figs.count = 0;
-    if (!SK.length || !R.scene) return; const K = kit(); if (!K) return; const fx = K.fx(R.scene);
-    const fm = figMesh(), M = _N.M || new TH.Matrix4(), C = new TH.Color(); let nf = 0;
+    if (R.figs && !SK.length) R.figs.count = 0; if (R.skCars && !SK.length) R.skCars.count = 0;
+    if (!SK.length || !R.scene) return; const K = kit(); if (!K) return; const fx = K.fx(R.scene), cam = R.H && R.H.camera;
+    const fm = figMesh(), cm = skCarMesh(), M = _N.M || new TH.Matrix4(), C = new TH.Color(); let nf = 0, nc = 0, near = null, nd = 420;
+    if (cam) for (const s of SK) { if (s.stopped) continue; const d = Math.hypot(cam.position.x - s.x, cam.position.z - s.z); if (d < nd) { nd = d; near = s; } }
     for (let i = SK.length - 1; i >= 0; i--) { const s = SK[i]; if (s.stopped) { SK.splice(i, 1); continue; } s.t += dt; s.acc += dt * s.n * 1.4;
-      while (s.acc > 1) { s.acc -= 1; const A = s.f[(Math.random() * s.f.length) | 0], Bs = s.f.filter(q => q[2] !== A[2]); if (!Bs.length) break; const B = Bs[(Math.random() * Bs.length) | 0];
-        const y0 = ground(A[0], A[1]) + 1.3, y1 = ground(B[0], B[1]) + 1.0; fx.tracer(A[0], y0, A[1], B[0] + (Math.random() - 0.5) * 3, y1, B[1] + (Math.random() - 0.5) * 3, { color: A[2] ? s.cb : s.ca, speed: 380 });
-        if (Math.random() < 0.3) fx.flash(A[0], y0, A[1], { color: '#ffcf7a', power: 0.6, life: 0.05 }); }
-      s.smoke -= dt; if (s.smoke <= 0) { s.smoke = 0.35; fx.burst('smoke', s.x + (Math.random() - 0.5) * 6, ground(s.x, s.z) + 1.5, s.z + (Math.random() - 0.5) * 6, { n: 1, size: 6, speed: 2, life: 5, dir: [0.2, 1, 0], spread: 0.3 }); fx.burst('fire', s.x, ground(s.x, s.z) + 0.8, s.z, { n: 1, size: 2.2, life: 0.7, speed: 1 }); }
-      s.boom -= dt; if (s.boom <= 0) { s.boom = 9 + Math.random() * 10; const F = s.f[(Math.random() * s.f.length) | 0]; fx.explosion(F[0] + (Math.random() - 0.5) * 8, ground(F[0], F[1]) + 0.5, F[1] + (Math.random() - 0.5) * 8, { r: 3 }); }
-      // the fighters drift between cover spots
-      for (const F of s.f) { F[0] += (Math.random() - 0.5) * dt * 2; F[1] += (Math.random() - 0.5) * dt * 2;
-        if (nf < fm.instanceMatrix.count && _N.P) { const o = s.f.find(q => q[2] !== F[2]) || F, h = Math.atan2(o[0] - F[0], o[1] - F[1]); _N.P.set(F[0], ground(F[0], F[1]), F[1]); _N.Q.setFromAxisAngle(_N.UP, h); _N.S.set(1, 1 + 0.03 * Math.sin(s.t * 9 + F[0]), 1); M.compose(_N.P, _N.Q, _N.S); fm.setMatrixAt(nf, M); C.set(FAC[F[2] ? s.b : s.a] || '#888888'); fm.setColorAt(nf, C); nf++; } } }
+      // the sides' centres (who aims at whom)
+      const cx = [0, 0], cz = [0, 0], cn = [0, 0]; for (const F of s.f) { cx[F.side] += F.x; cz[F.side] += F.z; cn[F.side]++; } for (let k = 0; k < 2; k++) if (cn[k]) { cx[k] /= cn[k]; cz[k] /= cn[k]; }
+      // shots: from a fighter who is up and aiming, at someone on the other side; tracers and muzzle flashes in the side's colours
+      while (s.acc > 1) { s.acc -= 1; const up = s.f.filter(q => q.m === 'aim'); if (!up.length) break; const A = up[(Math.random() * up.length) | 0], Bs = s.f.filter(q => q.side !== A.side); if (!Bs.length) break; const B = Bs[(Math.random() * Bs.length) | 0];
+        const ca = Math.sin(A.h), cb = Math.cos(A.h), y0 = ground(A.x, A.z) + 1.25, y1 = ground(B.x, B.z) + 0.6 + Math.random() * 1.2, mx = A.x + ca * 0.95, mz = A.z + cb * 0.95;
+        SKT.color = facC(A.side ? s.b : s.a)[1]; fx.tracer(mx, y0, mz, B.x + (Math.random() - 0.5) * 4, y1, B.z + (Math.random() - 0.5) * 4, SKT); A.kick = 0.08;
+        fx.burst('flash', mx, y0, mz, SKM); if (s === near && Math.random() < 0.12) fx.flash(mx, y0, mz, { color: '#ffcf7a', power: 0.5, life: 0.05 }); }
+      // the burning wreck: fire over the hull, an orange glow that flickers (+ a real light pulse at the war nearest the camera), lighter smoke drifting off
+      const gy = ground(s.x, s.z); s.fire -= dt; if (s.fire <= 0) { s.fire = 0.085; fx.burst('fire', s.x + (Math.random() - 0.5) * 2.2, gy + 1.2 + Math.random() * 0.6, s.z + (Math.random() - 0.5) * 1.4, SKF); }
+      s.glow -= dt; if (s.glow <= 0) { s.glow = 0.12 + Math.random() * 0.08; SKG.size = 6.5 + Math.random() * 2.5; fx.burst('flash', s.x, gy + 1.6, s.z, SKG); if (s === near && R.q !== 'low' && Math.random() < 0.6) fx.flash(s.x, gy + 2.5, s.z, SKL); }
+      s.smoke -= dt; if (s.smoke <= 0) { s.smoke = 0.6; fx.burst('smoke', s.x + (Math.random() - 0.5) * 3, gy + 3.5, s.z + (Math.random() - 0.5) * 3, SKS); }
+      s.boom -= dt; if (s.boom <= 0) { s.boom = 9 + Math.random() * 10; const F = s.f[(Math.random() * s.f.length) | 0]; fx.explosion(F.x + (Math.random() - 0.5) * 8, ground(F.x, F.z) + 0.5, F.z + (Math.random() - 0.5) * 8, { r: 3 }); }
+      // the fighters: crouched in cover, up to aim and fire, or running to their other cover (and back)
+      for (const F of s.f) { F.t -= dt; if (F.kick > 0) F.kick -= dt;
+        if (F.m === 'run') { const tx = F.to ? F.bx : F.ax, tz = F.to ? F.bz : F.az, dx = tx - F.x, dz = tz - F.z, d = Math.hypot(dx, dz);
+          if (d < 0.25) { F.m = 'cover'; F.t = 0.6 + Math.random() * 1.6; } else { const st = Math.min(d, 4.2 * dt); F.x += dx / d * st; F.z += dz / d * st; F.h = Math.atan2(dx, dz); } }
+        else { const o = 1 - F.side, h = Math.atan2(cx[o] - F.x, cz[o] - F.z); F.h += Math.atan2(Math.sin(h - F.h), Math.cos(h - F.h)) * Math.min(1, dt * 6);
+          if (F.m === 'cover') { if (F.t <= 0) { F.m = 'aim'; F.t = 1.6 + Math.random() * 2.8; } }
+          else if (F.t <= 0) { if (Math.random() < 0.4) { F.m = 'run'; F.to = !F.to; } else { F.m = 'cover'; F.t = 0.7 + Math.random() * 1.4; } } }
+        if (nf < fm.instanceMatrix.count && _N.P) { const run = F.m === 'run', cr = F.m === 'cover', bob = run ? Math.abs(Math.sin(s.t * 11 + F.ph)) * 0.12 : 0;
+          _N.P.set(F.x, ground(F.x, F.z) + bob, F.z); _skEu.set(run ? 0.32 : (F.kick > 0 ? -0.06 : 0), F.h, 0, 'YXZ'); _N.Q.setFromEuler(_skEu); _N.S.set(1, cr ? 0.64 : 1, 1); M.compose(_N.P, _N.Q, _N.S); fm.setMatrixAt(nf, M); C.set(facC(F.side ? s.b : s.a)[0]); fm.setColorAt(nf, C); nf++; } }
+      if (cm) for (const c of s.cars) { if (nc >= cm.instanceMatrix.count) break; _N.P.set(c.x, ground(c.x, c.z), c.z); _N.Q.setFromAxisAngle(_N.UP, c.h); _N.S.set(1, 1, 1); M.compose(_N.P, _N.Q, _N.S); cm.setMatrixAt(nc, M); C.set(facC(c.side ? s.b : s.a)[0]); cm.setColorAt(nc, C); nc++; } }
     fm.count = nf; fm.instanceMatrix.needsUpdate = true; if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
+    if (cm) { cm.count = nc; cm.instanceMatrix.needsUpdate = true; if (cm.instanceColor) cm.instanceColor.needsUpdate = true; }
   }
+  let _skEu = null;
 
   /* ======================================================================= the world adapter (B4's shape) and its per-frame update */
   const _fr = { f: null, m: null, s: null };
@@ -1849,7 +1881,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
         if (H && H.extraScenes) { const i = H.extraScenes.indexOf(R.scene); if (i >= 0) H.extraScenes.splice(i, 1); } }
       for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
-      Object.assign(R, { kitOwn: [], paintI: null, figs: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
+      Object.assign(R, { kitOwn: [], paintI: null, figs: null, skCars: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
       HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
     },
     stop() { HLA.dispose(); },
@@ -1859,10 +1891,15 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     // the greenhouse's roof blown off (open = true): the glass gone, shards on the floor, the collider off, the POD on its lift rising to the roof line
     orchidRoof(open) { const S = L.set && L.set.orchid; if (!S) return; open = !!open; S.open = open; if (S.ghRoof) S.ghRoof.off = open; if (R.ghRoof) R.ghRoof.visible = !open; if (R.ghDebris) R.ghDebris.visible = open;
       const gh = LM.greenhouse; if (R.podG) { if (open) R.podLift = { k: 0, y0: R.podG.position.y, y1: gh.y + gh.ridge * 0.62 }; else { R.podLift = null; R.podG.position.y = gh.y; } } return R.pod || null; },
-    skirmish(x, z, o) { o = o || {}; const n = o.n || 8, r = o.r || 30, f = []; for (let i = 0; i < n; i++) { const side = i & 1, a = Math.random() * TAU, d = r * (0.3 + Math.random() * 0.7); f.push([x + Math.cos(a) * d + (side ? r * 0.5 : -r * 0.5), z + Math.sin(a) * d, side]); }
-      const s = { x, z, n, r, f, t: 0, acc: 0, smoke: 0, boom: 4 + Math.random() * 5, ca: o.a === 'cobra' ? '#ff6a5a' : '#ffd27a', cb: o.b === 'cobra' ? '#ff6a5a' : o.b === 'gardener' ? '#9aff7a' : '#ffd27a', stopped: false, a: o.a || 'jackal', b: o.b || 'cobra' };
+    skirmish(x, z, o) { o = o || {}; const n = Math.min(16, o.n || 8), r = o.r || 30, f = [], cars = []; if (!_skEu) _skEu = new TH.Euler();
+      // two sides facing each other across the spot (along x); each fighter has two covers a few metres apart along the line
+      for (let i = 0; i < n; i++) { const side = i & 1, a = Math.random() * TAU, d = r * (0.25 + Math.random() * 0.45), ax = x + Math.cos(a) * d * 0.5 + (side ? r * 0.55 : -r * 0.55), az = z + Math.sin(a) * d, off = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 5);
+        const m = ['cover', 'aim', 'aim'][i % 3]; f.push({ x: ax, z: az, side, ax, az, bx: ax + (Math.random() - 0.5) * 3, bz: az + off, to: false, m, t: Math.random() * 2.5, h: side ? -PI / 2 : PI / 2, ph: Math.random() * 6, kick: 0 }); }
+      for (let side = 0; side < 2; side++) cars.push({ side, x: x + (side ? r * 0.42 : -r * 0.42) + (Math.random() - 0.5) * 4, z: z + (Math.random() - 0.5) * r * 0.6, h: PI / 2 + (Math.random() - 0.5) * 0.9 + (side ? PI : 0) });
+      const s = { x, z, n, r, f, cars, t: 0, acc: 0, smoke: 0, fire: 0, glow: 0, boom: 4 + Math.random() * 5, stopped: false, a: FAC[o.a] ? o.a : 'jackal', b: FAC[o.b] ? o.b : 'cobra' };
       const K = kit(); if (K && R.scene) { R.wrecks = R.wrecks || []; let w = R.wrecks.find(q => !q.userData.busy); if (!w && R.wrecks.length < 4) { w = K.prop('wreck', { kind: R.wrecks.length % 5, rust: 0.5 }); R.scene.add(w); R.wrecks.push(w); }
-        if (w) { w.userData.busy = true; w.visible = true; w.position.set(x, ground(x, z), z); w.rotation.y = Math.random() * TAU; s.wreck = w; } }
+        if (w) { w.userData.busy = true; w.visible = true; w.position.set(x, ground(x, z), z); w.rotation.y = Math.random() * TAU; s.wreck = w; }
+        try { const fx = K.fx(R.scene); fx.decal('scorch', x, ground(x, z) + 0.03, z, 0, 1, 0, 7); } catch (e) {} }
       SK.push(s); return { stop() { s.stopped = true; if (s.wreck) { s.wreck.visible = false; s.wreck.userData.busy = false; s.wreck = null; } }, get active() { return !s.stopped; } }; },
     stats() { const vis = R.tiles ? R.tiles.filter(t => t.mesh && t.mesh.visible).length : 0; return { tiles: vis, boxes: L.boxes ? L.boxes.length : 0, towers: L.towers ? L.towers.length : 0, cols: L.cols ? L.cols.length : 0, palms: L.palms ? L.palms.length : 0, trees: L.trees ? L.trees.length : 0, lamps: L.lampPos ? L.lampPos.length / 4 : 0, stacks: L.set && L.set.stacks ? L.set.stacks.length : 0, cranes: L.set && L.set.cranes ? L.set.cranes.length : 0, cars: TR.n || 0, steps: R.nSteps || 0, roads: L.roads ? L.roads.nodes.length : 0 }; },
   };
