@@ -92,7 +92,19 @@
    - The step's 'dogfight' comes from HSky4's { type: 'phase', phase: 'dogfight' }. The checkpoints heli / war / lift /
      escape restore through the same openSky: the bridge film, then HSky4 at the segment's first checkpoint (liftoff /
      war / strain / canyon); HSky4's inner checkpoints (gates, jobs, free, towers ...) are not saved (a continue restarts
-     the segment), as in the spec's checkpoint list. */
+     the segment), as in the spec's checkpoint list.
+
+   MEASURED AT THE JOIN (SwiftShader, the page stepped at 1/30 s; bots + god; 0 console / page errors in every run)
+   - Real speed (no fast, no skips; the bots play, every film and line runs; high he): land 177 s, cruise 112, garage 356,
+     yard (deal + fight) 490, river 110, tower 278, heli (takeoff + dogfight) 182, war 270, orchid 240, lift 94, escape
+     517, outro 115; the bridges between ~160 s; total 3101 s = 51.7 min (target 45-55 for a first play). A player who
+     aims by hand and retries a few fails will take longer than the bots (estimate 55-65 min); every film can be skipped.
+   - Peak per frame, sampled once a game second over whole runs (draw calls / triangles; budget in brackets):
+     high he (real speed) 374 / 1.29M, high en 375 / 1.27M (450 / 1.5M): calls peak over airwar's war, triangles over
+     the river (HRide over the wash with the city behind); phone 844x390 med en 256 / 665k (260 / 700k): airwar's war /
+     escape's wash; low he 154 / 341k (160 / 350k): escape's towers / the cruise. The story's own films stay under
+     those: land 176 / 865k, outro 178 / 668k on high; 135 / 612k and 143 / 512k on the phone; 83 / 287k and 80 / 263k
+     on low. */
 (function () {
   'use strict';
 
