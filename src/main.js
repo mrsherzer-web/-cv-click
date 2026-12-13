@@ -81,10 +81,11 @@
   $('btnCrew').addEventListener('click', () => { AudioSys.sfx('click'); crewPickState(); show('crewpick'); $('btnCrewM1').focus(); });
   // free roam once either mission is done; mission 2's card drops its NEW once finished and shows the best take
   function crewPickState() {
-    let d1 = false, d2 = false, b2 = 0, d3 = false, b3 = 0;
+    let d1 = false, d2 = false, b2 = 0, d3 = false, b3 = 0, d4 = false, b4 = 0, c4 = '';
     try { d1 = !!localStorage.getItem('kotc_crew_done'); d2 = !!localStorage.getItem('kotc_crew2_done'); b2 = parseInt(localStorage.getItem('kotc_crew2_best') || '0', 10) || 0;
-      d3 = !!localStorage.getItem('kotc_crew3_done'); b3 = parseInt(localStorage.getItem('kotc_crew3_best') || '0', 10) || 0; } catch (e) {}
-    $('btnCrewFree').hidden = !(d1 || d2 || d3);
+      d3 = !!localStorage.getItem('kotc_crew3_done'); b3 = parseInt(localStorage.getItem('kotc_crew3_best') || '0', 10) || 0;
+      d4 = !!localStorage.getItem('kotc_crew4_done'); b4 = parseInt(localStorage.getItem('kotc_crew4_best') || '0', 10) || 0; c4 = window.HCrewStory4 && HCrewStory4.savedLabel ? HCrewStory4.savedLabel() : ''; } catch (e) {}
+    $('btnCrewFree').hidden = !(d1 || d2 || d3 || d4);
     const card = (id, key, done, best) => {
       const m = $(id), n = m && m.querySelector('.ch-n'); if (!n) return; m.classList.toggle('new', !done);
       if (!done) { n.dataset.i18n = key; n.textContent = t(key); return; }
@@ -93,12 +94,16 @@
     };
     card('btnCrewM2', 'cp_m2n', d2, b2 > 0 ? '\u2066$' + b2.toLocaleString('en-US') + '\u2069' : '');
     card('btnCrewM3', 'cp_m3n', d3, b3 > 0 ? '\u2066' + b3.toLocaleString('en-US') + '\u2069' : '');
+    card('btnCrewM4', 'cp_m4n', d4, b4 > 0 ? '\u2066' + b4.toLocaleString('en-US') + '\u2069' : '');
+    const m4s = $('btnCrewM4') && $('btnCrewM4').querySelector('small'); // a mission left half-way: where "continue" picks it up
+    if (m4s) { if (c4) { delete m4s.dataset.i18n; m4s.textContent = t('cp_m4c', { s: c4 }); } else { m4s.dataset.i18n = 'cp_m4s'; m4s.textContent = t('cp_m4s'); } }
   }
   function closeCrewPick() { AudioSys.sfx('click'); show('title'); $('btnCrew').focus(); }
   $('btnCrewBack').addEventListener('click', closeCrewPick);
   $('btnCrewM1').addEventListener('click', () => startHeist('crew'));
   $('btnCrewM2').addEventListener('click', () => startHeist('crew2'));
   if ($('btnCrewM3')) $('btnCrewM3').addEventListener('click', () => startHeist('crew3'));
+  if ($('btnCrewM4')) $('btnCrewM4').addEventListener('click', () => startHeist('crew4'));
   $('btnCrewFree').addEventListener('click', () => startHeist('crew', true));
   $('btnMulti').addEventListener('click', () => startHeist('multi'));
   function startHeist(story, free) {
@@ -114,6 +119,7 @@
     if (window.HMission && HMission.story === 'multi' && window.HMultiStory && HMultiStory.pauseStats) return HMultiStory.pauseStats(); // chapter 4 has its own numbers
     if (window.HMission && HMission.story === 'crew2' && window.HCrewStory2 && HCrewStory2.active && !HCrewStory2.lab && HCrewStory2.pauseStats) return HCrewStory2.pauseStats(); // chapter 3, mission 2
     if (window.HMission && HMission.story === 'crew3' && window.HCrewStory3 && HCrewStory3.active && !HCrewStory3.lab && HCrewStory3.pauseStats) return HCrewStory3.pauseStats(); // chapter 3, mission 3
+    if (window.HMission && HMission.story === 'crew4' && window.HCrewStory4 && HCrewStory4.active && HCrewStory4.pauseStats) return HCrewStory4.pauseStats(); // chapter 3, mission 4
     const m = window.HMission || {}, s = m.stats || { t0: 0, maxWanted: 0 };
     const rows = [[t('h_s_take'), '$' + (m.money || 0).toLocaleString('en-US')], [t('s_time'), fmtTime(Math.max(0, (Heist.time || 0) - (s.t0 || 0)))], [t('h_s_stars'), '★'.repeat(Math.max(HAI.wanted, s.maxWanted || 0)) || '—']];
     return rows.map(r => `<div><span>${r[0]}</span><b dir="ltr">${r[1]}</b></div>`).join('');

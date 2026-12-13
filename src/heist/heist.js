@@ -16,7 +16,9 @@ const Heist = {
     const stage = this.stage = document.getElementById('stage');
     const m2 = this.opts.story === 'crew2' && !this.opts.lab; // chapter 3, mission 2 has its own title, tip and card
     const m3 = this.opts.story === 'crew3' && !this.opts.lab && typeof I18N !== 'undefined' && !!I18N.he.c3_title; // chapter 3, mission 3: GEFEN
-    HHud.init(stage); HHud.loading(true, m3 ? t('c3_title') : m2 ? t('c2_title') : this.opts.story === 'crew3' || this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), t(m3 ? (Input.touchMode ? 'c3_tipT' : 'c3_tip') : m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
+    const m4 = this.opts.story === 'crew4' && typeof I18N !== 'undefined' && !!I18N.he.c4_title; // chapter 3, mission 4: LOS ANGELES (a tip picked from its own list)
+    const tip4 = m4 && window.HCrewStory4 && HCrewStory4.tip ? HCrewStory4.tip() : '';
+    HHud.init(stage); HHud.loading(true, m4 ? t('c4_title') : m3 ? t('c3_title') : m2 ? t('c2_title') : this.opts.story === 'crew4' || this.opts.story === 'crew3' || this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), m4 ? tip4 : t(m3 ? (Input.touchMode ? 'c3_tipT' : 'c3_tip') : m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
     document.getElementById('game').style.visibility = 'hidden';
     if (typeof AudioSys !== 'undefined') { AudioSys.stopMusic(); }
     try {
@@ -34,6 +36,11 @@ const Heist = {
         await HCrewStory3.preload(this, k => { if (this.active && this.state === 'loading') { HHud.loading(true, undefined, undefined, undefined, 0.42 + 0.38 * k); this.loadArt(); } });
         if (!this.active) return;
       }
+      if (this.opts.story === 'crew4' && window.HCrewStory4 && HCrewStory4.preload) { // mission 4: the scans, the LA kit and the whole LA map build behind the card
+        HHud.loading(true, undefined, undefined, undefined, 0.4); this.loadArt();
+        await HCrewStory4.preload(this, k => { if (this.active && this.state === 'loading') { HHud.loading(true, undefined, undefined, undefined, 0.4 + 0.55 * k); this.loadArt(); } });
+        if (!this.active) return;
+      }
       this.buildWorld();
       HHud.loading(true, undefined, undefined, undefined, 1); this.loadArt();
       await new Promise(r => setTimeout(r, 120));
@@ -48,8 +55,8 @@ const Heist = {
   },
   // the loading card of a story with its own art (hhud.js draws chapter 2's hotel; mission 1 wraps HHud.loading in crewstory.js)
   loadArt() {
-    const l = HHud.$ && HHud.$.load, st = this.opts.story; if (!l || (st !== 'crew2' && st !== 'crew3') || this.opts.lab) return;
-    l.style.backgroundImage = st === 'crew3' ? 'url(assets/crew3_card.jpg)' : 'url(assets/crew2_card.jpg)';
+    const l = HHud.$ && HHud.$.load, st = this.opts.story; if (!l || (st !== 'crew2' && st !== 'crew3' && st !== 'crew4') || this.opts.lab) return;
+    l.style.backgroundImage = st === 'crew4' ? 'url(assets/crew4_card.jpg)' : st === 'crew3' ? 'url(assets/crew3_card.jpg)' : 'url(assets/crew2_card.jpg)';
     const h = l.querySelector('h1'); if (h) h.style.textShadow = '0 0 30px rgba(255,120,50,.7), 0 6px 0 #000';
   },
   stop() {
@@ -65,6 +72,8 @@ const Heist = {
     if (window.HCrewVault && HCrewVault.active && HCrewVault.close) { try { HCrewVault.close(); } catch (e) { console.error(e); } }
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }
     for (const k of ['HCrewStory3', 'HNews', 'HVilla', 'HAir', 'HPool', 'HBeach']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 3, mission 3
+    // chapter 3, mission 4 (LOS ANGELES): the story, then every module, then the map, then the kit (each stop() is safe when it never opened); all before disposeAll() frees extraScenes
+    for (const k of ['HCrewStory4', 'HSky4', 'HRide', 'HGarage', 'HYard', 'HTower', 'HOrchid', 'HFly', 'HGun', 'HLA', 'HLAKit']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } }
     this.camPost = null;
     if (window.HReal && HReal.on) { try { HReal.disable(); } catch (e) { console.error(e); } } // chapter 3, mission 3: put back the stock look before the scene goes
     this.postFx = null;
@@ -396,7 +405,9 @@ const Heist = {
     this.perf(real);
   },
   perf(real) {
-    if (this.paused || this.state !== 'play') return;
+    if (this.paused) return;
+    if (this.state === 'interior' && this.opts && this.opts.story === 'crew4') { this.perfInterior(real); return; } // mission 4 lives in module scenes
+    if (this.state !== 'play') return;
     this._pf = this._pf || { t: 0, n: 0, sum: 0 }; const pf = this._pf; pf.t += real; pf.n++; pf.sum += real;
     if (pf.t > 4) {
       const avg = pf.sum / pf.n; pf.t = 0; pf.n = 0; pf.sum = 0;
@@ -408,6 +419,24 @@ const Heist = {
           for (const k of ['rtScene', 'rt2', 'rt2b', 'rt4', 'rt4b', 'rt8', 'rt8b', 'reflRT']) if (this[k]) { this[k].dispose(); this[k] = null; } // free the post targets on a struggling device
         }
         this.W = 0; this.resize();
+      }
+    }
+  },
+  // mission 4: the same drop (high -> med -> low) measured in the LA scenes; the story hands the new tier to every open LA module
+  perfInterior(real) {
+    if (this.q === 'low' || !this.renderer) return;
+    this._pf = this._pf || { t: 0, n: 0, sum: 0 }; const pf = this._pf; pf.t += real; pf.n++; pf.sum += real;
+    if (pf.t > 5) {
+      const avg = pf.sum / pf.n; pf.t = 0; pf.n = 0; pf.sum = 0;
+      if (avg > 0.036) {
+        this.q = this.q === 'high' ? 'med' : 'low';
+        if (this.q === 'low') {
+          this.bloom = false; this.reflect = false; this.renderer.toneMapping = this.T.ACESFilmicToneMapping;
+          for (const sc of [this.scene].concat(this.extraScenes || [])) sc.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData && m.userData.patched) { m.onBeforeCompile = () => {}; } m.needsUpdate = true; }); });
+          for (const k of ['rtScene', 'rt2', 'rt2b', 'rt4', 'rt4b', 'rt8', 'rt8b', 'reflRT']) if (this[k]) { this[k].dispose(); this[k] = null; }
+        }
+        this.W = 0; this.resize();
+        if (window.HCrewStory4 && HCrewStory4.setQuality) { try { HCrewStory4.setQuality(this.q); } catch (e) { console.error(e); } }
       }
     }
   },

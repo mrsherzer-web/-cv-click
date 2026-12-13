@@ -67,6 +67,12 @@
        and only props bigger than a man cast shadows (the budgets: see NOTES).
      - Retries / budgets / dt: gameplay runs on dt only; T.fast + T.bot finishes in about 7 500 - 10 000 updates.
 
+   STORY INTEGRATION (fix-level edits by the story step, crewstory4.js)
+     - opts.members may be [{ id, rig, loadout }] and opts.loadouts { id: [w1, w2] }: the rigs are lent to HGun (given back on
+       close, never disposed here), nehorai / dolev keep theirs for the van (HGun.addMember); the loadouts are the bench's picks.
+     - The crate changes only the members whose crate kit differs from the start kit (hadar, dolev): the bench's picks of the
+       others are kept.
+
    Strings: I18N.he / I18N.en, prefix yd_ (155 keys each). CSS prefix yd. window.HYard at the end. */
 const HYard = (function () {
   'use strict';
@@ -745,7 +751,7 @@ const HYard = (function () {
     if (C.use) { try { C.use.remove(); } catch (e) {} C.use = null; }
     try { HGun.give(C.by, 'SHOFAR', 4); } catch (e) {} applyCrateLoadouts(); ui.flash(tx('yd_unlock'), 2.6);
     if (Y.phase === 'boss') { Y._obj(); RUN2.push([['say', C.by === 'dolev' ? 'dolev' : C.by, 'yd_b5']]); } }
-  function applyCrateLoadouts() { try { const L = HGun.LOADOUT; for (const m of HGun.members()) { const want = (L.crate && L.crate[m.id]) || null; if (!want) continue; const cur = m.actor.slots ? m.actor.slots.map(s => s.name) : []; const sh = cur.indexOf('SHOFAR') >= 0;
+  function applyCrateLoadouts() { try { const L = HGun.LOADOUT; for (const m of HGun.members()) { const want = (L.crate && L.crate[m.id]) || null; if (!want) continue; if (L.start && L.start[m.id] && L.start[m.id].join('|') === want.join('|')) continue; // (story integration) the bench's picks stay const cur = m.actor.slots ? m.actor.slots.map(s => s.name) : []; const sh = cur.indexOf('SHOFAR') >= 0;
         if (want.join('|') !== cur.filter(n => n !== 'SHOFAR').join('|')) { HGun.setLoadout(m.id, want); if (sh) HGun.give(m.id, 'SHOFAR', 4); } }
       if (L.unlocked) for (const w of (L.crateWeapons || [])) if (L.unlocked.indexOf(w) < 0) L.unlocked.push(w); } catch (e) { console.warn('HYard loadouts', e); } }
 
@@ -967,7 +973,7 @@ const HYard = (function () {
   function barrels() { if (Y._barrels) return; Y._barrels = true; for (const b of [[-9.6, -15.6], [14.6, -9.6], [-21.8, 5.2], [3.8, 17.2], [26.4, -10.6], [-16.2, -25.2], [44.8, 14.2], [-33.4, 9.2]]) HGun.barrel(b[0], 0, b[1], { r: 5, dmg: 150 }); }
   function vanArrived(now) { const VN = Y.van; if (!VN) return; if (now && !VN.done) { VN.on = true; VN.rig.group.visible = true; VN.s = VAN_LEN; VN.done = true; vanAt(VAN_LEN, VN); VN.rig.group.position.set(VN.x, 0, VN.z); VN.rig.group.rotation.y = VN.h; if (Y.gates && !Y.gates.st.ram) { Y.gates.st.ram = 1; Y.gates.st.e = 'rammed'; try { Y.sp.set('gate', false); } catch (e) {} }
       if (!VN.tgt) try { VN.tgt = HGun.target({ obj: VN.box, hp: 0, tag: 'van', solid: true, moving: true, hostile: false, knock: 'enemy', mat: 'metal' }); } catch (e) {} }
-    const ids = membersIds(); if (ids.indexOf('nehorai') < 0) HGun.addMember({ id: 'nehorai', x: VN.x - 0.8, z: VN.z + 2.3, h: -PI / 2 }); if (ids.indexOf('dolev') < 0) HGun.addMember({ id: 'dolev', x: VN.x - 0.6, z: VN.z - 2.3, h: -PI / 2 });
+    const ids = membersIds(), L = Y._lend || {}; if (ids.indexOf('nehorai') < 0) HGun.addMember({ id: 'nehorai', x: VN.x - 0.8, z: VN.z + 2.3, h: -PI / 2, rig: (L.nehorai || {}).rig, loadout: (L.nehorai || {}).loadout }); if (ids.indexOf('dolev') < 0) HGun.addMember({ id: 'dolev', x: VN.x - 0.6, z: VN.z - 2.3, h: -PI / 2, rig: (L.dolev || {}).rig, loadout: (L.dolev || {}).loadout });
     if (Y.crate && Y.crate.opened) applyCrateLoadouts(); }
 
   function techReset() { const TK = Y.tech; if (!TK) return; TK.hp = TECH_HP; TK.flats = 0; TK.flat = {}; TK.engine = 1; TK.wrecked = false; TK.gunnerBack = 0; TK.gunners = 0; TK.ouch = false; TK.v = 0; TK.yaw = 0; TK.pitch = 0;
@@ -1057,9 +1063,12 @@ const HYard = (function () {
     if (H.camera && Y.bd && Y.bd.userData.far && H.camera.far < Y.bd.userData.far) { Y._far = H.camera.far; H.camera.far = Y.bd.userData.far; H.camera.updateProjectionMatrix(); }
     H.extraScenes.push(Y.scene);
     makeGates(); makeCrate(); makeTooth(); makeTech(); makeVan();
+    // (story integration) rigs and loadouts lent by the story: members [{ id, rig, loadout }] (nehorai / dolev too: they are kept for the van), opts.loadouts { id: [w1, w2] }
+    Y._lend = {}; for (const m of opts.members || []) if (m && typeof m === 'object' && m.id) Y._lend[m.id] = { rig: m.rig || undefined, loadout: m.loadout || (opts.loadouts && opts.loadouts[m.id]) || undefined };
+    if (opts.loadouts) for (const id in opts.loadouts) { if (!Y._lend[id]) Y._lend[id] = {}; if (!Y._lend[id].loadout) Y._lend[id].loadout = opts.loadouts[id]; }
     let ids = (opts.members || ['yoav', 'hadar', 'ido', 'gefen']).map(m => (typeof m === 'string' ? m : m.id)).filter(id => id !== 'nehorai' && id !== 'dolev'); // those two come in the van
     if (!ids.length) ids = ['yoav', 'hadar', 'ido', 'gefen'];
-    const ok = HGun.open(H, { scene: Y.scene, space: Y.sp, look: Y.look, members: ids.map((id, i) => ({ id, x: START[i % 6][0], z: START[i % 6][1], h: -PI / 2 })), active: opts.active && ids.indexOf(opts.active) >= 0 ? opts.active : ids[0],
+    const ok = HGun.open(H, { scene: Y.scene, space: Y.sp, look: Y.look, members: ids.map((id, i) => ({ id, x: START[i % 6][0], z: START[i % 6][1], h: -PI / 2, rig: (Y._lend[id] || {}).rig, loadout: (Y._lend[id] || {}).loadout })), active: opts.active && ids.indexOf(opts.active) >= 0 ? opts.active : ids[0],
       onEvent, update: dt => update(dt), peace: true, quality: q, exposure: 0.95, grade: 0, bloomTh: 1.2 });
     if (!ok) { Y._teardown(); return false; }
     Y.active = true; makeCrane(); Y.sp.set('ngate', true); Y.sp.set('wgate', true);

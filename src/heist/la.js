@@ -85,6 +85,17 @@
    airport): done, 0 crashes; worst frame high 238 calls / 819k, phone 209 / 534k. world.update (CPU, all tiers): 0.2-0.5 ms.
    build 1.6 s (low) - 2.9 s (high), 734 slices. Textures: the bakes 27 MB (low 7 MB) + the kit's 23 / 12 / 11 MB.
    Point lights in the map: 0 (fx owns 4 / 2 / 0). Shadows: high + med (the sun's 170 m box), off on low.
+   Fix (sky4, budget): on low the salvage yard's car stacks (~80k tris, 14 calls) are culled past 420 m (was 650 m like med):
+   HSky4's airwar jobs view over the yard went over the low budget (350k) with them in sight.
+   Fix (sky4 escape): on low the salvage yard's car stacks are two cars high (2-4 elsewhere): the escape flies along THE
+     WASH right past the yard, where the map alone came to ~360k triangles on low.
+   Fix (sky4 escape): on low the freeways' structure drops the median jersey wall and builds the piers 6-sided (was 8):
+     the escape's towers leg flies along freeway 7, where the map alone came to ~345-360k triangles on low.
+   Fix (sky QA, budget): on low a freeway chunk's structure mesh (walls, fascia, piers, lamps; ~5k tris each) is hidden
+     when its nearest point is past 1.4 km (the deck stays): HSky4's airwar view west from Sunny's garage at 55 m came to
+     383k triangles / 140 calls on low, 342k / 130 with it.
+   Fix (sky4 lift / escape): GOLDEN PELICAN's deck plate was lofted with its face down, so from above the deck showed the sea
+   through it (the POD is set down there); the loft's rows are swapped.
 */
 (function () {
   'use strict';
@@ -1282,7 +1293,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
 
   /* ---- the freeways: the deck (its own lane shader), the fascia / underside / barriers / columns (paint), in ~1 km pieces */
   function* buildFwy() {
-    const K = kit(); R.fwy = [];
+    const K = kit(); R.fwy = []; const lo = R.q === 'low', walls = lo ? [-1, 1] : [-1, 1, 0], pSeg = lo ? 6 : 8;   // low: no median wall, 6-sided piers (sky4 budget fix)
     for (const f of FWY) {
       const mat = R.mats['fwy' + f.lanes] || (R.mats['fwy' + f.lanes] = fwyMat(f.lanes)); let i = 0;
       while (i < f.n - 1) {
@@ -1295,19 +1306,19 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
           if (g && k < e) { const k2 = k + 1, h2_ = f.sp.h[k2], mx = Math.cos(h2_), mz = -Math.sin(h2_), x2 = f.sp.x[k2], z2 = f.sp.z[k2], y2 = Math.max(f.y[k2], 0.12);
             // barriers both sides and the median (jersey walls), the fascia and the underside where raised
             g.col('#b9b4a8').rm(0.85, 0);
-            for (const s of [-1, 1, 0]) { const o = s * (hw - 0.3), w2 = s ? 0.5 : 0.7, ax = x + nx * o, az = z + nz * o, bx = x2 + mx * o, bz = z2 + mz * o, yy = y, hh = s ? 1.05 : 0.95;
+            for (const s of walls) { const o = s * (hw - 0.3), w2 = s ? 0.5 : 0.7, ax = x + nx * o, az = z + nz * o, bx = x2 + mx * o, bz = z2 + mz * o, yy = y, hh = s ? 1.05 : 0.95;
               g.quad([ax + nx * w2 / 2, yy, az + nz * w2 / 2], [bx + mx * w2 / 2, y2, bz + mz * w2 / 2], [bx + mx * w2 / 4, y2 + hh, bz + mz * w2 / 4], [ax + nx * w2 / 4, yy + hh, az + nz * w2 / 4]);
               g.quad([bx - mx * w2 / 2, y2, bz - mz * w2 / 2], [ax - nx * w2 / 2, yy, az - nz * w2 / 2], [ax - nx * w2 / 4, yy + hh, az - nz * w2 / 4], [bx - mx * w2 / 4, y2 + hh, bz - mz * w2 / 4]);
               g.quad([ax + nx * w2 / 4, yy + hh, az + nz * w2 / 4], [bx + mx * w2 / 4, y2 + hh, bz + mz * w2 / 4], [bx - mx * w2 / 4, y2 + hh, bz - mz * w2 / 4], [ax - nx * w2 / 4, yy + hh, az - nz * w2 / 4]); }
             if (f.y[k] > 2) { g.col('#a8a398').rm(0.9, 0); for (const s of [-1, 1]) { const ax = x + nx * hw * s, az = z + nz * hw * s, bx = x2 + mx * hw * s, bz = z2 + mz * hw * s; if (s > 0) g.quad([ax, y - 1.6, az], [bx, y2 - 1.6, bz], [bx, y2, bz], [ax, y, az]); else g.quad([bx, y2 - 1.6, bz], [ax, y - 1.6, az], [ax, y, az], [bx, y2, bz]); }
               g.col('#7a766e'); g.quad([x - nx * hw, y - 1.6, z - nz * hw], [x2 - mx * hw, y2 - 1.6, z2 - mz * hw], [x2 + mx * hw, y2 - 1.6, z2 + mz * hw], [x + nx * hw, y - 1.6, z + nz * hw]); }
-            if (k % 6 === 0 && f.y[k] > 5) { g.col('#bdb7aa').rm(0.85, 0); for (const s of [-0.3, 0.3]) g.cyl(x + nx * f.W * s, 0, z + nz * f.W * s, 1.15, 1.0, y - 2.6, 8, { caps: '' }); g.push().tr(x, y - 2.6, z).ry(h).box(0, 0, 0, f.W * 0.78, 1.0, 2.4).pop(); }
+            if (k % 6 === 0 && f.y[k] > 5) { g.col('#bdb7aa').rm(0.85, 0); for (const s of [-0.3, 0.3]) g.cyl(x + nx * f.W * s, 0, z + nz * f.W * s, 1.15, 1.0, y - 2.6, pSeg, { caps: '' }); g.push().tr(x, y - 2.6, z).ry(h).box(0, 0, 0, f.W * 0.78, 1.0, 2.4).pop(); }
             // the lights along the median (LED, every 40 m)
             if (k % 8 === 4) { (R.pts || (R.pts = [])).push(x, y + 11, z, 2.1, 2.2, 2.4, 2.6, 0, 0, 0); g.col('#7a7e84').rm(0.5, 0.6).cyl(x, y + 0.9, z, 0.13, 0.1, 10.2, 5, {}).box(x, y + 10.9, z, 0.5, 0.25, 6); }
           }
         }
         const deck = addM(gridGeo(P, U, I), mat, { recv: true, cast: false, name: 'la-fwy' }); R.fwy.push(deck);
-        if (g && g.tris) { const sm = K.mesh(g, 'paint'); sm.castShadow = true; sm.receiveShadow = true; sm.userData.rlSkip = true; sm.name = 'la-fwy-struct'; R.scene.add(sm); R.fwy.push(sm); }
+        if (g && g.tris) { const sm = K.mesh(g, 'paint'); sm.castShadow = true; sm.receiveShadow = true; sm.userData.rlSkip = true; sm.name = 'la-fwy-struct'; R.scene.add(sm); R.fwy.push(sm); if (lo) { sm.geometry.computeBoundingSphere(); const c = sm.geometry.boundingSphere; sm.userData.bs = { x: c.center.x, z: c.center.z, r: c.radius }; } }
         i = e; yield 'fwy';
         if (e < i1) i = e + 1;
       }
@@ -1382,7 +1393,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const hull = []; for (let k = 0; k <= 16; k++) { const u = k / 16, x = sh.x0 + (sh.x1 - sh.x0) * u, bw = sh.beam / 2 * (u < 0.15 ? 0.25 + 0.75 * sstep(0, 0.15, u) : u > 0.9 ? 1 - 0.25 * sstep(0.9, 1, u) : 1);
         hull.push([[x, -9, sh.z - bw * 0.85], [x, -2, sh.z - bw], [x, sh.deck, sh.z - bw], [x, sh.deck, sh.z + bw], [x, -2, sh.z + bw], [x, -9, sh.z + bw * 0.85]]); }
       const rowsH = [0, 1, 2, 3, 4, 5].map(j => hull.map(r2 => r2[j])); g.col('#7a2a22').rm(0.6, 0.3).loft([rowsH[0], rowsH[1]], {}).loft([rowsH[4], rowsH[5]], {}); g.col('#f0eee6').loft([rowsH[1], rowsH[2]], {}).loft([rowsH[3], rowsH[4]], {});
-      g.col('#5a5e60').rm(0.8, 0.2).loft([rowsH[2], rowsH[3]], {}); g.col('#f0eee6').rm(0.6, 0.1).box(sh.x + 76, sh.deck, sh.z, 32, 22, 28); g.col('#26303a').rm(0.2, 0.4).box(sh.x + 76, sh.deck + 17, sh.z, 32.2, 2.6, 28.2);
+      g.col('#5a5e60').rm(0.8, 0.2).loft([rowsH[3], rowsH[2]], {}); /* sky4 fix: the deck faced down (from above it was the sea) */ g.col('#f0eee6').rm(0.6, 0.1).box(sh.x + 76, sh.deck, sh.z, 32, 22, 28); g.col('#26303a').rm(0.2, 0.4).box(sh.x + 76, sh.deck + 17, sh.z, 32.2, 2.6, 28.2);
       g.col('#d8a020').rm(0.5, 0.2).box(sh.x + 96, sh.deck, sh.z, 8, 30, 10); g.col('#1c1c1e').box(sh.x + 96, sh.deck + 30, sh.z, 8.2, 2, 10.2);
       padMark(g, sh.x, sh.deck + 0.03, sh.z, 11); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; pt(sh.x + Math.cos(a) * 13, sh.deck + 0.3, sh.z + Math.sin(a) * 13, AMBER, 0.6, 0); }
       pt(sh.x + 96, sh.deck + 33, sh.z, RED, 1.2, 2, 0.5); pt(sh.x0, sh.deck + 8, sh.z, WHITE, 1.2, 0); for (let k = 0; k < 5; k++) pt(sh.x + 62 + k * 7, sh.deck + 22.4, sh.z - 14.4, SOD, 0.8, 0);
@@ -1430,7 +1441,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const cr = yp.crusher; g.col('#5a6a3a').rm(0.6, 0.5).box(ox + (cr[0] + cr[2]) / 2, 0, oz + (cr[1] + cr[3]) / 2, cr[2] - cr[0], cr[4], cr[3] - cr[1]);
       const cn = yp.crane; g.col('#d0a020').rm(0.6, 0.4); for (const xx of [cn.x0, cn.x1]) for (const s of [-1, 1]) g.tube([[ox + xx, 0, oz + cn.z + s * cn.legZ], [ox + xx, cn.y, oz + cn.z]], 0.25, 5, {}); g.box(ox + (cn.x0 + cn.x1) / 2, cn.y - 0.4, oz + cn.z, cn.x1 - cn.x0, 0.9, 1.0);
       const tw = yp.points.tower; if (tw) { g.col('#6a5a48').rm(0.8, 0); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g.box(ox + tw[0] + a * 1.3, 0, oz + tw[2] + b * 1.3, 0.2, tw[1], 0.2); g.box(ox + tw[0], tw[1], oz + tw[2], 3, 0.25, 3); }
-      const stacks = []; const r = rng(23); for (let k = 0; k < 14; k++) { const x = ox - hx + 6 + r() * (hx * 2 - 12), z = oz - hz + 5 + r() * (hz * 2 - 10); if (Math.abs(x - ox) < 14 && Math.abs(z - oz) < 12) continue; stacks.push({ name: 'carStack', x, y: 0, z, h: r() * TAU, opts: { n: 2 + (k % 3), seed: k } }); }
+      const stacks = []; const r = rng(23); for (let k = 0; k < 14; k++) { const x = ox - hx + 6 + r() * (hx * 2 - 12), z = oz - hz + 5 + r() * (hz * 2 - 10); if (Math.abs(x - ox) < 14 && Math.abs(z - oz) < 12) continue; stacks.push({ name: 'carStack', x, y: 0, z, h: r() * TAU, opts: { n: R.q === 'low' ? 2 : 2 + (k % 3), seed: k } }); }   // low: two cars a stack (sky4 escape budget)
       R.yardStacks = stacks; pt(ox + hx + 0.5, 4.6, oz - 6, SOD, 1.2, 0); pt(ox + hx + 0.5, 4.6, oz + 6, SOD, 1.2, 0); pt(ox + (cn.x0 + cn.x1) / 2, cn.y + 1, oz + cn.z, AMBER, 0.8, 2, 0.3); }
     yield 'land';
     // ---- THE ORCHID: the club (white boxes, glass, terraces down the slope), the pool, the guest wing, the greenhouse (frame + glass; the roof
@@ -1686,10 +1697,11 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
-    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : 650) ** 2;
+    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 420) ** 2;   // low 420 m: the stacks are ~80k tris (sky4 budget fix)
       if (R.yardSc.userData.cs !== cs) { R.yardSc.userData.cs = cs; R.yardSc.traverse(o => { if (o.isMesh) o.castShadow = cs; }); } }
     if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
     if (R.stk) R.stk.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1500 : R.q === 'med' ? 2200 : 3000) ** 2;
+    if (R.q === 'low' && R.fwy) for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < 1400; }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
     if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; if (NR.ped) NR.ped.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
     if (!on) return; const Rn = Q.nearR;
     if ((cx - NR.cx) ** 2 + (cz - NR.cz) ** 2 > 35 * 35) { NR.cx = cx; NR.cz = cz; nearRefresh(cx, cz, Rn); }

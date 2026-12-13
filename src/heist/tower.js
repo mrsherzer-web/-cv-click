@@ -51,7 +51,9 @@
  *     module's own stand-ins (boxier, same rig interface).
  *   - PLAN carries more than the spec's { size, points: { pad, padH, hoist, floorY } } (all of those are there).
  *   - result carries more than the spec's fields (kills, downs, accuracy, overwatch, queenHeli, hazards, falls, tagged, pilot).
- *   - Not loaded by index.html yet (the story step owns it): src/heist/tower.js after lakit.js and gun.js (and fly.js if present).
+ *   - Loaded by index.html after lakit.js, gun.js and fly.js (the story step).
+ *   - STORY INTEGRATION (a fix-level edit by the story step): opts.members[i].rig is lent to HGun (given back on close, never
+ *     disposed here), so the story's six rigs play the tower.
  */
 const HTower = (function () {
   'use strict';
@@ -1174,8 +1176,8 @@ const HTower = (function () {
     M.nesher = makeNesher(H); queenMake(T); makeSigns(T, K);
     let ids = (opts.members || ['hadar', 'ido', 'gefen', 'dolev']).map(m => (typeof m === 'string' ? m : m.id)).filter(id => id !== 'yoav' && id !== 'nehorai');
     if (!ids.length) ids = ['hadar', 'ido', 'gefen', 'dolev'];
-    const LO = (HGun.LOADOUT && HGun.LOADOUT.crate) || {}, given = {}; for (const m of opts.members || []) if (m && m.id && m.loadout) given[m.id] = m.loadout; if (opts.loadouts) Object.assign(given, opts.loadouts);
-    const ok = HGun.open(H, { scene: M.scene, space: M.sp, look: M.look, members: ids.map((id, i) => ({ id, x: CAGE_SPOTS[i % 4][0], z: CAGE_SPOTS[i % 4][1], y: 0, h: -PI / 2, loadout: given[id] || LO[id] })),
+    const LO = (HGun.LOADOUT && HGun.LOADOUT.crate) || {}, given = {}, lent = {}; for (const m of opts.members || []) { if (m && m.id && m.loadout) given[m.id] = m.loadout; if (m && m.id && m.rig) lent[m.id] = m.rig; } if (opts.loadouts) Object.assign(given, opts.loadouts);
+    const ok = HGun.open(H, { scene: M.scene, space: M.sp, look: M.look, members: ids.map((id, i) => ({ id, rig: lent[id] || undefined, x: CAGE_SPOTS[i % 4][0], z: CAGE_SPOTS[i % 4][1], y: 0, h: -PI / 2, loadout: given[id] || LO[id] })),
       active: opts.active && ids.indexOf(opts.active) >= 0 ? opts.active : ids[0], onEvent, update: dt => update(dt), peace: true, quality: q, exposure: 0.92, grade: 0, bloomTh: 1.25 });
     if (!ok) { M._teardown(); return false; }
     M.active = true; cageSet(0); hazardsMake(); owMake(T, K);
