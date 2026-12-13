@@ -1929,7 +1929,7 @@
   #gn-ui.touch .gn-wp { right:112px; bottom:auto; top:172px; } #gn-ui.touch .gn-wp b { font-size:26px; } #gn-ui.touch .gn-wp small { display:none; } #gn-ui.touch .gn-wp .am { font-size:46px; margin-top:2px; } #gn-ui.touch .gn-wp .hint { display:none; }
   [dir="rtl"] #gn-ui.touch .gn-wp { right:auto; left:112px; text-align:left; } [dir="rtl"] #gn-ui.touch .gn-wp .heat { margin:6px auto 0 0; }
   #gn-ui.touch .gn-hp { left:760px; bottom:auto; top:138px; width:280px; } [dir="rtl"] #gn-ui.touch .gn-hp { left:240px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
-  #stage.compact #gn-ui .gn-hint { font-size:24px; max-width:1000px; } #gn-ui.touch .gn-hint { top:auto; bottom:30%; white-space:normal; width:max-content; max-width:620px; } #gn-ui.touch .gn-hint kbd { display:none; }
+  #stage.compact #gn-ui .gn-hint { font-size:24px; max-width:1000px; } #gn-ui.touch .gn-hint, #stage.compact #gn-ui.touch .gn-hint { top:auto; bottom:31%; left:44%; white-space:normal; width:max-content; max-width:560px; font-size:22px; text-align:center; } #gn-ui.touch .gn-hint kbd { display:none; }
   #gn-ui.touch .gn-toast { top:200px; } #gn-ui.touch .gn-warn { top:250px; } #gn-ui.touch .gn-brk { top:172px; }
   /* touch: the subtitle box (the kit's line, or HGun's own without the kit) stays clear of the AIM and USE buttons */
   .gn-touch #lk-ui .lk-sub { left:44%; max-width:600px; } #gn-ui.touch .gn-sub, #stage.compact #gn-ui.touch .gn-sub { left:44%; max-width:600px; }
@@ -1962,7 +1962,7 @@
     const $ = HUD.$ = { ret: q('.gn-ret'), hm: q('.gn-hm'), blk: q('.gn-blk'), wpN: q('.gn-wp b'), wpC: q('.gn-wp small'), am: q('.gn-wp .am'), amN: q('.gn-wp .am span'), amR: q('.gn-wp .am s'), fr: q('.gn-wp .fr'), hint: q('.gn-wp .hint'), heat: q('.gn-wp .heat'), heatI: q('.gn-wp .heat i'),
       hp: q('.gn-hp'), nm: q('.gn-hp .nm'), hpb: q('.gn-hp .hpb'), hpI: q('.gn-hp .hpb i'), arB: q('.gn-hp .ar'), arI: q('.gn-hp .ar i'), ab: q('.gn-ab'), abC: q('.gn-ab .c'), abN: q('.gn-ab .an'), abD: q('.gn-ab .ad'),
       crew: q('.gn-crew'), comp: q('.gn-comp'), compB: qa('.gn-comp b'), compI: qa('.gn-comp i'), compU: q('.gn-comp u'), marks: q('.gn-marks'), arcs: qa('.gn-arc'), vig: q('.gn-vig'), sup: q('.gn-sup'), low: q('.gn-low'), scope: q('.gn-scope'), fade: q('.gn-fade'), fl: q('.gn-fl'),
-      down: q('.gn-down'), downT: q('.gn-down h2'), downS: q('.gn-down p'), downB: q('.gn-down .gn-bar i'), use: q('.gn-use'), useT: q('.gn-use span'), useP: q('.gn-use .p i'), acts: q('.gn-acts'), toast: q('.gn-toast'), hint: q('.gn-hint'), warn: q('.gn-warn'), help: q('.gn-help'), tb: q('.gn-tb'), stick: q('.gn-stick'), stickI: q('.gn-stick i') };
+      down: q('.gn-down'), downT: q('.gn-down h2'), downS: q('.gn-down p'), downB: q('.gn-down .gn-bar i'), use: q('.gn-use'), useT: q('.gn-use span'), useP: q('.gn-use .p i'), acts: q('.gn-acts'), toast: q('.gn-toast'), ahint: q('.gn-hint'), warn: q('.gn-warn'), help: q('.gn-help'), tb: q('.gn-tb'), stick: q('.gn-stick'), stickI: q('.gn-stick i') };
     SAY.el = q('.gn-sub'); SAY.bark = q('.gn-brk');
     const L = ['S', '', 'E', '', 'N', '', 'W', '']; $.compB.forEach((b, i) => { b.textContent = L[i] || '·'; });
     HUD.c = {}; HUD.marks = []; HUD.arcs = [{ t: 0 }, { t: 0 }, { t: 0 }, { t: 0 }]; HUD.toastT = 0; HUD.hintT = 0; HUD.helpT = 7; HUD.btn = {};
@@ -2004,7 +2004,7 @@
     // fades + flashes always run
     if (S.fadeT > 0) S.fadeT = Math.max(0, S.fadeT - rdt); setSty('fade', $.fade, 'opacity', (clamp(S.fadeT / 0.25, 0, 1) * (S.fadeK || 1)).toFixed(2)); if (S.flash > 0) S.flash = Math.max(0, S.flash - rdt); setSty('fl', $.fl, 'opacity', (clamp(S.flash / 0.22, 0, 1) * 0.35).toFixed(2));
     if (HUD.toastT > 0) { HUD.toastT -= rdt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
-    if (HUD.hintT > 0) { HUD.hintT -= rdt; if (HUD.hintT <= 0 || S.wiped) { HUD.hintT = 0; $.hint.classList.remove('on'); } }
+    if (HUD.hintT > 0) { HUD.hintT -= rdt; if (HUD.hintT <= 0 || S.wiped) { HUD.hintT = 0; $.ahint.classList.remove('on'); } } // the arena's hint pill ($.hint is the weapon panel's ammo line)
     SAY.update(rdt);
     if (!a) return;
     const d = a.mount ? a.mount.slot.d : a.w, s = a.mount ? a.mount.slot : curSlot(a), peace = S.peace;
@@ -2242,7 +2242,7 @@
      repeated wipes of one wave and puts it back for the next); hint(html, secs) shows one line (with <kbd>) on the HUD, null clears it */
   G.hurry = (tag, s) => { if (!S) return 0; let m = 1e9; for (const w of S.queue) if (w.tag === tag) m = Math.min(m, w.delay); if (m === 1e9) return 0; const sh = Math.max(0, m - (s || 0)); for (const w of S.queue) if (w.tag === tag) w.delay -= sh; return sh; }; // queued waves of a tag held with a long delay: the first goes now (s later), the rest keep their spacing
   G.ease = k => { if (!S) return 1; if (k !== undefined) S.easeK = clamp(+k || 1, 0.3, 1); return S.easeK; };
-  G.hint = (html, secs) => { if (!S || !HUD.$) return; const h = HUD.$.hint; if (!html || S.o.hud === false) { HUD.hintT = 0; h.classList.remove('on'); return; } h.innerHTML = html; h.classList.add('on'); HUD.hintT = secs || 9; };
+  G.hint = (html, secs) => { if (!S || !HUD.$) return; const h = HUD.$.ahint; if (!html || S.o.hud === false) { HUD.hintT = 0; h.classList.remove('on'); return; } h.innerHTML = html; h.classList.add('on'); HUD.hintT = secs || 9; };
   G.zone = (box, fn, o) => { if (!S) return null; o = o || {}; const zn = { box, r: !Array.isArray(box) && box && box.r ? box.r : 0, fn, once: !!o.once, tag: o.tag || null, inside: false }; S.zones.push(zn); return { remove() { if (!S) return; const i = S.zones.indexOf(zn); if (i >= 0) S.zones.splice(i, 1); } }; };
   G.objective = o => { if (!S) return; S.objArg = o || null; if (!o) S.obj = null; else if (o.at) { const p = o.at; S.obj = Array.isArray(p) ? { x: p[0], y: p[1], z: p[2], at: true, r: o.r || 1.0 } : { x: p.x, y: p.y || 0, z: p.z, at: true, r: o.r || 1.0 }; } else S.obj = null;
     if (S.o.hud !== false && window.HHud && HHud.setObjective) { try { HHud.setObjective(o ? o.title || '' : '', o ? objLines(o.lines) : []); } catch (e) {} } };

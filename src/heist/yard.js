@@ -1037,11 +1037,13 @@ const HYard = (function () {
     if (ty === 'wipe') fail('wipe');
     else if (ty === 'restore' && !Y._restoring) phaseRetry();
     else if ((ty === 'alert' || ty === 'fire') && (Y.phase === 'arrive') && Y._pt > 1) { if (HGun.actors('w1').some(a => a.hostile)) { Y.phase = 'deal'; dealBreak(); } } }
+  // touch: HGun puts gn-touch on the stage while it is open on a touch screen (Input is a script-level const, not on window)
+  const touchUI = () => { try { return document.getElementById('stage').classList.contains('gn-touch') || (typeof Input !== 'undefined' && !!Input.touchMode); } catch (e) { return false; } };
   function fail(kind) { if (Y._failing) return; Y._failing = true; Y.retries++; const wk = Y.phase + (Y.phase === 'fight' ? Y._wave : ''); Y._wipes[wk] = (Y._wipes[wk] || 0) + 1; const o = Y.o || {}; if (o.onFail) { try { o.onFail(kind, () => Y.retry()); } catch (e) { console.error(e); } } else Y._retryT = 2; }
   function phaseRetry() { const ph = Y.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); HGun.freeze(false); HGun.cam(null);
     if (ph === 'fight' && Y._wave === 1) HGun.alert('w1'); if (ph === 'boss') { enter('boss', 'retry'); } if (ph === 'arrive' || ph === 'deal') { enter('arrive', 'retry'); Y.phase = 'arrive'; HGun.goto('arrive'); } Y._failing = false;
     // a wave lost twice: the Jackals ease off a little (-20 %, -30 % from the fourth time) and one line says what helps (play-01)
-    const w = Y._wipes[ph + (ph === 'fight' ? Y._wave : '')] || 0; if (w >= 2 && (ph === 'fight' || ph === 'boss')) { try { HGun.ease(w >= 4 ? 0.7 : 0.8); HGun.hint(tx(window.Input && Input.touchMode ? 'yd_hintT' : 'yd_hint'), 10); } catch (e) {} } }
+    const w = Y._wipes[ph + (ph === 'fight' ? Y._wave : '')] || 0; if (w >= 2 && (ph === 'fight' || ph === 'boss')) { try { HGun.ease(w >= 4 ? 0.7 : 0.8); HGun.hint(tx(touchUI() ? 'yd_hintT' : 'yd_hint'), 10); } catch (e) {} } }
   Y.retry = function () { if (!Y.active) return false; Y._retryT = 0; Y._restoring = true; let ok = false; try { ok = HGun.restore(Y._snap); } catch (e) { console.error(e); } Y._restoring = false; phaseRetry(); Y._failing = false; return ok; };
 
   /* ---- the result */
