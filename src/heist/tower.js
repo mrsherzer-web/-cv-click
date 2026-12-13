@@ -300,6 +300,7 @@ const HTower = (function () {
   // Enter / Space for skip: a CAPTURE listener on window, only while skip is up, so HGun's keys never see them
   function keyCap(e) {
     if (!M.active || !ui.$) return; const $ = ui.$;
+    if (M.H && M.H.paused) return; // paused: Enter / Space belong to the pause menu (code-04)
     if ($.onSkip && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $.onSkip(); }
   }
 

@@ -366,6 +366,7 @@ const HYard = (function () {
   // 1-3 for the choices and Enter / Space for skip: a CAPTURE listener on window, only while a choice / skip is up, so HGun's crew keys never see them
   function keyCap(e) {
     if (!Y.active || !ui.$) return; const $ = ui.$;
+    if (Y.H && Y.H.paused) return; // paused: Enter / Space / 1-3 belong to the pause menu (code-04)
     if ($.onPick && /^Digit[1-3]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $.onPick(+e.code.slice(5) - 1); return; }
     if ($.onSkip && (e.code === 'Enter' || e.code === 'Space') && !$.onPick) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $.onSkip(); }
   }
