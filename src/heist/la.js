@@ -96,6 +96,38 @@
      383k triangles / 140 calls on low, 342k / 130 with it.
    Fix (sky4 lift / escape): GOLDEN PELICAN's deck plate was lofted with its face down, so from above the deck showed the sea
    through it (the POD is set down there); the loft's rows are swapped.
+   FIX ROUND (g4 sky):
+   - Instance colours: r128's setColorAt sizes instanceColor by the CURRENT count, so a mesh created with count 0 got an
+     empty colour buffer and drew black. icol(im) gives every instanced mesh here a white buffer for its full capacity
+     (skirmish fighters and cars, near people, parked / driving / traffic cars).
+   - HLA.skirmish(x, z, { a, b, n <= 16, r }): two sides face each other across the spot, each fighter moves between two
+     covers a few metres apart (cover / aim / run), one SUV per side in faction colours (la-skcars, 12), the torsos
+     glow a little with the lamps (they read from the air at night); the wreck pool and the explosions as before.
+   - Night ground: at full lamp level the basin's bright ground (lots, plazas, pavements) is darkened up to 55 % (the
+     moon read as snow from the air); the hills keep their moonlight; characters and buildings are untouched.
+   - The jet and the far airliners: the fuselage loft's nose ring had radius 0 (NaN normals: a black disc in the land
+     film); now >= 0.06 m with both ends capped. FILM.approach's first key: the camera at [3300, 68, -640]
+     looking at [2950, 50, -380], east of the glide path looking west (the basin, downtown, the dawn sky). The story's fresh land films its title with its
+     own long lens, not this path.
+   - THE WASH: its own concrete texture (washTexture: a 6 m panel with grain, blotches, streaks from the top, cracks) in a
+     LA_WASH variant of the ground shader (groundMat(of): R.mats.groundW shares the ground's uniforms; attribute aWU =
+     across / along metres): tar joints every 6 m along and 5.5 m across the bed, the toe line, the tide line and silt on
+     the walls, oil / silt patches, the wet dark edge and slime at the low-flow channel. The low-flow water is seaMat(true)
+     (LA_WASHW, attribute aE = across 0..1 / tide): murky olive-grey with dark edges, the sea's look where the tide fills
+     it. Bridge piers get a cap and a dirty skirt. washDress(): gang and text tags on the banks (8.5-12 m, alternating
+     sides, not within 12 m of a bridge) and on the pier faces, plus debris at the wall toes and the trickle (tyres,
+     drums, pallets; 2 rusted wrecks on high): 30 on high, 16 on med, none on low; only outside HRide's dressed z
+     430..2990 (one decal mesh la-wash-tags + the scatter la-wash-debris).
+   - GOLDEN PELICAN's deck: the story's pad plate's green-grey #56645a (rough 0.88, metal 0.04: it read pale blue under
+     the dawn sky at grazing angles) with yellow walkway lines and dark hatch seams at deck + 0.02 (none on the pad).
+   - Industrial lots get their 12 m trailer box only where the lot is >= 13.2 m deep (it stood on the sidewalk; the same
+     random sequence, so the rest of the city is unchanged), pastel colours. Sunny's lot (S.garageProps, scatter
+     la-garage-lot, all tiers): barbed fences on the east and south edges with the gate open, 3 containers (2 with
+     colliders), pallets, drums, tyres, a dumpster, 4 parked cars round the clear pad.
+   - tx fills every {name} of a key (global).
+   Measured (stepped headless, draw calls incl. the shadow pass): ride CP river high 232 / 188 / 254 at 2 / 9 / 40 s,
+   phone med 128 / 177, low 70 / 96; ride CP cruise high 212-237; outro high 130-155. The sky segments' peaks are in
+   sky4.js's MEASURED.
 */
 (function () {
   'use strict';

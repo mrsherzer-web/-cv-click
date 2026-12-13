@@ -181,6 +181,18 @@
      When the film was seen (opts.seen) the old quiet() wait runs.
    - sk_r8 (Gefen, in the lift's banter) is a callback to the bounced cheque of the story's orchid bridge: its old line
      told the same membership joke again.
+   Fix round (g4 sky):
+   - THE SKIP CONTRACT: open() returns false when it knows at once that the segment cannot run (HLA.build threw or
+     returned nothing, or HFly would not open on a ready map; it has closed itself, black). When it only learns later
+     (the build rejected, HFly would not open on the built map) it closes black and calls onDone({ skipped: true,
+     reason: 'nomap' | 'nofly', seg }) exactly once. start() itself never throws to the caller.
+   - While Heist is paused the film-skip keys (Enter / Space / E) are left to the pause menu.
+   - Liftoff: the Cobra squads are armed and run out of the stair core's east roof door one by one (from / delay 2.2 s /
+     stagger 0.45 s) to the deck east of the pad; in the 'lift' film they fire harmless bursts at NESHER. The film's
+     second shot sits low on the deck's south-east corner, the Cobras running past the lens with NESHER beyond them.
+   - Text canon: THE WASH is הוואדי, the ship שקנאי הזהב, Tooth שן (a name), NESHER masculine (he + en), downtown on the
+     cards מרכז העיר, Gefen's debt to Sunny 18,000; the axis joke is not said right after the tower's boarding line, and
+     the wash leg does not tell the one-tooth joke again (Dolev met Tooth at the yard).
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are

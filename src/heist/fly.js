@@ -127,6 +127,17 @@
      between HHud's objective panel and the radar when the panel would lie under them (checked every 0.3 s; --fl-dx).
    - Fix (sky QA): reset() clears the HUD warning: the crash's HELICOPTER DOWN (4 s, its timer stands still while the HUD is
      hidden for the fail card) showed again for 4 s after every retry.
+   - Fix round (g4 sky): tx / pick fill every {name} of a key, in every '|' alternative (a raw {n} showed in the gunner's
+     callouts). The chase camera frames a hanging load (attached or pinned; C.ld eases it in over ~1.5 s): the look point
+     drops 0.5..1 of the way to the load (more when looking up), 35 % toward it across, the camera pulls back by 0.75 x
+     the cable + 3 m and pitches 0.12 rad lower when level; the reticle stays the screen centre (sky4 escape on high: the
+     POD's NDC y -0.29..-0.59, was -0.9..-1.74 = under the screen). HFly.ground squads take o.armed (a rifle in their
+     hands: one shared geometry, a mesh per pooled rig), o.from [[x, z]...] (they run out of a door, o.delay + i x
+     o.stagger s apart) and o.film (while HFly is frozen for a film they aim at NESHER and fire harmless bursts that miss
+     by 3-8 m). Target markers: sorted by distance; an on-screen target within 40 px of a nearer one of the same colour
+     joins its bracket (a count, x3); the distance (past 120 m) shows only on the nearest hostile and on locked targets;
+     no label (a target's or the objective's) inside the top band y < 96 of the 1280 x 720 HUD space (the tape, the seat
+     chip, the hull bar). Airwar on high at 50 s: 4 labels (was 8 stacked + 5 on the tape).
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
      sit on the left in both languages, because the action buttons own the right side.
    - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
