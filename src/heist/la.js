@@ -456,7 +456,7 @@
       if (!fwyClear(x0, z0, x1, z1)) continue;
       const h = 7 + r() * 6; addBox(x0, z0, x1, z1, h, 5, { c: pick(['#b8b2a6', '#a7a39a', '#c4bba8', '#9a9a94', '#b5a58e', '#8f969a'], r()), rc: pick(FLATR, r()), lit: 0.15, fh: h, seed: b.seed + k });
       roofStuff([x0, z0, x1, z1], h, r, 3);
-      if (r() < 0.5) { const lot = [x0, z1 + 1.5, x1, b.z1 - 1]; if (lot[3] - lot[1] > 5) { L.flats.push({ x0: lot[0], z0: lot[1], x1: lot[2], z1: lot[3], k: 3 }); for (let x = lot[0] + 4; x < lot[2] - 14; x += 4.2) if (r() < 0.35) L.boxes.push({ x0: x, z0: lot[1] + 0.5, x1: x + 2.6, z1: lot[1] + 12.5, y0: 0, h: 3.9, st: 7, c: pick(['#e4e4e0', '#c84a32', '#3d6fa0', '#e0b030', '#f2f2ee'], r()), rc: '#cfcfca', lit: 0, fh: 3, seed: 1, roof: 0, col: true, kind: 'truck' }); } }
+      if (r() < 0.5) { const lot = [x0, z1 + 1.5, x1, b.z1 - 1]; if (lot[3] - lot[1] > 5) { L.flats.push({ x0: lot[0], z0: lot[1], x1: lot[2], z1: lot[3], k: 3 }); for (let x = lot[0] + 4; x < lot[2] - 14; x += 4.2) if (r() < 0.35) { const tc = pick(['#e4e4e0', '#b8705e', '#7d93a8', '#d6c08a', '#f2f2ee'], r()); if (lot[3] - lot[1] >= 13.2) L.boxes.push({ x0: x, z0: lot[1] + 0.5, x1: x + 2.6, z1: lot[1] + 12.5, y0: 0, h: 3.9, st: 7, c: tc, rc: '#cfcfca', lit: 0, fh: 3, seed: 1, roof: 0, col: true, kind: 'truck' }); } } }   // trailers only where they fit the lot
     }
   }
   function blockPark(b) {
@@ -588,7 +588,17 @@
       for (const hg of S.air.hangars) col(hg[0] - hg[2] / 2, hg[1] - hg[3] / 2, hg[0] + hg[2] / 2, hg[1] + hg[3] / 2, 0, 18, 'building');
       const j = S.air.jet; S.air.jetCols = [col(j.x - 15, j.z - 1.6, j.x + 15, j.z + 1.6, 1.5, 4.4, 'building', false), col(j.x - 2.5, j.z - 14, j.x + 4.2, j.z + 14, 2.0, 2.8, 'building', false), col(j.x + 11, j.z - 0.3, j.x + 15, j.z + 0.3, 4.4, 9.3, 'building', false)]; void ap; }
     // the garage (HRide's end) with its lot; JACKAL SALVAGE's walls, shed, office, crane and crusher from the yard's PLAN
-    { S.garage = { x0: 1594, z0: 652, x1: 1631, z1: 698, h: 8.5 }; col(1594, 652, 1631, 698, 0, 8.5, 'building'); }
+    { S.garage = { x0: 1594, z0: 652, x1: 1631, z1: 698, h: 8.5 }; col(1594, 652, 1631, 698, 0, 8.5, 'building');
+      // Sunny's lot (GARAGER): barbed fences on its east and south edges (the gate at x 1638..1662 open: the van comes in at x 1650), containers
+      // at the east fence (colliders), pallets, drums and tyres, a dumpster on the garage's south wall, four parked cars south of it; the pad
+      // (r 16 round LM.garage), the van's way in and the door's forecourt stay clear
+      // (one opts per kind: every distinct prop + opts is its own instanced draw; ~9 calls in all, on every tier: the containers collide)
+      const GP = S.garageProps = [], FO = { len: 11, h: 2.6, barbed: true }, fence = (x, z, h) => GP.push({ name: 'fence', x, y: 0, z, h, opts: FO });
+      for (let k = 0; k < 7; k++) fence(1673.5, 655 + k * 11, PI / 2); for (let k = 0; k < 4; k++) fence(1597.5 + k * 11, 726.6, 0); fence(1668, 726.6, 0);
+      for (const [x, z, y] of [[1669.6, 659, 0], [1669.6, 672, 0], [1669.6, 659, 2.59]]) { GP.push({ name: 'container', x, y, z, h: 0, opts: { color: 1, len: 12, lod: 1 } }); if (!y) col(x - 1.22, z - 6.1, x + 1.22, z + 6.1, 0, z === 659 ? 5.2 : 2.6, 'building'); }
+      for (const [nm, x, z, h] of [['pallets', 1657, 655, 0.3], ['pallets', 1660, 657.5, 1.2], ['drum', 1663.4, 682, 0], ['drum', 1664.4, 681.2, 0.7], ['tyres', 1655, 662, 0],
+        ['dumpster', 1606, 699.4, 0], ['tyres', 1612, 700.2, 0], ['drum', 1615, 700, 0], ['pallets', 1622, 702, 1.57], ['tyres', 1667, 720, 0], ['pallets', 1669, 714, 0]]) GP.push({ name: nm, x, y: 0, z, h, opts: { pallets: { n: 4 }, drum: { color: 2 }, tyres: { n: 4 }, dumpster: { color: 0 } }[nm] });
+      for (let k = 0; k < 4; k++) L.cars.push({ x: 1600 + k * 6.6, z: 717, h: (k % 2) * PI, c: h2(k, 7, 17) }); }
     { const yp = P.yard, ox = yp.origin[0], oz = yp.origin[1], hx = yp.size[0] / 2, hz = yp.size[1] / 2, wh = yp.walls.h; S.yard = { ox, oz, hx, hz, wh, plan: yp };
       const gate = yp.walls.gate, ng = yp.walls.northGate, wg = yp.walls.washGate, t = 0.4;
       col(ox - hx, oz - hz - t, ox + ng[0], oz - hz + t, 0, wh, 'wall'); col(ox + ng[1], oz - hz - t, ox + hx, oz - hz + t, 0, wh, 'wall');   // north wall + gate
@@ -1914,6 +1924,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     yield* buildTerrain(); yield* buildWash(); buildSea(); buildHorizon(); yield 'horizon';
     yield* buildTiles(); yield* buildFwy(); yield* buildLand(); buildPoints(); yield 'points'; buildTraffic(); buildNear(); buildAirliners(); buildMinimap(); yield 'traffic';
     if (K) { try { washDress(); } catch (e) { console.error('HLA washDress', e); } }
+    if (K && K.scatter && L.set.garageProps) { try { const sc = K.scatter(L.set.garageProps); sc.name = 'la-garage-lot'; sc.traverse(o => { if (o.isInstancedMesh) { o.userData.rlSkip = true; if (R.q !== 'high') o.castShadow = false; } }); R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); } catch (e) { console.error('HLA garage lot', e); } }
     if (K && K.scatter && R.yardStacks && R.yardStacks.length) { const sc = K.scatter(R.yardStacks); sc.name = 'la-yard-stacks'; R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); R.yardSc = sc; }
     if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = keep(box.build()), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
       R.containers.forEach((c, i) => { if (c[4]) M.makeRotationY(PI / 2).setPosition(c[0], c[1], c[2]); else M.makeTranslation(c[0], c[1], c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
