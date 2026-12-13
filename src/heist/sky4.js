@@ -1192,7 +1192,9 @@
      ================================================================================================================ */
   const ROUTE = {
     // each ring sits 26+ m over the highest top within 14 m of the leg into it (s_route2 probe): a straight dive at it keeps the POD clear
-    canyon: [[-705, 349, -2455], [-718, 330, -2385], [-726, 232, -2310], [-728, 184, -2235], [-715, 165, -2160], [-680, 135, -2080], [-620, 90, -1990], [-550, 82, -1890]],
+    // (the canyon's first ring is 39 m over the club's roofs, 321 m, under the leg into it: at 349 a first-timer who dropped to
+    // the ring's height at once swung the POD into those roofs, 100 -> 59 % before the first ring; QA hand)
+    canyon: [[-705, 360, -2455], [-718, 330, -2385], [-726, 232, -2310], [-728, 184, -2235], [-715, 165, -2160], [-680, 135, -2080], [-620, 90, -1990], [-550, 82, -1890]],
     towers: [[-430, 72, -1620], [-330, 80, -1400], [-240, 108, -1180], [-150, 106, -950], [-80, 84, -770], [-21, 78, -600], [-21, 78, -409], [-9, 78, -215], [-22, 78, -13], [-22, 80, 288]],
     wash: [[-22, 88, 450], [150, 78, 490], [450, 55, 490], [690, 40, 540], [668, 38, 900], [645, 36, 1300], [610, 36, 1700], [560, 36, 2100], [520, 36, 2500]],
     port: [[470, 36, 2750]],
@@ -1366,7 +1368,7 @@
   }
   // the Director's salvos at the POD (phase 3): a warning, then four rockets at where it will be; a dodge of ~8 m clears them
   function salvoTick(dt) {
-    const d = K.dir, Sv = K.salvo; if (!d || !d.alive || K.dirTaken || K.film || !Sv || (K.flags.phase_dir || 1) < 3) return;   // no salvo (nor its 'move it!' warning) while a film holds the stick const S = F().debug(); if (!S || !S.sl) return; const L = S.sl;
+    const d = K.dir, Sv = K.salvo; if (!d || !d.alive || K.dirTaken || K.film || !Sv || (K.flags.phase_dir || 1) < 3) return; const S = F().debug(); if (!S || !S.sl) return; const L = S.sl;   // no salvo (nor its 'move it!' warning) while a film holds the stick
     Sv.t -= dt * fastK();
     if (Sv.st === 'idle' && Sv.t <= 0) { Sv.st = 'warn'; Sv.t = 1.6; sfx('lockWarn', { x: L.p.x, y: L.p.y, z: L.p.z }); hud(h => h.toast(tx('sk_salvo'), '#ff6a55')); try { F().say('hadar', tx('sk_dr10'), { bark: true }); } catch (e) {} }
     else if (Sv.st === 'warn' && Sv.t <= 0) { Sv.st = 'fly'; Sv.t = 0.9; Sv.n = 0; const lead = 1.1; Sv.aim = [L.p.x + L.v.x * lead, L.p.y - HANG - 1.2 + L.v.y * lead, L.p.z + L.v.z * lead];
