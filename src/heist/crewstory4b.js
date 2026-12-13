@@ -90,6 +90,9 @@
      set-down + 'deck' film ended the night); the outro opens at first light with Sunny on the radio (c4f_oj1..oj3), the
      door opens, the six come out (c4f_oj4 / oj5), then the POD scene as before. No rotor / turbine loops, rpm 0. Without
      HSky4 the old arrival plays (NESHER flies in with the POD slung, c4f_od1..od3).
+   - Lines rewritten so that nothing is said twice: c4_e1 (crewstory4.js; it listed the three gangs, as HSky4's sk_ws8 does
+     in the wash) and c4f_od19 (the Director's "not the ending I wrote" is his exit line in HSky4's dirOut film: the outro's
+     PA now calls back to it, "I said it last night").
 */
 (function () {
   'use strict';
@@ -137,7 +140,7 @@
     c4f_od12: 'החלק שלי. החוב של גפן. הריבית. והגמל.', c4f_od13: 'את גובה גם על הגמל?', c4f_od14: 'הגמל עלה לי יותר ממך.',
     c4f_od15: 'אז כמה נשאר לנו?', c4f_od16: 'תלוי אם סופרים את המסוק.', c4f_od17: 'את המסוק אני שומר.',
     c4f_od18: 'ועל הזנב כותבים "מלך הספה".',
-    c4f_od19: 'קאט! …יפה מאוד. באמת. אבל זה לא הסוף שכתבתי.', c4f_od20: 'מאיפה זה בא?!', c4f_od21: '…מהרמקולים של הספינה.',
+    c4f_od19: 'קאט! …יפה מאוד. באמת. אבל אמרתי לכם כבר בלילה: זה לא הסוף שכתבתי.', c4f_od20: 'מאיפה זה בא?!', c4f_od21: '…מהרמקולים של הספינה.',
     c4f_od22: 'תשמרו לי על הסרטים, חבר׳ה. אני בא לקחת אותם. עם צוות מלא.',
     c4f_od23: '…אמרתי שאף אחד פה לא מכיר אותי?', c4f_od24: 'גפן. תשע דקות.',
     // the results: Sunny's ledger
@@ -194,7 +197,7 @@
     c4f_od12: 'My cut. Gefen\'s debt. The interest. And the camel.', c4f_od13: 'You\'re charging for the camel too?', c4f_od14: 'The camel cost me more than you did.',
     c4f_od15: 'So how much is left for us?', c4f_od16: 'Depends if you count the helicopter.', c4f_od17: 'I\'m keeping the helicopter.',
     c4f_od18: 'And we\'re painting "KING OF THE SOFA" on the tail.',
-    c4f_od19: 'Cut! …Very nice. Really. But that\'s not the ending I wrote.', c4f_od20: 'Where is that coming from?!', c4f_od21: '…The ship\'s speakers.',
+    c4f_od19: 'Cut! …Very nice. Really. But I said it last night: that\'s not the ending I wrote.', c4f_od20: 'Where is that coming from?!', c4f_od21: '…The ship\'s speakers.',
     c4f_od22: 'Keep my films safe, boys. I\'m coming for them. With a full crew.',
     c4f_od23: '…Did I mention nobody here knows me?', c4f_od24: 'Gefen. Nine minutes.',
     c4f_rStats: 'THE JOB IN NUMBERS', c4f_rLedger: 'SUNNY\'S LEDGER', c4f_rPaid: 'PAID',

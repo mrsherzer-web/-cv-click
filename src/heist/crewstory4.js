@@ -152,7 +152,7 @@
     c4_o3: 'אז מותר לי לאכול מהמגשים?', c4_o4: 'אסור לך לאכול מהמגשים.', c4_o5: 'אז למה אני מלצר?',
     c4_o6: 'אני בקשר. האורכידאה בחממה, מתחת לרצפה. תעשו את זה בשקט.', c4_o7: 'בשקט. ברור. מתי עשינו משהו לא בשקט?',
     c4_l1: 'הכבל מחובר. כולם להחזיק, אני מרים!', c4_l2: 'לאט! זה לא שק תפוחי אדמה, זה ארבעים מיליון דולר!',
-    c4_e1: 'כל העיר אחרינו. קוברות, תנים, גננים.', c4_e2: 'סאני, איפה הספינה?',
+    c4_e1: 'יש לנו את הקופסה. עכשיו רק צריך לצאת מפה בחיים.', c4_e2: 'סאני, איפה הספינה?',
     c4_e3: 'בנמל. שקנאי הזהב. תורידו את התרמיל על הסיפון ואל תשרטו לי את הצבע.', c4_e4: 'כמה מסוקים אחרינו?', c4_e5: 'אחד.', c4_e6: '…שלושה.',
     // the outro on deck
     c4_d1: 'המכס בדרך. יש לנו עשר דקות.', c4_d2: 'פתחו.', c4_d3: 'מזומן. זהב. ו… גלילי סרט?',
@@ -214,7 +214,7 @@
     c4_o3: 'So I can eat from the trays?', c4_o4: 'You can\'t eat from the trays.', c4_o5: 'Then why am I a waiter?',
     c4_o6: 'I\'m on the radio. The Orchid is in the greenhouse, under the floor. Do it quietly.', c4_o7: 'Quietly. Sure. When did we ever do anything loud?',
     c4_l1: 'Cable\'s hooked. Everyone hold on, I\'m lifting!', c4_l2: 'Slowly! That\'s not a sack of potatoes, that\'s forty million dollars!',
-    c4_e1: 'The whole city is after us. Cobras, Jackals, Gardeners.', c4_e2: 'Sunny, where\'s the ship?',
+    c4_e1: 'We\'ve got the box. Now we just have to get out of here alive.', c4_e2: 'Sunny, where\'s the ship?',
     c4_e3: 'At the port. The GOLDEN PELICAN. Put the pod down on the deck and don\'t scratch my paint.', c4_e4: 'How many choppers behind us?', c4_e5: 'One.', c4_e6: '…Three.',
     c4_d1: 'Customs are on their way. We have ten minutes.', c4_d2: 'Open it.', c4_d3: 'Cash. Gold. And… film reels?',
     c4_d4: 'Why would anyone hide films in a vault?', c4_d5: 'Maybe we\'re in a movie.', c4_d6: 'If we\'re in a movie, I want a stunt double.',
