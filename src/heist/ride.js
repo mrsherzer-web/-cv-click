@@ -17,7 +17,7 @@
    result (onDone, the 'done' event, HRide._last): { ok, time, retries, phase, stats, mode, hp }
    HRide.stats() -> { time, dist, topSpeed, shots, hits, kills, killsBy { player, ai, other }, bikes, cars, tech, riders, spawned, damage,
      rams, wrecks, gates, trolleys, yoav, reds, speeding, bumps, peds, wrongSide, sidewalk, timeouts, busPassed, cut, jumps, air, horns,
-     hp, phase, alive, mode, s, len }
+     parked (wash: how many times the player stopped the truck long enough for a call-out), hp, phase, alive, mode, s, len }
    HRide.freeze(on)  (input off, fight paused, the AI keeps the truck in its lane)   HRide.seat('driver'|'gunner', quiet)   HRide.setCrew(crew)
    HRide.cam(null | 'chase' | 'far' | 'hood' | 'gunner' | { pos: [x,y,z], look: [x,y,z], fov, ease, follow })  (follow: pos/look in the car's
      frame [left, up, forward])   HRide.hud(on)   HRide.objective() (re-sends the objective lines to HHud)
@@ -28,6 +28,7 @@
      'other'|'gate'|...), x, z, name } 'damage' { hp, amount, kind } 'wreck' { who: 'player', why, x, z } 'seat' { seat, who }
      'gate' { id: 'cp<i>' (a checkpoint every 350 m) | 'flood' (the gate came down), state } 'done' 'allDead' { tag } 'timeout' { tag | why }
      and also 'line' { who, key, text } 'phase' { phase } 'jump' { air } 'reset' { x, z, s } 'red' { x, z } (a red light run) 'use' { what }
+     'parked' { n, spawned, s } (wash: the player at the wheel made under 25 m of progress for 8 s; repeats every 16 s while stopped)
    wash tags: 'bikes1' 'bikes2' 'cars' 'cars2' 'tech' 'techB' (+ whatever HRide.spawn gets)
    tests: HRide.T = { fast, bot, god }   HRide.goto(phase)  (wash: ramp bikes cars scaffold tech tunnel gate outro; cruise: drive juice bus shoot
      arrive)   HRide.win()   HRide.lose('wreck'|'timeout')   HRide.shot(name | null)  (chase far hood gunner front side rear top low q34 wheel
@@ -53,6 +54,11 @@
      damage by part (rider / gunner / tyres / engine / body): smoke, fire, a tumbling, burning wreck. The pickup has a hull (S.hp 0..1); at 0
      it wrecks and, after autoReset seconds, goes back to the last checkpoint (retries++). Ido drives + Hadar on the MG; the player takes
      either seat (the AI does the other); Yoav and Gefen ride in the cab (Yoav snipes now and then); Nehorai and Dolev talk from the van.
+     Stopping does not end the chase: pursuers keep their slots on the truck (foeBrain), and when the player at the wheel stays parked
+     (under 25 m of new progress) for 8 s, Yoav calls it out (rd_stop1, then rd_stop2), the HUD warns (rd_go) and a 'stop' wave of bikes
+     (plus a free car from the second time) spawns 85 m behind, capped at 3 / 4 / 5 live pursuers on low / med / high; again every 16 s.
+     Nothing vanishes in view: dead wrecks and fallen riders are reclaimed or despawned only out of the camera's view (inView: within
+     140 m and 66 deg of the view axis) or after 30 s / 10 s, oldest first.
    Session-owner duties (it owns H.interior): world.update(dt, car, camera), look.update + exposure / grade / bloomTh copied each frame,
    fx.update. Every open ends with H.renderer.compile(scene, H.camera). Nothing allocates in the per-update code (scratch objects).
 
@@ -67,7 +73,9 @@
    - HUD: the ride draws its own panel (#rd-ui: seat / hp / foes chips, help line, speed, heat, minimap, crosshair, subtitles) and uses
      HHud only for setObjective, banner, prompt('') and help('') (cleared on open, as the ride has its own help line).
    - On touch the minimap disc sits in a top corner (top-left in Hebrew, top-right in English; clear of the move stick), as HFly does;
-     bottom-left on desktop.
+     bottom-left on desktop. Also on touch: the speed readout is at the top centre (desktop: bottom right), the seat / hp / foes chips are
+     slimmed and moved off the objective, the help line sits at bottom 162 px and the heat bar under the minimap's side, so none of them
+     covers the subtitle box (HLAKit's .lk-sub) or the touch buttons at 844x390 in he and en (s_hudlay.js: 0 overlaps).
    - Budgets (worst views of s_look.js, which include the gunner and cine shots; s_bud.js splits world / ride): high 298 calls / 1.35M
      tris / 8 rigs (wash), 219 / 1.26M / 21 (cruise); phone med 225 / 694k / 8 (wash), 173 / 613k / 17 (cruise); low 116 / 359k / 7
      (wash), 119 / 375k / 8 (cruise). On low the world alone is 334-341k triangles in those views, so the frame is over 350k; the ride's

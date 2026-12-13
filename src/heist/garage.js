@@ -22,9 +22,11 @@
               loadouts { id: [w1, w2] }, unlocked [..], choices ['a' | 'b' | 'c' x3] (the plan-wall jokes), tutorial { steps, done: [ids], skipped: [ids] },
               gags { id: true } (what was poked at in roam), cardboard (hits on cardboard Gefen) }
    Phases
-     arrive  film: the van comes in off the street, Sunny opens the gate, fourteen lines; skippable (Skip / Enter / Space).
+     arrive  film: the van comes in off the street, Sunny (who rode in it on the cruise and hopped out at the street) opens the gate,
+             fourteen lines; skippable (Skip / Enter / Space).
      roam    free walk (HGun, peace): use-points for the gags (coffee, lift, radio, couch, the debt board, the lowrider, the vending machine, the van);
-             the plan wall in the office moves on.
+             the plan wall in the office moves on. The roam starts with the player clear of the van (if the active member stands within
+             4.6 m of the van's door, they are moved to (-5.6, 9.9) facing the plan wall), so the camera is never inside the van.
      plan    Gefen's pitch in three beats; after each beat the player picks who answers (three jokes, 1-3 / tap); skippable.
      bench   use Sunny's bench (bay 2): the loadout screen (members 1-6 / Tab / Q / E, slots left/right, weapons up/down or tap, Default, Done = Enter),
              each member's two weapons with stats he / en and a 3D turntable of the weapon in the slot (gold for the owner's signature gun).

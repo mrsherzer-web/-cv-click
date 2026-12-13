@@ -76,6 +76,11 @@
  *   - The roof section is art only (the roof panes are not solids); the wall panes are the breakable glass.
  *   - PLAN carries more than the spec's { size, points: { greenhouse, pod, roofHole, pathStart } } (all of those are there).
  *   - result carries more than the spec names.
+ *   - The back stair (service corridor -> the club) is lit by practicals, not real lights: caged wall lamps on both cheek walls
+ *     with warm wall washes, additive pools at the foot and on the flight, a ceiling lamp in the back of house, a lamp at the stair
+ *     head and a green exit sign over the door into the main room (with the party's magenta spill at that door). All of it is
+ *     merged into the existing per-material meshes: no draw calls or lights added (stair luma on high: foot 25 -> 35, top 29 -> 32).
+ *   - keyCap ignores keys while the game is paused (H.paused), so Enter / Space resume the pause menu instead of skipping a film.
  *   - Not loaded by index.html yet (the story step owns it): src/heist/orchid.js after lakit.js, models.js, gun.js (and fly.js,
  *     hack.js if present).
  */
