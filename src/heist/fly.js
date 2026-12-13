@@ -114,6 +114,19 @@
      leaves after its fall. Enemy crew and squad rigs are pooled per look and reused. rig.dispose() frees the rig's
      geometry. close() frees the pool and everything the session made, its own NESHER included.
    - A lost load (broken, cut or crash) that falls into a delivery zone lands as 'down' and never sends 'delivered'.
+   - Fixes (sky4 lift / escape): HFly.win() finishes a hover task even while the helicopter is outside its ring (the hold
+     drained below 1 before it was checked); the load's damage is scaled by HFly.diff.dmg like ours (it was not).
+     A ground or air entity with prio = true (set on the handle) is the bot's and the auto gunner's first pick (x0.3 range).
+     The bot steps away from a wall it is closing on (it only slowed before): rotor strikes in sky4's towers corridor.
+     The route dots to the next gates are 9 on low and 14 on med (26 on high): each is a draw call (escape budget).
+   - Fix (sky4): HFly.objective hands HHud.setObjective { t, done, cur } lines (it passed plain strings, which HHud showed
+     empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
+   - Fix (sky QA): the gunner seat's help line on a touch screen names the touch controls (fl_helpGT: drag on the right,
+     the red button, SEAT); it showed the mouse / LMB / C line.
+   - Fix (sky QA): on a touch screen the heading tape, the heading and the hull / seat row slide sideways into the free gap
+     between HHud's objective panel and the radar when the panel would lie under them (checked every 0.3 s; --fl-dx).
+   - Fix (sky QA): reset() clears the HUD warning: the crash's HELICOPTER DOWN (4 s, its timer stands still while the HUD is
+     hidden for the fail card) showed again for 4 s after every retry.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
      sit on the left in both languages, because the action buttons own the right side.
    - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
@@ -136,6 +149,7 @@
     fl_help: 'עכבר — לאן טסים · W/S קדימה/אחורה · A/D הצידה · רווח למעלה · Shift למטה · לחצן שמאלי מיניגאן · ימני רקטות · F נורים · E נחיתה · V מצלמה · C מושב · G וו',
     fl_helpT: 'שמאל: טסים · גוררים בצד ימין: מכוונים · ▲▼ גובה · הכפתור האדום יורה',
     fl_helpG: 'עכבר — מכוונים · לחצן שמאלי מיניגאן · C חזרה לטייס',
+    fl_helpGT: 'גוררים בצד ימין: מכוונים · הכפתור האדום: מיניגאן · מושב: חזרה לטייס',
     fl_t_gun: 'אש', fl_t_rkt: 'רקטות', fl_t_flr: 'נורים', fl_t_seat: 'מושב', fl_t_hook: 'מנוף', fl_t_land: 'נחיתה', fl_t_cam: 'מצלמה', fl_t_use: 'פעולה',
     fl_f_jackal: 'התנים', fl_f_cobra: 'הקוברות', fl_f_gardener: 'הגננים', fl_f_enemy: 'אויב',
     // the door gunner's calls (variants split by |)
@@ -158,6 +172,7 @@
     fl_help: 'Mouse — where you fly · W/S forward/back · A/D strafe · Space up · Shift down · LMB minigun · RMB rockets · F flares · E land · V camera · C seat · G hook',
     fl_helpT: 'Left: fly · drag on the right: aim · ▲▼ height · the red button fires',
     fl_helpG: 'Mouse — aim · LMB minigun · C back to the pilot seat',
+    fl_helpGT: 'Drag on the right: aim · the red button: minigun · SEAT: back to the pilot seat',
     fl_t_gun: 'FIRE', fl_t_rkt: 'RKT', fl_t_flr: 'FLARE', fl_t_seat: 'SEAT', fl_t_hook: 'HOOK', fl_t_land: 'LAND', fl_t_cam: 'CAM', fl_t_use: 'USE',
     fl_f_jackal: 'JACKALS', fl_f_cobra: 'COBRAS', fl_f_gardener: 'GARDENERS', fl_f_enemy: 'HOSTILE',
     fl_g_air: "Chopper, {n} o'clock!|We've got company, {n} o'clock!|Their bird, {n} o'clock. Mine.", fl_g_ground: "Taking fire from below, {n} o'clock!|MG on the roof, {n} o'clock!|Down there, {n} o'clock. On it.",
@@ -1475,9 +1490,9 @@
     const tgt = a || (S.padTasks.find(p => !p.done)) || (S.hoverT.find(h => !h.done)) || null;
     if (tgt && !S.frozen && S.o.hud !== false) { pts[0].set(S.p.x, S.p.y + 2, S.p.z); pts[1].set(tgt.x, tgt.y + (a ? 0 : 3), tgt.z); np = 2; if (a && b) { pts[2].set(b.x, b.y, b.z); np = 3; } }
     let L = 0; for (let i = 1; i < np; i++) L += pts[i].distanceTo(pts[i - 1]);
-    const n = R.sprites.length, step = Math.max(10, L / n); let k = 0;
+    const n = Math.min(R.sprites.length, S.q === 'low' ? 9 : S.q === 'med' ? 14 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
     if (np >= 2) { let acc = R.ph * step; for (let i = 1; i < np && k < n; i++) { const l = pts[i].distanceTo(pts[i - 1]); while (acc < l && k < n) { const s = R.sprites[k++], t = acc / l; s.position.lerpVectors(pts[i - 1], pts[i], t); const d = s.position.distanceTo(S.H.camera.position); const sc = clamp(d * 0.012, 0.5, 6) * (i === 1 && acc < 12 ? acc / 12 : 1); s.scale.set(sc, sc, 1); s.visible = d > 6; acc += step; } acc -= l; } }
-    for (; k < n; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
+    for (; k < R.sprites.length; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
   }
   let _dotTex = null;
   function dotTex() { if (_dotTex && _dotTex.r === S.H.renderer) return _dotTex.t; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new TH.CanvasTexture(c); own(t); _dotTex = { r: S.H.renderer, t }; return t; }
@@ -1519,7 +1534,7 @@
   /* ---- the objective: the HUD text + a world marker + a radar pip */
   F.objective = function (o) {
     if (!S) return; S.objArg = o || null; if (!o || !o.at) S.obj = null; else { const p = xyz(o.at, {}); S.obj = { x: p.x, y: p.y, z: p.z, r: o.r || 20 }; }
-    if (S.o.hud !== false && window.HHud && HHud.setObjective) { try { HHud.setObjective(o ? o.title || '' : '', o ? (o.lines || []).map(l => typeof l === 'string' ? l : (l.done ? '✓ ' : '') + (l.t || '')) : []); } catch (e) {} }
+    if (S.o.hud !== false && window.HHud && HHud.setObjective) { try { HHud.setObjective(o ? o.title || '' : '', o ? (o.lines || []).map(l => typeof l === 'string' ? { t: l } : { t: l.t || '', done: !!l.done, cur: !!l.cur }) : []); } catch (e) {} }
   };
 
   /* ---- the sling: lower the hook, hang a load (pendulum physics that pulls on the helicopter), set it down inside a zone */
@@ -1601,7 +1616,7 @@
       if (L.state === 'dropped') { L.state = 'down'; emit('sling', { state: 'down', hp: L.hp, x: cx, y: cy - half, z: cz }); } }
   }
   function slingHit(k, x, y, z, imp, what) {
-    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1)); S.stats.podHp = L.hp;
+    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1) * (F.diff.dmg > 0 ? F.diff.dmg : 1)); S.stats.podHp = L.hp;   // diff.dmg covers our load too (sky4)
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 14, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, 0, 1, 0, 1.4); } sfx('hitMetal', { x, y, z, intensity: 1 }); trauma(0.25);
     if (L.obj && L.obj.userData && L.obj.userData.pod && L.obj.userData.pod.setDamage) { try { L.obj.userData.pod.setDamage(1 - L.hp); } catch (e) {} }
     emit('sling', { state: 'hit', hp: L.hp, impact: imp || 0, what: what || 'shot' }); if (L.hp <= 0) slingLost('broken');
@@ -1755,11 +1770,12 @@
   .fl-hv, .fl-prompt { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; } .fl-lock { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:bottom center; }
   #fl-ui.touch .fl-wp { transform-origin:top left; }
   #fl-ui.touch .fl-help { top:auto; bottom:12px; transform-origin:bottom center; max-width:calc(560px / var(--u, 1)); }
+  #fl-ui.touch .fl-tape, #fl-ui.touch .fl-hdg, #fl-ui.touch .fl-top { translate:var(--fl-dx, 0px) 0; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, warnK: '', helpT: 0, subT: 0 };
   function injectCss() { if (document.getElementById('fl-css')) return; const s = document.createElement('style'); s.id = 'fl-css'; s.textContent = CSS; document.head.appendChild(s); }
   function hudOpen() {
-    injectCss(); const H = S.H, el = document.createElement('div'); el.id = 'fl-ui'; HUD.el = el;
+    injectCss(); const H = S.H, el = document.createElement('div'); el.id = 'fl-ui'; HUD.el = el; HUD.dx = 0; HUD.fitT = 0;
     const B = (n, label, x, y, r, extra) => `<button class="fl-b ${n}" data-b="${n}" tabindex="-1" type="button" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px"${extra || ''}>${label}</button>`;
     let tape = ''; const L = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }; for (let d = -360; d <= 720; d += 15) { const n = ((d % 360) + 360) % 360; tape += `<span style="left:${(d + 360) * 4}px" class="${L[n] ? 'k' : ''}">${L[n] || (n % 30 === 0 ? n : '')}</span>`; }
     el.innerHTML = `<div class="fl-marks"></div><div class="fl-hor g"><i></i><i></i><u></u></div>
@@ -1790,7 +1806,7 @@
       const up = e => { if (b._pid !== e.pointerId) return; b._pid = null; b.classList.remove('on'); if (!S) return; if (n === 'fire') tb.fire = false; else if (n === 'rkt') tb.rkt = false; else if (n === 'up') tb.up = false; else if (n === 'down') tb.down = false; else if (n === 'hook') tb.hookHeld = false; };
       b.addEventListener('pointerdown', down); b.addEventListener('pointermove', move); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
     const hh = document.getElementById('hhud'); if (hh) hh.classList.add('fl-on');
-    HUD.$.help.textContent = tx(S.seat === 'gunner' ? 'fl_helpG' : Input.touchMode ? 'fl_helpT' : 'fl_help');
+    HUD.$.help.textContent = tx(S.seat === 'gunner' ? (Input.touchMode ? 'fl_helpGT' : 'fl_helpG') : Input.touchMode ? 'fl_helpT' : 'fl_help');
   }
   function hudClose() { if (HUD.el) { HUD.el.remove(); HUD.el = null; } HUD.$ = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('fl-on'); try { if (S && S.H.stage) S.H.stage.classList.remove('fl-touch'); } catch (e) {} }
   function hudToast(text) { if (!HUD.$ || !S || S.o.hud === false) return; HUD.$.toast.textContent = text; HUD.$.toast.style.opacity = 1; HUD.toastT = 2; }
@@ -1807,10 +1823,26 @@
   function mark(i) { let m = HUD.marks[i]; if (!m) { const d = document.createElement('div'); d.className = 'fl-mk'; d.innerHTML = '<div class="br"></div><div class="hp"><i></i></div><b></b>'; HUD.$.marks.appendChild(d); m = HUD.marks[i] = { el: d, hp: d.children[1].firstChild, b: d.lastChild, c: {} }; } return m; }
   function setMark(i, cls, x, y, s, txt, col, hp) { const m = mark(i), c = m.c; if (!c.on) { m.el.style.display = 'block'; c.on = true; } if (c.cls !== cls) { c.cls = cls; m.el.className = 'fl-mk ' + cls; } m.el.style.transform = 'translate(' + (x | 0) + 'px,' + (y | 0) + 'px)';
     if (c.s !== s) { c.s = s; m.el.style.setProperty('--s', s + 'px'); } if (c.t !== txt) { c.t = txt; m.b.textContent = txt; } if (c.col !== col) { c.col = col; m.el.style.setProperty('--ac', col); } const hw = hp === null ? '' : ((hp * 100) | 0) + '%'; if (c.hp !== hw) { c.hp = hw; m.hp.parentNode.style.display = hp === null ? 'none' : ''; m.hp.style.width = hw; } }
+  // on a phone HHud's objective panel (wide, scaled up) reaches under the heading tape and the hull / seat row: slide that
+  // top cluster into the free gap between the objective and the radar (sky QA: the objective's lines ran into 'PILOT · IDO')
+  function hudFitTop(touch) {
+    const el = HUD.el, $ = HUD.$; if (!el || !$) return; const cur = HUD.dx || 0;
+    const o = touch ? document.querySelector('#hhud .hh-obj') : null; let dx = 0;
+    if (o && !o.hidden) {
+      const B = o.getBoundingClientRect(), T = $.tape.parentNode.getBoundingClientRect(), P = $.hb.parentNode.getBoundingClientRect(), Rd = $.radBox.getBoundingClientRect(), E = el.getBoundingClientRect();
+      const k = E.width / (el.offsetWidth || E.width) || 1, sh = cur * k, L = Math.min(T.left, P.left) - sh, Rr = Math.max(T.right, P.right) - sh;   // the cluster where it stands unshifted
+      if (B.width && B.top < P.bottom && L < B.right && Rr > B.left) {
+        const right = (B.left + B.right) / 2 > (L + Rr) / 2, g0 = right ? (Rd.width ? Rd.right : E.left) + 6 : B.right + 6, g1 = right ? B.left - 6 : (Rd.width ? Rd.left : E.right) - 6;
+        dx = Math.round(((g0 + g1) / 2 - (L + Rr) / 2) / k);
+      }
+    }
+    if (dx !== cur) { HUD.dx = dx; el.style.setProperty('--fl-dx', dx + 'px'); }
+  }
   function hudTick(dt) {
     const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, P = S.p, V = S.v, touch = S.touch, show = S.o.hud !== false && !S.shot && !S.hideHud;
     if (C.show !== show) { C.show = show; HUD.el.style.visibility = show ? '' : 'hidden'; } if (!show) return;
-    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); $.help.textContent = tx(S.seat === 'gunner' ? 'fl_helpG' : touch ? 'fl_helpT' : 'fl_help'); }
+    HUD.fitT = (HUD.fitT || 0) - dt; if (HUD.fitT <= 0) { HUD.fitT = 0.3; hudFitTop(touch); }
+    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); $.help.textContent = tx(S.seat === 'gunner' ? (touch ? 'fl_helpGT' : 'fl_helpG') : touch ? 'fl_helpT' : 'fl_help'); }
     const spd = hyp(V.x, V.z), cv = S.cam.vis, gunner = S.seat === 'gunner';
     // reticle: red over a hostile, dashed when the gun cannot reach, amber when the gun is hot
     const A = S.aim, g = gunner ? S.gunG : S.gunP; setC('ret', $.ret, 'fl-ret g' + (A.ent && A.ent.hostile && A.ent.alive ? ' foe' : '') + (g.off > 0.05 ? ' off' : '') + (g.over ? ' hot' : ''));
@@ -1992,13 +2024,15 @@
     // with a sling load on: gentle (the load swings), never below its height over the roofs
     if (L.state === 'attached') { const sp = hyp(c.vx, c.vz), mx = task === 'gate' ? 34 : 26; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; } const need = groundClear(P.x, P.z, L.len + L.hang + L.objH + 6) ; if (task !== 'deliver' && P.y < need) c.vs = Math.max(c.vs === null ? 0 : c.vs, (need - P.y) * 0.8); }
     // between towers: slow (the bot keeps its rotor off the walls the way a careful pilot would)
-    B.wallT = (B.wallT || 0) - dt; if (B.wallT <= 0) { B.wallT = 0.2; B.wall = false; const n = S.world.solids(P.x + S.v.x * 0.8, P.z + S.v.z * 0.8, FM_R() + 16, _sol); for (let i = 0; i < n; i++) { const q = _sol[i]; if (q.y1 > P.y - 1 && q.y0 < P.y + 5) { B.wall = true; break; } } }
-    if (B.wall) { const sp = hyp(c.vx, c.vz), mx = 17; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; } }
+    B.wallT = (B.wallT || 0) - dt; if (B.wallT <= 0) { B.wallT = 0.2; B.wall = false; const n = S.world.solids(P.x + S.v.x * 0.8, P.z + S.v.z * 0.8, FM_R() + 16, _sol); B.walls = B.walls || []; B.walls.length = 0; for (let i = 0; i < n; i++) { const q = _sol[i]; if (q.y1 > P.y - 1 && q.y0 < P.y + 5) { B.wall = true; B.walls.push(q); } } }
+    if (B.wall) { const sp = hyp(c.vx, c.vz), mx = 17; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; }
+      // and step away from the wall itself: the rotor strikes came from drifting sideways in the towers corridor (sky4)
+      const lim = FM_R() + 9; for (const q of B.walls) { const qx = clamp(P.x, q.minX, q.maxX), qz = clamp(P.z, q.minZ, q.maxZ), d = hyp(P.x - qx, P.z - qz); if (d > 0.01 && d < lim) { const k = (lim - d) / lim * 16; c.vx += (P.x - qx) / d * k; c.vz += (P.z - qz) / d * k; } } }
     // aim + fire
     botAim(aimE, dt);
   }
   function nearest(list, P, max) { let best = null, bd = max; for (const e of list) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
-  function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
+  function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1) * (e.prio ? 0.3 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
   // gates: line up with the ring's normal, then fly through its centre
   function gateCtl(g, nx_) {
     const c = S.ctl, P = S.p, nx = Math.sin(g.h), nz = Math.cos(g.h), ox = P.x - g.x, oz = P.z - g.z, s = ox * nx + oz * nz, side = s >= 0 ? 1 : -1, lat = Math.abs(ox * nz - oz * nx), ty = g.y - 2;
@@ -2038,7 +2072,7 @@
   }
   function losTo(e) { if (S.time - (e.bLosT === undefined ? -9 : e.bLosT) < 0.4) return e.bLos; e.bLosT = S.time; const Vs = scratch(), f = e.figs ? e.figs.find(q => q.alive) : null, tx = f ? f.x : e.x, ty = f ? f.y + 1.1 : e.y + (e.cy || 1), tz = f ? f.z : e.z;
     Vs.e.set(S.p.x, S.p.y + 1, S.p.z); const dx = tx - Vs.e.x, dy = ty - Vs.e.y, dz = tz - Vs.e.z, l = hyp(dx, dy, dz) || 1; Vs.d.set(dx / l, dy / l, dz / l); e.bLos = !S.world.ray(Vs.e, Vs.d, Math.max(1, l - (f ? 1 : e.r || 2) - 0.5)); return e.bLos; }
-  function pickGround(P) { let best = null, bs = 1e18; for (const e of S.ground) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d > 2200) continue; let s = d * (losTo(e) ? 1 : 2.2) * (e.kind === 'launcher' ? 0.6 : 1); if (e === S.bot.g) s *= 0.75; if (s < bs) { bs = s; best = e; } } return best; }
+  function pickGround(P) { let best = null, bs = 1e18; for (const e of S.ground) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d > 2200) continue; let s = d * (losTo(e) ? 1 : 2.2) * (e.kind === 'launcher' ? 0.6 : 1) * (e.prio ? 0.3 : 1); if (e === S.bot.g) s *= 0.75; if (s < bs) { bs = s; best = e; } } return best; }
   // the bot's eyes: the camera slews onto the target (with lead), fires the gun when on it, rockets when lined up
   function botAim(e, dt) {
     const C = S.cam, B = S.bot, I = S.inp, cam = S.H.camera, P = S.p;
@@ -2202,7 +2236,7 @@
     if (!S) return false; seat = seat === 'gunner' ? 'gunner' : 'pilot'; if (seat === S.seat) return true; if (seat === 'gunner' && !gunnerGun()) return false;
     S.seat = seat; const C = S.cam; S.mb = 0;
     if (seat === 'gunner') { C.yaw = wrap(S.h + (S.gSide === 'R' ? -PI / 2 : PI / 2)); C.pitch = -0.25; S.autoS = {}; } else { C.yaw = S.h; C.pitch = -0.12; }
-    C.snap = true; if (HUD.$) HUD.$.help.textContent = tx(seat === 'gunner' ? 'fl_helpG' : S.touch ? 'fl_helpT' : 'fl_help'); HUD.helpT = Math.max(HUD.helpT, 4);
+    C.snap = true; if (HUD.$) HUD.$.help.textContent = tx(seat === 'gunner' ? (S.touch ? 'fl_helpGT' : 'fl_helpG') : S.touch ? 'fl_helpT' : 'fl_help'); HUD.helpT = Math.max(HUD.helpT, 4);
     if (!quiet) hudToast(tx(seat === 'gunner' ? 'fl_seat_gunner' : 'fl_seat_pilot')); emit('seat', { seat }); return true;
   };
   F.freeze = function (on) { if (!S) return; S.frozen = !!on; if (on) { S.mb = 0; S.tb.fire = S.tb.rkt = false; S.inp.fire = S.inp.rocket = false; S.autoLand = null; } };
@@ -2224,7 +2258,7 @@
     S.hp = o.hp === undefined ? 1 : o.hp; S.dead = false; S.deadT = 0; S.wrecked = false; S.lowSaid = false; S.grounded = S.landed = grounded; S.gndT = grounded ? 1 : 0; S.everAir = !grounded; S.altHold = S.p.y; S.holdReset = true; S.autoLand = null;
     if (grounded && o.engine !== 'on') { S.eng = o.engine === 'off' ? 'off' : 'on'; S.rpm = S.eng === 'on' ? 1 : 0; } else { S.eng = 'on'; S.rpm = 1; }
     S.rk.n = WP.rkN; S.rk.rel = 0; S.fl.n = WP.flN; S.fl.t = 0; for (const g of [S.gunP, S.gunG, S.gunA]) { g.heat = 0; g.over = false; g.spin = 0; g.tgt = null; }
-    const C = S.cam; C.yaw = S.h; C.pitch = -0.12; C.snap = true; C.trauma = 0; C.cine = 0; S.shot = null; S.hud.hurt = 0;
+    const C = S.cam; C.yaw = S.h; C.pitch = -0.12; C.snap = true; C.trauma = 0; C.cine = 0; S.shot = null; S.hud.hurt = 0; HUD.warnT = 0;   // the last life's HELICOPTER DOWN (its timer stood still while the HUD was hidden)
     if (S.rig.setDamage) S.rig.setDamage(0); S.rig.group.visible = true;
     placeRig(0); // the rig first: an instant load hangs from where the hook is NOW (not from the wreck's place)
     if (o.sling && o.sling.obj !== undefined) sling.attach(o.sling.obj, Object.assign({ instant: true }, o.sling));
@@ -2268,7 +2302,7 @@
   /* ---- test hooks: T = { fast, bot, god }, goto(phase), win() (finish what is current), lose(kind), shot(name) */
   F.goto = phase => { F.phase = String(phase); if (S) emit('phase', { phase: F.phase }); return true; };
   F.win = function () {
-    if (!S) return false; const hv = S.hoverT.find(h => !h.done); if (hv) { hv.t = hv.hold; return true; }
+    if (!S) return false; const hv = S.hoverT.find(h => !h.done); if (hv) { hv.t = hv.hold + 1; return true; }   // + 1: outside the ring the hold drains before it is checked (fix, sky4)
     const pd = S.padTasks.find(p => !p.done); if (pd) { pd.done = true; pd.grp.visible = false; emit('pad', { id: pd.id, need: pd.need, state: 'done', tag: pd.tag }); return true; }
     if (S.gateAct) { passGate(S.gateAct); return true; }
     const L = S.sl; if ((L.state === 'attached' || L.state === 'pinned') && L.zones.length) { const z = L.zones[0]; L.state = 'delivered'; S.slAttached = false; if (L.obj) L.obj.position.set(z.x, z.y, z.z); emit('sling', { state: 'delivered', hp: L.hp, x: z.x, y: z.y, z: z.z }); return true; }
