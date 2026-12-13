@@ -73,7 +73,7 @@ const HTower = (function () {
       // floor 58
       tw_58a: 'קוברות! יש לנו אורחים בחמישים ושמונה. תהיו נחמדים.', tw_58b: 'נחמדים זה עם מגנים?',
       tw_58c: 'על המגנים: תעקפו מהצד או תזרקו רימון. די לירות לפלסטיק בפרצוף.', tw_58d: 'יש להם ספה. הם לא יכולים להיות כאלה רעים.',
-      tw_58e: 'הספה הזאת עלתה יותר מהדירה שלך.', tw_58f: 'קומה אחת. נשארו עוד שתיים ומסוק.',
+      tw_58e: 'הספה הזאת עלתה יותר מהדירה שלך.', tw_58f: 'קומה אחת. נשארו עוד שתיים ומסוק.', tw_58h: 'מגנים! סוף סוף משהו מעניין.', tw_hint: 'קשה? <kbd>C</kbd> צמוד למחסה · <kbd>X</kbd> יכולת · <kbd>T</kbd> יואב מוריד את המסומן', tw_hintT: 'קשה? לכרוע צמוד למחסה · להפעיל את היכולת · "סמן ליואב" והוא מוריד אותו',
       tw_58g: 'המדרגות בגרעין, הדלת הדרומית. או המעלית, אם אתם אוהבים צפצופים.',
       // floor 59
       tw_59a: 'צלף על העגורן! על המשטח בתורן!', tw_59b: 'תסמנו לי אותו. T.', tw_59bt: 'תסמנו לי אותו.',
@@ -127,7 +127,7 @@ const HTower = (function () {
       tw_h12: 'Because you said so. In the garage. Burrito in hand.', tw_h13: 'Wait... that\'s not the pizza guy.', tw_h14: 'Actually, we do have a delivery.',
       tw_58a: 'Cobras! We have guests on fifty-eight. Be nice.', tw_58b: 'Nice means riot shields?',
       tw_58c: 'The shields: flank them or toss a grenade. Stop shooting the plastic in the face.', tw_58d: 'They have a couch. They can\'t be all bad.',
-      tw_58e: 'That couch cost more than your flat.', tw_58f: 'One floor. Two more and a helicopter.',
+      tw_58e: 'That couch cost more than your flat.', tw_58f: 'One floor. Two more and a helicopter.', tw_58h: 'Shields! Finally, something interesting.', tw_hint: 'Tough? <kbd>C</kbd> hug cover · <kbd>X</kbd> ability · <kbd>T</kbd> Yoav takes out your mark', tw_hintT: 'Tough? Crouch against cover · use your ability · "Mark for Yoav" and he takes him out',
       tw_58g: 'Stairs in the core, the south door. Or the hoist, if you like beeping.',
       tw_59a: 'Sniper on the crane! On the mast platform!', tw_59b: 'Mark him for me. T.', tw_59bt: 'Mark him for me.',
       tw_59c: 'Gas cylinders by the welding rig. Use them. From far away.', tw_59d: 'Blowing things up from far away is the only thing I do from far away.',
@@ -966,7 +966,7 @@ const HTower = (function () {
 
   /* ---- entering a phase (fresh or as a retry from the snapshot) */
   function enter(ph, how) { // how: 'fresh' | 'retry' | 'jump'
-    M.phase = ph; HGun.goto(ph); M._pt = 0; if (how !== 'retry') { RUN.stop(); RUN2.stop(); } ui.skip(false); ui.bar(false, 1);
+    M.phase = ph; HGun.goto(ph); M._pt = 0; if (how !== 'retry') { RUN.stop(); RUN2.stop(); try { HGun.ease(1); HGun.hint(null); } catch (e) {} } ui.skip(false); ui.bar(false, 1);
     gatesFor(ph); const F = ENTER[ph]; if (F) F(how); try { M._obj(); } catch (e) { console.error(e); } }
   const music = (name, k) => { try { if (window.HAudio) { if (name && HAudio.music) HAudio.music(name); if (HAudio.musicIntensity && k !== undefined) HAudio.musicIntensity(k); } } catch (e) {} };
   const membersIds = () => HGun.members().map(m => m.id);
@@ -995,7 +995,7 @@ const HTower = (function () {
       sp({ kind: 'cobra', ai: 'cover', x: -12.6, z: 17.6, h: 2.4 }, 'f58'); sp({ kind: 'cobra', ai: 'cover', x: -7.8, z: 11.2, h: 2.2 }, 'f58'); sp({ kind: 'cobra', ai: 'rush', weapon: 'BRUTUS 12', x: 1.6, z: -15.2, h: 1.6 }, 'f58');
       sp({ kind: 'cobra', ai: 'flank', x: -18.6, z: -16.6, h: 1.2 }, 'f58'); sp({ kind: 'cobra', ai: 'cover', x: 8.2, z: -13.6, h: 1.8 }, 'f58'); sp({ kind: 'cobra', ai: 'rush', x: -4.6, z: 3.2, h: 1.6 }, 'f58');
       HGun.alert('f58'); HGun.pickup('ammo', 18.2, 0, -12.6); HGun.pickup('health', 6.0, 0, 12.4);
-      RUN.run([['say', 'cobra', 'tw_58a', { pa: true }], ['say', 'dolev', 'tw_58b'], ['say', 'hadar', 'tw_58c'], ['wait', 5], ['say', 'gefen', 'tw_58d'], ['say', 'ido', 'tw_58e']]); snap(); },
+      RUN.run([['say', 'cobra', 'tw_58a', { pa: true }], ['say', 'dolev', 'tw_58b'], ['wait', 5], ['say', 'gefen', 'tw_58d'], ['say', 'ido', 'tw_58e']]); W2.floor58(W2_HOLD); snap(); },
     floor59(how) { M._clear = false; M._w2 = false; M._wT = 0; HGun.peace(false); if (how === 'jump') placeCrew(ENTRY.floor59, 4, 0);
       if (how === 'retry') { HGun.alert('f59'); return; }
       ui.wave(tx('tw_w59'), tx('tw_w59s'), 2.8); music('la_fight', 2); owPerch(1);
@@ -1003,7 +1003,7 @@ const HTower = (function () {
       sp({ kind: 'cobra', ai: 'cover', x: -14.2, y: 4, z: -10.4, h: 1.2 }, 'f59'); sp({ kind: 'cobra', ai: 'cover', x: -6.6, y: 4, z: 5.4, h: 2.4 }, 'f59'); sp({ kind: 'cobra', ai: 'cover', x: 18.4, y: 4, z: 14.6, h: -2.6 }, 'f59');
       sp({ kind: 'cobraSniper', ai: 'sniper', x: 12.4, y: 5.6, z: 24.7, h: PI }, 'crane');
       HGun.alert('f59'); HGun.alert('crane'); HGun.pickup('ammo', -18.4, 4, 18.4); HGun.pickup('health', 19.2, 4, -14.6); HGun.pickup('frag', -2.0, 4, -18.6);
-      RUN.run([['say', 'gefen', 'tw_59a'], ['radio', 'yoav', touch() ? 'tw_59bt' : 'tw_59b'], ['wait', 2], ['radio', 'nehorai', 'tw_59c'], ['say', 'dolev', 'tw_59d']]); snap(); },
+      RUN.run([['say', 'gefen', 'tw_59a'], ['radio', 'yoav', touch() ? 'tw_59bt' : 'tw_59b'], ['wait', 2], ['radio', 'nehorai', 'tw_59c'], ['say', 'dolev', 'tw_59d']]); W2.floor59(W2_HOLD); snap(); },
     floor60(how) { M._clear = false; M._w2 = false; M._wT = 0; HGun.peace(false); if (how === 'jump') placeCrew(ENTRY.floor60, 8, 0);
       if (how === 'retry') { HGun.alert('f60'); HGun.alert('crane'); return; }
       ui.wave(tx('tw_w60'), tx('tw_w60s'), 2.8); music('la_fight', 2); owPerch(2); try { M.look.set('dusk', M.T.fast ? 1 : 240); } catch (e) {}
@@ -1012,7 +1012,7 @@ const HTower = (function () {
       sp({ kind: 'cobra', ai: 'cover', x: -15.6, y: 8, z: 9.6, h: 2.4 }, 'f60'); sp({ kind: 'cobra', ai: 'cover', x: -18.6, y: 8, z: 20.2, h: 1.6 }, 'f60'); sp({ kind: 'cobra', ai: 'rush', x: -2.6, y: 8, z: -14.6, h: 0.4 }, 'f60');
       sp({ kind: 'cobra', ai: 'flank', x: 18.6, y: 8, z: -16.6, h: -0.8 }, 'f60');
       HGun.alert('f60'); HGun.alert('crane'); HGun.pickup('ammo', 19.6, 8, 18.6); HGun.pickup('health', -19.6, 8, -18.6); HGun.pickup('frag', 6.4, 8, -3.6);
-      RUN.run([['say', 'queen', 'tw_60a', { pa: true }], ['say', 'ido', 'tw_60b'], ['radio', 'yoav', 'tw_60c'], ['wait', 4], ['say', 'gefen', 'tw_60d'], ['say', 'dolev', 'tw_60e'], ['say', 'hadar', 'tw_60f']]); snap(); },
+      RUN.run([['say', 'queen', 'tw_60a', { pa: true }], ['say', 'ido', 'tw_60b'], ['radio', 'yoav', 'tw_60c'], ['wait', 4], ['say', 'gefen', 'tw_60d'], ['say', 'dolev', 'tw_60e'], ['say', 'hadar', 'tw_60f']]); W2.floor60(W2_HOLD); snap(); },
     pad(how) { HGun.peace(false); if (how === 'jump') placeCrew(ENTRY.pad, 12, -PI / 2 - 0.25); owPerch(3);
       if (how === 'retry') { HGun.alert('pad'); HGun.alert('crane'); if (QH.st === 'arrive' || QH.st === 'wait') queenSkip(); return; }
       ui.wave(tx('tw_wPad'), tx('tw_wPadS'), 2.8); music('la_fight', 3); try { M.look.set('dusk', M.T.fast ? 1 : 90); } catch (e) {}
@@ -1034,18 +1034,23 @@ const HTower = (function () {
   function hoistDone(skip) { if (M.phase !== 'hoist') return; RUN.stop(); M._film = false; ui.card(false); ui.film(false); ui.skip(false); RIDE.on = false; cageSet(0); HGun.cam(null); HGun.freeze(false); M._seen = true;
     if (skip) { try { if (kit() && HLAKit.sayClear) HLAKit.sayClear(); } catch (e) {} } enter('floor58', 'fresh'); }
 
-  /* ---- a floor: second wave, then clear -> the way up opens */
+  /* ---- a floor: the second wave is queued with the first, held (so 'left' only ever counts down: play-01 saw 6 -> 10), and let go when the floor
+     thins out (2 up, or 4 after 30 s, or 75 s); then clear -> the way up opens */
+  const W2_HOLD = 600;
   const W2 = {
-    floor58: () => { HGun.wave([{ kind: 'cobraShield', ai: 'shield' }, { kind: 'cobra', ai: 'rush' }, { kind: 'cobraShield', ai: 'shield' }, { kind: 'cobra', ai: 'rush', weapon: 'BRUTUS 12' }], { from: [STAIR_DOWN(4)], tag: 'f58', gap: 1.4 });
-      HGun.wave([{ kind: 'cobra', ai: 'cover' }, { kind: 'cobra', ai: 'flank' }], { from: [[-21.6, 0, -12], [-21.6, 0, 12]], tag: 'f58', delay: 3, gap: 1.2 }); RUN2.push([['radio', 'nehorai', 'tw_58c'], ['say', 'hadar', 'tw_58b']]); },
-    floor59: () => { HGun.spawn({ kind: 'cobraHeavy', ai: 'heavy', x: -20.4, y: 4, z: -7.5, h: PI / 2, tag: 'f59', enter: { kind: 'run', from: [-24.2, 8, -7.5], t: 9 } });
-      HGun.wave([{ kind: 'cobra', ai: 'rush' }, { kind: 'cobraShield', ai: 'shield' }, { kind: 'cobra', ai: 'rush' }], { from: [STAIR_DOWN(8)], tag: 'f59', delay: 2, gap: 1.3 }); ui.flash(tx('tw_flHeavy'), 1.4);
-      RUN2.push([['say', 'gefen', 'tw_59e'], ['say', 'dolev', 'tw_59f'], ['say', 'ido', 'tw_59g']]); },
-    floor60: () => { HGun.wave([{ kind: 'cobra', ai: 'rush' }, { kind: 'cobraHeavy', ai: 'heavy' }, { kind: 'cobra', ai: 'rush' }, { kind: 'cobra', ai: 'flank' }], { from: [STAIR_DOWN(12)], tag: 'f60', gap: 1.4 });
-      RUN2.push([['say', 'hadar', 'tw_60g']]); },
+    floor58: hold => { HGun.wave([{ kind: 'cobraShield', ai: 'shield' }, { kind: 'cobra', ai: 'rush' }, { kind: 'cobraShield', ai: 'shield' }, { kind: 'cobra', ai: 'rush', weapon: 'BRUTUS 12' }], { from: [STAIR_DOWN(4)], tag: 'f58', gap: 1.4, delay: hold });
+      HGun.wave([{ kind: 'cobra', ai: 'cover' }, { kind: 'cobra', ai: 'flank' }], { from: [[-21.6, 0, -12], [-21.6, 0, 12]], tag: 'f58', delay: hold + 3, gap: 1.2 }); },
+    floor59: hold => { HGun.wave([{ kind: 'cobraHeavy', ai: 'heavy', x: -20.4, y: 4, z: -7.5, h: PI / 2, enter: { kind: 'run', from: [-24.2, 8, -7.5], t: 9 } }], { tag: 'f59', delay: hold });
+      HGun.wave([{ kind: 'cobra', ai: 'rush' }, { kind: 'cobraShield', ai: 'shield' }, { kind: 'cobra', ai: 'rush' }], { from: [STAIR_DOWN(8)], tag: 'f59', delay: hold + 2, gap: 1.3 }); },
+    floor60: hold => { HGun.wave([{ kind: 'cobra', ai: 'rush' }, { kind: 'cobraHeavy', ai: 'heavy' }, { kind: 'cobra', ai: 'rush' }, { kind: 'cobra', ai: 'flank' }], { from: [STAIR_DOWN(12)], tag: 'f60', gap: 1.4, delay: hold }); },
+  };
+  const W2GO = {
+    floor58: () => RUN2.push([['radio', 'nehorai', 'tw_58c'], ['say', 'hadar', 'tw_58h']]),
+    floor59: () => { ui.flash(tx('tw_flHeavy'), 1.4); RUN2.push([['say', 'gefen', 'tw_59e'], ['say', 'dolev', 'tw_59f'], ['say', 'ido', 'tw_59g']]); },
+    floor60: () => RUN2.push([['say', 'hadar', 'tw_60g']]),
   };
   function floorTick(dt) { const ph = M.phase, f = ph.slice(5), tg = 'f' + f, n = HGun.count(tg); M._wT += dt;
-    if (!M._w2 && (M._wT > 30 / FAST() || (n <= 2 && M._wT > 4))) { M._w2 = true; W2[ph](); M._obj(); }
+    if (!M._w2) { const up = HGun.actors(tg).length, t = M._wT * FAST(); if ((up <= 2 && t > 4) || (up <= 4 && t > 30) || t > 75) { M._w2 = true; HGun.hurry(tg); W2GO[ph](); M._obj(); } }
     if (M._w2 && !M._clear && n === 0 && M._wT > 6 && !HGun.session.queue.length) { M._clear = true; const nx = NEXT[ph]; gatesFor(nx.ph); ui.flash(tx('tw_w' + (f === '58' ? '58' : f === '59' ? '59' : '60')) + ' ✓', 1.8);
       RUN2.push(ph === 'floor58' ? [['say', 'hadar', 'tw_58f'], ['radio', 'yoav', 'tw_58g']] : ph === 'floor59' ? [['radio', 'yoav', 'tw_59h']] : [['radio', 'yoav', 'tw_60h']]);
       clearZone(); M._zone = zoneFloor(FLOOR_Y[nx.ph], () => { if (M.phase === ph) enter(nx.ph, 'fresh'); }); hoistUse(ph); M._obj(); } }
@@ -1144,10 +1149,12 @@ const HTower = (function () {
     else if (ty === 'restore' && !M._restoring) phaseRetry();
     else if (ty === 'break') onBreak(ev);
     else if (ty === 'fall' && ev.actor && ev.actor.team === 0) { M.stats.falls++; if (M.stats.falls < 9) RUN2.push([['say', ['dolev', 'gefen', 'ido'][M.stats.falls % 3], 'tw_fall' + (1 + (M.stats.falls % 3))]]); } }
-  function fail(kind) { if (M._failing) return; M._failing = true; M.retries++; const o = M.o || {}; if (o.onFail) { try { o.onFail(kind, () => M.retry()); } catch (e) { console.error(e); } } else M._retryT = 2; }
+  function fail(kind) { if (M._failing) return; M._failing = true; M.retries++; M._wipes[M.phase] = (M._wipes[M.phase] || 0) + 1; const o = M.o || {}; if (o.onFail) { try { o.onFail(kind, () => M.retry()); } catch (e) { console.error(e); } } else M._retryT = 2; }
   function phaseRetry() { const ph = M.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); M._film = false; M._qcut = null; HGun.freeze(false); HGun.cam(null);
     for (const gp of M.art.gas || []) if (gp.boom || !gp.tgt || gp.tgt.dead) gasArm(gp);
-    if (ph === 'hoist') { enter('floor58', 'jump'); } else enter(ph, 'retry'); M._failing = false; }
+    if (ph === 'hoist') { enter('floor58', 'jump'); } else enter(ph, 'retry'); M._failing = false;
+    // a phase lost twice: the Cobras ease off a little (-20 %, -30 % from the fourth time) and one line says what helps (play-01)
+    const w = M._wipes[M.phase] || 0; if (w >= 2) { try { HGun.ease(w >= 4 ? 0.7 : 0.8); HGun.hint(tx(touch() ? 'tw_hintT' : 'tw_hint'), 10); } catch (e) {} } }
   M.retry = function () { if (!M.active) return false; M._retryT = 0; M._restoring = true; let ok = false; try { ok = HGun.restore(M._snap); } catch (e) { console.error(e); } M._restoring = false; phaseRetry(); M._failing = false; return ok; };
 
   /* ---- the result */
@@ -1162,7 +1169,7 @@ const HTower = (function () {
   M.open = function (H, opts) {
     if (M.active) M.stop(); opts = opts || {}; if (!H || !H.renderer || !H.T) return false;
     if (!window.HGun || !kit()) { console.warn('HTower: needs HGun and HLAKit'); return false; }
-    const K = kit(), T = H.T; M.H = H; M.o = opts; M.t = 0; M.retries = 0; M.result = null; M._doneT = undefined; M._failing = false; M._retryT = 0; M._clear = false; M._w2 = false; M._film = false; M._padDone = false; M._spin = 0; M._pilot = null; M._ride = null; M._hoistU = null; M._zone = null; M.board = null; M._qcut = null;
+    const K = kit(), T = H.T; M.H = H; M.o = opts; M.t = 0; M.retries = 0; M._wipes = {}; M.result = null; M._doneT = undefined; M._failing = false; M._retryT = 0; M._clear = false; M._w2 = false; M._film = false; M._padDone = false; M._spin = 0; M._pilot = null; M._ride = null; M._hoistU = null; M._zone = null; M.board = null; M._qcut = null;
     M._dispose = []; M.stats = { falls: 0 }; _rs = 12345; M._prev = { interior: H.interior, state: H.state }; QH.st = 'off'; QH.dmg = 0; QH.q = null; QH.rig = null; QH.tgt = null; QH.snd = null;
     try { if (K.load) K.load(H); } catch (e) {}
     const q = M.q = opts.quality || H.q || 'high';

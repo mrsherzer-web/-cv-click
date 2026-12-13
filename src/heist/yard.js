@@ -79,7 +79,7 @@ const HYard = (function () {
   if (typeof I18N !== 'undefined') {
   Object.assign(I18N.he, {
     yd_title: 'גרוטאות התנים', yd_sub: 'מזרח לוס אנג׳לס · ליד הוואדי · 17:00', yd_office: 'משרד', yd_noDog: 'זהירות! אין כלב', yd_shed: 'סדנה',
-    yd_o_title: 'גרוטאות התנים',
+    yd_o_title: 'גרוטאות התנים', yd_hint: 'קשה? <kbd>C</kbd> צמוד למחסה · <kbd>X</kbd> יכולת · <kbd>Tab</kbd> חבר אחר כשנופלים', yd_hintT: 'קשה? לכרוע צמוד למחסה · להפעיל את היכולת · כשנופלים, לגעת בחבר בפס הצוות',
     yd_o_walk: 'היכנסו ולכו אל שן, באמצע המגרש', yd_o_peace: 'הנשקים בפנים. שלום, שלום.', yd_o_deal: 'העסקה',
     yd_o_w1: 'מארב! תחזיקו מעמד', yd_o_w2: 'גל שני: צלף על מגדל המגרסה', yd_o_w3: 'גל שלישי: הם באים דרך הסדנה', yd_o_left: 'נשארו {n}',
     yd_o_sniper: 'הורידו את הצלף על המגדל', yd_o_crane: 'רשות: המנוף — ירו בתיבה האדומה או טפסו לתא', yd_o_van: 'נהוראי ודולב בדרך',
@@ -135,7 +135,7 @@ const HYard = (function () {
   });
   Object.assign(I18N.en, {
     yd_title: 'JACKAL SALVAGE', yd_sub: 'East Los Angeles · by the wash · 17:00', yd_office: 'OFFICE', yd_noDog: 'BEWARE! NO DOG', yd_shed: 'WORKSHOP',
-    yd_o_title: 'JACKAL SALVAGE',
+    yd_o_title: 'JACKAL SALVAGE', yd_hint: 'Tough? <kbd>C</kbd> hug cover · <kbd>X</kbd> ability · <kbd>Tab</kbd> another member when you go down', yd_hintT: 'Tough? Crouch against cover · use your ability · when you go down, tap a friend on the crew strip',
     yd_o_walk: 'Walk in and find Tooth, in the middle of the yard', yd_o_peace: 'Weapons stay holstered. Nice and friendly.', yd_o_deal: 'The deal',
     yd_o_w1: 'Ambush! Hold on', yd_o_w2: 'Second wave: a sniper on the crusher tower', yd_o_w3: 'Third wave: they are coming through the workshop', yd_o_left: '{n} left',
     yd_o_sniper: 'Take out the sniper on the tower', yd_o_crane: 'Optional: the crane — shoot the red box or climb to the cab', yd_o_van: 'Nehorai and Dolev are on their way',
@@ -894,7 +894,7 @@ const HYard = (function () {
 
   /* ---- entering a phase (fresh or as a retry from the snapshot) */
   function enter(ph, how) { // how: 'fresh' | 'retry' | 'jump'
-    Y.phase = ph; HGun.goto(ph); Y._pt = 0; if (how !== 'retry') { RUN.stop(); RUN2.stop(); } ui.boss(false); ui.skip(false);
+    Y.phase = ph; HGun.goto(ph); Y._pt = 0; if (how !== 'retry') { RUN.stop(); RUN2.stop(); try { HGun.ease(1); HGun.hint(null); } catch (e) {} } ui.boss(false); ui.skip(false);
     const F = ENTER[ph]; if (F) F(how); try { Y._obj(); } catch (e) {} }
   const music = (name, k) => { try { if (window.HAudio) { if (name && HAudio.music) HAudio.music(name); if (HAudio.musicIntensity && k !== undefined) HAudio.musicIntensity(k); } } catch (e) {} };
   const membersIds = () => HGun.members().map(m => m.id);
@@ -956,11 +956,11 @@ const HYard = (function () {
     gatesSet('e', false); if (Y.crate) Y.crate.want = 0; if (Y.tooth) { Y.tooth.pose = 'idle'; toothGo([40, -50], () => { if (Y.tooth) Y.tooth.hide = true; gatesSet('n', false); }); gatesSet('n', true); }
     music('la_fight', 1); Y._wave = 1; enter('fight', 'fresh'); }
 
-  function waveStart(n, how) { Y._wave = n; Y._waveT = 0; Y._waveDone = false; const tg = 'w' + n; ui.wave(tx('yd_w' + n), tx('yd_wSub' + n), 2.8); music(null, Math.min(3, n));
+  function waveStart(n, how) { Y._wave = n; Y._waveT = 0; Y._waveDone = false; if (how !== 'retry') try { HGun.ease(1); HGun.hint(null); } catch (e) {} const tg = 'w' + n; ui.wave(tx('yd_w' + n), tx('yd_wSub' + n), 2.8); music(null, Math.min(3, n));
     if (n === 1) { if (how === 'jump') spawnGuards(); HGun.alert('w1'); barrels(); HGun.wave([{ kind: 'jackal', ai: 'rush' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'flank' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'rush' }], { from: FROM_ALL, tag: tg, delay: 3, gap: 0.9 });
       RUN.run([['say', 'yoav', 'yd_f1'], ['say', 'gefen', 'yd_f2'], ['say', 'hadar', 'yd_f3'], ['radio', 'nehorai', 'yd_f3b'], ['radio', 'dolev', 'yd_f3c']]); }
     else if (n === 2) { Y._sniper = HGun.spawn({ kind: 'jackal', ai: 'sniper', x: -31.8, y: 6, z: -16.4, h: 2.2, tag: tg }); HGun.spawn({ kind: 'jackal', ai: 'cover', x: 29.2, y: 2.59, z: -14.6, h: -1.4, tag: tg });
-      HGun.wave([{ kind: 'jackalHeavy', ai: 'heavy' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'rush' }, { kind: 'jackalHeavy', ai: 'heavy' }, { kind: 'jackal', ai: 'flank' }, { kind: 'jackalShield', ai: 'shield' }, { kind: 'jackal', ai: 'cover' }], { from: FROM_ALL, tag: tg, delay: 2, gap: 1.1 });
+      HGun.wave([{ kind: 'jackalHeavy', ai: 'heavy', solo: true }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'rush' }, { kind: 'jackal', ai: 'flank' }, { kind: 'jackalShield', ai: 'shield' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackalHeavy', ai: 'heavy', solo: true }], { from: FROM_ALL, tag: tg, delay: 2, gap: 1.1 }); // one heavy at a time (solo): the second comes when the first is down
       HGun.pickup('ammo', 3, 0, 6); HGun.pickup('health', -6, 0, -6.4);
       RUN.run([['radio', 'sunny', 'yd_f4'], ['say', 'ido', 'yd_f5'], ['say', 'yoav', 'yd_f6'], ['wait', 4], ['say', 'ido', 'yd_f7']]); }
     else { const SH = [[20, 17], [26, 19.5], [16, 12.5], [30.5, 15]], L = SH.map((p, i) => ({ kind: 'jackal', ai: i % 2 ? 'flank' : 'cover', x: p[0], z: p[1], enter: { kind: 'run', from: [28.9, 0, 30 + i * 0.8], t: 10 } }));
@@ -1031,9 +1031,11 @@ const HYard = (function () {
     if (ty === 'wipe') fail('wipe');
     else if (ty === 'restore' && !Y._restoring) phaseRetry();
     else if ((ty === 'alert' || ty === 'fire') && (Y.phase === 'arrive') && Y._pt > 1) { if (HGun.actors('w1').some(a => a.hostile)) { Y.phase = 'deal'; dealBreak(); } } }
-  function fail(kind) { if (Y._failing) return; Y._failing = true; Y.retries++; const o = Y.o || {}; if (o.onFail) { try { o.onFail(kind, () => Y.retry()); } catch (e) { console.error(e); } } else Y._retryT = 2; }
+  function fail(kind) { if (Y._failing) return; Y._failing = true; Y.retries++; const wk = Y.phase + (Y.phase === 'fight' ? Y._wave : ''); Y._wipes[wk] = (Y._wipes[wk] || 0) + 1; const o = Y.o || {}; if (o.onFail) { try { o.onFail(kind, () => Y.retry()); } catch (e) { console.error(e); } } else Y._retryT = 2; }
   function phaseRetry() { const ph = Y.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); HGun.freeze(false); HGun.cam(null);
-    if (ph === 'fight' && Y._wave === 1) HGun.alert('w1'); if (ph === 'boss') { enter('boss', 'retry'); } if (ph === 'arrive' || ph === 'deal') { enter('arrive', 'retry'); Y.phase = 'arrive'; HGun.goto('arrive'); } Y._failing = false; }
+    if (ph === 'fight' && Y._wave === 1) HGun.alert('w1'); if (ph === 'boss') { enter('boss', 'retry'); } if (ph === 'arrive' || ph === 'deal') { enter('arrive', 'retry'); Y.phase = 'arrive'; HGun.goto('arrive'); } Y._failing = false;
+    // a wave lost twice: the Jackals ease off a little (-20 %, -30 % from the fourth time) and one line says what helps (play-01)
+    const w = Y._wipes[ph + (ph === 'fight' ? Y._wave : '')] || 0; if (w >= 2 && (ph === 'fight' || ph === 'boss')) { try { HGun.ease(w >= 4 ? 0.7 : 0.8); HGun.hint(tx(window.Input && Input.touchMode ? 'yd_hintT' : 'yd_hint'), 10); } catch (e) {} } }
   Y.retry = function () { if (!Y.active) return false; Y._retryT = 0; Y._restoring = true; let ok = false; try { ok = HGun.restore(Y._snap); } catch (e) { console.error(e); } Y._restoring = false; phaseRetry(); Y._failing = false; return ok; };
 
   /* ---- the result */
@@ -1049,7 +1051,7 @@ const HYard = (function () {
   Y.open = function (H, opts) {
     if (Y.active) Y.stop(); opts = opts || {}; if (!H || !H.renderer || !H.T) return false; // the engine is not running (Heist.start first)
     if (!window.HGun || !kit()) { console.warn('HYard: needs HGun and HLAKit'); return false; }
-    const K = kit(); Y.H = H; Y.o = opts; Y.t = 0; Y.retries = 0; Y.result = null; Y._doneT = undefined; Y._wave = 0; Y._exit = null; Y._failing = false; Y._retryT = 0; Y._barrels = false; Y._adds = false; Y._b10 = false; Y._sniper = null; Y._sniperSaid = false; Y._crateSaid = false; Y._techDown = 0; Y._vanT = 0; Y._choices = [];
+    const K = kit(); Y.H = H; Y.o = opts; Y.t = 0; Y.retries = 0; Y._wipes = {}; Y.result = null; Y._doneT = undefined; Y._wave = 0; Y._exit = null; Y._failing = false; Y._retryT = 0; Y._barrels = false; Y._adds = false; Y._b10 = false; Y._sniper = null; Y._sniperSaid = false; Y._crateSaid = false; Y._techDown = 0; Y._vanT = 0; Y._choices = [];
     Y._dispose = []; Y.stats = { crane: false }; _rs = 12345; Y._prev = { interior: H.interior, state: H.state };
     try { if (K.load) K.load(H); } catch (e) {}
     const q = Y.q = opts.quality || H.q || 'high';
