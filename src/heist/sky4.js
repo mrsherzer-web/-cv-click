@@ -23,7 +23,8 @@
        squads burst onto the roof (film 'lift'); climb into the ring above the roof and hold it.
      gates: Sunny's course through downtown, 6 rings: off the tower, south, west down a street, north up another, under the
        sky-bridge, back east. Sunny teaches each control as it is needed (desktop and touch wording), with a key tip
-       under the heading tape (HFly's own full key strip is off: help: false; the tips swap keys <-> touch labels live).
+       under the heading tape (HFly's own full key strip is off: help: false; the tips swap keys <-> touch labels live;
+       on a narrow stage the tip, and a title card, drop below the objective panel when they would cover it).
        A retry resumes the course at the ring that was missed: NESHER waits in the last ring flown, nose on the next.
      pickup: two Cobra nests pin Yoav and Nehorai on the overwatch roof (the guns / rockets lesson), then land on their
        roof (yellow ring) and they board (HFly.board). A 4-minute timer (timeout).
@@ -152,6 +153,17 @@
      lofted face down (the deck showed the sea from above): rows swapped; on low the salvage yard's car stacks are two
      cars high and the freeways drop the median wall with 6-sided piers (the wash and towers legs over the low budget);
      all noted in its header.
+   QA pass (skyqa, real input + bots, he / en, desktop / phone):
+   - opts.seat 'gunner' is honoured (it was ignored); opts.aboard is not read (above).
+   - A gates retry resumes at the missed ring (it went back to ring 1); films play once per open; a checkpoint also
+     emits { type: 'phase' }; with onFail HSky4 shows no fail card of its own (the story's card was under it).
+   - A flare that breaks a launcher's lock keeps that launcher quiet 7 s (HFly lets it relock after 2.5 s): the tips
+     teach "flares when they lock on", and with 3 flares (+1 per 9 s) two trucks relocking every 5.7 s left a
+     first-timer dry in half a minute. HFly itself is unchanged (sky1-3 keep their balance).
+   - No Director salvo (nor its warning) while a film runs; the board film's first shot looks down at the climbers.
+   - Core edits (fix level): la.js on low hides the freeway structure chunks past 1400 m (airwar's garage view west
+     383k -> 342k triangles); fly.js shows the touch wording of the gunner seat's help on a touch screen (fl_helpGT).
+     Both noted in their headers.
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
@@ -512,7 +524,7 @@
       case 'timeout': if (!K.failed && !K.finishing && ev.tag && ev.tag.indexOf('sk_') === 0) fail('timeout'); break;
       case 'hover': K.flags['hover_' + ev.tag] = true; break;
       case 'pad': K.flags['pad_' + ev.id] = true; break;
-      case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; if (K.seg === 'takeoff' && K.cp === 'gates') K.gateKeep = K.flags.gates; break;
+      case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; if (K.seg === 'takeoff' && K.cp === 'gates') K.gateKeep = K.flags.gates; else if (K.seg === 'escape' && ev.set) K.legKeep = { cp: K.cp, n: K.flags.gates }; break;
       case 'boarded': K.flags.boarded = true; break;
       case 'dropped': K.flags.dropped = true; break;
       case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; break;
@@ -1218,12 +1230,22 @@
     const at = g < n ? list[g] : (extra && extra.mark) || null; const key = JSON.stringify(ls) + (at ? at.join(',') : '');
     if (key !== K.objKey) { K.objKey = key; objective(title, ls, at, 15); }
   }
-  function* gatesRun(title, list, set, onGate) {
+  function* gatesRun(title, list, set, onGate, how) {
     K.gates = []; routeGates(list, set); let seen = -1; const fl = F();
+    // a retry resumes the leg at the ring that was missed, or at the leg's fight when every ring was flown (QA: a crash in
+    // the towers' escort fight sent a first-timer back through ten rings with the POD): NESHER and the POD wait in the
+    // last ring flown, nose on the next; what the rings flown had brought (squads, escorts) comes back without the lines
+    const L = K.legKeep, keep = how === 'retry' && L && L.cp === K.cp ? Math.min(list.length, L.n) : 0; K.legKeep = keep ? { cp: K.cp, n: keep } : null;
+    if (keep > 0) {
+      for (let i = 0; i < keep; i++) { const G = K.gates[i]; if (G) { G.passed = true; G.mesh.visible = false; } if (onGate) onGate(i, true); }
+      K.flags.gates = keep; const a = list[keep - 1], b = list[keep], h = b ? Math.atan2(b[0] - a[0], b[2] - a[2]) : (K.gates[keep - 1] ? K.gates[keep - 1].h : 0);
+      fl.teleport({ x: a[0], y: a[1], z: a[2], h }, { grounded: false });
+    }
     while ((K.flags.gates || 0) < list.length) { const g = K.flags.gates || 0; if (g !== seen) { seen = g; if (onGate) onGate(g); const G = K.gates[g], h = G ? G.h : 0, p = list[g], nx = Math.sin(h), nz = Math.cos(h); fl.autopilot({ path: [[p[0] - nx * 30, p[1] - 1, p[2] - nz * 30], [p[0] + nx * 20, p[1] - 1, p[2] + nz * 20]], loop: true, speed: 26 }); }   // the gunner seat: Ido flies through the active ring (in front of it, then past it, again if he missed)
       K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; escObj(title, list, K.extra); } yield; }
     fl.autopilot(null); escObj(title, list, K.extra);
   }
+  const legResume = (cp, how) => how === 'retry' && !!K.legKeep && K.legKeep.cp === cp && K.legKeep.n > 0;   // a retry that resumes mid-leg skips the leg's opening lines
   // a fight that must be over before the next leg: the tagged helicopters
   function* clearAir(title, tag, key, list) {
     while (F().count(tag) > 0) { K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.3; const n = F().count(tag); const e = F().debug().air.find(a => a.alive && a.tag === tag); escObj(title, list, Object.assign([{ t: tx(key, { n }) }], { mark: e ? [Math.round(e.x), Math.round(e.y), Math.round(e.z)] : null })); } yield; }
@@ -1234,11 +1256,11 @@
     for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: gh.x + 70 * s, y: gh.y + 40, z: gh.z + 60, h: 0 }, ai: 'hunt', hp: 360, tag: 'gcy', faction: 'gardener' });
     if (how !== 'retry') card('sk_esCard', 'sk_esCardSub', 4);
     yield* film('escape', 10, filmEscape, [['sunny', 'sk_x1', R], ['ido', 'sk_x2'], ['director', 'sk_x3', R], ['dolev', 'sk_x4']]);
-    tip('sink', 8); talk([['sunny', 'sk_x5', R], ['hadar', 'sk_x6'], ['gardener', 'sk_x7', R], ['gefen', 'sk_x8']]);
-    yield* gatesRun('sk_o_canyon', ROUTE.canyon, 'cy', g => {
+    if (!legResume('canyon', how)) { tip('sink', 8); talk([['sunny', 'sk_x5', R], ['hadar', 'sk_x6'], ['gardener', 'sk_x7', R], ['gefen', 'sk_x8']]); }
+    yield* gatesRun('sk_o_canyon', ROUTE.canyon, 'cy', (g, quiet) => {
       if (g === 2) { const W = K.world; for (const p of [[-719, -1760], [-619, -1760]].slice(0, K.q === 'low' ? 1 : 2)) { const q = roadNear(p[0], p[1]); veh(fl.ground({ kind: 'launcher', vehicle: 'suv', faction: 'gardener', tag: 'lcy', hp: 240, at: { x: q[0], y: W.ground(q[0], q[1]), z: q[1], h: PI } })); }
-        talk([['sunny', 'sk_x9', R]]); tip('flare', 8); }
-    });
+        if (!quiet) { talk([['sunny', 'sk_x9', R]]); tip('flare', 8); } }
+    }, how);
     yield* clearAir('sk_o_canyon', 'gcy', 'sk_o_gardL', []);
     talk([['hadar', 'sk_x10']], { clear: true });
     goCp('towers', 'next');
@@ -1251,11 +1273,11 @@
     const gangs = () => { const picked = [], nN = K.q === 'high' ? 5 : 3;
       for (const p of [[-80, -409], [42, -409], [-64, -215], [35, -211], [-68, -13], [27, -10], [35, 87]]) { if (picked.length >= nN) break; const r = roofNear(p[0], p[1], 45, 110, 300, picked, 60); if (r) { picked.push(r); fl.ground({ kind: 'nest', at: { x: r[0], z: r[2] }, faction: 'cobra', tag: 'tnest', hp: 160 }); } }
       const low = []; for (const p of [[-45, -520], [10, -300], [-50, 120]]) { if (low.length >= (K.q === 'low' ? 1 : 2)) break; const r = roofNear(p[0], p[1], 60, 12, 70, low.concat(picked), 50); if (r) { low.push(r); fl.ground({ kind: 'squad', at: { x: r[0], z: r[2] }, n: K.q === 'low' ? 3 : 4, faction: 'jackal', tag: 'tsq' }); } } };
-    talk([['sunny', 'sk_tw1', R], ['queen', 'sk_tw2', R], ['ido', 'sk_tw3'], ['queen', 'sk_tw4', R]]);
-    yield* gatesRun('sk_o_towers', ROUTE.towers, 'tw', g => {
-      if (g === 2) { gangs(); talk([['yoav', 'sk_tw5'], ['nehorai', 'sk_tw6']]); }
-      if (g === 4) { for (const s of [-1, 1]) fl.air({ kind: 'cobra2', at: { x: 260, y: 190, z: -60 + 90 * s, h: -PI / 2 }, ai: 'hunt', hp: 300, tag: 'qwing', faction: 'cobra' }); talk([['hadar', 'sk_tw7'], ['dolev', 'sk_tw8'], ['gefen', 'sk_tw9']], { clear: true }); }
-    });
+    if (!legResume('towers', how)) talk([['sunny', 'sk_tw1', R], ['queen', 'sk_tw2', R], ['ido', 'sk_tw3'], ['queen', 'sk_tw4', R]]);
+    yield* gatesRun('sk_o_towers', ROUTE.towers, 'tw', (g, quiet) => {
+      if (g === 2) { gangs(); if (!quiet) talk([['yoav', 'sk_tw5'], ['nehorai', 'sk_tw6']]); }
+      if (g === 4) { for (const s of [-1, 1]) fl.air({ kind: 'cobra2', at: { x: 260, y: 190, z: -60 + 90 * s, h: -PI / 2 }, ai: 'hunt', hp: 300, tag: 'qwing', faction: 'cobra' }); if (!quiet) talk([['hadar', 'sk_tw7'], ['dolev', 'sk_tw8'], ['gefen', 'sk_tw9']], { clear: true }); }
+    }, how);
     yield* clearAir('sk_o_towers', 'qwing', 'sk_o_cobL', []);
     talk([['sunny', 'sk_tw10', R]], { clear: true });
     goCp('wash', 'next');
@@ -1278,11 +1300,11 @@
     const fl = F(); diff('pod'); music('la_chase', 3); K.podAt = fl.sling.hp; K.extra = null;
     if (how !== 'retry') card('sk_wsCard', 'sk_wsCardSub', 4);
     washSpawn(0);
-    talk([['sunny', 'sk_ws1', R], ['tooth', 'sk_ws2', R], ['dolev', 'sk_ws3'], ['yoav', 'sk_ws4'], ['dolev', 'sk_ws5']]);
-    yield* gatesRun('sk_o_wash', ROUTE.wash, 'ws', g => {
-      if (g === 3) talk([['hadar', 'sk_ws6'], ['sunny', 'sk_ws7', R]]);
-      if (g === 4) { washSpawn(1); talk([['gefen', 'sk_ws8'], ['nehorai', 'sk_ws9'], ['yoav', 'sk_ws10']]); }
-    });
+    if (!legResume('wash', how)) talk([['sunny', 'sk_ws1', R], ['tooth', 'sk_ws2', R], ['dolev', 'sk_ws3'], ['yoav', 'sk_ws4'], ['dolev', 'sk_ws5']]);
+    yield* gatesRun('sk_o_wash', ROUTE.wash, 'ws', (g, quiet) => {
+      if (g === 3 && !quiet) talk([['hadar', 'sk_ws6'], ['sunny', 'sk_ws7', R]]);
+      if (g === 4) { washSpawn(1); if (!quiet) talk([['gefen', 'sk_ws8'], ['nehorai', 'sk_ws9'], ['yoav', 'sk_ws10']]); }
+    }, how);
     goCp('port', 'next');
   };
   ES.run.port = function* (how) {
@@ -1747,7 +1769,7 @@
     sk_x2: ['ובלי לשבור את הקופסה.', 'And without breaking the box.'],
     sk_x3: ['אתם לוקחים את הסרט שלי? אז תקבלו סוף. סוף רע.', "You're taking my film? Then you get an ending. A bad one."],
     sk_x4: ['למה תמיד סוף רע? פעם אחת סוף טוב.', 'Why always a bad ending? Just once, a happy one.'],
-    sk_x5: ['במורד הקניון. נמוך ולאט. הפוד מתנדנד, תן לו להירגע לפני כל טבעת.', 'Down the canyon. Low and slow. The POD swings: let it settle before each ring.'],
+    sk_x5: ['במורד הקניון, לאט. הפוד תלוי שתים-עשרה מטר מתחתיך: תשאיר לו מקום מעל הסלעים, ותן לו להירגע לפני כל טבעת.', 'Down the canyon, slowly. The POD hangs twelve metres under you: leave it room over the rocks, and let it settle before each ring.'],
     sk_x6: ['שני גננים מאחורינו!', 'Two Gardeners behind us!'],
     sk_x7: ['למטרה יש מטען תלוי. לכוון לכבל.', 'Target has a sling load. Aim for the cable.'],
     sk_x8: ['לכבל?! היו עליו אנשים לפני דקה!', 'The cable?! There were people on it a minute ago!'],

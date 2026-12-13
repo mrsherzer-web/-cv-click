@@ -123,6 +123,8 @@
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - Fix (sky QA): the gunner seat's help line on a touch screen names the touch controls (fl_helpGT: drag on the right,
      the red button, SEAT); it showed the mouse / LMB / C line.
+   - Fix (sky QA): reset() clears the HUD warning: the crash's HELICOPTER DOWN (4 s, its timer stands still while the HUD is
+     hidden for the fail card) showed again for 4 s after every retry.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
      sit on the left in both languages, because the action buttons own the right side.
    - Measured (flyqa, stepped headless runs). A 10 game-minute soak with waves on high: draw calls <= 200, triangles
@@ -2237,7 +2239,7 @@
     S.hp = o.hp === undefined ? 1 : o.hp; S.dead = false; S.deadT = 0; S.wrecked = false; S.lowSaid = false; S.grounded = S.landed = grounded; S.gndT = grounded ? 1 : 0; S.everAir = !grounded; S.altHold = S.p.y; S.holdReset = true; S.autoLand = null;
     if (grounded && o.engine !== 'on') { S.eng = o.engine === 'off' ? 'off' : 'on'; S.rpm = S.eng === 'on' ? 1 : 0; } else { S.eng = 'on'; S.rpm = 1; }
     S.rk.n = WP.rkN; S.rk.rel = 0; S.fl.n = WP.flN; S.fl.t = 0; for (const g of [S.gunP, S.gunG, S.gunA]) { g.heat = 0; g.over = false; g.spin = 0; g.tgt = null; }
-    const C = S.cam; C.yaw = S.h; C.pitch = -0.12; C.snap = true; C.trauma = 0; C.cine = 0; S.shot = null; S.hud.hurt = 0;
+    const C = S.cam; C.yaw = S.h; C.pitch = -0.12; C.snap = true; C.trauma = 0; C.cine = 0; S.shot = null; S.hud.hurt = 0; HUD.warnT = 0;   // the last life's HELICOPTER DOWN (its timer stood still while the HUD was hidden)
     if (S.rig.setDamage) S.rig.setDamage(0); S.rig.group.visible = true;
     placeRig(0); // the rig first: an instant load hangs from where the hook is NOW (not from the wreck's place)
     if (o.sling && o.sling.obj !== undefined) sling.attach(o.sling.obj, Object.assign({ instant: true }, o.sling));
