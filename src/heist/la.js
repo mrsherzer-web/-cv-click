@@ -127,6 +127,7 @@
      lot past 1000 / 650 / 450 m (high / med / low; ~7 draws), the wash's tags and debris past 1400 / 800 / 600 m from
      the dressed stretch (z -1700..400).
    - tx fills every {name} of a key (global).
+   - On low the three far airliners draw only their lights (airTick hides the hull: a draw each, a few pixels 5 km out).
    Measured (stepped headless, draw calls incl. the shadow pass): ride CP river high 232 / 188 / 254 at 2 / 9 / 40 s,
    phone med 128 / 177, low 70 / 96; ride CP cruise high 212-237; outro high 130-155. The sky segments' peaks are in
    sky4.js's MEASURED.

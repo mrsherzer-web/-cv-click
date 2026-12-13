@@ -214,6 +214,13 @@
                   lift    194 / 454k  / 11 /  171 / 0      escape 245 / 629k  / 17 /  782 / 2
      low he       takeoff 121 / 287k  /  4 /  596 / 0      airwar 143 / 322k  /  6 /  598 / 0 (la.js low cull; 374k before)
                   lift    123 / 285k  /  6 /  589 / 0      escape 154 / 337k  /  5 /  598 / 0
+   Re-measured after the g4 fix round (one chained bot run per tier, peak per segment, draw calls / triangles; the run
+   includes the ride and the ground modules, whose peaks are the PEAKMAX where higher):
+     high he      takeoff 239 / 965k      dogfight 256 / 1.06M     airwar 396 / 1.27M     lift 265 / 636k   escape 375 / 1.19M
+     phone med en takeoff 181 / 559k      dogfight 194 / 548k      airwar 246 / 684k      lift 213 / 498k   escape 242 / 677k
+     low he       takeoff 120 / 281k      dogfight 124 / 288k      airwar 145 / 340k      lift 142 / 282k   escape 159 / 336k
+     (whole-mission PEAKMAX: high 396 / 1.30M, phone 246 / 684k, low 159 / 341k; the escape's towers corridor is still
+     the worst frame on med and low.)
    Real-input runs of the QA pass (keyboard + mouse with pointer lock on high, touch on the 844x390 phone): takeoff on the
    phone 148 s, 0 retries; lift 88 s (high he) and 83 s (phone en), 0 retries; airwar's war + jobs 156 s, 0 retries,
    then the canyon's Gardener fight cost one retry; escape on high: canyon 112 s, towers 313 s (one crash to a Cobra
