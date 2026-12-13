@@ -182,6 +182,19 @@
      phone med en lift    197 / 473k  / 10 /  719 / 2      escape 255 / 627k  / 17 / 1244 / 2
      low he       lift    126 / 290k  /  6 /  571 / 0      escape 152 / 346k  /  5 /  599 / 0
      (escape's worst frames: the towers corridor on med, the climb over the city after the Queen's escorts on low.)
+   Re-measured by the QA pass (three chained bot runs on high, one on phone med en, one on low; escape again on high
+   and airwar again on low after the fixes; peak per segment, worst of the runs):
+     high he      takeoff 242 / 937k  /  8 / 1298 / 2      airwar 361 / 1.15M / 18 / 1683 / 4
+                  lift    259 / 596k  /  6 / 1014 / 4      escape 352 / 1.17M / 19 / 1842 / 4
+     phone med en takeoff 178 / 504k  /  8 / 1044 / 2      airwar 248 / 629k  / 17 / 1053 / 2
+                  lift    194 / 454k  / 11 /  171 / 0      escape 245 / 629k  / 17 /  782 / 2
+     low he       takeoff 121 / 287k  /  4 /  596 / 0      airwar 143 / 322k  /  6 /  598 / 0 (la.js low cull; 374k before)
+                  lift    123 / 285k  /  6 /  589 / 0      escape 154 / 337k  /  5 /  598 / 0
+   Real-input runs of the QA pass (keyboard + mouse with pointer lock on high, touch on the 844x390 phone): takeoff on the
+   phone 148 s, 0 retries; lift 88 s (high he) and 83 s (phone en), 0 retries; airwar's war + jobs 156 s, 0 retries,
+   then the canyon's Gardener fight cost one retry; escape on high: canyon 112 s, towers 313 s (one crash to a Cobra
+   escort, the retry resumed at the fight), wash 210 s, the Director driven off in 40 s, the deck set-down 32 s (high)
+   and 29 s (phone).
    Real-speed length (the bot at game speed, no skips): takeoff 190 s (lift film 10 s, rings 16-88 s, pick-up 88-131 s,
    the Queen 131-176 s with the down film); airwar 276 s (war film 12 s, jobs 38-122 s, canyon 122-257 s, drop film
    257-266 s). The real-input runs flew the rings in 71-122 s and the pick-up in 39-45 s, near the bot's pace; a first
