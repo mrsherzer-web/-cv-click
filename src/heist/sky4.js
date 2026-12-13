@@ -461,24 +461,41 @@
     SK.active = true; SK.seg = seg; SK.phase = 'loading';
     if (SEGS[seg].stub) { SK.phase = 'stub'; return true; }
     const gen = K.gen, preset = SEGS[seg].preset;
-    let p = null; try { p = window.HLA.build(H, { preset, q }); } catch (e) { console.error('HSky4 HLA.build', e); }
+    let p = null, threw = false; try { p = window.HLA.build(H, { preset, q }); } catch (e) { threw = true; console.error('HSky4 HLA.build', e); }
     const ready = () => window.HLA.phase === 'ready' && window.HLA.world && (!window.HLA._R || !window.HLA._R.renderer || window.HLA._R.renderer === H.renderer);
-    if (ready()) start(window.HLA.world);
-    else Promise.resolve(p).then(w => { if (K && K.gen === gen && !K.started) start(w || window.HLA.world); }).catch(e => console.error('HSky4 HLA build', e));
+    // THE SKIP CONTRACT: what cannot run says so. Known now (the build threw, HFly would not open on a ready map) -> close, false;
+    // known later (the build rejected, the map never came, HFly would not open) -> close({ black }) and onDone({ skipped, reason }) once
+    if (ready()) { if (!start(window.HLA.world)) { SK.close({ black: true }); return false; } }
+    else if (threw || !p) { SK.close({ black: true }); return false; }
+    else Promise.resolve(p).then(w => { if (K && K.gen === gen && !K.started && !start(w || window.HLA.world)) skipSeg(gen, 'nofly'); },
+      e => { console.error('HSky4 HLA build', e); skipSeg(gen, 'nomap'); });
     return true;
   };
+  // the segment cannot run (the map failed to build, HFly would not open): close cleanly, then onDone({ skipped: true, reason }) exactly once
+  function skipSeg(gen, reason) {
+    if (!K || K.gen !== gen || K.skipped) return; K.skipped = true; const o = K.o, seg = K.seg;
+    console.warn('HSky4: ' + seg + ' cannot run (' + reason + '): skipped');
+    try { SK.close({ black: true }); } catch (e) { console.error('HSky4 close', e); }
+    if (o.onDone) { try { o.onDone({ skipped: true, reason, seg }); } catch (e) { console.error('HSky4 onDone', e); } }
+  }
   const NOBTN = [];
 
+  // -> true when the segment runs (false: no map, HFly would not open, or the first checkpoint threw; the caller skips)
   function start(world) {
-    if (!K || K.started || !world) return; K.started = true; K.world = world; const H = K.H, seg = SEGS[K.seg], fl = F();
+    if (!K || K.started || !world) return false;
+    try { return start_(world); } catch (e) { console.error('HSky4 start', e); return false; }
+  }
+  function start_(world) {
+    K.started = true; K.world = world; const H = K.H, seg = SEGS[K.seg], fl = F();
     try { window.HLA.setTime(seg.preset, 0); } catch (e) {} try { window.HLA.setQuality(K.q); } catch (e) {}
     K.diff0 = Object.assign({}, fl.diff); K.assist0 = fl.assist;
     const cp = seg.cps.indexOf(K.o.cp) >= 0 ? K.o.cp : seg.cps[0], at = seg.at[cp];
     const ok = fl.open(H, { world, at: { x: at.x, y: at.y, z: at.z, h: at.h }, grounded: !!at.grounded, crew: {}, onEvent: onFly, update: flyTick, quality: K.q, engine: 'on', autoReset: false, phase: K.seg, radarR: 900, help: false });   // the lessons' own key tips teach; HFly's full key strip would sit over the objective panel
-    if (!ok) { console.error('HSky4: HFly.open failed'); return; }
+    if (!ok) { console.error('HSky4: HFly.open failed'); return false; }
     K.flyOpen = true; mirror();
     try { const r = fl.debug() && fl.debug().rig; if (r && r.setTag) r.setTag(true); } catch (e) {}  // Dolev's "king of the couch" on the tail boom
     goCp(cp, 'start');
+    return true;
   }
 
   SK.close = function (co) {
