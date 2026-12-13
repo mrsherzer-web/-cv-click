@@ -1937,16 +1937,26 @@
     else if ((S.sl.state === 'attached' || S.sl.state === 'pinned') && S.sl.holdG > 0) { t = tx('fl_released'); k = S.sl.holdG; }
     setC('pr', $.prompt, 'fl-prompt' + (t ? ' on' : '')); setT('prt', $.promptT, t); setS('prb', $.promptB.parentNode, 'display', k >= 0 ? '' : 'none'); if (k >= 0) setS('prw', $.promptB, 'width', ((k * 100) | 0) + '%');
   }
-  // brackets on what you can shoot, lead pips on helicopters, the objective, edge markers
+  // brackets on what you can shoot, lead pips on helicopters, the objective, edge markers. On screen, a target within 40 px of a nearer
+  // one of the same colour joins its bracket (a count: x3); the distance shows on the nearest hostile and on locked targets only, and no
+  // label is drawn inside the top HUD band (y < 96: the heading tape, the seat chip, the hull bar)
+  const _mk = [];
   function markTick() {
-    let i = 0; const P = S.p, cam = S.H.camera.position, maxM = S.q === 'low' ? 14 : 24;
-    const add = (e) => { if (i >= maxM) return; const d = hyp(e.x - cam.x, e.y - cam.y, e.z - cam.z); if (d > (e.air ? 2200 : 1400)) return; const col = e.friend ? '#4da3ff' : (FACTION[e.faction] || FACTION.enemy).col;
+    let i = 0, nM = 0, near = null, nearD = 1e9; const P = S.p, cam = S.H.camera.position, maxM = S.q === 'low' ? 14 : 24;
+    const add = (e) => { if (nM >= 64) return; const d = hyp(e.x - cam.x, e.y - cam.y, e.z - cam.z); if (d > (e.air ? 2200 : 1400)) return; const col = e.friend ? '#4da3ff' : (FACTION[e.faction] || FACTION.enemy).col;
       const pj = project(e.x, e.y + e.cy, e.z, e.air); if (!pj.on && !e.air && !e.friend) return; if (!pj.on && !(e.air && e.hostile)) return;
-      const s = clamp(2600 / Math.max(1, pj.d) * (e.r / 3), 18, 90), cls = (pj.on ? '' : 'edge') + (e.lock > 0.05 || (e.tele > 0) ? ' lock' : '') + (e.hitT > 0 ? ' hit' : ''); const lbl = d > 120 ? Math.round(d) + tx('fl_m') : '';
-      setMark(i++, cls, pj.x, pj.y, s, lbl, col, e.friend || e.hp < e.maxHp ? sat(e.hp / e.maxHp) : null);
-      if (e.air && e.hostile && pj.on && i < maxM) { const t = d / 900, lx = e.x + e.vx * t - S.v.x * t * 0.5, ly = e.y + e.cy + e.vy * t, lz = e.z + e.vz * t - S.v.z * t * 0.5, pl = project(lx, ly, lz); if (pl.on && hyp(pl.x - pj.x, pl.y - pj.y) > 6) setMark(i++, 'lead', pl.x, pl.y, 10, '', col, null); } };
+      const q = _mk[nM] || (_mk[nM] = {}); nM++; q.e = e; q.d = d; q.x = pj.x; q.y = pj.y; q.on = pj.on; q.pd = pj.d; q.col = col; q.n = 1; q.head = true; q.lock = e.lock > 0.05 || e.tele > 0;
+      if (e.hostile && !e.friend && d < nearD) { nearD = d; near = q; } };
     for (const e of S.air) if (e.alive) add(e); for (const e of S.ground) if (e.alive && e.hostile) add(e); for (const f of S.friends) if (f.alive) add(f);
-    if (S.obj && i < maxM + 2) { const o = S.obj, pj = project(o.x, o.y, o.z, true), d = hyp(o.x - P.x, o.y - P.y, o.z - P.z); setMark(i++, 'obj' + (pj.on ? '' : ' edge'), pj.x, pj.y, 16, d > 30 ? Math.round(d) + tx('fl_m') : '', '#ffd23a', null); }
+    for (let a = 1; a < nM; a++) { const q = _mk[a]; let b = a - 1; while (b >= 0 && _mk[b].d > q.d) { _mk[b + 1] = _mk[b]; b--; } _mk[b + 1] = q; }
+    for (let a = 1; a < nM; a++) { const q = _mk[a]; if (!q.on) continue; for (let b = 0; b < a; b++) { const h = _mk[b]; if (!h.head || !h.on || h.col !== q.col) continue;
+        if (Math.abs(h.x - q.x) < 40 && Math.abs(h.y - q.y) < 40) { q.head = false; h.n++; if (q.lock) h.lock = true; break; } } }
+    for (let a = 0; a < nM && i < maxM; a++) { const q = _mk[a], e = q.e; if (!q.head) continue;
+      const s = clamp(2600 / Math.max(1, q.pd) * (e.r / 3), 18, 90), cls = (q.on ? '' : 'edge') + (q.lock ? ' lock' : '') + (e.hitT > 0 ? ' hit' : '');
+      let lbl = (q === near || q.lock) && q.d > 120 ? Math.round(q.d) + tx('fl_m') : ''; if (q.n > 1) lbl = '\u00d7' + q.n + (lbl ? ' ' + lbl : ''); if (q.on && q.y < 96) lbl = '';
+      setMark(i++, cls, q.x, q.y, s, lbl, q.col, e.friend || e.hp < e.maxHp ? sat(e.hp / e.maxHp) : null);
+      if (e.air && e.hostile && q.on && i < maxM) { const t = q.d / 900, lx = e.x + e.vx * t - S.v.x * t * 0.5, ly = e.y + e.cy + e.vy * t, lz = e.z + e.vz * t - S.v.z * t * 0.5, pl = project(lx, ly, lz); if (pl.on && hyp(pl.x - q.x, pl.y - q.y) > 6) setMark(i++, 'lead', pl.x, pl.y, 10, '', q.col, null); } }
+    if (S.obj && i < maxM + 2) { const o = S.obj, pj = project(o.x, o.y, o.z, true), d = hyp(o.x - P.x, o.y - P.y, o.z - P.z); setMark(i++, 'obj' + (pj.on ? '' : ' edge'), pj.x, pj.y, 16, d > 30 && !(pj.on && pj.y < 96) ? Math.round(d) + tx('fl_m') : '', '#ffd23a', null); }
     for (; i < HUD.marks.length; i++) { const m = HUD.marks[i]; if (m.c.on) { m.c.on = false; m.el.style.display = 'none'; } }
   }
   // the radar: the world's minimap under the blips, heading up
