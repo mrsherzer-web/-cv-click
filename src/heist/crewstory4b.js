@@ -103,6 +103,10 @@
     c4f_sup5: 'נמל סן פליקנו · 05:50',
     c4f_od1: 'רואים את הספינה עם השקנאי על הצד? של בן דוד שלי. יש לכם עשר דקות עד שהמכס מתעורר.',
     c4f_od2: 'מוריד אותה. כמו נוצה.', c4f_od3: 'נוצה של ארבעה טון.',
+    // the outro after HSky4's set-down (the POD has been on the deck since the night): first light, they come out
+    c4f_oj1: 'בוקר טוב, חבר׳ה. חמש שעות אתם יושבים במסוק על הסיפון של בן דוד שלי. יש לכם עשר דקות עד שהמכס מתעורר.',
+    c4f_oj2: 'גפן אמר שלא פותחים בחושך. "בשביל התמונה".', c4f_oj3: 'לארבעים מיליון מגיעה זריחה.',
+    c4f_oj4: 'ואני ישנתי על הדר. הלילה הכי טוב שהיה לי.', c4f_oj5: 'שמתי לב.',
     c4f_od4: 'יואב. הכבוד שלך.', c4f_od5: 'קוד, בריח, ו…', c4f_od6: 'וואו.',
     c4f_od7: 'זה הכי הרבה כסף שראיתי בחיים. כולל החשבון של גפן במכולת.',
     c4f_od8: 'רגע. מה זה? "הבמאי. לא לפתוח. אף פעם."', c4f_od9: 'אז ברור שפותחים.',
@@ -157,6 +161,9 @@
     c4f_sup5: 'PORT OF SAN PELICANO · 05:50',
     c4f_od1: 'See the ship with the pelican on the side? My cousin\'s. You have ten minutes before customs wakes up.',
     c4f_od2: 'Bringing her down. Like a feather.', c4f_od3: 'A four-ton feather.',
+    c4f_oj1: 'Morning, boys. Five hours you\'ve been sitting in that helicopter on my cousin\'s deck. Ten minutes until customs wakes up.',
+    c4f_oj2: 'Gefen said we don\'t open it in the dark. "For the photo."', c4f_oj3: 'Forty million deserves a sunrise.',
+    c4f_oj4: 'And I slept on Hadar. Best night of my life.', c4f_oj5: 'I noticed.',
     c4f_od4: 'Yoav. Do the honours.', c4f_od5: 'Code, latch, and…', c4f_od6: 'Whoa.',
     c4f_od7: 'That\'s the most money I\'ve ever seen. Including Gefen\'s tab at the corner store.',
     c4f_od8: 'Wait. What\'s this? "THE DIRECTOR. DO NOT OPEN. EVER."', c4f_od9: 'So obviously we\'re opening them.',
@@ -291,6 +298,7 @@
         for (let i = 0; i < 3; i++) { o.p[i] = lerp(a[i], b[i], e); o.l[i] = lerp(la[i], lb[i], e); }
         o.fov = cm.fovB ? lerp(cm.fov || 45, cm.fovB, e) : cm.fov || 45;
       }
+      if (cm.exp && this.mapI) this.mapI.exposure = (this.mapI.exposure || 1) * cm.exp;   // a shot exposed for a face against a bright sky (mapTick resets it every frame)
       if (cm.shake) { const s = cm.shake, t = F.t; o.l[0] += (Math.sin(t * 1.31) + Math.sin(t * 2.71) * 0.5) * s; o.l[1] += (Math.sin(t * 1.73 + 1) + Math.sin(t * 3.1) * 0.4) * s * 0.7; o.l[2] += Math.sin(t * 1.07 + 2) * s; }
       if (!cm.noClamp) { const gy = W.ground(o.p[0], o.p[2]) + 0.35; if (o.p[1] < gy) o.p[1] = gy; }
       c.position.set(o.p[0], o.p[1], o.p[2]); c.up.set(0, 1, 0); c.lookAt(o.l[0], o.l[1], o.l[2]);
@@ -684,11 +692,16 @@
       const lg = new T.BufferGeometry(), lp = new Float32Array(24); lg.setAttribute('position', new T.BufferAttribute(lp, 3));
       const sling = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x23262a })); sling.frustumCulled = false; this.own(sling);
       const hv = new T.Vector3(), rv = new T.Vector3();
-      const hs = { p: [0, 0, 0], h: -0.68, pitch: 0, roll: 0, rpm: 1, podY: PY + 20, slung: true, down: false, landed: false, door: 0 };
+      // parked: HSky4's escape set the POD down on this deck in the night ('deck' film): at first light NESHER stands on the pad, rotor
+      // still, the POD beside it, and the six come out. Without HSky4 (a holding card played the escape) NESHER brings the POD in here.
+      const parked = !!(window.HSky4 && HSky4.open);
+      const hs = { p: [0, 0, 0], h: -0.68, pitch: 0, roll: 0, rpm: 1, podY: PY + 20, slung: !parked, down: parked, landed: parked, door: 0, doorGo: false };
+      if (parked) { sling.visible = false; if (pod) { pod.group.position.set(POD.x, PY, POD.z); pod.group.rotation.y = 0; } hs.podY = PY; }
       const P1 = [[600, 112, 2958], [528, 78, 3056], [436, 46, 3160], [POD.x, 40, POD.z]];
       const prev = [0, 0, 0];
       const pose = ft => {
         const p = hs.p; prev[0] = p[0]; prev[1] = p[1]; prev[2] = p[2];
+        if (parked) { p[0] = HL.x; p[1] = PY; p[2] = HL.z; hs.h = HL.h; hs.pitch = 0; hs.roll = 0; return 0; }
         if (ft < 12) { const u = clamp(ft / 12, 0, 1), e = 1 - Math.pow(1 - u, 2.2); bez(P1, e, p); }
         else if (ft < 16.6) { const k = clamp((ft - 12) / 4.6, 0, 1), e = 1 - (1 - k) * (1 - k); p[0] = POD.x; p[2] = POD.z; p[1] = lerp(40, PY + RING + CABLE - 0.5 + 0.1, e); }
         else if (ft < 17.6) { p[1] = PY + RING + CABLE - 0.5 - 0.35 * clamp((ft - 16.6) / 0.6, 0, 1); }
@@ -713,16 +726,16 @@
         }));
       };
       // the rotor / turbine and the POD
-      const rotor = this.loopOn('heliRotor', { kind: 'light', x: 600, y: 100, z: 2960, rate: 1, load: 0.5, level: 1 }), turb = this.loopOn('heliTurbine', { x: 600, y: 100, z: 2960, rate: 1, load: 0.5, level: 0.8 });
+      const rotor = parked ? null : this.loopOn('heliRotor', { kind: 'light', x: 600, y: 100, z: 2960, rate: 1, load: 0.5, level: 1 }), turb = parked ? null : this.loopOn('heliTurbine', { x: 600, y: 100, z: 2960, rate: 1, load: 0.5, level: 0.8 });
       let podOpen = 0, podOpening = false;
       F.tick = (dt) => {
         const ft = F.ft = (F.ft || 0) + dt * sp;
         const v = pose(ft), p = hs.p;
         if (heli) {
           heli.group.position.set(p[0], p[1], p[2]); heli.group.rotation.set(hs.pitch, hs.h, hs.roll);
-          hs.rpm = ft < 26 ? 1 : Math.max(0.28, 1 - (ft - 26) * 0.045);
+          hs.rpm = parked ? 0 : ft < 26 ? 1 : Math.max(0.28, 1 - (ft - 26) * 0.045);
           try { heli.update(dt, { rpm: hs.rpm, coll: ft < 25.5 ? 0.5 : 0.1, night: false, fx, cam: H.camera, land: p[1] - PY < 4 }); } catch (e) {}
-          if (ft > 27 && hs.door < 1) { hs.door = Math.min(1, hs.door + dt * sp); try { heli.setDoor('R', ease(hs.door)); } catch (e) {} }
+          if ((parked ? hs.doorGo : ft > 27) && hs.door < 1) { hs.door = Math.min(1, hs.door + dt * sp); try { heli.setDoor('R', ease(hs.door)); } catch (e) {} }
         }
         // the POD hangs under the hook until it is down, then it stays
         if (pod) {
@@ -759,13 +772,20 @@
       };
       const go = (cam, extra) => ({ fn: () => { this.cut(cam); if (extra) extra(); }, gap: 0 });
       const vo = (who, key, o) => ({ say: [who, key, Object.assign({}, o || {})] });
-      const beats = [
+      const arrive = parked ? [
+        go(C.sea, () => this.sup(t('c4f_sup5'), '', 5.5)), { wait: 2.2 },
+        vo('sunny', 'c4f_oj1', { radio: true }), vo('ido', 'c4f_oj2', { radio: true }), vo('gefen', 'c4f_oj3', { radio: true }), { wait: 0.4 },
+        go(C.exit, () => { hs.doorGo = true; this.sfx('door', { vol: 0.45 }); this.at(this.k(0.9), exitCrew); this.music('la_dawn', 2); }), { wait: 2.6 },
+        vo('dolev', 'c4f_oj4'), vo('hadar', 'c4f_oj5'), { cond: settled, max: 8 },
+      ] : [
         go(C.sea, () => this.sup(t('c4f_sup5'), '', 5.5)), { wait: 2.2 },
         vo('sunny', 'c4f_od1', { radio: true }), vo('ido', 'c4f_od2', { radio: true }),
         { until: 12.2 }, go(C.deck), { until: 16.9 },
         vo('hadar', 'c4f_od3', { radio: true }), { until: 18.2 },
         go(C.settle), { until: 27.2 },
         go(C.exit, () => { exitCrew(); this.music('la_dawn', 2); }), { wait: 5.5 }, { cond: settled, max: 6 },
+      ];
+      const beats = arrive.concat([
         { say: ['gefen', 'c4f_od4'], cam: 'single:gefen' },
         { fn: () => { if (A.yoav) A.yoav.pose = 'point'; }, cam: C.keys, say: ['yoav', 'c4f_od5'] },
         { fn: () => { podOpening = true; this.sfx('lockOpen', { vol: 0.7 }); this.sfx('safeOpen', { vol: 0.5 }); if (pod && pod.setLit) { try { pod.setLit(true); } catch (e) {} } if (A.yoav) A.yoav.pose = 'idle'; }, wait: 1.4 },
@@ -785,7 +805,7 @@
         { cam: () => this.group(null, { from: 2.6, fov: 44, up: 0.5, dur: 12 }), say: ['director', 'c4f_od22', { pa: true }] },
         ['gefen', 'c4f_od23', {}, 'single'], ['sunny', 'c4f_od24', {}, () => this.single('sunny', { to: 'gefen', frame: 1.3 })],
         go(C.crane, () => this.music('la_dawn', 2)), { wait: 7.5 },
-      ];
+      ]);
       let outed = false;
       const out = () => { if (run !== this.run || outed) return; outed = true; this.skipFn = null; if (window.HLAKit) HLAKit.sayClear(); this.fin(); };
       this.skipFn = out;
@@ -914,12 +934,13 @@
 
   /* ============================================================================ the bridges: a short film between two steps */
   const YARD_ROAD = [[1062, 440], [881, 440], [856, 440], [851, 428]];
-  const TWR = { x: 128, z: -133, y: 244 };
+  const TWR = { x: 128.5, z: -132.5, y: 244, h: Math.PI / 2 };   // NESHER on COBRA TOWER's pad as HTower parks it and HSky4's takeoff lifts it (nose east)
   // a point along a polyline at distance d (x, z, heading)
   const along = (P, d, o) => { for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= L || i === P.length - 2) { const k = clamp(d / (L || 1), 0, 1); o[0] = lerp(a[0], b[0], k); o[1] = lerp(a[1], b[1], k); o[2] = Math.atan2(b[0] - a[0], b[1] - a[1]); return o; } d -= L; } return o; };
   const plen = P => { let L = 0; for (let i = 0; i < P.length - 1; i++) L += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); return L; };
   Object.assign(S4, {
     bridge(cp, then) {
+      if (cp === 'lift' && window.HSky4 && HSky4.open) return then();   // (see br_lift's note below)
       const fn = this['br_' + cp]; if (!fn || !this.world()) return ORIG.bridge.call(this, cp, then);
       const run = this.run; let done = false;
       const end = () => { if (done || run !== this.run) return; done = true; this.skipFn = null; if (window.HLAKit && HLAKit.sayClear) HLAKit.sayClear(); this.cine(false); HHud.fade(1, 0.35);
@@ -1022,7 +1043,7 @@
     // 19:00: under COBRA TOWER at sunset: the long look up to the roof (and the chopper on it), the six on the kerb
     br_tower(B, end) {
       B.amb = [0.45, { la: 1 }]; B.music = 'la_heist'; const F = this.brStart(B, 'dusk', 'golden'); if (!F) return null;
-      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = -Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpm: 0, sound: false });
+      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = TWR.h; o[4] = 0; o[5] = 0; }, { rpm: 0, sound: false });
       if (heli && heli.setTied) { try { heli.setTied(true); } catch (e) {} }
       const van = this.vehicleProp('van', { color: '#c9b88e', seed: 3, lights: false }); if (van) { van.group.position.set(158, 0, -62.2); van.group.rotation.y = -Math.PI / 2; }
       const crew = this.crew('plain'), sp = { yoav: [150.5, -67.6], gefen: [148.2, -68.2], hadar: [152.8, -68.0], ido: [146.2, -67.4], nehorai: [154.6, -67.2], dolev: [149.6, -66.4] };
@@ -1042,9 +1063,11 @@
     },
     // 19:40: on the roof, in the Queen's chopper: Ido and the switches
     br_heli(B, end) {
-      B.amb = [0.35, { la: 0.5, sky: 0.6 }]; B.music = 'la_air'; const F = this.brStart(B, 'dusk'); if (!F) return null;
+      // golden: HTower's last light and HSky4's lift-off ('liftoff' is golden too) on both sides of this film; NESHER's nose is east, so
+      // the windscreen shots look into the low sun: they are exposed for the cockpit (exp)
+      B.amb = [0.35, { la: 0.5, sky: 0.6 }]; B.music = 'la_air'; const F = this.brStart(B, 'golden'); if (!F) return null;
       let rpm = 0;
-      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = -Math.PI / 2; o[4] = 0; o[5] = 0; }, { rpmFn: () => rpm, sound: true, level: 0.8 });
+      const heli = this.brHeli(F, (ft, o) => { o[0] = TWR.x; o[1] = TWR.y; o[2] = TWR.z; o[3] = TWR.h; o[4] = 0; o[5] = 0; }, { rpmFn: () => rpm, sound: true, level: 0.8 });
       if (!heli) return null;
       if (heli.setDoor) { try { heli.setDoor('L', 1); } catch (e) {} }
       const crew = this.crew('combat'); this.seat(heli, 'pilot', crew.ido, 'pilot'); this.seat(heli, 'copilot', crew.hadar, 'sit'); this.seat(heli, 'pax0', crew.gefen, 'sit'); this.seat(heli, 'pax1', crew.dolev, 'sit');
@@ -1052,8 +1075,8 @@
       const N = (lx, ly, lz, out) => { heli.group.updateMatrixWorld(true); const v = this._bv || (this._bv = new this.H.T.Vector3()); v.set(lx, ly, lz); heli.group.localToWorld(v); out[0] = v.x; out[1] = v.y; out[2] = v.z; return out; };
       const C = {
         wide: { dur: 12, ease: 'lin', far: 12000, fn: (k, ct, o) => { N(-9 + k * 2, 4.5, 11, o.p); N(0, 1.6, 0, o.l); o.fov = 44; } },
-        glass: { dur: 10, near: 0.2, ease: 'lin', fn: (k, ct, o) => { N(-0.75 + 0.12 * k, 2.1, 6.9, o.p); N(-0.2, 1.62, 2.0, o.l); o.fov = 34; } },
-        glass2: { dur: 10, near: 0.2, ease: 'lin', fn: (k, ct, o) => { N(1.1 - 0.1 * k, 2.0, 6.4, o.p); N(-0.4, 1.66, 2.05, o.l); o.fov = 30; } },
+        glass: { dur: 10, near: 0.2, ease: 'lin', exp: 2.1, fn: (k, ct, o) => { N(-0.75 + 0.12 * k, 2.1, 6.9, o.p); N(-0.2, 1.62, 2.0, o.l); o.fov = 34; } },
+        glass2: { dur: 10, near: 0.2, ease: 'lin', exp: 2.1, fn: (k, ct, o) => { N(1.1 - 0.1 * k, 2.0, 6.4, o.p); N(-0.4, 1.66, 2.05, o.l); o.fov = 30; } },
         side: { dur: 10, near: 0.3, ease: 'lin', far: 12000, fn: (k, ct, o) => { N(7.2 - k * 0.8, 3.0, -5.8, o.p); N(0, 1.7, 0.4, o.l); o.fov = 40; } },
         spin: { dur: 9, ease: 'lin', far: 12000, fn: (k, ct, o) => { const a = -0.6 + k * 0.5; N(Math.sin(a) * 16, 6 + k * 2, Math.cos(a) * 16, o.p); N(0, 2.5, 0, o.l); o.fov = 42; } },
       };
@@ -1085,18 +1108,20 @@
         // a fly-by: the camera waits where NESHER will be in 3 s, 16 m to the side, and turns with it
         pass: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); if (!pass.p) { const q = this.fly(A0, A1, 28, [0, 0, 0, 0, 0, 0], (F.ft || 0) + 3.2), h = q[3]; pass.p = [q[0] + Math.cos(h) * 16, q[1] - 5, q[2] - Math.sin(h) * 16]; } o.p[0] = pass.p[0]; o.p[1] = pass.p[1]; o.p[2] = pass.p[2]; o.l[0] = p[0]; o.l[1] = p[1] + 1; o.l[2] = p[2]; o.fov = 50; } },
       };
+      // (Sunny's briefing, "because of us" and the three jobs are HSky4's own 'war' film right after this: sk_w1..w5)
       return [
-        { fn: () => this.cut(C.chase) }, { wait: 1.2 },
-        { say: ['hadar', 'c4_v1'] }, { say: ['gefen', 'c4_v2'] },
+        { fn: () => this.cut(C.chase) }, { wait: 4.2 },
         { fn: () => this.cut(C.down), say: ['jackal', 'c4f_bw1', { radio: true }] }, { say: ['cobra', 'c4f_bw2', { radio: true }] },
-        { fn: () => { pass.p = null; this.cut(C.pass); }, say: ['yoav', 'c4f_bw3'] }, { say: ['gefen', 'c4f_bw4'] }, { say: ['sunny', 'c4_v3', { radio: true }] }, { wait: 0.6 },
+        { fn: () => { pass.p = null; this.cut(C.pass); }, say: ['yoav', 'c4f_bw3'] }, { say: ['gefen', 'c4f_bw4'] }, { wait: 1.6 },
       ];
     },
     // 23:00: over the hills to the Orchid
     br_orchid(B, end) {
       B.amb = [0.35, { night: 1, sky: 0.6 }]; B.music = 'la_orchid'; B.mus = 0; const F = this.brStart(B, 'night'); if (!F) return null;
-      const A0 = [-380, 470, -1980], A1 = [-600, 330, -2290];
-      const heli = this.brHeli(F, (ft, o) => this.fly(A0, A1, 30, o, ft, 0.04), { night: true });
+      // after HSky4's drop at the canyon LZ (-640, 190, -2300): NESHER drifts up the canyon over the four, toward where HOrchid's intro
+      // shows it pulling away (the club's local (36, -6, 102) = world (-664, 304, -2448))
+      const A0 = [-641, 240, -2318], A1 = [-660, 318, -2436];
+      const heli = this.brHeli(F, (ft, o) => { this.fly(A0, A1, 30, o, ft, 0.03); o[4] = 0.03; }, { night: true });
       const st = () => heli ? heli._st : [-500, 400, -2100, 0];
       const C = {
         estate: { a: [-560, 352, -2400], b: [-575, 348, -2420], la: [-700, 318, -2575], lb: [-700, 318, -2578], fov: 36, dur: 12, ease: 'lin' },
@@ -1104,33 +1129,20 @@
       };
       return [
         { fn: () => this.cut(C.estate) }, { wait: 1.2 },
-        { say: ['yoav', 'c4f_bo1'] }, { say: ['gefen', 'c4f_bo2'] }, { say: ['nehorai', 'c4f_bo3'] },
-        { fn: () => this.cut(C.chase), say: ['gefen', 'c4f_bo4'] }, { say: ['hadar', 'c4f_bo5'] }, { say: ['gefen', 'c4f_bo6'] }, { wait: 1.0 },
+        { say: ['yoav', 'c4f_bo1', { radio: true }] }, { say: ['gefen', 'c4f_bo2', { radio: true }] }, { say: ['nehorai', 'c4f_bo3', { radio: true }] },
+        { fn: () => this.cut(C.chase), say: ['gefen', 'c4f_bo4', { radio: true }] }, { say: ['hadar', 'c4f_bo5', { radio: true }] }, { say: ['gefen', 'c4f_bo6', { radio: true }] }, { wait: 1.0 },
       ];
     },
-    // 23:40: the roof is open, the POD comes up, NESHER comes down
-    br_lift(B, end) {
-      B.amb = [0.35, { night: 1, sky: 0.6 }]; B.music = 'la_heist'; B.mus = 2; const F = this.brStart(B, 'night'); if (!F) return null;
-      const G = (this.world().lm && this.world().lm.greenhouse) || { x: -700, z: -2580, y: 310, ridge: 9 }, top = G.y + (G.ridge || 9);
-      try { HLA.orchidRoof(true); } catch (e) {}
-      const heli = this.brHeli(F, (ft, o) => { const k = clamp(ft / 14, 0, 1), e = 1 - (1 - k) * (1 - k); o[0] = lerp(G.x + 34, G.x, e); o[1] = lerp(top + 44, top + 22, e); o[2] = lerp(G.z + 46, G.z, e); o[3] = Math.PI * 0.8; o[4] = 0.1 * (1 - k); o[5] = 0; }, { night: true });
-      const st = () => heli ? heli._st : [G.x, top + 30, G.z, 0];
-      const C = {
-        roof: { a: [G.x + 34, top + 7, G.z + 26], b: [G.x + 30, top + 9, G.z + 22], la: [G.x, top - 2, G.z], lb: [G.x, top + 10, G.z], fov: 42, dur: 12, ease: 'lin' },
-        // level with NESHER, a little above: it comes down against the estate's lights, the beam on the open roof
-        up: { dur: 10, ease: 'lin', far: 12000, fn: (k, ct, o) => { const p = st(); o.p[0] = G.x - 44 + k * 4; o.p[1] = top + 34; o.p[2] = G.z + 26; o.l[0] = lerp(p[0], G.x, 0.25); o.l[1] = lerp(p[1], top, 0.25); o.l[2] = lerp(p[2], G.z, 0.25); const d = Math.hypot(o.l[0] - o.p[0], o.l[1] - o.p[1], o.l[2] - o.p[2]); o.fov = clamp(2 * Math.atan(17 / d) * 180 / Math.PI, 24, 60); } },
-      };
-      return [
-        { fn: () => this.cut(C.roof) }, { wait: 1.0 },
-        { say: ['hadar', 'c4f_bl1', { radio: true }] },
-        { fn: () => this.cut(C.up), say: ['ido', 'c4f_bl2', { radio: true }] }, { say: ['gefen', 'c4f_bl3', { radio: true }] }, { wait: 1.4 },
-      ];
-    },
-    // 00:10: the POD under NESHER over the city, the whole city after them
+    // 23:40 (lift): no film of the story's own. HOrchid's finale leaves NESHER on the cable over the open roof and HSky4's
+    // 'roof' film goes on from exactly there, so bridge() opens the segment at once; HSky4's own title card ('THE ORCHID · 23:40 · the
+    // roof is open') is the step's card.
+    // 23:55: the POD under NESHER over THE ORCHID, the whole city after them
     br_escape(B, end) {
       B.amb = [0.4, { la: 0.6, night: 1, sky: 0.6 }]; B.music = 'la_air'; B.mus = 3; const F = this.brStart(B, 'night'); if (!F) return null;
-      const A0 = [-600, 200, -300], A1 = [-200, 170, 500];
-      const heli = this.brHeli(F, (ft, o) => this.fly(A0, A1, 34, o, ft, 0.05), { night: true });
+      // NESHER with the POD, from the climb ring over THE ORCHID (where the lift ends) to where HSky4's escape starts (canyon:
+      // -670, 396, -2602, nose -0.23): a slow turn down the canyon
+      const A0 = [-702, 384, -2588], A1 = [-671, 395, -2606], H0 = 0.9, H1 = -0.23;
+      const heli = this.brHeli(F, (ft, o) => { const k = clamp(ft / 22, 0, 1), e = k * k * (3 - 2 * k); for (let i = 0; i < 3; i++) o[i] = lerp(A0[i], A1[i], e); o[3] = lerp(H0, H1, e); o[4] = 0.05 * Math.sin(k * Math.PI); o[5] = -0.06 * Math.sin(k * Math.PI); }, { night: true });
       if (heli) this.brSling(F, heli, CABLE);
       const st = () => heli ? heli._st : [0, 170, 0, 0];
       const C = {
@@ -1139,7 +1151,7 @@
       };
       return [
         { fn: () => this.cut(C.chase) }, { wait: 1.0 },
-        { say: ['hadar', 'c4_e1'] }, { say: ['ido', 'c4_e2'] }, { say: ['sunny', 'c4_e3', { radio: true }] },
+        { say: ['hadar', 'c4_e1'] }, { wait: 0.6 },
         { fn: () => this.cut(C.under), say: ['gefen', 'c4_e4'] }, { say: ['dolev', 'c4_e5'] }, { wait: 0.4 }, { say: ['dolev', 'c4_e6'] }, { wait: 0.8 },
       ];
     },

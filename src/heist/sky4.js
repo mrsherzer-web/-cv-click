@@ -649,7 +649,7 @@
     const fl = F(); diff('lift'); music('la_air', 1);
     // Cobras burst out of the stair core onto the roof deck (right side of NESHER, where Hadar's gun is)
     K.ents.roof = [fl.ground({ kind: 'squad', at: { x: 150, z: -104 }, n: K.q === 'low' ? 2 : 3, faction: 'cobra', tag: 'roof' }), fl.ground({ kind: 'squad', at: { x: 158, z: -129 }, n: K.q === 'low' ? 2 : 3, faction: 'cobra', tag: 'roof' })];
-    if (how !== 'retry') card('sk_tkCard', 'sk_tkCardSub', 4);
+    if (how !== 'retry' && !(how === 'start' && K.o.titled)) card('sk_tkCard', 'sk_tkCardSub', 4);   // opts.titled: the story's own card named this already
     yield* film('lift', 10, filmLift, [['sunny', 'sk_l1', R], ['ido', 'sk_l2'], ['sunny', 'sk_l3', R]]);
     objective('sk_o_lift', [{ t: tx('sk_o_liftL') }], [TWR.x, 272, TWR.z], 12);
     fl.hoverTask({ x: TWR.x, y: 274, z: TWR.z, r: 12, hold: 1.2, tag: 'climb' });
@@ -843,7 +843,7 @@
     const fl = F(); diff('war'); music('la_war', 2);
     if (!K.jobs) K.jobs = newJobs();
     startSkirmishes();
-    if (how !== 'retry') card('sk_awCard', 'sk_awCardSub', 4);
+    if (how !== 'retry' && !(how === 'start' && K.o.titled)) card('sk_awCard', 'sk_awCardSub', 4);   // opts.titled: the story's own card named this already
     yield* film('war', 12, filmWar, [['sunny', 'sk_w1', R], ['gefen', 'sk_w2'], ['sunny', 'sk_w3', R], ['yoav', 'sk_w4'], ['hadar', 'sk_w5']]);
     yield* jobsRun(how);
   };
@@ -1276,7 +1276,7 @@
     const fl = F(), gh = GHv(); diff('pod'); music('la_chase', 1); K.podAt = fl.sling.hp; K.extra = null;
     // the Gardeners lift off the club after them
     for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: gh.x + 70 * s, y: gh.y + 40, z: gh.z + 60, h: 0 }, ai: 'hunt', hp: 360, tag: 'gcy', faction: 'gardener' });
-    if (how !== 'retry') card('sk_esCard', 'sk_esCardSub', 4);
+    if (how !== 'retry' && !(how === 'start' && K.o.titled)) card('sk_esCard', 'sk_esCardSub', 4);   // opts.titled: the story's own card named this already
     yield* film('escape', 10, filmEscape, [['sunny', 'sk_x1', R], ['ido', 'sk_x2'], ['director', 'sk_x3', R], ['dolev', 'sk_x4']]);
     if (!legResume('canyon', how)) { tip('sink', 8); talk([['sunny', 'sk_x5', R], ['hadar', 'sk_x6'], ['gardener', 'sk_x7', R], ['gefen', 'sk_x8']]); }
     yield* gatesRun('sk_o_canyon', ROUTE.canyon, 'cy', (g, quiet) => {
@@ -1735,7 +1735,7 @@
     sk_r6: ['תחזיק את נשר בתוך הטבעת. רווח מושך, הכננת עושה את השאר. מחוץ לטבעת הכננת מאבדת את מה שהרוויחה.', 'Keep NESHER inside the ring. Space pulls, the winch does the rest. Out of the ring, the winch loses what it gained.'],
     sk_r6T: ['תחזיק את נשר בתוך הטבעת. החץ למעלה מושך, הכננת עושה את השאר. מחוץ לטבעת הכננת מאבדת את מה שהרוויחה.', 'Keep NESHER inside the ring. The up arrow pulls, the winch does the rest. Out of the ring, the winch loses what it gained.'],
     sk_r7: ['רכבים עולים מהגבעה! אני עליהם!', "Cars coming up the hill! I'm on them!"],
-    sk_r8: ['שתדעו שיש לי מנוי פה. היה לי. כרטיס VIP.', 'Just so you know, I have a membership here. Had. VIP card.'],
+    sk_r8: ['שתדעו, את הצ׳ק החוזר ההוא עוד לא כיסיתי.', 'For the record, I still haven\'t covered that bounced cheque.'],   // (join: a callback to the story's orchid bridge, which tells the membership)
     sk_r9: ['גפן, אתה עומד על קופסה שגנבנו מהמועדון שלך.', "Gefen, you're standing on a box we stole from your club."],
     sk_r10: ['שאלנו.', 'Borrowed.'],
     sk_s1: ['מלחציים אחד השתחרר! עוד שלושה!', 'Clamp one is off! Three to go!'],

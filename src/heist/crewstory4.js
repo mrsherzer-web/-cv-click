@@ -91,7 +91,7 @@
     c4_h_other: 'הצוות ממשיך הלאה.',
     c4_contQ: 'להמשיך מאיפה שעצרתם?', c4_cont: 'להמשיך', c4_restart: 'מההתחלה',
     c4_f_wipe: 'כל הצוות למטה', c4_f_crash: 'התרסקתם', c4_f_podLost: 'התרמיל אבד', c4_f_timeout: 'נגמר הזמן',
-    c4_f_friendLost: 'איבדתם חבר', c4_f_wreck: 'הרכב הושמד', c4_f_other: 'המשימה נכשלה',
+    c4_f_friendLost: 'איבדתם חבר', c4_f_garage: 'המוסך של סאני נפל', c4_f_wreck: 'הרכב הושמד', c4_f_other: 'המשימה נכשלה',
     c4_f_sub: 'חוזרים לנקודת הביקורת האחרונה…', c4_retry: 'שוב',
     c4_passed: 'המשימה הושלמה', c4_resTitle: 'לוס אנג׳לס', c4_resText: 'החוב שולם. פחות או יותר.',
     c4_r_acc: 'דיוק', c4_r_down: 'הוצאו מכלל פעולה', c4_r_downV: 'תנים {a} · קוברות {b} · גננים {c}', c4_r_air: 'הפלות באוויר',
@@ -155,7 +155,7 @@
     c4_h_other: 'The crew moves on.',
     c4_contQ: 'Continue where you left off?', c4_cont: 'Continue', c4_restart: 'From the start',
     c4_f_wipe: 'The whole crew is down', c4_f_crash: 'You crashed', c4_f_podLost: 'The pod is lost', c4_f_timeout: 'Out of time',
-    c4_f_friendLost: 'You lost a friend', c4_f_wreck: 'The vehicle is wrecked', c4_f_other: 'Mission failed',
+    c4_f_friendLost: 'You lost a friend', c4_f_garage: 'Sunny\'s garage fell', c4_f_wreck: 'The vehicle is wrecked', c4_f_other: 'Mission failed',
     c4_f_sub: 'Back to the last checkpoint…', c4_retry: 'Retry',
     c4_passed: 'MISSION COMPLETE', c4_resTitle: 'LOS ANGELES', c4_resText: 'The debt is paid. More or less.',
     c4_r_acc: 'Accuracy', c4_r_down: 'Takedowns', c4_r_downV: 'Jackals {a} · Cobras {b} · Gardeners {c}', c4_r_air: 'Air kills',
@@ -203,7 +203,7 @@
   const STEP_CP = { land: 'land', cruise: 'cruise', garage: 'garage', deal: 'yard', yardFight: 'yard', river: 'river', tower: 'tower', takeoff: 'heli', dogfight: 'heli',
     airwar: 'war', orchid: 'orchid', lift: 'lift', escape: 'escape', outro: 'outro', results: 'outro' };
   const FIRST = { land: 'land', cruise: 'cruise', garage: 'garage', yard: 'deal', river: 'river', tower: 'tower', heli: 'takeoff', war: 'airwar', orchid: 'orchid', lift: 'lift', escape: 'escape', outro: 'outro' };
-  const CLOCK = { land: '06:30', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '00:10', outro: '05:50' };
+  const CLOCK = { land: '06:30', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
   const AIR = { heli: 'takeoff', war: 'airwar', lift: 'lift', escape: 'escape' };
   const KEY_CP = 'kotc_crew4_cp', KEY_DONE = 'kotc_crew4_done', KEY_BEST = 'kotc_crew4_best';
   const BASE_UNLOCKED = window.HGun && HGun.LOADOUT && HGun.LOADOUT.unlocked ? HGun.LOADOUT.unlocked.slice() : [];
@@ -626,14 +626,17 @@
       if (!S || !S.open || !H.renderer) { this.holdCard(cp, 6, () => this.finish(cp)); return; }
       const aboard = cp === 'heli' ? ['ido', 'hadar', 'gefen', 'dolev'] : cp === 'lift' ? ['ido', 'hadar'] : IDS.slice();
       this.holdBlack(); this.syncT();
+      // the POD's condition goes from the lift into the escape (HSky4 keeps it per page; from a saved checkpoint it comes from the save)
+      const pod = cp === 'escape' && this.save && typeof this.save.stats.podHp === 'number' ? this.save.stats.podHp : undefined;
       let ok = false;
       try {
-        ok = S.open(H, { seg, crew: this.crew('combat'), aboard, seat: 'pilot', quality: H.q, seen: this.seen(cp),
+        ok = S.open(H, { seg, crew: this.crew('combat'), aboard, seat: 'pilot', quality: H.q, seen: this.seen(cp), podHp: pod, titled: cp !== 'lift',
           onEvent: ev => { if (run !== this.run || !ev) return; if ((ev.type === 'phase' && ev.phase === 'dogfight') || ev.type === 'dogfight') this.setStep('dogfight'); },
-          onDone: r => { if (run !== this.run) return; this.cur = null; this.bank(cp, r || {}, 'sky'); HHud.fade(1, 0.5); this.at(this.k(0.6), () => { try { S.close(); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
+          // HSky4 fades to black itself (1.1 s) and closes with { black: true } before onDone: no second fade, straight on
+          onDone: r => { if (run !== this.run) return; this.cur = null; this.bank(cp, r || {}, 'sky'); const live = S.active; HHud.fade(1, live ? 0.5 : 0); this.at(live ? this.k(0.6) : 0, () => { try { S.close({ black: true }); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
           onFail: (kind, retry) => { if (run !== this.run) return; this.failCard(kind, retry); } });
       } catch (e) { console.error(e); ok = false; }
-      if (!ok) { try { S.close(); } catch (e) {} this.holdBlack(); this.holdCard(cp, 6, () => this.finish(cp)); return; }
+      if (!ok) { try { S.close({ black: true }); } catch (e) {} this.holdBlack(); this.holdCard(cp, 6, () => this.finish(cp)); return; }
       this.modOpened(cp, S);
     },
     // no module for this step (or it would not open): a card over a film of the city, then on
@@ -800,7 +803,8 @@
       const $ = this.$, run = this.run; if (!$) { if (retry) retry(); return; }
       if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1;
       this.failing = true;
-      const key = 'c4_f_' + (['wipe', 'crash', 'podLost', 'timeout', 'friendLost', 'wreck'].indexOf(kind) >= 0 ? kind : 'other');
+      // HSky4's 'friendLost' is Sunny's garage (airwar's convoy job); the other kinds read as they are
+      const key = kind === 'friendLost' && this.step === 'airwar' ? 'c4_f_garage' : 'c4_f_' + (['wipe', 'crash', 'podLost', 'timeout', 'friendLost', 'wreck'].indexOf(kind) >= 0 ? kind : 'other');
       $.failT.textContent = t(key); $.failS.textContent = t('c4_f_sub'); $.fail.classList.add('on');
       $.failBar.style.transition = 'none'; $.failBar.style.transform = 'scaleX(0)'; void $.failBar.offsetWidth; $.failBar.style.transition = 'transform ' + this.k(2.4) + 's linear'; $.failBar.style.transform = 'scaleX(1)';
       this.sfx('wasted');
@@ -854,7 +858,7 @@
       for (const k of ['HRide', 'HYard', 'HTower', 'HOrchid', 'HGarage', 'HSky4', 'HFly']) { const M = window[k]; if (M && M.active) set(M); }
     },
     closeMods() {
-      for (const k of ['HSky4', 'HRide', 'HYard', 'HTower', 'HOrchid', 'HGarage']) { const M = window[k]; if (M && M.active && M.close) { try { M.close(k === 'HRide' || k === 'HSky4' ? undefined : { black: true }); } catch (e) { console.error(e); } } }
+      for (const k of ['HSky4', 'HRide', 'HYard', 'HTower', 'HOrchid', 'HGarage']) { const M = window[k]; if (M && M.active && M.close) { try { M.close(k === 'HRide' ? undefined : { black: true }); } catch (e) { console.error(e); } } }
       if (window.HFly && HFly.active && HFly.close) { try { HFly.close(); } catch (e) { console.error(e); } }
       if (window.HGun && HGun.active && HGun.close) { try { HGun.close(); } catch (e) { console.error(e); } }
       this.cur = null;
