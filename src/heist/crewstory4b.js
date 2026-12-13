@@ -90,6 +90,10 @@
      set-down + 'deck' film ended the night); the outro opens at first light with Sunny on the radio (c4f_oj1..oj3), the
      door opens, the six come out (c4f_oj4 / oj5), then the POD scene as before. No rotor / turbine loops, rpm 0. Without
      HSky4 the old arrival plays (NESHER flies in with the POD slung, c4f_od1..od3).
+   - fadeIn(sec): the land film, every bridge and the outro fade up from black at their first cut() (or after 1 s at the
+     latest), no longer as they start: play() runs its first beat 0.2-0.4 s in, and until then the map camera stood at its
+     default spot (a street downtown showed through, up to half faded in, at the start of every bridge). A film that ends
+     or is skipped before its first cut clears the pending fade.
    - Lines rewritten so that nothing is said twice: c4_e1 (crewstory4.js; it listed the three gangs, as HSky4's sk_ws8 does
      in the wash) and c4f_od19 (the Director's "not the ending I wrote" is his exit line in HSky4's dirOut film: the outro's
      PA now calls back to it, "I said it last night").
@@ -237,7 +241,7 @@
       return this.fl;
     },
     flStop() {
-      const F = this.fl; this.fl = null;
+      const F = this.fl; this.fl = null; this._fadeIn = 0;
       if (F) for (const a of F.actors) { try { const r = a.rig; if (r && r.lookAt && r.hd) r.lookAt(null); } catch (e) {} }
       this.cineFx(null);
       if (this.$ && this.$.sup) this.$.sup.classList.remove('on');
@@ -311,8 +315,15 @@
     cut(spec) {
       const F = this.fl; if (!F) return;
       F.cam = spec || null; F.ct = 0;
+      if (spec && this._fadeIn) { const s = this._fadeIn; this._fadeIn = 0; HHud.fade(0, s); }   // the film's first shot: only now up from black
       if (spec && spec.dof && this.H.q === 'high') { F.dofOn = spec.dof; const a = typeof spec.dof === 'string' ? F.by[spec.dof] : null; if (a) F.fv.set(a.x, a.y + a.hh, a.z); else if (spec.dof.isVector3) F.fv.copy(spec.dof); this.cineFx({ dof: { focus: F.fv, range: spec.dofR || 2.2, max: spec.dofMax || 5 }, ease: 0.9, snap: true }); }
       else { F.dofOn = null; this.cineFx({ snap: true }); }
+    },
+    // fade up from black at the film's first cut, not before (until then the map camera stands at its default spot: a
+    // street downtown showed through the first 0.2-0.4 s of every bridge, the land film and the outro); 1 s at the latest
+    fadeIn(sec) {
+      const run = this.run; this._fadeIn = sec;
+      this.at(this.k(1), () => { if (run === this.run && this._fadeIn) { const s = this._fadeIn; this._fadeIn = 0; HHud.fade(0, s); } });
     },
     flCam(dt, c) {
       const F = this.fl, W = this.world(), cm = F && F.cam; if (!cm || !W) return false;
@@ -534,7 +545,7 @@
       if (!F) { this.holdCard('land', 4, () => this.finish('land')); return; }
       const run = this.run, H = this.H, T = H.T, fx = this.fxOf(), fast = this.T.fast;
       try { HLA.setTime('night', 0); HLA.setTime('dawn', fast ? 3 : 26); } catch (e) {}
-      this.music('la_dawn', 0); this.cine(true); HHud.fade(0, 2.2);
+      this.music('la_dawn', 0); this.cine(true); this.fadeIn(2.2);
       const kit = this.jetKit(W) || {};
       // the jet: on its approach (jt = HLA.jetPath time), then taxiing onto the stand, then parked
       const jet = { mode: 'path', t: 0, rate: 1, j0: 0, j1: 22, tt: 0, td: false, inside: 1 };
@@ -652,7 +663,7 @@
         { cam: C.board, fn: () => this.boardVan(A, sunny, () => { vanTrack.out = true; this._vl = this.loopOn('carEngine', { kind: 'van', x: VAN.x, y: 1, z: VAN.z, level: 1, rate: 0.35, load: 0.6 }); this.at(this.k(5.2), out); }), wait: 24 },
       ];
       let outed = false;
-      const out = () => { if (run !== this.run || outed) return; outed = true; this.skipFn = null; HHud.fade(1, 0.9); this.at(this.k(1.0), () => { if (run === this.run) this.finish('land'); }); };
+      const out = () => { if (run !== this.run || outed) return; outed = true; this.skipFn = null; this._fadeIn = 0; HHud.fade(1, 0.9); this.at(this.k(1.0), () => { if (run === this.run) this.finish('land'); }); };
       this.skipFn = () => { if (window.HLAKit) HLAKit.sayClear(); this.title(false); out(); };
       this.play(beats.concat(meet), out, 0.2);
     },
@@ -708,7 +719,7 @@
       if (!F) { this.at(this.k(1), () => this.results()); return; }
       const run = this.run, T = H.T, fx = this.fxOf(), sp = 1 / this.k(1);
       try { HLA.setTime('dawn', 0); HLA.setTime('morning', this.T.fast ? 3 : 140); } catch (e) {}
-      this.music('la_dawn', 1); this.cine(true); HHud.fade(0, 1.6);
+      this.music('la_dawn', 1); this.cine(true); this.fadeIn(1.6);
       const pad = (W.pads || []).find(p => p.id === 'ship') || PORT, PY = pad.y;
       const plate = this.deckPlate && this.deckPlate(pad.x, PY, pad.z); if (plate) this.own(plate);
       // NESHER with the POD on the cable; the POD
@@ -833,7 +844,7 @@
         go(C.crane, () => this.music('la_dawn', 2)), { wait: 7.5 },
       ]);
       let outed = false;
-      const out = () => { if (run !== this.run || outed) return; outed = true; this.skipFn = null; if (window.HLAKit) HLAKit.sayClear(); this.fin(); };
+      const out = () => { if (run !== this.run || outed) return; outed = true; this.skipFn = null; this._fadeIn = 0; if (window.HLAKit) HLAKit.sayClear(); this.fin(); };
       this.skipFn = out;
       this.play(beats, out, 0.3);
     },
@@ -969,7 +980,7 @@
       if (cp === 'lift' && window.HSky4 && HSky4.open) return then();   // (see br_lift's note below)
       const fn = this['br_' + cp]; if (!fn || !this.world()) return ORIG.bridge.call(this, cp, then);
       const run = this.run; let done = false;
-      const end = () => { if (done || run !== this.run) return; done = true; this.skipFn = null; if (window.HLAKit && HLAKit.sayClear) HLAKit.sayClear(); this.cine(false); HHud.fade(1, 0.35);
+      const end = () => { if (done || run !== this.run) return; done = true; this.skipFn = null; this._fadeIn = 0; if (window.HLAKit && HLAKit.sayClear) HLAKit.sayClear(); this.cine(false); HHud.fade(1, 0.35);
         this.at(this.k(0.4), () => { this.brClean(); then(); }); };
       const B = { preset: 'golden', amb: null, music: null, mus: 1 };
       let beats = null;
@@ -977,7 +988,7 @@
       if (!beats || !this.fl) { this.brClean(); return ORIG.bridge.call(this, cp, then); }
       this.card(cp, 4);
       if (B.music) this.music(B.music, B.mus);
-      this.cine(true); HHud.fade(0, 0.7);
+      this.cine(true); this.fadeIn(0.7);
       this.skipFn = end;
       this.play(beats, end, 0.4);
     },
