@@ -410,7 +410,7 @@
   }
   function endFilm() { if (!K || !K.film) return; K.film = null; K.filmCam = null; const fl = F(); if (fl && fl.active) { fl.cam(null); fl.freeze(false); fl.hud(true); } ui.film(false); ui.skip(false); }
   function keyCap(e) {
-    if (!K || !K.film || e.repeat) return; const c = e.code;
+    if (!K || !K.film || e.repeat || (K.H && K.H.paused)) return; const c = e.code;   // paused: the pause menu's buttons own Enter / Space
     if (c === 'Enter' || c === 'Space' || c === 'KeyE' || c === 'NumpadEnter') { e.preventDefault(); e.stopImmediatePropagation(); K.film.skip = true; }
   }
   // camera helpers: a shot between two keys { p, l, f }
