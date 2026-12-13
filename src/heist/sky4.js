@@ -193,6 +193,8 @@
    - Text canon: THE WASH is הוואדי, the ship שקנאי הזהב, Tooth שן (a name), NESHER masculine (he + en), downtown on the
      cards מרכז העיר, Gefen's debt to Sunny 18,000; the axis joke is not said right after the tower's boarding line, and
      the wash leg does not tell the one-tooth joke again (Dolev met Tooth at the yard).
+   - The POD's frame and door leaf cast shadows; its glass, LED strips and cracks do not (they drew solid shadows and cost
+     4 shadow calls in lift / escape).
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
@@ -1060,7 +1062,7 @@
     let pod = null; try { pod = kit && kit.prop ? kit.prop('pod') : null; } catch (e) { pod = null; }
     if (!pod || !pod.group) { const T = K.H.T, g = new T.Group(), m = new T.Mesh(new T.BoxGeometry(2.4, 2.4, 2.4), new T.MeshStandardMaterial({ color: 0x30343a, metalness: 0.8, roughness: 0.4 })); m.position.y = 1.2; g.add(m); g.userData.pod = { size: 2.4 }; K.disp.push(m.geometry, m.material); pod = { group: g, rings: [], setOpen() {}, setDamage() {}, setLit() {}, size: 2.4 }; }
     try { pod.setLit && pod.setLit(true); pod.setOpen && pod.setOpen(0); } catch (e) {}
-    pod.group.name = 'sk-pod'; pod.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    pod.group.name = 'sk-pod'; pod.group.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = !(m && (m.transparent || m.isMeshBasicMaterial)); } });   // the frame and the door leaf cast; the glass, the LED strips and the cracks do not (they drew solid shadows: 3 shadow calls on every tier)
     K.world.scene.add(pod.group); K.props.push(pod.group); K.pod = pod; return pod;
   }
   const podP = () => { const g = K.pod.group.position; return [g.x, g.y, g.z]; };
