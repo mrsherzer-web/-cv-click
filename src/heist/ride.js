@@ -142,6 +142,7 @@
     rd_u4: 'חושך פה. מישהו נוגע לי ברגל.', rd_u5: 'זו הברך שלי, גפן. אין מקום.', rd_u6: 'השער נפל!', rd_u7: 'גפןןןן!',
     rd_u8: 'שן, תתקשר אליי. יש לי הצעה עסקית.', rd_u9: 'יפה. עכשיו תחזירו לי את הוואן בשלום.', rd_u10: 'הוואן אצל נהוראי ודולב.', rd_u11: '...אוי לא.',
     rd_jk: 'תעצרו!|זה הטנדר של שן!|תפסו אותם!|מימין! מימין!|לא תברחו מהוואדי!',
+    rd_stop1: 'למה עצרנו?! סע! עוד רגע הם עלינו!', rd_stop2: 'עוד מהם מאחורינו! סע כבר!|זה לא חניון! סע!|הם סוגרים עלינו! גז!', rd_go: 'סעו! עוד תנים מגיעים מאחור',
   });
   Object.assign(I18N.en, {
     rd_title_cruise: 'FIRST MORNING', rd_sub_cruise: "Sunny's van · 07:40 · to the garage", rd_title_wash: 'THE WASH', rd_sub_wash: 'Chase · golden hour',
@@ -205,6 +206,7 @@
     rd_u4: "It's dark in here. Somebody's touching my leg.", rd_u5: "That's my knee, Gefen. There's no room.", rd_u6: "Gate's down!", rd_u7: 'GEFEEEN!',
     rd_u8: "Tooth, call me. I've got a business proposal.", rd_u9: 'Nice. Now bring my van back in one piece.', rd_u10: 'Nehorai and Dolev have the van.', rd_u11: '...Oh no.',
     rd_jk: "Pull over!|That's Tooth's truck!|Get them!|Right side! Right side!|You can't outrun the wash!",
+    rd_stop1: "Why did we stop?! Drive! They'll be on us any second!", rd_stop2: "More of them behind us! Just drive!|This isn't a parking lot! Drive!|They're closing in! Gas!", rd_go: 'Drive! More Jackals are coming up behind',
   });
 
   /* ================================================================ module state, helpers */
@@ -657,8 +659,17 @@
     for (let i = 0; i < n.rig; i++) { const r = person('jackal', i); r.group.visible = false; S.grp.add(r.group); S.pool.rigs.push({ rig: r, used: false }); }
     S.tooth = null;
   }
-  function takeVeh(kind) { const v = S.pool.veh.find(p => !p.used && p.kind === kind); if (!v) return null; v.used = true; const r = v.rig; try { r.setWreck(false); r.setDamage(0); } catch (e) {} r.group.visible = true; r.group.rotation.set(0, 0, 0); return v; }
-  function takeRig() { const p = S.pool.rigs.find(q => !q.used); if (!p) return null; p.used = true; p.rig.group.visible = true; return p; }
+  // is a point roughly in the camera's view (within 140 m)? wrecks and bodies are only cleared where nobody watches them go
+  function inView(x, y, z) { const cam = S.H && S.H.camera; if (!cam) return false; const m = cam.matrixWorld.elements, dx = x - m[12], dy = y - m[13], dz = z - m[14], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    return d < 140 && -(dx * m[8] + dy * m[9] + dz * m[10]) / d > 0.4; }
+  // a free pool vehicle; if none, the oldest wreck of that kind out of view (or, failing that, one dead 30 s)
+  function takeVeh(kind) { let v = S.pool.veh.find(p => !p.used && p.kind === kind);
+    if (!v) { let best = null; for (const e of S.foes) if (!e.alive && e.kind === kind && e.deadT > 3 && (!inView(e.car.x, e.car.y, e.car.z) || e.deadT > 30) && (!best || e.deadT > best.deadT)) best = e; if (best) { despawn(best); v = best.veh; } }
+    if (!v || v.used) return null; v.used = true; const r = v.rig; try { r.setWreck(false); r.setDamage(0); } catch (e) {} r.group.visible = true; r.group.rotation.set(0, 0, 0); return v; }
+  function takeRig() { let p = S.pool.rigs.find(q => !q.used);
+    if (!p) { let bi = -1; for (let i = 0; i < S.fallen.length; i++) { const f = S.fallen[i].fall; if (f.t > 4 && (!inView(f.x, f.y + 0.5, f.z) || f.t > 10) && (bi < 0 || f.t > S.fallen[bi].fall.t)) bi = i; }
+      if (bi >= 0) { p = S.fallen[bi].p; freeRig(p); S.fallen.splice(bi, 1); } }
+    if (!p) return null; p.used = true; p.rig.group.visible = true; return p; }
   function freeRig(p) { if (!p) return; p.used = false; const g = p.rig.group; if (g.parent !== S.grp) { if (g.parent) g.parent.remove(g); S.grp.add(g); } g.visible = false; g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1); }
   function seatFoeRig(e, p, seat) { const V = e.car.rig, g = p.rig.group;
     if (seat === 'gunner' && V.gun) { if (g.parent !== V.gun.yaw) { if (g.parent) g.parent.remove(g); V.gun.yaw.add(g); } const gp = V.gun.yaw.position, sp = V.seats.gunner || [0, 0.74, -1.9]; g.position.set(sp[0] - gp.x, sp[1] - gp.y, sp[2] - gp.z + 0.05); g.rotation.set(0, 0, 0); return; }
@@ -724,7 +735,7 @@
       if (f.t < 4) { f.vy -= G * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const gy = gY(f.x, f.z); if (f.y < gy) { f.y = gy; f.vy = Math.abs(f.vy) > 2 ? -f.vy * 0.25 : 0; f.vx = damp(f.vx, 0, 2.2, dt); f.vz = damp(f.vz, 0, 2.2, dt); if (hyp(f.vx, f.vz) > 4 && S.fx && rnd() < 0.3) S.fx.burst('dust', f.x, f.y + 0.1, f.z, { n: 2, speed: 1 }); }
         g.position.set(f.x, f.y, f.z); g.rotation.y += f.spin * dt * Math.max(0, 1 - f.t); }
       try { r.p.rig.setPose(f.pose, Math.min(f.t, 1.4), 1); } catch (e) {}
-      if (f.t > 10 || (S.car && f.z < S.car.z - 160)) { freeRig(r.p); S.fallen.splice(i, 1); } }
+      if ((f.t > 10 || (S.car && f.z < S.car.z - 160)) && !inView(f.x, f.y + 0.5, f.z)) { freeRig(r.p); S.fallen.splice(i, 1); } }
   }
 
   /* ---- their brains: hold a slot by the truck (flank), swing in (ram), keep off the pillars; rubber band on the corridor */
@@ -791,7 +802,7 @@
       else { e.deadT += dt; if (e.fire > 0 && e.kind !== 'bike') { try { e.veh.rig.burn(S.fx, dt, clamp(1 - e.deadT / 14, 0.3, 1)); } catch (er) {} }
         if (c.tumble) { const T = c.tumble; T.r = T.tr === 0 ? T.r : T.r + clamp(T.tr - T.r, -T.rate * dt, T.rate * dt); T.p = damp(T.p, T.wp, 3, dt); }
         if (!e.wob && hyp(c.vx, c.vz) < 1 && e.deadT > 1.5) { e.wob = { on: true, x: c.x, z: c.z, r: e.kind === 'bike' ? 0.6 : c.W * 0.55, y0: c.y - 1, y1: c.y + 1.5, kind: 'wreck' }; S.obs.push(e.wob); }
-        if (e.deadT > 30 || (S.car.z - c.z > 170 && e.deadT > 3)) { despawn(e); continue; } }
+        if ((e.deadT > 30 || (S.car.z - c.z > 170 && e.deadT > 3)) && !inView(c.x, c.y, c.z)) { despawn(e); continue; } }
       // the physics for all of them, alive or wrecked
       const n = carStep(c, dt, true); carCollide(c, dt, n, onFoeHit);
       if (c.tumble) { const T = c.tumble, lift = Math.abs(Math.sin(T.r)) * (e.kind === 'bike' ? 0.3 : c.W / 2) + Math.max(0, -Math.cos(T.r)) * c.H; c.rig.group.position.y = c.y + lift; }
@@ -1193,7 +1204,7 @@
     const sc = S.script, z = S.car.z, c = S.car, sAt = S.pathS;
     if (once('start')) { seq([[crewId('driver', 'ido'), 'rd_w1', 0.6], [crewId('gunner', 'hadar'), 'rd_w2'], ['gefen', 'rd_w3']]); setPhase('ramp'); objective(); }
     if (z > 560 && once('bikes1')) { setPhase('bikes'); banner('rd_wave1', 'rd_wave1s'); S.tagsLive.bikes1 = true; for (let i = 0; i < 3; i++) spawnFoe('bike', { s: sAt - 70 - i * 14, d: (i - 1) * 6, tag: 'bikes1', side: i % 2 ? 1 : -1, lon: -3 + i * 3, v: 26 });
-      seq([['yoav', 'rd_w4', 0.4], ['jk', 'rd_jk', 0, true]]); music(2); }
+      seq([['yoav', 'rd_w4', 0.4], ['jk', 'rd_jk', 0]]); music(2); }
     if (z > 700 && once('van1')) seq([['nehoraiR', 'rd_w7', 1.5], ['dolevR', 'rd_w8', 0.3]]);
     if (z > 900 && once('bikes2')) { S.tagsLive.bikes2 = true; for (let i = 0; i < 2; i++) { const e = spawnFoe('bike', { s: sAt + 55 + i * 12, d: (i ? -1 : 1) * 33.5, y: 0.2, tag: 'bikes2', bank: true, side: i ? -1 : 1, v: 14 }); if (e) { e.car.h = (i ? 0.55 : -0.55); e.car.vx = Math.sin(e.car.h) * 14; e.car.vz = Math.cos(e.car.h) * 14; } }
       spawnFoe('bike', { s: sAt - 80, d: 4, tag: 'bikes2', v: 28 }); seq([['hadar', 'rd_e4', 0.2, false]]); sc.saidBank = true; }
@@ -1222,7 +1233,19 @@
     sc.yoavT -= dt; if (sc.yoavT <= 0) { sc.yoavT = rs(7, 12) / (HRide.T.fast ? 2 : 1); const call = sc.yoavCall; sc.yoavCall = false; let best = null, bd = 55; for (const e of S.foes) { if (!e.alive) continue; const d = hyp(e.car.x - c.x, e.car.z - c.z); if (d < bd) { bd = d; best = e; } }
       if (best) { sfx('gunRifle', { x: c.x, y: c.y + 1.4, z: c.z, vol: 0.9 }); if (S.fx) S.fx.tracer(c.x, c.y + 1.5, c.z, best.car.x, best.car.y + 1.1, best.car.z, { color: '#fff0c0', speed: 500 });
         if (rnd() < (call ? 0.9 : 0.55)) { foeDamage(best, best.kind === 'bike' ? 99 : 6, 'ai', best.car.x, best.car.y + 1, best.car.z, best.kind === 'bike' ? 'rider' : 'body'); S.stats.yoav++; if (S.time - S.killSayT > 2) S.sayQ.push(['yoav', 'rd_yv', 0.1, true]); } } }
-    // pursuers that fell too far behind come back in a fresh run (keep a fight going while a wave is live)
+    stopTick(dt);
+  }
+  // parked with the wheel: the pursuers keep their slots by the truck (their target is in its frame, so they hold station or turn back);
+  // after 8 s without 25 m of new ground Yoav calls it out, the HUD says drive, and a fresh run comes up from 85 m behind (again every 16 s)
+  function stopTick(dt) {
+    const sc = S.script, ph = S.phase, live = ph === 'ramp' || ph === 'bikes' || ph === 'cars' || ph === 'tech' || ph === 'tunnel';
+    if (S.seat !== 'driver' || HRide.T.bot || S.o.autoDrive || S.frozen || S.dead || S.finished || sc.gate || !live || sc.markS === undefined) { sc.markS = S.pathS; sc.stopT = 0; return; }
+    if (S.pathS > sc.markS + 25) { sc.markS = S.pathS; sc.stopT = 0; return; } if (S.pathS < sc.markS) sc.markS = S.pathS;
+    sc.stopT += dt; if (sc.stopT < 8 / fast()) return; sc.stopT = -8 / fast(); const n = sc.stopN = (sc.stopN || 0) + 1, yo = crewId('driver', 'ido') === 'yoav' ? 'hadar' : 'yoav';
+    S.sayQ.unshift([yo, n === 1 ? 'rd_stop1' : 'rd_stop2', 0.1, false]); hudWarn('rd_go', 3); S.stats.parked = n; // next in line, ahead of the chatter
+    const cap = S.q === 'low' ? 3 : S.q === 'med' ? 4 : 5, car = ['sedan', 'lowrider', 'suv'].find(k => S.pool.veh.some(p => !p.used && p.kind === k)), kinds = n === 1 ? ['bike', 'bike'] : ['bike', car || 'bike', 'bike'];
+    let k = 0; for (const kind of kinds) { if (foesAlive() >= cap) break; const e = spawnFoe(kind, { s: S.pathS - 85 - k * 12, d: (k % 2 ? -1 : 1) * 5, tag: 'stop', side: k % 2 ? 1 : -1, v: 26 }); if (e) { S.tagsLive.stop = true; k++; } }
+    emit('parked', { n, spawned: k, s: S.pathS });
   }
   // the cruise's beats by distance along the route ('@sun' / '@drv' = whoever is Sunny / at the wheel)
   const BEATS = [
@@ -1461,7 +1484,7 @@
   /* ================================================================ the session: open / one frame / close */
   const CAPS = { high: 1, med: 1, low: 1 };
   function newStats() { return { time: 0, dist: 0, topSpeed: 0, shots: 0, hits: 0, kills: 0, killsBy: { player: 0, ai: 0, other: 0 }, bikes: 0, cars: 0, tech: 0, riders: 0, spawned: 0, damage: 0, rams: 0, wrecks: 0, gates: 0, trolleys: 0, yoav: 0,
-    reds: 0, speeding: 0, bumps: 0, peds: 0, wrongSide: 0, sidewalk: 0, timeouts: 0, busPassed: 0, cut: 0, jumps: 0, air: 0 }; }
+    reds: 0, speeding: 0, bumps: 0, peds: 0, wrongSide: 0, sidewalk: 0, timeouts: 0, busPassed: 0, cut: 0, jumps: 0, air: 0, parked: 0 }; }
   HRide.open = function (H, o) {
     if (S) HRide.close(); o = o || {}; H = H || window.Heist; if (!H || !setTH(H)) return false; if (!window.HLAKit || !HLAKit.vehicle || !window.HLA) { console.error('HRide: needs HLAKit and HLA'); return false; }
     const world = o.world || HLA.world || null; if (!world || !world.scene) { console.error('HRide: no world (HLA.build first)'); return false; }
