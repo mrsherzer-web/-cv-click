@@ -942,11 +942,11 @@
     if (how !== 'retry') card('sk_cyCard', 'sk_cyCardSub', 4);
     objective('sk_o_hills', [{ t: tx('sk_o_hillsL') }], [LZ.x, LZ.y + 40, LZ.z], 40);
     if (how !== 'next') talk([['yoav', 'sk_c0']]);
-    talk([['nehorai', 'sk_c1'], ['dolev', 'sk_c2'], ['hadar', 'sk_c3'], ['dolev', 'sk_c4'], ['gefen', 'sk_c5'], ['ido', 'sk_c6'], ['gefen', 'sk_c7'], ['yoav', 'sk_c8']]);
+    if (how !== 'retry') talk([['nehorai', 'sk_c1'], ['dolev', 'sk_c2'], ['hadar', 'sk_c3'], ['dolev', 'sk_c4'], ['gefen', 'sk_c5'], ['ido', 'sk_c6'], ['gefen', 'sk_c7'], ['yoav', 'sk_c8']]);   // the ride's banter once (QA: a retry replayed all eight)
     yield* until(() => { const s = fl.state(); return s && (s.z < -1350 || hyp(s.x - LZ.x, s.z - LZ.z) < 1300); });
     // two Gardener helicopters come off the ridge
     for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: LZ.x + 300 * s, y: 420, z: LZ.z - 250, h: 0 }, ai: 'hunt', hp: 520, tag: 'gard', faction: 'gardener' });
-    talk([['sunny', 'sk_c9', R], ['director', 'sk_c10', R], ['gefen', 'sk_c11'], ['sunny', 'sk_c12', R], ['dolev', 'sk_c13']], { clear: true });
+    talk(how === 'retry' ? [['sunny', 'sk_c9', R]] : [['sunny', 'sk_c9', R], ['director', 'sk_c10', R], ['gefen', 'sk_c11'], ['sunny', 'sk_c12', R], ['dolev', 'sk_c13']], { clear: true });
     let n0 = -1;
     while (fl.count('gard') > 0) { const n = fl.count('gard'); if (n !== n0) { n0 = n; objective('sk_o_hills', [{ t: tx('sk_o_gardL', { n }) }, { t: tx('sk_o_hillsL') }], null); } yield; }
     talk([['hadar', 'sk_c14'], ['sunny', 'sk_c15', R]]);

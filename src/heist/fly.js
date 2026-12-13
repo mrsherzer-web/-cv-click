@@ -123,6 +123,8 @@
      empty). This edit is in fly.js itself: S/g4/fly/parts is stale on this line.
    - Fix (sky QA): the gunner seat's help line on a touch screen names the touch controls (fl_helpGT: drag on the right,
      the red button, SEAT); it showed the mouse / LMB / C line.
+   - Fix (sky QA): on a touch screen the heading tape, the heading and the hull / seat row slide sideways into the free gap
+     between HHud's objective panel and the radar when the panel would lie under them (checked every 0.3 s; --fl-dx).
    - Fix (sky QA): reset() clears the HUD warning: the crash's HELICOPTER DOWN (4 s, its timer stands still while the HUD is
      hidden for the fail card) showed again for 4 s after every retry.
    - HUD (flyqa): the small-text panels scale with the stage's --u, as hhud's do. On a phone the weapons and sling panels
@@ -1768,11 +1770,12 @@
   .fl-hv, .fl-prompt { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; } .fl-lock { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:bottom center; }
   #fl-ui.touch .fl-wp { transform-origin:top left; }
   #fl-ui.touch .fl-help { top:auto; bottom:12px; transform-origin:bottom center; max-width:calc(560px / var(--u, 1)); }
+  #fl-ui.touch .fl-tape, #fl-ui.touch .fl-hdg, #fl-ui.touch .fl-top { translate:var(--fl-dx, 0px) 0; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, warnK: '', helpT: 0, subT: 0 };
   function injectCss() { if (document.getElementById('fl-css')) return; const s = document.createElement('style'); s.id = 'fl-css'; s.textContent = CSS; document.head.appendChild(s); }
   function hudOpen() {
-    injectCss(); const H = S.H, el = document.createElement('div'); el.id = 'fl-ui'; HUD.el = el;
+    injectCss(); const H = S.H, el = document.createElement('div'); el.id = 'fl-ui'; HUD.el = el; HUD.dx = 0; HUD.fitT = 0;
     const B = (n, label, x, y, r, extra) => `<button class="fl-b ${n}" data-b="${n}" tabindex="-1" type="button" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px"${extra || ''}>${label}</button>`;
     let tape = ''; const L = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }; for (let d = -360; d <= 720; d += 15) { const n = ((d % 360) + 360) % 360; tape += `<span style="left:${(d + 360) * 4}px" class="${L[n] ? 'k' : ''}">${L[n] || (n % 30 === 0 ? n : '')}</span>`; }
     el.innerHTML = `<div class="fl-marks"></div><div class="fl-hor g"><i></i><i></i><u></u></div>
@@ -1820,9 +1823,25 @@
   function mark(i) { let m = HUD.marks[i]; if (!m) { const d = document.createElement('div'); d.className = 'fl-mk'; d.innerHTML = '<div class="br"></div><div class="hp"><i></i></div><b></b>'; HUD.$.marks.appendChild(d); m = HUD.marks[i] = { el: d, hp: d.children[1].firstChild, b: d.lastChild, c: {} }; } return m; }
   function setMark(i, cls, x, y, s, txt, col, hp) { const m = mark(i), c = m.c; if (!c.on) { m.el.style.display = 'block'; c.on = true; } if (c.cls !== cls) { c.cls = cls; m.el.className = 'fl-mk ' + cls; } m.el.style.transform = 'translate(' + (x | 0) + 'px,' + (y | 0) + 'px)';
     if (c.s !== s) { c.s = s; m.el.style.setProperty('--s', s + 'px'); } if (c.t !== txt) { c.t = txt; m.b.textContent = txt; } if (c.col !== col) { c.col = col; m.el.style.setProperty('--ac', col); } const hw = hp === null ? '' : ((hp * 100) | 0) + '%'; if (c.hp !== hw) { c.hp = hw; m.hp.parentNode.style.display = hp === null ? 'none' : ''; m.hp.style.width = hw; } }
+  // on a phone HHud's objective panel (wide, scaled up) reaches under the heading tape and the hull / seat row: slide that
+  // top cluster into the free gap between the objective and the radar (sky QA: the objective's lines ran into 'PILOT · IDO')
+  function hudFitTop(touch) {
+    const el = HUD.el, $ = HUD.$; if (!el || !$) return; const cur = HUD.dx || 0;
+    const o = touch ? document.querySelector('#hhud .hh-obj') : null; let dx = 0;
+    if (o && !o.hidden) {
+      const B = o.getBoundingClientRect(), T = $.tape.parentNode.getBoundingClientRect(), P = $.hb.parentNode.getBoundingClientRect(), Rd = $.radBox.getBoundingClientRect(), E = el.getBoundingClientRect();
+      const k = E.width / (el.offsetWidth || E.width) || 1, sh = cur * k, L = Math.min(T.left, P.left) - sh, Rr = Math.max(T.right, P.right) - sh;   // the cluster where it stands unshifted
+      if (B.width && B.top < P.bottom && L < B.right && Rr > B.left) {
+        const right = (B.left + B.right) / 2 > (L + Rr) / 2, g0 = right ? (Rd.width ? Rd.right : E.left) + 6 : B.right + 6, g1 = right ? B.left - 6 : (Rd.width ? Rd.left : E.right) - 6;
+        dx = Math.round(((g0 + g1) / 2 - (L + Rr) / 2) / k);
+      }
+    }
+    if (dx !== cur) { HUD.dx = dx; el.style.setProperty('--fl-dx', dx + 'px'); }
+  }
   function hudTick(dt) {
     const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, P = S.p, V = S.v, touch = S.touch, show = S.o.hud !== false && !S.shot && !S.hideHud;
     if (C.show !== show) { C.show = show; HUD.el.style.visibility = show ? '' : 'hidden'; } if (!show) return;
+    HUD.fitT = (HUD.fitT || 0) - dt; if (HUD.fitT <= 0) { HUD.fitT = 0.3; hudFitTop(touch); }
     if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); $.help.textContent = tx(S.seat === 'gunner' ? (touch ? 'fl_helpGT' : 'fl_helpG') : touch ? 'fl_helpT' : 'fl_help'); }
     const spd = hyp(V.x, V.z), cv = S.cam.vis, gunner = S.seat === 'gunner';
     // reticle: red over a hostile, dashed when the gun cannot reach, amber when the gun is hot
