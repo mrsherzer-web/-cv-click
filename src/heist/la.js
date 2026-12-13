@@ -762,6 +762,17 @@
       d[i + 2] = (oct(x, y, 64, 6) * 0.6 + oct(x, y, 128, 7) * 0.4) * 255; d[i + 3] = h2(x >> 3, y >> 3, 8) * 255; }
     const t = new T.DataTexture(d, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return keep(t);
   }
+  // THE WASH's concrete, one 6 m panel (sRGB in the canvas, decoded in the shader): grain, blotches, a few cracks, streaks running down from the
+  // top edge (the walls map their slope on v: the streaks run down them); its edges fall on the panel joints, so the tiling never shows
+  function washTexture() {
+    const T = TH, S = R.q === 'high' ? 512 : 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'); let sd = 7; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    c.fillStyle = '#9d9a92'; c.fillRect(0, 0, S, S); const im = c.getImageData(0, 0, S, S), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = (r() - 0.5) * 26; d[i] += v; d[i + 1] += v; d[i + 2] += v * 0.9; } c.putImageData(im, 0, 0);
+    for (let i = 0; i < 40; i++) { const x = r() * S, y = r() * S, R0 = S * (0.03 + r() * 0.12), col = r() < 0.6 ? '58,54,46' : '214,210,198', g = c.createRadialGradient(x, y, 0, x, y, R0); g.addColorStop(0, 'rgba(' + col + ',' + (0.06 + r() * 0.14) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g;
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { c.beginPath(); c.arc(x + ox, y + oy, R0, 0, 6.3); c.fill(); } }
+    for (let i = 0; i < 64; i++) { const x = r() * S, w = 1 + r() * S * 0.02, h = S * (0.2 + r() * 0.8), a = 0.05 + r() * 0.18, col = r() > 0.3 ? '40,36,30' : '228,224,212', g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(' + col + ',' + a + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g; c.fillRect(x, 0, w, h); }
+    c.strokeStyle = 'rgba(30,28,24,0.55)'; c.lineWidth = Math.max(1, S / 400); for (let i = 0; i < 5; i++) { let x = r() * S, y = r() * S, a = r() * 6.28; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 10; k++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * S * 0.03; y += Math.sin(a) * S * 0.03; c.lineTo(x, y); } c.stroke(); }
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'low' ? 1 : 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return keep(t);
+  }
   // which street segments exist: texel (i - i0, j - j0): R = the x-running segment from line i to i + 1 on line j (1 street, 2 a wash bridge), G = the z-running one
   function streetTexture() {
     const N = 128, d = new Uint8Array(N * N * 4), T = TH;
@@ -947,6 +958,31 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
     gE += ( min( col, vec3( 0.2 ) ) + 0.03 ) * ( mix( vec3( 1.0, 0.55, 0.2 ), vec3( 0.95, 0.9, 0.8 ), aN ) * pN + mix( vec3( 1.0, 0.55, 0.2 ), vec3( 0.95, 0.9, 0.8 ), aE ) * pE ) * lkLamp * 4.0 * kN;
   }
 }
+#ifdef LA_WASH
+// THE WASH (vWU = metres across, signed, and along): weathered concrete panels with tar joints every 6 m, the walls' streaks and the
+// high-water line, the bed's silt and oil, the wet dark edge and the slime of the low-flow channel; outside the lip the street ground stays
+{ float ad = abs( vWU.x ), zz = vWU.y;
+  if ( ad < 37.6 ) {
+    float kD = 1.0 - smoothstep( 700.0, 1600.0, dist ), wall = smoothstep( 21.9, 22.3, ad ) * ( 1.0 - smoothstep( 35.0, 35.4, ad ) );
+    vec2 tuv = wall > 0.5 ? vec2( zz / 6.0, ( ad - 22.0 ) / 13.0 ) : vec2( vWU.x / 5.5, zz / 6.0 );
+    vec3 cc = sRGBToLinear( texture2D( tWash, tuv ) ).rgb; if ( wall < 0.5 ) cc = mix( vec3( 0.3, 0.29, 0.27 ), cc, 0.55 );   // the bed: the streaks only faintly
+    cc *= vec3( 1.0, 0.97, 0.9 ) * ( 0.84 + 0.32 * n0.r );
+    float fz = max( fwidth( zz ), 0.004 ), fx = max( fwidth( vWU.x ), 0.004 );
+    float seam = 1.0 - smoothstep( 0.03, 0.03 + 1.5 * fz, abs( fract( zz / 6.0 + 0.5 ) - 0.5 ) * 6.0 );
+    if ( wall < 0.5 && ad < 21.9 ) seam = max( seam, 1.0 - smoothstep( 0.03, 0.03 + 1.5 * fx, abs( fract( vWU.x / 5.5 + 0.5 ) - 0.5 ) * 5.5 ) );
+    seam = max( seam, 1.0 - smoothstep( 0.06, 0.06 + 1.5 * fx, abs( ad - 22.0 ) ) );
+    cc *= 1.0 - 0.5 * seam * kD;
+    if ( wall > 0.0 ) { float tide = smoothstep( 23.2, 23.7, ad ) * ( 1.0 - smoothstep( 24.4, 25.4 + 0.8 * n1.b, ad ) );
+      cc *= 1.0 - wall * ( 0.22 * tide + 0.18 * ( 1.0 - smoothstep( 22.0, 24.2, ad ) ) );
+      cc = mix( cc, cc * vec3( 0.86, 0.8, 0.7 ), wall * ( 1.0 - smoothstep( 22.0, 25.5, ad ) ) ); }
+    else { cc *= mix( 1.0, 0.68, smoothstep( 0.6, 0.78, n1.g ) * kD ); cc = mix( cc, cc * vec3( 0.9, 0.86, 0.78 ), smoothstep( 0.55, 0.75, n0.g ) );
+      float wet = 1.0 - smoothstep( 4.0, 6.5 + 2.5 * n1.r, ad ), slime = 1.0 - smoothstep( 3.9, 4.7 + 0.6 * n2.r, ad );
+      cc = mix( cc * ( 1.0 - 0.5 * wet ), vec3( 0.035, 0.045, 0.025 ), slime * 0.85 ); gR = mix( 0.9, 0.5, wet ); }
+    if ( ad > 35.2 ) cc *= 1.08;
+    col = cc; if ( wall > 0.0 ) gR = 0.92;
+  }
+}
+#endif
 vec3 lite = texture2D( tLite, cuv ).rgb;
 float kF = smoothstep( uNear * 0.35, uNear * 1.1, dist );
 vec3 glow = ( lite.r * vec3( 1.0, 0.42, 0.1 ) * 0.36 + lite.g * vec3( 0.85, 0.8, 0.7 ) * 0.16 + lite.b * vec3( 1.0, 0.62, 0.3 ) * 0.22 ) * lkLamp;
@@ -955,14 +991,15 @@ gE += glow * mix( clamp( col * 3.0, 0.0, 1.0 ) * 0.5, vec3( 1.0 ), kF );
 // drops to ~45 % (the asphalt barely changes; the lamp pools and the bake's glow above are emissive and keep their light)
 diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smoothstep( 0.12, 0.3, max( col.r, max( col.g, col.b ) ) ) * ( 1.0 - smoothstep( 1.0, 6.0, vW.y ) ) );   // the basin only (the hills keep their moonlight)
 `;
-  function groundMat() {
-    const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-    m.defines = { LK_AP: '' }; const U = { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
+  // groundMat(of): of = the ground material -> THE WASH's variant (LA_WASH: the aWU attribute, the concrete texture; the same uniforms)
+  function groundMat(of) {
+    const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), W = !!of;
+    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; const U = W ? Object.assign({ tWash: { value: R.tex.wash } }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
       uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = G_PARS + sh.fragmentShader.replace('#include <map_fragment>', G_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
-    m.customProgramCacheKey = () => 'laGround'; m.userData.rlSkip = true; m.userData.laU = U; return keep(m);
+      sh.vertexShader = (W ? 'attribute vec2 aWU; varying vec2 vWU;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (W ? ' vWU = aWU;' : ''));
+      sh.fragmentShader = (W ? 'uniform sampler2D tWash; varying vec2 vWU;\n' : '') + G_PARS + sh.fragmentShader.replace('#include <map_fragment>', G_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
+    m.customProgramCacheKey = () => W ? 'laGroundW' : 'laGround'; m.userData.rlSkip = true; m.userData.laU = U; return keep(m);
   }
   // the buildings: aC = wall colour + lit fraction, aR = roof colour + style, aB = (base y, floor height, seed): window grids by style, lit windows at night
   const B_PARS = `
@@ -1049,11 +1086,11 @@ float laSouthZ( float x ) { return x < 1500.0 ? 3350.0 + 120.0 * sin( x * 0.0017
 float laBeach( float s ) { return s >= 150.0 ? 0.0 : s >= 0.0 ? -1.8 + 1.8 * smoothstep( 0.0, 150.0, s ) : max( -14.0, -1.8 + s * 0.055 ); }
 `;
   function seaMat(wash) {
-    const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: new T.Color(0.012, 0.05, 0.065), roughness: 0.07, metalness: 0.0, envMapIntensity: 1.2 });
-    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkTime: K ? K.U.time : { value: 0 }, uWash: { value: wash ? 1 : 0 } };
+    const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: new T.Color(0.012, 0.05, 0.065), roughness: 0.07, metalness: 0.0, envMapIntensity: wash ? 0.75 : 1.2 });
+    m.defines = wash ? { LK_AP: '', LA_WASHW: '' } : { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkTime: K ? K.U.time : { value: 0 }, uWash: { value: wash ? 1 : 0 } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = S_PARS + sh.fragmentShader
+      sh.vertexShader = (wash ? 'attribute vec2 aE; varying vec2 vE;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (wash ? ' vE = aE;' : ''));
+      sh.fragmentShader = (wash ? 'varying vec2 vE;\n' : '') + S_PARS + sh.fragmentShader
         .replace('#include <map_fragment>', `
 float sS = min( vW.x - laCoastX( vW.z ), laSouthZ( vW.x ) - vW.z );
 bool harb = vW.x > -360.0 && vW.x < 1460.0 && vW.z > 3178.0;
@@ -1064,7 +1101,12 @@ float foam = 0.0;
 if ( uWash < 0.5 && !harb ) { float ph = sS * 0.11 + lkTime * 1.1; float band = smoothstep( 0.82, 0.97, sin( ph ) ) * smoothstep( 4.5, 1.0, depth ) * smoothstep( 0.15, 0.6, depth );
   float br = texture2D( tNoise, vW.xz * vec2( 0.02, 0.06 ) + vec2( 0.0, lkTime * 0.01 ) ).g; foam = band * smoothstep( 0.35, 0.65, br ) + smoothstep( 0.55, 0.15, depth ) * 0.8; }
 sc = mix( sc, vec3( 0.75, 0.78, 0.78 ), clamp( foam, 0.0, 1.0 ) );
-diffuseColor.rgb = sc; float sRough = mix( 0.07, 0.8, clamp( foam, 0.0, 1.0 ) );`)
+diffuseColor.rgb = sc; float sRough = mix( 0.07, 0.8, clamp( foam, 0.0, 1.0 ) );
+#ifdef LA_WASHW
+{ float eW = 1.0 - smoothstep( 0.0, 0.18, min( vE.x, 1.0 - vE.x ) ), nW = texture2D( tNoise, vW.xz * vec2( 0.09, 0.03 ) ).g;   // the trickle: murky olive-grey, dark at its edges
+  vec3 mur = mix( vec3( 0.03, 0.036, 0.026 ), vec3( 0.05, 0.058, 0.04 ), nW ); mur = mix( mur, vec3( 0.016, 0.018, 0.013 ), eW * 0.75 );
+  diffuseColor.rgb = mix( mur, sc, vE.y ); sRough = mix( 0.2 + 0.12 * eW, sRough, vE.y ); }
+#endif`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
         .replace('#include <normal_fragment_maps>', `
 { float t = lkTime; vec2 p = vW.xz; float e = 0.6;
@@ -1176,20 +1218,21 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   function* buildWash() {
     const P = [], I = [], prof = [-56, -45, -WASH.lip - 1.5, -WASH.lip, -WASH.half, -30, -WASH.bed, -12, -WASH.low - 1.2, -WASH.low, -1.5, 0, 1.5, WASH.low, WASH.low + 1.2, 12, WASH.bed, 30, WASH.half, WASH.lip, WASH.lip + 1.5, 45, 56];
     const n = prof.length, z0 = Math.ceil(LM.wash[0][1]), z1 = Math.min(HB.z + 30, WASH.z1); let rows = 0;
-    const W = [], WI = [];
+    const W = [], WI = [], A = [], AE = [];
     const dzW = R.q === 'high' ? 6 : 9; for (let z = z0; z <= z1; z += dzW) { const xc = washX(z), ca = WASH.ca[clamp(z - WASH.z0, 0, WASH.ca.length - 1)];
-      for (const d of prof) { const x = xc + d / ca; let y = ground(x, z); if (Math.abs(d) > WASH.lip + 0.1) y = ground0(x, z) - 0.03; if (z > HB.z && y < SEA_Y) y = Math.max(y, -12); P.push(x, y, z); }
+      for (const d of prof) { const x = xc + d / ca; let y = ground(x, z); if (Math.abs(d) > WASH.lip + 0.1) y = ground0(x, z) - 0.03; if (z > HB.z && y < SEA_Y) y = Math.max(y, -12); P.push(x, y, z); A.push(d, z); }
       // the low-flow ribbon; towards the harbour the tide fills the channel: the water rises to the sea and widens to the banks
       const lowY = (z < -1300 ? hillAt(xc, z) : 0) - WASH.depth - 0.32, kT = sstep(HB.z - 190, HB.z - 70, z), wy = lerp(lowY, SEA_Y, kT);
       let wl = WASH.low + 0.6, wr = wl; if (kT > 0) { for (wl = WASH.low; wl < WASH.lip; wl += 0.5) if (ground(xc - wl / ca, z) > wy) break; for (wr = WASH.low; wr < WASH.lip; wr += 0.5) if (ground(xc + wr / ca, z) > wy) break; wl += 0.8; wr += 0.8; }
-      W.push(xc - wl / ca, wy, z, xc + wr / ca, wy, z);
+      W.push(xc - wl / ca, wy, z, xc + wr / ca, wy, z); AE.push(0, kT, 1, kT);
       if (rows) { const a = (rows - 1) * n, b = rows * n; for (let k = 0; k < n - 1; k++) I.push(a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1); const wa = (rows - 1) * 2, wb = rows * 2; WI.push(wa, wb, wb + 1, wa, wb + 1, wa + 1); }
       rows++; if ((rows & 63) === 0) yield 'wash'; }
     // the culvert's end wall at the top
-    { const zE = z0, xc = washX(zE), ca = WASH.ca[0], o = P.length / 3; for (const d of [-WASH.half, WASH.half]) { const x = xc + d / ca; P.push(x, ground(x, zE) , zE - 0.01, x, ground0(x, zE) + 0.5, zE - 0.01); }
+    { const zE = z0, xc = washX(zE), ca = WASH.ca[0], o = P.length / 3; for (const d of [-WASH.half, WASH.half]) { const x = xc + d / ca; P.push(x, ground(x, zE) , zE - 0.01, x, ground0(x, zE) + 0.5, zE - 0.01); A.push(d, zE, d, zE); }
       I.push(o, o + 2, o + 3, o, o + 3, o + 1); }
-    R.wash = addM(gridGeo(P, null, I), R.mats.ground, { recv: true, name: 'la-wash' });
-    R.washW = addM(gridGeo(W, null, WI), R.mats.washWater, { recv: true, name: 'la-wash-water' });
+    const wg = gridGeo(P, null, I), ww = gridGeo(W, null, WI); wg.setAttribute('aWU', new TH.BufferAttribute(new Float32Array(A), 2)); ww.setAttribute('aE', new TH.BufferAttribute(new Float32Array(AE), 2));
+    R.wash = addM(wg, R.mats.groundW, { recv: true, name: 'la-wash' });
+    R.washW = addM(ww, R.mats.washWater, { recv: true, name: 'la-wash-water' });
   }
   /* ---- the sea (one plane under everything; it discards over land) and the horizon: the city floor east, the mountains north and east */
   function buildSea() {
@@ -1485,12 +1528,37 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       for (const b of L.bridges) { const { e0x, e0z, e1x, e1z, nx, nz, x0, z0, x1, z1 } = b, o = dk.length / 3; dk.push(e0x - nx, 0.04, e0z - nz, e0x + nx, 0.04, e0z + nz, e1x + nx, 0.04, e1z + nz, e1x - nx, 0.04, e1z - nz); DI.push(o, o + 1, o + 2, o, o + 2, o + 3);
         for (const s of [-1, 1]) { g.quad(s > 0 ? [e0x + nx, -1.3, e0z + nz] : [e1x - nx, -1.3, e1z - nz], s > 0 ? [e1x + nx, -1.3, e1z + nz] : [e0x - nx, -1.3, e0z - nz], s > 0 ? [e1x + nx, 0.04, e1z + nz] : [e0x - nx, 0.04, e0z - nz], s > 0 ? [e0x + nx, 0.04, e0z + nz] : [e1x - nx, 0.04, e1z - nz]);
           g.tube([[e0x + nx * s * 0.95, 1.0, e0z + nz * s * 0.95], [e1x + nx * s * 0.95, 1.0, e1z + nz * s * 0.95]], 0.08, 4, {}); g.box(lerp(e0x, e1x, 0.5) + nx * s * 0.95, 0.04, lerp(e0z, e1z, 0.5) + nz * s * 0.95, 0.4, 0.7, 0.4); }
-        g.box((x0 + x1) / 2, -WASH.depth, (z0 + z1) / 2, 2.4, WASH.depth - 1.3, 2.4); }
+        const pcx = (x0 + x1) / 2, pcz = (z0 + z1) / 2; g.col('#a7a49c').box(pcx, -WASH.depth, pcz, 2.4, WASH.depth - 1.3, 2.4);   // the pillar: a cap under the deck, the water's dirty skirt
+        g.col('#8e8a82').box(pcx, -2.1, pcz, 2.62, 0.8, 2.62).col('#5c5850').rm(0.95, 0).box(pcx, -WASH.depth - 0.3, pcz, 2.62, 1.5, 2.62).col('#b8b3a8').rm(0.85, 0); }
       if (dk.length) addM(gridGeo(dk, null, DI), R.mats.ground, { recv: true, name: 'la-bridges' }); }
     // ---- out: the static landmark mesh (paint), the landmark buildings (the facade shader)
     if (g.tris) { const m = K.mesh(g, 'paint'); m.castShadow = true; m.receiveShadow = true; m.userData.rlSkip = true; m.name = 'la-land'; R.scene.add(m); R.land.push(m); }
     if (bb.nv) { const m = addM(bb.build(), R.mats.build, { cast: true, name: 'la-land-b' }); R.land.push(m); }
     void gl;
+  }
+  // THE WASH's dressing where HRide's chase does not dress it (north of the yard ramp and past the culvert): the gangs' tags on the banks
+  // and on the bridge pillars (one decal mesh), debris along the toes of the walls and the low-flow channel's edge (scattered: tyres,
+  // drums, pallets; none on low)
+  function washDress() {
+    const K = kit(), out = z => z < 430 || z > 2990; K.atlas(); void K.mat.decal;
+    const gd = K.geo(), r = (i, k) => h2(i, k, 41), bank = (x, z) => ground(x, z) + 0.09;
+    const BT = ['jackals', 'tag1', 'cobras', 'jackals', 'tag2', 'cobras', 'tag3'];
+    for (let z = -1240, i = 0; z < 400; z += 130 + ((i * 53) % 70), i++) { const side = i % 2 ? 1 : -1, tg = BT[i % BT.length], big = tg === 'jackals' || tg === 'cobras', len = big ? 8.5 : 12, d0 = 23.4 + r(i, 1) * 1.2, d1 = d0 + (big ? 8.5 : 6);
+      if (L.bridges.some(b => Math.abs((b.z0 + b.z1) / 2 - z - len / 2) < 12)) continue;
+      const xa = washX(z) + side * d0, xb = washX(z + len) + side * d0, xc = washX(z + len) + side * d1, xd = washX(z) + side * d1, ya = bank(xa, z), yb = bank(xb, z + len), yc = bank(xc, z + len), yd = bank(xd, z);
+      if (side > 0) gd.sign(tg, [xa, ya, z], [xb, yb, z + len], [xc, yc, z + len], [xd, yd, z]); else gd.sign(tg, [xb, yb, z + len], [xa, ya, z], [xd, yd, z], [xc, yc, z + len]); }
+    const PT = ['cobras', 'tag3', 'jackals', 'tag1', 'tag2'];
+    L.bridges.forEach((b, i) => { const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; if (!out(z)) return; const y0 = Math.max(-WASH.depth, ground(x, z)) + 0.75;
+      for (const sz of [-1, 1]) { const tg = PT[(i * 2 + (sz > 0 ? 1 : 0)) % PT.length], big = tg === 'jackals' || tg === 'cobras', w = big ? 2.1 : 2.2, h = big ? 2.1 : 1.1, zf = z + sz * 1.215, hw = w / 2 * -sz;
+        gd.sign(tg, [x + hw, y0, zf], [x - hw, y0, zf], [x - hw, y0 + h, zf], [x + hw, y0 + h, zf]); } });
+    if (gd.tris || gd.nv) { const m = kitOwn(() => K.mesh(gd, K.mat.decal)); m.castShadow = false; m.renderOrder = 4; m.userData.rlSkip = true; m.name = 'la-wash-tags'; R.scene.add(m); R.land.push(m); }
+    if (R.q === 'low' || !K.scatter) return;
+    const V = R.q === 'high' ? [['tyres', { n: 1 }], ['tyres', { n: 3 }], ['drum', { color: 1 }], ['pallet', {}]] : [['tyres', { n: 1 }], ['drum', { color: 1 }]], list = [], N = R.q === 'high' ? 30 : 16;
+    if (R.q === 'high') for (const [z, sd] of [[-842, -1], [-214, 1]]) { const x = washX(z) + sd * 19.5; list.push({ name: 'wreck', x, y: ground(x, z), z, h: 0.4 * sd + PI / 2, s: 1, opts: { kind: 0, rust: 0.95 } }); }   // two burnt-out sedans at the toes
+    for (let i = 0; i < N; i++) { const z = lerp(-1700, 400, (i + r(i, 2) * 0.8) / N); if (!out(z) || L.bridges.some(b => Math.abs((b.z0 + b.z1) / 2 - z) < 9)) continue;
+      const side = r(i, 3) < 0.5 ? -1 : 1, toe = r(i, 4) < 0.6, d = side * (toe ? 18.8 + r(i, 5) * 2.6 : 4.9 + r(i, 5) * 2.2), x = washX(z) + d, v = V[(i * 7 + (r(i, 6) * 3 | 0)) % V.length];
+      list.push({ name: v[0], x, y: ground(x, z), z, h: r(i, 7) * TAU, s: 0.9 + r(i, 8) * 0.25, opts: v[1] }); }
+    if (!list.length) return; const sc = K.scatter(list); sc.name = 'la-wash-debris'; sc.traverse(o => { if (o.isInstancedMesh) { o.userData.rlSkip = true; if (R.q !== 'high') o.castShadow = false; } }); R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc);
   }
   // a helipad: the ring and the H, painted (slightly lit at night)
   function padMark(g, x, y, z, r) { g.col('#e8e2c8').rm(0.7, 0, 0.35, 1); const n = 32; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, a1 = (i + 0.7) / n * TAU, r0 = r - 0.9, r1 = r - 0.25; g.quad([x + Math.cos(a0) * r0, y, z + Math.sin(a0) * r0], [x + Math.cos(a0) * r1, y, z + Math.sin(a0) * r1], [x + Math.cos(a1) * r1, y, z + Math.sin(a1) * r1], [x + Math.cos(a1) * r0, y, z + Math.sin(a1) * r0]); }
@@ -1838,9 +1906,10 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     R.tex.noise = noiseTexture(); R.tex.street = streetTexture(); yield 'tex';
     yield* bakeCity(Q.city); yield* bakeLite(Q.lite);
     R.scene = new T.Scene(); R.scene.name = 'la-map'; R.scene.autoUpdate = true; R.terrain = []; R.geo = {};
-    R.mats.ground = groundMat(); R.mats.build = buildMat(); R.mats.sea = seaMat(false); R.mats.washWater = seaMat(true); R.mats.points = pointMat();
+    R.tex.wash = washTexture(); R.mats.ground = groundMat(); R.mats.groundW = groundMat(R.mats.ground); R.mats.build = buildMat(); R.mats.sea = seaMat(false); R.mats.washWater = seaMat(true); R.mats.points = pointMat();
     yield* buildTerrain(); yield* buildWash(); buildSea(); buildHorizon(); yield 'horizon';
     yield* buildTiles(); yield* buildFwy(); yield* buildLand(); buildPoints(); yield 'points'; buildTraffic(); buildNear(); buildAirliners(); buildMinimap(); yield 'traffic';
+    if (K) { try { washDress(); } catch (e) { console.error('HLA washDress', e); } }
     if (K && K.scatter && R.yardStacks && R.yardStacks.length) { const sc = K.scatter(R.yardStacks); sc.name = 'la-yard-stacks'; R.scene.add(sc); (R.scatters || (R.scatters = [])).push(sc); R.yardSc = sc; }
     if (K && R.containers) { const box = K.geo(); box.col('#ffffff').rm(0.7, 0.3).box(0, 0, 0, 2.44, 2.59, 12.19, { skip: 'b' }); const bg = keep(box.build()), im = new T.InstancedMesh(bg, paintI(), R.containers.length), M = new T.Matrix4(), C = new T.Color(), PAL = ['#b8402a', '#2d5f8a', '#d8a32a', '#3c7a46', '#8a8e92', '#d8d8d0'];
       R.containers.forEach((c, i) => { if (c[4]) M.makeRotationY(PI / 2).setPosition(c[0], c[1], c[2]); else M.makeTranslation(c[0], c[1], c[2]); im.setMatrixAt(i, M); C.set(PAL[c[3]]); C.multiplyScalar(0.85 + h2(i, 3, 3) * 0.25); im.setColorAt(i, C); });
