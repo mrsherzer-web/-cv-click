@@ -36,7 +36,7 @@
      deal    the scene with Tooth (cameras, he / en lines, two choices on the HUD: 1-3 or a tap); skippable once seen.
              It ends with the double-cross: Tooth runs for his truck, the guards wake, the east gate slams.
      fight   wave 1 (the guards + rushers from the stacks), wave 2 (the sniper on the crusher tower + one on container
-             C2, heavies, a shield, flankers), wave 3 (runners through the shed and over its catwalk, more from north
+             C2, two heavies one at a time (the second when the first is down), a shield, flankers), wave 3 (runners through the shed and over its catwalk, more from north
              and west; at 7 s the van rams the street gate: Nehorai + Dolev join). Pickups between waves; barrels.
      boss    Tooth's technical laps the yard (a rounded-rectangle road): the gunner (shoot him off: 2 replacements at
              most, 9 s apart), the tyres (3 flats and it stalls), the engine (the hood: x0.8, it burns), the body (x1).
@@ -55,7 +55,12 @@
      - Nehorai and Dolev are never members before the van, whatever `members` says.
      - A wipe restarts the CURRENT phase; inside `fight` that is the current wave (one snapshot per wave), in `boss`
        the technical is reset to full. HGun itself also restores 3.5 s after a wipe when nobody calls retry: the
-       retry offered to onFail stays valid either way.
+       retry offered to onFail stays valid either way. After 2 wipes of the same wave (or the boss) the retry eases off:
+       HGun.ease(0.8) (0.7 from the 4th) and a one-line hint (yd_hint / yd_hintT on touch: cover, ability, Tab); both are
+       cleared when the next wave starts.
+     - Light: the arena opens ~60 % of the way from 'noon' to 'golden' (the bridge film before it is golden) and is fully
+       golden ~100 s later. The arrival camera frames the gate's sign under the title card; the card has a soft dark backing.
+     - #yd-ui is at z-index 4 (under the kit's subtitles and the pause screen; over HGun's HUD).
      - The deal guards spawn asleep and non-hostile (HGun alerts a calm actor that sees a sprinting member).
      - Tooth is a scripted rig (HModels 'tooth'), not an HGun actor: he cannot be shot.
      - The crane cab use point is `bot: false` (the bot never climbs; it still may shoot the release box).
@@ -73,13 +78,13 @@
      - The crate changes only the members whose crate kit differs from the start kit (hadar, dolev): the bench's picks of the
        others are kept.
 
-   Strings: I18N.he / I18N.en, prefix yd_ (155 keys each). CSS prefix yd. window.HYard at the end. */
+   Strings: I18N.he / I18N.en, prefix yd_ (157 keys each). CSS prefix yd. window.HYard at the end. */
 const HYard = (function () {
   'use strict';
   if (typeof I18N !== 'undefined') {
   Object.assign(I18N.he, {
     yd_title: 'גרוטאות התנים', yd_sub: 'מזרח לוס אנג׳לס · ליד הוואדי · 17:00', yd_office: 'משרד', yd_noDog: 'זהירות! אין כלב', yd_shed: 'סדנה',
-    yd_o_title: 'גרוטאות התנים',
+    yd_o_title: 'גרוטאות התנים', yd_hint: 'קשה? <kbd>C</kbd> צמוד למחסה · <kbd>X</kbd> יכולת · <kbd>Tab</kbd> חבר אחר כשנופלים', yd_hintT: 'קשה? לכרוע צמוד למחסה · להפעיל את היכולת · כשנופלים, לגעת בחבר בפס הצוות',
     yd_o_walk: 'היכנסו ולכו אל שן, באמצע המגרש', yd_o_peace: 'הנשקים בפנים. שלום, שלום.', yd_o_deal: 'העסקה',
     yd_o_w1: 'מארב! תחזיקו מעמד', yd_o_w2: 'גל שני: צלף על מגדל המגרסה', yd_o_w3: 'גל שלישי: הם באים דרך הסדנה', yd_o_left: 'נשארו {n}',
     yd_o_sniper: 'הורידו את הצלף על המגדל', yd_o_crane: 'רשות: המנוף — ירו בתיבה האדומה או טפסו לתא', yd_o_van: 'נהוראי ודולב בדרך',
@@ -93,7 +98,7 @@ const HYard = (function () {
     yd_c1a: 'יואב: ״סיכמנו על מאה חמישים.״', yd_c1b: 'הדר: ״מאה חמישים. ואני לא חוזר פעמיים.״', yd_c1c: 'עידו: ״מאתיים זה כולל משלוח?״',
     yd_c2a: 'גפן: ״אני יכול לסדר לך מחיר חבר.״', yd_c2b: 'יואב: ״שלוש מאות, ולא נפגשנו.״', yd_c2c: 'עידו: ״אולי פשוט נלך לאוטו?״',
     // the walk in
-    yd_a1: 'גרוטאות התנים. חמישה כוכבים בגוגל. כל הביקורות נכתבו באיומים.', yd_a2: 'כולם זוכרים: נכנסים, משלמים, לוקחים ארגז, יוצאים. גפן לא מדבר.', yd_a3: 'אני? אני בכלל לא פה. אף אחד פה לא מכיר אותי.',
+    yd_a1: 'גרוטאות התנים. חמישה כוכבים ברשת. כל הביקורות נכתבו באיומים.', yd_a2: 'כולם זוכרים: נכנסים, משלמים, לוקחים ארגז, יוצאים. גפן לא מדבר.', yd_a3: 'אני? אני בכלל לא פה. אף אחד פה לא מכיר אותי.',
     yd_a4: 'סופר שבעה על הערימות. שמונה. תשע. טוב, הפסקתי לספור.', yd_a5: 'תזכרו: שן אוהב כסף ושונא הפתעות. אל תהיו הפתעה.', yd_a6: 'רגע, למה אין פה כלב? בכל מגרש גרוטאות יש כלב.', yd_a7: 'אל תשאל.',
     yd_a8: 'אנחנו בוואן בחוץ. נהוראי אכל את הגרעינים שהחבאתי.', yd_a9: 'הם היו על הדשבורד. זה לא נקרא להחביא.',
     // the deal
@@ -135,7 +140,7 @@ const HYard = (function () {
   });
   Object.assign(I18N.en, {
     yd_title: 'JACKAL SALVAGE', yd_sub: 'East Los Angeles · by the wash · 17:00', yd_office: 'OFFICE', yd_noDog: 'BEWARE! NO DOG', yd_shed: 'WORKSHOP',
-    yd_o_title: 'JACKAL SALVAGE',
+    yd_o_title: 'JACKAL SALVAGE', yd_hint: 'Tough? <kbd>C</kbd> hug cover · <kbd>X</kbd> ability · <kbd>Tab</kbd> another member when you go down', yd_hintT: 'Tough? Crouch against cover · use your ability · when you go down, tap a friend on the crew strip',
     yd_o_walk: 'Walk in and find Tooth, in the middle of the yard', yd_o_peace: 'Weapons stay holstered. Nice and friendly.', yd_o_deal: 'The deal',
     yd_o_w1: 'Ambush! Hold on', yd_o_w2: 'Second wave: a sniper on the crusher tower', yd_o_w3: 'Third wave: they are coming through the workshop', yd_o_left: '{n} left',
     yd_o_sniper: 'Take out the sniper on the tower', yd_o_crane: 'Optional: the crane — shoot the red box or climb to the cab', yd_o_van: 'Nehorai and Dolev are on their way',
@@ -286,8 +291,8 @@ const HYard = (function () {
 
   /* ================================================================ the overlay: title card, wave banner, boss bar, choices, skip (DOM, class prefix yd) */
   const CSS = `
-  #yd-ui { position:absolute; inset:0; pointer-events:none; z-index:31; font-family: var(--body, "Rubik", system-ui, sans-serif); }
-  #yd-ui .yd-card { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition: opacity .6s; }
+  #yd-ui { position:absolute; inset:0; pointer-events:none; z-index:4; font-family: var(--body, "Rubik", system-ui, sans-serif); }
+  #yd-ui .yd-card { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition: opacity .6s; padding:22px 64px; background:radial-gradient(ellipse at center, rgba(12,7,4,.5) 0, rgba(12,7,4,.32) 45%, rgba(12,7,4,0) 72%); }
   #yd-ui .yd-card.on { opacity:1; }
   #yd-ui .yd-card b { display:block; font: 900 64px/1 var(--title, "Secular One", "Rubik", system-ui); color:#f4a640; letter-spacing:.06em; text-shadow: 0 3px 0 #2a1406, 0 0 28px rgba(0,0,0,.65); }
   #yd-ui .yd-card i { display:block; margin-top:10px; font: 700 20px/1.2 inherit; font-style:normal; color:#f3eadc; letter-spacing:.12em; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
@@ -366,6 +371,7 @@ const HYard = (function () {
   // 1-3 for the choices and Enter / Space for skip: a CAPTURE listener on window, only while a choice / skip is up, so HGun's crew keys never see them
   function keyCap(e) {
     if (!Y.active || !ui.$) return; const $ = ui.$;
+    if (Y.H && Y.H.paused) return; // paused: Enter / Space / 1-3 belong to the pause menu (code-04)
     if ($.onPick && /^Digit[1-3]$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $.onPick(+e.code.slice(5) - 1); return; }
     if ($.onSkip && (e.code === 'Enter' || e.code === 'Space') && !$.onPick) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) $.onSkip(); }
   }
@@ -869,7 +875,7 @@ const HYard = (function () {
   const MARKS = [[2.7, -2.9], [3.6, -0.7], [2.6, 1.5], [4.8, 2.4], [5.6, -2.2], [6.0, 0.6]];
   const FROM_ALL = [[-12, -36], [8, -36], [-46, -14], [-46, 22], [24, 36], [-14, 36]], FROM_N = [[-12, -36], [8, -36], [26, -36]], FROM_W = [[-46, -14], [-46, 22], [-14, 36]];
   const CAM = {
-    est: { pos: [80, 17, 31], look: [28, 1, -4], fov: 50, ease: 0 }, gate: { pos: [67.5, 2.1, -8.5], look: [55, 4.2, 0], fov: 42, ease: 2.6 },
+    est: { pos: [80, 17, 31], look: [28, 1, -4], fov: 50, ease: 0 }, gate: { pos: [67.5, 2.1, -8.5], look: [55, 6, 0], fov: 42, ease: 2.6 }, // the arch sign sits under the title card (look-12)
     wide: { pos: [9.8, 2.7, 7.2], look: [-1.5, 1.3, -1.5], fov: 46, ease: 0.6 }, tooth: { pos: [0.4, 1.78, 0.6], look: [-2.4, 1.85, -1.1], fov: 40, ease: 0.5 },
     crew: { pos: [-1.1, 1.7, -2.8], look: [3.6, 1.5, 0.2], fov: 42, ease: 0.5 }, gefen: { pos: [2.1, 1.72, 4.5], look: [4.8, 1.6, 2.4], fov: 38, ease: 0.5 },
     yard: { pos: [6.5, 5.6, 10.5], look: [-6, 1.6, -8], fov: 55, ease: 0.8 }, low: { pos: [-0.3, 0.85, 0.5], look: [-2.4, 2.0, -1.0], fov: 38, ease: 0.4 },
@@ -894,7 +900,7 @@ const HYard = (function () {
 
   /* ---- entering a phase (fresh or as a retry from the snapshot) */
   function enter(ph, how) { // how: 'fresh' | 'retry' | 'jump'
-    Y.phase = ph; HGun.goto(ph); Y._pt = 0; if (how !== 'retry') { RUN.stop(); RUN2.stop(); } ui.boss(false); ui.skip(false);
+    Y.phase = ph; HGun.goto(ph); Y._pt = 0; if (how !== 'retry') { RUN.stop(); RUN2.stop(); try { HGun.ease(1); HGun.hint(null); } catch (e) {} } ui.boss(false); ui.skip(false);
     const F = ENTER[ph]; if (F) F(how); try { Y._obj(); } catch (e) {} }
   const music = (name, k) => { try { if (window.HAudio) { if (name && HAudio.music) HAudio.music(name); if (HAudio.musicIntensity && k !== undefined) HAudio.musicIntensity(k); } } catch (e) {} };
   const membersIds = () => HGun.members().map(m => m.id);
@@ -956,11 +962,11 @@ const HYard = (function () {
     gatesSet('e', false); if (Y.crate) Y.crate.want = 0; if (Y.tooth) { Y.tooth.pose = 'idle'; toothGo([40, -50], () => { if (Y.tooth) Y.tooth.hide = true; gatesSet('n', false); }); gatesSet('n', true); }
     music('la_fight', 1); Y._wave = 1; enter('fight', 'fresh'); }
 
-  function waveStart(n, how) { Y._wave = n; Y._waveT = 0; Y._waveDone = false; const tg = 'w' + n; ui.wave(tx('yd_w' + n), tx('yd_wSub' + n), 2.8); music(null, Math.min(3, n));
+  function waveStart(n, how) { Y._wave = n; Y._waveT = 0; Y._waveDone = false; if (how !== 'retry') try { HGun.ease(1); HGun.hint(null); } catch (e) {} const tg = 'w' + n; ui.wave(tx('yd_w' + n), tx('yd_wSub' + n), 2.8); music(null, Math.min(3, n));
     if (n === 1) { if (how === 'jump') spawnGuards(); HGun.alert('w1'); barrels(); HGun.wave([{ kind: 'jackal', ai: 'rush' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'flank' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'rush' }], { from: FROM_ALL, tag: tg, delay: 3, gap: 0.9 });
       RUN.run([['say', 'yoav', 'yd_f1'], ['say', 'gefen', 'yd_f2'], ['say', 'hadar', 'yd_f3'], ['radio', 'nehorai', 'yd_f3b'], ['radio', 'dolev', 'yd_f3c']]); }
     else if (n === 2) { Y._sniper = HGun.spawn({ kind: 'jackal', ai: 'sniper', x: -31.8, y: 6, z: -16.4, h: 2.2, tag: tg }); HGun.spawn({ kind: 'jackal', ai: 'cover', x: 29.2, y: 2.59, z: -14.6, h: -1.4, tag: tg });
-      HGun.wave([{ kind: 'jackalHeavy', ai: 'heavy' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'rush' }, { kind: 'jackalHeavy', ai: 'heavy' }, { kind: 'jackal', ai: 'flank' }, { kind: 'jackalShield', ai: 'shield' }, { kind: 'jackal', ai: 'cover' }], { from: FROM_ALL, tag: tg, delay: 2, gap: 1.1 });
+      HGun.wave([{ kind: 'jackalHeavy', ai: 'heavy', solo: true }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackal', ai: 'rush' }, { kind: 'jackal', ai: 'flank' }, { kind: 'jackalShield', ai: 'shield' }, { kind: 'jackal', ai: 'cover' }, { kind: 'jackalHeavy', ai: 'heavy', solo: true }], { from: FROM_ALL, tag: tg, delay: 2, gap: 1.1 }); // one heavy at a time (solo): the second comes when the first is down
       HGun.pickup('ammo', 3, 0, 6); HGun.pickup('health', -6, 0, -6.4);
       RUN.run([['radio', 'sunny', 'yd_f4'], ['say', 'ido', 'yd_f5'], ['say', 'yoav', 'yd_f6'], ['wait', 4], ['say', 'ido', 'yd_f7']]); }
     else { const SH = [[20, 17], [26, 19.5], [16, 12.5], [30.5, 15]], L = SH.map((p, i) => ({ kind: 'jackal', ai: i % 2 ? 'flank' : 'cover', x: p[0], z: p[1], enter: { kind: 'run', from: [28.9, 0, 30 + i * 0.8], t: 10 } }));
@@ -1031,9 +1037,13 @@ const HYard = (function () {
     if (ty === 'wipe') fail('wipe');
     else if (ty === 'restore' && !Y._restoring) phaseRetry();
     else if ((ty === 'alert' || ty === 'fire') && (Y.phase === 'arrive') && Y._pt > 1) { if (HGun.actors('w1').some(a => a.hostile)) { Y.phase = 'deal'; dealBreak(); } } }
-  function fail(kind) { if (Y._failing) return; Y._failing = true; Y.retries++; const o = Y.o || {}; if (o.onFail) { try { o.onFail(kind, () => Y.retry()); } catch (e) { console.error(e); } } else Y._retryT = 2; }
+  // touch: HGun puts gn-touch on the stage while it is open on a touch screen (Input is a script-level const, not on window)
+  const touchUI = () => { try { return document.getElementById('stage').classList.contains('gn-touch') || (typeof Input !== 'undefined' && !!Input.touchMode); } catch (e) { return false; } };
+  function fail(kind) { if (Y._failing) return; Y._failing = true; Y.retries++; const wk = Y.phase + (Y.phase === 'fight' ? Y._wave : ''); Y._wipes[wk] = (Y._wipes[wk] || 0) + 1; const o = Y.o || {}; if (o.onFail) { try { o.onFail(kind, () => Y.retry()); } catch (e) { console.error(e); } } else Y._retryT = 2; }
   function phaseRetry() { const ph = Y.phase; RUN.stop(); RUN2.stop(); ui.skip(false); ui.film(false); HGun.freeze(false); HGun.cam(null);
-    if (ph === 'fight' && Y._wave === 1) HGun.alert('w1'); if (ph === 'boss') { enter('boss', 'retry'); } if (ph === 'arrive' || ph === 'deal') { enter('arrive', 'retry'); Y.phase = 'arrive'; HGun.goto('arrive'); } Y._failing = false; }
+    if (ph === 'fight' && Y._wave === 1) HGun.alert('w1'); if (ph === 'boss') { enter('boss', 'retry'); } if (ph === 'arrive' || ph === 'deal') { enter('arrive', 'retry'); Y.phase = 'arrive'; HGun.goto('arrive'); } Y._failing = false;
+    // a wave lost twice: the Jackals ease off a little (-20 %, -30 % from the fourth time) and one line says what helps (play-01)
+    const w = Y._wipes[ph + (ph === 'fight' ? Y._wave : '')] || 0; if (w >= 2 && (ph === 'fight' || ph === 'boss')) { try { HGun.ease(w >= 4 ? 0.7 : 0.8); HGun.hint(tx(touchUI() ? 'yd_hintT' : 'yd_hint'), 10); } catch (e) {} } }
   Y.retry = function () { if (!Y.active) return false; Y._retryT = 0; Y._restoring = true; let ok = false; try { ok = HGun.restore(Y._snap); } catch (e) { console.error(e); } Y._restoring = false; phaseRetry(); Y._failing = false; return ok; };
 
   /* ---- the result */
@@ -1049,12 +1059,14 @@ const HYard = (function () {
   Y.open = function (H, opts) {
     if (Y.active) Y.stop(); opts = opts || {}; if (!H || !H.renderer || !H.T) return false; // the engine is not running (Heist.start first)
     if (!window.HGun || !kit()) { console.warn('HYard: needs HGun and HLAKit'); return false; }
-    const K = kit(); Y.H = H; Y.o = opts; Y.t = 0; Y.retries = 0; Y.result = null; Y._doneT = undefined; Y._wave = 0; Y._exit = null; Y._failing = false; Y._retryT = 0; Y._barrels = false; Y._adds = false; Y._b10 = false; Y._sniper = null; Y._sniperSaid = false; Y._crateSaid = false; Y._techDown = 0; Y._vanT = 0; Y._choices = [];
+    const K = kit(); Y.H = H; Y.o = opts; Y.t = 0; Y.retries = 0; Y._wipes = {}; Y.result = null; Y._doneT = undefined; Y._wave = 0; Y._exit = null; Y._failing = false; Y._retryT = 0; Y._barrels = false; Y._adds = false; Y._b10 = false; Y._sniper = null; Y._sniperSaid = false; Y._crateSaid = false; Y._techDown = 0; Y._vanT = 0; Y._choices = [];
     Y._dispose = []; Y.stats = { crane: false }; _rs = 12345; Y._prev = { interior: H.interior, state: H.state };
     try { if (K.load) K.load(H); } catch (e) {}
     const q = Y.q = opts.quality || H.q || 'high';
     const B = build(H, q); Y.scene = B.scene; Y.sp = B.sp; Y.art = B.art; Y._own = B.own; Y._scatter = B.scatter;
-    Y.look = K.look(Y.scene, 'noon', { shadow: { size: q === 'high' ? 52 : 42 } }); try { Y.look.set('golden', 240); } catch (e) {} // 17:00, sliding into the golden hour
+    // 17:00, sliding into the golden hour: the arena opens ~60 % of the way from noon to golden (the bridge film before it is
+    // golden, so the cut keeps its warm light; look-11) and reaches full golden ~100 s later, during the deal / the first wave
+    Y.look = K.look(Y.scene, 'noon', { shadow: { size: q === 'high' ? 52 : 42 } }); try { Y.look.set('golden', 240); Y.look.update(140, H.camera); } catch (e) {}
     try { Y.bd = K.backdrop(Y.scene, { from: PLAN.origin, height: 0, inner: 150 }); } catch (e) { Y.bd = null; }
     // the basin floor lies at y -0.6 and would roof over the wash (its bed is 9 m down): draw it first and let it write no depth,
     // so everything of the yard (the wash included) paints over it; the shared material is put back right after each draw

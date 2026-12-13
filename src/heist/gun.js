@@ -33,6 +33,12 @@
      targetDead armorBreak phase restore close.   kill: { tag, kind, faction, by (a member id | null), head, part }.
    ARENA SIDE  spawn({ kind, x, z, y, h, weapon, ai, hp, armor, path, tag, sleep, rig, opts, faction, hostile, enter, mount, nade, id }) -> actor
      wave(list, { delay, from: [[x, z] | [x, y, z] | { x, y, z, h }], tag, gap = 0.45 })   count(tag?) (alive + still queued)   actors(tag?)
+       a list entry with `solo: true` waits while an enemy of its ai role is up (the rest of the wave goes past it): one heavy
+       at a time.   hurry(tag, s = 0) shifts the queued waves of tag so the earliest comes in s seconds (a held second wave).
+       spawn / list entries take dmgK (x on the enemy's damage; ROLE.dmgK by default: shield 0.6, heavy 0.65).
+     ease(k) (0.3..1: x on all enemy damage to the crew until ease(1); the arenas set 0.8 / 0.7 after 2 / 4 wipes of one wave)
+     hint(html, secs) | hint(null)   a one-line pill under the objective box (kbd chips; hidden during a wipe) — the arenas'
+       "tough? C cover · X ability ..." line after 2 wipes (the story's fail card carries no hint).
      zone(box [x0, z0, x1, z1, y0?, y1?] | { x, z, r, y? }, fn(member), { once, tag }) -> { remove() }
      objective({ title, lines: [string | { t, done, cur }], at: [x, y, z] | null, r } | null)   barrel(x, y, z, { r, dmg, tag })
      pickup('ammo'|'health'|'armor'|'frag'|weapon name, x, y, z, { ttl }) -> { remove() }   mounted({ x, y, z, h, arc, kind = 'MOUNTED'
@@ -69,7 +75,14 @@
      friend who stands in it) · only the player's own bullets get the head multiplier · squad damage x0.55 and a squad bullet
      never takes the kill of a healthy big enemy · armour soaks 75 % of a hit on an enemy (66 % on the crew) until the plate
      breaks (event armorBreak) · a downed member is out after 30 s unless picked up; all down = `wipe` 1.6 s later, and when
-     nobody handles it (reviveAll / restore / reviveA) HGun restores the last snapshot itself 3.5 s after that · enemies
+     nobody handles it (reviveAll / restore / reviveA) HGun restores the last snapshot itself 3.5 s after that · FAIRNESS
+     (mission 4 playtest: a no-cover newcomer was wiped ~25 times in the yard's wave 2): the player's member takes at most 70 % of
+     his max health inside any 0.5 s (no single hit, burst or blast downs him from full; falls and scripted damage excepted) ·
+     while the player is up, the LAST other member standing cannot go down (left on 1 hp, 0.8 s invulnerable), so Tab always has
+     somebody to take over · switching from a downed member to a standing one gives him 1.5 s invulnerability and at least
+     half health · a sniper's telegraph (1.35 s, touch 1.7) shows a glint at his scope (additive sprite, 3 at most) and plays
+     lockTone, besides the HUD mark and the "sniper!" warning · a blind rush / heavy / shield walks on to where the target was last
+     seen (it used to stop at its firing range behind a wall for good) · enemies
      fighting at once are capped by tier (16 / 12 / 8), the rest of a wave waits · touch: 2 attack slots instead of 3, enemy
      accuracy x0.78, damage x0.85, longer telegraphs · the AI and the bot shoot at what they can hit (the head over cover) and
      a cover fighter with no line from his cover pushes in · a `hostile: false` actor turns hostile when weapons come out in
@@ -87,6 +100,8 @@
      free in both languages; while HGun is open on touch the stage carries the class gn-touch and the subtitle box (the
      kit's .lk-sub too) is 600 px wide at most and sits 6 % left of centre, clear of AIM and USE. Touch buttons: FIRE (hold; drag it to aim), AIM (toggle), reload, weapon, grenade, crouch,
      roll, melee, ability, USE (shown at a use point), AUTO (auto-fire toggle), the crew strip (tap a face).
+     #gn-ui is at z-index 3: under the kit's subtitles (#lk-ui 5), the pause screen (5) and the arenas' own layers (4), so the
+     scope's black mask never covers a line (desktop or phone).
    THE BOT (T.bot)  fights from cover, reloads, swaps, revives, switches member when down, walks to the objective point and
      uses the use points there (also through links); after 5 stalled seconds it walks off to a nearby point and tries again.
    NOT AS THE SPEC SAYS  open() returns the HGun object (truthy), false when it cannot start; HGun is a core, so it has no
@@ -818,7 +833,7 @@
   function newActor(o) {
     const a = { id: o.id || ('e' + (++_aid)), kind: o.kind || 'civ', tag: o.tag || null, team: o.team, faction: o.faction || 'enemy', rig: o.rig, mine: !!o.mine,
       x: o.x || 0, y: o.y || 0, z: o.z || 0, h: o.h || 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, grounded: true, gx: o.x || 0, gy: o.y || 0, gz: o.z || 0, fallY: 0, fallT: 0, falling: false,
-      hp: o.hp || 100, hp0: o.hp || 100, armor: o.armor || 0, armor0: o.armor || 0, alive: true, down: false, downT: 0, out: false, deadT: 0, gone: false, inv: 0,
+      hp: o.hp || 100, hp0: o.hp || 100, armor: o.armor || 0, armor0: o.armor || 0, alive: true, down: false, downT: 0, out: false, deadT: 0, gone: false, inv: 0, wndT: -9, wndD: 0,
       crouch: false, sprint: false, aimK: 0, aiming: false, yaw: o.h || 0, pitch: 0, drawn: true, rdy: 0,
       slots: [], wi: 0, w: null, wm: null, wm2: null, fireCd: 0, reloadT: 0, reloadDur: 0, reloadN: 0, swapT: 0, bloom: 0, lastShot: -99, lastHurt: -99, lastHurtBy: null, spinK: 0, heat: 0, hot: false, pumpT: 0, kickT: 0,
       rollT: 0, rollX: 0, rollZ: 0, vaultT: 0, vx0: 0, vz0: 0, vx1: 0, vz1: 0, vy1: 0, stag: 0, flx: 0, flz: 0, sup: 0, meleeT: 0, throwT: 0, useT: 0,
@@ -1049,6 +1064,14 @@
     if (a.team !== 0) { if (a.tip) dmg *= 2; if (by && by.team === 0 && by !== S.cur && !o.expl && a.hp - dmg <= 0 && a.hp0 >= 60 && a.hp > a.hp0 * 0.5) dmg = a.hp - 1; }
     if (a.team === 0 && a.rollT > 0 && !o.expl) dmg *= 0.35;
     if (a.team === 0 && a.crouch && a.cover && !o.expl) dmg *= 0.75;
+    if (a.team === 0 && !o.force && !o.fall) { // fairness for the crew (play-01): the arena's ease, no instant downs, somebody left to switch to
+      if (by && by.team !== 0) dmg *= S.easeK;
+      if (a === S.cur && by !== a) { // the player loses at most 70 % of his health in any 0.5 s, whatever hits him (a sniper, a blast, a shotgun, three at once)
+        if (S.time - a.wndT > 0.5) { a.wndT = S.time; a.wndD = 0; } const room = Math.max(0, a.hp0 * 0.7 - a.wndD); if (dmg > room) dmg = room; a.wndD += dmg; }
+      else if (a !== S.cur && S.cur && S.cur.alive && !S.cur.down && a.hp - dmg <= 0) { // an AI member does not go down while he is the last one standing beside the player
+        let up = 0; for (const m of S.members) if (m !== a && m !== S.cur && m.alive && !m.down && !m.out && !m.away) up++;
+        if (!up) { dmg = Math.max(0, a.hp - 1); a.inv = Math.max(a.inv, 0.8); } }
+      if (dmg <= 0) return; }
     let arm = 0; if (a.armor > 0 && !o.fall) { arm = Math.min(a.armor, dmg * (a.team === 0 ? 0.66 : 0.75)); a.armor -= arm; dmg -= arm; if (a.armor <= 0) { SND.at('armorBreak', a.x, a.y + 1, a.z, 1); emit('armorBreak', a, { tag: a.tag }); if (a.team !== 0) a.stag = Math.max(a.stag, 0.9); } }
     a.hp -= dmg; a.lastHurt = S.time; a.lastHurtBy = by || null; a.regenT = 4;
     if (o.dx !== undefined && !o.script) { a.flx = clamp(a.flx + o.dx * 0.5, -1, 1); a.flz = clamp(a.flz + o.dz * 0.5, -1, 1); }
@@ -1490,6 +1513,7 @@
   function canSwitchTo(m) { return !!m && m.alive && !m.out && !m.away && !m.falling && (!S.o.allow || S.o.allow.indexOf(m.id) >= 0) && (!S.allow || S.allow.indexOf(m.id) >= 0); }
   function setActive(id, user) { const m = memberOf(id), prev = S.cur; if (!m || m === prev) return !!m; if (!canSwitchTo(m)) { if (user) hudToast(tx(m && m.away ? 'gn_switchFar' : m && (m.out) ? 'gn_switchDown' : 'gn_switchNo', { n: nameOf(id) })); return false; }
     if (prev) { prev.aiming = false; prev.sprint = false; if (prev.mount) leaveMount(prev); prev.ai = prev.ai || squadBrain(prev); prev.vx = prev.vz = 0; /* the player's cover is a box, the AI's a cover point: hand none over */ if (prev.cover) { prev.cover = null; emit('cover', prev, { on: false }); } prev.popUp = false; }
+    if (prev && prev.down && !m.down && m.alive) { m.inv = Math.max(m.inv, 1.5); m.hp = Math.max(m.hp, Math.round(m.hp0 * 0.5)); m.wndT = -9; } // the second chance: taking over a friend while you are down gives him a breath
     if (m.mount) leaveMount(m); S.cur = m; m.isPlayer = true; if (prev) prev.isPlayer = false; clearGoal(m); if (m.cover) { m.cover.taken = null; m.cover = null; } m.reviving = null;
     const c = S.cam; c.yaw = m.yaw = (m.ai && m.ai.tgt ? Math.atan2(m.ai.tgt.x - m.x, m.ai.tgt.z - m.z) : m.h); c.pitch = 0; m.pitch = 0; c.recP = 0; c.snap = true; S.mb = 0; S.tb.fire = false; S.fireBuf = 0; S.prevFire = false;
     if (user) { S.flash = 0.22; SND.ui('switchUp', 0.7); } S.hud.dirty = true; emit('switch', m, { from: prev ? prev.id : null, user: !!user }); return true; }
@@ -1588,7 +1612,7 @@
     if (ai.burst <= 0) { // what can really be hit from here: the chest, else the head over the cover, else nothing (he does not hose a wall)
       const e0 = eyeY(a); ai.hi = false; if (!a.mount && !(o && o.blind) && !shotLine(a.x, e0, a.z, tg.x, chestY(tg) - 0.05, tg.z)) { if (shotLine(a.x, e0, a.z, tg.x, eyeY(tg) - 0.06, tg.z)) ai.hi = true; else { ai.blk = (ai.blk || 0) + 1; ai.rest = 0.45; ai.slot = false; return true; } } ai.blk = 0;
       ai.burst = Math.round(rr(w.ai.burst[0], w.ai.burst[1])) * (a.pinned > 0 ? 0.5 : 1) | 0 || 1; const sn = ai.role === 'sniper'; ai.tele = o && o.blind ? 0.1 : a.team === 0 ? 0.12 : sn ? (S.touch ? 1.7 : 1.35) : ai.first ? (ai.role === 'heavy' ? 0.9 : S.touch ? 0.75 : 0.55) : 0.22; ai.first = false; if (a.team !== 0 && tg === S.cur) takeSlot(a, ai);
-      if (sn && tg === S.cur) { S.hud.sniperT = ai.tele + 0.3; S.hud.sniperA = a; const c = nearestCrew(tg.x, tg.z, tg); if (c && S.time - S.sniperSayT > 9) { S.sniperSayT = S.time; crewBark(c, 'sniper', true); } } }
+      if (sn && tg === S.cur) { S.hud.sniperT = ai.tele + 0.3; S.hud.sniperA = a; SND.ui('lockTone', 0.7); const c = nearestCrew(tg.x, tg.z, tg); if (c && S.time - S.sniperSayT > 9) { S.sniperSayT = S.time; crewBark(c, 'sniper', true); } } }
     if (ai.tele > 0) { ai.tele -= dt; a.glint = ai.role === 'sniper' ? ai.tele : 0; return true; }
     if (Math.abs(wrapA(wy - a.yaw)) > 0.25) return true;
     if (a.fireCd > 0) return true;
@@ -1653,7 +1677,7 @@
     if (role === 'gunner') { const m = ai.mount && !ai.mount.user ? ai.mount : null; if (m) { if (hyp(m.x - a.x, m.z - a.z) < 1.5) { takeMount(a, m); return; } if (!a.hasGoal) setGoal(a, m.x - Math.sin(m.h) * 0.85, m.y, m.z - Math.cos(m.h) * 0.85, true); drive(a, ai, dt, 5.2); return; } ai.role = 'cover'; }
     if (role === 'rush' || role === 'heavy' || role === 'shield') {
       const stop = role === 'heavy' ? 11 : role === 'shield' ? 2.2 : (w ? w.ai.pref[0] : 5) + 1, sp_ = role === 'heavy' ? 1.9 : role === 'shield' ? 2.5 : 5.4;
-      ai.goalT -= dt; if (ai.see && d < stop) { clearGoal(a); } else if (ai.goalT <= 0 || !a.hasGoal) { ai.goalT = 0.5; const gx = ai.see ? tg.x : ai.lkx, gz = ai.see ? tg.z : ai.lkz, gy = ai.see ? tg.y : ai.lky; if (!a.hasGoal || hyp(a.goalX - gx, a.goalZ - gz) > 1.2) { setGoal(a, gx, gy, gz, true); a.arriveR = Math.max(1, stop - 1); } }
+      ai.goalT -= dt; if (ai.see && d < stop) { clearGoal(a); } else if (ai.goalT <= 0 || !a.hasGoal) { ai.goalT = 0.5; const gx = ai.see ? tg.x : ai.lkx, gz = ai.see ? tg.z : ai.lkz, gy = ai.see ? tg.y : ai.lky; if (!a.hasGoal || hyp(a.goalX - gx, a.goalZ - gz) > 1.2 || (!ai.see && a.arriveR > 1.5)) { setGoal(a, gx, gy, gz, true); a.arriveR = ai.see ? Math.max(1, stop - 1) : 1; } } // blind: walk on to where he was last seen (a heavy 10 m off behind a wall used to stand there for good)
       if (ai.see && (d < (w ? w.ai.pref[1] : 14) + 6 || role === 'heavy')) shootAt(a, ai, tg, dt); else { ai.ready = role === 'shield'; a.aiming = false; if (role === 'shield') { a.yaw += clamp(wrapA(Math.atan2(dx, dz) - a.yaw), -1.7 * dt, 1.7 * dt); } }
       drive(a, ai, dt, sp_); return; }
     if (role === 'flank') { // round the side first, then fight from cover
@@ -1803,7 +1827,7 @@
 
   /* ======================================================================= the combat HUD (DOM, 1280 x 720 logical px inside H.stage) + the touch buttons */
   const CSS = `
-  #gn-ui { position:absolute; inset:0; z-index:5; pointer-events:none; font-family:var(--body, Rubik, sans-serif); color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none; }
+  #gn-ui { position:absolute; inset:0; z-index:3; pointer-events:none; font-family:var(--body, Rubik, sans-serif); color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none; }
   #gn-ui[hidden] { display:none; }
   #gn-ui * { box-sizing:border-box; }
   #hhud.gn-on .hh-bl, #hhud.gn-on .hh-tr, #hhud.gn-on .hh-speed { display:none !important; }
@@ -1880,6 +1904,8 @@
   .gn-act kbd { display:grid; place-items:center; min-width:26px; height:26px; padding:0 6px; border-radius:13px; background:#fff; color:#111; font:700 13px/1 var(--body,sans-serif); } #gn-ui.touch .gn-act kbd { display:none; }
   .gn-act.off { opacity:.4; } .gn-act::after { content:''; position:absolute; left:0; top:0; bottom:0; width:var(--cd,0%); background:rgba(0,0,0,.6); }
   .gn-toast { position:absolute; left:0; right:0; top:150px; text-align:center; font-size:19px; font-weight:700; text-shadow:0 2px 5px #000; opacity:0; transition:opacity .2s; }
+  .gn-hint { position:absolute; left:50%; top:186px; transform:translateX(-50%); max-width:860px; padding:7px 16px; border-radius:18px; background:rgba(8,4,18,.8); box-shadow:inset 0 0 0 1px rgba(255,210,63,.55); font-size:18px; font-weight:700; line-height:1.3; text-align:center; white-space:nowrap; opacity:0; transition:opacity .3s; }
+  .gn-hint.on { opacity:1; } .gn-hint kbd { display:inline-block; min-width:22px; padding:1px 6px; margin:0 3px; border-radius:6px; background:#ffd23f; color:#111; font:800 14px/1.4 var(--body,sans-serif); text-align:center; }
   .gn-warn { position:absolute; left:0; right:0; top:236px; text-align:center; font:400 40px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:3px; color:#ff7a1a; text-shadow:0 2px 8px #000; opacity:0; }
   .gn-sub { position:absolute; left:50%; bottom:92px; transform:translateX(-50%); max-width:760px; padding:8px 18px; background:rgba(8,4,18,.74); border-radius:8px; font-size:21px; line-height:1.3; text-align:center; opacity:0; transition:opacity .15s; }
   .gn-sub.on { opacity:1; } .gn-sub b { margin-inline-end:8px; }
@@ -1903,6 +1929,7 @@
   #gn-ui.touch .gn-wp { right:112px; bottom:auto; top:172px; } #gn-ui.touch .gn-wp b { font-size:26px; } #gn-ui.touch .gn-wp small { display:none; } #gn-ui.touch .gn-wp .am { font-size:46px; margin-top:2px; } #gn-ui.touch .gn-wp .hint { display:none; }
   [dir="rtl"] #gn-ui.touch .gn-wp { right:auto; left:112px; text-align:left; } [dir="rtl"] #gn-ui.touch .gn-wp .heat { margin:6px auto 0 0; }
   #gn-ui.touch .gn-hp { left:760px; bottom:auto; top:138px; width:280px; } [dir="rtl"] #gn-ui.touch .gn-hp { left:240px; } #gn-ui.touch .gn-hp .nm { display:none; } #gn-ui.touch .gn-ab { display:none; } #gn-ui.touch .gn-acts { bottom:auto; top:290px; right:auto; left:22px; align-items:flex-start; }
+  #stage.compact #gn-ui .gn-hint { font-size:24px; max-width:1000px; } #gn-ui.touch .gn-hint, #stage.compact #gn-ui.touch .gn-hint { top:auto; bottom:31%; left:44%; white-space:normal; width:max-content; max-width:560px; font-size:22px; text-align:center; } #gn-ui.touch .gn-hint kbd { display:none; }
   #gn-ui.touch .gn-toast { top:200px; } #gn-ui.touch .gn-warn { top:250px; } #gn-ui.touch .gn-brk { top:172px; }
   /* touch: the subtitle box (the kit's line, or HGun's own without the kit) stays clear of the AIM and USE buttons */
   .gn-touch #lk-ui .lk-sub { left:44%; max-width:600px; } #gn-ui.touch .gn-sub, #stage.compact #gn-ui.touch .gn-sub { left:44%; max-width:600px; }
@@ -1924,7 +1951,7 @@
       <div class="gn-wp"><b></b><small></small><div class="am"><span></span><s></s></div><div class="fr"></div><div class="heat"><i></i></div><div class="hint"></div></div>
       <div class="gn-acts"></div>
       <div class="gn-use"><kbd>E</kbd><span></span><div class="p"><i></i></div></div>
-      <div class="gn-toast"></div><div class="gn-warn"></div><div class="gn-brk"></div><div class="gn-sub"><b></b><span></span></div>
+      <div class="gn-toast"></div><div class="gn-hint"></div><div class="gn-warn"></div><div class="gn-brk"></div><div class="gn-sub"><b></b><span></span></div>
       <div class="gn-down"><h2></h2><p></p><div class="gn-bar"><i></i></div></div><div class="gn-help"></div>
       <div class="gn-tb"><div class="gn-stick"><i></i></div>
         ${B('fire', 'fire', 1118, 566, 64)}${B('aim', 'aim', 984, 640, 46)}${B('reload', 'reload', 1232, 418, 42)}${B('weapon', 'weapon', 1128, 410, 42)}${B('nade', 'nade', 1002, 486, 42)}
@@ -1935,10 +1962,10 @@
     const $ = HUD.$ = { ret: q('.gn-ret'), hm: q('.gn-hm'), blk: q('.gn-blk'), wpN: q('.gn-wp b'), wpC: q('.gn-wp small'), am: q('.gn-wp .am'), amN: q('.gn-wp .am span'), amR: q('.gn-wp .am s'), fr: q('.gn-wp .fr'), hint: q('.gn-wp .hint'), heat: q('.gn-wp .heat'), heatI: q('.gn-wp .heat i'),
       hp: q('.gn-hp'), nm: q('.gn-hp .nm'), hpb: q('.gn-hp .hpb'), hpI: q('.gn-hp .hpb i'), arB: q('.gn-hp .ar'), arI: q('.gn-hp .ar i'), ab: q('.gn-ab'), abC: q('.gn-ab .c'), abN: q('.gn-ab .an'), abD: q('.gn-ab .ad'),
       crew: q('.gn-crew'), comp: q('.gn-comp'), compB: qa('.gn-comp b'), compI: qa('.gn-comp i'), compU: q('.gn-comp u'), marks: q('.gn-marks'), arcs: qa('.gn-arc'), vig: q('.gn-vig'), sup: q('.gn-sup'), low: q('.gn-low'), scope: q('.gn-scope'), fade: q('.gn-fade'), fl: q('.gn-fl'),
-      down: q('.gn-down'), downT: q('.gn-down h2'), downS: q('.gn-down p'), downB: q('.gn-down .gn-bar i'), use: q('.gn-use'), useT: q('.gn-use span'), useP: q('.gn-use .p i'), acts: q('.gn-acts'), toast: q('.gn-toast'), warn: q('.gn-warn'), help: q('.gn-help'), tb: q('.gn-tb'), stick: q('.gn-stick'), stickI: q('.gn-stick i') };
+      down: q('.gn-down'), downT: q('.gn-down h2'), downS: q('.gn-down p'), downB: q('.gn-down .gn-bar i'), use: q('.gn-use'), useT: q('.gn-use span'), useP: q('.gn-use .p i'), acts: q('.gn-acts'), toast: q('.gn-toast'), ahint: q('.gn-hint'), warn: q('.gn-warn'), help: q('.gn-help'), tb: q('.gn-tb'), stick: q('.gn-stick'), stickI: q('.gn-stick i') };
     SAY.el = q('.gn-sub'); SAY.bark = q('.gn-brk');
     const L = ['S', '', 'E', '', 'N', '', 'W', '']; $.compB.forEach((b, i) => { b.textContent = L[i] || '·'; });
-    HUD.c = {}; HUD.marks = []; HUD.arcs = [{ t: 0 }, { t: 0 }, { t: 0 }, { t: 0 }]; HUD.toastT = 0; HUD.helpT = 7; HUD.btn = {};
+    HUD.c = {}; HUD.marks = []; HUD.arcs = [{ t: 0 }, { t: 0 }, { t: 0 }, { t: 0 }]; HUD.toastT = 0; HUD.hintT = 0; HUD.helpT = 7; HUD.btn = {};
     // touch buttons: FIRE holds (and drags the view), AIM toggles, the rest are presses
     const tb = S.tb; for (const b of qa('.gn-b')) { const n = b.dataset.b === 'ab' ? 'ability' : b.dataset.b; HUD.btn[n] = b;
       const down = e => { if (!S) return; e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} b._pid = e.pointerId; b._x = e.clientX; b._y = e.clientY; Input.touchMode = true;
@@ -1977,6 +2004,7 @@
     // fades + flashes always run
     if (S.fadeT > 0) S.fadeT = Math.max(0, S.fadeT - rdt); setSty('fade', $.fade, 'opacity', (clamp(S.fadeT / 0.25, 0, 1) * (S.fadeK || 1)).toFixed(2)); if (S.flash > 0) S.flash = Math.max(0, S.flash - rdt); setSty('fl', $.fl, 'opacity', (clamp(S.flash / 0.22, 0, 1) * 0.35).toFixed(2));
     if (HUD.toastT > 0) { HUD.toastT -= rdt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
+    if (HUD.hintT > 0) { HUD.hintT -= rdt; if (HUD.hintT <= 0 || S.wiped) { HUD.hintT = 0; $.ahint.classList.remove('on'); } } // the arena's hint pill ($.hint is the weapon panel's ammo line)
     SAY.update(rdt);
     if (!a) return;
     const d = a.mount ? a.mount.slot.d : a.w, s = a.mount ? a.mount.slot : curSlot(a), peace = S.peace;
@@ -2034,8 +2062,8 @@
 
   /* ======================================================================= the session: open / frame / close, and the arena-facing API */
   const ROLE = { // defaults per AI role
-    rush: { hp: 70, w: ['KITE', 'BRUTUS 12', 'VESPER 9'] }, cover: { hp: 85, w: ['ARAK-15', 'KITE'] }, flank: { hp: 80, w: ['KITE'] }, sniper: { hp: 70, w: ['LONGSHOT'] }, heavy: { hp: 420, armor: 160, w: ['HAMSA'] },
-    shield: { hp: 130, w: ['VESPER 9'] }, guard: { hp: 85, w: ['ARAK-15'] }, patrol: { hp: 80, w: ['VESPER 9', 'KITE'] }, gunner: { hp: 90, w: ['ARAK-15'] } };
+    rush: { hp: 70, w: ['KITE', 'BRUTUS 12', 'VESPER 9'] }, cover: { hp: 85, w: ['ARAK-15', 'KITE'] }, flank: { hp: 80, w: ['KITE'] }, sniper: { hp: 70, w: ['LONGSHOT'] }, heavy: { hp: 420, armor: 160, w: ['HAMSA'], dmgK: 0.65 /* a wall of lead to keep you down, not a one-man wipe (play-01: 60 % of all damage) */ },
+    shield: { hp: 130, w: ['VESPER 9'], dmgK: 0.6 /* one-handed behind the shield: slow and hard to drop, not a damage dealer */ }, guard: { hp: 85, w: ['ARAK-15'] }, patrol: { hp: 80, w: ['VESPER 9', 'KITE'] }, gunner: { hp: 90, w: ['ARAK-15'] } };
   const _noBtn = [];
   function groundAt(x, z, y) { const sp = S.sp; let g = sp.ground(x, z, y === undefined || y === null ? 0.3 : y + 0.3); if (g === null) g = sp.ground(x, z); return g === null ? (y || 0) : g; }
   function addMemberA(m) {
@@ -2055,7 +2083,7 @@
     const looks = (isLAKind(base) && HModels.LA_VARIANTS && HModels.LA_VARIANTS[base]) || 6; // the cast deals a kind's looks by seed: use them all, neighbours differ
     const rig = o.rig || enemyRig(base, n % Math.min(12, looks), o.opts || kopts || (role === 'heavy' ? { heavy: true } : role === 'shield' ? { shield: true } : null));
     const a = newActor({ kind, tag: o.tag, team: 1, faction, rig, x, y, z, h: o.h || 0, hp: Math.round((o.hp || R.hp) * G.diff.hp), armor: o.armor === undefined ? (R.armor || 0) : o.armor, hostile: o.hostile, sleep: o.sleep, spawn: o });
-    if (o.id) a.id = o.id; a.ownRig = !o.rig; a.ai = enemyBrain(a, role, o); setSlots(a, [W[o.weapon] ? o.weapon : R.w[n % R.w.length]]);
+    if (o.id) a.id = o.id; a.ownRig = !o.rig; a.ai = enemyBrain(a, role, o); a.dmgK = o.dmgK || R.dmgK || 1; setSlots(a, [W[o.weapon] ? o.weapon : R.w[n % R.w.length]]);
     if (role === 'heavy' && !rig._gnLA) rig.group.scale.setScalar(1.13); else rig.group.scale.setScalar(1);
     if (role === 'shield') { const sh = propModel('shield'); if (sh) { sh.position.set(0.1, 0.72, 0.42); rig.group.add(sh); a.shield = sh; } }
     if (role === 'gunner' && o.mount) a.ai.mount = o.mount;
@@ -2065,7 +2093,9 @@
   function fromPt(p) { if (!p) return null; if (Array.isArray(p)) return p.length >= 3 ? { x: p[0], y: p[1], z: p[2] } : { x: p[0], z: p[1] }; return p; }
   function wavesTick(dt) { if (!S.queue.length) return; let alive = 0; for (const e of S.enemies) if (e.alive) alive++;
     for (let i = 0; i < S.queue.length; i++) { const w = S.queue[i]; if (w.delay > 0) { w.delay -= dt * (G.T.fast ? 6 : 1); continue; } w.t -= dt; if (w.t > 0 || alive >= S.cap.enemies || S.rigCount - poolFree() >= S.cap.rigs - S.members.length) continue;
-      const o = Object.assign({}, w.list.shift()); if (!o.tag && w.tag) o.tag = w.tag; if (w.from && w.from.length && (o.x === undefined || o.z === undefined)) { // a spawn point: prefer one the camera does not see
+      let qi = 0; while (qi < w.list.length && w.list[qi].solo && S.enemies.some(e => e.alive && e.ai && e.ai.role0 === w.list[qi].ai)) qi++; // a solo entry (one heavy at a time) waits while one of his role is up; the rest of the wave goes past him
+      if (qi >= w.list.length) continue;
+      const o = Object.assign({}, w.list.splice(qi, 1)[0]); if (!o.tag && w.tag) o.tag = w.tag; if (w.from && w.from.length && (o.x === undefined || o.z === undefined)) { // a spawn point: prefer one the camera does not see
         let best = null, bs = -1e9; for (let k = 0; k < w.from.length; k++) { const p = fromPt(w.from[(w.n + k) % w.from.length]), y = p.y === undefined ? groundAt(p.x, p.z) : p.y, sc = (onScreen(p.x, y + 1, p.z) ? -50 : 0) - k * 3 - (hyp(p.x - S.cur.x, p.z - S.cur.z) < 8 ? 40 : 0); if (sc > bs) { bs = sc; best = p; } }
         w.n++; o.x = best.x + rr(-0.6, 0.6); o.z = best.z + rr(-0.6, 0.6); if (best.y !== undefined) o.y = best.y; if (o.h === undefined) o.h = best.h === undefined ? Math.atan2(S.cur.x - o.x, S.cur.z - o.z) : best.h; }
       const a = spawnA(o); alive++; w.t = w.gap; if (!o.sleep && !o.path && o.hostile !== false && !a.enter) alertActor(a, S.cur); if (!w.list.length) { S.queue.splice(i, 1); i--; } } }
@@ -2099,8 +2129,21 @@
     if (S.wiped) { S.wipeT -= dt; if (S.wipeT <= 0 && !S.wipeSent) { S.wipeSent = true; S.retries++; emit('wipe', S.cur, {}); if (S !== ses) return; } if (S.wiped && S.wipeT < -3.5 && S.snap) { restore(); } }
     for (let i = 0; i < S.actors.length; i++) poseActor(S.actors[i], dt);
   }
+  /* ---- the sniper's glint (play-01): a lens flash on his scope for as long as he lines up a shot (a.glint = the telegraph left); with the beep in shootAt */
+  let _glTex = null;
+  function glintTex(T) { if (_glTex) return _glTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.16, 'rgba(255,244,214,0.95)'); g.addColorStop(0.42, 'rgba(255,206,130,0.28)'); g.addColorStop(1, 'rgba(255,180,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = 'rgba(255,250,232,0.8)'; x.fillRect(0, 31, 64, 2); x.fillRect(31, 6, 2, 52); _glTex = new T.CanvasTexture(c); return _glTex; }
+  function glintTick(dt, cam) { const L = S.glints; let n = 0;
+    for (const e of S.enemies) { if (!(e.glint > 0)) continue; e.glint -= dt; if (!e.alive || n >= 3) continue; let sp = L[n];
+      if (!sp) { const T = S.H.T; sp = L[n] = new T.Sprite(new T.SpriteMaterial({ map: glintTex(T), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); sp.renderOrder = 5; sp.userData.rlSkip = true; sp.userData.lkNoCast = true; }
+      if (sp.parent !== S.scene) S.scene.add(sp);
+      const ey = eyeY(e), d = hyp(e.x - cam.position.x, ey - cam.position.y, e.z - cam.position.z), pulse = 0.75 + 0.4 * Math.abs(Math.sin(S.rtime * 11));
+      sp.position.set(e.x + Math.sin(e.yaw) * 0.5, ey + 0.03, e.z + Math.cos(e.yaw) * 0.5); sp.scale.setScalar(Math.max(0.45, d * 0.032) * pulse); sp.visible = true; n++; }
+    for (let i = n; i < L.length; i++) L[i].visible = false; }
   function post(dt, cam) { // after the camera: effects, the look, the HUD, the listener
     if (!S) return; const H = S.H; SND.cam = cam;
+    try { glintTick(dt, cam); } catch (e) {}
     try { S.fx.update(dt, cam); } catch (e) {}
     const L = S.look; if (L) { try { if (L.update) L.update(dt, cam); const li = L.interior; if (li) { if (li.exposure !== undefined) S.int.exposure = li.exposure; if (li.grade !== undefined) S.int.grade = li.grade; if (li.bloomTh !== undefined) S.int.bloomTh = li.bloomTh; } } catch (e) {} }
     hudUpdate(dt);
@@ -2143,7 +2186,7 @@
     if (S) G.close(); o = o || {}; H = H || window.Heist; if (!H || !H.T || !window.HModels) return false; const T = H.T; scratch(T); mcReset(H); SND.reset(); SND.cam = H.camera; SND.mute = false;
     let sp = o.space; if (!sp) { sp = makeSpace(); sp.bounds(-60, -60, 60, 60); } if (!sp.baked) sp.done();
     const q = CAP[o.quality] ? o.quality : CAP[H.q] ? H.q : 'high', scene = o.scene || new T.Scene();
-    S = { H, o, scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [],
+    S = { H, o, scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [], easeK: 1, glints: [],
       rigPool: {}, rigCount: 0, seedN: 0, castP: { die: laPose('dieBack') && laPose('dieFront') && laPose('dieRight') && laPose('dieLeft') && laPose('dieKnees'), stag: laPose('stagger') }, stats: { shots: 0, hits: 0, kills: { total: 0 }, headshots: 0, downs: 0, revives: 0, score: 0 }, retries: 0,
       hud: { block: 0, hitM: 0, hitHead: false, killM: 0, killHead: false, hurt: 0, nadeT: 0, downT: 0, sniperT: 0, sniperA: null, dirty: true },
       cam: { yaw: 0, pitch: PITCH0, side: 1, sideK: 1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
@@ -2180,6 +2223,7 @@
     try { for (const a of S.members) if (a.mine) disposeRig(a.rig); for (const k in S.rigPool) { for (const r of S.rigPool[k]) disposeRig(r); S.rigPool[k].length = 0; } } catch (e) {}
     try { for (const pj of S.projs) if (pj.loop) { try { pj.loop.stop(0.05); } catch (e) {} } for (const k in S.projMesh) for (const m of S.projMesh[k]) if (m.parent) m.parent.remove(m); for (const p of S.pickups) if (p.g.parent) p.g.parent.remove(p.g); for (const b of S.barrels) if (b.g.parent) b.g.parent.remove(b.g); for (const m of S.mounts) if (m.own && m.model && m.model.parent) m.model.parent.remove(m.model); } catch (e) {}
     try { if (S.fx) { if (S.fx.kit) { S.fx.clear && S.fx.clear(); S.fx.dispose && S.fx.dispose(); } else S.fx.dispose(); } } catch (e) {}
+    try { for (const g of S.glints) { if (g.parent) g.parent.remove(g); g.material.dispose(); } S.glints.length = 0; } catch (e) {}
     try { S.sp.session = null; S.sp.dyn.length = 0; for (const c of S.sp.cover) c.taken = null; } catch (e) {}
     try { if (H.interior === S.int) { H.interior = S.prevInt; H.state = S.prevInt ? 'interior' : (S.prevState === 'interior' ? 'play' : S.prevState || 'play'); } } catch (e) {}
     try { if (document.pointerLockElement === H.canvas && !S.prevInt) { /* the next owner decides */ } } catch (e) {}
@@ -2194,6 +2238,11 @@
   G.spawn = o => (S ? spawnA(o) : null);
   G.wave = (list, o) => { if (!S) return 0; o = o || {}; S.queue.push({ list: (list || []).map(q => Object.assign({}, q)), tag: o.tag || null, delay: o.delay || 0, from: o.from || null, gap: o.gap === undefined ? 0.45 : o.gap, t: 0, n: 0 }); return list.length; };
   G.count = tag => (S ? countTag(tag === undefined ? null : tag) : 0);
+  /* fairness knobs for the arenas (play-01): ease(k) scales everything the enemies do to the crew (1 = as built; the arena eases after
+     repeated wipes of one wave and puts it back for the next); hint(html, secs) shows one line (with <kbd>) on the HUD, null clears it */
+  G.hurry = (tag, s) => { if (!S) return 0; let m = 1e9; for (const w of S.queue) if (w.tag === tag) m = Math.min(m, w.delay); if (m === 1e9) return 0; const sh = Math.max(0, m - (s || 0)); for (const w of S.queue) if (w.tag === tag) w.delay -= sh; return sh; }; // queued waves of a tag held with a long delay: the first goes now (s later), the rest keep their spacing
+  G.ease = k => { if (!S) return 1; if (k !== undefined) S.easeK = clamp(+k || 1, 0.3, 1); return S.easeK; };
+  G.hint = (html, secs) => { if (!S || !HUD.$) return; const h = HUD.$.ahint; if (!html || S.o.hud === false) { HUD.hintT = 0; h.classList.remove('on'); return; } h.innerHTML = html; h.classList.add('on'); HUD.hintT = secs || 9; };
   G.zone = (box, fn, o) => { if (!S) return null; o = o || {}; const zn = { box, r: !Array.isArray(box) && box && box.r ? box.r : 0, fn, once: !!o.once, tag: o.tag || null, inside: false }; S.zones.push(zn); return { remove() { if (!S) return; const i = S.zones.indexOf(zn); if (i >= 0) S.zones.splice(i, 1); } }; };
   G.objective = o => { if (!S) return; S.objArg = o || null; if (!o) S.obj = null; else if (o.at) { const p = o.at; S.obj = Array.isArray(p) ? { x: p[0], y: p[1], z: p[2], at: true, r: o.r || 1.0 } : { x: p.x, y: p.y || 0, z: p.z, at: true, r: o.r || 1.0 }; } else S.obj = null;
     if (S.o.hud !== false && window.HHud && HHud.setObjective) { try { HHud.setObjective(o ? o.title || '' : '', o ? objLines(o.lines) : []); } catch (e) {} } };
