@@ -604,7 +604,9 @@
       try { HLA.setTime(preset, 0); } catch (e) {}
       this.holdBlack(); this.syncT();
       let ok = false;
-      try { ok = R.open(H, Object.assign({ world: W, quality: H.q, onDone: r => { if (run !== this.run) return; this.bank(cp, r, 'ride'); HHud.fade(1, 0.6); this.at(this.k(0.7), () => { this.cur = null; try { R.close(); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); } }, opts)); } catch (e) { console.error(e); ok = false; }
+      // a wreck (the wash): the story's fail card, then HRide's own reset to its last checkpoint (autoReset a beat after the card)
+      const onEvent = e => { if (run !== this.run || !e || e.type !== 'wreck' || (e.who && e.who !== 'player')) return; this.failCard('wreck', null); };
+      try { ok = R.open(H, Object.assign({ world: W, quality: H.q, onEvent, autoReset: 2.8, onDone: r => { if (run !== this.run) return; this.bank(cp, r, 'ride'); HHud.fade(1, 0.6); this.at(this.k(0.7), () => { this.cur = null; try { R.close(); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); } }, opts)); } catch (e) { console.error(e); ok = false; }
       if (!ok) { try { R.close(); } catch (e) {} this.holdBlack(); this.holdCard(cp, 5, () => this.finish(cp)); return; }
       this.modOpened(cp, R);
     },
