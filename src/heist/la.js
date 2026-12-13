@@ -102,7 +102,7 @@
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, {
     la_sign: 'ORCHID HILLS', la_ship: 'GOLDEN PELICAN', la_port: 'נמל סן פליקנו', la_air: 'נמל התעופה ואן דורה', la_wheel: 'גלגל השמש',
-    la_stadium: 'הקערה', la_99: 'כביש 99', la_7: 'כביש 7', la_wash: 'הוואדי', la_downtown: 'דאונטאון', la_obs: 'המצפה',
+    la_stadium: 'הקערה', la_99: 'כביש 99', la_7: 'כביש 7', la_wash: 'הוואדי', la_downtown: 'מרכז העיר', la_obs: 'המצפה',
     la_loading: 'בונים את לוס אנג׳לס… {n}%',
   });
   Object.assign(I18N.en, {
