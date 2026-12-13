@@ -16,7 +16,8 @@
      orchid (orchid)   HOrchid (its own disguise / combat rigs)
      lift (lift)       HSky4 seg 'lift'
      escape (escape)   HSky4 seg 'escape'
-     outro (outro)     the port film at dawn, then the deck of the GOLDEN PELICAN: the POD opens, the Director's PA
+     outro (outro)     first light on the GOLDEN PELICAN's deck (NESHER parked where HSky4 set her down): the POD opens,
+                       the Director's PA (crewstory4b.js)
      results           #hresults (class c4-res) over the last deck shot
    Between steps: a card (local clock + the step's name) and a short he + en dialogue bridge, on an HLA film where it
    helps (yard: the wash at golden hour, tower: downtown at dusk, orchid: the hills at night) or over black.
@@ -54,9 +55,9 @@
    DIFFERENCES FROM THE SPEC / THE SKY CONTRACT (what callers must know)
    - The meet of step 1 is at the terminal's landside kerb (2381, 1532), where HRide's cruise starts, not on the apron:
      the van in the meet stands exactly where HRide's own van appears.
-   - HSky4 is coded to the contract (open(H, { seg, crew, aboard, seat, quality, seen, onEvent, onDone, onFail }) ->
-     bool, close(), stop(), active, seg, setQuality, T); the story closes it after onDone and frees the map only at
-     its own stop() (HLA.stop() runs in Heist.stop()). Without HSky4 each air step is a holding card.
+   - HSky4 is called with the contract's opts (open(H, { seg, crew, aboard, seat, quality, seen, onEvent, onDone, onFail })
+     -> bool, close(), stop(), active, seg, setQuality, T) plus the join's podHp and titled (below); the map is freed only
+     at the story's stop() (HLA.stop() runs in Heist.stop()). Without HSky4 each air step is a holding card.
    - Takedowns by faction add HGun kills (garage excluded: the range's cardboard is not a gang), HRide wash kills (all
      Jackals) and HSky4 kills / HFly groundKills; air kills from HSky4 kills.air or HFly airKills.
    - The free-roam marker for mission 4 lives in crewstory.js (m4Pt on the beach boulevard pavement, label 4), next to
@@ -68,7 +69,30 @@
    - The outro deck: HLA's ship deck renders as water round the 'ship' pad (la.js, not this lane's file), so the story lays
      its own deck plate (42 x 31.8 m, the H marking) on the pad for the outro; it stays under the results and goes with
      the other props at the next black hold / stop().
-   - lastResult (the results object: score, time, stats, medal, steps) is kept on HCrewStory4 for tests / the menu. */
+   - lastResult (the results object: score, time, stats, medal, steps) is kept on HCrewStory4 for tests / the menu.
+
+   JOIN (the sky lane merged: HSky4 plays the four air steps inside the story; what changed here, what callers must know)
+   - index.html loads src/heist/sky4.js after garage.js and before crewstory4.js (heist.js's teardown list had HSky4).
+   - openSky(cp) passes, beyond the contract: podHp (escape only, the save's stats.podHp when a continue starts at
+     'escape'; inside one page HSky4 carries the lift's POD over itself) and titled: true for heli / war / escape (HSky4
+     then skips its own opening title card at a fresh start: the story's bridge card already named the step), false for
+     'lift' (the lift has no story bridge: HSky4's "THE ORCHID · 23:40" card is its title). aboard: heli ido / hadar /
+     gefen / dolev, lift ido / hadar, else all six (HSky4 does not read it: who rides is fixed per checkpoint). seat 'pilot'.
+   - The end of an air step: HSky4 fades to black itself (finish(): 1.1 s), closes with { black: true } and then calls
+     onDone; the story's onDone sees HSky4 closed (S.active false) and goes straight to holdBlack -> the next bridge (no
+     second fade, no frame of the city between). If HSky4 were still open the old 0.5 s fade + close({ black }) runs.
+   - closeMods() (quit, goto, stop) closes HSky4 with { black: true } as well (was undefined: a 0.4 s fade-in of the map).
+   - Fail cards: HSky4's kinds are crash / timeout / podLost / friendLost; 'friendLost' in airwar reads "Sunny's garage
+     fell" (c4_f_garage, the convoy job's garage: the only friend that can be lost there). With onFail HSky4 shows no card;
+     the story's card retries through HSky4's retry() after 2.4 s (or Enter / Space / tap).
+   - river: HRide's { type: 'wreck' } event for the player's vehicle shows the story's 'wreck' card (retry null: the card
+     only reports) and HRide's own autoReset (2.8 s, a beat after the card) puts the pickup back at its last checkpoint.
+     Before the join a wreck in the wash reset silently.
+   - CLOCK escape is 23:55 (was 00:10): the escape leaves THE ORCHID straight after the lift (23:40 + ~2 min).
+   - The step's 'dogfight' comes from HSky4's { type: 'phase', phase: 'dogfight' }. The checkpoints heli / war / lift /
+     escape restore through the same openSky: the bridge film, then HSky4 at the segment's first checkpoint (liftoff /
+     war / strain / canyon); HSky4's inner checkpoints (gates, jobs, free, towers ...) are not saved (a continue restarts
+     the segment), as in the spec's checkpoint list. */
 (function () {
   'use strict';
 

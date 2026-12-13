@@ -21,10 +21,12 @@
      the meet (singles / two-shots / the group), boarding the van, the van driving off -> 'cruise'.
    - bridge(cp, then): a short film for every checkpoint between two modules (yard: the drive to the yard at 17:00; river:
      Tooth on the Jackals' radio over the wash; tower: the reveal of COBRA TOWER at sunset, a long crane-up; heli: NESHER on
-     the pad at dusk, Ido in the cockpit; war: nightfall, the gangs' war seen from the air (HLA.skirmish); orchid: the hills
-     at 23:00; lift: NESHER over the open greenhouse; escape: the city at night with the POD under NESHER).
-   - outro: first light at the port, NESHER on the GOLDEN PELICAN's deck, the POD opens (cash, gold, the Director's film
-     reels), Sunny's cut, the Director on the reels' speaker (the hook), "to be continued", then results.
+     the pad in the golden hour, Ido in the cockpit; war: nightfall, the gangs' war seen from the air (HLA.skirmish), radio
+     only; orchid: NESHER drifting up the canyon after the drop, the hills at 23:00; lift: none (HSky4's own card);
+     escape: NESHER over THE ORCHID at 23:55 with the POD under her).
+   - outro: first light at the port, NESHER parked on the GOLDEN PELICAN's pad since the night, the crew comes out, the POD
+     opens (cash, gold, the Director's film reels), Sunny's cut, the Director on the reels' speaker (the hook), "to be
+     continued", then results.
    - results(): #hresults.c4-res redesigned (he + en, desktop + phone): the crew, the time, accuracy, takedowns by faction,
      air kills, the POD's condition, the range medal, retries, score / best, and the take as a ledger (Sunny's cut, Gefen's
      debt, the interest, the camel, what is left, per head); buttons menu / free roam.
@@ -55,8 +57,9 @@
    - All films run on the HLA map (HLA.world) through the story's map interior; with no map they fall back to the old
      cards of crewstory4.js (holdCard / bridge over black). No arena, no extra textures: assets/m4/ is not used.
    - The outro replaces the frame's deck() scene (a plate + NESHER + the POD prop of HLAKit, deckPlate() is reused).
-   - Frame strings no longer used (they repeated what a module says): c4_w*, c4_t7..t9, c4_h1/h2, c4_o*, c4_l*, c4_d1..d12.
-     Still used: c4_y1..y6 (yard), c4_t1..t6 (tower), c4_v1..v3 (war), c4_e1..e6 (escape).
+   - Frame strings no longer used (they repeated what a module says): c4_w*, c4_t7..t9, c4_h1/h2, c4_o*, c4_l*, c4_d1..d12,
+     c4_v1..v3 and c4_e2 / e3 (the join: HSky4 says them). Still used: c4_y1..y6 (yard), c4_t1..t6 (tower), c4_e1, c4_e4..e6
+     (escape).
    - DOF (HReal.cine) is off in singles by default (bokeh smeared the hills' bright road lines and missed the subject at
      near 0.25); spec.dof turns it on for a shot.
    - Close shots set camera.near to 0.1-0.4 (the map's own near is 1); the story restores near / far / fov at every
@@ -67,6 +70,26 @@
    - Lines are HLAKit.say lines; the speaker's 'talk' blend and the listeners' head turns are the story's (HModels poses).
    - la.js (not mine): the hillside letters sign (LM.sign) sits in a notch behind a ridge (z -2770, 450 m): from the basin it is
      hidden, so the opening shows it from high up.
+
+   JOIN (the sky lane merged; every bridge lined up with the module before it and HSky4's own opening: no line said twice,
+   no double fade, NESHER where the last module left her)
+   - tower -> heli: TWR.h is +PI/2 (HTower's NESHER_AT and HSky4's liftoff: the nose to +x; the bridge had her at -PI/2).
+     br_heli runs at 'golden' (was 'dusk'; HSky4's liftoff / gates are golden) and its two windscreen shots carry exp 2.1.
+   - cut(spec) takes exp: it multiplies the map interior's exposure for that shot (high / med through the post pass; low
+     reads renderer.toneMappingExposure, which mapTick also sets); the next cut without exp is back at the preset's.
+   - heli -> war: br_war is radio chatter only (c4f_bw1..bw4) over the chase and the gangs' war; HSky4's 'war' film says
+     the war / the three jobs (sk_w1 / w2 / w4), so c4_v1..v3 are gone.
+   - war -> orchid: br_orchid opens on NESHER drifting up the canyon from (-641, 240, -2318) to (-660, 318, -2436), after
+     HSky4's 'drop' film, towards the 'leave' point of HOrchid's approach film (-664, 304, -2448); every c4f_bo line is a
+     radio line (the four are on the ground, Ido and Hadar in the air).
+   - orchid -> lift: no film (br_lift removed; bridge('lift') calls then() at once while HSky4 is loaded): HOrchid's hook /
+     finale ends on NESHER over the roof, HSky4's 'roof' film and its card follow.
+   - lift -> escape: br_escape is over THE ORCHID (NESHER, the POD slung, from (-702, 384, -2588) to (-671, 395, -2606),
+     heading 0.9 -> -0.23, night) with c4_e1, c4_e4..e6; HSky4's sk_x1 says where the ship is (c4_e2 / e3 cut).
+   - escape -> outro: parked mode whenever HSky4 is loaded: NESHER stands on the pad and the POD on the deck (HSky4's
+     set-down + 'deck' film ended the night); the outro opens at first light with Sunny on the radio (c4f_oj1..oj3), the
+     door opens, the six come out (c4f_oj4 / oj5), then the POD scene as before. No rotor / turbine loops, rpm 0. Without
+     HSky4 the old arrival plays (NESHER flies in with the POD slung, c4f_od1..od3).
 */
 (function () {
   'use strict';

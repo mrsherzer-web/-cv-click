@@ -171,6 +171,16 @@
      HELICOPTER DOWN warning (it stood 4 s into every retry), and on a touch screen the heading tape and the hull / seat
      row slide into the gap between HHud's objective panel and the radar when the panel would lie under them. All
      noted in their headers.
+   Join (the story's HCrewStory4 around it):
+   - Added opts.titled: with it a fresh 'start' of takeoff / airwar / escape skips HSky4's own opening title card
+     (sk_tkCard / sk_awCard / sk_esCard; the story's bridge card named the step). Retries, goto and the inner cards (gates,
+     dogfight, canyon, towers, wash, port) are unchanged; lift keeps its card (the story passes titled false there).
+   - The segment's last film holds its last frame while its lines are still being said and stays on through finish()'s
+     fade: film(name, dur, fn, lines, { hold, last }) — airwar's 'drop' and escape's 'deck' (hold 10 s). Before, the
+     flight HUD came back for the last lines (2-8 s of the chase camera between the film and the story's next scene).
+     When the film was seen (opts.seen) the old quiet() wait runs.
+   - sk_r8 (Gefen, in the lift's banter) is a callback to the bounced cheque of the story's orchid bridge: its old line
+     told the same membership joke again.
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
@@ -384,14 +394,18 @@
   /* ======================================================================= films */
   function seenHas(name) { const s = K.o.seen; if (!s) return false; if (s === true) return true;   // the story passes a boolean (this checkpoint seen before)
     if (Array.isArray(s)) return s.indexOf(name) >= 0; if (s instanceof Set) return s.has(name); return !!s[name]; }
-  function* film(name, dur, fn, lines) {
+  // opt (join): { hold: s } keeps the last frame on while the film's lines are still being said (up to s more seconds);
+  // { last: true } leaves the film camera on at the end (no flash of the HUD back before finish()'s fade: the segment's last film)
+  function* film(name, dur, fn, lines, opt) {
     if ((seenHas(name) || K.films.indexOf(name) >= 0) && !K.forceFilm) return false;   // once per open: a retry does not play it again
     const fl = F(); K.film = { name, t: 0, dur, skip: false }; K.films.push(name); emitEv({ type: 'film', name, state: 'start' });
     fl.freeze(true); fl.hud(false); ui.film(true); tip(null); ui.skip(true, () => { if (K && K.film) K.film.skip = true; });
     K.filmCam = (dt, cam) => { if (!K || !K.film) return; try { fn(sat(K.film.t / K.film.dur), cam, K.film.t); } catch (e) { console.error('HSky4 film', name, e); } }; fl.cam(K.filmCam);
     if (lines) talk(lines);
-    while (K.film && K.film.t < dur && !K.film.skip) { K.film.t += K.dt * fastK(); yield; }
+    const hold = (opt && opt.hold) || 0;
+    while (K.film && !K.film.skip && (K.film.t < dur || (talking() && K.film.t < dur + hold))) { K.film.t += K.dt * fastK(); yield; }
     const skipped = !!(K.film && K.film.skip); if (skipped) talkClear();
+    if (opt && opt.last && K.film) { ui.skip(false); emitEv({ type: 'film', name, state: 'end', skipped }); return true; }
     endFilm(); emitEv({ type: 'film', name, state: 'end', skipped }); return true;
   }
   function endFilm() { if (!K || !K.film) return; K.film = null; K.filmCam = null; const fl = F(); if (fl && fl.active) { fl.cam(null); fl.freeze(false); fl.hud(true); } ui.film(false); ui.skip(false); }
@@ -981,8 +995,8 @@
     yield* until(() => K.flags.dropped);
     K.dropped = GROUND4.slice(); for (const id of GROUND4) { const g = rigOf(id).group; K.standing[id] = { x: g.position.x, y: g.position.y, z: g.position.z, h: g.rotation.y, pose: id === 'dolev' ? 'wave' : id === 'yoav' ? 'point' : 'rifle', face: [-700, -2580] }; }
     fl.freeze(false); fl.objective(null);
-    yield* film('drop', 9, filmDrop, [['yoav', 'sk_c18'], ['ido', 'sk_c19'], ['dolev', 'sk_c20'], ['nehorai', 'sk_c21'], ['sunny', 'sk_c22', R]]);
-    yield* quiet(10);
+    const dropFilm = yield* film('drop', 9, filmDrop, [['yoav', 'sk_c18'], ['ido', 'sk_c19'], ['dolev', 'sk_c20'], ['nehorai', 'sk_c21'], ['sunny', 'sk_c22', R]], { hold: 10, last: true });
+    if (!dropFilm) yield* quiet(10);
     finish({ dropped: K.dropped.slice(), jobs: K.jobOrder.slice() });
   };
   function filmDrop(k, cam) {
@@ -1367,8 +1381,8 @@
       K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; escObj('sk_o_port', [], Object.assign([{ t: tx('sk_o_deckL') }], { mark: [DECK.x, DECK.y + 2, DECK.z] })); } yield; }
     tip(null); fl.objective(null); fl.autopilot(null); deckMark(false);
     sfx('shipHorn', { x: DECK.x + 70, y: DECK.y + 30, z: DECK.z }); music('la_dawn', 1);
-    yield* film('deck', 9, filmDeck, [['dolev', 'sk_dk3'], ['sunny', 'sk_dk4', R], ['gefen', 'sk_dk5'], ['ido', 'sk_dk6']]);
-    yield* quiet(10);
+    const deckFilm = yield* film('deck', 9, filmDeck, [['dolev', 'sk_dk3'], ['sunny', 'sk_dk4', R], ['gefen', 'sk_dk5'], ['ido', 'sk_dk6']], { hold: 10, last: true });
+    if (!deckFilm) yield* quiet(10);
     LAST_POD = fl.sling.hp || LAST_POD;
     finish({ podHp: +(K.flags.deliveredHp !== undefined ? K.flags.deliveredHp : fl.sling.hp).toFixed(3), delivered: true, director: 'fled' });
   };
