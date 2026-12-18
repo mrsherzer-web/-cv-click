@@ -626,6 +626,8 @@
     if (o.q && o.q !== 'high') for (const gn of [rig.guns && rig.guns.L, rig.guns && rig.guns.R, rig.chin]) if (gn) { if (gn.body) gn.body.castShadow = false; if (gn.bar) gn.bar.castShadow = false; }
     // on low the cockpit's panel, sticks and collectives draw only within 24 m (90 m above): 3 draws behind the glass in the chase view
     if (rig.detail) rig.detailR = o.q === 'low' ? 24 : 90;
+    // mission 4's HD hull (hd4.js) when its asset is loaded; without it the rig stays as built
+    try { if (window.HHD4 && HHD4.ready && !o.standIn) HHD4.dress(kind, rig, { q: o.q }); } catch (e) { /* the procedural rig flies */ }
     return rig;
   };
 

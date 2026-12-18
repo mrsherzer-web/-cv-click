@@ -281,7 +281,7 @@
       const tick = () => { if (prog) { try { prog(clamp(0.25 * (smallN ? small / smallN : 1) + 0.75 * laK, 0, 1)); } catch (e) {} } };
       const jobs = [];
       const add = p => { smallN++; jobs.push(Promise.resolve(p).catch(e => { console.error(e); return false; }).then(v => { small++; tick(); return v; })); };
-      for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(M.load(H)); } catch (e) { console.error(e); } } }
+      for (const k of ['HHD', 'HReal', 'HHD4']) { const M = window[k]; if (M && M.load) { try { add(M.load(H)); } catch (e) { console.error(e); } } }
       for (const f of ['crew3_faces.jpg', 'crew4_card.jpg']) add(new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(true); im.src = 'assets/' + f; }));
       jobs.push((async () => {
         try {
