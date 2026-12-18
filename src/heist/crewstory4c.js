@@ -14,9 +14,11 @@
       Each cut sits at a step boundary, after go() has closed the last module and held black (the player has no control; the
       Heist loop renders nothing and stops time while a cut is up). Skippable: HHud's skip button, Enter / Space on it, or Esc.
       A hidden tab freezes the cut; it continues when the page is back (a lost window focus alone does not: the cut runs on).
-      The mission music is NOT ducked (the files are silent; the score carries the cut). A cut plays once per browser: played
-      to its end or skipped by the player, it is written to localStorage kotc_crew4_cuts and never shown again (continue / retry
-      / replay go straight to the in-engine film); a cut the game itself closed (quit mid-cut) is not written.
+      The mission music is NOT ducked (the files are silent; the score carries the cut). A cut plays once per RUN of the
+      mission: played to its end or skipped by the player, it is written into the run's save (HCrewStory4.save.cuts, kept in
+      kotc_crew4_cp with the checkpoint), so a retry, a flight's sub-checkpoint restart and quit + continue never show it again;
+      a fresh start (no save, or "start over" on the continue card) has an empty list and shows every cut again. A cut the game
+      itself closed (quit mid-cut) is not written. (The old per-browser list kotc_crew4_cuts is no longer read and is removed.)
       The files are lazy: the <video> element only gets a cut's src when that cut plays. FAIL SOFT: when a cut's video errors,
       is refused, or shows no progress (3 s before its first frame, 4 s after: a request that never answers, a stall), the
       cut ends there and the story goes on into its in-engine film at once; nothing is recorded and that cut is not tried
@@ -43,10 +45,11 @@
 
   const C = window.HCrewStory4C = {
     T: { off: false, always: false }, CUTS, FACES, played: [], broken: false, failed: [], refused: 0, sheet: 0, // sheet: 0 not asked, 1 loading, 2 ok, -1 failed
-    seenList() { try { const o = JSON.parse(ls.get(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } },
+    // the cuts seen in this run of the mission live in the run's save (a fresh save = none seen)
+    seenList() { const s = window.HCrewStory4 && HCrewStory4.save, o = s && s.cuts; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; },
     seen(name) { return !this.T.always && !!this.seenList()[name]; },
-    mark(name, how) { const o = this.seenList(); o[name] = how; ls.set(KEY, JSON.stringify(o)); },
-    reset() { ls.del(KEY); this.played = []; this.broken = false; this.failed = []; this.refused = 0; },
+    mark(name, how) { const S = window.HCrewStory4, s = S && S.save; if (!s) return; if (!s.cuts || typeof s.cuts !== 'object' || Array.isArray(s.cuts)) s.cuts = {}; s.cuts[name] = how; try { if (S.persist) S.persist(); } catch (e) {} },
+    reset() { ls.del(KEY); const s = window.HCrewStory4 && HCrewStory4.save; if (s) delete s.cuts; this.played = []; this.broken = false; this.failed = []; this.refused = 0; },
     src(name) { return 'assets/crew4_' + name + '.mp4'; },
     // play cut `name` for story S, then then(); then() always runs exactly once (unless the story moved on / stopped)
     cut(S, name, then) {
@@ -110,7 +113,10 @@
   const S = window.HCrewStory4;
   if (S && !S._c4cWrapped) {
     S._c4cWrapped = true;
-    const O = { preload: S.preload, openLand: S.openLand, openOutro: S.openOutro, bridge: S.bridge };
+    const O = { preload: S.preload, openLand: S.openLand, openOutro: S.openOutro, bridge: S.bridge, clean: S.clean };
+    // a loaded save keeps the run's seen cuts (known names only, 'p' played / 's' skipped)
+    S.clean = function (o) { const f = O.clean.call(this, o); const c = o && o.cuts; if (c && typeof c === 'object' && !Array.isArray(c)) for (const k in CUTS) if (c[k] === 'p' || c[k] === 's') (f.cuts || (f.cuts = {}))[k] = c[k]; return f; };
+    ls.del(KEY);   // the per-browser list of earlier versions: a fresh run shows the cuts again
     S.preload = function (H, prog) { C.loadSheet(); return O.preload.call(this, H, prog); };
     S.openLand = function () { C.cut(this, 'arrive', () => O.openLand.call(this)); };
     S.openOutro = function () { C.cut(this, 'dawn', () => O.openOutro.call(this)); };
