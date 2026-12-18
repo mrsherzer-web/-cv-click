@@ -152,6 +152,33 @@
      <= 211k, particle quads <= 819, point lights <= 4, rigs <= 21, decals at the cap 256. Phone (med), 6 min: <= 157 /
      179k / 877 / 2 / 13. Low, 6 min: <= 108 / 93k / 585 / 0 / 8. The bot course on high: calls 81-95, triangles about
      90k.
+   - g5 "flyable by anyone": three flight levels. HFly.level ('relaxed' default | 'normal' | 'ace'; setter = setLevel),
+     HFly.setLevel(l) (rescales live rings and a live task timer, emits 'level' { level, was }), HFly.lv (the level's
+     numbers, F.LEVELS). The story keeps it in localStorage kotc_fly_level (crewstory4). HFly.diff stays the story's
+     per-beat multiplier; the level multiplies on top of it (damage, accuracy). HFly.assist keeps its meaning (> 1 = the
+     touch magnet on every input).
+     Controls: scheme 'turn' (relaxed, normal): A / D or the stick's x turn the nose (keys ramp from ~33 deg/s to full over
+     0.7 s), W / S speed, no sidestep; the height holds and follows the next ring / hover ring / pad approach / drop zone
+     (and 24 m above a gun on a roof ahead) 3.5 s after the last Space / Shift; the chase camera eases in behind the nose and
+     tilts to the hostile nearest the nose or the objective ahead; a mouse move / right-hand drag is a free look for ~2 s.
+     Scheme 'strafe' (ace) is the build before g5. Pointer lock is never required: LMB or J fires, RMB (under lock) or K / R
+     fires rockets; blur / a hidden tab clear every held button and key.
+     Guidance: one objective marker (curTask: ring > hover ring > drop zone > pad > objective point) with the distance and
+     ▲ / ▼, an arrow on the screen edge when off screen, a dim pip on the ring after it; E / LAND flies to the objective pad
+     and lands (the prompt fl_q_land* says so; the stick nudges it on the turn scheme); the help line (fl_helpK / M / TS,
+     fl_helpGK / GTS) names the controls of the input in use (HFly.inMode() 'keys' | 'mouse' | 'touch').
+     Forgiveness per level (relaxed / normal / ace): damage to us x0.45 / 0.7 / 1, their accuracy x0.6 / 0.8 / 1, lock
+     speed x0.6 / 0.8 / 1, flares by themselves 1.2 / 2.6 s / never after a missile is fired at us (relaxed: a free one when
+     empty), gun magnet 0.12 / 0.06 / 0 rad, auto-fire on a hostile in the sight all / touch / never, fatal wall 42 / 33 /
+     26 m/s, fatal rotor 36 / 28 / 22 m/s, fatal landing sink/slide 21,44 / 17,36 / 14,30, rotor scrape x0.3 / 0.65 / 1,
+     rings x1.6 / 1.25 / 1 wide (a skipped ring counts when the next is taken: relaxed, normal), hover holds pause while
+     near (relaxed, normal; relaxed also drifts back into the ring when let go), task timers off / x2 / x1, the load's hp
+     floor 25 / 10 / 0 %, its swing x0.55 / 0.8 / 1, hull top-up at a checkpoint 100 / 60 / 0 %, crash -> fail 1.2 / 2 /
+     2.5 s (sky4), wall avoid 1 / 0.5 / 0, nose assist 0.32 / 0.14 / 0 rad, top speed x0.6 / 0.85 / 1.
+     The gunner seat (C / SEAT, HFly.gunnerAuto(on)) is flown by the autopilot through the objective (rings, hover, pads,
+     the hook, the load's zone: the bot's own task code, navTaskOf / navCase / navPost) and orbits when there is none; a
+     story autopilot (HFly.autopilot) still wins. HFly.topUp(), HFly.pauseHTML() (the level buttons, the gunner toggle,
+     the controls; data-flv / data-fgun, one document click handler), HFly.target(), HFly.timer(sec, tag) (x the level).
 */
 (function () {
   'use strict';

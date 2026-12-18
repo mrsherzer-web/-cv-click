@@ -235,6 +235,17 @@
    376-385 s, the Director to 400 s, dirOut film 400-407 s, the deck stage 407-451 s; deck film 451-460 s), 0 retries.
    In the gunner seat (the autopilot flying): lift 67 s, escape 430 s. A first play of escape with the POD, retries and
    the dialogue is likely 9-14 min; lift 2-4 min.
+   g5 (takeoff; HFly's flight levels): the key tips follow the level's scheme and the input in use (TIPS_S: keyboard W / S,
+   A / D, J / K, E; keyboard + mouse: LMB / J, RMB / K, a mouse drag to look; touch: the stick, FIRE, LAND; ace keeps the
+   first tips, TIPS_A). A lesson tip (LESSON: climb, fly, turn, sink, guns, land, flare, seat, hover) stays until it is done
+   and the last lesson of a checkpoint comes back after its second fail. A line key with an 'S' variant is used on the
+   turn scheme (sk_g1S, sk_g3S, sk_g3aS, sk_g9S, sk_p2S, sk_p6S, sk_q6S: they name no device). The crash -> fail delay is
+   HFly.lv.failT; a checkpoint reached by flying tops the hull up (HFly.topUp). Sub-checkpoints: the pick-up after both
+   nests are down retries at the landing; the Queen retries at the phase she had reached (66 / 33 %). Fails per
+   checkpoint: K.failN, the fail event's fails, HSky4.failsHere(); HSky4.skip() counts the checkpoint as flown and goes on
+   (seg.skip may end the segment: takeoff's dogfight finishes with queenDown); result.skipped / fails / level.
+   HSky4.tipTest(name) shows one tip (QA). The pick-up's marker sits on a nest that is still up.
+   NOT yet applied (stage 2): airwar, lift, escape still use the first tips, timed tips and no sub-checkpoints of their own.
 */
 (function () {
   'use strict';
@@ -423,7 +434,8 @@
   function lessonTick(dt) {
     const L = K.les; if (!L) return; const s = F().state(); if (!s) return; s.spd = hyp(s.vx, s.vz); L.s = s; L.t += dt;
     if (L.p) { L.dist += hyp(s.x - L.p.x, s.z - L.p.z); L.turn += Math.abs(wrapA(s.h - L.p.h)); } L.p = { x: s.x, z: s.z, h: s.h };
-    if (!L.done && LESSON[L.name] && LESSON[L.name](L)) { L.done = true; L.doneT = 0; emitEv({ type: 'lesson', name: L.name, state: 'done' }); }
+    if (!L.done && LESSON[L.name] && (LESSON[L.name](L) || (K.seg !== 'takeoff' && L.t > 40))) {   // outside the takeoff (stage 2's segments) a lesson gives up after 40 s
+      L.done = true; L.doneT = 0; emitEv({ type: 'lesson', name: L.name, state: 'done' }); }
     if (L.done) { L.doneT += dt; if (L.doneT > 1.2) { if (K.tipName === L.name) tip(null); K.les = null; } }
   }
   const wrapA = a => { a = (a + PI) % (2 * PI); if (a < 0) a += 2 * PI; return a - PI; };
@@ -622,6 +634,7 @@
   }
   // (g5) fails at the current checkpoint (the story offers the gunner seat after 2, a skip after 3); skip: count this checkpoint
   // as flown and go on (the results list it)
+  SK.tipTest = function (name) { if (!K) return false; tip(name || null); return !!(K.tipName || !name); };   // (g5) QA: show one lesson tip now
   SK.failsHere = function () { return K ? K.failN[K.seg + '/' + K.cp] || 0 : 0; };
   SK.skip = function () { if (!K || !K.flyOpen || K.finishing) return false; const seg = SEGS[K.seg], i = seg.cps.indexOf(K.cp); K.skipped.push(K.seg + '/' + K.cp);
     emitEv({ type: 'skip', seg: K.seg, cp: K.cp });
