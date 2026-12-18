@@ -2383,9 +2383,16 @@
     const c = S.ctl, B = navB(); c.land = false; S.autoS = S.autoS || {};
     if (S.auto) { autoCtl(dt); return; } // a path / follow / orbit the story asked for
     if (S.eng !== 'on') { S.botStart = S.eng === 'off'; c.vx = c.vz = 0; c.vs = S.eng === 'on' ? 4 : null; c.h = S.h; return; } S.botStart = false;
-    const task = navTaskOf(); if (!task) { if (S.grounded) { c.vx = c.vz = 0; c.vs = 5; c.h = S.h; return; } autoCtl(dt); return; }
+    let task = navTaskOf();
+    // (g5) nothing to fly: the fights and the objective the way the bot takes them (air, then ground, then the marker), never a
+    // wide orbit that keeps the objective 140 m away (the escape's waypoints, the deck, the canyon all wait for us to get there)
+    if (!task) { const P = S.p, a = nearest(S.air, P, 1400), g = pickGround(P); if (a) task = 'air'; else if (g && hyp(g.x - P.x, g.z - P.z) < 1100) task = 'ground'; else if (S.obj) task = 'obj'; B.a = a; B.g = g; }
+    if (!task) { if (S.grounded) { c.vx = c.vz = 0; c.vs = 5; c.h = S.h; return; } autoCtl(dt); return; }
     if (task !== B.task) { B.task = task; B.taskT = 0; B.stage = 0; } B.taskT += dt;
-    navCase(task, dt); navPost(dt, task);
+    if (task === 'air') fightAir(B.a, dt); else if (task === 'ground') fightGround(B.g, dt);
+    else if (task === 'obj') { const o = S.obj, d = flyTo(o.x, o.y + 40, o.z, { vmax: 50 }); if (d < 30) { c.vx *= 0.5; c.vz *= 0.5; } clearAhead(dt, S.autoS); }
+    else navCase(task, dt);
+    navPost(dt, task);
   }
   function nearest(list, P, max) { let best = null, bd = max; for (const e of list) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
   // (g5) the hostile closest to the nose's line (within `cone` rad, `max` m): what the turn scheme's camera tilts to
@@ -2451,6 +2458,10 @@
     I.rocket = S.seat === 'pilot' && nose && on && B.on > 0.2 && d < (e.air ? 380 : 520) && d > 60 && S.rk.rel <= 0 && (e.air ? e.hp > 120 : e.hp > 60 || e.kind === 'launcher');
   }
   function botGunner(dt) { const e = nearestThreat(S.p, 800); botAim(e, dt); }
+  // (g5) the gunner seat with the hand off the gun (no look, no fire for 3.5 s) on relaxed / normal: the gun swings onto the nearest
+  // threat and fires by itself, so a player who only watches still gets through every fight (Ido flies, the turret keeps working)
+  function gunIdle(dt) { const I = S.inp; if (I.fire || I.lookX || I.lookY) S.gHandT = S.time; if (!(LV.magnet > 0) || S.frozen || S.dead || S.time - (S.gHandT || 0) < 3.5) return;
+    S.gIdle = true; const e = nearestThreat(S.p, 760); botAim(e, dt * 0.7); }
 
   /* ======================================================================= the session: open / close / the frame / reset / test hooks */
   F.diff = { dmg: 1, acc: 1, hp: 1 };                    // the story may soften or harden the fights (damage to us, their accuracy, their hp)
@@ -2527,7 +2538,7 @@
     if (S.dead) { c.vx = c.vz = 0; c.vs = null; }
     else if (F.T.bot) botTick(dt);
     else if (S.frozen) { c.vx = c.vz = 0; c.vs = null; c.h = S.h; }
-    else if (S.seat === 'gunner') gunnerFly(dt);
+    else if (S.seat === 'gunner') { gunnerFly(dt); gunIdle(dt); }
     else { pilotCtl(dt); S.hand = true; }
     engineTick(dt, I);
     if (S.dead) deadTick(dt); else flight(dt);
