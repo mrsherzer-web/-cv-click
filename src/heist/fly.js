@@ -896,7 +896,10 @@
     const k0 = LV.avoid, cs = hyp(c.vx, c.vz), cap = A.cap + (1 - k0) * 30; if (cs > cap) { c.vx *= cap / cs; c.vz *= cap / cs; }
     const lim = R + 10; for (const q of A.walls) { const qx = clamp(P.x, q.minX, q.maxX), qz = clamp(P.z, q.minZ, q.maxZ), d = hyp(P.x - qx, P.z - qz); if (d < 0.01 || d > lim) continue;
       const nx = (P.x - qx) / d, nz = (P.z - qz) / d, k = (lim - d) / lim, vn = c.vx * nx + c.vz * nz;
-      if (vn < 0) { c.vx -= vn * nx * Math.min(1, k * 1.6) * k0; c.vz -= vn * nz * Math.min(1, k * 1.6) * k0; }
+      if (vn < 0) { const m = Math.min(1, k * 1.6) * k0; c.vx -= vn * nx * m; c.vz -= vn * nz * m;
+        // the speed taken off into the wall goes along it instead, round the side the objective is on (else the way we already slide)
+        let tx = -nz, tz = nx; const tg = curTask(), sd = tg ? (tg.x - P.x) * tx + (tg.z - P.z) * tz : V.x * tx + V.z * tz; if (sd < 0) { tx = -tx; tz = -tz; }
+        c.vx -= tx * vn * m * 0.8; c.vz -= tz * vn * m * 0.8; }
       c.vx += nx * k * 7 * k0; c.vz += nz * k * 7 * k0; }
   }
   // the height the altitude hold follows when the player leaves it alone: the next ring, the hover ring, the approach over a pad,
