@@ -17,7 +17,7 @@
  *    rig.group moved since the last frame; a rig held in place falls back to the walk / run speed scaled by k): a ladder
  *    stroll -> walk (brisk up to 2.35 m/s) -> jog -> run -> fast blended by speed on one shared phase (every clip starts at the
  *    left heel strike), a speed off the clip's own shared by play rate and stride (leg IK), the lower body turned toward the travel direction
- *    (the spine winds back), a backward set past ~110 deg, the crouch clip under blendPose('kneel', .., 'lower'), and a
+ *    (the spine winds back), a backward set past ~110 deg (its planted feet pinned to the ground by leg IK), the crouch clip under blendPose('kneel', .., 'lower'), and a
  *    stop finishes the step in progress. The calibration (speed, cycle) lives in gefen_anim.glb's scene extras (loco).
  *    Every other pose drives the hidden proxy with the stock
  *    applyPose and is retargeted (world-space deltas from an I-pose reference, spine / neck split over the chain, leg IK to
@@ -472,6 +472,62 @@ if ( hdCabOn > 0.0 ) {
       L.yawQ = 0;
       if (wl > 0.01 && Math.abs(L.str - 1) > 0.01) strideWarp(1 + (L.str - 1) * wl);
       if (Math.abs(L.yaw) > 0.002) lowerYaw(L.yaw * wl);
+      footLock(L.back * wl * (1 - L.crouch), fresh && dt > 0);
+    }
+    // ---- backing up: the backward clip barely lifts its feet and its own body speed is uneven, so a planted ball of foot
+    // drifts over the ground. While the backward set plays, a foot whose ball comes down is pinned where it landed (horizontally,
+    // in the rig's parent space) until it lifts again; leg IK carries the body over it (the foot keeps its attitude). Released
+    // feet ease back to the clip in ~0.1 s. Forward gaits are untouched (weight = the backward share).
+    const FL = [{ on: false, w: 0, x: 0, z: 0 }, { on: false, w: 0, x: 0, z: 0 }], FLV = { ball: new T.Vector3(), an: new T.Vector3(), lk: new T.Vector3(), m: new T.Matrix4(), mi: new T.Matrix4(), gp: new T.Vector3(), ok: false };
+    const TOES = [J.LeftToeBase, J.RightToeBase];
+    function footLock(wB, fresh) {
+      if (wB < 0.02) { if (fresh) for (const f of FL) { f.on = false; f.w = 0; } FLV.ok = false; return; }
+      const W = LV.w, P = LV.p, Q = st.mixQ, Hw = Q[0], legs = SW.legs, dt = st.dt;
+      group.updateMatrix(); FLV.m.copy(group.matrix); FLV.mi.copy(FLV.m).invert();
+      // a jump (teleport, respawn, cut): drop the pins
+      if (fresh && FLV.ok && FLV.gp.distanceTo(group.position) > 0.5) for (const f of FL) { f.on = false; f.w = 0; }
+      FLV.gp.copy(group.position); FLV.ok = true;
+      for (let k = 0; k < 2; k++) {
+        const [U, Lg, F] = legs[k], f = FL[k], toe = TOES[k];
+        W[U].copy(Hw).multiply(Q[U]); W[Lg].copy(W[U]).multiply(Q[Lg]); W[F].copy(W[Lg]).multiply(Q[F]);
+        P[U].copy(geo.RP[U]).multiplyScalar(0.01).applyQuaternion(Hw).add(st.mixHip);
+        P[Lg].copy(geo.RP[Lg]).multiplyScalar(0.01).applyQuaternion(W[U]).add(P[U]);
+        const an = FLV.an.copy(geo.RP[F]).multiplyScalar(0.01).applyQuaternion(W[Lg]).add(P[Lg]);
+        const ball = FLV.ball.copy(geo.RP[toe]).multiplyScalar(0.01).applyQuaternion(W[F]).add(an);
+        const h = ball.y - geo.PW[toe].y;
+        if (fresh) {
+          const bw = FLV.lk.copy(ball).applyMatrix4(FLV.m);
+          if (!f.on && h < 0.012) { f.on = true; f.x = bw.x; f.z = bw.z; }
+          else if (f.on && (h > 0.02 || Math.hypot(bw.x - f.x, bw.z - f.z) > 0.08)) f.on = false;
+          f.w = f.on ? Math.min(1, f.w + dt * 30) : Math.max(0, f.w - dt * 18);
+        }
+        const w = f.w * wB; if (w < 0.01) continue;
+        // the pin in rig space, at the clip's own height
+        const lk = FLV.lk.set(f.x, 0, f.z).applyMatrix4(FLV.mi);
+        const dx = (lk.x - ball.x) * w, dz = (lk.z - ball.z) * w; if (Math.abs(dx) + Math.abs(dz) < 1e-4) continue;
+        const tg = SW.tg[k].copy(an); tg.x += dx; tg.z += dz;
+        legTo(k, tg);
+      }
+    }
+    // 2-bone IK of one leg (rig space, from st.mixQ) so its ankle reaches tg; the foot keeps its world attitude
+    function legTo(k, tg) {
+      const W = LV.w, P = LV.p, Q = st.mixQ, Hw = Q[0], L1 = geo.thigh, L2 = geo.shin, V = SW;
+      const [U, Lg, F] = SW.legs[k];
+      W[U].copy(Hw).multiply(Q[U]); W[Lg].copy(W[U]).multiply(Q[Lg]); W[F].copy(W[Lg]).multiply(Q[F]);
+      P[U].copy(geo.RP[U]).multiplyScalar(0.01).applyQuaternion(Hw).add(st.mixHip);
+      P[Lg].copy(geo.RP[Lg]).multiplyScalar(0.01).applyQuaternion(W[U]).add(P[U]);
+      const hip = V.hip.copy(P[U]);
+      const d0 = V.d0.copy(tg).sub(hip), dl = d0.length() || 1e-4, d = clamp(dl, Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.002); d0.multiplyScalar(1 / dl);
+      const ca = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+      const thighDir = V.th.copy(P[Lg]).sub(P[U]).normalize();
+      const pole = V.pole.copy(thighDir); pole.addScaledVector(d0, -pole.dot(d0)); if (pole.lengthSq() < 1e-8) pole.set(0, 0, 1).addScaledVector(d0, -d0.z); pole.normalize();
+      const kPos = V.k.copy(hip).addScaledVector(d0, L1 * ca).addScaledVector(pole, L1 * sa), aPos = V.an.copy(hip).addScaledVector(d0, d);
+      const wF = V.wF.copy(W[F]);
+      W[U].premultiply(V.q.setFromUnitVectors(thighDir, V.t1.copy(kPos).sub(hip).normalize()));
+      W[Lg].copy(W[U]).multiply(Q[Lg]);
+      const shinDir = V.t1.copy(geo.RP[F]).applyQuaternion(W[Lg]).normalize();
+      W[Lg].premultiply(V.q.setFromUnitVectors(shinDir, V.t2.copy(aPos).sub(kPos).normalize()));
+      Q[U].copy(Hw).invert().multiply(W[U]); Q[Lg].copy(W[U]).invert().multiply(W[Lg]); Q[F].copy(W[Lg]).invert().multiply(wF);
     }
     // the feet's fore-aft reach from the hips scaled by s (clip space: the travel axis is z), 2-bone IK, the feet keep their
     // world attitude; the pelvis drops if a leg cannot reach
