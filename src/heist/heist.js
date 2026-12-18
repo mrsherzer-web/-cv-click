@@ -56,7 +56,12 @@ const Heist = {
   // the loading card of a story with its own art (hhud.js draws chapter 2's hotel; mission 1 wraps HHud.loading in crewstory.js)
   loadArt() {
     const l = HHud.$ && HHud.$.load, st = this.opts.story; if (!l || (st !== 'crew2' && st !== 'crew3' && st !== 'crew4') || this.opts.lab) return;
-    l.style.backgroundImage = st === 'crew4' ? 'url(assets/crew4_card.jpg)' : st === 'crew3' ? 'url(assets/crew3_card.jpg)' : 'url(assets/crew2_card.jpg)';
+    const u = st === 'crew4' ? 'assets/crew4_card.jpg' : st === 'crew3' ? 'assets/crew3_card.jpg' : 'assets/crew2_card.jpg';
+    // the art goes on once it has loaded (HHud.loading puts the hotel back on every progress tick: a missing file would be asked for each time)
+    const ok = this._artOk || (this._artOk = {});
+    if (ok[u] === undefined) { ok[u] = 0; const im = new Image(); im.onload = () => { ok[u] = 1; if (this.state === 'loading' && this.opts && this.opts.story === st) this.loadArt(); }; im.onerror = () => { ok[u] = -1; }; im.src = u; }
+    if (ok[u] !== 1) return;
+    l.style.backgroundImage = 'url(' + u + ')';
     const h = l.querySelector('h1'); if (h) h.style.textShadow = '0 0 30px rgba(255,120,50,.7), 0 6px 0 #000';
   },
   stop() {
