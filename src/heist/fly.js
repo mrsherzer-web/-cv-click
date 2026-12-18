@@ -755,11 +755,11 @@
      landing), ring (x gate radius), ringSkip (a ring flown past counts when the next one is taken), ringNear (x radius at
      the crossing), hold ('pause': a hover hold waits while you are near; 'drain'), holdPull (no input = drift back into the
      hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
-     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the rotor's base damage per touch), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go) */
+     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the rotor's base damage per touch), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go), vmax (x the stick's top speed) */
   const LEVELS = {
-    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32 },
-    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14 },
-    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0 },
+    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32, vmax: 0.6 },
+    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14, vmax: 0.85 },
+    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0, vmax: 1 },
   };
   F.LEVELS = LEVELS;
   let LV = LEVELS.relaxed; F._level = 'relaxed';
@@ -832,7 +832,7 @@
      climb rate; null = hold this altitude), h (wanted heading), land (settle onto what is below) } */
   function pilotCtl(dt) {
     const I = S.inp, c = S.ctl, sh = Math.sin(S.h), ch = Math.cos(S.h);
-    const fT = I.fwd > 0 ? I.fwd * FM.vmax : I.fwd * FM.vback;
+    const fT = I.fwd > 0 ? I.fwd * FM.vmax * LV.vmax : I.fwd * FM.vback;   // (g5) relaxed tops out under the fatal wall speed
     if (LV.scheme === 'turn') {
       // A / D turn the nose (a banked turn; the yaw rate limit in flight() makes it slower at speed), W / S the speed; no sidestep
       // keys are all-or-nothing: the turn starts slow (~33 deg/s, a tap is a small correction) and builds to full over ~0.7 s held;
@@ -885,7 +885,9 @@
     if (S.altT <= 0) { S.altT = 0.25; const h = spd > 3 ? Math.atan2(V.x, V.z) : S.h, l = Math.max(45, spd * 3 + 25);
       S.altAhead = lineClear(P.x, P.z, P.x + Math.sin(h) * l, P.z + Math.cos(h) * l, 0); S.altUnder = groundClear(P.x, P.z, 0); S.altLook = l; }
     if (y === null) { if (!S.slAttached) return null; y = P.y; }
-    const floor = Math.max(S.altUnder + (land ? 4 : 6) + ly, d > S.altLook * 0.8 ? S.altAhead + 12 + ly : -1e9);
+    // the roofs ahead only count on a long leg (> 250 m to go): near the ring / pad its own height wins and the walls are left to
+    // pilotAvoid (a ring in a street between towers is flown down to, not over)
+    const floor = Math.max(S.altUnder + (land ? 4 : 6) + ly, d > Math.max(250, S.altLook * 0.8) ? S.altAhead + 12 + ly : -1e9);
     return Math.max(y, floor);
   }
   // the one "what now": the active ring, a hover ring, a pad, the drop zone of a hanging load, else the objective point
