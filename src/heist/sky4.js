@@ -351,6 +351,25 @@
   #sk-ui.film .sk-skip.on { display:block; }
   #stage.compact #sk-ui .sk-skip { font-size:21px; padding:12px 24px; }
   #sk-ui.rtl .sk-tip, #sk-ui.rtl .sk-card { direction:rtl; }
+  #sk-ui .sk-intro { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(560px, 90%); max-height:94%; overflow:auto; pointer-events:auto; padding:16px 22px 18px; border-radius:16px; background:linear-gradient(180deg, rgba(20,14,26,.9), rgba(10,8,14,.95)); border:1px solid rgba(255,159,67,.55); box-shadow:0 12px 48px rgba(0,0,0,.6); text-align:center; display:none; }
+  #sk-ui .sk-intro.on { display:block; }
+  #sk-ui .sk-intro b { display:block; font:400 34px/1.1 'Secular One', 'Bebas Neue', sans-serif; color:#ffc94a; margin:0 0 4px; }
+  #sk-ui .sk-intro p { margin:0 0 10px; font:500 15px/1.4 var(--body, Rubik, sans-serif); opacity:.85; }
+  #sk-ui .sk-intro .row { display:flex; align-items:center; gap:14px; margin:8px 0; text-align:start; }
+  #sk-ui .sk-intro .pic { flex:0 0 112px; display:flex; gap:4px; justify-content:center; align-items:center; direction:ltr; }
+  #sk-ui .sk-intro .row span { font:600 16px/1.35 var(--body, Rubik, sans-serif); }
+  #sk-ui .sk-intro kbd { font:700 14px/1 ui-monospace, Menlo, Consolas, monospace; padding:6px 8px 5px; border-radius:6px; background:#ff9f43; color:#141414; box-shadow:0 2px 0 #9a5a1c; min-width:14px; }
+  #sk-ui .sk-intro .stk { width:46px; height:46px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(255,255,255,.08); position:relative; }
+  #sk-ui .sk-intro .stk::after { content:''; position:absolute; left:50%; top:50%; width:20px; height:20px; margin:-10px 0 0 -10px; border-radius:50%; background:#ffd23a; box-shadow:0 0 10px rgba(255,210,58,.6); }
+  #sk-ui .sk-intro .tb { min-width:44px; height:44px; padding:0 6px; border-radius:22px; display:flex; align-items:center; justify-content:center; font:800 13px/1 var(--body, Rubik, sans-serif); border:2px solid rgba(255,255,255,.55); background:rgba(255,255,255,.1); }
+  #sk-ui .sk-intro .tb.fire { background:#d8343a; border-color:#ff8a8a; }
+  #sk-ui .sk-intro .ms { width:26px; height:38px; border-radius:13px; border:2px solid rgba(255,255,255,.7); position:relative; overflow:hidden; }
+  #sk-ui .sk-intro .ms::before { content:''; position:absolute; left:0; top:0; width:50%; height:45%; background:#ff9f43; }
+  #sk-ui .sk-intro .btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+  #sk-ui .sk-intro button { pointer-events:auto; font:800 16px/1 var(--body, Rubik, sans-serif); color:#fff; border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.6); padding:12px 20px; cursor:pointer; }
+  #sk-ui .sk-intro button.y { background:#ffc94a; color:#1a1208; border-color:#ffc94a; }
+  #sk-ui.rtl .sk-intro { direction:rtl; }
+  #stage.compact #sk-ui .sk-intro { width:560px; max-height:none; overflow:visible; transform:translate(-50%, -56%) scale(var(--u,1)); }   /* the phone: the stage is scaled down, the card is scaled back up */
   `;
   const ui = {
     $: null,
@@ -358,9 +377,9 @@
       if (this.$) this.close();
       if (!CSS_ON || !document.getElementById('sk-css')) { const st = document.createElement('style'); st.id = 'sk-css'; st.textContent = CSS; document.head.appendChild(st); CSS_ON = true; }
       const host = (H && H.stage) || document.getElementById('stage') || document.body, root = document.createElement('div'); root.id = 'sk-ui';
-      root.innerHTML = '<div class="sk-lb t"></div><div class="sk-lb b"></div><div class="sk-card"><b></b><i></i></div><div class="sk-tip"></div><button class="sk-skip" tabindex="-1" type="button"></button>';
+      root.innerHTML = '<div class="sk-lb t"></div><div class="sk-lb b"></div><div class="sk-card"><b></b><i></i></div><div class="sk-tip"></div><button class="sk-skip" tabindex="-1" type="button"></button><div class="sk-intro"></div>';
       host.appendChild(root); const q = s => root.querySelector(s);
-      this.$ = { root, host, card: q('.sk-card'), cardB: q('.sk-card b'), cardI: q('.sk-card i'), tip: q('.sk-tip'), skip: q('.sk-skip'), onSkip: null, cardT: 0, tipT: 0, tipK: '' };
+      this.$ = { root, host, card: q('.sk-card'), cardB: q('.sk-card b'), cardI: q('.sk-card i'), tip: q('.sk-tip'), skip: q('.sk-skip'), intro: q('.sk-intro'), onSkip: null, cardT: 0, tipT: 0, tipK: '' };
       const $ = this.$; $.skip.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if ($.onSkip) $.onSkip(); });
       this.lang();
     },
@@ -376,6 +395,15 @@
         const u = document.createElement('u'); u.innerHTML = '<i></i>'; $.tip.appendChild(u); $.bar = u; }
       if ($.bar) { $.bar.classList.toggle('on', prog !== undefined); if (prog !== undefined) $.bar.firstChild.style.width = Math.round(sat(prog) * 100) + '%'; }
       $.tip.classList.add('on'); $.tipT = secs === undefined ? 1e9 : secs; $.fitT = 0;
+    },
+    // (g5) the first flight's intro card: the three controls of the input in use (pictures), then "I fly" / "Ido flies, I'm on the gun"
+    intro(on, rows, pick) {
+      const $ = this.$; if (!$) return; const el = $.intro; if (!on) { el.classList.remove('on'); el.innerHTML = ''; return; }
+      const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      el.innerHTML = '<b>' + esc(tx('sk_i_title')) + '</b><p>' + esc(tx('sk_i_sub')) + '</p>' + rows.map(r => '<div class="row"><div class="pic">' + r[0] + '</div><span>' + esc(r[1]) + '</span></div>').join('')
+        + '<div class="btns"><button type="button" class="y" data-a="pilot">' + esc(tx('sk_i_me')) + '</button><button type="button" data-a="gunner">' + esc(tx('sk_off_gunner')) + '</button></div>';
+      for (const b of el.querySelectorAll('button')) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pick(b.dataset.a); });
+      el.classList.add('on'); try { if (document.pointerLockElement) document.exitPointerLock(); el.querySelector('button').focus({ preventScroll: true }); } catch (e) {}
     },
     tick(dt) { const $ = this.$; if (!$) return; if ($.cardT > 0) { $.cardT -= dt; if ($.cardT <= 0) $.card.classList.remove('on'); } if ($.tipT > 0 && $.tipT < 1e8) { $.tipT -= dt; if ($.tipT <= 0) $.tip.classList.remove('on'); }
       $.fitT = ($.fitT || 0) - dt; if ($.fitT <= 0) { $.fitT = 0.25; const tipOn = $.tipT > 0 && $.tip.classList.contains('on'); if (tipOn) this.fit($.tip, false); if ($.cardT > 0) this.fit($.card, tipOn); } },
@@ -483,8 +511,27 @@
     if (opt && opt.last && K.film) { ui.skip(false); emitEv({ type: 'film', name, state: 'end', skipped }); return true; }
     endFilm(); emitEv({ type: 'film', name, state: 'end', skipped }); return true;
   }
+  // (g5) the intro card (opts.intro, once: the story stores it): after the first film of the first flight, NESHER held still
+  const KC = k => '<kbd>' + k + '</kbd>', TB = (k, cls) => '<i class="tb' + (cls ? ' ' + cls : '') + '">' + tx(k) + '</i>';
+  function introRows() {
+    const m = mode(), tch = m === 'touch', ace = !turnS();
+    if (tch) return [['<i class="stk"></i>', tx(ace ? 'sk_i_flyA' : 'sk_i_fly')], [TB('sk_k_fire', 'fire'), tx('sk_i_fire')], [TB('sk_k_land'), tx('sk_i_land')]];
+    const mouse = m === 'mouse' || ace;
+    return [[KC('W') + KC('A') + KC('S') + KC('D') + (ace ? '<i class="ms"></i>' : ''), tx(ace ? 'sk_i_flyA' : 'sk_i_fly')], [(mouse ? '<i class="ms"></i>' : '') + KC('J'), tx('sk_i_fire')], [KC('E'), tx('sk_i_land')]];
+  }
+  function introTick() {
+    if (!K.intro) { K.intro = { mode: mode() }; K.introWait = false; const fl = F(); try { fl.freeze(true); } catch (e) {} tip(null); ui.intro(true, introRows(), introPick); emitEv({ type: 'intro', state: 'open' }); return; }
+    if (K.intro.mode !== mode()) { K.intro.mode = mode(); ui.intro(true, introRows(), introPick); }   // keys <-> mouse <-> touch pictures
+  }
+  function introPick(a) {
+    if (!K || !K.intro) return; K.intro = null; K.introDone = true; ui.intro(false); const fl = F(); try { fl.freeze(false); } catch (e) {}
+    emitEv({ type: 'intro', state: 'done', seat: a === 'gunner' ? 'gunner' : 'pilot' }); if (a === 'gunner') SK.gunner(true);
+  }
   function endFilm() { if (!K || !K.film) return; K.film = null; K.filmCam = null; const fl = F(); if (fl && fl.active) { fl.cam(null); fl.freeze(false); fl.hud(true); } ui.film(false); ui.skip(false); }
   function keyCap(e) {
+    if (K && K.intro && !e.repeat && !(K.H && K.H.paused)) { const c = e.code, el = ui.$ && ui.$.intro, bs = el ? [...el.querySelectorAll('button')] : [], f = bs.indexOf(document.activeElement);
+      if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') { e.preventDefault(); e.stopImmediatePropagation(); introPick(f >= 0 ? bs[f].dataset.a : 'pilot'); return; }
+      if ((c === 'Tab' || c.indexOf('Arrow') === 0) && bs.length) { e.preventDefault(); e.stopImmediatePropagation(); try { bs[(Math.max(0, f) + 1) % bs.length].focus(); } catch (er) {} return; } }   // a keyboard alone picks either button
     if (!K || !K.film || e.repeat || (K.H && K.H.paused)) return; const c = e.code;   // paused: the pause menu's buttons own Enter / Space
     if (c === 'Enter' || c === 'Space' || c === 'KeyE' || c === 'NumpadEnter') { e.preventDefault(); e.stopImmediatePropagation(); K.film.skip = true; }
   }
@@ -604,6 +651,7 @@
   function goCp(cp, how) {
     const seg = SEGS[K.seg], fl = F(), i = seg.cps.indexOf(cp); if (i < 0) return;
     K.cp = cp; K.cpI = i; SK.phase = cp; K.flags = {}; K.co = null; K.jobsLive = false; K.objKey = '';
+    if (K.o.intro && !T.bot && !K.introDone && !K.intro && (how === 'start' || how === 'retry')) K.introWait = 2;   // (the bots fly on)   // (g5) the intro card: after this checkpoint's first film
     if (how !== 'retry') K.kills0 = Object.assign({}, K.kills);
     talkClear(); endFilm(); tip(null); fl.timer(null); fl.objective(null);
     if (how !== 'next') {
@@ -694,7 +742,7 @@
       case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; if (K.seg === 'takeoff' && K.cp === 'gates') { K.gateKeep = K.flags.gates; subCp('ring' + K.flags.gates); } else if (K.seg === 'escape' && ev.set) { K.legKeep = { cp: K.cp, n: K.flags.gates }; subCp('ring' + K.flags.gates); } break;
       case 'boarded': K.flags.boarded = true; break;
       case 'dropped': K.flags.dropped = true; break;
-      case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; if (ev.tag === 'queen' && ev.phase > (K.queenKeep || 1)) { K.queenKeep = ev.phase; emitEv({ type: 'subCheckpoint', cp: K.cp, at: 'phase' + ev.phase }); } break;
+      case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; if (ev.tag === 'queen' && ev.phase > (K.queenKeep || 1)) { K.queenKeep = ev.phase; subCp('phase' + ev.phase); } break;
       case 'lock': if (ev.on) K.flags.lock = (K.flags.lock || 0) + 1; else if (ev.flare) flareCd(ev.by); break;
       case 'friend': if (ev.tag) K.flags['friendHp_' + ev.tag] = ev.hp; break;
       case 'seat': seatEv(ev); break;
@@ -723,11 +771,12 @@
     if (K.retryReq) { K.retryReq = false; if (K.failed) doRetry(); return; }
     if (K.autoRetry > 0) { K.autoRetry -= dt; if (K.autoRetry <= 0) doRetry(); return; }
     if (K.failed) return;
+    if ((K.introWait === 1 && !K.film) || K.intro) { introTick(); return; }
     talkTick(dt);
     try { SEGS[K.seg].tick(dt); } catch (e) { console.error('HSky4 tick', e); }
     standTick(dt);
     lodTick();
-    coTick();
+    coTick(); if (K && K.introWait === 2) K.introWait = 1;   // the checkpoint's script has had its first step (its film, if any, is on)
   }
   /* ---- a vehicle LOD for the cars this file spawns (med / low): past LOD_D metres - and every wreck - a car is one
      instance of HLAKit.vehicleLOD(kind) (one merged mesh; one InstancedMesh per kind, one draw call for all of that kind) */
@@ -1066,7 +1115,7 @@
   function garagePad() { const fl = F(); const gy = K.world.ground(GAR.x, GAR.z); K.ents.gpad = fl.pad({ id: 'garage', x: GAR.x, y: gy, z: GAR.z, r: 13, need: 'land', hold: 0.6, tag: 'garage' }); }
   function jobDone(job) {
     const J = K.jobs; J[job].st = 'done'; K.jobOrder.push(job); emitEv({ type: 'job', job, state: 'done' });
-    K.jobsSaved = JSON.parse(JSON.stringify(J)); subCp('job:' + job); if (K.cp === 'war') { K.cp = 'jobs'; SK.phase = 'jobs'; K.kills0 = Object.assign({}, K.kills); emitEv({ type: 'checkpoint', cp: 'jobs', how: 'next' }); emitEv({ type: 'phase', phase: 'jobs', how: 'next' }); }
+    K.jobsSaved = JSON.parse(JSON.stringify(J)); subCp('job:' + job); if (K.cp === 'war') { K.cp = 'jobs'; SK.phase = 'jobs'; K.kills0 = Object.assign({}, K.kills); emitEv({ type: 'checkpoint', cp: 'jobs', how: 'next', keep: keepState() }); emitEv({ type: 'phase', phase: 'jobs', how: 'next' }); }
     else K.kills0 = Object.assign({}, K.kills);
     // the convoy rolls when another job is done first
     if (J.convoy.st === 'wait') convoyRoll();
@@ -1537,7 +1586,7 @@
       yield* film('dirOut', 7, filmDirOut, [['director', 'sk_do1', R], ['hadar', 'sk_do2'], ['director', 'sk_do3', R], ['ido', 'sk_do4']]);
       K.dirBeaten = true; K.podAt = fl.sling.hp;
       try { const S = fl.debug(); for (const e of S.air.slice()) if (e.alive && e.tag === 'desc') { e.hostile = false; e.ai = 'flee'; e.path = [[e.x + 600, 300, e.z + 1400]]; } } catch (e) {}
-      emitEv({ type: 'checkpoint', cp: 'port', how: 'deck' }); subCp('deck');
+      emitEv({ type: 'checkpoint', cp: 'port', how: 'deck', keep: keepState() });
     }
     // the set-down: the yellow ring on the deck
     music('la_fight', 1); fl.sling.clearZones(); fl.sling.zone({ x: DECK.x, y: DECK.y, z: DECK.z, r: DECK.r }); deckMark(true);
@@ -1760,6 +1809,10 @@
     sk_ft_garage: ['השיירה הגיעה למוסך. כשהיא יוצאת — אליה קודם; הסמן מראה איפה היא.', 'The convoy reached the garage. Once it rolls, go for it first: the marker shows where it is.'],
     sk_ft_timeout: ['נגמר הזמן. ב"רגוע" אין שעון — אפשר להחליף רמה בתפריט ההשהיה.', 'Time ran out. "Relaxed" has no clock: the pause menu changes the level.'],
     sk_off_gunner: ['עידו טס — אני על התותח', "Ido flies — I'm on the gun"], sk_off_skip: ['דלג על הקטע', 'Skip this part'],
+    sk_i_title: ['לפני שממריאים', 'Before we take off'], sk_i_sub: ['שלושה דברים, זה הכול. את הרמה מחליפים בתפריט ההשהיה.', "Three things, that's all. The pause menu changes the level."],
+    sk_i_fly: ['טסים ומסתובבים. הגובה נשמר לבד.', 'Fly and turn. The height holds by itself.'], sk_i_flyA: ['טסים, והאף הולך אחרי המבט.', 'Fly, and the nose follows your look.'],
+    sk_i_fire: ['אש. התותחים יורים במה שמול האף.', 'Fire. The guns hit what is in front of the nose.'], sk_i_land: ['נחיתה והנחת הפוד: נשר עושה לבד.', 'Landing and setting the POD down: NESHER does it himself.'],
+    sk_i_me: ['אני טס', "I'll fly"],
     sk_t_flareAuto: ['לא הספקתם? יוצאים לבד', "Too slow? They go by themselves"], sk_t_brake: ['בלימה', 'brake'], sk_t_stop: ['לעצור מעל הטבעת, הגובה מתכוונן לבד', 'stop over the ring, the height sets itself'],
     sk_k_mdrag: ['גרירה בעכבר', 'MOUSE DRAG'], sk_k_stickLR: ['ג׳ויסטיק ◄ ►', 'STICK ◄ ►'], sk_k_stickUD: ['ג׳ויסטיק ▲ ▼', 'STICK ▲ ▼'], sk_k_lmb: ['לחצן שמאלי', 'LMB'], sk_k_rmb: ['לחצן ימני', 'RMB'],
 
