@@ -2005,7 +2005,7 @@
   .fl-toast { position:absolute; left:640px; top:282px; transform:translateX(-50%); font:400 28px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:1.5px; color:#fff; text-shadow:0 2px 4px #000; opacity:0; transition:opacity .3s; white-space:nowrap; }
   .fl-prompt { position:absolute; left:640px; top:478px; transform:translateX(-50%); background:rgba(4,12,8,.72); border:1px solid rgba(141,255,176,.5); border-radius:9px; padding:8px 16px; font:700 19px/1.1 var(--body,sans-serif); color:#fff; display:none; white-space:nowrap; } .fl-prompt.on { display:block; } .fl-prompt i { display:block; height:4px; margin-top:6px; background:rgba(255,255,255,.15); border-radius:2px; overflow:hidden; } .fl-prompt i b { display:block; height:100%; width:0; background:#8dffb0; }
   .fl-help { position:absolute; left:640px; top:100px; transform:translateX(-50%); font:600 14px/1.3 var(--body,sans-serif); color:rgba(255,255,255,.9); background:rgba(0,0,0,.42); padding:6px 14px; border-radius:8px; text-shadow:0 1px 2px #000; white-space:nowrap; transition:opacity .8s; }
-  body:has(#pause:not([hidden])) .fl-prompt { visibility:hidden; }
+  body:has(#pause:not([hidden])) #fl-ui { visibility:hidden; }
   [dir="rtl"] .fl-help, [dir="rtl"] .fl-prompt, [dir="rtl"] .fl-toast, [dir="rtl"] .fl-warn, [dir="rtl"] .fl-lock { direction:rtl; }
   .fl-marks { position:absolute; inset:0; }
   .fl-mk { position:absolute; left:0; top:0; display:none; --ac:#ff5a4a; }

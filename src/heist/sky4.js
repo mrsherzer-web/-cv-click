@@ -341,7 +341,7 @@
   #sk-ui .sk-card i { display:block; font-style:normal; font-weight:600; font-size:17px; letter-spacing:2px; color:#ffd7a8; margin-top:8px; text-shadow:0 1px 3px #000, 0 0 8px #000; }
   #sk-ui .sk-card.fail b { color:#ff6a55; text-shadow:0 3px 0 #000, 0 0 26px rgba(255,60,40,.5); }
   #sk-ui .sk-tip { position:absolute; left:50%; top:128px; transform:translateX(-50%) scale(var(--u,1)); transform-origin:top center; display:flex; gap:14px; align-items:center; padding:7px 15px 7px 13px; border-radius:11px; background:rgba(8,10,12,.66); border:1px solid rgba(255,159,67,.5); box-shadow:0 4px 18px rgba(0,0,0,.45); font-size:16px; font-weight:600; opacity:0; transition:opacity .35s ease; white-space:nowrap; }
-  #sk-ui .sk-tip.on { opacity:1; } body:has(#pause:not([hidden])) #sk-ui .sk-tip { visibility:hidden; }
+  #sk-ui .sk-tip.on { opacity:1; } body:has(#pause:not([hidden])) #sk-ui { visibility:hidden; }
   #sk-ui .sk-tip span { display:flex; gap:7px; align-items:center; }
   #sk-ui .sk-tip kbd { font:700 13px/1 ui-monospace, Menlo, Consolas, monospace; padding:5px 8px 4px; border-radius:6px; background:#ff9f43; color:#141414; box-shadow:0 2px 0 #9a5a1c; direction:ltr; }
   #sk-ui .sk-tip u { text-decoration:none; height:6px; width:110px; border-radius:3px; background:rgba(255,255,255,.18); overflow:hidden; display:none; }
