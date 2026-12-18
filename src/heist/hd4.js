@@ -7,6 +7,8 @@
    HHD4.load(H) -> Promise<bool>  lazy and idempotent (one promise while in flight; a failed load is tried again by the next
                                   call); injects vendor/three-ext.js when GLTFLoader is missing; never throws or rejects.
                                   On the low tier (H.q 'low') it downloads nothing and resolves false.
+                                  On med (phones) it keeps the colour map at 1024 px and the roughness map at 512 px and
+                                  drops the normal and glass maps (only the LOD with a plain material is drawn there).
                                   HHD4.ready / HHD4.failed / HHD4.loading. HHD4.has('nesher').
    HHD4.dress(kind, rig, { q, force }) -> bool   dresses a rig built by HFly.heli(kind): only 'nesher' (a real rig, not the
                                   stand-in). Quality: 'high' = the 50 k triangle hull + glass + normal-mapped PBR, beyond 70 m
@@ -66,7 +68,16 @@
     for (const k of ['shell', 'doorL', 'doorR', 'lod_shell', 'lod_doorL', 'lod_doorR']) if (!A.geo[k]) throw new Error('nesher.glb: no ' + k);
     A.tex.map = hull.map; A.tex.nrm = hull.normalMap; A.tex.orm = hull.roughnessMap || hull.metalnessMap; A.tex.alpha = glass ? glass.aoMap : null;
     for (const k in A.geo) { const ge = A.geo[k]; ge.computeBoundingSphere(); ge.computeBoundingBox(); }
+    // phones (med) draw only the LOD with a plain material: half-size colour and roughness maps, no normal / glass maps kept
+    if (HHD4.q !== 'high') { shrink(A.tex.map, 1024); shrink(A.tex.orm, 512); for (const k of ['nrm', 'alpha']) { const t = A.tex[k]; if (t) { try { if (t.image && t.image.close) t.image.close(); t.dispose(); } catch (e) { /* gone */ } A.tex[k] = null; } } }
     HHD4._a = A;
+  }
+  function shrink(tex, max) {
+    const im = tex && tex.image, w = im && im.width, h = im && im.height; if (!w || !h || Math.max(w, h) <= max) return;
+    try {
+      const k = max / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); tex.image = c; tex.needsUpdate = true;
+    } catch (e) { /* keeps the full-size map */ }
   }
   function mats(tier) {
     const A = HHD4._a, hi = tier === 'hi';

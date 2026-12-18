@@ -64,9 +64,9 @@
           if (fin) return; fin = true; unbind();
           // a failure: an error, a stall, or an end that was neither the player's skip nor the clip having played (a refused play())
           const bad = stalled || !!(v && v.error) || (!user && !moved);
+          try { v.removeAttribute('src'); v.load(); } catch (e) {} // free the decoder (phones) and drop a request that never answered
           if (bad) {
             this.failed.push(name); if (this.failed.length >= 2) this.broken = true;
-            try { v.removeAttribute('src'); v.load(); } catch (e) {} // drop a request that never answered
             console.warn('HCrewStory4C: ' + this.src(name) + ' did not play; the story goes on with its film');
           } else { this.played.push(name); this.mark(name, skipped ? 's' : 'p'); }
           go();
