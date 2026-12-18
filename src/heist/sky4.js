@@ -245,7 +245,24 @@
    checkpoint: K.failN, the fail event's fails, HSky4.failsHere(); HSky4.skip() counts the checkpoint as flown and goes on
    (seg.skip may end the segment: takeoff's dogfight finishes with queenDown); result.skipped / fails / level.
    HSky4.tipTest(name) shows one tip (QA). The pick-up's marker sits on a nest that is still up.
-   NOT yet applied (stage 2): airwar, lift, escape still use the first tips, timed tips and no sub-checkpoints of their own.
+   g5 stage 2 (airwar, lift, escape):
+   - Sub-checkpoints (no more than ~2 min lost to a fail): airwar each job done and the nests down (jobsSaved), the canyon's
+     hills and LZ approach (cyKeep); lift the clamps 25 / 62 / 86 % and the magnet truck down (winchKeep); escape each ring
+     (legKeep), the Director's phases 2 / 3 (dirKeep, 66 / 33 % armour) and the deck (dirBeaten). Each emits
+     { type: 'subCheckpoint', cp, at, keep } (keep = HSky4.keepState()); 'checkpoint' carries keep too. opts.keep (with
+     opts.cp) resumes there on a continue: the story stores the last keep in its save (save.sky). HSky4.goto starts fresh.
+   - fail(kind) hands the story onFail(kind, retry, info): info.cause (wall / rotor / ground / missile / air / shot / pod /
+     garage / timeout, from the crash's why or the last damage), info.tip (sk_ft_<cause>, a T variant on touch: never a key
+     name there), info.fails (at this checkpoint), info.offers: after 2 fails { id: 'gunner' } (Ido flies, every retry from
+     here on: HSky4.gunner(true)), after 3 { id: 'skip' } (HSky4.skip()). Events: 'seatPick' { seat } (the story keeps it).
+   - opts.intro: the first flight's intro card (after the checkpoint's first film; not for T.bot): the three controls of
+     the input in use as pictures (stick / FIRE / LAND on touch; W A S D, J, E on keys; the mouse button on keys + mouse) and
+     "I'll fly" / "Ido flies - I'm on the gun" (tap, click, or Tab / arrows + Enter). Event 'intro' { state, seat }.
+   - Relaxed / normal: the garage holds out x2.5 / x1.5 and the convoy does not roll by itself (no timers on relaxed); the
+     must-kill helicopters (Gardeners, the Queen's escorts, the Director's escort) and the Director's armour x0.55 / x0.8
+     (airK); the garage's roof nests x0.78 / x0.9. The objective marker sits on the rolling convoy, the nearest Gardener in
+     the canyon, the magnet truck and the Director. The magnet truck is prio (the door gun and the nose go for it first).
+   - The deck and the escape's set-down: tip 'setdown' (E / LAND: HFly sets the POD down in the ring by itself).
 */
 (function () {
   'use strict';

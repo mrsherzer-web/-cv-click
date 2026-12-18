@@ -183,6 +183,14 @@
      the hook, the load's zone: the bot's own task code, navTaskOf / navCase / navPost) and orbits when there is none; a
      story autopilot (HFly.autopilot) still wins. HFly.topUp(), HFly.pauseHTML() (the level buttons, the gunner toggle,
      the controls; data-flv / data-fgun, one document click handler), HFly.target(), HFly.timer(sec, tag) (x the level).
+   - g5 stage 2: E / LAND with a hanging load and its drop zone as the objective sets it down by itself (S.autoZone: the
+     bot's 'deliver' task; prompt fl_q_zone / fl_q_zoneT, then fl_q_zoning / fl_q_zoningT; Space cancels; the stick only
+     nudges it on the turn scheme). The climb comes first: at full thrust with the wanted climb unmet (a heavy load at full
+     speed) the tilt gives way (before, NESHER sank under a ring with the POD on). A turn toward a hostile close to the nose
+     stops on it (cone 2 x LV.nose; held over 1 s it goes past). The height follows a near objective point (a convoy, a nest)
+     and, with a load on too, the nearest hostile aircraft. LV.airRad 0.55 / 0.8 / 1: the hunters' orbit radius. An entity
+     with prio (the magnet truck) is the door gun's and the nose's first pick. Relaxed: the hook lets go of a load only over
+     its drop zone (a held G elsewhere does nothing).
 */
 (function () {
   'use strict';
@@ -2567,7 +2575,8 @@
   // G: lower the hook (or raise it); hold G 0.6 s with a load on = release
   function hookInput(dt) {
     const I = S.inp, L = S.sl; if (S.frozen || S.dead) { L.holdG = 0; return; }
-    if (L.state === 'attached' || L.state === 'pinned') { if (I.hookHeld) { L.holdG += dt / 0.6; if (L.holdG >= 1) { L.holdG = 0; sling.release(); } } else L.holdG = 0; return; }
+    // (g5) relaxed: the hook lets go of a load only over its drop zone (a held G away from it cannot lose the POD)
+    if (L.state === 'attached' || L.state === 'pinned') { const zoneOk = LV.slingMin <= 0 || L.zones.some(z => hyp(L.p.x - z.x, L.p.z - z.z) < z.r * 1.5); if (I.hookHeld && zoneOk) { L.holdG += dt / 0.6; if (L.holdG >= 1) { L.holdG = 0; sling.release(); } } else L.holdG = 0; return; }
     L.holdG = 0; if (!I.hook) return;
     if (L.state === 'up' || L.state === 'delivered' || L.state === 'down') sling.lower(S.o.hookLen || 12); else if (L.state === 'lowered') sling.raise();
   }

@@ -719,7 +719,8 @@
       // the POD's condition goes from the lift into the escape (HSky4 keeps it per page; from a saved checkpoint it comes from the save)
       const pod = cp === 'escape' && this.save && typeof this.save.stats.podHp === 'number' ? this.save.stats.podHp : undefined;
       // (g5) a continue resumes the flight at its inner checkpoint (sv), in the seat picked before; the intro card once ever
-      const sv = this.save && this.save.sky && this.save.sky.step === cp && this.save.sky.seg === seg ? this.save.sky : null, seat = this.save && this.save.flySeat === 'gunner' ? 'gunner' : 'pilot';
+      const sv = this.skyResume && this.save && this.save.sky && this.save.sky.step === cp && this.save.sky.seg === seg ? this.save.sky : null; this.skyResume = false; if (!sv && this.save) delete this.save.sky;   // only a continue resumes inside the flight
+      const seat = this.save && this.save.flySeat === 'gunner' ? 'gunner' : 'pilot';
       const skyEv = ev => { const s = this.save; if (!s) return;
         if ((ev.type === 'checkpoint' || ev.type === 'subCheckpoint') && ev.cp) { s.sky = { step: cp, seg, cp: ev.cp, keep: ev.keep || null }; this.persist(); }
         else if (ev.type === 'seatPick') { if (ev.seat === 'gunner') s.flySeat = 'gunner'; else delete s.flySeat; this.persist(); }
@@ -939,7 +940,7 @@
     },
     cont(yes) {
       if (!this.contOn || !this.$) return; this.contOn = false; this.$.cont.classList.remove('on');
-      if (yes) this.go(this.save.cp); else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('land'); }
+      if (yes) { this.skyResume = true; this.go(this.save.cp); } else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('land'); }
     },
 
     /* ======================================================================= per frame */
