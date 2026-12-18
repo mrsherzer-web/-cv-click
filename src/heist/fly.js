@@ -170,7 +170,7 @@
      Forgiveness per level (relaxed / normal / ace): damage to us x0.45 / 0.7 / 1, their accuracy x0.6 / 0.8 / 1, lock
      speed x0.6 / 0.8 / 1, flares by themselves 1.2 / 2.6 s / never after a missile is fired at us (relaxed: a free one when
      empty), gun magnet 0.12 / 0.06 / 0 rad, auto-fire on a hostile in the sight all / touch / never, fatal wall 42 / 33 /
-     26 m/s, fatal rotor 36 / 28 / 22 m/s, fatal landing sink/slide 21,44 / 17,36 / 14,30, rotor scrape x0.3 / 0.65 / 1 (all of a touch's damage),
+     26 m/s, fatal rotor 36 / 28 / 22 m/s, fatal landing sink/slide 21,44 / 17,36 / 14,30, rotor scrape x0.3 / 0.65 / 1 (all of a touch's damage), our own guns and rockets x1.5 / 1.2 / 1,
      rings x1.6 / 1.25 / 1 wide (a skipped ring counts when the next is taken: relaxed, normal), hover holds pause while
      near (relaxed, normal; relaxed also drifts back into the ring when let go), task timers off / x2 / x1, the load's hp
      floor 25 / 10 / 0 %, its swing x0.55 / 0.8 / 1, hull top-up at a checkpoint 100 / 60 / 0 %, crash -> fail 1.2 / 2 /
@@ -782,11 +782,11 @@
      landing), ring (x gate radius), ringSkip (a ring flown past counts when the next one is taken), ringNear (x radius at
      the crossing), hold ('pause': a hover hold waits while you are near; 'drain'), holdPull (no input = drift back into the
      hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
-     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the damage of a rotor touch under the fatal speed), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go), vmax (x the stick's top speed) */
+     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the damage of a rotor touch under the fatal speed), gunK (x the damage our own guns and rockets do), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go), vmax (x the stick's top speed) */
   const LEVELS = {
-    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32, vmax: 0.6 },
-    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14, vmax: 0.85 },
-    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0, vmax: 1 },
+    relaxed: { gunK: 1.5, scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32, vmax: 0.6 },
+    normal: { gunK: 1.2, scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14, vmax: 0.85 },
+    ace: { gunK: 1, scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0, vmax: 1 },
   };
   F.LEVELS = LEVELS;
   let LV = LEVELS.relaxed; F._level = 'relaxed';
@@ -879,7 +879,9 @@
     if (LV.avoid && !S.grounded) pilotAvoid(dt);
     // (g5) the nose's aim assist (turn scheme): with the stick's turn let go, a hostile close to the nose pulls it on (a keyboard tap
     // that stops a few degrees off still ends on target); a turn input always wins
-    if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) < 0.1) { const e = frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
+    // (g5) in a dogfight (no ring, hover or pad to fly) the nose also comes round to a hostile aircraft in a wider cone (relaxed ~64 deg)
+    let eA = null; if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) < 0.1) { const tk = curTask(); if (!tk || tk.kind === 'obj') { let bk = LV.nose * 3.5; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d > 650 || d < 20) continue; const a = Math.abs(wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h)); if (a < bk) { bk = a; eA = e; } } } }
+    if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) < 0.1) { const e = eA || frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
     // let go near a hover ring (relaxed): NESHER drifts back into it and holds
     if (LV.holdPull && Math.abs(I.fwd) < 0.1 && Math.abs(I.side) < 0.1) { const hv = S.hoverT.find(h => !h.done) || S.padTasks.find(p => !p.done && p.need === 'hover');
       if (hv) { const dx = hv.x - S.p.x, dz = hv.z - S.p.z, d = hyp(dx, dz); if (d < hv.r * 2.5) { c.vx = clamp(dx * 0.6, -8, 8); c.vz = clamp(dz * 0.6, -8, 8); } } }
@@ -1657,6 +1659,7 @@
   /* ---- damage to their units; kills; the events */
   function hurtEnt(e, dmg, by, fig, x, y, z) {
     if (!e.alive || dmg <= 0) return; if (e.friend) return hurtFriend(e, dmg); if (!e.hostile) { S.stats.nearCiv = (S.stats.nearCiv || 0) + 1; return; }
+    if (by === 'player') dmg *= LV.gunK;   // (g5) our own guns and rockets hit harder on the easier levels
     e.hitT = 0.12; if (by === 'player') S.hud.hitM = 0.12; if ((by === 'player' || by === 'gunner') && S.time - (e.hitEvT || -9) > 0.3) { e.hitEvT = S.time; emit('hit', { tag: e.tag, kind: e.kind, id: e.id, by, hp: e.hp / e.maxHp }); }
     if (fig) { if (!fig.alive) return; fig.hp -= dmg; if (fig.hp <= 0) { fig.alive = false; fig.die = 0; fig.dieP = ['dieBack', 'dieFront', 'dieKnees'][(rnd() * 3) | 0]; e.hp = 0; for (const f of e.figs) if (f.alive) e.hp++; if (e.hp <= 0) killEnt(e, by); } return; }
     if (e.figs) { let left = dmg; for (const f of e.figs) if (f.alive && left > 0) { const d = hyp(f.x - x, f.z - z); if (d < 5) { f.hp -= left; if (f.hp <= 0) { f.alive = false; f.die = 0; f.dieP = 'dieBack'; } } } e.hp = 0; for (const f of e.figs) if (f.alive) e.hp++; if (e.hp <= 0) killEnt(e, by); return; }
