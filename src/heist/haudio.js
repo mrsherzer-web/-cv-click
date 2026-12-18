@@ -57,6 +57,9 @@
  * 3. BEDS   HAudio.ambience(level, { la, yard, sky, club, port, night })   each 0..1, a key left out = 0, all 0 = off.
  * 4. MUSIC  HAudio.music('la_day' | 'la_deal' | 'la_fight' | 'la_chase' | 'la_air' | 'la_war' | 'la_orchid' | 'la_heist' | 'la_dawn'),
  *    all looped, all with musicIntensity 0..3 layers (la_orchid from outside the club: muffle(0.85)).
+ *    Each has a RECORDED loop in assets/m4/audio/<name>.mp3, played when it is there and decoded (the synth score otherwise and as the
+ *    stand-in while it loads): see "the RECORDED soundtrack" above music(). HAudio.musicLoad(name) -> Promise<bool> loads one ahead;
+ *    HAudio.debug().music -> { name, mode 'rec' | 'synth' | 'wait', t, loading, held, ... }.
  *
  * DIFFERENCES FROM LA_SPEC B3 (what a caller must know):
  *  - gunAuto's `rate` is the rate of fire in rounds per minute / 1000 (0.66 = 660 rpm; a plain rpm above 4 is understood too), not
@@ -210,7 +213,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function build(a) {
     hardReset();
     var c = a.ctx;
-    S = { ctx: c, pn: 0, on: 0, voices: {}, tracks: [], cur: null, musI: pendingI, duck: false, reap: [], mfx: null, sfxVerb: null, echo: null, step: { ph: 0, last: -1, lr: 1 } };
+    S = { ctx: c, pn: 0, on: 0, voices: {}, tracks: [], recs: [], cur: null, musI: pendingI, duck: false, reap: [], mfx: null, sfxVerb: null, echo: null, step: { ph: 0, last: -1, lr: 1 } };
     S.sfxOut = c.createGain(); S.sfxOut.connect(a.sfxBus);
     S.musOut = c.createGain();
     // AudioSys runs music through a 5.2 kHz lowpass (lo-fi for chapter 1); a shelf restores some synthwave air
@@ -5534,22 +5537,210 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     }
     S.tracks = S.tracks.filter(function (x) { return !x.dead; });
   }
+  /* ---- mission 4: the RECORDED soundtrack. Each of the nine LA scores has a recorded loop under assets/m4/audio/ (an mp3 that holds
+     [the loop's last 0.5 s][the loop][its first 0.5 s], so any window of `len` seconds from `ls` loops seamlessly whatever delay the
+     decoder adds). music(name) plays the recording when it is decoded, the synth score otherwise:
+      - lazy: a file is fetched the first time its score is asked for (and the next score of the mission is fetched ahead, bytes only);
+      - not decoded yet: up to REC_WAIT s of waiting (the old score is still fading out, so there is no silence), then the synth starts
+        and the recording crossfades over it (1.5 s) once it is ready; a file that fails (404, a decoder that refuses it) = the synth,
+        for the rest of the session, one request per file;
+      - memory: phones / the med and low tiers decode at 22.05 kHz and hold at most 2 decoded recordings, desktops 3 (least recently
+        used that is not playing goes first); the compressed bytes of a file are dropped once it is decoded;
+      - it runs into the same musOut as the synth: duck(), muffle(), the chapter-1 bus lowpass (and the shelf that answers it), the
+        mute and the music volume all act on it; a suspended context (a hidden tab) stops it where it is;
+      - musicIntensity 0..3 = level and an opening lowpass (gliding, no pumping): 0 = quiet and dark ... 3 = full;
+      - HAudio.debug().music -> { name, mode: 'rec' | 'synth' | 'wait' | null, t (s into the loop), loading: [...], held: [...] }. */
+  var REC = {
+    la_day: { f: 'assets/m4/audio/la_day.mp3', ls: 0.25, len: 83.478254, g: 0.97 },
+    la_deal: { f: 'assets/m4/audio/la_deal.mp3', ls: 0.25, len: 68.562517, g: 0.58 },
+    la_fight: { f: 'assets/m4/audio/la_fight.mp3', ls: 0.25, len: 58.181814, g: 0.8 },
+    la_chase: { f: 'assets/m4/audio/la_chase.mp3', ls: 0.25, len: 54.857143, g: 1.02 },
+    la_air: { f: 'assets/m4/audio/la_air.mp3', ls: 0.25, len: 60.952381, g: 1.2 },
+    la_war: { f: 'assets/m4/audio/la_war.mp3', ls: 0.25, len: 67.2, g: 1.0 },
+    la_orchid: { f: 'assets/m4/audio/la_orchid.mp3', ls: 0.25, len: 39.338617, g: 0.97 },
+    la_heist: { f: 'assets/m4/audio/la_heist.mp3', ls: 0.25, len: 55.652177, g: 1.27 },
+    la_dawn: { f: 'assets/m4/audio/la_dawn.mp3', ls: 0.25, len: 63.168209, g: 1.06 }
+  };
+  var REC_GAIN = 1.62;                                      // all nine files sit at one loudness; g trims each to its synth score's level
+  var REC_WAIT = 1.0;
+  var REC_NEXT = { la_day: ['la_deal'], la_deal: ['la_fight', 'la_chase'], la_fight: ['la_chase', 'la_heist'], la_chase: ['la_heist', 'la_fight'],
+    la_heist: ['la_air', 'la_fight'], la_air: ['la_war', 'la_chase'], la_war: ['la_orchid', 'la_air'], la_orchid: ['la_fight', 'la_heist'], la_dawn: [] };
+  var REC_IL = [{ g: 0.66, f: 2400 }, { g: 0.8, f: 4200 }, { g: 0.85, f: 6500 }, { g: 1, f: 20000 }];   // musicIntensity -> level, lowpass
+  // the cache outlives an audio context (AudioBuffers are not tied to one) and a stopAll (a second run of the mission starts at once)
+  var RC = { buf: {}, bytes: {}, used: {}, busy: {}, miss: {}, cbs: {}, off: false };
+  function recLite() {
+    try {
+      if (window.Heist && Heist.q && Heist.q !== 'high') return true;
+      return !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
+    } catch (e) { return false; }
+  }
+  function recOk(name) { return !RC.off && !!REC[name] && !RC.miss[name] && typeof fetch === 'function'; }
+  function recFail(name) {
+    RC.miss[name] = true; RC.busy[name] = false; delete RC.bytes[name];
+    var cbs = RC.cbs[name] || []; RC.cbs[name] = [];
+    cbs.forEach(function (f) { try { f(false); } catch (e) {} });
+  }
+  function recFetch(name, then) {                          // bytes only (about 1 MB); then(ok)
+    if (RC.bytes[name] || RC.buf[name]) { if (then) then(true); return; }
+    if (!recOk(name)) { if (then) then(false); return; }
+    if (then) (RC.cbs[name] = RC.cbs[name] || []).push(then);
+    if (RC.busy[name]) return;
+    RC.busy[name] = 'fetch';
+    var p;
+    try { p = fetch(REC[name].f); } catch (e) { recFail(name); return; }
+    p.then(function (r) { if (!r || !r.ok) throw new Error('no file'); return r.arrayBuffer(); })
+      .then(function (ab) {
+        if (!ab || ab.byteLength < 1024) throw new Error('empty');
+        RC.bytes[name] = ab; RC.busy[name] = false;
+        var cbs = RC.cbs[name] || []; RC.cbs[name] = [];
+        cbs.forEach(function (f) { try { f(true); } catch (e) {} });
+      })['catch'](function () { recFail(name); });
+  }
+  function recEvict(keep) {                                // at most 2 (phones) / 3 decoded buffers; never one that is playing
+    var cap = recLite() ? 2 : 3, playing = {}, names = [], i;
+    if (S) S.recs.forEach(function (r) { if (!r.dead) playing[r.name] = true; });
+    for (var k in RC.buf) names.push(k);
+    names.sort(function (a, b) { return (RC.used[a] || 0) - (RC.used[b] || 0); });
+    var limit = cap - (keep && !RC.buf[keep] ? 1 : 0), n = names.length;
+    for (i = 0; i < names.length && n > limit; i++) {
+      if (playing[names[i]] || names[i] === keep) continue;
+      delete RC.buf[names[i]]; n--;
+    }
+  }
+  function recLoad(name, then) {                           // fetch + decode; then(ok)
+    if (RC.buf[name]) { RC.used[name] = Date.now(); if (then) then(true); return; }
+    if (!recOk(name)) { if (then) then(false); return; }
+    if (RC.busy[name] === 'decode') { if (then) (RC.cbs[name] = RC.cbs[name] || []).push(then); return; }
+    recFetch(name, function (ok) {
+      if (!ok) { if (then) then(false); return; }
+      if (RC.buf[name]) { if (then) then(true); return; }
+      if (then) (RC.cbs[name] = RC.cbs[name] || []).push(then);
+      if (RC.busy[name] === 'decode') return;
+      var ab = RC.bytes[name]; if (!ab) { recFail(name); return; }
+      RC.busy[name] = 'decode';
+      recEvict(name);
+      var a = AS(), ctx = null, lite = recLite();
+      try {
+        if (lite) { var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OAC) ctx = new OAC(2, 1, 22050); }
+      } catch (e) { ctx = null; }
+      if (!ctx) ctx = a && a.ctx;
+      if (!ctx || !ctx.decodeAudioData) { recFail(name); return; }
+      var done = false;
+      var okf = function (b) {
+        if (done) return; done = true;
+        if (!b || !(b.duration > REC[name].ls + REC[name].len)) { recFail(name); return; }
+        delete RC.bytes[name];                              // decoded: the compressed copy is no longer needed
+        RC.buf[name] = b; RC.used[name] = Date.now(); RC.busy[name] = false;
+        recEvict(name);
+        var cbs = RC.cbs[name] || []; RC.cbs[name] = [];
+        cbs.forEach(function (f) { try { f(true); } catch (e) {} });
+      };
+      var bad = function () { if (done) return; done = true; recFail(name); };
+      try {
+        var p = ctx.decodeAudioData(ab.slice(0), okf, bad);  // a copy: decodeAudioData detaches what it is given
+        if (p && p.then) p.then(okf, bad);
+      } catch (e) { bad(); }
+    });
+  }
+  function recPrefetch(name) { (REC_NEXT[name] || []).forEach(function (n) { if (recOk(n) && !RC.buf[n] && !RC.bytes[n] && !RC.busy[n]) recFetch(n); }); }
+  // a playing recording: src (looping) -> lp (intensity) -> ig (intensity level) -> fg (fades) -> musOut
+  function recStart(name, t, fadeIn) {
+    var c = S.ctx, R = REC[name], b = RC.buf[name], r = { name: name, rec: true, dead: false, stopAt: 0, I: S.musI, t0: t };
+    RC.used[name] = Date.now();
+    r.src = c.createBufferSource(); r.src.buffer = b; r.src.loop = true; r.src.loopStart = R.ls; r.src.loopEnd = R.ls + R.len;
+    r.lp = c.createBiquadFilter(); r.lp.type = 'lowpass'; r.lp.Q.value = 0.5; r.lp.frequency.value = REC_IL[r.I].f;
+    r.ig = c.createGain(); r.ig.gain.value = REC_IL[r.I].g * R.g * REC_GAIN;
+    r.fg = c.createGain(); r.fg.gain.value = 0;
+    r.src.connect(r.lp); r.lp.connect(r.ig); r.ig.connect(r.fg); r.fg.connect(S.musOut);
+    r.faders = [r.fg];
+    r.src.start(t, R.ls);
+    fadeTrack(r, 1, t, fadeIn);
+    S.recs.push(r);
+    return r;
+  }
+  function recKill(r) {
+    if (r.dead) return; r.dead = true;
+    try { r.src.stop(); } catch (e) {}
+    [r.src, r.lp, r.ig, r.fg].forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+  }
+  function recRetire(r, t, fade) {
+    if (r.stopAt && r.stopAt <= t + fade + 0.05) return;
+    fadeTrack(r, 0, t, fade); r.stopAt = t + fade + 0.05;
+  }
+  function anyRetire(x, t, fade) { if (!x) return; if (x.ph) x.dead = true; else if (x.rec) recRetire(x, t, fade); else retire(x, t, fade); }
+  function synthStart(name, t, fade) {
+    var tr = Track(name, t + 0.05);
+    fadeTrack(tr, 1, t + 0.05, S.tracks.length || S.recs.length ? fade * 0.6 : 0.4);
+    S.tracks.push(tr);
+    return tr;
+  }
+  // the recording of the current score is decoded (or failed): take over from the wait / the synth stand-in
+  function recArrived(name, ok, s0) {
+    if (!S || S !== s0 || !ready()) return;
+    var cur = S.cur; if (!cur || cur.dead || cur.stopAt || cur.name !== name || cur.rec) return;
+    var t = now();
+    if (cur.ph) {                                          // still waiting: play the recording (or the synth) as if it had been there
+      S.cur = ok ? recStart(name, t + 0.03, cur.fadeIn) : synthStart(name, t, cur.fade);
+      wake(); return;
+    }
+    if (ok && cur.wantRec) { retire(cur, t, 1.5); S.cur = recStart(name, t + 0.03, 1.5); wake(); }
+  }
+  function recTick(t) {
+    var cur = S.cur;
+    if (cur && cur.ph && !cur.dead && t > cur.until) { S.cur = synthStart(cur.name, t, cur.fade); S.cur.wantRec = true; }
+    for (var i = 0; i < S.recs.length; i++) {
+      var r = S.recs[i]; if (r.dead) continue;
+      if (r.stopAt && t > r.stopAt) { recKill(r); continue; }
+      if (r.I !== S.musI && !r.stopAt) {                  // intensity: a slow glide of the level and the lowpass
+        r.I = S.musI; var L = REC_IL[r.I], R = REC[r.name];
+        holdAt(r.ig.gain, t); glide(r.ig.gain, L.g * R.g * REC_GAIN, t, 0.6);
+        holdAt(r.lp.frequency, t); glide(r.lp.frequency, L.f, t, 0.5);
+      }
+    }
+    S.recs = S.recs.filter(function (x) { return !x.dead; });
+  }
   function music(track, opts) {
     if (!ready()) return;
     var name = track && TRACKS[track] ? track : null, t = now(), fade = clamp(opts && opts.fade != null ? opts.fade : 2.2, 0.05, 8);
     if (S.cur && !S.cur.dead && !S.cur.stopAt && S.cur.name === name) return;
     if (!S.cur && !name) return;
     var a = AS(); if (name && a.musicOn && a.stopMusic) a.stopMusic();   // never two scores at once
-    if (S.cur) retire(S.cur, t, fade);
+    var busy = !!(S.cur && !S.cur.ph);
+    if (S.cur) anyRetire(S.cur, t, fade);
     S.cur = null;
     if (name) {
-      var tr = Track(name, t + 0.05);
-      fadeTrack(tr, 1, t + 0.05, S.tracks.length ? fade * 0.6 : 0.4);
-      S.tracks.push(tr); S.cur = tr;
+      var fadeIn = S.tracks.length || S.recs.length ? fade * 0.6 : 0.4;
+      if (recOk(name)) {
+        recPrefetch(name);
+        if (RC.buf[name]) S.cur = recStart(name, t + 0.05, fadeIn);
+        else {
+          var s0 = S;
+          S.cur = { name: name, ph: true, dead: false, stopAt: 0, until: t + (busy ? REC_WAIT : REC_WAIT * 0.7), fade: fade, fadeIn: fadeIn };
+          recLoad(name, function (ok) { recArrived(name, ok, s0); });
+        }
+      } else S.cur = synthStart(name, t, fade);
     }
     wake();
   }
+  // fetch + decode a score's recording ahead of its scene (resolves true when it is ready, false when it is not available)
+  function musicLoad(name) {
+    return new Promise(function (res) { if (!recOk(name)) { res(!!RC.buf[name]); return; } recLoad(name, function (ok) { res(!!ok); }); });
+  }
   function musicIntensity(n) { pendingI = clamp(Math.round(num(n, 0)), 0, 3); if (S) S.musI = pendingI; }
+  function debugInfo() {
+    var held = [], loading = [], k, m = { name: null, mode: null, t: 0, loading: loading, held: held, intensity: S ? S.musI : pendingI };
+    for (k in RC.buf) held.push(k);
+    for (k in RC.busy) if (RC.busy[k]) loading.push(k);
+    m.missing = Object.keys(RC.miss).filter(function (x) { return RC.miss[x]; });
+    m.bytes = Object.keys(RC.bytes);
+    if (S && S.cur && !S.cur.dead) {
+      var c = S.cur; m.name = c.name; m.mode = c.ph ? 'wait' : c.rec ? 'rec' : 'synth';
+      if (c.rec) { var R = REC[c.name], e = S.ctx.currentTime - c.t0; m.t = e > 0 ? e % R.len : 0; }
+      else if (!c.ph) m.t = Math.max(0, S.ctx.currentTime - (c.next - (c.s || 0) * 60 / c.def.bpm / 4));
+    }
+    m.recsAlive = S ? S.recs.filter(function (x) { return !x.dead; }).length : 0;
+    return { music: m };
+  }
 
   /* ================================================================ housekeeping */
   function wake() { if (manual || timer) return; timer = setInterval(tick, 25); }
@@ -5560,6 +5751,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (!a.live()) return;
     var t = now();
     musicSchedule(t);
+    recTick(t);
     sirenSchedule(t);
     ambEvents(t);
     sceneEvents(t);
@@ -5574,11 +5766,12 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (S.mfx && !S.tracks.length && !S.mfx.idleAt) S.mfx.idleAt = t + 3;
     if (S.mfx && S.tracks.length) S.mfx.idleAt = 0;
     if (S.mfx && S.mfx.idleAt && t > S.mfx.idleAt) killFX();
-    var busy = S.tracks.length || S.reap.length || S.mfx; for (k in S.voices) { busy = true; break; }
+    var busy = S.tracks.length || S.recs.length || (S.cur && S.cur.ph) || S.reap.length || S.mfx; for (k in S.voices) { busy = true; break; }
     if (!busy) stopTimer();
   }
   function hardReset() {
     stopTimer();
+    if (S && S.recs) S.recs.forEach(recKill);
     S = null; lastSfx = {}; la4Last = {};
   }
 
@@ -5589,6 +5782,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     var t = now();
     for (var k in S.voices) { var v = S.voices[k]; holdAt(v.out.gain, t); glide(v.out.gain, 0, t, 0.05); if (v.road) { holdAt(v.road.gain, t); glide(v.road.gain, 0, t, 0.05); } v.killAt = t + 0.35; v.override = 0; v.seen = t; v.on = false; }
     S.tracks.forEach(function (tr) { retire(tr, t, 0.25); });
+    S.recs.forEach(function (r) { recRetire(r, t, 0.25); });
     S.cur = null;
     if (S.mfx) { var f = S.mfx; [f.verbRet, f.dlyRet, f.choRet].forEach(function (g) { glide(g.gain, 0, t, 0.06); }); f.idleAt = t + 0.6; }
     // silence anything already scheduled ahead (stings, pops) and the sfx reverb tail
@@ -5628,7 +5822,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function stats() {
     if (!S) return { ready: false };
     var vs = []; for (var k in S.voices) vs.push(k);
-    return { ready: true, persistentNodes: S.pn, oneShotNodes: S.on, voices: vs, track: S.cur ? S.cur.name : null,
+    return { ready: true, persistentNodes: S.pn, oneShotNodes: S.on, voices: vs, track: S.cur && !S.cur.dead ? S.cur.name : null, musicMode: S.cur && !S.cur.dead ? (S.cur.ph ? 'wait' : S.cur.rec ? 'rec' : 'synth') : null,
       tracks: S.tracks.map(function (x) { return x.name + (x.stopAt ? '(out)' : ''); }), intensity: S.musI, ducked: S.duck, muffle: S.mufK || 0, timer: !!timer, refused: S.refused || 0, engineVoice: engVoice || 'flat12', underwater: S.uwK || 0 };
   }
 
@@ -5644,6 +5838,8 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     sfx: sfx,
     music: music,
     musicIntensity: musicIntensity,
+    musicLoad: musicLoad,
+    debug: debugInfo,
     stopAll: stopAll,
     duck: duck,
     stats: stats,
@@ -5661,6 +5857,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop', 'alarmHouse', 'underwater', 'heliLoop', 'heliStop']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
     // test hooks: drive housekeeping by hand (OfflineAudioContext renders)
     _test: { manual: function (on) { manual = !!on; if (manual) stopTimer(); }, tick: tick, reset: hardReset,
+      rec: function (off) { if (off !== undefined) RC.off = !!off; return RC; },
       attr: function () { if (!S) return null; if (!S.byName) S.byName = {}; return S.byName; }, la4: la4Info }
   };
 })();
