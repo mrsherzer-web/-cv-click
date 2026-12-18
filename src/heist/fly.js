@@ -1134,11 +1134,11 @@
     // toward the objective, or a hostile, ahead; a look with the mouse / right-hand drag holds for ~2 s and then it eases back
     if (!S.frozen && !F.T.bot && LV.scheme === 'turn' && S.seat === 'pilot' && !(C.cine > 0) && S.time - (S.lookT === undefined ? -99 : S.lookT) > 2.2) {
       C.yaw = wrap(C.yaw + wrap(S.h - C.yaw) * damp(Math.abs(I.side) > 0.1 ? 3.4 : 2, dt));
-      let tp = -0.14; const tg = curTask(), th = frontThreat(650, 0.6);
+      let tp = -0.14; const tg = curTask(), th = frontThreat(650, 0.6) || frontAir(700, 1);
       const ahead = (x, z) => Math.abs(wrap(Math.atan2(x - P.x, z - P.z) - S.h)) < 0.7;
       if (th) tp = Math.atan2(th.y + (th.cy || 1) - (P.y + 5.8), Math.max(20, hyp(th.x - P.x, th.z - P.z)));
       else if (tg && ahead(tg.x, tg.z) && hyp(tg.x - P.x, tg.z - P.z) > 10) tp = Math.atan2(tg.y - P.y, hyp(tg.x - P.x, tg.z - P.z)) * 0.8;
-      C.pitch = lerp(C.pitch, clamp(tp, -0.7, 0.3), damp(1.3, dt));
+      C.pitch = lerp(C.pitch, clamp(tp, -0.7, 0.45), damp(1.3, dt));
     }
     C.trauma = Math.max(0, C.trauma - dt * 1.4); const sk = C.trauma * C.trauma, t = S.time; C.pOff = 0;   // C.pOff: the view's pitch minus C.pitch (the bot aims with it)
     const shx = sk * (Math.sin(t * 37) * 0.5 + Math.sin(t * 61) * 0.3) * 0.04, shy = sk * (Math.sin(t * 43 + 1) * 0.5 + Math.sin(t * 71) * 0.3) * 0.04;
@@ -2345,6 +2345,8 @@
   function nearest(list, P, max) { let best = null, bd = max; for (const e of list) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
   // (g5) the hostile closest to the nose's line (within `cone` rad, `max` m): what the turn scheme's camera tilts to
   const _ft = {};
+  // (g5) the hostile aircraft nearest the nose within a cone (the camera tilts up to it: the Queen keeps 15-40 m over us)
+  function frontAir(max, cone) { let best = null, bk = cone; const P = S.p; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d > max || d < 15) continue; const a = Math.abs(wrap(Math.atan2(e.x - P.x, e.z - P.z) - S.h)); if (a < bk) { bk = a; best = e; } } return best; }
   function frontThreat(max, cone, key) { const P = S.p, c = _ft[key || 'cam'] || (_ft[key || 'cam'] = { t: 0, e: null, s: null }); c.t -= S.dtR; if (c.s === S && c.t > 0 && (!c.e || (c.e.alive && c.e.hostile))) return c.e; c.t = 0.2; c.s = S;
     let best = null, bk = cone; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.z - P.z); if (d > max || d < 8) return; const a = Math.abs(wrap(Math.atan2(e.x - P.x, e.z - P.z) - S.h)); if (a < bk) { bk = a; best = e; } }); c.e = best; return best; }
   function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1) * (e.prio ? 0.3 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
