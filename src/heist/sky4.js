@@ -268,7 +268,11 @@
   }
   const touch = () => !!(typeof Input !== 'undefined' && Input.touchMode);   // Input is a top-level const (not on window)
   // a line key with an optional touch variant (key + 'T')
-  const txi = k => tx(touch() && STR[k + 'T'] ? k + 'T' : k);
+  // (g5) the flight level's scheme: 'turn' (relaxed / normal: the stick turns the nose, the height holds) or 'strafe' (ace: the
+  // mouse points the nose); a line written for the turn scheme names no device (key + 'S'); the lesson tips name the exact keys
+  const turnS = () => !(window.HFly && HFly.lv && HFly.lv.scheme === 'strafe');
+  const mode = () => window.HFly && HFly.inMode ? HFly.inMode() : touch() ? 'touch' : 'keys';
+  const txi = k => tx(turnS() && STR[k + 'S'] ? k + 'S' : touch() && STR[k + 'T'] ? k + 'T' : k);
 
   /* ======================================================================= the HFly / HLA / HLAKit / HAudio / HHud seams */
   const F = () => window.HFly;
@@ -378,7 +382,23 @@
     },
   };
   // the key tips: desktop keys or the touch buttons' own labels
-  const TIPS = {
+  // (g5) the turn scheme's tips name the device in use: keyboard (W / A / D, J / K, E), keyboard + mouse (the buttons or the
+  // same keys; a mouse drag is only a look), touch (the stick and the buttons' own labels). The ace scheme keeps the first tips.
+  const relaxed = () => !!(window.HFly && HFly.level === 'relaxed');
+  const TIPS_S = {
+    climb: () => touch() ? [['▲', tx('sk_t_hold')], ['', tx('sk_t_climb')]] : [['SPACE', tx('sk_t_hold')], ['', tx('sk_t_climb')]],
+    fly: () => mode() === 'touch' ? [[tx('sk_k_stickUD'), tx('sk_t_speed')], [tx('sk_k_stickLR'), tx('sk_t_turn')]] : [['W / S', tx('sk_t_speed')], ['A / D', tx('sk_t_turn')]],
+    sink: () => mode() === 'touch' ? [['', tx('sk_t_altAuto')], ['▲ ▼', tx('sk_t_climb') + ' / ' + tx('sk_t_sink')]] : [['', tx('sk_t_altAuto')], ['SPACE / SHIFT', tx('sk_t_climb') + ' / ' + tx('sk_t_sink')]],
+    turn: () => mode() === 'touch' ? [[tx('sk_k_stickLR'), tx('sk_t_turn')], [tx('sk_k_drag'), tx('sk_t_look')]] : mode() === 'mouse' ? [['A / D', tx('sk_t_turn')], [tx('sk_k_mdrag'), tx('sk_t_look')]] : [['A / D', tx('sk_t_turn')]],
+    guns: () => mode() === 'touch' ? [[tx('sk_k_stickLR'), tx('sk_t_aimNose')], [tx('sk_k_fire'), relaxed() || (window.HFly && HFly.lv && HFly.lv.autoFire !== 'none') ? tx('sk_t_autoFire') : tx('sk_t_guns')]]
+      : mode() === 'mouse' ? [['A / D', tx('sk_t_aimNose')], [tx('sk_k_lmb') + ' / J', tx('sk_t_guns')], [tx('sk_k_rmb') + ' / K', tx('sk_t_rkts')]] : [['A / D', tx('sk_t_aimNose')], ['J', tx('sk_t_guns')], ['K', tx('sk_t_rkts')]],
+    land: () => touch() ? [[tx('sk_k_land'), tx('sk_t_autoPad')]] : [['E', tx('sk_t_autoPad')]],
+    flare: () => (touch() ? [[tx('sk_k_flare'), tx('sk_t_flare')]] : [['F', tx('sk_t_flare')]]).concat(window.HFly && HFly.lv && HFly.lv.autoFlare ? [['', tx('sk_t_flareAuto')]] : []),
+    seat: () => touch() ? [[tx('sk_k_seat'), tx('sk_t_seat')]] : [['C', tx('sk_t_seat')]],
+    hover: () => touch() ? [[tx('sk_k_stickUD'), tx('sk_t_brake')], ['', tx('sk_t_stop')]] : [['S', tx('sk_t_brake')], ['', tx('sk_t_stop')]],
+    cam: () => touch() ? [[tx('sk_k_cam'), tx('sk_t_cam')]] : [['V', tx('sk_t_cam')]],
+  };
+  const TIPS_A = {
     climb: () => touch() ? [['▲', tx('sk_t_hold')], ['', tx('sk_t_climb')]] : [['SPACE', tx('sk_t_hold')], ['', tx('sk_t_climb')]],
     fly: () => touch() ? [[tx('sk_k_stick'), tx('sk_t_fly')], [tx('sk_k_drag'), tx('sk_t_look')]] : [['W', tx('sk_t_fwd')], [tx('sk_k_mouse'), tx('sk_t_nose')]],
     sink: () => touch() ? [['▼', tx('sk_t_sink')], ['▲', tx('sk_t_climb')]] : [['SHIFT', tx('sk_t_sink')], ['SPACE', tx('sk_t_climb')]],
@@ -390,7 +410,27 @@
     hover: () => touch() ? [['▼', tx('sk_t_low')], ['', tx('sk_t_hoverRing')]] : [['SHIFT', tx('sk_t_low')], ['', tx('sk_t_hoverRing')]],
     cam: () => touch() ? [[tx('sk_k_cam'), tx('sk_t_cam')]] : [['V', tx('sk_t_cam')]],
   };
-  function tip(name, secs, prog) { if (!K) return; K.tipName = prog === undefined ? name : null; K.tipTouch = touch(); ui.tip(name ? TIPS[name]() : null, secs, prog); }
+  const TIPS = {}; for (const n in TIPS_A) TIPS[n] = () => (turnS() ? TIPS_S : TIPS_A)[n]();
+  // (g5) a lesson stays on screen until it is done (secs only caps a tip that has no check), and the last lesson of a checkpoint
+  // comes back after the second fail there
+  const LESSON = {
+    climb: L => L.s.agl > 8, fly: L => L.s.spd > 12 && L.dist > 40, turn: L => L.turn > 1.1, sink: L => (K.flags.gates || 0) > L.g0,
+    guns: L => killsN() > L.k0, land: L => L.s.landed && L.t > 1, flare: L => flaresN() > L.f0 || L.t > 25, seat: () => !!K.flags.seatUsed, hover: L => L.hov !== hovN(),
+  };
+  const killsN = () => { let n = 0; for (const k in K.kills) n += K.kills[k] || 0; return n; };
+  const flaresN = () => { try { const st = F().stats(); return (st && (st.flares || 0) + (st.autoFlares || 0)) || 0; } catch (e) { return 0; } };
+  const hovN = () => Object.keys(K.flags).filter(k => k.indexOf('hover_') === 0 || k.indexOf('pad_') === 0).length;
+  function lessonTick(dt) {
+    const L = K.les; if (!L) return; const s = F().state(); if (!s) return; s.spd = hyp(s.vx, s.vz); L.s = s; L.t += dt;
+    if (L.p) { L.dist += hyp(s.x - L.p.x, s.z - L.p.z); L.turn += Math.abs(wrapA(s.h - L.p.h)); } L.p = { x: s.x, z: s.z, h: s.h };
+    if (!L.done && LESSON[L.name] && LESSON[L.name](L)) { L.done = true; L.doneT = 0; emitEv({ type: 'lesson', name: L.name, state: 'done' }); }
+    if (L.done) { L.doneT += dt; if (L.doneT > 1.2) { if (K.tipName === L.name) tip(null); K.les = null; } }
+  }
+  const wrapA = a => { a = (a + PI) % (2 * PI); if (a < 0) a += 2 * PI; return a - PI; };
+  function tip(name, secs, prog) { if (!K) return;
+    if (name && prog === undefined && LESSON[name] && turnS()) { secs = 1e9; if (!K.les || K.les.name !== name) K.les = { name, t: 0, dist: 0, turn: 0, g0: K.flags.gates || 0, k0: killsN(), f0: flaresN(), hov: hovN(), p: null, s: null, done: false }; (K.lesCp = K.lesCp || {})[K.seg + '/' + K.cp] = name; }
+    if (!name) K.les = null;
+    K.tipName = prog === undefined ? name : null; K.tipTouch = touch(); K.tipMode = mode(); ui.tip(name ? TIPS[name]() : null, secs, prog); }
 
   /* ======================================================================= lines: a paced queue (one line at a time, HLAKit.say's own queue stays short) */
   function sayNow(who, key, o) {
@@ -470,7 +510,7 @@
     const seg = SEGS[o.seg] ? o.seg : 'takeoff', q = ['high', 'med', 'low'].indexOf(o.quality) >= 0 ? o.quality : (['high', 'med', 'low'].indexOf(H.q) >= 0 ? H.q : 'high');
     mirror();
     K = { H, o, seg, q, gen: ++GEN, time: 0, dt: 0, retries: 0, cp: null, cpI: 0, co: null, flags: {}, kills: { air: 0, jackal: 0, cobra: 0, gardener: 0 }, kills0: null,
-      films: [], lent: [], own: {}, crew: {}, aboard: [], standing: {}, gunId: 'hadar', talk: [], talkT: 0, lastLineT: 0, film: null, failed: null, pendingFail: null, crashT: 0, autoRetry: 0,
+      films: [], lent: [], own: {}, crew: {}, aboard: [], standing: {}, gunId: 'hadar', talk: [], talkT: 0, lastLineT: 0, film: null, failed: null, pendingFail: null, crashT: 0, autoRetry: 0, failN: {}, skipped: [], les: null, lesCp: {},
       finishing: null, prevInt: H.interior || null, prevState: H.state, world: null, flyOpen: false, started: false, stubN: 0, music: null, diff0: null, skirm: [], props: [], ents: {}, tipName: null,
       jobs: null, jobsSaved: null, jobOrder: [], dropped: [], queenDown: false, listeners: [],
       closers: [], disp: [], pod: null, gh: null, deck: null, riders: null, dd: null, dir: null, lift: null, hv: null, podAt: null, dirBeaten: false, relT: null };
@@ -559,6 +599,7 @@
       K.standing = {}; if (seg.reset) seg.reset(cp, how);
       if (K.o.seat === 'gunner' && K.seg !== 'takeoff' && fl.seat) { K.seatBusy = true; fl.seat('gunner', true); K.seatBusy = false; K.flags.seatUsed = true; }   // opts.seat 'gunner': every start / retry of airwar, lift, escape is on Hadar's gun (takeoff, the lesson, starts on the stick)
     }
+    if (how === 'next' && fl.topUp) fl.topUp();   // (g5) the level's hull top-up at every checkpoint (relaxed: full)
     if (how === 'next' && seg.heal) { try { const S = fl.debug(); if (S && S.hp < seg.heal) S.hp = seg.heal; } catch (e) {} }   // the escape tops NESHER up between legs (a first run must be finishable)
     emitEv({ type: 'checkpoint', cp, how }); emitEv({ type: 'phase', phase: cp, how });   // the story turns its step to 'dogfight' on { type: 'phase', phase: 'dogfight' }
     K.co = seg.run[cp](how);
@@ -568,7 +609,8 @@
     talkClear(); endFilm(); tip(null); try { fl.timer(null); fl.freeze(true); fl.hud(false); } catch (e) {}
     if (!K.o.onFail) ui.card(tx('sk_fail_' + kind), tx('sk_failSub'), 'fail', 1e9);   // with onFail the story shows its own fail card (one card, not two)
     sayNow(kind === 'friendLost' ? 'sunny' : kind === 'timeout' ? 'yoav' : 'sunny', 'sk_failL_' + kind, R);
-    emitEv({ type: 'fail', kind, cp: K.cp });
+    const fk = K.seg + '/' + K.cp; K.failN[fk] = (K.failN[fk] || 0) + 1;
+    emitEv({ type: 'fail', kind, cp: K.cp, seg: K.seg, fails: K.failN[fk] });
     const k = K, retry = () => { if (K === k && K.failed === kind) K.retryReq = true; };   // run on the next frame: never inside HFly's own call (a sling event)
     if (K.o.onFail) { try { K.o.onFail(kind, retry); } catch (e) { console.error('HSky4 onFail', e); } } else K.autoRetry = 2;
   }
@@ -576,11 +618,20 @@
     if (!K) return; K.failed = null; K.retryReq = false; K.autoRetry = 0; K.retries++; ui.card(null); K.kills = Object.assign({}, K.kills0 || K.kills);
     const fl = F(); try { fl.freeze(false); fl.hud(true); } catch (e) {}
     emitEv({ type: 'retry', cp: K.cp, retries: K.retries }); goCp(K.cp, 'retry');
+    const fk = K.seg + '/' + K.cp, ln = K.lesCp && K.lesCp[fk]; if (K && ln && (K.failN[fk] || 0) >= 2 && !K.failed && K.tipName !== ln) tip(ln);   // the lesson comes back after two fails
   }
+  // (g5) fails at the current checkpoint (the story offers the gunner seat after 2, a skip after 3); skip: count this checkpoint
+  // as flown and go on (the results list it)
+  SK.failsHere = function () { return K ? K.failN[K.seg + '/' + K.cp] || 0 : 0; };
+  SK.skip = function () { if (!K || !K.flyOpen || K.finishing) return false; const seg = SEGS[K.seg], i = seg.cps.indexOf(K.cp); K.skipped.push(K.seg + '/' + K.cp);
+    emitEv({ type: 'skip', seg: K.seg, cp: K.cp });
+    const fl = F(); if (K.failed) { K.failed = null; K.retryReq = false; K.autoRetry = 0; ui.card(null); try { fl.freeze(false); fl.hud(true); } catch (e) {} }
+    K.pendingFail = null; if (seg.skip) { try { if (seg.skip(K.cp) === true) return true; } catch (e) { console.error('HSky4 skip', e); } }
+    if (i < seg.cps.length - 1) goCp(seg.cps[i + 1], 'jump'); else finish({ skippedLast: true }); return true; };
   SK.retry = function () { if (!K || !K.flyOpen) return false; if (K.failed) doRetry(); else { K.retries++; goCp(K.cp, 'retry'); } return true; };
   function result(extra) {
     const fl = F(); let st = null; try { st = fl.stats(); } catch (e) {}
-    return Object.assign({ ok: true, seg: K.seg, time: K.time, retries: K.retries, stats: st, podHp: null, kills: Object.assign({}, K.kills), films: K.films.slice(), cp: K.cp }, extra || {});
+    return Object.assign({ ok: true, seg: K.seg, time: K.time, retries: K.retries, stats: st, podHp: null, kills: Object.assign({}, K.kills), films: K.films.slice(), cp: K.cp, skipped: K.skipped.slice(), fails: Object.assign({}, K.failN), level: window.HFly ? HFly.level : null }, extra || {});
   }
   function finish(extra) { if (!K || K.finishing) return; K.finishing = { t: 0, res: result(extra) }; tip(null); hud(h => h.fade(1, 1.1)); }
   function finishTick(dt) { const f = K.finishing; f.t += dt; if (f.t >= (T0.fast ? 0.05 : 1.25)) { const k = K, res = f.res; emitEv({ type: 'done', result: res }); SK.close({ black: true }); if (k.o.onDone) { try { k.o.onDone(res); } catch (e) { console.error('HSky4 onDone', e); } } } }
@@ -599,7 +650,7 @@
       case 'gate': K.flags.gates = Math.max(K.flags.gates || 0, ev.i || 0); K.flags.gateLast = ev; if (K.seg === 'takeoff' && K.cp === 'gates') K.gateKeep = K.flags.gates; else if (K.seg === 'escape' && ev.set) K.legKeep = { cp: K.cp, n: K.flags.gates }; break;
       case 'boarded': K.flags.boarded = true; break;
       case 'dropped': K.flags.dropped = true; break;
-      case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; break;
+      case 'phase': if (ev.tag) K.flags['phase_' + ev.tag] = ev.phase; if (ev.tag === 'queen' && ev.phase > (K.queenKeep || 1)) { K.queenKeep = ev.phase; emitEv({ type: 'subCheckpoint', cp: K.cp, at: 'phase' + ev.phase }); } break;
       case 'lock': if (ev.on) K.flags.lock = (K.flags.lock || 0) + 1; else if (ev.flare) flareCd(ev.by); break;
       case 'friend': if (ev.tag) K.flags['friendHp_' + ev.tag] = ev.hp; break;
       case 'seat': seatEv(ev); break;
@@ -621,9 +672,10 @@
   /* ======================================================================= the frame (HFly's update hook: the end of each HFly frame) */
   function flyTick(dt) {
     if (!K) return; K.dt = dt; K.time += dt; ui.tick(dt);
-    if (K.tipName && ui.$ && ui.$.tipT > 0 && K.tipTouch !== touch()) { K.tipTouch = touch(); ui.tip(TIPS[K.tipName](), ui.$.tipT < 1e8 ? ui.$.tipT : undefined); }   // keys <-> touch labels when the input changes
+    if (K.tipName && ui.$ && ui.$.tipT > 0 && (K.tipTouch !== touch() || K.tipMode !== mode())) { K.tipTouch = touch(); K.tipMode = mode(); ui.tip(TIPS[K.tipName](), ui.$.tipT < 1e8 ? ui.$.tipT : undefined); }   // keys <-> mouse <-> touch labels when the input changes
+    if (K.les && !K.film && !K.failed) lessonTick(dt);
     if (K.finishing) { finishTick(dt); return; }
-    if (K.pendingFail === 'crash') { K.crashT += dt * fastK(); if (K.crashT > 2.5) fail('crash'); }
+    if (K.pendingFail === 'crash') { K.crashT += dt * fastK(); if (K.crashT > ((window.HFly && HFly.lv && HFly.lv.failT) || 2.5)) fail('crash'); }
     if (K.retryReq) { K.retryReq = false; if (K.failed) doRetry(); return; }
     if (K.autoRetry > 0) { K.autoRetry -= dt; if (K.autoRetry <= 0) doRetry(); return; }
     if (K.failed) return;
@@ -688,6 +740,7 @@
     },
     tick(dt) { if (K.qd) qdTick(dt); if (K.cp === 'dogfight') dogTick(dt); if (K.cp === 'pickup' || K.cp === 'gates' || K.cp === 'liftoff') owTick(dt); },
   };
+  TK.skip = cp => { if (cp === 'dogfight') { finish({ queenDown: true, skippedLast: true }); return true; } return false; };   // (g5) a skipped dogfight still ends the step
   SEGS.takeoff = TK;
   // Yoav and Nehorai on the overwatch roof (north-east corner, clear of the rotor), facing the Cobra nests north of them
   function owPair() { stand('yoav', 226, OW.y, -84, PI); stand('nehorai', 223.5, OW.y, -82.5, PI); K.standing.yoav.pose = 'rifleCrouch'; K.standing.nehorai.pose = 'rifle'; K.standing.yoav.face = [200, -215]; K.standing.nehorai.face = [120, -215]; }
@@ -754,13 +807,16 @@
     const fl = F(); diff('lesson'); music('la_air', 2);
     // two Cobra nests on the roofs north of the overwatch: they pin Yoav and Nehorai (the guns lesson)
     const a = roofNear(118, -212, 70, 150, 236, null) || [118, null, -212], b = roofNear(232, -215, 70, 150, 236, [a]) || [232, null, -215];
-    K.ents.lesson = [a, b].map(p => fl.ground({ kind: 'nest', at: { x: p[0], z: p[2] }, faction: 'cobra', tag: 'lesson', hp: 150 }));
+    // (g5) a sub-checkpoint: once both nests are down, a retry starts at the landing (the nests stay down)
+    if (how !== 'retry') K.pickKeep = false; const keepNests = how === 'retry' && K.pickKeep;
+    K.ents.lesson = keepNests ? [] : [a, b].map(p => fl.ground({ kind: 'nest', at: { x: p[0], z: p[2] }, faction: 'cobra', tag: 'lesson', hp: 150 }));
     fl.timer(240 / (T0.fast ? 4 : 1), 'sk_pickup'); K.pickT = 0;
     const nestObj = () => objective('sk_o_nests', [{ t: tx('sk_o_nestsL', { n: fl.count('lesson') }) }, { t: tx('sk_o_pickL') }], [(a[0] + b[0]) / 2, 200, (a[2] + b[2]) / 2], 60);
-    nestObj(); tip('guns');
-    talk([['yoav', 'sk_p1', R], ['sunny', 'sk_p2', R], ['nehorai', 'sk_p3', R]]);
+    if (!keepNests) { nestObj(); tip('guns');
+    talk([['yoav', 'sk_p1', R], ['sunny', 'sk_p2', R], ['nehorai', 'sk_p3', R]]); }
     let left = fl.count('lesson');
     while (fl.count('lesson') > 0) { const n = fl.count('lesson'); if (n !== left) { left = n; nestObj(); talk([['hadar', 'sk_p4']]); } yield; }
+    K.pickKeep = true; emitEv({ type: 'subCheckpoint', cp: 'pickup', at: 'land' });
     tip(null);
     talk([['nehorai', 'sk_p5', R], ['sunny', 'sk_p6', R]]);
     fl.pad({ id: 'ow', x: OW.x - 4, y: OW.y, z: OW.z, r: 12, need: 'land', hold: 0.8, tag: 'pickup' });   // the roof is x 199..231, z -109..-81: a 12 m ring fits
@@ -796,6 +852,8 @@
     if (!q.alive) { /* a skip after a bot kill: nothing */ }
     q.path = null; q.ai = 'boss'; q.hostile = true;
     if (q.y < 200) q.y = 200;
+    // (g5) sub-checkpoints: a retry starts her at the phase she had reached (2: 66 %, 3: 33 % of her armour)
+    if (how === 'retry' && K.queenKeep > 1) q.hp = q.maxHp * (K.queenKeep >= 3 ? 0.33 : 0.66) - 1; else if (how !== 'retry') K.queenKeep = 1;
     const objQ = () => { const ls = [{ t: tx('sk_o_queenL') + ' · ' + Math.max(0, Math.round((q.alive ? q.hp / q.maxHp : 0) * 100)) + '%' }]; if (K.flags.wingSpawned) ls.push({ t: tx('sk_o_wingL', { n: fl.count('wing') }), done: fl.count('wing') === 0 }); objective('sk_o_queen', ls, null); };
     objQ(); tip('flare', 10); talk([['sunny', 'sk_q6', R], ['hadar', 'sk_q7']]);
     let lastPh = 1, objT = 0;
@@ -1619,6 +1677,12 @@
     sk_t_auto: ['נחיתה אוטומטית', 'auto-land'], sk_t_gentle: ['לאט ובעדינות', 'slow and gentle'], sk_t_flare: ['נורים כשננעלים עליך', 'flares when they lock on'],
     sk_t_seat: ['מושב: המקלע של הדר ← של דולב ← הגה', 'seat: Hadar\'s gun → Dolev\'s gun → the stick'], sk_t_low: ['נמוך', 'low'], sk_t_hoverRing: ['ולהחזיק מעל הטבעת', 'and hold over the ring'], sk_t_cam: ['מצלמה', 'camera'],
     sk_t_loading: ['מעמיסים את הציוד', 'Loading the gear'],
+    // g5: the turn scheme's tips (the stick / A-D turn the nose, the height holds by itself)
+    sk_t_speed: ['מהירות', 'speed'], sk_t_altAuto: ['הגובה מתכוונן לבד לטבעת', 'the height follows the ring by itself'], sk_t_aimNose: ['מכוונים עם האף', 'aim with the nose'],
+    sk_t_autoFire: ['יורה לבד כשיש מטרה בכוונת', 'fires by itself with a target in the sight'], sk_t_autoPad: ['נוחת לבד על המנחת', 'lands itself on the pad'],
+    sk_t_flareAuto: ['לא הספקתם? יוצאים לבד', "Too slow? They go by themselves"], sk_t_brake: ['בלימה', 'brake'], sk_t_stop: ['לעצור מעל הטבעת, הגובה מתכוונן לבד', 'stop over the ring, the height sets itself'],
+    sk_k_mdrag: ['גרירה בעכבר', 'MOUSE DRAG'], sk_k_stickLR: ['ג׳ויסטיק ◄ ►', 'STICK ◄ ►'], sk_k_stickUD: ['ג׳ויסטיק ▲ ▼', 'STICK ▲ ▼'], sk_k_lmb: ['לחצן שמאלי', 'LMB'], sk_k_rmb: ['לחצן ימני', 'RMB'],
+
     sk_k_mouse: ['עכבר', 'MOUSE'], sk_k_stick: ['ג׳ויסטיק', 'STICK'], sk_k_drag: ['גרירה', 'DRAG'], sk_k_fire: ['אש', 'FIRE'], sk_k_rkt: ['רקטות', 'RKT'], sk_k_land: ['נחיתה', 'LAND'], sk_k_flare: ['נורים', 'FLARE'], sk_k_seat: ['מושב', 'SEAT'], sk_k_cam: ['מצלמה', 'CAM'],
     // seats
     sk_seatHadar: ['המיניגאן שלי. סוף סוף.|תן לי לעבוד.|אני על הדלת. תטוס יפה.', 'My minigun. Finally.|Let me work.|I\'m on the door. Fly pretty.'],
@@ -1641,11 +1705,14 @@
     sk_l5: ['אני על המקלע הימני! תעלה, אני מטפל בהם!', "I'm on the right gun! Go up, I've got them!"],
     /* ---- takeoff: the course */
     sk_g1: ['יפה. עכשיו האף: הוא הולך אחרי העכבר. W קדימה. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. Now the nose: it follows your mouse. W flies forward. First ring: straight ahead, down past the tower.'],
+    sk_g1S: ['יפה. עכשיו טסים: קדימה זה מהירות, ימינה ושמאלה מסובבים את האף. את הגובה הוא שומר לבד. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. Now fly: forward is speed, left and right turn the nose. He keeps the height by himself. First ring: straight ahead, down past the tower.'],
     sk_g1T: ['יפה. הג׳ויסטיק השמאלי טס, גרירה בצד ימין מסובבת את המבט. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. The left stick flies, a drag on the right side turns your view. First ring: straight ahead, down past the tower.'],
     sk_g2: ['אחי, אני טס. אני ממש טס.', "Bro, I'm flying. I'm actually flying."],
     sk_g3a: ['עכשיו למטה, לאורך הרחוב. שיפט מוריד. אל תמהר, הגשר מחכה לך.', "Now down, along the street. Shift sinks you. No rush, the bridge will wait."],
+    sk_g3aS: ['עכשיו למטה, לאורך הרחוב. הגובה הולך אחרי הטבעות, רק תחזיק עליהן את האף. אל תמהר, הגשר מחכה לך.', 'Now down, along the street. The height follows the rings, just keep the nose on them. No rush, the bridge will wait.'],
     sk_g3aT: ['עכשיו למטה, לאורך הרחוב. החץ למטה מוריד. אל תמהר, הגשר מחכה לך.', 'Now down, along the street. The down arrow sinks you. No rush, the bridge will wait.'],
     sk_g3: ['עכשיו מתחת לגשר. שיפט מוריד אותך. לא לגעת בגשר, זה הדבר היפה היחיד במרכז העיר.', "Now under the sky-bridge. Shift takes you down. Don't touch the bridge, it's the only nice thing downtown."],
+    sk_g3S: ['עכשיו מתחת לגשר. האף על הטבעת והוא יורד לבד. לא לגעת בגשר, זה הדבר היפה היחיד במרכז העיר.', 'Now under the sky-bridge. Nose on the ring and he takes you down. Don\'t touch the bridge, it\'s the only nice thing downtown.'],
     sk_g3T: ['עכשיו מתחת לגשר. החץ למטה מוריד אותך. לא לגעת בגשר, זה הדבר היפה היחיד במרכז העיר.', "Now under the sky-bridge. The down arrow takes you down. Don't touch the bridge, it's the only nice thing downtown."],
     sk_g4: ['מתחת?! למה מתחת? יש מעל! מעל זה בחינם!', 'Under?! Why under? There\'s an over! Over is free!'],
     sk_g5: ['גפן, אתה מחזיק לי את היד.', "Gefen, you're holding my hand."],
@@ -1653,6 +1720,7 @@
     sk_g7: ['מי הציר?', "Who's the axis?"],
     sk_g8: ['אתה, דולב. אתה הציר.', "You, Dolev. You're the axis."],
     sk_g9: ['פנייה חדה בפינה הבאה. מסובבים את המבט, האף בא אחריו. בעדינות, זה מסוק, לא קורקינט.', "Hard turn at the next corner. Turn your view and the nose follows. Easy, it's a helicopter, not a scooter."],
+    sk_g9S: ['פנייה חדה בפינה הבאה. מסובבים את האף ומורידים קצת מהירות. בעדינות, זה מסוק, לא קורקינט.', 'Hard turn at the next corner. Turn the nose and ease off the speed. Easy, it\'s a helicopter, not a scooter.'],
     sk_g9T: ['פנייה חדה בפינה הבאה. גוררים את המבט, האף בא אחריו. בעדינות, זה מסוק, לא קורקינט.', "Hard turn at the next corner. Drag your view and the nose follows. Easy, it's a helicopter, not a scooter."],
     sk_g10: ['עידו, הקיר! הקיר! ...יפה. לא היה קיר.', 'Ido, the wall! The wall! ...Nice. No wall.'],
     sk_g11: ['עידו, אני משלם על מחלקה ראשונה.', "Ido, I'm paying for first class."],
@@ -1664,11 +1732,13 @@
     /* ---- takeoff: the pick-up */
     sk_p1: ['עידו, זה יואב. שני קנים על הגגות מצפון לנו. הם מצמידים אותנו לרצפה.', "Ido, it's Yoav. Two nests on the roofs north of us. They've got us pinned."],
     sk_p2: ['תנחת עכשיו והם יחוררו אותך. מקלע: כפתור שמאלי. רקטות: ימני. מכוונים עם הכוונת.', "Land now and they'll shred you. Guns: left mouse button. Rockets: right. Aim with the reticle."],
+    sk_p2S: ['תנחת עכשיו והם יחוררו אותך. מסובבים את האף אליהם ויורים. המקשים על המסך. מכוונים עם הכוונת.', 'Land now and they\'ll shred you. Turn the nose onto them and shoot. The keys are on screen. Aim with the reticle.'],
     sk_p2T: ['תנחת עכשיו והם יחוררו אותך. אש: המקלע. רקטות: הרקטות. מכוונים עם הכוונת.', "Land now and they'll shred you. FIRE for the guns, RKT for the rockets. Aim with the reticle."],
     sk_p3: ['ותזדרזו, נגמר לי הסנדוויץ׳.', 'And hurry, I ran out of sandwich.'],
     sk_p4: ['אחד ירד! עוד אחד!|ירד! עוד אחד מצפון!', 'One down! One more!|Down! One more to the north!'],
     sk_p5: ['הם שקטים! בואו קחו אותנו, אני רעב.', "They're quiet! Come get us, I'm starving."],
     sk_p6: ['נחת על הטבעת הצהובה. לאט וישר. E נוחת לבד, אם אתה פחדן.', 'Land on the yellow ring. Slow and level. E lands by itself, if you\'re chicken.'],
+    sk_p6S: ['נחת על הטבעת הצהובה. לאט וישר. או שתלחץ נחיתה והוא נוחת לבד, אם אתה פחדן.', 'Land on the yellow ring. Slow and level. Or hit land and he does it by himself, if you\'re chicken.'],
     sk_p6T: ['נחת על הטבעת הצהובה. לאט וישר. "נחיתה" נוחת לבד, אם אתה פחדן.', 'Land on the yellow ring. Slow and level. LAND does it by itself, if you\'re chicken.'],
     sk_p7: ['אנחנו רואים אותך. הרוטור, עידו, יש פה מנוף!', 'We see you. The rotor, Ido, there\'s a crane here!'],
     sk_p8: ['נחתנו. כולם לעלות, יש לנו פגישה עם מלכה.', "We're down. Everybody in, we have a date with a queen."],
@@ -1684,6 +1754,7 @@
     sk_q4: ['למה יש לה מסוק שני? מי צריך שני מסוקים?', 'Why does she have a second helicopter? Who needs two helicopters?'],
     sk_q5: ['יש אנשים שיש להם שניים מהכול. לי אין אפילו נעל אחת.', "Some people have two of everything. I don't even have one shoe."],
     sk_q6: ['יש לה תותח ורקטות. אל תעמוד לה מול האף. כשמשהו ננעל עליך: F, נורים.', "She has a cannon and rockets. Don't sit in front of her nose. When something locks on you: F, flares."],
+    sk_q6S: ['יש לה תותח ורקטות. אל תעמוד לה מול האף. כשמשהו ננעל עליך: נורים. ואם אתה איטי, הם יוצאים לבד.', 'She has a cannon and rockets. Don\'t sit in front of her nose. When something locks on you: flares. If you\'re slow, they go by themselves.'],
     sk_q6T: ['יש לה תותח ורקטות. אל תעמוד לה מול האף. כשמשהו ננעל עליך: "נורים".', "She has a cannon and rockets. Don't sit in front of her nose. When something locks on you: FLARE."],
     sk_q7: ['תסובב אותי אליה ואני עושה את השאר.', "Turn me towards her and I'll do the rest."],
     sk_q8: ['בנים! לעזור למלכה שלכם!', 'Boys! Help your queen!'],

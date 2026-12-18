@@ -252,6 +252,9 @@
   const CLOCK = { land: '06:20', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
   const AIR = { heli: 'takeoff', war: 'airwar', lift: 'lift', escape: 'escape' };
   const KEY_CP = 'kotc_crew4_cp', KEY_DONE = 'kotc_crew4_done', KEY_BEST = 'kotc_crew4_best';
+  // (g5) the flight level (HFly: relaxed / normal / ace) is remembered here: read once, written whenever the player changes it
+  const KEY_FLY = 'kotc_fly_level';
+  try { const l = localStorage.getItem(KEY_FLY); if (window.HFly && HFly.setLevel && l) HFly.setLevel(l); if (window.HFly && HFly.on) HFly.on('level', e => { try { localStorage.setItem(KEY_FLY, e.level); } catch (x) {} }); } catch (e) {}
   const BASE_UNLOCKED = window.HGun && HGun.LOADOUT && HGun.LOADOUT.unlocked ? HGun.LOADOUT.unlocked.slice() : [];
   // the bridges: what plays before a step opens (a film of the map at that hour, or black) and who says what
   const BR = {
@@ -982,7 +985,7 @@
       const s = this.save || this.fresh(), st = s.stats, k = st.kills, cp = this.cp || 'land';
       const rows = [[t('c4_p_step'), this.stepName(cp)], [t('c4_p_clock'), this.ltr(CLOCK[cp])], [t('s_time'), this.ltr(this.clock(s.t || this.playT))],
         [t('c4_p_down'), this.ltr(String(k.jackal + k.cobra + k.gardener))], [t('c4_p_retries'), this.ltr(String(st.retries))]];
-      return rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+      return rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('') + (window.HFly && HFly.active && HFly.pauseHTML ? HFly.pauseHTML() : '');   // (g5) the flight level + the gunner seat
     },
 
     /* ======================================================================= UI: cards, letterbox, skip, fail, continue, results */

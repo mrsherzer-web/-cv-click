@@ -177,6 +177,17 @@
     fl_g_hot: 'המקלע רותח, שנייה!|קנה אדום! נותן לו לנשום.', fl_g_arc: 'תסובב אותי, אני לא רואה אותו!|תן לי צד, עידו!', fl_g_miss: 'תחזיק ישר שנייה!|אתה טס כמו שאתה חונה!',
     fl_p_hit: 'אכלנו!|פוגעים בנו!|היי! זה מסוק חדש!', fl_p_hard: 'עוד אחת כזאת ואנחנו הולכים ברגל.|המסוק לא אוהב את זה!', fl_p_lock: 'ננעלים עלינו!|מישהו שם אוהב אותנו יותר מדי.',
     fl_p_flare: 'נורים בחוץ!|זיקוקים!', fl_p_missile: 'טיל! טיל!|טיל בדרך, להחזיק חזק!', fl_p_dodge: 'עבר לידנו!|הלך לחפש מישהו אחר.', fl_p_crash: 'זה לא היה ברוטור, נכון?|סליחה! בניין קפץ לי.',
+    // g5: the flight levels, the 'turn' scheme's help lines per input, the land prompt, the gunner seat's offer
+    fl_helpK: 'W/S מהירות · A/D פונים · הגובה נשמר לבד (רווח/Shift לשנות) · J מיניגאן · K רקטות · F נורים · E נחיתה · C מושב · G וו',
+    fl_helpM: 'W/S מהירות · A/D פונים · הגובה נשמר לבד (רווח/Shift) · לחצן שמאלי או J מיניגאן · ימני או K רקטות · גוררים עם העכבר: מסתכלים · E נחיתה',
+    fl_helpTS: 'הסטיק: שמאלה/ימינה פונים, קדימה/אחורה מהירות · הגובה נשמר לבד · ▲▼ לשנות · האש יורה לבד כשיש מטרה בכוונת',
+    fl_helpGK: 'עידו טס · W/A/S/D או החצים מכוונים · J מיניגאן · K רקטות · C חזרה להגה',
+    fl_helpGTS: 'עידו טס · הסטיק מכוון · יורים לבד על מטרה בכוונת · מושב: חזרה להגה',
+    fl_q_land: 'E — נחיתה אוטומטית על המנחת', fl_q_landT: 'נחיתה — המסוק נוחת לבד על המנחת', fl_q_landing: 'נוחתים לבד… (E מבטל)', fl_q_landingT: 'נוחתים לבד… (נחיתה מבטלת)',
+    fl_lv: 'רמת טיסה', fl_lv_relaxed: 'רגוע', fl_lv_normal: 'רגיל', fl_lv_ace: 'אס',
+    fl_lvd_relaxed: 'הגובה נשמר לבד, עזרה בכיוון, המסוק סולח על נגיעות', fl_lvd_normal: 'אותה שליטה, פחות עזרה ופחות סליחה', fl_lvd_ace: 'השליטה הישנה: העכבר מכוון את האף, A/D הצידה, בלי עזרה',
+    fl_gunner_on: 'עידו טס — אני על התותח', fl_gunner_off: 'אני חוזר להגה', fl_gunner_d: 'הטייס האוטומטי טס את המשימה עד הסוף. אתם רק יורים.',
+    fl_ctl: 'שליטה', fl_ctl_keys: 'מקלדת', fl_ctl_mouse: 'מקלדת ועכבר', fl_ctl_touch: 'מסך מגע',
     fl_p_blade: 'זה הרוטור! תתרחק מהקיר!', fl_p_land: 'נגענו. בעדינות, כמו חנייה ברוורס.|על הקרקע.', fl_b_lift: 'עולים!|ממריאים. תחזיקו בכובעים.',
   });
   Object.assign(I18N.en, {
@@ -199,6 +210,16 @@
     fl_g_hot: 'Gun is cooking, one sec!|Red barrels! Letting it breathe.', fl_g_arc: "Turn me, I can't see him!|Give me a side, Ido!", fl_g_miss: 'Hold it steady for a second!|You fly like you park!',
     fl_p_hit: "We're hit!|They're hitting us!|Hey! This helicopter is new!", fl_p_hard: "One more like that and we're walking.|The helicopter does not like that!", fl_p_lock: "They're locking on!|Somebody down there likes us too much.",
     fl_p_flare: 'Flares out!|Fireworks!', fl_p_missile: 'Missile! Missile!|Missile inbound, hold on!', fl_p_dodge: 'That one went past!|It went looking for somebody else.', fl_p_crash: 'That was not the rotor, right?|Sorry! A building jumped out.',
+    fl_helpK: 'W/S speed · A/D turn · height holds by itself (Space/Shift to change) · J minigun · K rockets · F flares · E land · C seat · G hook',
+    fl_helpM: 'W/S speed · A/D turn · height holds by itself (Space/Shift) · LMB or J minigun · RMB or K rockets · drag the mouse to look · E land',
+    fl_helpTS: 'Stick: left/right turns, forward/back is speed · height holds by itself · ▲▼ to change · the gun fires by itself when a target is in the sight',
+    fl_helpGK: 'Ido flies · W/A/S/D or the arrows aim · J minigun · K rockets · C back to the controls',
+    fl_helpGTS: 'Ido flies · the stick aims · it fires by itself on a target in the sight · SEAT: back to the controls',
+    fl_q_land: 'E — auto-land on the pad', fl_q_landT: 'LAND — the helicopter lands itself on the pad', fl_q_landing: 'Landing itself… (E cancels)', fl_q_landingT: 'Landing itself… (LAND cancels)',
+    fl_lv: 'Flight level', fl_lv_relaxed: 'Relaxed', fl_lv_normal: 'Normal', fl_lv_ace: 'Ace',
+    fl_lvd_relaxed: 'Height holds by itself, aim help, the helicopter forgives bumps', fl_lvd_normal: 'Same controls, less help, less forgiving', fl_lvd_ace: 'The old controls: the mouse points the nose, A/D strafe, no help',
+    fl_gunner_on: "Ido flies — I'm on the gun", fl_gunner_off: 'I take the controls back', fl_gunner_d: 'The autopilot flies the whole job. You just shoot.',
+    fl_ctl: 'Controls', fl_ctl_keys: 'Keyboard', fl_ctl_mouse: 'Keyboard and mouse', fl_ctl_touch: 'Touch screen',
     fl_p_blade: "That's the rotor! Get off the wall!", fl_p_land: 'Touchdown. Gentle, like reverse parking.|On the ground.', fl_b_lift: 'Going up!|Lifting off. Hold on to your hats.',
   });
 
@@ -724,6 +745,33 @@
   const FM = { vmax: 70, vback: 16, vside: 22, vup: 13, vdown: 15, tilt: 0.6, kv: 0.85, kz: 2.4, tmax: 1.7, yawR: 1.55, yawRfast: 0.7, yawAcc: 3.6,
     drag1: 0.02, drag2: 0.001, dragY: 0.18, floor: 7, startT: 4.5, align: 0.85, mass: 5200, bankMax: 1.0 };
   F.FM = FM;
+  /* ---- the flight level (g5): 'relaxed' (the default: flyable by anyone), 'normal', 'ace' (the rules as first built).
+     scheme 'turn': A / D (the stick's x) turn the nose in a banked turn, W / S speed, the altitude holds and follows the next
+     objective by itself; the mouse / a right-side drag is a free look that eases back behind the nose. 'strafe' (ace): A / D
+     sidestep and the nose follows the view (the mouse). Numbers: dmg (x damage to us, on top of HFly.diff), acc (x their
+     accuracy), lock (x the launchers' lock speed), autoFlare (s a missile may fly at us before the flares go by themselves; 0
+     off), magnet (rad: the gun takes the hostile nearest the reticle), autoFire ('all' | 'touch' | 'none': the gun fires by
+     itself while the reticle rests on a hostile), wall / rotor (m/s of a fatal hit), land [sink, slide] (m/s of a fatal
+     landing), ring (x gate radius), ringSkip (a ring flown past counts when the next one is taken), ringNear (x radius at
+     the crossing), hold ('pause': a hover hold waits while you are near; 'drain'), holdPull (no input = drift back into the
+     hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
+     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto */
+  const LEVELS = {
+    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.085, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true },
+    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.05, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true },
+    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false },
+  };
+  F.LEVELS = LEVELS;
+  let LV = LEVELS.relaxed; F._level = 'relaxed';
+  Object.defineProperty(F, 'level', { enumerable: true, get: () => F._level, set: v => F.setLevel(v) });
+  Object.defineProperty(F, 'lv', { enumerable: true, get: () => LV });
+  F.setLevel = function (l) {
+    if (!LEVELS[l]) return false; const was = F._level; F._level = l; LV = LEVELS[l];
+    if (S) { for (const g of S.gates) { g.r = g.r0 * LV.ring; g.mesh.scale.setScalar(g.r); } S.freeT = -9;
+      if (S.timer && S.timer.base) { const k0 = (LEVELS[was] && LEVELS[was].timer) || 1, left = sat(S.timer.t / (S.timer.base * k0)); S.timer = LV.timer ? { t: Math.max(5, S.timer.base * LV.timer * left), tag: S.timer.tag, base: S.timer.base } : null; }
+      hudHelp(); }
+    if (was !== l) emit('level', { level: l, was }); return true;
+  };
   const CAMS = ['chase', 'cockpit'];
   function newInp() { return { fwd: 0, side: 0, up: 0, fire: false, rocket: false, flare: false, hook: false, hookHeld: false, cam: false, seat: false, land: false, lookX: 0, lookY: 0, startHeld: false }; }
   function emit(type, o) {
@@ -740,9 +788,13 @@
   function bindInput() {
     const H = S.H, cv = H.canvas, L = S.listeners;
     const add = (el, ev, fn, opt) => { if (!el) return; el.addEventListener(ev, fn, opt); L.push([el, ev, fn, opt]); };
-    add(cv, 'mousedown', e => { if (!S || Input.touchMode) return; if (!H.mouse.locked && !S.o.noLock) return; if (e.button === 0) S.mb |= 1; else if (e.button === 2) S.mb |= 2; });
+    // (g5) pointer lock is never required: inside a sandboxed frame the browser may refuse it, and the guns used to stay silent
+    // without it. Without the lock a held button drags the view (Heist) and LMB still fires; RMB fires rockets only under the
+    // lock (without it a right-drag is a look), R / K fire rockets from the keyboard in every mode.
+    add(cv, 'mousedown', e => { if (!S || Input.touchMode) return; S.mouseUsed = true; const lk = H.mouse.locked || S.o.noLock; if (e.button === 0) S.mb |= 1; else if (e.button === 2 && lk) S.mb |= 2; });
     add(window, 'mouseup', e => { if (!S) return; if (e.button === 0) S.mb &= ~1; else if (e.button === 2) S.mb &= ~2; });
-    add(window, 'blur', () => { if (S) S.mb = 0; });
+    add(window, 'blur', () => { if (S) { S.mb = 0; for (const n in S.tb.p) S.tb.p[n] = false; S.tb.fire = S.tb.rkt = S.tb.up = S.tb.down = S.tb.hookHeld = false; } });
+    add(document, 'visibilitychange', () => { if (S && document.hidden) { S.mb = 0; S.tb.fire = S.tb.rkt = S.tb.up = S.tb.down = S.tb.hookHeld = false; try { Input.keys.clear(); } catch (e) {} } });
     add(cv, 'wheel', e => { if (!S) return; e.preventDefault(); if (!H.paused) S.wheel += e.deltaY > 0 ? 1 : -1; }, { passive: false });
     add(document, 'pointerlockchange', () => { if (!S) return; if (document.pointerLockElement !== cv) { S.mb = 0; if (S.hadLock && F.active && !H.paused && !S.frozen && !Input.touchMode && !(window.HHack && HHack.active) && H.interior === S.int) { try { H.pause(); } catch (e) {} } S.hadLock = false; } else S.hadLock = true; });
   }
@@ -757,18 +809,22 @@
     if (!touch) {
       // a jump of hundreds of px in one frame is the browser's pointer-lock spike (the cursor re-centred), not a hand: drop it
       const spike = Math.abs(H.mouse.dx) > 320 || Math.abs(H.mouse.dy) > 320, k = F.sens * fovK(); I.lookX = spike ? 0 : -H.mouse.dx * k; I.lookY = spike ? 0 : -H.mouse.dy * k * (F.invertY ? -1 : 1); H.mouse.dx = H.mouse.dy = 0;
+      if (I.lookX || I.lookY) S.lookT = S.time;
       I.up = (H.key('Space') ? 1 : 0) - (H.key('ShiftLeft', 'ShiftRight') ? 1 : 0); I.startHeld = H.key('Space');
-      I.fire = !!(S.mb & 1); I.rocket = !!(S.mb & 2); I.flare = H.pressed('KeyF'); I.hook = H.pressed('KeyG'); I.hookHeld = H.key('KeyG'); I.cam = H.pressed('KeyV') || S.wheel !== 0 && false; I.seat = H.pressed('KeyC'); I.land = H.pressed('KeyE');
+      I.fire = !!(S.mb & 1) || H.key('KeyJ'); I.rocket = !!(S.mb & 2) || H.key('KeyK', 'KeyR'); I.flare = H.pressed('KeyF');
+      if (H.key('KeyJ', 'KeyK', 'KeyR')) S.keyGun = true; I.hook = H.pressed('KeyG'); I.hookHeld = H.key('KeyG'); I.cam = H.pressed('KeyV') || S.wheel !== 0 && false; I.seat = H.pressed('KeyC'); I.land = H.pressed('KeyE');
       S.wheel = 0;
     } else {
       H.mouse.dx = H.mouse.dy = 0; const st = Input.sticks.aim, k = F.sensTouch * fovK() * 0.45;
       if (st) { if (S.aimPrev && S.aimPrev.id === st.id) { I.lookX = -(st.x - S.aimPrev.x) * k; I.lookY = -(st.y - S.aimPrev.y) * k; S.aimPrev.x = st.x; S.aimPrev.y = st.y; } else S.aimPrev = { id: st.id, x: st.x, y: st.y }; } else S.aimPrev = null;
-      I.lookX -= tb.dx * k; I.lookY -= tb.dy * k; tb.dx = tb.dy = 0;
+      I.lookX -= tb.dx * k; I.lookY -= tb.dy * k; tb.dx = tb.dy = 0; if (I.lookX || I.lookY) S.lookT = S.time;
       I.up = (tb.up ? 1 : 0) - (tb.down ? 1 : 0); I.startHeld = tb.up; I.fire = tb.fire; I.rocket = tb.rkt;
       I.flare = tb.p.flare; I.hook = tb.p.hook; I.hookHeld = tb.hookHeld; I.cam = tb.p.cam; I.seat = tb.p.seat; I.land = tb.p.land; for (const n in tb.p) tb.p[n] = false;
       // touch aim assist: the view drifts onto the hostile nearest the reticle (fire held or not)
     }
     if (H.pressed('KeyV')) I.cam = true;
+    // (g5) in the gunner seat the autopilot flies, so the stick / WASD / arrows aim the gun (no mouse or right-hand drag needed)
+    if (S.seat === 'gunner' && (I.side || I.fwd)) { I.lookX -= I.side * 1.5 * dt; I.lookY += I.fwd * 0.9 * dt; S.lookT = S.time; }
   }
   function fovK() { const c = S.H.camera; return Math.tan((c.fov || 60) * PI / 360) / Math.tan(31 * PI / 180); }
 
@@ -776,16 +832,53 @@
      climb rate; null = hold this altitude), h (wanted heading), land (settle onto what is below) } */
   function pilotCtl(dt) {
     const I = S.inp, c = S.ctl, sh = Math.sin(S.h), ch = Math.cos(S.h);
-    const fT = I.fwd > 0 ? I.fwd * FM.vmax : I.fwd * FM.vback, rT = I.side * FM.vside;
-    c.vx = sh * fT - ch * rT; c.vz = ch * fT + sh * rT; c.h = S.cam.yaw;
+    const fT = I.fwd > 0 ? I.fwd * FM.vmax : I.fwd * FM.vback;
+    if (LV.scheme === 'turn') {
+      // A / D turn the nose (a banked turn; the yaw rate limit in flight() makes it slower at speed), W / S the speed; no sidestep
+      c.vx = sh * fT; c.vz = ch * fT; c.h = wrap(S.h - I.side * 0.95);
+      if (Math.abs(I.side) > 0.3) S.turnUsed = (S.turnUsed || 0) + Math.abs(S.yawV) * dt;
+    } else { const rT = I.side * FM.vside; c.vx = sh * fT - ch * rT; c.vz = ch * fT + sh * rT; c.h = S.cam.yaw; }
     c.vs = I.up > 0.05 ? I.up * FM.vup : I.up < -0.05 ? I.up * FM.vdown : null;
-    if (S.autoLand) { if (Math.abs(I.fwd) > 0.2 || Math.abs(I.side) > 0.2 || I.up > 0.1) S.autoLand = null; else autoLandCtl(); }
+    if (c.vs !== null) S.upT = S.time;
+    if (S.autoLand) { if (Math.abs(I.fwd) > 0.2 || Math.abs(I.side) > 0.2 || I.up > 0.1) S.autoLand = null; else { autoLandCtl(); return; } }
+    if (LV.altAuto && c.vs === null && !S.grounded && S.time - (S.upT || -99) > 3.5) { const y = autoAlt(dt); if (y !== null) c.vs = clamp((y - S.p.y) * 0.55, -7, 8); }
+    // let go near a hover ring (relaxed): NESHER drifts back into it and holds
+    if (LV.holdPull && Math.abs(I.fwd) < 0.1 && Math.abs(I.side) < 0.1) { const hv = S.hoverT.find(h => !h.done) || S.padTasks.find(p => !p.done && p.need === 'hover');
+      if (hv) { const dx = hv.x - S.p.x, dz = hv.z - S.p.z, d = hyp(dx, dz); if (d < hv.r * 2.5) { c.vx = clamp(dx * 0.6, -8, 8); c.vz = clamp(dz * 0.6, -8, 8); } } }
   }
+  // the height the altitude hold follows when the player leaves it alone: the next ring, the hover ring, the approach over a pad,
+  // the set-down height of a load; never below what is under us and ahead (a roof, a ridge) with a margin. null = hold what we have.
+  function autoAlt(dt) {
+    const P = S.p, V = S.v, spd = hyp(V.x, V.z), L = S.sl, ly = S.slAttached ? L.len + L.hang + L.objH + 5 : 0;
+    const tg = curTask(); let y = null, d = 1e9, land = false;
+    if (tg) { d = hyp(tg.x - P.x, tg.z - P.z); if (tg.kind === 'gate') y = tg.y - 2; else if (tg.kind === 'hover') y = tg.y - 1.5; else if (tg.kind === 'padHover') y = tg.y + 6;
+      else if (tg.kind === 'pad') { y = tg.y + (d < tg.r * 2 ? 9 : 16); land = d < tg.r * 2; } else if (tg.kind === 'zone') y = tg.y + ly + (d < 30 ? 6 : 14); }
+    S.altT = (S.altT || 0) - dt;
+    if (S.altT <= 0) { S.altT = 0.25; const h = spd > 3 ? Math.atan2(V.x, V.z) : S.h, l = Math.max(45, spd * 3 + 25);
+      S.altAhead = lineClear(P.x, P.z, P.x + Math.sin(h) * l, P.z + Math.cos(h) * l, 0); S.altUnder = groundClear(P.x, P.z, 0); S.altLook = l; }
+    if (y === null) { if (!S.slAttached) return null; y = P.y; }
+    const floor = Math.max(S.altUnder + (land ? 4 : 6) + ly, d > S.altLook * 0.8 ? S.altAhead + 12 + ly : -1e9);
+    return Math.max(y, floor);
+  }
+  // the one "what now": the active ring, a hover ring, a pad, the drop zone of a hanging load, else the objective point
+  const _cur = { kind: '', x: 0, y: 0, z: 0, r: 0, ref: null };
+  function curTask() {
+    const c = _cur; c.ref = null; const g = S.gateAct; if (g) { c.kind = 'gate'; c.x = g.x; c.y = g.y; c.z = g.z; c.r = g.r; c.ref = g; return c; }
+    const hv = S.hoverT.find(h => !h.done); if (hv) { c.kind = 'hover'; c.x = hv.x; c.y = hv.y; c.z = hv.z; c.r = hv.r; c.ref = hv; return c; }
+    const L = S.sl; if (S.slAttached && L.zones.length) { const z = L.zones[0]; c.kind = 'zone'; c.x = z.x; c.y = z.y; c.z = z.z; c.r = z.r; c.ref = z; return c; }
+    const pd = S.padTasks.find(p => !p.done); if (pd) { c.kind = pd.need === 'land' ? 'pad' : 'padHover'; c.x = pd.x; c.y = pd.y; c.z = pd.z; c.r = pd.r; c.ref = pd; return c; }
+    if (S.obj) { c.kind = 'obj'; c.x = S.obj.x; c.y = S.obj.y; c.z = S.obj.z; c.r = S.obj.r; return c; }
+    return null;
+  }
+  F.target = () => { if (!S) return null; const c = curTask(); return c ? { kind: c.kind, x: c.x, y: c.y, z: c.z, r: c.r } : null; };
   function autoLandCtl() {
     const c = S.ctl, al = S.autoLand; let tx = al.x, tz = al.z; const dx = tx - S.p.x, dz = tz - S.p.z, d = hyp(dx, dz);
+    if (d > 45) { flyTo(tx, al.y + 16, tz, { vmax: 30, k: 0.35 }); c.land = false; clearAhead(S.dtR, S.autoS); return; }   // a pad far off: fly there first (g5: E lands on the pad that is the objective)
     const sp = Math.min(14, d * 0.45); c.vx = d > 0.5 ? dx / d * sp : 0; c.vz = d > 0.5 ? dz / d * sp : 0;
     c.vs = d > 6 ? (al.y + 14 - S.p.y) * 0.6 : -Math.max(1.0, Math.min(6, S.agl * 0.45)); c.land = true;
   }
+  // the landing pad that is the objective (E / LAND flies there and sets down on it, on every level)
+  function landPad() { if (S.gateAct || S.hoverT.some(h => !h.done)) return null; return S.padTasks.find(p => !p.done && p.need === 'land') || null; }
   F.autoLand = function (x, z) { if (!S) return false; const y = support(x === undefined ? S.p.x : x, z === undefined ? S.p.z : z, S.p.y + 2); S.autoLand = { x: x === undefined ? S.p.x : x, z: z === undefined ? S.p.z : z, y }; return true; };
 
   /* ---- what holds the skids up: the terrain or the top of a collider below (roofs, decks, pads), never one above */
@@ -881,7 +974,7 @@
     if (P.y <= sup) {
       const vin = -V.y, vh = hyp(V.x, V.z);
       if (!S.grounded && !S.dead) {
-        if (vin > 14 || vh > 30) { P.y = sup; crash('ground'); return; }
+        if (vin > LV.land[0] || vh > LV.land[1]) { P.y = sup; crash('ground'); return; }   // fatal sink / slide (g5: by level; ace 14 / 30)
         if (vin > 5 || vh > 13) { damage((vin - 5) * 0.045 + Math.max(0, vh - 13) * 0.02, 'ground', P.x, P.y, P.z); V.y = vin * 0.25; trauma(0.5); if (S.fx) S.fx.burst('spark', P.x, sup + 0.1, P.z, { n: 10, speed: 6, life: 0.4, size: 0.3 }); }
         else if (vin > 2.5) trauma(0.15);
         if (!S.supFlat && !S.dead) { // not a place to land: slide off
@@ -930,18 +1023,18 @@
     if (imp < 2.5 || S.time - S.bumpT < 0.25) return; S.bumpT = S.time; trauma(Math.min(1, imp / 18));
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 6 + (imp | 0), dir: [nx, 0.4, nz], spread: 0.8, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, nx, 0, nz, 1.2); }
     sfx('heliHit', { x, y, z, intensity: Math.min(1, imp / 16) });
-    if (imp > 26) { crash('wall'); return; } damage(Math.max(0, imp - 4) * 0.025, 'wall', x, y, z);
+    if (imp > LV.wall) { crash('wall'); return; }   // (g5) a fatal wall hit by level (ace 26 m/s) damage(Math.max(0, imp - 4) * 0.025, 'wall', x, y, z);
     if (S.time - S.crashSayT > 6 && imp > 8) { S.crashSayT = S.time; say(pilotId(), pick('fl_p_crash'), { bark: true }); }
     S.stats.bumps++;
   }
   function rotorStrike(vn, x, y, z) {
     if (S.rotorHit > 0) return; S.rotorHit = 0.35; trauma(0.6); hudWarn('fl_blade', 1.2);
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 18, speed: 14, life: 0.5, size: 0.4 }); S.fx.burst('debris', x, y, z, { n: 6, speed: 8, life: 1.4, size: 0.5 }); }
-    sfx('heliHit', { x, y, z, intensity: 1 }); damage(0.06 + Math.max(0, vn - 4) * 0.03, 'rotor', x, y, z); if (vn > 22) crash('rotor');
+    sfx('heliHit', { x, y, z, intensity: 1 }); damage(0.06 + Math.max(0, vn - 4) * 0.03, 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
     if (S.time - S.bladeSayT > 8) { S.bladeSayT = S.time; say(pilotId(), pick('fl_p_blade'), { bark: true }); }
   }
   function damage(k, by, x, y, z) {
-    if (!S || S.dead || k <= 0) return; if (F.T.god) k *= 0.02; k *= F.diff.dmg;
+    if (!S || S.dead || k <= 0) return; if (F.T.god) k *= 0.02; k *= F.diff.dmg * LV.dmg;
     S.hp = Math.max(0, S.hp - k); S.hitT = S.time; S.stats.damage += k; S.lastBy = by;
     emit('damage', { hp: S.hp, by, dmg: k }); if (S.hp <= 0) crash(by || 'shot');
     else if (S.hp < 0.3 && !S.lowSaid) { S.lowSaid = true; sfx('heliAlarm', { kind: 'low' }); hudWarn('fl_low', 2.5); say(pilotId(), pick('fl_p_hard'), { bark: true }); }
@@ -966,6 +1059,16 @@
     const L_ = S.sl, ldOn = !!(L_ && L_.obj && (L_.state === 'attached' || L_.state === 'pinned'));
     C.ld = C.snap ? (ldOn ? 1 : 0) : lerp(C.ld || 0, ldOn ? 1 : 0, damp(1.6, dt)); if (C.ld < 0.002 && !ldOn) C.ld = 0;
     if (!S.frozen) { C.yaw = wrap(C.yaw + I.lookX); C.pitch = clamp(C.pitch + I.lookY, -1.25, 0.75); }
+    // (g5) the 'turn' scheme: the camera settles in behind the nose (the stick turns the helicopter, the view follows) and tilts
+    // toward the objective, or a hostile, ahead; a look with the mouse / right-hand drag holds for ~2 s and then it eases back
+    if (!S.frozen && !F.T.bot && LV.scheme === 'turn' && S.seat === 'pilot' && C.cine <= 0 && S.time - (S.lookT === undefined ? -99 : S.lookT) > 2.2) {
+      C.yaw = wrap(C.yaw + wrap(S.h - C.yaw) * damp(Math.abs(I.side) > 0.1 ? 3.4 : 2, dt));
+      let tp = -0.14; const tg = curTask(), th = nearestThreat(P, 650);
+      const ahead = (x, z) => Math.abs(wrap(Math.atan2(x - P.x, z - P.z) - S.h)) < 0.7;
+      if (th && ahead(th.x, th.z)) tp = Math.atan2(th.y - P.y, Math.max(20, hyp(th.x - P.x, th.z - P.z)));
+      else if (tg && ahead(tg.x, tg.z) && hyp(tg.x - P.x, tg.z - P.z) > 10) tp = Math.atan2(tg.y - P.y, hyp(tg.x - P.x, tg.z - P.z)) * 0.8;
+      C.pitch = lerp(C.pitch, clamp(tp, -0.7, 0.3), damp(1.3, dt));
+    }
     C.trauma = Math.max(0, C.trauma - dt * 1.4); const sk = C.trauma * C.trauma, t = S.time; C.pOff = 0;   // C.pOff: the view's pitch minus C.pitch (the bot aims with it)
     const shx = sk * (Math.sin(t * 37) * 0.5 + Math.sin(t * 61) * 0.3) * 0.04, shy = sk * (Math.sin(t * 43 + 1) * 0.5 + Math.sin(t * 71) * 0.3) * 0.04;
     let mode = C.mode; if (S.seat === 'gunner' && mode !== 'cine') mode = 'gunner'; if (C.cine > 0) { C.cine -= dt; mode = 'cine'; }
@@ -1022,7 +1125,7 @@
     const h = rayEnts(Vs.e.x, Vs.e.y, Vs.e.z, Vs.d.x, Vs.d.y, Vs.d.z, best, 1.5); if (h) { best = h.t; A.ent = h.ent; A.fig = h.fig; }
     A.d = best; A.x = Vs.e.x + Vs.d.x * best; A.y = Vs.e.y + Vs.d.y * best; A.z = Vs.e.z + Vs.d.z * best; A.dx = Vs.d.x; A.dy = Vs.d.y; A.dz = Vs.d.z;
     // the assisted mark: on touch (or with assist), the hostile nearest the reticle within ~4 degrees
-    A.near = null; if (S.touch || F.assist > 1) { let bk = 0.07; forEnts(e => { if (!e.alive || !e.hostile) return; const dx = e.x - Vs.e.x, dy = e.y + (e.cy || 1) - Vs.e.y, dz = e.z - Vs.e.z, d = hyp(dx, dy, dz); if (d > 1500) return; const k = 1 - (dx * Vs.d.x + dy * Vs.d.y + dz * Vs.d.z) / d; if (k < bk * bk / 2) { bk = Math.sqrt(k * 2); A.near = e; } }); }
+    A.near = null; if (S.touch || F.assist > 1 || LV.magnet > 0) { let bk = Math.max(LV.magnet, S.touch || F.assist > 1 ? 0.07 : 0); forEnts(e => { if (!e.alive || !e.hostile) return; const dx = e.x - Vs.e.x, dy = e.y + (e.cy || 1) - Vs.e.y, dz = e.z - Vs.e.z, d = hyp(dx, dy, dz); if (d > 1500) return; const k = 1 - (dx * Vs.d.x + dy * Vs.d.y + dz * Vs.d.z) / d; if (k < bk * bk / 2) { bk = Math.sqrt(k * 2); A.near = e; } }); }
   }
   const _hit = { t: 0, ent: null, fig: null };
   // the nearest entity sphere along a ray (pad = extra radius: aim assist)
@@ -1036,6 +1139,9 @@
   }
   function forEnts(fn) { for (const e of S.air) fn(e); for (const e of S.ground) fn(e); }
 
+  // (g5) the gun fires by itself while the reticle rests on a hostile in reach (relaxed: every input; normal: touch), not when hot
+  function autoFire(g) { const m = LV.autoFire; if (m === 'none' || (m === 'touch' && !S.touch)) return false; const e = S.aim.near || (S.aim.ent && S.aim.ent.hostile && S.aim.ent.alive ? S.aim.ent : null); if (!e || !e.alive || !e.hostile) return false;
+    if (hyp(e.x - S.p.x, e.y - S.p.y, e.z - S.p.z) > 650) return false; return !g.over && (g.heat < 0.85 || g.firing); }
   /* ---- the minigun: a spin-up, a dense tracer stream, heat */
   function gunTick(dt, g, want, aimX, aimY, aimZ, isPlayer) {
     const Vs = scratch(); g.spin = clamp(g.spin + (want && !g.over ? dt / WP.spinUp : -dt / 0.9), 0, 1);
@@ -1075,20 +1181,23 @@
     // the player's gun: the chin gun (pilot) or the door gun (gunner seat)
     if (S.seat === 'pilot') {
       if (rig.chin) { const off = aimGunRig(rig.chin, A.x, A.y, A.z, dt, WP.chinYaw, WP.chinUp, WP.chinDown, 14); pg.rig = rig.chin; pg.off = off; }
-      const want = I.fire && !S.dead && S.rpm > 0.8 && !S.frozen; let ax = A.x, ay = A.y, az = A.z; if (pg.off > 0.05 && rig.chin) { gunPoint(rig.chin, Vs.f); ax = Vs.f.x; ay = Vs.f.y; az = Vs.f.z; }
-      if (A.near && S.touch && want) { const e = A.near; ax = e.x; ay = e.y + (e.cy || 1); az = e.z; }
+      const ok = !S.dead && S.rpm > 0.8 && !S.frozen, want = (I.fire || autoFire(pg)) && ok; let ax = A.x, ay = A.y, az = A.z; if (pg.off > 0.05 && rig.chin) { gunPoint(rig.chin, Vs.f); ax = Vs.f.x; ay = Vs.f.y; az = Vs.f.z; }
+      if (A.near && (S.touch || LV.magnet > 0) && want) { const e = A.near; ax = e.x; ay = e.y + (e.cy || 1); az = e.z; }   // the magnet (g5: every input on relaxed / normal)
       gunTick(dt, pg, want, ax, ay, az, true);
       rocketsTick(dt, I.rocket && !S.dead && S.rpm > 0.8 && !S.frozen);
       aiGunner(dt);
     } else {
       const gr = gunnerGun(); if (gr) { const off = aimGunRig(gr, A.x, A.y, A.z, dt, WP.doorYaw, WP.doorUp, WP.doorDown, 0); gg.rig = gr; gg.off = off;
         let ax = A.x, ay = A.y, az = A.z; if (off > 0.03) { gunPoint(gr, Vs.f); ax = Vs.f.x; ay = Vs.f.y; az = Vs.f.z; }
-        gunTick(dt, gg, I.fire && !S.dead && !S.frozen, ax, ay, az, true); }
+        if (A.near && LV.magnet > 0 && (I.fire || autoFire(gg))) { const e = A.near; ax = e.x; ay = e.y + (e.cy || 1); az = e.z; }
+        gunTick(dt, gg, (I.fire || autoFire(gg)) && !S.dead && !S.frozen, ax, ay, az, true); }
       if (pg.rig) gunTick(dt, pg, false, 0, 0, 0, true); rocketsTick(dt, false);
     }
     // flares
     S.fl.cd -= dt; if (S.fl.n < WP.flN) { S.fl.t += dt * fast(); if (S.fl.t >= WP.flRe) { S.fl.t = 0; S.fl.n++; } } else S.fl.t = 0;
     if (I.flare && !S.dead) flares();
+    // (g5) flares by themselves when a missile has been on its way at us for LV.autoFlare s and nobody reacted
+    if (LV.autoFlare > 0 && !S.dead && !S.frozen) { let m = 0; for (const p of S.projs) if (p.kind === 'missile' && p.tgtMe && p.t > m) m = p.t; if (m > LV.autoFlare && S.fl.cd <= 0) { if (S.fl.n <= 0 && F._level === 'relaxed') S.fl.n = 1; flares(); S.stats.autoFlares = (S.stats.autoFlares || 0) + 1; } }
     // the minigun's sound: one spin voice + one fire voice for the gun in use
     const g = S.seat === 'pilot' ? pg : gg, ai = S.gunA; const spin = Math.max(g.spin, ai.spin * 0.8), fire = g.firing || ai.firing;
     loopSet('mgSpin', 'minigunSpin', spin > 0.02, { x: S.p.x, y: S.p.y + 1.5, z: S.p.z, rate: spin, level: S.cam.vis === 'cockpit' ? 0.7 : 1, cabin: S.cam.vis === 'cockpit' ? 0.6 : 0 });
@@ -1318,7 +1427,7 @@
   function groundClear(x, z, m) { let y = S.world.ground(x, z); const n = S.world.solids(x, z, 14, _sol); for (let i = 0; i < n; i++) if (_sol[i].y1 > y) y = _sol[i].y1; return y + m; }
   function airShot(e, dist) {
     const P = S.p, Vs = scratch(); if (e.rig && e.rig.chin) e.rig.chin.muzzle.getWorldPosition(Vs.e); else Vs.e.set(e.x, e.y + 0.6, e.z + 2);
-    const spd = hyp(S.v.x, S.v.z, S.v.y), p = (e.acc + 0.38 * e.expo) * sat(1.25 - dist / 700) * (1 - 0.55 * sat(spd / 55)) * F.diff.acc * (S.cam.vis === 'cockpit' ? 0.9 : 1);
+    const spd = hyp(S.v.x, S.v.z, S.v.y), p = (e.acc + 0.38 * e.expo) * sat(1.25 - dist / 700) * (1 - 0.55 * sat(spd / 55)) * F.diff.acc * LV.acc * (S.cam.vis === 'cockpit' ? 0.9 : 1);
     const hit = rnd() < p, mx = hit ? rs() * 1.2 : rs() * 9, my = hit ? 1.6 + rs() * 0.6 : rs() * 6, mz = hit ? rs() * 1.2 : rs() * 9;
     if (S.fx) { S.fx.tracer(Vs.e.x, Vs.e.y, Vs.e.z, P.x + mx, P.y + my, P.z + mz, { color: '#ff9a4a', speed: 700, width: 0.08 }); if ((e.n++ & 3) === 0) S.fx.flash(Vs.e.x, Vs.e.y, Vs.e.z, { color: '#ffb35a', power: 0.6, life: 0.05 }); }
     if ((e.n & 7) === 0) sfx('gunMounted', { x: Vs.e.x, y: Vs.e.y, z: Vs.e.z, intensity: 0.7 });
@@ -1327,7 +1436,7 @@
   }
   function airRocket(e, dist) {
     const P = S.p, Vs = scratch(), pod = e.rig && e.rig.pods ? ((e.rkQ & 1) ? e.rig.pods.L : e.rig.pods.R) : null; if (pod) pod.getWorldPosition(Vs.e); else Vs.e.set(e.x, e.y + 0.5, e.z);
-    const t = dist / 150, tx = P.x + S.v.x * t * 0.7 + rs() * 5, ty = P.y + 1.8 + S.v.y * t * 0.5, tz = P.z + S.v.z * t * 0.7 + rs() * 5; Vs.d.set(tx - Vs.e.x, ty - Vs.e.y, tz - Vs.e.z).normalize();
+    const t = dist / 150, sp_ = 5 / Math.max(0.4, LV.acc), tx = P.x + S.v.x * t * 0.7 + rs() * sp_, ty = P.y + 1.8 + S.v.y * t * 0.5, tz = P.z + S.v.z * t * 0.7 + rs() * sp_; Vs.d.set(tx - Vs.e.x, ty - Vs.e.y, tz - Vs.e.z).normalize();
     spawnProj('erocket', Vs.e.x, Vs.e.y, Vs.e.z, Vs.d.x, Vs.d.y, Vs.d.z, 120, { by: 'enemy', dmg: 120, r: 7, acc: 40, max: 160, life: 7, src: e });
     sfx('rocketFire', { x: Vs.e.x, y: Vs.e.y, z: Vs.e.z, intensity: 0.7 });
   }
@@ -1415,7 +1524,7 @@
   }
   function groundShot(e, tf, dist) {
     const P = S.p, Vs = scratch(); let f = null; if (e.figs) { let n = 0; for (const g of e.figs) if (g.alive) n++; let k = (rnd() * n) | 0; for (const g of e.figs) if (g.alive && k-- === 0) { f = g; break; } }
-    muzzleOf(e, Vs.e, f); const spd = hyp(S.v.x, S.v.z, S.v.y), acc = (e.kind === 'nest' ? 0.34 : e.kind === 'technical' ? 0.3 : 0.2) * sat(1.3 - dist / e.range) * (1 - 0.5 * sat(spd / 50)) * F.diff.acc;
+    muzzleOf(e, Vs.e, f); const spd = hyp(S.v.x, S.v.z, S.v.y), acc = (e.kind === 'nest' ? 0.34 : e.kind === 'technical' ? 0.3 : 0.2) * sat(1.3 - dist / e.range) * (1 - 0.5 * sat(spd / 50)) * F.diff.acc * LV.acc;
     let tx, ty, tz; if (tf) { tx = tf.x; ty = tf.y + tf.cy; tz = tf.z; } else { tx = P.x; ty = P.y + 1.8; tz = P.z; }
     const hit = rnd() < (tf ? 0.4 : acc), m = hit ? 1 : 8; tx += rs() * m; ty += rs() * m * 0.6; tz += rs() * m;
     if (S.fx) { if ((e.n++ & 1) === 0) S.fx.tracer(Vs.e.x, Vs.e.y, Vs.e.z, tx, ty, tz, { color: e.faction === 'cobra' ? '#b6ff7a' : '#ffb06a', speed: 650, width: 0.06 }); if ((e.n & 3) === 0) S.fx.flash(Vs.e.x, Vs.e.y, Vs.e.z, { color: '#ffb35a', power: 0.5, life: 0.05 }); }
@@ -1426,7 +1535,7 @@
     const P = S.p; e.lockCd -= dt; const can = e.los && dist < e.range && e.lockCd <= 0 && !S.dead;
     if (e.gun) { const lx = P.x - e.x, lz = P.z - e.z, yaw = wrap(Math.atan2(lx, lz) - e.h), el = Math.atan2(P.y - e.y - 3, hyp(lx, lz)); e.gun.yaw.rotation.y = lerp(e.gun.yaw.rotation.y, yaw, damp(2, dt)); e.gun.pitch.rotation.x = lerp(e.gun.pitch.rotation.x, -clamp(el, 0, 1.2), damp(2, dt)); }
     const was = e.lock > 0;
-    if (can) { e.lock = Math.min(1, e.lock + dt / 3.2); e.beepT = (e.beepT || 0) - dt; if (e.beepT <= 0 && e === S.lockBy) { e.beepT = 0.5 - 0.36 * e.lock; sfx('lockTone', { intensity: e.lock }); } }
+    if (can) { e.lock = Math.min(1, e.lock + dt / 3.2 * LV.lock); e.beepT = (e.beepT || 0) - dt; if (e.beepT <= 0 && e === S.lockBy) { e.beepT = 0.5 - 0.36 * e.lock; sfx('lockTone', { intensity: e.lock }); } }
     else e.lock = Math.max(0, e.lock - dt * 0.6);
     if (!was && e.lock > 0) { emit('lock', { on: true, by: e.id, tag: e.tag, kind: e.kind }); if (S.time - S.lockSayT > 10) { S.lockSayT = S.time; say(pilotId(), pick('fl_p_lock'), { bark: true }); } }
     if (was && e.lock <= 0) emit('lock', { on: false, by: e.id, tag: e.tag });
@@ -1533,22 +1642,25 @@
   function glowMat(col, k, o) { const T = TH, m = own(new T.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }, o || {}))); m.color.set(col).multiplyScalar(k || 1); return m; }
   /* ---- gates: rings flown in order, a flowing route line to the next two */
   F.gate = function (o) {
-    if (!S) return null; o = o || {}; const T = TH, r = o.r || 12, i = S.gates.length;
+    if (!S) return null; o = o || {}; const T = TH, r0 = o.r || 12, r = r0 * LV.ring, i = S.gates.length;   // (g5) wider by level
     if (!S.gateGeo) { S.gateGeo = own(new T.TorusGeometry(1, 0.03, 6, 48)); S.gateMatA = glowMat('#5dff7a', 2.4); S.gateMatB = glowMat('#5dff7a', 0.6); S.gateMatC = glowMat('#ffffff', 3); }
     const m = new T.Mesh(S.gateGeo, S.gateMatB); m.scale.setScalar(r); m.position.set(o.x, o.y, o.z); m.rotation.y = o.h || 0; m.renderOrder = 8; m.userData.rlSkip = true; m.frustumCulled = false; S.scene.add(m);
-    const g = { i, x: o.x, y: o.y, z: o.z, h: o.h || 0, r, mesh: m, passed: false, tag: o.tag || null, set: o.set || null, flash: 0 }; g.remove = () => { const k = S.gates.indexOf(g); if (k >= 0) S.gates.splice(k, 1); if (m.parent) m.parent.remove(m); };
+    const g = { i, x: o.x, y: o.y, z: o.z, h: o.h || 0, r, r0, mesh: m, passed: false, tag: o.tag || null, set: o.set || null, flash: 0 }; g.remove = () => { const k = S.gates.indexOf(g); if (k >= 0) S.gates.splice(k, 1); if (m.parent) m.parent.remove(m); };
     S.gates.push(g); return g;
   };
   function gatesTick(dt) {
     const Vs = scratch(), P = S.p; let act = null, nxt = null;
     for (const g of S.gates) { if (g.flash > 0) { g.flash -= dt; g.mesh.scale.setScalar(g.r * (1 + (0.5 - g.flash) * 0.6)); if (g.flash <= 0) g.mesh.visible = false; continue; } if (g.passed) continue; if (!act) act = g; else if (!nxt) nxt = g; }
     for (const g of S.gates) if (!g.passed) g.mesh.material = g === act ? S.gateMatA : S.gateMatB;
-    if (act) { const nx = Math.sin(act.h), nz = Math.cos(act.h), ox = P.x - act.x, oy = P.y + 2 - act.y, oz = P.z - act.z, px = S.prevP.x - act.x, pz = S.prevP.z - act.z, py = S.prevP.y + 2 - act.y;
-      const s0 = px * nx + pz * nz, s1 = ox * nx + oz * nz;
-      if ((s0 <= 0 && s1 > 0) || (s0 >= 0 && s1 < 0)) { const k = s0 / (s0 - s1 || 1), qx = px + (ox - px) * k, qy = py + (oy - py) * k, qz = pz + (oz - pz) * k; if (hyp(qx, qy, qz) < act.r) passGate(act); }
-      else if (hyp(ox, oy, oz) < act.r * 0.35) passGate(act); }
+    if (act) { if (crossed(act, LV.ringNear)) passGate(act);
+      // (g5) a ring flown past or missed counts when the next one is taken (relaxed / normal): the course never dead-ends
+      else if (nxt && LV.ringSkip && nxt.set === act.set && crossed(nxt, LV.ringNear)) { passGate(act); passGate(nxt); } }
     S.gateAct = act; S.gateNxt = nxt; routeTick(dt, act, nxt);
   }
+  function crossed(g, kr) { const P = S.p, nx = Math.sin(g.h), nz = Math.cos(g.h), ox = P.x - g.x, oy = P.y + 2 - g.y, oz = P.z - g.z, px = S.prevP.x - g.x, pz = S.prevP.z - g.z, py = S.prevP.y + 2 - g.y;
+    const s0 = px * nx + pz * nz, s1 = ox * nx + oz * nz;
+    if ((s0 <= 0 && s1 > 0) || (s0 >= 0 && s1 < 0)) { const k = s0 / (s0 - s1 || 1), qx = px + (ox - px) * k, qy = py + (oy - py) * k, qz = pz + (oz - pz) * k; return hyp(qx, qy, qz) < g.r * (kr || 1); }
+    return hyp(ox, oy, oz) < g.r * 0.35; }
   function passGate(g) {
     g.passed = true; g.flash = 0.5; g.mesh.material = S.gateMatC; const all = S.gates.filter(q => q.set === g.set), n = all.length, i = all.indexOf(g) + 1;
     sfx('hitMarker', {}); S.stats.gates++; emit('gate', { i, n, tag: g.tag, set: g.set, last: i === n, x: g.x, y: g.y, z: g.z }); hudToast(tx('fl_gate', { a: i, b: n }));
@@ -1581,7 +1693,7 @@
   function padsTick(dt) {
     const P = S.p; for (const p of S.padTasks) { if (p.done) continue; const d = hyp(P.x - p.x, P.z - p.z), dy = P.y - p.y; let inn = false;
       if (p.need === 'land') inn = S.landed && d < p.r && Math.abs(dy) < 2; else inn = d < p.r && dy > -1 && dy < 14 && !S.dead;
-      p.t = inn ? p.t + dt : Math.max(0, p.t - dt * 2); p.ring.material.opacity = inn ? 1 : 0.55 + 0.45 * Math.sin(S.time * 4); p.beam.visible = d > 30;
+      p.t = inn ? p.t + dt : LV.hold === 'pause' && d < p.r * 2 ? p.t : Math.max(0, p.t - dt * 2); p.ring.material.opacity = inn ? 1 : 0.55 + 0.45 * Math.sin(S.time * 4); p.beam.visible = d > 30;
       if (p.t >= p.hold) { p.done = true; p.grp.visible = false; emit('pad', { id: p.id, need: p.need, state: 'done', tag: p.tag }); } }
   }
   /* ---- hover holds: stay inside the ring (r round x, z; half of r above / below y) for hold seconds; outside, progress drains slowly */
@@ -1596,7 +1708,8 @@
   };
   function hoverTick(dt) {
     for (const h of S.hoverT) { if (h.done) continue; const P = S.p, py = P.y + 1.5, d = hyp(P.x - h.x, P.z - h.z), inn = d < h.r && Math.abs(py - h.y) < Math.max(3, h.r * 0.5) && !S.dead; h.inside = inn;
-      h.t = inn ? h.t + dt * fast() : Math.max(0, h.t - dt * 0.5); const k = sat(h.t / h.hold); if (k !== h.k) { h.k = k; if (h.onProgress) { try { h.onProgress(k); } catch (e) {} } }
+      const near = !inn && LV.hold === 'pause' && !S.dead && d < h.r * 3 && Math.abs(py - h.y) < Math.max(10, h.r * 2); h.near = near;   // (g5) near the ring: the hold waits, it does not drain
+      h.t = inn ? h.t + dt * fast() : near ? h.t : Math.max(0, h.t - dt * 0.5); const k = sat(h.t / h.hold); if (k !== h.k) { h.k = k; if (h.onProgress) { try { h.onProgress(k); } catch (e) {} } }
       h.ring.material.color.set(inn ? '#5dff7a' : '#5dd2ff').multiplyScalar(2.2); h.ring2.scale.setScalar(Math.max(0.01, h.r * k));
       if (k >= 1) { h.done = true; h.grp.visible = false; emit('hover', { tag: h.tag, state: 'done', x: h.x, y: h.y, z: h.z }); } }
   }
@@ -1650,7 +1763,7 @@
     } else if (hang) {
       // a point mass on a rope (only tension); the rope's pull goes into the helicopter (scaled: arcade) and the controller leans against it
       L.v.y -= G9 * dt; const sp = L.v.length(); if (sp > 0.01) L.v.multiplyScalar(Math.max(0, 1 - (0.04 + 0.0012 * sp) * dt));
-      { const kd = 1 - Math.exp(-0.3 * dt); L.v.x += (S.v.x - L.v.x) * kd; L.v.z += (S.v.z - L.v.z) * kd; } // the swing dies in a few seconds (arcade: a first-timer can set it down)
+      { const kd = 1 - Math.exp(-0.3 / LV.swing * dt); L.v.x += (S.v.x - L.v.x) * kd; L.v.z += (S.v.z - L.v.z) * kd; } // the swing dies in a few seconds (arcade: a first-timer can set it down)
       L.p.addScaledVector(L.v, dt);
       const d = Vs.b.copy(L.p).sub(Hk), dist = d.length(); let ax = 0, ay = 0, az = 0;
       if (dist > L.len && dist > 0.01) { d.divideScalar(dist); L.p.addScaledVector(d, -(dist - L.len)); const vr = (L.v.x - S.v.x) * d.x + (L.v.y - S.v.y) * d.y + (L.v.z - S.v.z) * d.z;
@@ -1686,7 +1799,7 @@
       if (L.state === 'dropped') { L.state = 'down'; emit('sling', { state: 'down', hp: L.hp, x: cx, y: cy - half, z: cz }); } }
   }
   function slingHit(k, x, y, z, imp, what) {
-    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; L.hp = Math.max(0, L.hp - k * (F.T.god ? 0.1 : 1) * (F.diff.dmg > 0 ? F.diff.dmg : 1)); S.stats.podHp = L.hp;   // diff.dmg covers our load too (sky4)
+    const L = S.sl; if (k <= 0 || L.hitT > 0) return; L.hitT = 0.3; const fl_ = LV.slingMin > 0 && L.hp > 0 ? Math.min(L.hp, LV.slingMin) : 0; L.hp = Math.max(fl_, L.hp - k * (F.T.god ? 0.1 : 1) * (F.diff.dmg > 0 ? F.diff.dmg : 1) * LV.dmg);   // (g5) relaxed: the load cannot be shot to pieces (it stops at 25 %) S.stats.podHp = L.hp;   // diff.dmg covers our load too (sky4)
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 14, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, 0, 1, 0, 1.4); } sfx('hitMetal', { x, y, z, intensity: 1 }); trauma(0.25);
     if (L.obj && L.obj.userData && L.obj.userData.pod && L.obj.userData.pod.setDamage) { try { L.obj.userData.pod.setDamage(1 - L.hp); } catch (e) {} }
     emit('sling', { state: 'hit', hp: L.hp, impact: imp || 0, what: what || 'shot' }); if (L.hp <= 0) slingLost('broken');
@@ -1815,7 +1928,9 @@
   .fl-mk b { position:absolute; left:calc(var(--s) * 0.5 + 6px); top:-7px; font:700 12px/1 var(--body,sans-serif); color:var(--ac); text-shadow:0 1px 2px #000; white-space:nowrap; }
   .fl-mk.edge .br { border-radius:50%; -webkit-mask:none; mask:none; width:14px; height:14px; left:-7px; top:-7px; background:var(--ac); } .fl-mk.edge .hp { display:none; }
   .fl-mk.lead .br { border-radius:50%; -webkit-mask:none; mask:none; width:9px; height:9px; left:-4.5px; top:-4.5px; border-width:2px; } .fl-mk.lead b { display:none; }
-  .fl-mk.obj .br { -webkit-mask:none; mask:none; transform:rotate(45deg); width:16px; height:16px; left:-8px; top:-8px; border-color:#ffd23a; background:rgba(255,210,58,.25); } .fl-mk.obj b { color:#ffd23a; top:12px; left:-30px; width:60px; text-align:center; }
+  .fl-mk.obj .br { -webkit-mask:none; mask:none; transform:rotate(45deg); width:16px; height:16px; left:-8px; top:-8px; border-color:var(--ac); background:rgba(255,255,255,.18); } .fl-mk.obj b { color:var(--ac); top:14px; left:-40px; width:80px; text-align:center; font-size:calc(14px * var(--u, 1)); }
+  .fl-mk.obj.edge .br { width:0; height:0; left:-12px; top:-11px; border:none; border-left:12px solid transparent; border-right:12px solid transparent; border-bottom:22px solid var(--ac); background:none; border-radius:0; transform:rotate(var(--a, 0rad)); transform-origin:12px 11px; filter:drop-shadow(0 0 2px #000); }
+  .fl-mk.obj.nxt .br { width:9px; height:9px; left:-4.5px; top:-4.5px; opacity:.55; } .fl-mk.obj.nxt b { display:none; }
   .fl-mk.lock .br { animation:flk .25s steps(2) infinite; } @keyframes flk { 50% { opacity:.2; } }
   .fl-mk.tele .br { border-color:#fff; } .fl-mk.hit .br { border-color:#fff; }
   .fl-arc { position:absolute; left:640px; top:360px; width:0; height:0; opacity:0; } .fl-arc i { position:absolute; left:-70px; top:-140px; width:140px; height:40px; border-top:5px solid #ff3a2a; border-radius:50% 50% 0 0 / 100% 100% 0 0; filter:drop-shadow(0 0 4px #ff3a2a); }
@@ -1868,7 +1983,7 @@
       sl: q('.fl-sl'), slHp: q('.fl-sl .bar i'), slS: q('.fl-sl .bar.s i'), slSt: q('.fl-sl .st'), hv: q('.fl-hv'), hvI: q('.fl-hv .bar i'), lock: q('.fl-lock'), warn: q('.fl-warn'), toast: q('.fl-toast'), prompt: q('.fl-prompt'), promptT: q('.fl-prompt span'), promptB: q('.fl-prompt i b'),
       help: q('.fl-help'), arcs: qa('.fl-arc'), hurt: q('.fl-hurt'), marks: q('.fl-marks'), fade: q('.fl-fade'), sub: q('.fl-sub'), tb: q('.fl-tb'), stick: q('.fl-stick'), stickI: q('.fl-stick i') };
     HUD.$.rp.innerHTML = '<u></u>'.repeat(WP.rkN); HUD.$.fp.innerHTML = '<u></u>'.repeat(WP.flN); HUD.rpU = Array.from(HUD.$.rp.children); HUD.fpU = Array.from(HUD.$.fp.children);
-    HUD.c = {}; HUD.marks = []; HUD.arcs = HUD.$.arcs.map(e => ({ el: e, t: 0, a: 0 })); HUD.helpT = S.o.help === false ? 0 : 11; HUD.btn = {};
+    HUD.c = {}; HUD.marks = []; HUD.arcs = HUD.$.arcs.map(e => ({ el: e, t: 0, a: 0 })); HUD.helpT = S.o.help === false ? 0 : 11; HUD.btn = {}; HUD.helpK = null;
     const tb = S.tb; for (const b of qa('.fl-b')) { const n = b.dataset.b; HUD.btn[n] = b;
       const down = e => { if (!S) return; e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (er) {} b._pid = e.pointerId; b._x = e.clientX; b._y = e.clientY; Input.touchMode = true; b.classList.add('on');
         if (n === 'fire') tb.fire = true; else if (n === 'rkt') tb.rkt = true; else if (n === 'up') tb.up = true; else if (n === 'down') tb.down = true; else if (n === 'hook') { tb.hookHeld = true; tb.p.hook = true; } else tb.p[n] = true; };
@@ -1876,7 +1991,7 @@
       const up = e => { if (b._pid !== e.pointerId) return; b._pid = null; b.classList.remove('on'); if (!S) return; if (n === 'fire') tb.fire = false; else if (n === 'rkt') tb.rkt = false; else if (n === 'up') tb.up = false; else if (n === 'down') tb.down = false; else if (n === 'hook') tb.hookHeld = false; };
       b.addEventListener('pointerdown', down); b.addEventListener('pointermove', move); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
     const hh = document.getElementById('hhud'); if (hh) hh.classList.add('fl-on');
-    HUD.$.help.textContent = tx(S.seat === 'gunner' ? (Input.touchMode ? 'fl_helpGT' : 'fl_helpG') : Input.touchMode ? 'fl_helpT' : 'fl_help');
+    hudHelp();
   }
   function hudClose() { if (HUD.el) { HUD.el.remove(); HUD.el = null; } HUD.$ = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('fl-on'); try { if (S && S.H.stage) S.H.stage.classList.remove('fl-touch'); } catch (e) {} }
   function hudToast(text) { if (!HUD.$ || !S || S.o.hud === false) return; HUD.$.toast.textContent = text; HUD.$.toast.style.opacity = 1; HUD.toastT = 2; }
@@ -1912,7 +2027,7 @@
     const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, P = S.p, V = S.v, touch = S.touch, show = S.o.hud !== false && !S.shot && !S.hideHud;
     if (C.show !== show) { C.show = show; HUD.el.style.visibility = show ? '' : 'hidden'; } if (!show) return;
     HUD.fitT = (HUD.fitT || 0) - dt; if (HUD.fitT <= 0) { HUD.fitT = 0.3; hudFitTop(touch); }
-    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); $.help.textContent = tx(S.seat === 'gunner' ? (touch ? 'fl_helpGT' : 'fl_helpG') : touch ? 'fl_helpT' : 'fl_help'); }
+    if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); if (H.stage) H.stage.classList.toggle('fl-touch', touch); hudHelp(); }
     const spd = hyp(V.x, V.z), cv = S.cam.vis, gunner = S.seat === 'gunner';
     // reticle: red over a hostile, dashed when the gun cannot reach, amber when the gun is hot
     const A = S.aim, g = gunner ? S.gunG : S.gunP; setC('ret', $.ret, 'fl-ret g' + (A.ent && A.ent.hostile && A.ent.alive ? ' foe' : '') + (g.off > 0.05 ? ' off' : '') + (g.over ? ' hot' : ''));
@@ -1944,7 +2059,7 @@
     if (wk !== 'fl_pull') HUD.pullOn = false;
     setT('warn', $.warn, wk ? tx(wk) : ''); setS('warnO', $.warn, 'opacity', wk ? (Math.sin(S.time * 10) > -0.3 ? '1' : '0.5') : '0');
     if (HUD.toastT > 0) { HUD.toastT -= dt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
-    if (HUD.helpT > 0) { HUD.helpT -= dt; setS('helpO', $.help, 'opacity', HUD.helpT > 0.8 ? '1' : '0'); } else setS('helpO', $.help, 'opacity', '0');
+    hudHelp(); if (HUD.helpT > 0) { HUD.helpT -= dt; setS('helpO', $.help, 'opacity', HUD.helpT > 0.8 ? '1' : '0'); } else setS('helpO', $.help, 'opacity', '0');
     for (const r of HUD.arcs) { r.t = Math.max(0, r.t - dt); r.el.style.opacity = r.t > 0 ? Math.min(1, r.t * 2).toFixed(2) : '0'; if (r.t > 0) r.el.style.transform = 'rotate(' + (-r.a * 57.3).toFixed(0) + 'deg)'; }
     S.hud.hurt = Math.max(0, S.hud.hurt - dt * 0.8); setS('hurt', $.hurt, 'opacity', (Math.max(S.hud.hurt * 0.8, hp < 0.3 ? 0.25 + 0.15 * Math.sin(S.time * 5) : 0)).toFixed(2));
     // the prompt: the engine start, lift off, the hook release
@@ -1952,14 +2067,23 @@
     // touch buttons that only make sense sometimes
     if (touch) { const st = Input.sticks.move; if (st) { $.stick.style.display = 'block'; $.stick.style.left = clamp(st.ox, 80, 560) + 'px'; $.stick.style.top = clamp(st.oy, 80, 640) + 'px'; const v = Input.stickVec('move', 0); $.stickI.style.transform = 'translate(' + (v.x * 45).toFixed(0) + 'px,' + (v.y * 45).toFixed(0) + 'px)'; } else if ($.stick.style.display !== 'none') $.stick.style.display = 'none'; }
     if (HUD.subT > 0) { HUD.subT -= dt; if (HUD.subT <= 0) $.sub.className = 'fl-sub'; }
-    if (touch && HUD.btn) { const hk = S.sl.state !== 'up' || !!S.o.hook; if (C.hk !== hk) { C.hk = hk; HUD.btn.hook.hidden = !hk; } const ld = !gunner && ((S.agl < 30 && spd < 14 && !S.grounded) || S.landed); if (C.ld !== ld) { C.ld = ld; HUD.btn.land.hidden = !ld; } const rk = !gunner; if (C.rkb !== rk) { C.rkb = rk; HUD.btn.rkt.hidden = !rk; } }
+    if (touch && HUD.btn) { const hk = S.sl.state !== 'up' || !!S.o.hook; if (C.hk !== hk) { C.hk = hk; HUD.btn.hook.hidden = !hk; } const ld = !gunner && ((S.agl < 30 && spd < 14 && !S.grounded) || S.landed || (!!landPad() && S.eng === 'on')); if (C.ld !== ld) { C.ld = ld; HUD.btn.land.hidden = !ld; } const rk = !gunner; if (C.rkb !== rk) { C.rkb = rk; HUD.btn.rkt.hidden = !rk; } }
   }
+  // (g5) the help line names the controls of this level's scheme in the input the player is using (keys / keys + mouse / touch)
+  function inMode() { return Input.touchMode ? 'touch' : S && S.mouseUsed ? 'mouse' : 'keys'; }
+  function helpKey() { const m = inMode(), g = S.seat === 'gunner';
+    if (LV.scheme === 'strafe') return g ? (m === 'touch' ? 'fl_helpGT' : 'fl_helpG') : m === 'touch' ? 'fl_helpT' : 'fl_help';
+    if (g) return m === 'touch' ? 'fl_helpGTS' : m === 'mouse' ? 'fl_helpG' : 'fl_helpGK';
+    return m === 'touch' ? 'fl_helpTS' : m === 'mouse' ? 'fl_helpM' : 'fl_helpK'; }
+  function hudHelp() { if (!S || !HUD.$) return; const k = helpKey(); if (HUD.helpK !== k) { if (HUD.helpK && S.o.help !== false) HUD.helpT = Math.max(HUD.helpT, 6); HUD.helpK = k; HUD.$.help.textContent = tx(k); } }
+  F.inMode = () => S ? inMode() : (typeof Input !== 'undefined' && Input.touchMode ? 'touch' : 'keys');
   function promptTick() {
     const $ = HUD.$; let t = '', k = -1;
     if (S.eng === 'off' && S.grounded && !S.frozen) { t = tx(S.touch ? 'fl_p_startT' : 'fl_p_start'); k = sat(S.engHold / 0.35) * 0.1; }
     else if (S.eng === 'start') { t = tx('fl_starting', { n: Math.round(S.rpm * 100) }); k = S.rpm; }
     else if (S.landed && S.eng === 'on' && S.time - S.landedT0 > 1.2 && !S.everAir && !S.frozen) { t = tx(S.touch ? 'fl_p_liftT' : 'fl_p_lift'); }
     else if ((S.sl.state === 'attached' || S.sl.state === 'pinned') && S.sl.holdG > 0) { t = tx('fl_released'); k = S.sl.holdG; }
+    else if (S.seat === 'pilot' && S.eng === 'on' && !S.frozen && !S.dead && !S.landed && landPad()) t = tx(S.autoLand ? (S.touch ? 'fl_q_landingT' : 'fl_q_landing') : S.touch ? 'fl_q_landT' : 'fl_q_land');
     setC('pr', $.prompt, 'fl-prompt' + (t ? ' on' : '')); setT('prt', $.promptT, t); setS('prb', $.promptB.parentNode, 'display', k >= 0 ? '' : 'none'); if (k >= 0) setS('prw', $.promptB, 'width', ((k * 100) | 0) + '%');
   }
   // brackets on what you can shoot, lead pips on helicopters, the objective, edge markers. On screen, a target within 40 px of a nearer
@@ -1981,7 +2105,16 @@
       let lbl = (q === near || q.lock) && q.d > 120 ? Math.round(q.d) + tx('fl_m') : ''; if (q.n > 1) lbl = '\u00d7' + q.n + (lbl ? ' ' + lbl : ''); if (q.on && q.y < 96) lbl = '';
       setMark(i++, cls, q.x, q.y, s, lbl, q.col, e.friend || e.hp < e.maxHp ? sat(e.hp / e.maxHp) : null);
       if (e.air && e.hostile && q.on && i < maxM) { const t = q.d / 900, lx = e.x + e.vx * t - S.v.x * t * 0.5, ly = e.y + e.cy + e.vy * t, lz = e.z + e.vz * t - S.v.z * t * 0.5, pl = project(lx, ly, lz); if (pl.on && hyp(pl.x - q.x, pl.y - q.y) > 6) setMark(i++, 'lead', pl.x, pl.y, 10, '', q.col, null); } }
-    if (S.obj && i < maxM + 2) { const o = S.obj, pj = project(o.x, o.y, o.z, true), d = hyp(o.x - P.x, o.y - P.y, o.z - P.z); setMark(i++, 'obj' + (pj.on ? '' : ' edge'), pj.x, pj.y, 16, d > 30 && !(pj.on && pj.y < 96) ? Math.round(d) + tx('fl_m') : '', '#ffd23a', null); }
+    // (g5) one "what now" marker: the active ring, a hover ring, the drop zone, a pad, else the objective point; off screen it is an
+    // arrow on the edge pointing at it, always with the distance (and ▲ / ▼ when it is well above / below); the ring after the
+    // active one shows as a small dim pip (the route)
+    const tg = curTask();
+    if (tg && i < maxM + 3) { const ty = tg.kind === 'pad' || tg.kind === 'zone' ? tg.y + 1 : tg.y, pj = project(tg.x, ty, tg.z, true), d = hyp(tg.x - P.x, tg.z - P.z), dy = ty - P.y;
+      const col = tg.kind === 'gate' ? '#5dff7a' : tg.kind === 'hover' || tg.kind === 'padHover' ? '#5dd2ff' : '#ffd23a', edge = !pj.on;
+      let lbl = d > 25 || Math.abs(dy) > 12 ? Math.round(hyp(d, dy)) + tx('fl_m') : ''; if (Math.abs(dy) > 14 && (d > 25 || edge)) lbl += dy > 0 ? ' \u25b2' : ' \u25bc'; if (pj.on && pj.y < 96) lbl = '';
+      const m = i; setMark(i++, 'obj' + (edge ? ' edge' : ''), pj.x, pj.y, 16, lbl, col, null);
+      if (edge) { const a = Math.atan2(pj.x - 640, -(pj.y - 360)); HUD.marks[m].el.style.setProperty('--a', a.toFixed(2) + 'rad'); }
+      const nx = tg.kind === 'gate' && S.gateNxt; if (nx && !nx.passed) { const pn = project(nx.x, nx.y, nx.z, false); if (pn.on) setMark(i++, 'obj nxt', pn.x, pn.y, 10, '', col, null); } }
     for (; i < HUD.marks.length; i++) { const m = HUD.marks[i]; if (m.c.on) { m.c.on = false; m.el.style.display = 'none'; } }
   }
   // the radar: the world's minimap under the blips, heading up
@@ -2063,7 +2196,7 @@
   function botTick(dt) {
     const B = S.bot, c = S.ctl, P = S.p, I = S.inp; B.t += dt; c.land = false; I.fire = false; I.rocket = false; I.flare = false; I.hook = false; I.hookHeld = false;
     if (S.frozen || S.dead) { c.vx = c.vz = 0; c.vs = null; return; }
-    if (S.seat === 'gunner') { autoCtl(dt); botGunner(dt); return; }
+    if (S.seat === 'gunner') { if (S.frozen) return; gunnerFly(dt); botGunner(dt); return; }
     if (S.eng !== 'on') { S.botStart = S.eng === 'off'; c.vx = c.vz = 0; c.vs = null; c.h = S.h; return; }
     S.botStart = false;
     // 1. a lock or a missile: flares, and keep moving
@@ -2071,34 +2204,51 @@
     if ((lockK > 0.55 || ms) && S.fl.n > 0 && S.fl.cd <= 0) I.flare = true;
     // the task
     const L = S.sl, hv = S.hoverT.find(h => !h.done), pad = S.padTasks.find(p => !p.done), gate = S.gateAct;
-    let task = null;
-    if (hv) task = 'hover'; // a hover ring first (the lift: hold the ring while the winch strains), then a pinned load: pull
-    else if (L.state === 'pinned') task = 'lift';
-    else if (L.state === 'lowered' && !L.obj) task = 'hookUp'; else if (pad && !(L.state === 'attached' && L.zones.length)) task = 'pad'; else if (gate) task = 'gate';
-    else if (L.state === 'attached' && L.zones.length) task = 'deliver';
-    else { const a = nearest(S.air, P, 2400), g = pickGround(P); if (a) task = 'air'; else if (g) task = 'ground'; else if (S.obj) task = 'obj'; B.a = a; B.g = g; }
+    let task = navTaskOf();
+    if (!task) { const a = nearest(S.air, P, 2400), g = pickGround(P); if (a) task = 'air'; else if (g) task = 'ground'; else if (S.obj) task = 'obj'; B.a = a; B.g = g; }
     if (task !== B.task) { B.task = task; B.taskT = 0; B.stage = 0; } B.taskT += dt;
     let aimE = null; const fightNear = nearestThreat(P, 700);
     switch (task) {
+      case 'lift': case 'hookUp': case 'hover': case 'pad': case 'deliver': navCase(task, dt); aimE = fightNear; break;
+      case 'gate': navCase(task, dt); aimE = fightNear && hyp(fightNear.x - P.x, fightNear.z - P.z) < 450 ? fightNear : null; break;
+      case 'air': { const e = B.a; aimE = e; fightAir(e, dt); break; }
+      case 'ground': { const e = B.g; aimE = e; fightGround(e, dt); break; }
+      case 'obj': { const o = S.obj; const d = flyTo(o.x, Math.max(o.y + 40, P.y > o.y + 200 ? o.y + 40 : o.y + 40), o.z, { vmax: 50 }); if (d < 30) { c.vx *= 0.5; c.vz *= 0.5; } aimE = fightNear; break; }
+      default: c.vx = clamp(-S.v.x, -5, 5) * 0.5; c.vz = clamp(-S.v.z, -5, 5) * 0.5; c.vs = null; c.h = S.h; aimE = fightNear;
+    }
+    navPost(dt, task);
+    // aim + fire
+    botAim(aimE, dt);
+  }
+  // one step of flying the objective (shared by the bot and the gunner seat's autopilot)
+  function navCase(task, dt) {
+    const B = navB(), c = S.ctl, P = S.p, L = S.sl, hv = S.hoverT.find(h => !h.done), pad = S.padTasks.find(p => !p.done), gate = S.gateAct;
+    switch (task) {
       case 'lift': c.vx = c.vz = 0; c.vs = 4; c.h = S.h; break;
       case 'hookUp': c.vx = c.vz = 0; c.vs = null; if (B.taskT > 0.5) sling.raise(); break;
-      case 'hover': { const ty = hv.y - 1.5, d = hyp(hv.x - P.x, hv.z - P.z); if (d > 30) flyTo(hv.x, ty, hv.z, { vmax: 50 }); else { const k = 0.9; c.vx = clamp((hv.x - P.x) * k - S.v.x * 0.3, -12, 12); c.vz = clamp((hv.z - P.z) * k - S.v.z * 0.3, -12, 12); c.vs = clamp((ty - P.y) * 1.1, -5, 5); }
-        aimE = fightNear; break; }
+      case 'hover': { const ty = hv.y - 1.5, d = hyp(hv.x - P.x, hv.z - P.z); if (d > 30) flyTo(hv.x, ty, hv.z, { vmax: 50 }); else { const k = 0.9; c.vx = clamp((hv.x - P.x) * k - S.v.x * 0.3, -12, 12); c.vz = clamp((hv.z - P.z) * k - S.v.z * 0.3, -12, 12); c.vs = clamp((ty - P.y) * 1.1, -5, 5); } break; }
       case 'pad': { if (pad.need === 'hover') { const ty = pad.y + 6, d = hyp(pad.x - P.x, pad.z - P.z); if (d > 25) flyTo(pad.x, ty, pad.z, { vmax: 50 }); else { c.vx = clamp((pad.x - P.x) * 0.8 - S.v.x * 0.3, -10, 10); c.vz = clamp((pad.z - P.z) * 0.8 - S.v.z * 0.3, -10, 10); c.vs = clamp((ty - P.y) * 1.0, -4, 4); } }
-        else { const d = hyp(pad.x - P.x, pad.z - P.z); if (S.landed && d < (pad.r || 11)) { c.vx = c.vz = 0; c.vs = -2; } else if (S.grounded && d >= (pad.r || 11)) { c.vx = c.vz = 0; c.vs = 6; } else if (d > 40) flyTo(pad.x, pad.y + 25, pad.z, { vmax: 55 }); else { if (!S.autoLand) F.autoLand(pad.x, pad.z); autoLandCtl(); } }
-        aimE = fightNear; break; }
-      case 'gate': gateCtl(gate, gate === S.gateAct ? S.gateNxt : null); aimE = fightNear && hyp(fightNear.x - P.x, fightNear.z - P.z) < 450 ? fightNear : null; break;
+        else { const d = hyp(pad.x - P.x, pad.z - P.z); if (S.landed && d < (pad.r || 11)) { c.vx = c.vz = 0; c.vs = -2; } else if (S.grounded && d >= (pad.r || 11)) { c.vx = c.vz = 0; c.vs = 6; } else if (d > 40) flyTo(pad.x, pad.y + 25, pad.z, { vmax: 55 }); else { if (!S.autoLand) F.autoLand(pad.x, pad.z); autoLandCtl(); } } break; }
+      case 'gate': gateCtl(gate, gate === S.gateAct ? S.gateNxt : null); break;
       case 'deliver': { const z = L.zones[0], d = hyp(z.x - P.x, z.z - P.z), ly = L.len + L.hang + L.objH;
         if (d > 18) { flyTo(z.x, z.y + ly + 14, z.z, { vmax: 22, k: 0.2 }); B.stage = 0; }
         else { c.vx = clamp((z.x - P.x) * 0.45 + (L.v.x - S.v.x) * 0.7, -7, 7); c.vz = clamp((z.z - P.z) * 0.45 + (L.v.z - S.v.z) * 0.7, -7, 7); // follow the swing = damp it
           // let the swing die before the last metres, then set it down slowly
           const above = L.p.y - L.hang - L.objH - z.y, swing = hyp(L.v.x - S.v.x, L.v.z - S.v.z); c.vs = above > 6 ? -Math.min(2.5, above * 0.3) : swing > 2.2 ? 0 : -0.6; }
         break; }
-      case 'air': { const e = B.a; aimE = e; fightAir(e, dt); break; }
-      case 'ground': { const e = B.g; aimE = e; fightGround(e, dt); break; }
-      case 'obj': { const o = S.obj; const d = flyTo(o.x, Math.max(o.y + 40, P.y > o.y + 200 ? o.y + 40 : o.y + 40), o.z, { vmax: 50 }); if (d < 30) { c.vx *= 0.5; c.vz *= 0.5; } aimE = fightNear; break; }
-      default: c.vx = clamp(-S.v.x, -5, 5) * 0.5; c.vz = clamp(-S.v.z, -5, 5) * 0.5; c.vs = null; c.h = S.h; aimE = fightNear;
     }
+  }
+  function navB() { return S.bot || (S.navB = S.navB || { t: 0, taskT: 0, stage: 0 }); }
+  // the task the bot (and the gunner seat's autopilot, g5) flies: a hover ring first (the lift: hold the ring while the winch
+  // strains), then a pinned load: pull; the hook up; a pad (unless a load is on with a zone); a ring; the load's zone
+  function navTaskOf() {
+    const L = S.sl, hv = S.hoverT.find(h => !h.done), pad = S.padTasks.find(p => !p.done), gate = S.gateAct;
+    if (hv) return 'hover'; if (L.state === 'pinned') return 'lift';
+    if (L.state === 'lowered' && !L.obj) return 'hookUp'; if (pad && !(L.state === 'attached' && L.zones.length)) return 'pad'; if (gate) return 'gate';
+    if (L.state === 'attached' && L.zones.length) return 'deliver'; return null;
+  }
+  function navPost(dt, task) {
+    const c = S.ctl, P = S.p, B = navB(), L = S.sl;
     // sat down somewhere it did not mean to (a roof, a bridge): lift off
     if (S.grounded && (task === 'gate' || task === 'air' || task === 'ground' || task === 'obj')) c.vs = Math.max(c.vs === null ? 0 : c.vs, 5);
     // with a sling load on: gentle (the load swings), never below its height over the roofs
@@ -2108,8 +2258,16 @@
     if (B.wall) { const sp = hyp(c.vx, c.vz), mx = 17; if (sp > mx) { c.vx *= mx / sp; c.vz *= mx / sp; }
       // and step away from the wall itself: the rotor strikes came from drifting sideways in the towers corridor (sky4)
       const lim = FM_R() + 9; for (const q of B.walls) { const qx = clamp(P.x, q.minX, q.maxX), qz = clamp(P.z, q.minZ, q.maxZ), d = hyp(P.x - qx, P.z - qz); if (d > 0.01 && d < lim) { const k = (lim - d) / lim * 16; c.vx += (P.x - qx) / d * k; c.vz += (P.z - qz) / d * k; } } }
-    // aim + fire
-    botAim(aimE, dt);
+  }
+  // (g5) the gunner seat: the autopilot flies whatever the objective is (rings, hover, the landing, the load's course and its
+  // set-down) the way the bot does, and orbits for the gunner when there is nothing to fly; the player only shoots
+  function gunnerFly(dt) {
+    const c = S.ctl, B = navB(); c.land = false; S.autoS = S.autoS || {};
+    if (S.auto) { autoCtl(dt); return; } // a path / follow / orbit the story asked for
+    if (S.eng !== 'on') { S.botStart = S.eng === 'off'; c.vx = c.vz = 0; c.vs = S.eng === 'on' ? 4 : null; c.h = S.h; return; } S.botStart = false;
+    const task = navTaskOf(); if (!task) { if (S.grounded) { c.vx = c.vz = 0; c.vs = 5; c.h = S.h; return; } autoCtl(dt); return; }
+    if (task !== B.task) { B.task = task; B.taskT = 0; B.stage = 0; } B.taskT += dt;
+    navCase(task, dt); navPost(dt, task);
   }
   function nearest(list, P, max) { let best = null, bd = max; for (const e of list) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
   function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1) * (e.prio ? 0.3 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
@@ -2236,7 +2394,7 @@
     if (!S.frozen && !S.dead && !F.T.bot) {
       if (I.seat) F.seat(S.seat === 'pilot' ? 'gunner' : 'pilot');
       if (I.cam && S.seat === 'pilot') { S.cam.mode = S.cam.mode === 'chase' ? 'cockpit' : 'chase'; S.cam.snap = true; hudToast(tx(S.cam.mode === 'chase' ? 'fl_cam_chase' : 'fl_cam_cockpit')); }
-      if (I.land && S.seat === 'pilot') { if (S.autoLand) S.autoLand = null; else if (!S.grounded) { F.autoLand(); hudToast(tx('fl_autoland')); } }
+      if (I.land && S.seat === 'pilot') { const pd = landPad(); if (S.autoLand) S.autoLand = null; else if (pd && !(S.landed && hyp(pd.x - S.p.x, pd.z - S.p.z) < pd.r)) { F.autoLand(pd.x, pd.z); S.autoLand.y = pd.y; hudToast(tx('fl_autoland')); } else if (!S.grounded) { F.autoLand(); hudToast(tx('fl_autoland')); } }
     }
     hookInput(dt);
     // who flies
@@ -2244,7 +2402,7 @@
     if (S.dead) { c.vx = c.vz = 0; c.vs = null; }
     else if (F.T.bot) botTick(dt);
     else if (S.frozen) { c.vx = c.vz = 0; c.vs = null; c.h = S.h; }
-    else if (S.seat === 'gunner') autoCtl(dt);
+    else if (S.seat === 'gunner') gunnerFly(dt);
     else { pilotCtl(dt); S.hand = true; }
     engineTick(dt, I);
     if (S.dead) deadTick(dt); else flight(dt);
@@ -2316,16 +2474,41 @@
     if (!S) return false; seat = seat === 'gunner' ? 'gunner' : 'pilot'; if (seat === S.seat) return true; if (seat === 'gunner' && !gunnerGun()) return false;
     S.seat = seat; const C = S.cam; S.mb = 0;
     if (seat === 'gunner') { C.yaw = wrap(S.h + (S.gSide === 'R' ? -PI / 2 : PI / 2)); C.pitch = -0.25; S.autoS = {}; } else { C.yaw = S.h; C.pitch = -0.12; }
-    C.snap = true; if (HUD.$) HUD.$.help.textContent = tx(seat === 'gunner' ? (S.touch ? 'fl_helpGT' : 'fl_helpG') : S.touch ? 'fl_helpT' : 'fl_help'); HUD.helpT = Math.max(HUD.helpT, 4);
+    C.snap = true; hudHelp(); HUD.helpT = Math.max(HUD.helpT, 4);
     if (!quiet) hudToast(tx(seat === 'gunner' ? 'fl_seat_gunner' : 'fl_seat_pilot')); emit('seat', { seat }); return true;
   };
   F.freeze = function (on) { if (!S) return; S.frozen = !!on; if (on) { S.mb = 0; S.tb.fire = S.tb.rkt = false; S.inp.fire = S.inp.rocket = false; S.autoLand = null; } };
   F.cam = function (s) { if (!S) return; S.shot = s || null; S.cam.shotSnap = true; S.cam.snap = true; };
-  F.timer = function (sec, tag) { if (!S) return; S.timer = sec ? { t: sec, tag: tag || null } : null; };
+  // task timers follow the level (x2 on normal, none on relaxed: they only add stress); base = the story's own seconds
+  F.timer = function (sec, tag) { if (!S) return; S.timer = sec && LV.timer ? { t: sec * LV.timer, tag: tag || null, base: sec } : null; };
   F.hud = function (on) { if (S) S.hideHud = !on; };
   F.state = function () { if (!S) return null; return { x: S.p.x, y: S.p.y, z: S.p.z, h: S.h, vx: S.v.x, vy: S.v.y, vz: S.v.z, agl: S.agl, hp: S.hp, rpm: S.rpm, eng: S.eng, grounded: S.grounded, landed: S.landed, pad: S.landPad, seat: S.seat, dead: S.dead, cam: S.cam.vis, sling: S.sl.state }; };
   F.teleport = function (at, o) { if (!S) return; const p = xyz(at, {}); o = o || {}; const ox = S.p.x, oy = S.p.y, oz = S.p.z; S.p.set(p.x, p.y, p.z); S.v.set(0, 0, 0); S.h = p.h || S.h; S.altHold = p.y; S.cam.yaw = S.h; S.cam.snap = true; S.prevP.copy(S.p); if (o.grounded) { S.p.y = support(p.x, p.z, p.y + 1); S.grounded = S.landed = true; }
     const L = S.sl; if (L.state === 'lowered' || L.state === 'attached') { L.p.x += S.p.x - ox; L.p.y += S.p.y - oy; L.p.z += S.p.z - oz; L.v.set(0, 0, 0); } placeRig(0); }; // a hanging load comes along (a pinned one stays)
+  // (g5) a new checkpoint tops the hull up to the level's floor (relaxed: full)
+  F.topUp = function () { if (!S || S.dead || !LV.topUp) return; if (S.hp < LV.topUp) { S.hp = LV.topUp; if (S.hp >= 0.3) S.lowSaid = false; emit('topUp', { hp: S.hp }); } };
+  // (g5) the gunner seat with the autopilot flying the objective ("Ido flies — I'm on the gun"); off = back to the controls
+  F.gunnerAuto = function (on) { if (!S) return false; if (on && !gunnerGun()) return false; S.autoLand = null; const ok = F.seat(on ? 'gunner' : 'pilot'); if (ok) { S.stats.gunnerT0 = on ? S.time : null; emit('gunnerAuto', { on: !!on }); } return ok; };
+  // (g5) rows for the pause / help overlay: the flight level (3 buttons), the gunner seat toggle, the controls of the input in use.
+  // The buttons work through one document-level click handler (data-flv / data-fgun), so the host only drops the HTML in.
+  F.pauseHTML = function () {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const lv = ['relaxed', 'normal', 'ace'].map(l => `<button type="button" class="fl-pz-b${l === F._level ? ' on' : ''}" data-flv="${l}">${esc(tx('fl_lv_' + l))}</button>`).join('');
+    const g = S && S.seat === 'gunner', canG = !!(S && !S.dead && gunnerGun());
+    const m = F.inMode(), ctl = S ? tx(helpKey()) : '';
+    return `<div class="fl-pz"><div><span>${esc(tx('fl_lv'))}</span><b class="fl-pz-row">${lv}</b></div><div class="fl-pz-d">${esc(tx('fl_lvd_' + F._level))}</div>` +
+      (canG ? `<div><b class="fl-pz-row"><button type="button" class="fl-pz-b wide${g ? ' on' : ''}" data-fgun="${g ? 0 : 1}">${esc(tx(g ? 'fl_gunner_off' : 'fl_gunner_on'))}</button></b></div>${g ? '' : `<div class="fl-pz-d">${esc(tx('fl_gunner_d'))}</div>`}` : '') +
+      (ctl ? `<div class="fl-pz-c"><span>${esc(tx('fl_ctl'))} · ${esc(tx('fl_ctl_' + m))}</span><p>${esc(ctl)}</p></div>` : '') + '</div>';
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-flv],[data-fgun]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+      if (b.dataset.flv) F.setLevel(b.dataset.flv); else F.gunnerAuto(b.dataset.fgun === '1');
+      const box = b.closest('.fl-pz'); if (box) { const t = document.createElement('div'); t.innerHTML = F.pauseHTML(); box.replaceWith(t.firstChild); } }, true);
+    const st = document.createElement('style'); st.textContent = `.fl-pz { margin-top:10px; display:flex; flex-direction:column; gap:6px; } .fl-pz-row { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+      .fl-pz-b { font:700 14px/1 var(--body,sans-serif); padding:9px 14px; border-radius:8px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.08); color:#fff; cursor:pointer; min-height:40px; }
+      .fl-pz-b.on { background:#ffd23a; color:#111; border-color:#ffd23a; } .fl-pz-b.wide { width:100%; } .fl-pz-d { font-size:13px; opacity:.8; }
+      .fl-pz-c p { margin:4px 0 0; font-size:13px; line-height:1.45; opacity:.9; white-space:normal; }`; (document.head || document.documentElement).appendChild(st);
+  }
   F.repair = function (k) { if (!S) return; S.hp = Math.min(1, S.hp + (k === undefined ? 1 : k)); if (S.hp >= 0.3) S.lowSaid = false; };
   F.done = function (ok, extra) { if (!S) return; const r = Object.assign({ ok: ok !== false, time: S.time, retries: S.retries, phase: F.phase, stats: F.stats() }, extra || {}); if (S.o.onDone) { try { S.o.onDone(r); } catch (e) { console.error('HFly onDone', e); } } return r; };
 
@@ -2377,7 +2560,7 @@
     for (const x of F._own) { try { x.dispose(); } catch (e) {} } F._own.length = 0; try { freeMats(); } catch (e) {} _dotTex = null; F.active = false; F.phase = 'off';
   };
   F.setQuality = function (q) { if (!CAPS[q]) return false; if (!S) return true; S.q = q; S.cap = CAPS[q]; try { crewVis(); } catch (e) {} return true; };
-  F.stats = () => { if (!S) return F._last ? F._last.stats : null; const s = S.stats; return { time: S.time, shots: s.shots, hits: s.hits, airKills: s.airKills, groundKills: Object.assign({}, s.groundKills), damage: s.damage, crashes: s.crashes, podHp: S.sl.hp, gates: s.gates, rockets: s.rockets, flares: s.flares, bumps: s.bumps }; };
+  F.stats = () => { if (!S) return F._last ? F._last.stats : null; const s = S.stats; return { time: S.time, shots: s.shots, hits: s.hits, airKills: s.airKills, groundKills: Object.assign({}, s.groundKills), damage: s.damage, crashes: s.crashes, podHp: S.sl.hp, gates: s.gates, rockets: s.rockets, flares: s.flares, autoFlares: s.autoFlares || 0, bumps: s.bumps, level: F._level }; };
 
   /* ---- test hooks: T = { fast, bot, god }, goto(phase), win() (finish what is current), lose(kind), shot(name) */
   F.goto = phase => { F.phase = String(phase); if (S) emit('phase', { phase: F.phase }); return true; };
