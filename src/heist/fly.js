@@ -2431,11 +2431,26 @@
       tx = g.x + nx * sd * hold; tz = g.z + nz * sd * hold; }
     else { tx = g.x - nx * side * 30; tz = g.z - nz * side * 30; }
     flyTo(tx, ty, tz, { vmax: dh < 160 ? (load ? 22 : 40) : (load ? 30 : 62), vmin: off ? 0 : (load ? 10 : 14), k: 0.5 }); void nx_;
-    if (dh < 150) { c.vs = clamp(dy * 1.2, -FM.vdown, FM.vup);
+    // (g5 join) a tower's wall between us and the ring at our height, and no progress for 6 s (pushed off course beside the ring's
+    // street, or a retry that left us there): climb over it, slow while we climb, and hold that height until the tower is no longer
+    // between us and the ring. Holding the ring's height here pinned the bot and Ido's autopilot to the wall. Overhangs (a sky
+    // bridge: its underside above us) never count, so the rings under the bridge are flown as before.
+    const B = navB(); if (B.gpG !== g) { B.gpG = g; B.gpD = dh; B.gpT = 0; B.gUp = 0; }
+    if (dh < B.gpD - 5) { B.gpD = dh; B.gpT = 0; } else B.gpT += S.dtR;
+    if (!B.gUp && B.gpT > 6 && dh < 150) { const w = wallTo(g.x, g.z, P.y + 2, P.y); if (w > P.y) B.gUp = w + 14; }
+    if (B.gUp && wallTo(g.x, g.z, ty, ty - 2) < 0) { B.gUp = 0; B.gpT = 0; B.gpD = dh; }
+    if (B.gUp) { c.vs = Math.max(c.vs === null || c.vs === undefined ? -99 : c.vs, clamp((B.gUp + 2 - P.y) * 0.7, -FM.vdown, FM.vup)); if (P.y < B.gUp - 4) { const k = clamp(1 - (B.gUp - 4 - P.y) / 30, 0.1, 1); c.vx *= k; c.vz *= k; } }
+    else if (dh < 150) { c.vs = clamp(dy * 1.2, -FM.vdown, FM.vup);
       const fl = floorUnder(P.x, P.z, P.y, FM_R() + 2); // a roof under us that is higher than the ring: slide off it first, never sit down on it
       if (fl > S.world.ground(P.x, P.z) + 1.5 && ty < fl + 8) c.vs = Math.max(c.vs, (fl + 9 - P.y) * 0.8);
       else if (off) { const k = Math.max(0.12, 1 - (Math.abs(dy) - g.r * 0.55) / 20); c.vx *= k; c.vz *= k; } }
   }
+  // (g5 join) the top of the highest solid on the line from us to (x, z) that rises from below y0 to above y1 (a wall in the way at
+  // that height; an overhang whose underside is above y0 never counts), or -1 when there is none. Sampled every 8 m, rotor wide.
+  function wallTo(x, z, y0, y1) { const P = S.p, d = hyp(x - P.x, z - P.z), n = Math.min(40, 1 + Math.ceil(d / 8)), R = FM_R() + 1; let top = -1;
+    for (let i = 0; i <= n; i++) { const k = i / n, sx = P.x + (x - P.x) * k, sz = P.z + (z - P.z) * k, m = S.world.solids(sx, sz, R, _sol);
+      for (let j = 0; j < m; j++) { const q = _sol[j]; if (q.y0 < y0 && q.y1 > y1 && sx > q.minX - R && sx < q.maxX + R && sz > q.minZ - R && sz < q.maxZ + R && q.y1 > top) top = q.y1; } }
+    return top; }
   // the highest surface below a height (the terrain, or a roof / deck under that height) within r
   function floorUnder(x, z, y, r) { let f = S.world.ground(x, z); const n = S.world.solids(x, z, r, _sol); for (let i = 0; i < n; i++) { const q = _sol[i]; if (q.y1 <= y + 1.5 && q.y1 > f) f = q.y1; } return f; }
   // a dogfight: hold 150-320 m, slide round it, keep the nose on it
