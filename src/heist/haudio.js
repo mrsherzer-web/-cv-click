@@ -5703,6 +5703,11 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   function recTick(t) {
     var cur = S.cur;
     if (cur && cur.ph && !cur.dead && t > cur.until) { S.cur = synthStart(cur.name, t, cur.fade); S.cur.wantRec = true; }
+    // the synth stands in for a recording that failed on the network: look again every 5 s (recOk says when it may be retried)
+    if (cur && !cur.ph && !cur.rec && !cur.dead && !cur.stopAt && REC[cur.name] && !RC.buf[cur.name] && !RC.busy[cur.name] && Date.now() > (RC.nextTry || 0)) {
+      RC.nextTry = Date.now() + 5000;
+      if (recOk(cur.name)) { var nm = cur.name, s0 = S; cur.wantRec = true; recLoad(nm, function (ok) { recArrived(nm, ok, s0); }); }
+    }
     for (var i = 0; i < S.recs.length; i++) {
       var r = S.recs[i]; if (r.dead) continue;
       if (r.stopAt && t > r.stopAt) { recKill(r); continue; }
