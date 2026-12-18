@@ -39,6 +39,8 @@ export class Controls {
     this.lookLast = { x: 0, y: 0 };
     this.keys = new Set();
     this.keyRun = false;
+    // a game controller (src/input/gamepad.js fills this in once a frame): the left stick, the triggers in the car
+    this.pad = { on: false, x: 0, y: 0, gas: 0, brake: 0, handbrake: false, run: false };
 
     root.addEventListener('pointerdown', (e) => this.down(e));
     root.addEventListener('pointermove', (e) => this.moveEvt(e));
@@ -189,23 +191,28 @@ export class Controls {
 
   // called once per frame: merges keyboard into the stick and hands out the look delta
   sample() {
+    let padStick = false;
     if (this.stickId === null && this.keys.size) {
       this.move.x = (this.keys.has('r') ? 1 : 0) - (this.keys.has('l') ? 1 : 0);
       this.move.y = (this.keys.has('f') ? 1 : 0) - (this.keys.has('b') ? 1 : 0);
+    } else if (this.stickId === null && this.pad.on && (this.pad.x || this.pad.y)) {
+      this.move.x = this.pad.x; this.move.y = this.pad.y;
+      padStick = true;
     } else if (this.stickId === null) {
       this.move.x = this.move.y = 0;
     }
     // in the car the stick steers; pushing it up or down also works as gas and brake. A thumb that steers
     // drifts off the level, so on the touch stick the push counts only when it is more up or down than
     // sideways; and a pedal that is held always wins over the stick (no braking under a held gas pedal)
-    const x = this.move.x, H = this.hold;
-    const y = this.stickId !== null && Math.abs(this.move.y) <= Math.abs(x) ? 0 : this.move.y;
+    // (a controller's stick only steers: its triggers are the pedals)
+    const x = this.move.x, H = this.hold, P = this.pad;
+    const y = padStick || (this.stickId !== null && Math.abs(this.move.y) <= Math.abs(x)) ? 0 : this.move.y;
     const out = {
-      move: this.move, run: this.run || this.keyRun, lookDX: this.lookDX, lookDY: this.lookDY,
+      move: this.move, run: this.run || this.keyRun || P.run, lookDX: this.lookDX, lookDY: this.lookDY,
       steer: this.move.x,
-      throttle: Math.max(H.gas ? 1 : 0, y > 0.3 && !H.brake ? (y - 0.3) / 0.7 : 0),
-      brake: Math.max(H.brake ? 1 : 0, y < -0.3 && !H.gas ? (-y - 0.3) / 0.7 : 0),
-      handbrake: !!(H.handbrake || H.handbrakeKey),
+      throttle: Math.max(H.gas ? 1 : 0, y > 0.3 && !H.brake ? (y - 0.3) / 0.7 : 0, P.gas),
+      brake: Math.max(H.brake ? 1 : 0, y < -0.3 && !H.gas ? (-y - 0.3) / 0.7 : 0, P.brake),
+      handbrake: !!(H.handbrake || H.handbrakeKey || P.handbrake),
       block: !!(H.block || H.blockKey),
     };
     this.lookDX = this.lookDY = 0;

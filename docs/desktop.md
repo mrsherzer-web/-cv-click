@@ -114,3 +114,7 @@ as a touch phone, and prints the file's size and the time to the enabled start b
 build's. With `--hf` it also checks that not one request leaves the file, that the asset layer works from the
 pack (the start picture, the opening film, the realistic models, a chapter-ten film, the ad after the
 credits, the radio, a voiced line, a portrait) and that every packed file reads back equal to the folder's.
+
+## Game controllers
+
+An Xbox or PlayStation controller works in the computer version as it does on the web page: see `docs/gamepad.md`.

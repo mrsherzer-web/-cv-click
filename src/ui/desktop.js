@@ -22,13 +22,19 @@ export function isDesktop() {
   try { return matchMedia('(pointer: fine) and (hover: hover)').matches; } catch { return false; }
 }
 
+// the how-to in the keyboard's names (also put back when the settings return from a controller to the keyboard)
+export function keysHowto(list) {
+  list.innerHTML = HOWTO.map(([name, text]) => `<li><b>${name}:</b> ${text}</li>`).join('');
+  list.classList.add('keys');
+}
+
 export function installDesktop() {
   document.documentElement.classList.add('howto-set'); // the how-to is settled from here on (see the rule in style.css)
   if (!isDesktop()) return false;
   document.documentElement.classList.add('desktop'); // the styles at the end of style.css
 
   const list = document.querySelector('#startScreen .howto');
-  if (list) { list.innerHTML = HOWTO.map(([name, text]) => `<li><b>${name}:</b> ${text}</li>`).join(''); list.classList.add('keys'); }
+  if (list) keysHowto(list);
   const note = document.getElementById('startNote');
   if (note && note.textContent.startsWith(PHONE_NOTE)) note.textContent = note.textContent.slice(PHONE_NOTE.length);
 

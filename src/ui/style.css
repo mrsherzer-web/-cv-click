@@ -650,3 +650,18 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .desktop #startScreen .sheet { width: min(100%, 560px); gap: 10px; padding: 16px 20px 12px; } /* the keys' list is longer than the thumbs': room for it without scrolling */
 .desktop #startScreen .secondary { min-height: 42px; font-size: 15px; }
 .desktop .rotate-hint { display: none; }
+
+/* a game controller and the keyboard: the small tag on a button that names its key or its pad button
+   (src/input/gamepad.js), the highlight the pad moves through a menu, and the choice in the settings */
+:where(.act, .pedal, .round-btn, .call-answer) { position: relative; } /* (no weight: the rules that place a button win) */
+.keyhint {
+  position: absolute; top: -7px; inset-inline-start: -7px; z-index: 1; pointer-events: none;
+  min-width: 20px; padding: 0 5px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .45);
+  background: rgba(10, 13, 18, .88); color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; white-space: nowrap;
+}
+.pad-focus { outline: 3px solid var(--accent); outline-offset: 3px; }
+#hack svg g.pad-focus { outline: none; filter: drop-shadow(0 0 6px var(--accent)) brightness(1.6); }
+.device-setting { flex-wrap: wrap; }
+.device-setting .segmented button { min-width: 0; padding: 0 10px; font-size: 13.5px; }
+.pad-status { margin-top: -6px; }
+#startScreen .device-setting .segmented button { min-height: 34px; }

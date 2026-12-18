@@ -8,7 +8,7 @@ import { Controls } from './input/controls.js';
 import { Game } from './game.js';
 import { Hud } from './ui/hud.js';
 import { installIdent } from './ui/ident.js';
-import { installDesktop } from './ui/desktop.js';
+import { installDesktop, keysHowto } from './ui/desktop.js';
 import { Lookout } from './missions/lookout.js';
 import { Autopilot, roadPath } from './vehicle/autopilot.js';
 import { fightBot } from './debug/bot.js';
@@ -19,10 +19,11 @@ import { loadProgress, newProgress, clearProgress, markFinished } from './save/p
 import { Crowd, SIGNS } from './friends/crowd.js';
 import * as Ending from './ui/ending.js';
 import { loadSettings, saveSettings } from './save/settings.js';
+import { Pad } from './input/gamepad.js';
 
 const hud = new Hud();
 const settings = loadSettings();
-installDesktop(); // on a computer: the keys in the how-to, a full-screen button, Enter to start (nothing on a phone)
+const desktop = installDesktop(); // on a computer: the keys in the how-to, a full-screen button, Enter to start (nothing on a phone)
 
 function webgl2Available() {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
@@ -133,7 +134,7 @@ function boot() {
   }
   applyQuality(quality);
 
-  let paused = false, started = false;
+  let paused = false, started = false, pad = null;
   const setPaused = (on) => {
     if (!started) return;
     paused = on;
@@ -144,6 +145,10 @@ function boot() {
     hud.setPaused(on);
   };
   controls.onPause = () => { if (!paused && hud.failShown) return; setPaused(!paused); }; // (the fail sheet is a menu of its own: no pause menu over it)
+  // a game controller (Xbox, PlayStation): beside the keyboard and the touch buttons, never in their place
+  pad = new Pad({ controls, hud, settings, save: saveSettings, desktop, isStarted: () => started, isPaused: () => paused, pause: () => { if (!hud.failShown) setPaused(true); } });
+  pad.onKeysHowto = keysHowto;
+  pad.showDevice();
   // starting over: asked once more on the page itself, then a clean reload
   const confirmSheet = document.getElementById('resetConfirm');
   document.getElementById('resetBtn').addEventListener('click', () => { hud.setPaused(false); confirmSheet.hidden = false; document.getElementById('resetNo').focus({ preventScroll: true }); });
@@ -195,7 +200,8 @@ function boot() {
   const focus = () => (game.mode === 'car' ? game.car.model.position : game.nehorai.root.position);
   function frame() {
     requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.1) * timeScale;
+    const real = Math.min(clock.getDelta(), 0.1), dt = real * timeScale;
+    pad?.poll(real); // a game controller: in the game and in the menus (so also while paused)
     if (!paused && !game.hold) {
       simTime += dt;
       game.update(dt);
@@ -441,7 +447,7 @@ function boot() {
       turn: { x: world.places.turn.x, z: world.places.turn.z, r: world.places.turn.r },
     },
     places: Object.fromEntries(Object.entries(world.places).filter(([, v]) => v && typeof v.x === 'number').map(([k, v]) => [k, { x: v.x, z: v.z, y: v.y, yaw: v.yaw }])),
-    debug: { scene, camera, renderer, world, THREE, game },
+    debug: { scene, camera, renderer, world, THREE, game, get pad() { return pad; } },
     finale: { Crowd, SIGNS, markFinished, ...Ending }, // chapter ten's end (the tests reach it here)
     lookout: world.lookout,
     telescope: world.telescope,
