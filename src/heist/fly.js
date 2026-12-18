@@ -170,7 +170,7 @@
      Forgiveness per level (relaxed / normal / ace): damage to us x0.45 / 0.7 / 1, their accuracy x0.6 / 0.8 / 1, lock
      speed x0.6 / 0.8 / 1, flares by themselves 1.2 / 2.6 s / never after a missile is fired at us (relaxed: a free one when
      empty), gun magnet 0.12 / 0.06 / 0 rad, auto-fire on a hostile in the sight all / touch / never, fatal wall 42 / 33 /
-     26 m/s, fatal rotor 36 / 28 / 22 m/s, fatal landing sink/slide 21,44 / 17,36 / 14,30, rotor scrape x0.3 / 0.65 / 1,
+     26 m/s, fatal rotor 36 / 28 / 22 m/s, fatal landing sink/slide 21,44 / 17,36 / 14,30, rotor scrape x0.3 / 0.65 / 1 (all of a touch's damage),
      rings x1.6 / 1.25 / 1 wide (a skipped ring counts when the next is taken: relaxed, normal), hover holds pause while
      near (relaxed, normal; relaxed also drifts back into the ring when let go), task timers off / x2 / x1, the load's hp
      floor 25 / 10 / 0 %, its swing x0.55 / 0.8 / 1, hull top-up at a checkpoint 100 / 60 / 0 %, crash -> fail 1.2 / 2 /
@@ -782,7 +782,7 @@
      landing), ring (x gate radius), ringSkip (a ring flown past counts when the next one is taken), ringNear (x radius at
      the crossing), hold ('pause': a hover hold waits while you are near; 'drain'), holdPull (no input = drift back into the
      hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
-     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the rotor's base damage per touch), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go), vmax (x the stick's top speed) */
+     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the damage of a rotor touch under the fatal speed), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go), vmax (x the stick's top speed) */
   const LEVELS = {
     relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32, vmax: 0.6 },
     normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14, vmax: 0.85 },
@@ -910,7 +910,9 @@
     if (y === null || (tg && tg.kind === 'obj')) { const th = frontThreat(480, 0.9, 'alt'); if (th && !th.air) { y = Math.max(y === null ? -1e9 : y, th.y + 24); } }
     // (g5) a dogfight: with nothing else to fly to, the height follows the nearest hostile aircraft (a little under it, where the guns
     // reach it); a keyboard or stick pilot has no other way to get level with a helicopter 80 m above
-    if (y === null && !S.slAttached) { let a = null, ad = 900; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const dd = hyp(e.x - P.x, e.z - P.z); if (dd < ad) { ad = dd; a = e; } } if (a) y = a.y - 3; }
+    if (y === null && !S.slAttached) { let a = null, ad = 900; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const dd = hyp(e.x - P.x, e.z - P.z); if (dd < ad) { ad = dd; a = e; } }
+      // she keeps herself 15-40 m over us, so following her all the way is a climb without end: at most 45 m over where the fight began
+      if (a) { if (S.airBase == null) S.airBase = P.y; y = Math.min(a.y - 3, S.airBase + 45); } else S.airBase = null; }
     S.altT = (S.altT || 0) - dt;
     if (S.altT <= 0) { S.altT = 0.25; const h = spd > 3 ? Math.atan2(V.x, V.z) : S.h, l = Math.max(45, spd * 3 + 25);
       S.altAhead = lineClear(P.x, P.z, P.x + Math.sin(h) * l, P.z + Math.cos(h) * l, 0); S.altUnder = groundClear(P.x, P.z, 0); S.altLook = l; }
@@ -1094,7 +1096,7 @@
   function rotorStrike(vn, x, y, z) {
     if (S.rotorHit > 0) return; S.rotorHit = 0.35; trauma(0.6); hudWarn('fl_blade', 1.2);
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 18, speed: 14, life: 0.5, size: 0.4 }); S.fx.burst('debris', x, y, z, { n: 6, speed: 8, life: 1.4, size: 0.5 }); }
-    sfx('heliHit', { x, y, z, intensity: 1 }); damage(soft(0.06 * LV.scrape + Math.max(0, vn - 4) * 0.03, vn), 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
+    sfx('heliHit', { x, y, z, intensity: 1 }); damage(soft((0.06 + Math.max(0, vn - 4) * 0.03) * LV.scrape, vn), 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
     if (S.time - S.bladeSayT > 8) { S.bladeSayT = S.time; say(pilotId(), pick('fl_p_blade'), { bark: true }); }
   }
   function damage(k, by, x, y, z) {
