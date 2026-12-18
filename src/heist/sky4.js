@@ -148,7 +148,7 @@
    - Core edits (fix level), noted in fly.js's header: HFly.win() finishes a hover task while NESHER is outside its
      ring (the hold drained below its end first: the win never landed); the load's damage is scaled by HFly.diff.dmg
      like the helicopter's; an entity with prio = true is the bot's / auto gunner's first pick (the magnet truck); the
-     route dots are 9 on low and 14 on med (26 on high), each is a draw call; the test bot steps away from a wall it
+     route dots are 6 on low and 10 on med (26 on high), each is a draw call; the test bot steps away from a wall it
      closes on (it only slowed: rotor strikes in the towers corridor). la.js: GOLDEN PELICAN's deck plate was
      lofted face down (the deck showed the sea from above): rows swapped; on low the salvage yard's car stacks are two
      cars high and the freeways drop the median wall with 6-sided piers (the wash and towers legs over the low budget);
@@ -181,6 +181,20 @@
      When the film was seen (opts.seen) the old quiet() wait runs.
    - sk_r8 (Gefen, in the lift's banter) is a callback to the bounced cheque of the story's orchid bridge: its old line
      told the same membership joke again.
+   Fix round (g4 sky):
+   - THE SKIP CONTRACT: open() returns false when it knows at once that the segment cannot run (HLA.build threw or
+     returned nothing, or HFly would not open on a ready map; it has closed itself, black). When it only learns later
+     (the build rejected, HFly would not open on the built map) it closes black and calls onDone({ skipped: true,
+     reason: 'nomap' | 'nofly', seg }) exactly once. start() itself never throws to the caller.
+   - While Heist is paused the film-skip keys (Enter / Space / E) are left to the pause menu.
+   - Liftoff: the Cobra squads are armed and run out of the stair core's east roof door one by one (from / delay 2.2 s /
+     stagger 0.45 s) to the deck east of the pad; in the 'lift' film they fire harmless bursts at NESHER. The film's
+     second shot sits low on the deck's south-east corner, the Cobras running past the lens with NESHER beyond them.
+   - Text canon: THE WASH is הוואדי, the ship שקנאי הזהב, Tooth שן (a name), NESHER masculine (he + en), downtown on the
+     cards מרכז העיר, Gefen's debt to Sunny 18,000; the axis joke is not said right after the tower's boarding line, and
+     the wash leg does not tell the one-tooth joke again (Dolev met Tooth at the yard).
+   - The POD's frame and door leaf cast shadows; its glass, LED strips and cracks do not (they drew solid shadows and cost
+     4 shadow calls in lift / escape).
 
    ======================================================================================= MEASURED (SwiftShader, stepped)
    Peak per frame over whole bot runs (draw calls / triangles / skinned rigs / particle quads / point lights); decals are
@@ -200,6 +214,13 @@
                   lift    194 / 454k  / 11 /  171 / 0      escape 245 / 629k  / 17 /  782 / 2
      low he       takeoff 121 / 287k  /  4 /  596 / 0      airwar 143 / 322k  /  6 /  598 / 0 (la.js low cull; 374k before)
                   lift    123 / 285k  /  6 /  589 / 0      escape 154 / 337k  /  5 /  598 / 0
+   Re-measured after the g4 fix round (one chained bot run per tier, peak per segment, draw calls / triangles; the run
+   includes the ride and the ground modules, whose peaks are the PEAKMAX where higher):
+     high he      takeoff 239 / 965k      dogfight 256 / 1.06M     airwar 396 / 1.27M     lift 265 / 636k   escape 375 / 1.19M
+     phone med en takeoff 181 / 559k      dogfight 194 / 548k      airwar 246 / 684k      lift 213 / 498k   escape 242 / 677k
+     low he       takeoff 120 / 281k      dogfight 124 / 288k      airwar 145 / 340k      lift 142 / 282k   escape 159 / 336k
+     (whole-mission PEAKMAX: high 396 / 1.30M, phone 246 / 684k, low 159 / 341k; the escape's towers corridor is still
+     the worst frame on med and low.)
    Real-input runs of the QA pass (keyboard + mouse with pointer lock on high, touch on the 844x390 phone): takeoff on the
    phone 148 s, 0 retries; lift 88 s (high he) and 83 s (phone en), 0 retries; airwar's war + jobs 156 s, 0 retries,
    then the canyon's Gardener fight cost one retry; escape on high: canyon 112 s, towers 313 s (one crash to a Cobra
@@ -410,7 +431,7 @@
   }
   function endFilm() { if (!K || !K.film) return; K.film = null; K.filmCam = null; const fl = F(); if (fl && fl.active) { fl.cam(null); fl.freeze(false); fl.hud(true); } ui.film(false); ui.skip(false); }
   function keyCap(e) {
-    if (!K || !K.film || e.repeat) return; const c = e.code;
+    if (!K || !K.film || e.repeat || (K.H && K.H.paused)) return; const c = e.code;   // paused: the pause menu's buttons own Enter / Space
     if (c === 'Enter' || c === 'Space' || c === 'KeyE' || c === 'NumpadEnter') { e.preventDefault(); e.stopImmediatePropagation(); K.film.skip = true; }
   }
   // camera helpers: a shot between two keys { p, l, f }
@@ -461,24 +482,41 @@
     SK.active = true; SK.seg = seg; SK.phase = 'loading';
     if (SEGS[seg].stub) { SK.phase = 'stub'; return true; }
     const gen = K.gen, preset = SEGS[seg].preset;
-    let p = null; try { p = window.HLA.build(H, { preset, q }); } catch (e) { console.error('HSky4 HLA.build', e); }
+    let p = null, threw = false; try { p = window.HLA.build(H, { preset, q }); } catch (e) { threw = true; console.error('HSky4 HLA.build', e); }
     const ready = () => window.HLA.phase === 'ready' && window.HLA.world && (!window.HLA._R || !window.HLA._R.renderer || window.HLA._R.renderer === H.renderer);
-    if (ready()) start(window.HLA.world);
-    else Promise.resolve(p).then(w => { if (K && K.gen === gen && !K.started) start(w || window.HLA.world); }).catch(e => console.error('HSky4 HLA build', e));
+    // THE SKIP CONTRACT: what cannot run says so. Known now (the build threw, HFly would not open on a ready map) -> close, false;
+    // known later (the build rejected, the map never came, HFly would not open) -> close({ black }) and onDone({ skipped, reason }) once
+    if (ready()) { if (!start(window.HLA.world)) { SK.close({ black: true }); return false; } }
+    else if (threw || !p) { SK.close({ black: true }); return false; }
+    else Promise.resolve(p).then(w => { if (K && K.gen === gen && !K.started && !start(w || window.HLA.world)) skipSeg(gen, 'nofly'); },
+      e => { console.error('HSky4 HLA build', e); skipSeg(gen, 'nomap'); });
     return true;
   };
+  // the segment cannot run (the map failed to build, HFly would not open): close cleanly, then onDone({ skipped: true, reason }) exactly once
+  function skipSeg(gen, reason) {
+    if (!K || K.gen !== gen || K.skipped) return; K.skipped = true; const o = K.o, seg = K.seg;
+    console.warn('HSky4: ' + seg + ' cannot run (' + reason + '): skipped');
+    try { SK.close({ black: true }); } catch (e) { console.error('HSky4 close', e); }
+    if (o.onDone) { try { o.onDone({ skipped: true, reason, seg }); } catch (e) { console.error('HSky4 onDone', e); } }
+  }
   const NOBTN = [];
 
+  // -> true when the segment runs (false: no map, HFly would not open, or the first checkpoint threw; the caller skips)
   function start(world) {
-    if (!K || K.started || !world) return; K.started = true; K.world = world; const H = K.H, seg = SEGS[K.seg], fl = F();
+    if (!K || K.started || !world) return false;
+    try { return start_(world); } catch (e) { console.error('HSky4 start', e); return false; }
+  }
+  function start_(world) {
+    K.started = true; K.world = world; const H = K.H, seg = SEGS[K.seg], fl = F();
     try { window.HLA.setTime(seg.preset, 0); } catch (e) {} try { window.HLA.setQuality(K.q); } catch (e) {}
     K.diff0 = Object.assign({}, fl.diff); K.assist0 = fl.assist;
     const cp = seg.cps.indexOf(K.o.cp) >= 0 ? K.o.cp : seg.cps[0], at = seg.at[cp];
     const ok = fl.open(H, { world, at: { x: at.x, y: at.y, z: at.z, h: at.h }, grounded: !!at.grounded, crew: {}, onEvent: onFly, update: flyTick, quality: K.q, engine: 'on', autoReset: false, phase: K.seg, radarR: 900, help: false });   // the lessons' own key tips teach; HFly's full key strip would sit over the objective panel
-    if (!ok) { console.error('HSky4: HFly.open failed'); return; }
+    if (!ok) { console.error('HSky4: HFly.open failed'); return false; }
     K.flyOpen = true; mirror();
     try { const r = fl.debug() && fl.debug().rig; if (r && r.setTag) r.setTag(true); } catch (e) {}  // Dolev's "king of the couch" on the tail boom
     goCp(cp, 'start');
+    return true;
   }
 
   SK.close = function (co) {
@@ -661,8 +699,11 @@
 
   TK.run.liftoff = function* (how) {
     const fl = F(); diff('lift'); music('la_air', 1);
-    // Cobras burst out of the stair core onto the roof deck (right side of NESHER, where Hadar's gun is)
-    K.ents.roof = [fl.ground({ kind: 'squad', at: { x: 150, z: -104 }, n: K.q === 'low' ? 2 : 3, faction: 'cobra', tag: 'roof' }), fl.ground({ kind: 'squad', at: { x: 158, z: -129 }, n: K.q === 'low' ? 2 : 3, faction: 'cobra', tag: 'roof' })];
+    // Cobras burst out of the stair core's roof door (east face) one by one, rifles up, and take the deck east of the pad (right side
+    // of NESHER, where Hadar's gun is); in the film they fire harmless bursts at her (HFly squads: armed, film, from)
+    const door = [[156.9, -114.4], [158.7, -125]], nn = K.q === 'low' ? 2 : 3;
+    K.ents.roof = [fl.ground({ kind: 'squad', at: { x: 151.5, z: -127.5 }, n: nn, faction: 'cobra', tag: 'roof', armed: true, film: true, from: door, delay: 2.2, stagger: 0.45 }),
+      fl.ground({ kind: 'squad', at: { x: 154.5, z: -134.5 }, n: nn, faction: 'cobra', tag: 'roof', armed: true, film: true, from: door, delay: 2.45, stagger: 0.45 })];
     if (how !== 'retry' && !(how === 'start' && K.o.titled)) card('sk_tkCard', 'sk_tkCardSub', 4);   // opts.titled: the story's own card named this already
     yield* film('lift', 10, filmLift, [['sunny', 'sk_l1', R], ['ido', 'sk_l2'], ['sunny', 'sk_l3', R]]);
     objective('sk_o_lift', [{ t: tx('sk_o_liftL') }], [TWR.x, 272, TWR.z], 12);
@@ -674,9 +715,11 @@
   };
   function filmLift(k, cam) {
     const P = heliP();
-    // a: NESHER on the pad, the city behind it; b: on the deck behind the Cobras coming out of the stairs; c: Ido in the cockpit
+    // a: NESHER on the pad, the city behind it; b: low on the deck's south-east corner, the Cobras running out of the stair door
+    // past the camera with NESHER beyond them (the stair core is off to the right: nothing between the lens and the pad); c: Ido in the cockpit
     if (k < 0.42) camLerp(cam, k / 0.42, { p: [P[0] - 40, P[1] + 15, P[2] - 44], l: [P[0], P[1] + 2.5, P[2]], f: 42 }, { p: [P[0] - 26, P[1] + 7, P[2] - 32], l: [P[0] + 2, P[1] + 2.5, P[2]], f: 40 });
-    else if (k < 0.72) { const e = (k - 0.42) / 0.3; camLerp(cam, e, { p: [156, P[1] + 1.7, -95], l: [P[0], P[1] + 2.5, P[2]], f: 50 }, { p: [160, P[1] + 2.4, -99], l: [P[0] + 4, P[1] + 1.5, P[2] + 6], f: 46 }); }
+    else if (k < 0.72) { const e = (k - 0.42) / 0.3, r0 = K.ents.roof && K.ents.roof[0], dy = r0 && r0.y !== undefined ? r0.y : P[1];
+      camLerp(cam, e, { p: [161.5, dy + 1.6, -142.5], l: [140, P[1] + 2.6, -115], f: 50 }, { p: [159.5, dy + 2.3, -144], l: [136, P[1] + 2.4, -118], f: 46 }); }
     else { const e = (k - 0.72) / 0.28, h = P[3], fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
       camLerp(cam, e, { p: [P[0] + fx * 13 + lx * 7, P[1] + 3.2, P[2] + fz * 13 + lz * 7], l: [P[0] + fx * 2.2, P[1] + 2, P[2] + fz * 2.2], f: 32 }, { p: [P[0] + fx * 12 + lx * 9.5, P[1] + 3.6, P[2] + fz * 12 + lz * 9.5], l: [P[0] + fx * 2.2, P[1] + 2.1, P[2] + fz * 2.2], f: 28 }); }
   }
@@ -1026,7 +1069,7 @@
     let pod = null; try { pod = kit && kit.prop ? kit.prop('pod') : null; } catch (e) { pod = null; }
     if (!pod || !pod.group) { const T = K.H.T, g = new T.Group(), m = new T.Mesh(new T.BoxGeometry(2.4, 2.4, 2.4), new T.MeshStandardMaterial({ color: 0x30343a, metalness: 0.8, roughness: 0.4 })); m.position.y = 1.2; g.add(m); g.userData.pod = { size: 2.4 }; K.disp.push(m.geometry, m.material); pod = { group: g, rings: [], setOpen() {}, setDamage() {}, setLit() {}, size: 2.4 }; }
     try { pod.setLit && pod.setLit(true); pod.setOpen && pod.setOpen(0); } catch (e) {}
-    pod.group.name = 'sk-pod'; pod.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    pod.group.name = 'sk-pod'; pod.group.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = !(m && (m.transparent || m.isMeshBasicMaterial)); } });   // the frame and the door leaf cast; the glass, the LED strips and the cracks do not (they drew solid shadows: 3 shadow calls on every tier)
     K.world.scene.add(pod.group); K.props.push(pod.group); K.pod = pod; return pod;
   }
   const podP = () => { const g = K.pod.group.position; return [g.x, g.y, g.z]; };
@@ -1591,10 +1634,10 @@
 
     /* ---- takeoff: the lift */
     sk_l1: ['נשר, כאן סאני. אני רואה אתכם במצלמה של החדשות. כולם רואים אתכם במצלמה של החדשות.', 'NESHER, Sunny here. I can see you on the news cam. Everyone can see you on the news cam.'],
-    sk_l2: ['סאני, תירגעי. מסוק זה בסך הכול אוטו עם עוד ציר אחד.', 'Relax, Sunny. A helicopter is just a car with one more axis.'],
-    sk_l3: ['אז תתחיל לנהוג. יש לך קוברות על הגג.', 'Then start driving. You have Cobras on the roof.'],
-    sk_l4: ['רווח זה הקולקטיב. תחזיק אותו והיא עולה. תטפס לטבעת שמעליך ותחזיק אותה שם. בעדינות.', 'Space is the collective. Hold it and she climbs. Climb into the ring above you and hold her there. Gently.'],
-    sk_l4T: ['החץ למעלה זה הקולקטיב. תחזיק אותו והיא עולה. תטפס לטבעת שמעליך ותחזיק אותה שם. בעדינות.', 'The up arrow is the collective. Hold it and she climbs. Climb into the ring above you and hold her there. Gently.'],
+    sk_l2: ['סאני, תירגעי. עשיתי את זה כבר. בסימולטור. בטלפון.', "Relax, Sunny. I've done this before. In a simulator. On my phone."],
+    sk_l3: ['אז תתחיל לטוס. יש לך קוברות על הגג.', 'Then start flying. You have Cobras on the roof.'],
+    sk_l4: ['רווח זה הקולקטיב. תחזיק אותו ונשר עולה. תטפס לטבעת שמעליך ותישאר בתוכה. בעדינות.', 'Space is the collective. Hold it and NESHER climbs. Climb into the ring above you and stay in it. Gently.'],
+    sk_l4T: ['החץ למעלה זה הקולקטיב. תחזיק אותו ונשר עולה. תטפס לטבעת שמעליך ותישאר בתוכה. בעדינות.', 'The up arrow is the collective. Hold it and NESHER climbs. Climb into the ring above you and stay in it. Gently.'],
     sk_l5: ['אני על המקלע הימני! תעלה, אני מטפל בהם!', "I'm on the right gun! Go up, I've got them!"],
     /* ---- takeoff: the course */
     sk_g1: ['יפה. עכשיו האף: הוא הולך אחרי העכבר. W קדימה. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. Now the nose: it follows your mouse. W flies forward. First ring: straight ahead, down past the tower.'],
@@ -1602,11 +1645,11 @@
     sk_g2: ['אחי, אני טס. אני ממש טס.', "Bro, I'm flying. I'm actually flying."],
     sk_g3a: ['עכשיו למטה, לאורך הרחוב. שיפט מוריד. אל תמהר, הגשר מחכה לך.', "Now down, along the street. Shift sinks you. No rush, the bridge will wait."],
     sk_g3aT: ['עכשיו למטה, לאורך הרחוב. החץ למטה מוריד. אל תמהר, הגשר מחכה לך.', 'Now down, along the street. The down arrow sinks you. No rush, the bridge will wait.'],
-    sk_g3: ['עכשיו מתחת לגשר. שיפט מוריד אותך. לא לגעת בגשר, זה הדבר היפה היחיד בדאונטאון.', "Now under the sky-bridge. Shift takes you down. Don't touch the bridge, it's the only nice thing downtown."],
-    sk_g3T: ['עכשיו מתחת לגשר. החץ למטה מוריד אותך. לא לגעת בגשר, זה הדבר היפה היחיד בדאונטאון.', "Now under the sky-bridge. The down arrow takes you down. Don't touch the bridge, it's the only nice thing downtown."],
+    sk_g3: ['עכשיו מתחת לגשר. שיפט מוריד אותך. לא לגעת בגשר, זה הדבר היפה היחיד במרכז העיר.', "Now under the sky-bridge. Shift takes you down. Don't touch the bridge, it's the only nice thing downtown."],
+    sk_g3T: ['עכשיו מתחת לגשר. החץ למטה מוריד אותך. לא לגעת בגשר, זה הדבר היפה היחיד במרכז העיר.', "Now under the sky-bridge. The down arrow takes you down. Don't touch the bridge, it's the only nice thing downtown."],
     sk_g4: ['מתחת?! למה מתחת? יש מעל! מעל זה בחינם!', 'Under?! Why under? There\'s an over! Over is free!'],
     sk_g5: ['גפן, אתה מחזיק לי את היד.', "Gefen, you're holding my hand."],
-    sk_g6: ['אמרתי לכם. אוטו עם עוד ציר אחד.', 'Told you. A car with one more axis.'],
+    sk_g6: ['אמרתי לכם. אוטו עם עוד ציר. או שניים.', 'Told you. A car with one more axis. Or two.'],
     sk_g7: ['מי הציר?', "Who's the axis?"],
     sk_g8: ['אתה, דולב. אתה הציר.', "You, Dolev. You're the axis."],
     sk_g9: ['פנייה חדה בפינה הבאה. מסובבים את המבט, האף בא אחריו. בעדינות, זה מסוק, לא קורקינט.', "Hard turn at the next corner. Turn your view and the nose follows. Easy, it's a helicopter, not a scooter."],
@@ -1614,7 +1657,7 @@
     sk_g10: ['עידו, הקיר! הקיר! ...יפה. לא היה קיר.', 'Ido, the wall! The wall! ...Nice. No wall.'],
     sk_g11: ['עידו, אני משלם על מחלקה ראשונה.', "Ido, I'm paying for first class."],
     sk_g12: ['אתה לא משלם על כלום, גפן.', "You're not paying for anything, Gefen."],
-    sk_g13: ['גם לי הוא לא שילם. אחד עשר אלף. לא שכחתי.', "He didn't pay me either. Eleven thousand. I haven't forgotten."],
+    sk_g13: ['גם לי הוא לא שילם. שמונה עשר אלף. לא שכחתי.', "He didn't pay me either. Eighteen thousand. I haven't forgotten."],
     sk_g14: ['אפשר לפתוח חלון? אה. אין חלון. אין דלת.', "Can I open a window? Oh. There's no window. There's no door."],
     sk_g15: ['תחזיק את החגורה ותפסיק לזוז, אתה משנה לי את מרכז הכובד.', "Hold your belt and stop moving, you're shifting my centre of gravity."],
     sk_g16: ['טבעת אחרונה, ואז הגג עם שני החברים שלך. הם מנופפים. או יורים. קשה לדעת מפה.', "Last ring, then the roof with your two friends. They're waving. Or shooting. Hard to tell from here."],
@@ -1645,7 +1688,7 @@
     sk_q7: ['תסובב אותי אליה ואני עושה את השאר.', "Turn me towards her and I'll do the rest."],
     sk_q8: ['בנים! לעזור למלכה שלכם!', 'Boys! Help your queen!'],
     sk_q9: ['עוד שניים! מערב! אני עליהם!', "Two more! West! I'm on them!"],
-    sk_q10: ['למה כולם פה עם מסוקים? זה לוס אנג׳לס או חיפה בשבת?', 'Why does everyone here have a helicopter? Is this LA or the beach on a Saturday?'],
+    sk_q10: ['זה לוס אנג׳לס או מטס של יום העצמאות?', 'Is this LA or an air show?'],
     sk_q11: ['מספיק. עכשיו אני כועסת.', "Enough. Now I'm angry."],
     sk_q12: ['עכשיו? מה זה היה עד עכשיו?', 'Now? What was that until now?'],
     sk_q13: ['אני רוצה לרדת. מישהו? תחנה הבאה?', 'I want to get off. Anyone? Next stop?'],
@@ -1663,17 +1706,17 @@
     sk_d4: ['שומע ברור. גם הציפור שלך.', 'Loud and clear. So does your bird.'],
     sk_d5: ['כולם יודעים איפה אני גרה. זה כתוב על השלט.', 'Everyone knows where I live. It says so on the sign.'],
     sk_d6: ['עידו, זה היה... אני לא אגיד יפה. אני אגיד שאני חי.', "Ido, that was... I won't say beautiful. I'll say I'm alive."],
-    sk_d7: ['טיסה יפה. עכשיו צאו מהדאונטאון לפני שמסוקי החדשות יעשו אתכם מפורסמים.', 'Nice flying. Now get out of downtown before the news helicopters make you famous.'],
+    sk_d7: ['טיסה יפה. עכשיו צאו ממרכז העיר לפני שמסוקי החדשות יעשו אתכם מפורסמים.', 'Nice flying. Now get out of downtown before the news helicopters make you famous.'],
 
     /* ---- airwar */
     sk_w1: ['ערב טוב, נשר. מאז שגנבתם לקוברות את המסוק, התנים חושבים שהקוברות גנבו להם את הארגז. כולם טועים, כולם חמושים.', 'Good evening, NESHER. Since you stole the Cobras\' helicopter, the Jackals think the Cobras stole their crate. Everyone\'s wrong, everyone\'s armed.'],
     sk_w2: ['אז... זה באשמתנו?', 'So... it\'s our fault?'],
-    sk_w3: ['זה תמיד באשמתך, גפן. וגם אתה עדיין חייב לי אחד עשר אלף.', "It's always your fault, Gefen. Also, you still owe me eleven thousand."],
+    sk_w3: ['זה תמיד באשמתך, גפן. ואתה עדיין חייב לי שמונה עשר אלף.', "It's always your fault, Gefen. And you still owe me eighteen thousand."],
     sk_w4: ['שלוש משימות: השיירה, הקנים סביב המוסך, המשאיות על ה-99.', 'Three jobs: the convoy, the nests round the garage, the trucks on the 99.'],
     sk_w5: ['ויש לי מיניגאן. אז ארבע משימות.', 'And I have a minigun. So, four jobs.'],
     sk_w6: ['סימנתי לכם הכול. באיזה סדר שבא לכם. רק שהמוסך שלי יישאר עומד.', "I've marked it all. Any order you like. Just keep my garage standing."],
-    sk_w7: ['טיפ: C מחליף מושב. אתה לוקח את המקלע של הדר ונשר מסתובבת לבד. עוד C — המקלע של דולב. עוד אחד — חזרה להגה.', "Tip: C swaps seats. You take Hadar's gun and NESHER circles by herself. C again: Dolev's gun. Once more: back to the stick."],
-    sk_w7T: ['טיפ: "מושב" מחליף מושב. אתה לוקח את המקלע של הדר ונשר מסתובבת לבד. עוד פעם — המקלע של דולב. עוד פעם — חזרה להגה.', "Tip: SEAT swaps seats. You take Hadar's gun and NESHER circles by herself. Again: Dolev's gun. Once more: back to the stick."],
+    sk_w7: ['טיפ: C מחליף מושב. אתה לוקח את המקלע של הדר ונשר מסתובב לבד. עוד C — המקלע של דולב. עוד אחד — חזרה להגה.', "Tip: C swaps seats. You take Hadar's gun and NESHER circles by himself. C again: Dolev's gun. Once more: back to the stick."],
+    sk_w7T: ['טיפ: "מושב" מחליף מושב. אתה לוקח את המקלע של הדר ונשר מסתובב לבד. עוד פעם — המקלע של דולב. עוד פעם — חזרה להגה.', "Tip: SEAT swaps seats. You take Hadar's gun and NESHER circles by himself. Again: Dolev's gun. Once more: back to the stick."],
     sk_w8: ['רק שלא תשרוף לי את הקנה.', "Just don't burn out my barrel."],
     sk_w9: ['ואני? אני גם מקבל מקלע? יש!', 'And me? I get a gun too? Yes!'],
     sk_w10: ['הם זזים! שש מכוניות יוצאות מהמגרש, בדרך למוסך שלי!', "They're moving! Six vehicles out of the yard, heading for my garage!"],
@@ -1741,8 +1784,8 @@
     sk_o_winch: ['כננת {p}%', 'Winch {p}%'], sk_o_stuck: ['תקועה', 'stuck'], sk_o_magnetL: ['להשמיד את משאית המגנט בחניה', 'Destroy the magnet truck in the motor court'],
     sk_o_free: ['הפוד באוויר', 'The POD is up'], sk_o_freeL: ['לטפס לטבעת שמעל המועדון ולהחזיק בה', 'Climb into the ring above the club and hold it'], sk_o_boardL: ['הארבעה מטפסים על הכבל', 'The four climb the cable'],
     sk_t_winch: ['הכננת מושכת', 'The winch is pulling'], sk_t_magnet: ['המגנט מחזיק את הרצפה', 'The magnet holds the floor'],
-    sk_r1: ['רבותיי. הקופסה הזאת במשפחה שלי שלוש מאות שנה. תניחו אותה בעדינות ואף אחד לא ייפגע.', 'Gentlemen. That box has been in my family for three hundred years. Put it down gently and nobody gets hurt.'],
-    sk_r2: ['שלוש מאות שנה? יש לה שקע USB.', 'Three hundred years? It has a USB port.'],
+    sk_r1: ['רבותיי. הפוד הזה במשפחה שלי שלוש מאות שנה. תניחו אותו בעדינות ואף אחד לא ייפגע.', 'Gentlemen. That POD has been in my family for three hundred years. Put it down gently and nobody gets hurt.'],
+    sk_r2: ['שלוש מאות שנה? יש לו שקע USB.', 'Three hundred years? It has a USB port.'],
     sk_r3: ['...תאורה! תנו לי תאורה על הגג!', '...Lights! Give me lights on that roof!'],
     sk_r4: ['עידו, הכבל מחובר. הרצפה מחזיקה אותה במלחציים מגנטיים. תמשוך, ואל תפסיק למשוך.', "Ido, the cable's on. The floor holds her with magnetic clamps. Pull, and don't stop pulling."],
     sk_r5: ['אני מושך. היא מושכת בחזרה.', "I'm pulling. She's pulling back."],
@@ -1756,15 +1799,15 @@
     sk_s2: ['שניים! היא זזה!', "Two! She's moving!"],
     sk_s3: ['שלושה! עוד אחד, עידו, תן הכול!', 'Three! One more, Ido, give it everything!'],
     sk_s4: ['זה הצליל הכי יפה ששמעתי בחיים.', "That's the most beautiful sound I've ever heard."],
-    sk_m1: ['כאן הגנן הראשי. מפעילים את המגנט. אף אחד לא יוצא עם הקופסה.', 'Head Gardener. Engaging the magnet. Nobody leaves with the box.'],
+    sk_m1: ['כאן הגנן הראשי. מפעילים את המגנט. אף אחד לא יוצא עם הפוד.', 'Head Gardener. Engaging the magnet. Nobody leaves with the POD.'],
     sk_m2: ['הכננת נתקעה! יש משאית בחניה עם גנרטור, היא מחזיקה את הרצפה!', "The winch is stuck! There's a truck in the motor court with a generator. It's holding the floor!"],
     sk_m3: ['תשמיד את המשאית. מתוך הטבעת. אל תזוז ממנה.', "Kill the truck. From inside the ring. Don't leave it."],
     sk_m4: ['המשאית שלי.', 'The truck is mine.'],
     sk_m5: ['המגנט כבה! הכננת חזרה למשוך!', 'Magnet off! The winch is pulling again!'],
-    sk_m7: ['עידו מחזיק אותה לבד. C, תעבור לתותח של הדר ותוריד את המשאית.', 'Ido can hold her by himself. Press C, take Hadar\'s gun and kill that truck.'],
-    sk_m7T: ['עידו מחזיק אותה לבד. SEAT, תעבור לתותח של הדר ותוריד את המשאית.', 'Ido can hold her by himself. Tap SEAT, take Hadar\'s gun and kill that truck.'],
+    sk_m7: ['עידו מחזיק את נשר לבד. C, תעבור לתותח של הדר ותוריד את המשאית.', 'Ido can hold NESHER by himself. Press C, take Hadar\'s gun and kill that truck.'],
+    sk_m7T: ['עידו מחזיק את נשר לבד. SEAT, תעבור לתותח של הדר ותוריד את המשאית.', 'Ido can hold NESHER by himself. Tap SEAT, take Hadar\'s gun and kill that truck.'],
     sk_m6: ['עידו, אל תרפה עכשיו.', "Ido, don't let go now."],
-    sk_h1: ['מסוק גננים מהמזרח. הם יורים עליך כמו על ברווז על חוט.', "Gardener helicopter from the east. They're shooting at you like a duck on a string."],
+    sk_h1: ['מסוק גננים מהמזרח. הם יורים עליך כמו על ברווז במטווח.', "Gardener helicopter from the east. They're shooting at you like a duck in a shooting gallery."],
     sk_h2: ['אני הברווז?', "I'm the duck?"],
     sk_h3: ['אתה הברווז. אני הצייד. תחזיק יציב.', "You're the duck. I'm the hunter. Hold steady."],
     sk_lb1: ['אני לא מרגיש את הרגליים. אה, זה כי אין לי נעליים.', "I can't feel my feet. Oh, that's because I have no shoes."],
@@ -1793,19 +1836,19 @@
     sk_e4: ['שלוש, ואני רוצה חלון.', 'Three, and I want a window.'],
     sk_e5: ['ארבע. שישה בסך הכול, וארבעים מיליון בקופסה. סע, עידו.', 'Four. Six all told, and forty million in the box. Go, Ido.'],
     /* ---- escape */
-    sk_esCard: ['הבריחה', 'THE ESCAPE'], sk_esCardSub: ['הפוד מתחת לבטן · חצות', 'The POD under her belly · midnight'],
-    sk_twCard: ['בין המגדלים', 'BETWEEN THE TOWERS'], sk_twCardSub: ['דאונטאון · חצות', 'Downtown · midnight'],
-    sk_wsCard: ['הוואש', 'THE WASH'], sk_wsCardSub: ['תעלת הבטון, עד הים', 'The concrete channel, down to the sea'],
-    sk_poCard: ['הנמל', 'THE PORT'], sk_poCardSub: ['השקנאי הזהב · 00:20', 'GOLDEN PELICAN · 00:20'],
-    sk_o_canyon: ['במורד הקניון', 'Down the canyon'], sk_o_towers: ['בין המגדלים', 'Between the towers'], sk_o_wash: ['לאורך הוואש', 'Along THE WASH'], sk_o_port: ['הנמל', 'The port'],
+    sk_esCard: ['הבריחה', 'THE ESCAPE'], sk_esCardSub: ['הפוד מתחת לבטן · חצות', 'The POD under the belly · midnight'],
+    sk_twCard: ['בין המגדלים', 'BETWEEN THE TOWERS'], sk_twCardSub: ['מרכז העיר · חצות', 'Downtown · midnight'],
+    sk_wsCard: ['הוואדי', 'THE WASH'], sk_wsCardSub: ['תעלת הבטון, עד הים', 'The concrete channel, down to the sea'],
+    sk_poCard: ['הנמל', 'THE PORT'], sk_poCardSub: ['שקנאי הזהב · 00:20', 'GOLDEN PELICAN · 00:20'],
+    sk_o_canyon: ['במורד הקניון', 'Down the canyon'], sk_o_towers: ['בין המגדלים', 'Between the towers'], sk_o_wash: ['לאורך הוואדי', 'Along THE WASH'], sk_o_port: ['הנמל', 'The port'],
     sk_o_ringsL: ['לעבור בטבעות עם הפוד ({a}/{b})', 'Through the rings with the POD ({a}/{b})'], sk_o_podL: ['הפוד {p}%', 'POD {p}%'],
     sk_o_cobL: ['מסוקי הקוברה ({n})', 'Cobra helicopters ({n})'], sk_o_dirL: ['להבריח את המסוק של הבמאי', "Drive off the Director's gunship"], sk_o_deckL: ['להניח את הפוד על הסיפון, בתוך הטבעת', 'Set the POD down on the deck, inside the ring'],
     sk_salvo: ['הוא נועל על הפוד! להזיז אותו!', 'He is locking on the POD! Move it!'],
-    sk_x1: ['נשר, כאן סאני. הנמל, הספינה "השקנאי הזהב". הקניון, המגדלים, הוואש, הים. בלי עצירות.', 'NESHER, Sunny. The port, the ship GOLDEN PELICAN. The canyon, the towers, THE WASH, the sea. No stops.'],
+    sk_x1: ['נשר, כאן סאני. הנמל, הספינה "שקנאי הזהב". הקניון, המגדלים, הוואדי, הים. בלי עצירות.', 'NESHER, Sunny. The port, the ship GOLDEN PELICAN. The canyon, the towers, THE WASH, the sea. No stops.'],
     sk_x2: ['ובלי לשבור את הקופסה.', 'And without breaking the box.'],
     sk_x3: ['אתם לוקחים את הסרט שלי? אז תקבלו סוף. סוף רע.', "You're taking my film? Then you get an ending. A bad one."],
     sk_x4: ['למה תמיד סוף רע? פעם אחת סוף טוב.', 'Why always a bad ending? Just once, a happy one.'],
-    sk_x5: ['במורד הקניון, לאט. הפוד תלוי שתים-עשרה מטר מתחתיך: תשאיר לו מקום מעל הסלעים, ותן לו להירגע לפני כל טבעת.', 'Down the canyon, slowly. The POD hangs twelve metres under you: leave it room over the rocks, and let it settle before each ring.'],
+    sk_x5: ['במורד הקניון, לאט. הפוד תלוי שנים-עשר מטר מתחתיך: תשאיר לו מקום מעל הסלעים, ותן לו להירגע לפני כל טבעת.', 'Down the canyon, slowly. The POD hangs twelve metres under you: leave it room over the rocks, and let it settle before each ring.'],
     sk_x6: ['שני גננים מאחורינו!', 'Two Gardeners behind us!'],
     sk_x7: ['למטרה יש מטען תלוי. לכוון לכבל.', 'Target has a sling load. Aim for the cable.'],
     sk_x8: ['לכבל?! היו עליו אנשים לפני דקה!', 'The cable?! There were people on it a minute ago!'],
@@ -1820,12 +1863,12 @@
     sk_tw7: ['שני מסוקי קוברה מאחורי המגדל!', 'Two Cobra helicopters behind the tower!'],
     sk_tw8: ['למה לכולם פה יש מסוקים?!', 'Why does everyone here have a helicopter?!'],
     sk_tw9: ['לי היו שלושה.', 'I had three.'],
-    sk_tw10: ['יצאתם מהדאונטאון. עכשיו מזרחה, לוואש.', "You're out of downtown. Now east, to THE WASH."],
-    sk_ws1: ['הוואש: תעלת בטון עד הנמל. נמוך מעליה, ואף בניין לא בדרך.', 'THE WASH: a concrete channel all the way to the port. Stay low over it and no building is in the way.'],
-    sk_ws2: ['כאן השן. הקופסה הזאת שלנו. תנים, לתעלה!', 'Tooth here. That box is ours. Jackals, into the channel!'],
-    sk_ws3: ['מי זה השן?', "Who's Tooth?"],
-    sk_ws4: ['הבוס של התנים. יש לו שן אחת מזהב.', "The Jackals' boss. He has one gold tooth."],
-    sk_ws5: ['אחת? עם שם כזה ציפיתי ליותר.', 'One? With a name like that I expected more.'],
+    sk_tw10: ['יצאתם ממרכז העיר. עכשיו מזרחה, לוואדי.', "You're out of downtown. Now east, to THE WASH."],
+    sk_ws1: ['הוואדי: תעלת בטון עד הנמל. נמוך מעליה, ואף בניין לא בדרך.', 'THE WASH: a concrete channel all the way to the port. Stay low over it and no building is in the way.'],
+    sk_ws2: ['כאן שן. הפוד הזה שלנו. תנים, לתעלה!', 'Tooth here. That POD is ours. Jackals, into the channel!'],
+    sk_ws3: ['שן? שוב? חשבתי שסגרנו איתו במגרש.', 'Tooth? Again? I thought we settled up with him at the yard.'],
+    sk_ws4: ['שן לא סוגר חשבונות. שן פותח חדשים.', "Tooth doesn't settle accounts. Tooth opens new ones."],
+    sk_ws5: ['אז שיעמוד בתור. אחרי סאני.', 'Then he can get in line. Behind Sunny.'],
     sk_ws6: ['טנדרים בתעלה! הם נוסעים בתוך התעלה!', "Pickups in the channel! They're driving IN the channel!"],
     sk_ws7: ['משגרים של הגננים על הגדה. נורים מוכנים.', 'Gardener launchers on the bank. Flares ready.'],
     sk_ws8: ['תנים, קוברות, גננים. כל לוס אנג׳לס רוצה את הקופסה שלנו.', 'Jackals, Cobras, Gardeners. All of LA wants our box.'],
@@ -1839,7 +1882,7 @@
     sk_dr5T: ['הוא כבד וחמוש, אבל איטי. תשמור מרחק, תן להדר לעבוד, ואל תעמוד לו מול האף. "מושב" מעביר אותך למקלע.', "He's heavy and armed, but slow. Keep your distance, let Hadar work, and don't sit in front of his nose. SEAT puts you on the gun."],
     sk_dr6: ['שחקני משנה! עכשיו!', 'Supporting cast! Now!'],
     sk_dr7: ['הוא קרא לניצבים!', 'He called in the extras!'],
-    sk_dr8: ['אם אני לא מקבל את הקופסה, אף אחד לא מקבל.', "If I can't have the box, nobody can."],
+    sk_dr8: ['אם אני לא מקבל את הפוד, אף אחד לא מקבל.', "If I can't have the POD, nobody can."],
     sk_dr9: ['הוא מכוון לפוד! תזיז אותו! תזיז!', "He's aiming at the POD! Move it! Move!"],
     sk_dr10: ['טילים על הפוד!|הוא שוב מכוון לקופסה!', 'Rockets on the POD!|He is going for the box again!'],
     sk_dr11: ['פספס! פספס!|הקופסה בסדר!', 'Missed! Missed!|The box is fine!'],

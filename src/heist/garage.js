@@ -22,9 +22,11 @@
               loadouts { id: [w1, w2] }, unlocked [..], choices ['a' | 'b' | 'c' x3] (the plan-wall jokes), tutorial { steps, done: [ids], skipped: [ids] },
               gags { id: true } (what was poked at in roam), cardboard (hits on cardboard Gefen) }
    Phases
-     arrive  film: the van comes in off the street, Sunny opens the gate, fourteen lines; skippable (Skip / Enter / Space).
+     arrive  film: the van comes in off the street, Sunny (who rode in it on the cruise and hopped out at the street) opens the gate,
+             fourteen lines; skippable (Skip / Enter / Space).
      roam    free walk (HGun, peace): use-points for the gags (coffee, lift, radio, couch, the debt board, the lowrider, the vending machine, the van);
-             the plan wall in the office moves on.
+             the plan wall in the office moves on. The roam starts with the player clear of the van (if the active member stands within
+             4.6 m of the van's door, they are moved to (-5.6, 9.9) facing the plan wall), so the camera is never inside the van.
      plan    Gefen's pitch in three beats; after each beat the player picks who answers (three jokes, 1-3 / tap); skippable.
      bench   use Sunny's bench (bay 2): the loadout screen (members 1-6 / Tab / Q / E, slots left/right, weapons up/down or tap, Default, Done = Enter),
              each member's two weapons with stats he / en and a 3D turntable of the weapon in the slot (gold for the owner's signature gun).
@@ -56,9 +58,9 @@ const HGarage = (function () {
   'use strict';
   if (typeof I18N !== 'undefined') {
   Object.assign(I18N.he, {
-    gr_title: 'המוסך של סאני', gr_sub: 'מזרח לוס אנג׳לס · 08:40', gr_skip: 'דלג', gr_choose: 'בחרו', gr_open: 'פתוח',
+    gr_title: 'המוסך של סאני', gr_sub: 'מזרח לוס אנג׳לס · 09:00', gr_skip: 'דלג', gr_choose: 'בחרו', gr_open: 'פתוח',
     // arrive
-    gr_a1: 'אתם מאחרים בעשרים דקות.', gr_a2: 'היה פקק.', gr_a3: 'תמיד יש פקק. בגלל זה יוצאים עשרים דקות מוקדם.',
+    gr_a1: 'לאט, עידו! זה שער, לא מסלול המראה.', gr_a2: 'נכנסתי, לא?', gr_a3: 'עם שני סנטימטרים מכל צד. בפעם הבאה אני נוהגת.',
     gr_a4: 'סאני! האדם האהוב עליי באמריקה.', gr_a5: 'אתה חייב לי כסף.', gr_a6: 'ועדיין האהובה.',
     gr_a7: 'רגע. "וגה אנד נובאדי". מי זה נובאדי?', gr_a8: 'השותף שלי. עושה את כל העבודה, לא לוקח שקל.', gr_a9: 'אז הוא כמוני.', gr_a10: 'לא. הוא מחזיר חובות.',
     gr_a11: 'שנייה. אז נובאדי זה בעצם… אף אחד.', gr_a12: 'סוף סוף מישהו פה קורא אנגלית. קפה בפנים, הקיר מוכן. ואל תיגעו בלואורייד.',
@@ -67,7 +69,7 @@ const HGarage = (function () {
     gr_u_coffee: 'קפה', gr_u_lift: 'להציץ מתחת לאוטו', gr_u_radio: 'הרדיו', gr_u_couch: 'הספה', gr_u_debt: 'לוח החובות', gr_u_low: 'הלואורייד', gr_u_vend: 'מכונת שתייה', gr_u_van: 'הוואן',
     gr_g_coffee1: 'זה קפה או שמן מנוע?', gr_g_coffee2: 'כן.', gr_g_coffee3: 'אני מרגיש את הלב שלי בכפות הרגליים.', gr_g_coffee4: 'זה אומר שהוא עובד.',
     gr_g_lift1: 'יש פה בורג אחד שלא מחובר לכלום.', gr_g_lift2: 'זה בורג ספייר. ואל תיגע בכפתור של המעלית. יש לה מצבי רוח.',
-    gr_g_radioOff: 'מי כיבה לי את הרדיו?', gr_g_radioOn: 'קיי־סול 98.7. התחנה היחידה בעיר בלי פרסומות. ובלי מאזינים.',
+    gr_g_radioOff: 'מי כיבה לי את הרדיו?', gr_g_radioOn: 'קיי־נאדה 98.7. התחנה היחידה בעיר בלי פרסומות. ובלי מאזינים.',
     gr_g_couchD: 'מלך הספה, בממלכה חדשה. הנתינים: שלוש כריות.', gr_g_couch1: 'הספה הזאת ראתה דברים.', gr_g_couch2: 'בעיקר את נובאדי ישן עליה.',
     gr_g_debt1: 'גפן חייב: מנוע, שתי דלתות, "הלוואה קטנה", ועוד "הלוואה קטנה"…', gr_g_debt2: 'בצד השני של הלוח יש המשך.',
     gr_g_debtG: 'זה לא חוב. זו השקעה לטווח ארוך.', gr_g_debtG2: 'ארוך מאוד.',
@@ -149,8 +151,8 @@ const HGarage = (function () {
     gr_p_wall: 'התוכנית', gr_p_bench: 'השולחן של סאני', gr_p_course: 'להתחיל את המסלול', gr_p_bell: 'לצלצל בפעמון', gr_p_van: 'לעלות לוואן',
   });
   Object.assign(I18N.en, {
-    gr_title: "SUNNY'S GARAGE", gr_sub: 'East LA · 8:40 AM', gr_skip: 'Skip', gr_choose: 'pick one', gr_open: 'OPEN',
-    gr_a1: "You're twenty minutes late.", gr_a2: 'There was traffic.', gr_a3: "There's always traffic. That's why you leave twenty minutes early.",
+    gr_title: "SUNNY'S GARAGE", gr_sub: 'East LA · 9:00 AM', gr_skip: 'Skip', gr_choose: 'pick one', gr_open: 'OPEN',
+    gr_a1: "Easy, Ido! It's a gate, not a runway.", gr_a2: 'I got in, didn\'t I?', gr_a3: 'With an inch to spare on each side. Next time I drive.',
     gr_a4: 'Sunny! My favourite person in America.', gr_a5: 'You owe me money.', gr_a6: 'And still my favourite.',
     gr_a7: 'Wait. "Vega & Nobody". Who\'s Nobody?', gr_a8: 'My partner. Does all the work, never takes a dime.', gr_a9: "So he's like me.", gr_a10: 'No. He pays his debts.',
     gr_a11: 'Hold on. So Nobody is actually… nobody.', gr_a12: "Finally, one of you reads English. Coffee's inside, the wall's ready. And nobody touches the lowrider.",
@@ -158,7 +160,7 @@ const HGarage = (function () {
     gr_u_coffee: 'Coffee', gr_u_lift: 'Look under the car', gr_u_radio: 'The radio', gr_u_couch: 'The couch', gr_u_debt: 'The debt board', gr_u_low: 'The lowrider', gr_u_vend: 'Vending machine', gr_u_van: 'The van',
     gr_g_coffee1: 'Is this coffee or engine oil?', gr_g_coffee2: 'Yes.', gr_g_coffee3: 'I can feel my heart in my feet.', gr_g_coffee4: 'That means it works.',
     gr_g_lift1: "There's a bolt here that isn't attached to anything.", gr_g_lift2: "That's a spare. And don't touch the lift button. It has moods.",
-    gr_g_radioOff: 'Who turned off my radio?', gr_g_radioOn: 'K-SOL 98.7. The only station in town with no ads. And no listeners.',
+    gr_g_radioOff: 'Who turned off my radio?', gr_g_radioOn: 'K-NADA 98.7. The only station in town with no ads. And no listeners.',
     gr_g_couchD: 'The King of the Couch, in a new kingdom. Subjects: three cushions.', gr_g_couch1: 'This couch has seen things.', gr_g_couch2: 'Mostly Nobody, asleep on it.',
     gr_g_debt1: 'Gefen owes: one engine, two doors, "a small loan", another "small loan"…', gr_g_debt2: 'It continues on the back.',
     gr_g_debtG: "That's not debt. That's a long-term investment.", gr_g_debtG2: 'Very long.',
@@ -1197,6 +1199,8 @@ const HGarage = (function () {
       const u = HGun.use({ x: g[1][0], z: g[1][2], r: g[2], label: tx(key), bot: false, tag: 'gag', can: () => !RUN.busy && !BENCH.on && M.phase !== 'course' && !(g[0] === 'van' && M.phase === 'leave'), onUse: (m) => { const lines = g[3](m && m.id ? m.id : curId()); if (lines && lines.length && !RUN.busy) RUN2.run(lines); M.stats.gags[g[0]] = (M.stats.gags[g[0]] | 0) + 1; } });
       if (u) M._uses.push(u); } }
   function roamGo() { HGun.peace(true); HGun.freeze(false); HGun.cam(null); releaseAll(); music('la_day', 0); M._radio = true;
+    // the film leaves the player at the van's side door: put him a step clear of it, facing the plan wall (else the camera starts in the van's panel)
+    { const a = cur(); if (a && hyp(a.x + 6.75, a.z - 16.2) < 4.6) { const px = -5.6, pz = 9.9; try { HGun.teleport(a.id, px, pz, 0, facing(px, pz, -19.5, -4.1)); } catch (e) {} } }
     sunnyGo([SUNNY.wall[0], SUNNY.wall[1], facing(SUNNY.wall[0], SUNNY.wall[1], -19.5, -2)]);
     if (!M._wallUse) { M._wallUse = HGun.use({ x: -19.5, z: -4.1, r: 1.7, label: tx('gr_p_wall'), tag: 'wall', can: () => M.phase === 'roam' && !RUN.busy, onUse: () => { if (M.phase === 'roam') enter('plan'); } }); if (M._wallUse) M._uses.push(M._wallUse); }
     setObj('gr_o_title', [tx('gr_o_wall'), { t: tx('gr_o_roam') }], [-19.5, 0, -4.1], 1.2); }

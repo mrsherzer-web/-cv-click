@@ -17,8 +17,16 @@
        sup(text, sub) / name card       a lower-third caption on the film (places, Sunny's introduction)
    - land: the dawn over the basin (night lights fading: the basin, THE 99's streams, the sign), the title, the jet's approach
      cut between the long lens, the cockpit, the wing, the runway's edge and the roll-out (HLA.jetPath + world.jet.move), the
-     taxi onto the stand, Sunny's van crossing the apron (her name card), the door and the airstair, the six down the stairs,
-     the meet (singles / two-shots / the group), boarding the van, the van driving off -> 'cruise'.
+     taxi onto the stand, Sunny's van up the terminal's service lane (her name card), the door and the airstair, the six down
+     the stairs, the meet (singles / two-shots / the group), boarding the van, the van driving off east -> 'cruise'.
+     dressStand(W) stages the stand (J 2770,1160) against VAN DORA's executive terminal, built by the story: an L of two
+     glass wings (A: x 2700-2728 facing the meet across the lane; B: z 1122-1150 behind the six), the canopy and the roof
+     name, the raised sidewalk, the service lane with its paint and the crosswalk to the meet, bollards, planters and palms,
+     the stand's lead-in line / stop bar / safety box, the GPU, a tug and luggage carts, the shuttle and parked cars, a second
+     jet on the next stand (not on low), walking / waiting civilians (fewer on low and phones); its boxes go to F.solids.
+     Measured peaks over the whole land film (calls / triangles): high 230 / 895k, phone 191 / 636k, low 121 / 290k. The title ("LOS ANGELES",
+     chapter · mission · 06:20) sits on the low pass up THE 99 toward downtown (C.fwy, ~12-17 s), THE 99's caption after it;
+     sup() captions keep their own time (a newer caption is not hidden by an older one's timer).
    - bridge(cp, then): a short film for every checkpoint between two modules (yard: the drive to the yard at 17:00; river:
      Tooth on the Jackals' radio over the wash; tower: the reveal of COBRA TOWER at sunset, a long crane-up; heli: NESHER on
      the pad in the golden hour, Ido in the cockpit; war: nightfall, the gangs' war seen from the air (HLA.skirmish), radio
@@ -105,7 +113,7 @@
 
   Object.assign(I18N.he, {
     // supers
-    c4f_sup1: 'לוס אנג׳לס · 06:12', c4f_sup2: 'כביש 99', c4f_sup3: 'אורכיד הילס', c4f_sup4: 'נמל התעופה ואן דורה',
+    c4f_sup1: 'לוס אנג׳לס · 06:20', c4f_sup2: 'כביש 99', c4f_sup3: 'אורכיד הילס', c4f_sup4: 'נמל התעופה ואן דורה',
     c4f_sunnyN: 'סאני וגה', c4f_sunnyR: 'מכונאית · מתקנת · נושה',
     // the approach (PA + the cabin)
     c4f_la1: 'גבירותיי ורבותיי, מתחילים בהנמכה ללוס אנג׳לס. השעה שש ועשרים, שמונה עשרה מעלות בחוץ, וחשבון הדלק נשלח לגפן.',
@@ -115,7 +123,7 @@
     c4f_la6: 'בפעם האחרונה שאמרת "עסקים", מצאנו את עצמנו על המטוס הזה בשתיים בלילה.', c4f_la7: 'ותראה כמה נהנינו.',
     c4f_la8: 'עידו. אתה לא זה שמנחית אותנו, נכון?', c4f_la9: 'לא. אבל אני יושב ממש קרוב למי שכן.',
     c4f_la10: 'ברוכים הבאים ללוס אנג׳לס. העיר היחידה בעולם שבה אף אחד לא מכיר אותי.',
-    c4f_la11: 'שמור את המשפט הזה. יש לי הרגשה שהוא הולך להזדקן רע.',
+    c4f_la11: 'שמור את המשפט הזה. יש לי הרגשה שהוא עוד יחזור לרדוף אותך.',
     c4f_la12: 'מחיאות כפיים לטייס!', c4f_la13: 'אין צורך למחוא כפיים. זה מטוס פרטי. אתם השישה היחידים פה.',
     c4f_la14: 'אנחנו מוחאים כפיים מתוך הרגל. זה גנטי.',
     c4f_la15: 'מי אוסף אותנו?', c4f_la16: 'סאני. חברה ותיקה. היא תעזור לנו.',
@@ -140,10 +148,10 @@
     c4f_od4: 'יואב. הכבוד שלך.', c4f_od5: 'קוד, בריח, ו…', c4f_od6: 'וואו.',
     c4f_od7: 'זה הכי הרבה כסף שראיתי בחיים. כולל החשבון של גפן במכולת.',
     c4f_od8: 'רגע. מה זה? "הבמאי. לא לפתוח. אף פעם."', c4f_od9: 'אז ברור שפותחים.',
-    c4f_od10: 'מי מחביא סרטים בכספת של ארבעים מיליון?', c4f_od11: 'מישהו שמה שיש עליהם שווה לו יותר.',
+    c4f_od10: 'מי מחביא סרטים בכספת של ארבעים מיליון?', c4f_od11: 'מישהו שמה שמצולם עליהם שווה לו יותר מארבעים מיליון.',
     c4f_od12: 'החלק שלי. החוב של גפן. הריבית. והגמל.', c4f_od13: 'את גובה גם על הגמל?', c4f_od14: 'הגמל עלה לי יותר ממך.',
     c4f_od15: 'אז כמה נשאר לנו?', c4f_od16: 'תלוי אם סופרים את המסוק.', c4f_od17: 'את המסוק אני שומר.',
-    c4f_od18: 'ועל הזנב כותבים "מלך הספה".',
+    c4f_od18: 'ושמישהו יחדש את "מלך הספה" על הזנב. הוא קצת נשרף.',
     c4f_od19: 'קאט! …יפה מאוד. באמת. אבל אמרתי לכם כבר בלילה: זה לא הסוף שכתבתי.', c4f_od20: 'מאיפה זה בא?!', c4f_od21: '…מהרמקולים של הספינה.',
     c4f_od22: 'תשמרו לי על הסרטים, חבר׳ה. אני בא לקחת אותם. עם צוות מלא.',
     c4f_od23: '…אמרתי שאף אחד פה לא מכיר אותי?', c4f_od24: 'גפן. תשע דקות.',
@@ -155,18 +163,18 @@
     c4f_fJ: 'תנים', c4f_fC: 'קוברות', c4f_fG: 'גננים',
     // the bridges (new lines; the frame's c4_w*, c4_t7-9, c4_h1/2, c4_o*, c4_l* repeated the modules and are not used)
     c4f_br1: 'כל התנים לוואדי! מי שמחזיר לי את הטנדר — שלו.', c4f_br2: 'גם עם המקלע?', c4f_br3: '…בלי המקלע.',
-    c4f_br4: 'רק שנבין: גנבנו טנדר עם מקלע מבן אדם עם שן אחת.', c4f_br5: 'שאלנו. אני אחזיר אותו. כנראה.',
+    c4f_br4: 'רק שנבין: גנבנו טנדר עם מקלע מבן אדם עם שן אחת.', c4f_br5: '"גנבנו" זאת מילה חזקה. המפתח היה בסוויץ׳.',
     c4f_bt7: 'ומה אני עושה?', c4f_bt8: 'אתה דופק בדלת הראשית ואומר שלום.', c4f_bt9: 'עם רובים.', c4f_bt10: 'נימוס זה עניין תרבותי.',
-    c4f_bh1: 'שלושים מתגים, ואף אחד מהם לא כתוב עליו "לטוס".', c4f_bh2: 'תלחץ על כולם.', c4f_bh3: 'לא על האדום!',
-    c4f_bh4: '…כולם אדומים.', c4f_bh5: 'שלב אחד: נושמים. שלב שתיים: לא נוגעים באדום.',
+    c4f_bh1: 'שלושים מתגים, ועל אף אחד מהם לא כתוב "לטוס".', c4f_bh2: 'תלחץ על כולם.', c4f_bh3: 'לא על האדום!',
+    c4f_bh4: '…כולם אדומים.', c4f_bh5: 'שלב ראשון: נושמים. שלב שני: לא נוגעים באדום.',
     c4f_bw1: 'תנים לכל היחידות: הקוברות גנבו לשן את הטנדר!', c4f_bw2: 'קוברות לכל היחידות: התנים גנבו למלכה את המסוק!',
     c4f_bw3: 'טכנית, שניהם צודקים.', c4f_bw4: 'רק טעו בכתובת.',
     c4f_bo1: 'אוזניות, תגים, חיוכים. אנחנו הצוות של המסיבה.', c4f_bo2: 'זה מועדון לחברים בלבד. ואני חבר.', c4f_bo3: 'באמת?',
     c4f_bo4: 'הייתי. עד הצ׳ק.', c4f_bo5: 'איזה צ׳ק?', c4f_bo6: 'זה שחזר.',
-    c4f_bl1: 'הגג פתוח, התרמיל עולה. עידו, איפה אתה?', c4f_bl2: 'מעליך. תסתכל למעלה.', c4f_bl3: 'הוא חיכה כל החיים להגיד את המשפט הזה.',
+    c4f_bl1: 'הגג פתוח, הפוד עולה. עידו, איפה אתה?', c4f_bl2: 'מעליך. תסתכל למעלה.', c4f_bl3: 'הוא חיכה כל החיים להגיד את המשפט הזה.',
   });
   Object.assign(I18N.en, {
-    c4f_sup1: 'LOS ANGELES · 06:12', c4f_sup2: 'THE 99', c4f_sup3: 'ORCHID HILLS', c4f_sup4: 'VAN DORA EXECUTIVE AIRPORT',
+    c4f_sup1: 'LOS ANGELES · 06:20', c4f_sup2: 'THE 99', c4f_sup3: 'ORCHID HILLS', c4f_sup4: 'VAN DORA EXECUTIVE AIRPORT',
     c4f_sunnyN: 'SUNNY VEGA', c4f_sunnyR: 'Mechanic · fixer · creditor',
     c4f_la1: 'Ladies and gentlemen, we have begun our descent into Los Angeles. Local time six twenty, eighteen degrees outside, and the fuel bill has been sent to Gefen.',
     c4f_la2: 'Who approved that announcement?',
@@ -175,7 +183,7 @@
     c4f_la6: 'The last time you said "business", we ended up on this plane at two in the morning.', c4f_la7: 'And look how much fun we had.',
     c4f_la8: 'Ido. You\'re not the one landing this, right?', c4f_la9: 'No. But I\'m sitting really close to the guy who is.',
     c4f_la10: 'Welcome to Los Angeles. The one city in the world where nobody knows me.',
-    c4f_la11: 'Hold on to that sentence. I have a feeling it\'s going to age badly.',
+    c4f_la11: 'Hold on to that sentence. I have a feeling it\'s going to come back to haunt you.',
     c4f_la12: 'A round of applause for the pilot!', c4f_la13: 'No need to clap. This is a private jet. You six are the only ones on board.',
     c4f_la14: 'We clap out of habit. It\'s genetic.',
     c4f_la15: 'Who\'s picking us up?', c4f_la16: 'Sunny. An old friend. She\'ll help us.',
@@ -197,10 +205,10 @@
     c4f_od4: 'Yoav. Do the honours.', c4f_od5: 'Code, latch, and…', c4f_od6: 'Whoa.',
     c4f_od7: 'That\'s the most money I\'ve ever seen. Including Gefen\'s tab at the corner store.',
     c4f_od8: 'Wait. What\'s this? "THE DIRECTOR. DO NOT OPEN. EVER."', c4f_od9: 'So obviously we\'re opening them.',
-    c4f_od10: 'Who hides films in a forty-million-dollar vault?', c4f_od11: 'Someone who thinks what\'s on them is worth more.',
+    c4f_od10: 'Who hides films in a forty-million-dollar vault?', c4f_od11: 'Someone who thinks what\'s on them is worth more than forty million.',
     c4f_od12: 'My cut. Gefen\'s debt. The interest. And the camel.', c4f_od13: 'You\'re charging for the camel too?', c4f_od14: 'The camel cost me more than you did.',
     c4f_od15: 'So how much is left for us?', c4f_od16: 'Depends if you count the helicopter.', c4f_od17: 'I\'m keeping the helicopter.',
-    c4f_od18: 'And we\'re painting "KING OF THE SOFA" on the tail.',
+    c4f_od18: 'And somebody touch up "KING OF THE COUCH" on the tail. It got a bit scorched.',
     c4f_od19: 'Cut! …Very nice. Really. But I said it last night: that\'s not the ending I wrote.', c4f_od20: 'Where is that coming from?!', c4f_od21: '…The ship\'s speakers.',
     c4f_od22: 'Keep my films safe, boys. I\'m coming for them. With a full crew.',
     c4f_od23: '…Did I mention nobody here knows me?', c4f_od24: 'Gefen. Nine minutes.',
@@ -210,7 +218,7 @@
     c4f_rBest: 'Best', c4f_rTime: 'Time', c4f_rFac: 'Takedowns',
     c4f_fJ: 'Jackals', c4f_fC: 'Cobras', c4f_fG: 'Gardeners',
     c4f_br1: 'All Jackals to the wash! Whoever brings my truck back, keeps it.', c4f_br2: 'With the gun too?', c4f_br3: '…Without the gun.',
-    c4f_br4: 'Just so we\'re clear: we stole a pickup with a machine gun from a man with one tooth.', c4f_br5: 'Borrowed. I\'ll bring it back. Probably.',
+    c4f_br4: 'Just so we\'re clear: we stole a pickup with a machine gun from a man with one tooth.', c4f_br5: '"Stole" is a strong word. The key was in it.',
     c4f_bt7: 'And what do I do?', c4f_bt8: 'You knock on the front door and say hello.', c4f_bt9: 'With rifles.', c4f_bt10: 'Courtesy is cultural.',
     c4f_bh1: 'Thirty switches, and not one of them says "fly".', c4f_bh2: 'Press all of them.', c4f_bh3: 'Not the red one!',
     c4f_bh4: '…They\'re all red.', c4f_bh5: 'Step one: breathe. Step two: don\'t touch the red one.',
@@ -480,9 +488,9 @@
     },
     // a caption on the film: a place / a name card (o.name = the big line, o.sub, o.side 'l' | 'r')
     sup(text, sub, sec, cls) {
-      const $ = this.$; if (!$ || !$.sup) return; const run = this.run;
+      const $ = this.$; if (!$ || !$.sup) return; const run = this.run, tok = this._supTok = (this._supTok || 0) + 1;   // a newer caption keeps its own time
       $.supT.textContent = text || ''; $.supS.textContent = sub || ''; $.sup.className = 'c4-sup on' + (cls ? ' ' + cls : '');
-      this.at(this.k(sec || 4), () => { if (this.$ && run === this.run) this.$.sup.classList.remove('on'); });
+      this.at(this.k(sec || 4), () => { if (this.$ && run === this.run && tok === this._supTok) this.$.sup.classList.remove('on'); });
     },
     supOff() { if (this.$ && this.$.sup) this.$.sup.classList.remove('on'); },
     // a plain mesh group of the story's own, freed with the props
@@ -502,6 +510,23 @@
   const SPOT = { gefen: [2751.0, 1177.5], yoav: [2752.7, 1177.25], hadar: [2748.9, 1177.0], ido: [2753.9, 1178.35], nehorai: [2747.6, 1178.25], dolev: [2750.1, 1175.85] };
   // the jet's local -> world (rotation y = h only, on the stand)
   const jw = (lx, lz) => [J.x + lx * Math.cos(J.h) + lz * Math.sin(J.h), J.z - lx * Math.sin(J.h) + lz * Math.cos(J.h)];
+  // the executive terminal by the stand (dressStand): wing A (east face glass, the entrance under a canopy at ENT) and wing B (south face
+  // glass, behind the six); the sidewalk on a 0.15 m kerb, the service lane in front of wing A with the crosswalk CW to the meet
+  const FBO = { ax0: 2700, ax1: 2728, az0: 1150, az1: 1214, bx0: 2700, bx1: 2748, bz0: 1122, h: 8.2 }, ENT = { z: 1173.2, w: 6 };
+  const LANE = { x0: 2732, x1: 2742, xc: 2737, zN: 1153.5, zS: 1262 }, CW = { z0: 1171, z1: 1175.4 };
+  const PLANT = [[2728.9, 1158], [2728.9, 1164], [2728.9, 1183], [2728.9, 1195], [2728.9, 1207], [2736, 1151], [2745, 1151]];
+  const TALL = [[2695, 1131, 1], [2694, 1158, 0], [2696, 1188, 1], [2693, 1212, 0], [2746, 1270, 1], [2776, 1272, 0], [2806, 1269, 1], [2836, 1271, 0], [2866, 1268, 0]];
+  const CONES = [[2753.2, 1157.4], [2753.2, 1162.6], [2771, 1175.6], [2771, 1144.4], [2786.8, 1160]];
+  const GPU = { x: 2752.6, z: 1154.9 }, TUG = { x: 2778, z: 1169 }, SHUT = { x: 2733.4, z: 1162 }, JET2 = { x: 2797, z: 1214, h: -Math.PI / 2 };
+  const CARS = [{ k: 'van', c: '#f1f1ec', s: 7, x: SHUT.x, z: SHUT.z, h: Math.PI }, { k: 'sedan', c: '#1d2b3a', s: 2, x: 2733.4, z: 1186.5, h: Math.PI },
+    { k: 'suv', c: '#e6e3dc', s: 4, x: 2733.4, z: 1193.5, h: Math.PI, lite: false }, { k: 'sedan', c: '#7a1f24', s: 5, x: 2733.4, z: 1200.5, h: Math.PI, lite: false },
+    { k: 'sedan', c: '#e3ad22', s: 1, x: 2773.5, z: 1221, h: -0.6, lite: false }, { k: 'van', c: '#dcdcd6', s: 9, x: 2790.5, z: 1219.6, h: -Math.PI / 2, lite: false }];
+  const FOLK = [{ seed: 3, pts: [[2731.2, 1157], [2731.2, 1213]], v: 1.25, y: 0.15 }, { seed: 8, pts: [[2730.6, 1210], [2730.6, 1156]], v: 1.1, y: 0.15, lite: false },
+    { seed: 12, pts: [[2733, 1152.5], [2749.5, 1152.5]], v: 1.15, y: 0.15 }, { seed: 5, x: 2729.2, z: 1161, h: Math.PI / 2, y: 0.15 },
+    { seed: 21, x: 2753.9, z: 1156.6, h: 0.32 }, { seed: 26, x: 2776.2, z: 1171.2, h: 1.9, lite: false }];
+  // the van: up the service lane from the south, then right into its spot by the stairs; and out east past the tail
+  const VAN_IN = [[2738.6, 1252], [2738.7, 1222], [2738.9, 1196], [2741.6, 1184.6], [2749, 1181.2]];
+  const VAN_OUT = [[2749, 1181.2], [2762, 1184.2], [2790, 1185.6], [2814, 1180], [2842, 1170]];
   Object.assign(S4, {
     CSSF: `
     #c4-ui .c4-sup { position:absolute; left:5%; top:calc(7.5vh + 18px); opacity:0; transform:translateX(-12px); transition:opacity .7s, transform .7s; text-shadow:0 2px 10px rgba(0,0,0,.85); }
@@ -537,6 +562,114 @@
       if (ll) { ll.castShadow = false; jg.add(ll); kit.lights = ll; this.props.push({ group: ll, _own: true, dispose: () => { try { ll.geometry.dispose(); } catch (e) {} } }); }
       return kit;
     },
+    // the stand at VAN DORA's executive terminal (look-09): the terminal's glass front behind the meet (wing A: its east face,
+    // the entrance, the canopy, the crosswalk to the stand; wing B: its south face behind the six), the kerb and the sidewalk
+    // with bollards and planted palms, the service lane (lane paint, a zebra crosswalk), the stand's lead-in line and stop bar,
+    // a GPU at the nose, a tug with two luggage carts, cones; cars and the hotel shuttle at the kerb, a second jet on the next
+    // stand, tall palms behind the roof and along the apron's edge, a few people walking (fewer on low). All story props: gone
+    // at the next black hold. Returns { solids, tick(dt) }.
+    dressStand(W) {
+      const T = this.H.T, q = this.H.q, low = q === 'low', ph = typeof Input !== 'undefined' && !!Input.touchMode, lite = low || ph, A = FBO;
+      const y0 = W.ground(2736, 1180), KB = 0.15, out = { solids: [], tick: null };
+      // 1. the building frame, the kerb, the paint, the bollards, the planters, the ground equipment: one paint mesh
+      const frame = this.kitMesh(g => {
+        const band = (x0, z0, x1, z1) => { g.col('#d6d2c8').rm(0.85, 0); g.box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, 0.6, z1 - z0); g.box((x0 + x1) / 2, y0 + A.h - 1.0, (z0 + z1) / 2, x1 - x0, 1.0, z1 - z0);
+          g.col('#bdb8ad').rm(0.9, 0); g.box((x0 + x1) / 2, y0 + A.h, (z0 + z1) / 2, x1 - x0 + 0.3, 0.45, z1 - z0 + 0.3, { skip: 'b' }); };
+        band(A.ax0, A.az0, A.ax1, A.az1); band(A.bx0, A.bz0, A.bx1, A.bz0 + 0.01 + (A.az0 - A.bz0));
+        // the walls nobody looks at (west / north) in stucco; the glass is its own mesh
+        g.col('#cfc8ba').rm(0.9, 0); g.box(A.ax0 + 0.2, y0 + 0.6, (A.bz0 + A.az1) / 2, 0.4, A.h - 1.6, A.az1 - A.bz0); g.box((A.bx0 + A.bx1) / 2, y0 + 0.6, A.bz0 + 0.2, A.bx1 - A.bx0, A.h - 1.6, 0.4);
+        // mullion fins every 6 m on the glass faces
+        g.col('#3a3f45').rm(0.5, 0.6);
+        for (let z = A.az0 + 6; z < A.az1; z += 6) g.box(A.ax1 + 0.12, y0 + 0.6, z, 0.24, A.h - 1.6, 0.16);
+        for (let x = A.ax1 + 4; x < A.bx1; x += 6) g.box(x, y0 + 0.6, A.az0 + 0.12, 0.16, A.h - 1.6, 0.24);
+        for (let z = A.bz0 + 6; z < A.az0; z += 6) g.box(A.bx1 + 0.12, y0 + 0.6, z, 0.24, A.h - 1.6, 0.16);
+        // the entrance canopy over the sidewalk (wing A, facing the crosswalk) and its posts; the doors' dark frame
+        g.col('#e9e6df').rm(0.6, 0.2); g.box(A.ax1 + 2.0, y0 + 3.8, ENT.z, 4.0, 0.32, ENT.w + 2); g.col('#2c3036').rm(0.4, 0.7);
+        for (const s of [-1, 1]) g.cyl(A.ax1 + 3.7, y0 + KB, ENT.z + s * (ENT.w / 2 + 0.6), 0.09, 0.09, 3.66, 8, {});
+        g.box(A.ax1 + 0.06, y0, ENT.z, 0.12, 2.8, ENT.w + 0.3, { skip: 'b' });
+        // the sidewalk (raised kerb) along both glass faces
+        g.col('#c9c6be').rm(0.85, 0); g.box((A.ax1 + LANE.x0) / 2, y0, (A.az0 + A.az1) / 2 + 2, LANE.x0 - A.ax1, KB, A.az1 - A.az0 + 4, { skip: 'b' });
+        g.box((A.ax1 + A.bx1 + 2) / 2, y0, (A.az0 + LANE.zN) / 2, A.bx1 + 2 - A.ax1, KB, LANE.zN - A.az0, { skip: 'b' });
+        // the service lane (darker asphalt), its paint, the zebra crosswalk; the stand's lead-in line, stop bar and safety box
+        const flat = (x0, z0, x1, z1, y) => g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]);
+        g.col('#4a4b4d').rm(0.95, 0); flat(LANE.x0, LANE.zN, LANE.x1, LANE.zS, y0 + 0.012);
+        g.col('#e8e6de').rm(0.7, 0); for (let z = LANE.zN + 3; z < LANE.zS - 2; z += 6) if (z + 3 < CW.z0 - 0.5 || z > CW.z1 + 0.5) flat(LANE.xc - 0.07, z, LANE.xc + 0.07, z + 3, y0 + 0.022);
+        flat(LANE.x1 - 0.32, LANE.zN + 2, LANE.x1 - 0.18, CW.z0 - 0.6, y0 + 0.022); flat(LANE.x1 - 0.32, CW.z1 + 0.6, LANE.x1 - 0.18, LANE.zS, y0 + 0.022);
+        for (let x = LANE.x0 + 0.4; x < LANE.x1 - 0.3; x += 1.0) flat(x, CW.z0, x + 0.5, CW.z1, y0 + 0.024);
+        g.col('#e2b43a').rm(0.7, 0); flat(J.x - 15.6, J.z - 0.08, 2860, J.z + 0.08, y0 + 0.022); flat(J.x - 16.6, J.z - 1.6, J.x - 16.1, J.z + 1.6, y0 + 0.022);
+        g.col('#c0392b').rm(0.7, 0); for (const [x0, z0, x1, z1] of [[2752, 1143.6, 2792, 1143.8], [2752, 1172.6, 2792, 1172.8], [2791.8, 1143.6, 2792, 1172.8]]) for (let x = x0; x < x1 + 0.01; x += 2.4) if (z1 - z0 < 1) flat(x, z0, Math.min(x1, x + 1.4), z1, y0 + 0.022); else for (let z = z0; z < z1; z += 2.4) flat(x0, z, x1, Math.min(z1, z + 1.4), y0 + 0.022);
+        // bollards along the kerb (yellow, a white band) except at the crosswalk
+        const bol = (x, z) => { g.col('#d9a520').rm(0.6, 0.2).cyl(x, y0 + KB, z, 0.11, 0.11, 0.95, 8, {}); g.col('#f2f0ea').cyl(x, y0 + KB + 0.62, z, 0.115, 0.115, 0.12, 8, { caps: '' }); };
+        for (let z = A.az0 + 6; z < A.az1 + 2; z += 3) if (z < CW.z0 - 0.4 || z > CW.z1 + 0.4) bol(LANE.x0 - 0.3, z);
+        for (let x = A.ax1 + 2; x < A.bx1 + 1; x += 3) bol(x, LANE.zN - 0.3);
+        // planters (the palms go in them)
+        g.col('#b9b2a4').rm(0.9, 0); for (const p of PLANT) g.box(p[0], y0 + KB, p[1], 1.5, 0.55, 1.5); g.col('#4a3a2a').rm(1, 0); for (const p of PLANT) g.box(p[0], y0 + KB + 0.55, p[1], 1.3, 0.02, 1.3, { skip: 'b' });
+        // the GPU at the nose (a cart with its cable), the tug and two luggage carts, suitcases
+        g.col('#e8e4da').rm(0.6, 0.2); g.box(GPU.x, y0 + 0.25, GPU.z, 1.7, 1.05, 1.15); g.col('#2b2d31').rm(0.7, 0.2); for (const s of [-1, 1]) for (const t2 of [-1, 1]) g.cyl(GPU.x + s * 0.6, y0, GPU.z + t2 * 0.62, 0.2, 0.2, 0.12, 8, { caps: 'bt' });
+        g.box((GPU.x + J.x - 13.6) / 2 + 0.4, y0 + 0.03, (GPU.z + J.z - 0.9) / 2, Math.abs(J.x - 13.6 - GPU.x), 0.05, 0.06);
+        const tx = TUG.x, tz = TUG.z; g.col('#3f6fb0').rm(0.5, 0.3); g.box(tx, y0 + 0.3, tz, 2.6, 0.75, 1.5); g.box(tx + 0.5, y0 + 1.05, tz, 0.9, 0.55, 1.4); g.col('#1c1e22').rm(0.6, 0.3);
+        for (const s of [-1, 1]) for (const t2 of [-0.9, 0.9]) g.push().tr(tx + t2, y0 + 0.32, tz + s * 0.72).rx(Math.PI / 2).cyl(0, -0.1, 0, 0.32, 0.32, 0.2, 10, { caps: 'bt' }).pop();
+        const BAGS = ['#2b2f3a', '#7a2e2e', '#c8a060', '#3d5a3d', '#585858', '#9a4a8a', '#202020', '#b5b0a5'];
+        for (let c = 0; c < 2; c++) { const cx = tx + 3.4 + c * 3.4; g.col('#8a8f96').rm(0.5, 0.6); g.box(cx, y0 + 0.42, tz, 2.6, 0.08, 1.4);
+          for (const s of [-1, 1]) { g.box(cx, y0 + 0.5, tz + s * 0.68, 2.6, 0.5, 0.04); } g.col('#1c1e22').rm(0.6, 0.3); for (const s of [-1, 1]) for (const t2 of [-0.95, 0.95]) g.cyl(cx + t2, y0, tz + s * 0.6, 0.16, 0.16, 0.1, 8, {});
+          for (let b = 0; b < 4; b++) { g.col(BAGS[(b + c * 3) % BAGS.length]).rm(0.6, 0.1); g.box(cx - 0.9 + b * 0.6, y0 + 0.5, tz - 0.25 + (b % 2) * 0.45, 0.52, 0.62 + (b % 3) * 0.08, 0.34); } }
+        // a row of empty luggage carts staged on the apron south of the stand (the van shot's left side)
+        g.col('#8a8f96').rm(0.5, 0.6); for (let c = 0; c < 3; c++) { const cx = 2752 + c * 3.1, cz = 1214; g.box(cx, y0 + 0.42, cz, 2.6, 0.08, 1.4); for (const s of [-1, 1]) g.box(cx, y0 + 0.5, cz + s * 0.68, 2.6, 0.5, 0.04); }
+        g.col('#1c1e22').rm(0.6, 0.3); for (let c = 0; c < 3; c++) for (const s of [-1, 1]) for (const t2 of [-0.95, 0.95]) g.cyl(2752 + c * 3.1 + t2, y0, 1214 + s * 0.6, 0.16, 0.16, 0.1, 8, {});
+        // two suitcases by the door of the shuttle (the walker's)
+        g.col('#2b2f3a').rm(0.6, 0.1); g.box(LANE.x0 - 1.4, y0 + KB, SHUT.z - 3.6, 0.46, 0.66, 0.28); g.col('#a0442e'); g.box(LANE.x0 - 1.0, y0 + KB, SHUT.z - 3.4, 0.38, 0.5, 0.24);
+      }, 'paint');
+      if (frame) this.own(frame);
+      // 2. the curtain wall (the kit's glass: 3 m bays, the sky in it)
+      const glass = this.kitMesh(g => {
+        g.col('#ffffff').rm(1, 0);
+        g.quad([A.ax1, y0 + 0.6, A.az1], [A.ax1, y0 + 0.6, A.az0], [A.ax1, y0 + A.h - 1.0, A.az0], [A.ax1, y0 + A.h - 1.0, A.az1]);   // wing A, east (+x)
+        g.quad([A.ax1, y0 + 0.6, A.az1], [A.ax0, y0 + 0.6, A.az1], [A.ax0, y0 + A.h - 1.0, A.az1], [A.ax1, y0 + A.h - 1.0, A.az1]).quad([A.ax0, y0 + 0.6, A.az1], [A.ax1, y0 + 0.6, A.az1], [A.ax1, y0 + A.h - 1.0, A.az1], [A.ax0, y0 + A.h - 1.0, A.az1]);   // wing A, south
+        g.quad([A.ax1, y0 + 0.6, A.az0], [A.bx1, y0 + 0.6, A.az0], [A.bx1, y0 + A.h - 1.0, A.az0], [A.ax1, y0 + A.h - 1.0, A.az0]);   // wing B, south (+z): behind the six
+        g.quad([A.bx1, y0 + 0.6, A.az0], [A.bx1, y0 + 0.6, A.bz0], [A.bx1, y0 + A.h - 1.0, A.bz0], [A.bx1, y0 + A.h - 1.0, A.az0]);   // wing B, east
+      }, window.HLAKit && HLAKit.mat ? HLAKit.mat.glass : 'paint');
+      if (glass) { glass.castShadow = false; this.own(glass); }
+      // 3. the name on the roof band, east and south (a canvas of the story's own)
+      try {
+        const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64; const c = cv.getContext('2d');
+        c.fillStyle = '#d6d2c8'; c.fillRect(0, 0, 1024, 64); c.fillStyle = '#1f3a5c'; c.font = '700 44px "Bebas Neue", "Arial Narrow", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('V A N   D O R A   ·   E X E C U T I V E   T E R M I N A L', 512, 34);
+        const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+        const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 }), geo = new T.PlaneGeometry(26, 1.6);
+        const grp = new T.Group();
+        const m1 = new T.Mesh(geo, mat); m1.position.set(A.ax1 + 0.03, y0 + A.h - 0.5, ENT.z); m1.rotation.y = Math.PI / 2; grp.add(m1);
+        const m2 = new T.Mesh(geo, mat); m2.position.set((A.ax1 + A.bx1) / 2 + 2, y0 + A.h - 0.5, A.az0 + 0.03); m2.scale.set(0.62, 1, 1); grp.add(m2);
+        this.own(grp); this.props.push({ _own: true, dispose: () => { try { geo.dispose(); mat.dispose(); tex.dispose(); } catch (e) {} } });
+      } catch (e) { console.error(e); }
+      // 4. palms (instanced): date palms in the planters, tall fan palms behind the roof and along the apron's south edge; cones
+      if (window.HLAKit && HLAKit.scatter) {
+        const L = [], lod = lite ? 1 : 0;
+        for (const p of PLANT) L.push({ name: 'palmDate', x: p[0], y: y0 + KB + 0.55, z: p[1], h: p[0] * 7 % 6.28, s: 0.8 + (p[1] % 3) * 0.06, opts: { h: 7.5, lod } });
+        for (const p of TALL) if (!low || p[2]) L.push({ name: 'palm', x: p[0], y: W.ground(p[0], p[1]), z: p[1], h: p[0] % 6.28, s: 0.85 + (p[0] % 5) * 0.06, opts: { h: 20, lod } });
+        for (const p of CONES) L.push({ name: 'cone', x: p[0], y: y0, z: p[1], h: 0 });
+        const sc = HLAKit.scatter(L, W.scene); this.props.push({ group: sc, _own: true, dispose: () => { try { sc.userData.dispose(); } catch (e) {} } });
+      }
+      // 5. vehicles: the hotel shuttle and cars at the kerb (fewer on low / phones), a follow-me car by the next stand
+      for (const v of CARS) { if (lite && v.lite === false) continue; const r = this.vehicleProp(v.k, { color: v.c, seed: v.s, lights: false }); if (r) { r.group.position.set(v.x, W.ground(v.x, v.z), v.z); r.group.rotation.y = v.h; } }
+      out.solids.push({ box: [A.ax0, y0, A.bz0, A.ax1, y0 + A.h + 0.5, A.az1] }, { box: [A.ax1, y0, A.bz0, A.bx1, y0 + A.h + 0.5, A.az0] }, { box: [SHUT.x - 1.1, y0, SHUT.z - 3, SHUT.x + 1.1, y0 + 2.3, SHUT.z + 3] });
+      // 6. the next stand: a second business jet (the map's own mesh, shared) parked nose-in
+      if (!low) { try { const jm = W.jet && W.jet.group && W.jet.group.children.find(o => o.isMesh); if (jm) { const m = new T.Mesh(jm.geometry, jm.material); m.castShadow = true; m.userData.rlSkip = true; const gr = new T.Group(); gr.add(m); gr.position.set(JET2.x, W.ground(JET2.x, JET2.z), JET2.z); gr.rotation.y = JET2.h; W.scene.add(gr); this.props.push({ group: gr }); } } catch (e) { console.error(e); } }
+      // 7. people: walkers on the sidewalks, a passenger waiting by the shuttle, the ground crew at the GPU and the tug
+      const folk = [];
+      const civ = (seed, o) => { if (!window.HModels || !HModels.person) return; let r = null; try { r = HModels.person('civ', { seed }); } catch (e) { return; } if (!r) return; try { if (HLAKit.casters) HLAKit.casters(r.group); } catch (e) {} W.scene.add(r.group); this.props.push({ group: r.group, _own: true, dispose: () => { try { r.dispose(); } catch (e) {} } }); const p = Object.assign({ r, i: 0, k: 0, t: seed * 0.37, x: o.pts ? o.pts[0][0] : o.x, z: o.pts ? o.pts[0][1] : o.z, h: o.h || 0, pose: o.pose || 'idle' }, o); folk.push(p); r.group.position.set(p.x, y0 + (p.y || 0), p.z); r.group.rotation.y = p.h; };
+      for (const w of FOLK) if (!lite || w.lite !== false) civ(w.seed, w);
+      out.tick = dt => {
+        for (const p of folk) {
+          const g = p.r.group; p.t += dt;
+          if (p.pts) { const a = p.pts[p.i], b = p.pts[(p.i + 1) % p.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; p.k += dt * (p.v || 1.3) / L; if (p.k >= 1) { p.k = 0; p.i = (p.i + 1) % p.pts.length; }
+            const a2 = p.pts[p.i], b2 = p.pts[(p.i + 1) % p.pts.length]; p.x = lerp(a2[0], b2[0], p.k); p.z = lerp(a2[1], b2[1], p.k); const want = Math.atan2(b2[0] - a2[0], b2[1] - a2[1]); p.h += wrapA(want - p.h) * Math.min(1, dt * 6);
+            try { p.r.setPose('walk', p.t * (p.v || 1.3) / 1.35, 1); } catch (e) {} }
+          else { try { p.r.setPose(p.pose, p.t, 1); } catch (e) {} }
+          g.position.set(p.x, y0 + (p.y || 0), p.z); g.rotation.y = p.h;
+        }
+      };
+      return out;
+    },
     jetLocal(lx, ly, lz, out) { const W = this.world(), jg = W && W.jet && W.jet.group; out = out || [0, 0, 0]; if (!jg) return out; const v = this._jv || (this._jv = new this.H.T.Vector3()); v.set(lx, ly, lz); jg.updateMatrixWorld(true); jg.localToWorld(v); out[0] = v.x; out[1] = v.y; out[2] = v.z; return out; },
     openLand() {
       this.setStep('land');
@@ -547,6 +680,7 @@
       try { HLA.setTime('night', 0); HLA.setTime('dawn', fast ? 3 : 26); } catch (e) {}
       this.music('la_dawn', 0); this.cine(true); this.fadeIn(2.2);
       const kit = this.jetKit(W) || {};
+      const dress = this.dressStand(W); if (dress.solids.length) F.solids = (F.solids || []).concat(dress.solids);
       // the jet: on its approach (jt = HLA.jetPath time), then taxiing onto the stand, then parked
       const jet = { mode: 'path', t: 0, rate: 1, j0: 0, j1: 22, tt: 0, td: false, inside: 1 };
       const jmove = () => {
@@ -557,9 +691,9 @@
       jmove();
       // Sunny's van (crosses the apron, parks by the stairs) and the people
       const van = this.vehicleProp('van', { color: '#c9b88e', seed: 3, lights: false });
-      const vanTrack = { on: false, t: 0, D: 9, pts: [[2652, 1195], [2700, 1186], [2735, 1181.6], [VAN.x, VAN.z]], k: 0, out: false, ot: 0 };
+      const vanTrack = { on: false, t: 0, D: 9, pts: VAN_IN, k: 0, out: false, ot: 0 };
       const vanAt = (x, z, h) => { if (!van) return; van.group.position.set(x, W.ground(x, z), z); van.group.rotation.y = h; };
-      vanAt(2652, 1195, Math.PI / 2 + 0.18); if (van) van.group.visible = false;
+      vanAt(VAN_IN[0][0], VAN_IN[0][1], Math.PI); if (van) van.group.visible = false;
       const crew = this.crew('plain'), A = {};
       const sunny = this.actor('sunny', this.rig('sunny'), SUN.x, SUN.z, Math.PI, { pose: 'lean', hide: true, talkMask: 'armR' });
       A.sunny = sunny;
@@ -583,7 +717,8 @@
         wing: { dur: 4, near: 0.2, ease: 'lin', noClamp: true, fn: (k, ct, o) => { this.jetLocal(1.9, 3.42, 1.6, o.p); this.jetLocal(10.5, 2.0, -5.2, o.l); o.fov = 58; } },
         edge: { dur: 8, near: 1, ease: 'lin', fn: (k, ct, o) => { const j = W.jet; o.p[0] = RX + 46; o.p[1] = 1.5; o.p[2] = 500; o.l[0] = j.x; o.l[1] = j.y + 2.2; o.l[2] = j.z; o.fov = 30; } },
         roll: { dur: 6, near: 1, ease: 'lin', fn: (k, ct, o) => { const j = W.jet; o.p[0] = RX - 12; o.p[1] = 5.5; o.p[2] = j.z - 52 + 10 * k; o.l[0] = j.x; o.l[1] = 3; o.l[2] = j.z + 6; o.fov = 34; } },
-        vanX: { dur: 10, near: 0.5, ease: 'lin', fn: (k, ct, o) => { const g = van ? van.group.position : { x: VAN.x, y: 0, z: VAN.z }; o.p[0] = 2722; o.p[1] = 1.3; o.p[2] = 1202; o.l[0] = g.x + 2; o.l[1] = 1.25; o.l[2] = g.z; o.fov = lerp(40, 34, k); } },
+        // low off the stand's corner, looking back down the service lane: the van comes up it past the terminal and turns in toward the camera
+        vanX: { dur: 10, near: 0.5, ease: 'lin', fn: (k, ct, o) => { const g = van ? van.group.position : { x: VAN.x, y: 0, z: VAN.z }; o.p[0] = 2757.5; o.p[1] = 1.35; o.p[2] = 1171.5; o.l[0] = g.x - 1.5; o.l[1] = 1.2; o.l[2] = g.z + 1.0; o.fov = lerp(40, 46, k); } },
         stand: { a: [2738.5, 1.55, 1172.4], b: [2739.5, 1.6, 1172.0], la: [2790, 3.2, 1158.5], lb: [2775, 2.9, 1159.2], fov: 44, dur: 10, near: 0.4, ease: 'lin' },
         sunny: { a: [2752.9, 1.5, 1175.2], b: [2752.4, 1.45, 1175.9], la: [2750.2, 1.32, 1179.85], lb: [2750.2, 1.36, 1179.85], fov: 34, dur: 6, near: 0.3, ease: 'lin' },
         door: { a: [2766.4, 1.05, 1171.2], b: [2765.6, 1.1, 1170.6], la: [2760, 2.4, 1161.9], lb: [2760, 2.5, 1162.0], fov: 40, dur: 7, near: 0.4, ease: 'lin' },
@@ -612,12 +747,13 @@
           if (k >= 1) { vanTrack.on = false; }
         }
         if (van && vanTrack.out) {
-          vanTrack.ot += dt; const P = [[VAN.x, VAN.z], [2760, 1183.8], [2790, 1185.5], [2815, 1206], [2826, 1246]], k = clamp(vanTrack.ot / 9, 0, 1), e = k * k;
+          vanTrack.ot += dt; const P = VAN_OUT, k = clamp(vanTrack.ot / 9, 0, 1), e = k * k;
           const u = e * (P.length - 1), i = Math.min(P.length - 2, Math.floor(u)), f = u - i, x = lerp(P[i][0], P[i + 1][0], f), z = lerp(P[i][1], P[i + 1][1], f);
           vanAt(x, z, Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); this.spin(van, (2 + 10 * e) * dt);
           if (this._vl) { try { this._vl.set({ x, y: 1, z, rate: 0.3 + 0.5 * e, load: 0.6 }); } catch (e2) {} }
         }
         if (stair.on && kit.stairP) { stair.k = Math.min(1, stair.k + dt / 2.6); const e = ease(stair.k); kit.stairP.rotation.z = lerp(1.35, -0.588, e); }
+        if (dress.tick) dress.tick(dt);
         lastT = F.t;
       };
       // the beats
@@ -627,17 +763,19 @@
       const beats = [
         go(C.basin, () => { jet.inside = 1; this.sup(t('c4f_sup1'), '', 5.5); }), { wait: 1.6 },
         vo('pilot', 'c4f_la1', { pa: true }), vo('gefen', 'c4f_la2'),
-        go(C.fwy, () => this.sup(t('c4f_sup2'), '', 4.5)), { wait: 0.4 }, vo('dolev', 'c4f_la3'),
-        go(C.sign, () => this.sup(t('c4f_sup3'), '', 4.5)), { wait: 0.3 }, vo('nehorai', 'c4f_la4'), vo('gefen', 'c4f_la5'),
-        go(C.tele, () => { jet.mode = 'path'; jet.t = 0; jet.inside = 0; const d = est(['c4f_la6', 'c4f_la7']) + 1.2; jet.rate = clamp(8.4 / d, 0.75, 1.1); jet.j1 = 8.6; this.title(true); this.music('la_dawn', 1); }),
-        { wait: 0.8 }, vo('yoav', 'c4f_la6'), vo('gefen', 'c4f_la7'), { wait: 0.5, fn: () => this.title(false) },
+        // the title on the low pass up THE 99 toward downtown (the towers at the end of the freeway's light streams), the film's best
+        // city shot; it fades before the cut to the sign; the road's own name card comes after it
+        go(C.fwy, () => { this.title(true); this.music('la_dawn', 1); this.at(this.k(4.6), () => { if (run === this.run) this.title(false); }); this.at(this.k(5.6), () => { if (run === this.run) this.sup(t('c4f_sup2'), '', 3); }); }), { wait: 0.4 }, vo('dolev', 'c4f_la3'),
+        go(C.sign, () => { this.title(false); this.sup(t('c4f_sup3'), '', 4.5); }), { wait: 0.3 }, vo('nehorai', 'c4f_la4'), vo('gefen', 'c4f_la5'),
+        go(C.tele, () => { jet.mode = 'path'; jet.t = 0; jet.inside = 0; const d = est(['c4f_la6', 'c4f_la7']) + 1.2; jet.rate = clamp(8.4 / d, 0.75, 1.1); jet.j1 = 8.6; }),
+        { wait: 0.8 }, vo('yoav', 'c4f_la6'), vo('gefen', 'c4f_la7'), { wait: 0.5 },
         go(C.nose, () => { jet.t = 8.6; jet.inside = 1; jet.j1 = 12.4; const d = est(['c4f_la8', 'c4f_la9']) + 0.3; jet.rate = clamp(3.8 / d, 0.45, 1); }),
         vo('hadar', 'c4f_la8'), vo('ido', 'c4f_la9'),
         go(C.wing, () => { jet.t = Math.max(jet.t, 12.0); jet.rate = 1; jet.j1 = 22; jet.inside = 0.5; }), { wait: 2.5 },
         go(C.edge, () => { jet.t = 13.4; jet.td = false; jet.inside = 0; this.music('la_dawn', 2); }), { wait: 0.6 },
         vo('dolev', 'c4f_la12'),
         go(C.roll, () => { jet.rate = 0.55; }), vo('pilot', 'c4f_la13', { pa: true }), vo('nehorai', 'c4f_la14'),
-        go(C.vanX, () => { jet.mode = 'taxi'; jet.tt = 0; if (van) van.group.visible = true; vanTrack.on = true; vanTrack.t = 0; this._vl = this.loopOn('carEngine', { kind: 'van', x: 2652, y: 1, z: 1195, level: 0.9, rate: 0.5, load: 0.4 }); }),
+        go(C.vanX, () => { jet.mode = 'taxi'; jet.tt = 0; if (van) van.group.visible = true; vanTrack.on = true; vanTrack.t = 0; this._vl = this.loopOn('carEngine', { kind: 'van', x: VAN_IN[0][0], y: 1, z: VAN_IN[0][1], level: 0.9, rate: 0.5, load: 0.4 }); }),
         vo('ido', 'c4f_la15'), vo('gefen', 'c4f_la16'), vo('hadar', 'c4f_la17'), vo('gefen', 'c4f_la18'),
         go(C.stand, () => { jet.mode = 'taxi'; jet.tt = Math.max(jet.tt, 5); vanTrack.t = vanTrack.D; if (this._vl) { try { this._vl.stop(1.2); } catch (e) {} this._vl = null; } this.sfx('carDoor', { vol: 0.35 }); }), { wait: 5.2 },
         go(C.sunny, () => { if (sunny) sunny.hide = false; this.sup(t('c4f_sunnyN'), t('c4f_sunnyR'), 4.4, 'name'); }), { wait: 4.6 },
@@ -730,8 +868,8 @@
       const sling = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x23262a })); sling.frustumCulled = false; this.own(sling);
       const hv = new T.Vector3(), rv = new T.Vector3();
       // parked: HSky4's escape set the POD down on this deck in the night ('deck' film): at first light NESHER stands on the pad, rotor
-      // still, the POD beside it, and the six come out. Without HSky4 (a holding card played the escape) NESHER brings the POD in here.
-      const parked = !!(window.HSky4 && HSky4.open);
+      // still, the POD beside it, and the six come out. Without HSky4, or when the escape was a holding card (this.skySkipped.escape), NESHER brings the POD in here.
+      const parked = !!(window.HSky4 && HSky4.open) && !(this.skySkipped && this.skySkipped.escape);
       const hs = { p: [0, 0, 0], h: -0.68, pitch: 0, roll: 0, rpm: 1, podY: PY + 20, slung: !parked, down: parked, landed: parked, door: 0, doorGo: false };
       if (parked) { sling.visible = false; if (pod) { pod.group.position.set(POD.x, PY, POD.z); pod.group.rotation.y = 0; } hs.podY = PY; }
       const P1 = [[600, 112, 2958], [528, 78, 3056], [436, 46, 3160], [POD.x, 40, POD.z]];
@@ -920,7 +1058,7 @@
     }`;
   Object.assign(S4, {
     results() {
-      let prev = 0; try { prev = +(localStorage.getItem('kotc_crew4_best') || 0); } catch (e) {}
+      const prev = this.bestScore ? this.bestScore() : 0;
       this.supOff();
       ORIG.results.call(this);
       const el = document.getElementById('hresults'), R = this.lastResult; if (!el || !R || !el.classList.contains('c4-res')) return;
