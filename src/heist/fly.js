@@ -2071,7 +2071,7 @@
   .fl-b[hidden] { display:none; } .fl-b small { display:block; font-size:10px; opacity:.8; margin-top:2px; }
   #fl-ui.touch .fl-rad { bottom:auto; top:12px; left:auto; right:84px; width:150px; height:150px; } [dir="rtl"] #fl-ui.touch .fl-rad { right:auto; left:84px; }
   /* on a phone the weapons and sling panels sit on the left in both languages (the action buttons own the right side), stacked under the radar / objective */
-  #fl-ui.touch .fl-wp, [dir="rtl"] #fl-ui.touch .fl-wp { bottom:auto; top:calc(30px + 136px * var(--u, 1)); right:auto; left:22px; width:180px; font-size:12px; text-align:left; } #fl-ui.touch .fl-wp .row { margin-top:5px; } #fl-ui.touch .fl-wp .pips { justify-content:flex-start; }
+  #fl-ui.touch .fl-wp, [dir="rtl"] #fl-ui.touch .fl-wp { bottom:auto; top:calc(30px + 136px * var(--u, 1) + var(--fl-wdy, 0px)); right:auto; left:22px; width:180px; font-size:12px; text-align:left; } #fl-ui.touch .fl-wp .row { margin-top:5px; } #fl-ui.touch .fl-wp .pips { justify-content:flex-start; }
   #fl-ui.touch .fl-sl, [dir="rtl"] #fl-ui.touch .fl-sl { top:calc(30px + 244px * var(--u, 1)); right:auto; left:30px; width:176px; } #fl-ui.touch .fl-help { top:auto; bottom:12px; left:40%; white-space:normal; max-width:560px; text-align:center; }
   .fl-touch #lk-ui .lk-sub, #fl-ui.touch .fl-sub { left:44%; max-width:600px; }
   .fl-stick { position:absolute; width:140px; height:140px; margin:-70px 0 0 -70px; border-radius:50%; box-shadow:inset 0 0 0 3px rgba(255,255,255,.3); display:none; } .fl-stick i { position:absolute; left:40px; top:40px; width:60px; height:60px; border-radius:50%; background:rgba(255,210,63,.6); }
@@ -2152,6 +2152,11 @@
       }
     }
     if (dx !== cur) { HUD.dx = dx; el.style.setProperty('--fl-dx', dx + 'px'); }
+    // (g5) touch, left-to-right: a long objective list (three goals on two lines each at 667x375) ran over the gun / rockets panel
+    // under it; the panel steps down below the list (and back up when the list is short again)
+    const wp = el.querySelector('.fl-wp'); let dy = 0; if (o && !o.hidden && wp) { const B = o.getBoundingClientRect(), E = el.getBoundingClientRect(), k = E.height / (el.offsetHeight || E.height) || 1, W = wp.getBoundingClientRect(), top0 = W.top - (HUD.wdy || 0) * k;
+      if (B.width && W.left < B.right && W.right > B.left && B.bottom + 4 > top0) dy = Math.min(Math.round((B.bottom + 6 - top0) / k), Math.max(0, Math.round((E.bottom - top0 - W.height) / k) - 8)); }
+    if (dy !== (HUD.wdy || 0)) { HUD.wdy = dy; el.style.setProperty('--fl-wdy', dy + 'px'); }
   }
   function hudTick(dt) {
     const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, P = S.p, V = S.v, touch = S.touch, show = S.o.hud !== false && !S.shot && !S.hideHud;
