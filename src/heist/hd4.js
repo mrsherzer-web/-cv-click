@@ -6,6 +6,7 @@
    API
    HHD4.load(H) -> Promise<bool>  lazy and idempotent (one promise while in flight; a failed load is tried again by the next
                                   call); injects vendor/three-ext.js when GLTFLoader is missing; never throws or rejects.
+                                  On the low tier (H.q 'low') it downloads nothing and resolves false.
                                   HHD4.ready / HHD4.failed / HHD4.loading. HHD4.has('nesher').
    HHD4.dress(kind, rig, { q, force }) -> bool   dresses a rig built by HFly.heli(kind): only 'nesher' (a real rig, not the
                                   stand-in). Quality: 'high' = the 50 k triangle hull + glass + normal-mapped PBR, beyond 70 m
@@ -40,6 +41,7 @@
       try {
         T = (H && H.T) || window.THREE; if (!T) throw new Error('no THREE');
         HHD4.q = (H && H.q) || HHD4.q; if (H) HHD4.H = H;
+        if (HHD4.q === 'low') { HHD4.loading = false; return false; } // low never dresses the rig: do not download the hull
         if (!T.GLTFLoader) {
           const hh = window.HHD; if (hh && hh._inj) { try { await hh._inj; } catch (e) { /* injected below */ } }
           if (!T.GLTFLoader) { if (!HHD4._inj) HHD4._inj = inject(HHD4.base + 'vendor/three-ext.js').catch((e) => { HHD4._inj = null; throw e; }); await HHD4._inj; }
