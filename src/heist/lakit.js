@@ -322,6 +322,7 @@ vec3 lkFog( vec3 col, vec3 vp ) {
     try { if (window.HVilla && HVilla.kit && HVilla.kit.setup) HVilla.kit.setup(H); } catch (e) { console.error(e); }
     const jobs = [];
     for (const n of M3) for (const p of ['tex_', 'nrm_']) jobs.push(new Promise(res => whenImg('m3/' + p + n + '.jpg', () => res(true))));
+    try { this.skyPreload(); } catch (e) {} // the photographic skies decode in the background (never waited for)
     this._load = Promise.all(jobs).then(() => true, () => true);
     return this._load;
   };
@@ -333,6 +334,7 @@ vec3 lkFog( vec3 col, vec3 vp ) {
     kill(this._texs); kill(this._geos); kill(this._mats);
     for (const k in this._envs) { try { this._envs[k].dispose(); } catch (e) {} }
     if (this._pm) { try { this._pm.dispose(); } catch (e) {} }
+    this._skyT = null;
     this._texs = []; this._geos = []; this._mats = []; this._envs = {}; this._pm = null; this._matC = {}; this._geoC = {}; this._texC = {}; this._load = null; this._r = null;
   };
   K.stop = function () {
@@ -427,6 +429,7 @@ uniform vec4 uK;   // cloud cover, stars, moon, sun disc
 uniform vec4 uK2;  // haze band height, city glow, gain, time
 uniform float uBake;
 uniform sampler2D tNoise;
+uniform sampler2D tPh0, tPh1; uniform vec4 uPh, uPhG; uniform vec3 uPhT0, uPhT1; // the photographic sky (two slots, blended)
 varying vec3 vD;
 ${GLSL_HAZE}
 float lkHash( vec3 p ) { return fract( sin( dot( p, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 ); }
@@ -457,6 +460,20 @@ void main() {
   vec3 cc = mix( uCloudLit, uCloudDark, thick * 0.62 * ( 1.0 - 0.6 * m1 ) );
   cc += uAur * m2 * 0.8 * ( 1.0 - thick * 0.7 ) * up;
   sky = mix( sky, mix( hz, cc, fade ), cov * 0.9 );
+  // the photographic sky (assets/m4/sky_<preset>.jpg on a cylinder, the sun's side turned to the sun): it replaces the
+  // gradient + clouds above, sinks into the same haze at the horizon (so the fog still matches), the stars / moon / sun
+  // disc stay procedural on top; the env bake sees it too. uPh = weights of slot 0 / 1, their u offsets; uPhG = gains, haze
+  float phW = uPh.x + uPh.y;
+  if ( phW > 0.001 ) {
+    float az = atan( d.x, -d.z ) * 0.15915494, el = asin( clamp( h, 0.0, 1.0 ) ) * 0.63661977, vv = clamp( el, 0.003, 0.997 ), zt = smoothstep( 0.62, 0.92, el );
+    vec3 p0 = vec3( 0.0 ), p1 = vec3( 0.0 );
+    if ( uPh.x > 0.0 ) { p0 = texture2D( tPh0, vec2( az + uPh.z, vv ) ).rgb; p0 = mix( p0, uPhT0, zt ); p0 = pow( p0, vec3( 2.2 ) ) * uPhG.x; }
+    if ( uPh.y > 0.0 ) { p1 = texture2D( tPh1, vec2( az + uPh.w, vv ) ).rgb; p1 = mix( p1, uPhT1, zt ); p1 = pow( p1, vec3( 2.2 ) ) * uPhG.y; }
+    vec3 ph = ( p0 * uPh.x + p1 * uPh.y ) / phW;
+    ph = mix( ph, hz, exp( -hp / uK2.x ) * uPhG.z );
+    ph += uCity * exp( -hp / 0.1 ) * uK2.y * 0.5 * ( 0.55 + 0.45 * max( dot( dh, uCityDir ), 0.0 ) );
+    sky = mix( sky, ph, clamp( phW, 0.0, 1.0 ) );
+  }
   // stars
   vec3 g = floor( d * 380.0 );
   float st = step( 0.9978, lkHash( g ) ) * smoothstep( 0.03, 0.3, h ) * ( 0.6 + 0.4 * sin( uK2.w * 1.7 + lkHash( g + 3.0 ) * 40.0 ) );
@@ -487,6 +504,26 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
   float ray = pow( abs( sin( a * 3.0 + 0.4 ) ), 24.0 ) * exp( -r * 3.2 ) * 0.5 + pow( abs( sin( a * 7.0 + 1.1 ) ), 40.0 ) * exp( -r * 4.5 ) * 0.25;
   gl_FragColor = vec4( uC * ( core + ray ) * uA * ( 1.0 - smoothstep( 0.8, 1.0, r ) ), 1.0 ); }`;
 
+  /* the photographic skies (assets/m4, generated, invented): one per preset (noon borrows the morning), a 2048 x 860 cylinder
+     (1024 on low) from the horizon (v = 0) to the zenith; u = the bearing / 360 + an offset that turns the picture's bright
+     side (SKYPH.u = where it is in the picture) to the preset's sun. g = gain into the sky's HDR (x 1 / exposure), top = the
+     picture's top-row average (the zenith blends to it: no pinch). A missing / failed file leaves the procedural sky. */
+  const SKYPH = {
+    dawn: { f: 'sky_dawn', u: 0.899, g: 1.25, top: [0.379, 0.44, 0.573] }, morning: { f: 'sky_morning', u: 0.247, g: 1.25, top: [0.264, 0.395, 0.55] },
+    noon: { f: 'sky_morning', u: 0.247, g: 1.3, top: [0.264, 0.395, 0.55] }, golden: { f: 'sky_golden', u: 0.244, g: 1.25, top: [0.403, 0.402, 0.496] },
+    dusk: { f: 'sky_dusk', u: 0.29, g: 1.2, top: [0.153, 0.2, 0.32] }, night: { f: 'sky_night', u: 0.389, g: 1.1, top: [0.027, 0.034, 0.059] },
+  };
+  K.SKYPH = SKYPH; K._skyGen = 0;
+  const skyFile = name => 'm4/' + SKYPH[name].f + (K.q === 'low' ? '_lo' : '') + '.jpg';
+  function skyTex(name) { // -> { tex, ok, info } (cached per file; the texture waits for its image)
+    const P = SKYPH[name]; if (!P || K.T.noSkyPhoto) return null;
+    const file = skyFile(name), C = K._skyT || (K._skyT = {}); let e = C[file]; if (e) return e;
+    const T = TH, r = image(file), tx = new T.Texture(r.im); e = C[file] = { tex: tx, ok: false, file };
+    tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.magFilter = T.LinearFilter;
+    whenImg(file, im => { if (!im || K._skyT !== C) return; e.ok = true; tx.needsUpdate = true; K._skyGen++; });
+    K._texs.push(tx); return e;
+  }
+  K.skyPreload = function () { if (this.T.noSkyPhoto) return; const seen = {}; for (const n in SKYPH) { const f = skyFile(n); if (!seen[f]) { seen[f] = 1; image(f); } } };
   K.look = function (scene, presetName, opts) {
     opts = opts || {}; const T = TH, H = this.H, r = H.renderer;
     let q = this.q; const useFog = opts.fog !== false;
@@ -517,8 +554,15 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     // ---- sky
     const SU = { uSun: { value: new T.Vector3(0, 1, 0) }, uMoon: { value: new T.Vector3() }, uZen: { value: new T.Color() }, uMid: { value: new T.Color() }, uFog: { value: new T.Color() }, uAur: { value: new T.Color() },
       uCloudLit: { value: new T.Color() }, uCloudDark: { value: new T.Color() }, uCity: { value: new T.Color() }, uGround: { value: new T.Color() }, uCityDir: { value: new T.Vector3() }, uSunC: { value: new T.Color() },
-      uK: { value: new T.Vector4() }, uK2: { value: new T.Vector4(0.1, 0, 1, 0) }, uBake: { value: 0 }, tNoise: { value: noiseTex() } };
+      uK: { value: new T.Vector4() }, uK2: { value: new T.Vector4(0.1, 0, 1, 0) }, uBake: { value: 0 }, tNoise: { value: noiseTex() },
+      tPh0: { value: null }, tPh1: { value: null }, uPh: { value: new T.Vector4() }, uPhG: { value: new T.Vector4(1, 1, 0.85, 0) }, uPhT0: { value: new T.Vector3() }, uPhT1: { value: new T.Vector3() } };
     Object.assign(SU, apU());
+    // the photographic sky's two slots: s0 (what is up), s1 (what it eases to), k = the eased blend
+    const ph = L._ph = { s0: skyTex(L.preset), s0n: L.preset, s1: null, s1n: null, k: 0, gen: K._skyGen };
+    const phOff = n => SKYPH[n].u - PRESETS[n].sunB / 360;
+    const phSlots = () => { SU.tPh0.value = ph.s0 ? ph.s0.tex : null; SU.tPh1.value = ph.s1 ? ph.s1.tex : null;
+      if (ph.s0) { const t = SKYPH[ph.s0n].top; SU.uPhT0.value.set(t[0], t[1], t[2]); } if (ph.s1) { const t = SKYPH[ph.s1n].top; SU.uPhT1.value.set(t[0], t[1], t[2]); } K._skyGC(); };
+    phSlots();
     { const v = [0, 0, 0]; dirOf(SUN.night[0], SUN.night[1], v); SU.uMoon.value.set(v[0], v[1], v[2]); if (opts.cityDir !== undefined) { dirOf(opts.cityDir, 0, v); SU.uCityDir.value.set(v[0], 0, v[2]).normalize(); } }
     let sky = null, glare = null, bakeScene = null, bakeU = null;
     const skyGeo = new T.IcosahedronGeometry(100, 3); this._geos.push(skyGeo);
@@ -545,7 +589,7 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     const setEnv = () => {
       if (!bakeScene) return;
       if (L.to === null || envK >= 1) { // settled on a preset: the cached one
-        let rt = K._envs[L.preset]; if (!rt) rt = K._envs[L.preset] = bake();
+        const ek = L.preset + (ph.s0 && ph.s0.ok ? '+p' : ''); let rt = K._envs[ek]; if (!rt) rt = K._envs[ek] = bake();
         if (envT) { envT.dispose(); envT = null; }
         L.env = rt ? rt.texture : null;
       } else { const rt = bake(); if (envT) envT.dispose(); envT = rt; L.env = rt ? rt.texture : L.env; }
@@ -581,6 +625,8 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
       SU.uCloudLit.value.setRGB(c.cloudLit[0] * g, c.cloudLit[1] * g, c.cloudLit[2] * g); SU.uCloudDark.value.setRGB(c.cloudDark[0] * g, c.cloudDark[1] * g, c.cloudDark[2] * g);
       SU.uCity.value.setRGB(c.cityC[0], c.cityC[1], c.cityC[2]); SU.uGround.value.setRGB(c.ground[0] * fk, c.ground[1] * fk, c.ground[2] * fk); SU.uSunC.value.setRGB(c.sunC[0], c.sunC[1], c.sunC[2]);
       SU.uK.value.set(n.cloud, n.stars, n.moonK, n.disc); SU.uK2.value.set(n.hazeH, n.city * 0.5, 1, U.time.value);
+      { const ie = 1 / Math.max(0.2, n.exp), a = ph.s0, b = ph.s1; SU.uPh.value.set(a && a.ok ? 1 - ph.k : 0, b && b.ok ? ph.k : 0, a ? phOff(ph.s0n) : 0, b ? phOff(ph.s1n) : 0);
+        SU.uPhG.value.x = a ? SKYPH[ph.s0n].g * ie : 1; SU.uPhG.value.y = b ? SKYPH[ph.s1n].g * ie : 1; }
       const I = L.interior, real = realOn();
       I.exposure = n.exp; I.grade = n.grade; I.bloomTh = real ? n.rBloomTh / 0.7 : n.bloomTh;
       if (real && K._saved && K._saved.INT) {
@@ -632,8 +678,9 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     };
     L.set = function (name, seconds) {
       const p = preset(name);
-      if (!(seconds > 0)) { A = B = p; L.preset = p.name; L.to = null; L.k = 1; envK = 1; blend(1); apply(); setEnv(); return L; }
+      if (!(seconds > 0)) { A = B = p; L.preset = p.name; L.to = null; L.k = 1; envK = 1; ph.s0 = skyTex(p.name); ph.s0n = p.name; ph.s1 = null; ph.k = 0; phSlots(); blend(1); apply(); setEnv(); return L; }
       if (L.to === null && p.name === L.preset) return L;
+      if (ph.s1 && ph.k >= 0.5) { ph.s0 = ph.s1; ph.s0n = ph.s1n; } ph.s1 = skyTex(p.name); ph.s1n = p.name; ph.k = 0; phSlots();
       // start from where we are now
       const snap = { name: 'x', moon: (L.k < 0.5 ? A : B).moon, n: Object.assign({}, cur.n), c: {} }; for (const k in cur.c) snap.c[k] = cur.c[k].slice();
       A = snap; B = p; L.to = p.name; tT = 0; tDur = seconds; L.k = 0; envK = 0; return L;
@@ -641,11 +688,13 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     L.update = function (dt, camera) {
       U.time.value += dt;
       if (L.to !== null) {
-        tT += dt; L.k = clamp(tT / tDur, 0, 1); blend(L.k * L.k * (3 - 2 * L.k));
+        tT += dt; L.k = clamp(tT / tDur, 0, 1); blend(ph.k = L.k * L.k * (3 - 2 * L.k));
+        if (L.k >= 1) { if (ph.s1) { ph.s0 = ph.s1; ph.s0n = ph.s1n; } ph.s1 = null; ph.k = 0; phSlots(); }
         const step = q === 'low' ? 0.5 : 0.25;
         if (L.k >= 1) { L.preset = L.to; L.to = null; A = B; envK = 1; apply(); setEnv(); }
         else if (L.k - envK >= step) { envK = L.k; apply(); setEnv(); }
       }
+      if (ph.gen !== K._skyGen) { ph.gen = K._skyGen; if (L.to === null) setEnv(); } // a sky picture arrived: the env from it
       apply();
       if (sky && camera) { sky.matrix.makeTranslation(camera.position.x, camera.position.y, camera.position.z); sky.matrixWorldNeedsUpdate = true; }
       if (glare && glare.visible && camera) { const d = Math.min(camera.far * 0.8, 2400); dirOf(cur.n.sunB, cur.n.sunE, v3); glare.position.set(camera.position.x + v3[0] * d, camera.position.y + v3[1] * d, camera.position.z + v3[2] * d); glare.material.uniforms.uSize.value = d * 0.42; }
@@ -677,6 +726,12 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     blend(1); apply(); setEnv(); L.follow(H.camera, null); L.sweep();
     this._looks.push(L);
     return L;
+  };
+  // free the GPU copy of sky pictures no look shows (the decoded image stays: a later set() uploads it again)
+  K._skyGC = function () {
+    const C = this._skyT; if (!C) return; const used = new Set();
+    for (const l of this._looks) { const p = l._ph; if (p) { if (p.s0) used.add(p.s0); if (p.s1) used.add(p.s1); } }
+    for (const f in C) { const e = C[f]; if (!used.has(e) && e.ok) { try { e.tex.dispose(); } catch (er) {} } }
   };
   K._lastLook = function (lost) {
     const H = this.H, S = this._saved; this._saved = null; if (!S) return;

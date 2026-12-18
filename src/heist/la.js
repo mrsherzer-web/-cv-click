@@ -818,6 +818,17 @@
     c.strokeStyle = 'rgba(30,28,24,0.55)'; c.lineWidth = Math.max(1, S / 400); for (let i = 0; i < 5; i++) { let x = r() * S, y = r() * S, a = r() * 6.28; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 10; k++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * S * 0.03; y += Math.sin(a) * S * 0.03; c.lineTo(x, y); } c.stroke(); }
     const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'low' ? 1 : 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return keep(t);
   }
+  // the photographic detail maps (assets/m4, generated, made seamless offline; not on low): det_asphalt / det_roof (grey,
+  // mean 128 = x 1), det_scrub (per-channel mean 128: the hills keep the bake's colour, gain the bushes), tex_wash (THE WASH's
+  // concrete panel). Each uniform starts on a 1 x 1 mid-grey (exactly today's look) and takes the photo when it has decoded;
+  // a missing file stays on the grey / the canvas. Loaded in parallel with the build, never waited for.
+  function photoU(file, fallback) {
+    const T = TH, u = { value: fallback || R.tex.grey || (R.tex.grey = keep(Object.assign(new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat), { needsUpdate: true }))) };
+    if (R.q === 'low' || HLA.T.noPhoto) return u;
+    const im = new Image(), own = R.own;
+    im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; } catch (e) {} };
+    im.onerror = () => {}; im.src = 'assets/m4/' + file; return u;
+  }
   // which street segments exist: texel (i - i0, j - j0): R = the x-running segment from line i to i + 1 on line j (1 street, 2 a wash bridge), G = the z-running one
   function streetTexture() {
     const N = 128, d = new Uint8Array(N * N * 4), T = TH;
@@ -934,6 +945,7 @@ float laH( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot(
   // the street lights' pools at night near and the bake's glow far
   const G_PARS = `
 uniform sampler2D tCity; uniform sampler2D tLite; uniform sampler2D tStreet; uniform sampler2D tNoise; uniform vec4 uCity; uniform float uNear; uniform float lkLamp;
+uniform sampler2D tDA; uniform sampler2D tDS;
 varying vec3 vW;
 ` + GLSL_H + `
 float laArtX( float i ) { return abs( mod( i, 6.0 ) - 3.0 ) < 0.5 ? 1.0 : 0.0; }
@@ -952,6 +964,7 @@ float gR = 0.93; vec3 gE = vec3( 0.0 );
 if ( vW.y > 0.8 && gfn.y > 0.2 ) { // the hills: brush clumps, rock on the steep faces
   float near = smoothstep( 2200.0, 150.0, dist );
   col *= mix( 1.0, 0.5 + 0.25 * n2.g, smoothstep( 0.5, 0.72, n1.g ) * near );
+  col *= mix( vec3( 1.0 ), texture2D( tDS, vW.xz / 26.0 ).rgb * 2.0, 0.75 * smoothstep( 3000.0, 400.0, dist ) );   // the photo scrub (x 1 on average)
   col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, gfn.y ) * 0.8 );
   gR = 1.0;
 }
@@ -970,6 +983,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
     vec3 sc; float sr;
     if ( roadN || roadE ) {
       sc = vec3( 0.1, 0.099, 0.097 ) * ( 0.72 + 0.56 * n2.b ) * ( 0.85 + 0.3 * n1.r ); sr = 0.93;
+      sc *= mix( 1.0, texture2D( tDA, vW.xz / 5.0 ).r * 2.0, 0.8 );   // the photo asphalt: grain, cracks
       float pnt = 0.0, yel = 0.0;
       if ( roadN && abs( dz ) > rE ) { float ax = abs( dx );
         sc *= 1.0 - 0.18 * ( 1.0 - smoothstep( 0.4, 1.3, abs( ax - ( aN > 0.5 ? 5.5 : 3.0 ) ) ) );                       // the oily wheel tracks
@@ -988,6 +1002,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
     } else {
       float ax = inN ? abs( dx ) : abs( dz ), rr = inN ? rN : rE, along = inN ? vW.z : vW.x;
       sc = vec3( 0.36, 0.345, 0.32 ) * ( 0.86 + 0.28 * n2.r ); sr = 0.86;
+      sc *= mix( 1.0, texture2D( tDA, vW.zx / 2.6 ).r * 2.0, 0.35 );
       if ( ( inN ? aN : aE ) < 0.5 && ax > rr + 0.4 && ax < rr + 1.9 ) sc = mix( vec3( 0.2, 0.21, 0.11 ), vec3( 0.3, 0.27, 0.16 ), n2.g ) * ( 0.8 + 0.4 * n1.b );   // the parkway strip
       sc = mix( sc, vec3( 0.5, 0.49, 0.45 ), 1.0 - smoothstep( 0.2, 0.32, ax - rr ) );
       sc *= 1.0 - 0.3 * step( fract( along / 1.6 ), 0.035 );
@@ -1039,8 +1054,9 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   // groundMat(of): of = the ground material -> THE WASH's variant (LA_WASH: the aWU attribute, the concrete texture; the same uniforms)
   function groundMat(of) {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), W = !!of;
-    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; const U = W ? Object.assign({ tWash: { value: R.tex.wash } }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
-      uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 } };
+    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; const U = W ? Object.assign({ tWash: photoU('tex_wash.jpg', R.tex.wash) }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
+      uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 },
+      tDA: photoU('det_asphalt.jpg'), tDS: photoU('det_scrub.jpg') };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = (W ? 'attribute vec2 aWU; varying vec2 vWU;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (W ? ' vWU = aWU;' : ''));
       sh.fragmentShader = (W ? 'uniform sampler2D tWash; varying vec2 vWU;\n' : '') + G_PARS + sh.fragmentShader.replace('#include <map_fragment>', G_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
@@ -1048,7 +1064,7 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   }
   // the buildings: aC = wall colour + lit fraction, aR = roof colour + style, aB = (base y, floor height, seed): window grids by style, lit windows at night
   const B_PARS = `
-uniform sampler2D tNoise; uniform float lkLamp;
+uniform sampler2D tNoise; uniform float lkLamp; uniform sampler2D tDR;
 varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;
 ` + GLSL_H;
   const B_MAP = `
@@ -1066,7 +1082,7 @@ if ( st > 8.5 ) {
   else if ( st < 12.5 ) { alb = wallC * ( 0.75 + 0.35 * nz.r ); bR = 0.92; }
   else { alb = wallC * 0.4; bE = wallC * ( 0.6 + 2.4 * lkLamp ); bR = 0.5; }
 } else if ( bfn.y > 0.7 ) {
-  alb = roofC * ( 0.74 + 0.4 * nz.r ); bR = 0.9;
+  alb = roofC * ( 0.74 + 0.4 * nz.r ) * mix( 1.0, texture2D( tDR, vW.xz / 14.0 ).r * 2.0, 0.6 ); bR = 0.9;
 } else if ( st < 6.5 ) {
   vec2 tg = normalize( vec2( -bfn.z, bfn.x ) + 1e-5 ); float u = dot( vW.xz, tg ), v = vW.y - y0;
   float cw = st < 0.5 ? 3.6 : st < 1.5 ? 5.0 : st < 2.5 ? 3.2 : st < 3.5 ? 1.6 : st < 4.5 ? 1.5 : st < 5.5 ? 4.0 : 8.0;
@@ -1099,7 +1115,7 @@ diffuseColor.rgb = alb;
 `;
   function buildMat() {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 1, flatShading: true });
-    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 } };
+    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 }, tDR: photoU('det_roof.jpg') };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = 'attribute vec4 aC; attribute vec4 aR; attribute vec4 aB; varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vC = aC; vR = aR; vB = aB;');
       sh.fragmentShader = B_PARS + sh.fragmentShader.replace('#include <map_fragment>', B_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;'); };
