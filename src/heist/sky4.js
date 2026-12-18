@@ -495,13 +495,15 @@
     if (L.p) { L.dist += hyp(s.x - L.p.x, s.z - L.p.z); L.turn += Math.abs(wrapA(s.h - L.p.h)); } L.p = { x: s.x, z: s.z, h: s.h };
     if (!L.done && LESSON[L.name] && (LESSON[L.name](L) || (L.name === 'seat' && L.t > 25) || (K.seg !== 'takeoff' && L.t > 90))) {   // outside the takeoff (stage 2's segments) a lesson gives up after 90 s
       L.done = true; L.doneT = 0; emitEv({ type: 'lesson', name: L.name, state: 'done' }); }
-    if (L.done) { L.doneT += dt; if (L.doneT > 1.2) { const nx = K.lesNext; K.lesNext = null; if (K.tipName === L.name) tip(null); K.les = null; if (nx && K.tipName === null && !K.film && !K.failed) tip(nx); } }   // a lesson cut short by this one comes back
+    if (L.done) { L.doneT += dt; if (L.doneT > 1.2) { const q = K.lesQ || []; K.lesQ = null; if (K.tipName === L.name) tip(null); K.les = null;
+      // lessons cut short by this one come back, newest first, with their own counters (one already done meanwhile is skipped)
+      if (K.tipName === null && !K.film && !K.failed) { let nx; while ((nx = q.pop())) { nx.s = nx.s || s; if (LESSON[nx.name](nx)) continue; tip(nx.name); nx.t = 0; nx.p = null; K.les = nx; K.lesQ = q.length ? q : null; break; } } } }
   }
   const wrapA = a => { a = (a + PI) % (2 * PI); if (a < 0) a += 2 * PI; return a - PI; };
   function tip(name, secs, prog) { if (!K) return;
-    if (name && prog === undefined && LESSON[name] && turnS()) { secs = 1e9; if (K.les && !K.les.done && K.les.name !== name && K.tipName === K.les.name) K.lesNext = K.les.name;   // (g6) an unfinished lesson that a newer one replaces waits for it
+    if (name && prog === undefined && LESSON[name] && turnS()) { secs = 1e9; if (K.les && !K.les.done && K.les.name !== name && K.tipName === K.les.name) { const cur = K.les; (K.lesQ = (K.lesQ || []).filter(o => o.name !== cur.name && o.name !== name)).push(cur); }   // (g6) an unfinished lesson that a newer one replaces waits for it
       if (!K.les || K.les.name !== name) K.les = { name, t: 0, dist: 0, turn: 0, g0: K.flags.gates || 0, k0: killsN(), f0: flaresN(), hov: hovN(), p: null, s: null, done: false }; (K.lesCp = K.lesCp || {})[K.seg + '/' + K.cp] = name; }
-    if (!name) { K.les = null; K.lesNext = null; }
+    if (!name) { K.les = null; K.lesQ = null; }
     K.tipName = prog === undefined ? name : null; K.tipTouch = touch(); K.tipMode = mode(); ui.tip(name ? TIPS[name]() : null, secs, prog); }
 
   /* ======================================================================= lines: a paced queue (one line at a time, HLAKit.say's own queue stays short) */

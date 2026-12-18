@@ -1548,7 +1548,7 @@ const HHouse = {
     const run = mag > 0.05 && (H.key('ShiftLeft', 'ShiftRight') || (!mv.keys && Input.touchMode && mag > 0.97 && A.stance !== 'sneak'));
     A.run = run;
     const st = run ? 'run' : A.stance, base = st === 'run' ? C.RUN : st === 'sneak' ? C.SNEAK : C.WALK;
-    const load = A.w / A.cap, sp = (mv.keys ? base * Math.min(1, mag * 1.15) : H.footSpeed(mv, A.stance === 'sneak' ? C.SNEAK : C.WALK, C.RUN, run, A.stance !== 'sneak')) * (1 - C.SLOW * load * (A.id === 'hadar' ? 0.6 : 1)) * (1 - this.buzz * 0.12);
+    const load = A.w / A.cap, sp = base * (1 - C.SLOW * load * (A.id === 'hadar' ? 0.6 : 1)) * (1 - this.buzz * 0.12) * Math.min(1, mag * 1.15);   // the house keeps its stances (walk / sneak / run): noise, sight, smell and the HUD go by them, so the stick does not ramp a walk into a run here
     const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
     let wx = (fx * -mv.y + rx * mv.x), wz = (fz * -mv.y + rz * mv.x); const wl = Math.hypot(wx, wz); if (wl > 1e-3) { wx /= wl; wz /= wl; }
     if (this.buzz > 0 && wl > 1e-3) { const sw = Math.sin(this.S.t * 1.7) * this.buzz * 0.25; const c = Math.cos(sw), s = Math.sin(sw); const tx = wx * c - wz * s; wz = wx * s + wz * c; wx = tx; }
