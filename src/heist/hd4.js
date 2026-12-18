@@ -12,7 +12,7 @@
                                   HHD4.ready / HHD4.failed / HHD4.loading. HHD4.has('nesher').
    HHD4.dress(kind, rig, { q, force }) -> bool   dresses a rig built by HFly.heli(kind): only 'nesher' (a real rig, not the
                                   stand-in). Quality: 'high' = the 50 k triangle hull + glass + normal-mapped PBR, beyond 70 m
-                                  the 10 k LOD; 'med' (phones) = the LOD with a plain PBR material (no normal map); 'low' =
+                                  the 10 k LOD; 'med' (phones) = the 4 k triangle lod2 (else the LOD) with a plain PBR material (no normal map); 'low' =
                                   not dressed (the procedural hull is cheaper) unless force. Returns false (and changes
                                   nothing) when the asset is not loaded: the rig keeps today's look.
      What it does to the rig: rig.hd = { group, on, tier, lod, setOn(on), setLod(on) }. While the camera is outside the cabin
@@ -58,7 +58,8 @@
     return HHD4._p;
   };
 
-  // the GLB: nodes shell, glass, doorL, doorR (high) and lod_shell, lod_doorL, lod_doorR; materials hull (base, normal, orm)
+  // the GLB: nodes shell, glass, doorL, doorR (high) and lod_shell, lod_doorL, lod_doorR, lod2_shell (phones, optional: the
+  // lod_shell vertices with a 4 k triangle index list); materials hull (base, normal, orm)
   // and glass (base + the glass alpha in the occlusion slot)
   function prep(g) {
     const A = { geo: {}, tex: {}, xf: {} };
@@ -124,7 +125,7 @@
       const body = rig.body, geo0 = body.geometry, cab = cabinGeo(geo0); if (!cab) return false;
       const group = new T.Group(); group.name = 'hd4'; rig.group.add(group);
       const mk = (geoName, mat, parent) => { const m = new T.Mesh(A.geo[geoName], mat); A.xf[geoName].decompose(m.position, m.quaternion, m.scale); m.name = 'hd4-' + geoName; m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-      const shell = mk(tier === 'hi' ? 'shell' : 'lod_shell', M.hull, group);
+      const shell = mk(tier === 'hi' ? 'shell' : A.geo.lod2_shell ? 'lod2_shell' : 'lod_shell', M.hull, group); // phones: the 4 k LOD
       const glass = M.glass ? mk('glass', M.glass, group) : null; if (glass) { glass.castShadow = false; glass.renderOrder = 5; }
       const doorM = {}, doorMat0 = {};
       for (const s of ['L', 'R']) { const d = rig.doors[s]; doorMat0[s] = d.material; doorM[s] = mk(tier === 'hi' ? 'door' + s : 'lod_door' + s, M.hull, d); doorM[s].castShadow = false; }
@@ -168,7 +169,7 @@
         rig.update = update0; rig.setDamage = setDamage0; rig.dispose = dispose0; rig.hd = null;
         const r = dispose0.call(rig); try { cab.dispose(); } catch (e) { /* already gone */ } return r; // after the body: cab shares its attributes
       };
-      rig.tris = (rig.tris || 0) + ((A.geo[tier === 'hi' ? 'shell' : 'lod_shell'].index.count / 3) | 0);
+      rig.tris = (rig.tris || 0) + ((shell.geometry.index.count / 3) | 0);
       return true;
     } catch (e) { console.warn('HHD4.dress', e); return false; }
   };
