@@ -963,8 +963,14 @@
     // the roofs ahead only count on a long leg (> 250 m to go): near the ring / pad its own height wins and the walls are left to
     // pilotAvoid (a ring in a street between towers is flown down to, not over)
     const floor = Math.max(S.altUnder + (land ? 4 : 6) + ly, d > Math.max(250, S.altLook * 0.8) ? S.altAhead + 12 + ly : -1e9);
+    // (g5) a bridge / overhang over us or just ahead: no climb into its underside (the rotor met the course's sky bridge when the
+    // next ring was higher than the one under it); the climb waits until it is clear
+    const cl = ceilNear(P, V), hub = (S.rig && S.rig.hubY) || 3.9; if (cl < 1e8) return Math.min(Math.max(y, floor), cl - hub - 3);
     return Math.max(y, floor);
   }
+  const _ceil = [];
+  function ceilNear(P, V) { let c = 1e9; const R = FM_R() + 3; for (const t of [0, 0.8, 1.6]) { const x = P.x + V.x * t, z = P.z + V.z * t, n = S.world.solids(x, z, R, _ceil);
+    for (let i = 0; i < n; i++) { const q = _ceil[i]; if (q.y0 > P.y + 1.5 && q.y0 < P.y + 40 && x > q.minX - R && x < q.maxX + R && z > q.minZ - R && z < q.maxZ + R && q.y0 < c) c = q.y0; } } return c; }
   // the one "what now": the active ring, a hover ring, a pad, the drop zone of a hanging load, else the objective point
   const _cur = { kind: '', x: 0, y: 0, z: 0, r: 0, ref: null };
   function curTask() {
