@@ -1085,7 +1085,7 @@
     // the Cobra nests round the garage: 270-400 m out (beyond the 260 m the gunners would shoot the garage from)
     if (J.nests.st === 'live') {
       const picked = []; for (const a of [0.3, 1.9, 3.4, 4.9]) { const px = GAR.x + Math.sin(a) * 330, pz = GAR.z + Math.cos(a) * 330; const r = roofNear(px, pz, 90, 5, 45, picked, 70); if (r && hyp(r[0] - GAR.x, r[2] - GAR.z) > 268) picked.push(r); }
-      K.ents.nests = picked.map(p => fl.ground({ kind: 'nest', at: { x: p[0], z: p[2] }, faction: 'cobra', tag: 'nests' }));
+      K.ents.nests = picked.map(p => fl.ground({ kind: 'nest', at: { x: p[0], z: p[2] }, faction: 'cobra', tag: 'nests', hp: Math.round(170 * (airK() + 1) / 2) }));
       const sq = roofNear(GAR.x - 300, GAR.z - 120, 90, 5, 45, picked, 40); if (sq && hyp(sq[0] - GAR.x, sq[2] - GAR.z) > 268) K.ents.nests.push(fl.ground({ kind: 'squad', at: { x: sq[0], z: sq[2] }, n: K.q === 'low' ? 3 : 4, faction: 'cobra', tag: 'nests' }));
       J.nests.n0 = K.ents.nests.length;
     } else if (J.nests.st === 'land' || J.nests.st === 'loading') { J.nests.st = 'land'; garagePad(); }

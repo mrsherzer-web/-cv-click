@@ -898,6 +898,12 @@
     // (g5) the story's first pick (prio: the magnet truck that holds the winch) close by: the nose comes round to it even in a hover
     if (LV.scheme === 'turn' && LV.nose > 0 && noseOk && !eA) { for (const e of S.ground) { if (e.prio && e.alive && e.hostile && !e.dying && hyp(e.x - S.p.x, e.z - S.p.z) < 260) { eA = e; break; } } }
     if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const e = eA || frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
+    // (g5) a turn toward a hostile close to the nose stops on it (relaxed / normal): the stick's turn cannot swing past it (a novice
+    // on the phone stick swung back and forth across a roof nest for minutes); held on for over a second, the turn goes on past it
+    if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) >= 0.1) { if (!S.snapS || Math.sign(I.side) !== S.snapS) { S.snapS = Math.sign(I.side); S.snapT = 0; }
+      const e = S.snapT < 1.0 ? frontThreat(520, LV.nose * 2, 'snap') : null; if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h), w = wrap(c.h - S.h);
+        if (Math.sign(w) === Math.sign(a) && Math.abs(w) > Math.abs(a)) { c.h = wrap(S.h + a * 1.2); if (Math.abs(a) < 0.05) S.snapT += dt; } else if (Math.sign(w) !== Math.sign(a) && Math.abs(a) < 0.05) S.snapT += dt; } }
+    else S.snapS = 0;
     // let go near a hover ring (relaxed): NESHER drifts back into it and holds
     // (g5) a ring close by but well below, with a roof under us holding the height up (the altitude hold never sinks into a roof):
     // drift off the roof toward the ring's column so the height can follow it down (relaxed, normal)
