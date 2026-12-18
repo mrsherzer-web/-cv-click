@@ -5558,11 +5558,11 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     la_heist: { f: 'assets/m4/audio/la_heist.mp3', ls: 0.25, len: 55.652177, g: 1.27 },
     la_dawn: { f: 'assets/m4/audio/la_dawn.mp3', ls: 0.25, len: 63.168209, g: 1.06 }
   };
-  var REC_GAIN = 1.5;                                      // all nine files sit at one loudness; g trims each to its synth score's level
+  var REC_GAIN = 1.62;                                      // all nine files sit at one loudness; g trims each to its synth score's level
   var REC_WAIT = 1.0;
   var REC_NEXT = { la_day: ['la_deal'], la_deal: ['la_fight', 'la_chase'], la_fight: ['la_chase', 'la_heist'], la_chase: ['la_heist', 'la_fight'],
     la_heist: ['la_air', 'la_fight'], la_air: ['la_war', 'la_chase'], la_war: ['la_orchid', 'la_air'], la_orchid: ['la_fight', 'la_heist'], la_dawn: [] };
-  var REC_IL = [{ g: 0.56, f: 1900 }, { g: 0.78, f: 4200 }, { g: 0.92, f: 9500 }, { g: 1, f: 20000 }];   // musicIntensity -> level, lowpass
+  var REC_IL = [{ g: 0.66, f: 2400 }, { g: 0.8, f: 4200 }, { g: 0.85, f: 6500 }, { g: 1, f: 20000 }];   // musicIntensity -> level, lowpass
   // the cache outlives an audio context (AudioBuffers are not tied to one) and a stopAll (a second run of the mission starts at once)
   var RC = { buf: {}, bytes: {}, used: {}, busy: {}, miss: {}, cbs: {}, off: false };
   function recLite() {
