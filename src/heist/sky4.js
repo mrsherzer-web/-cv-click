@@ -811,7 +811,9 @@
     if (how !== 'retry') K.pickKeep = false; const keepNests = how === 'retry' && K.pickKeep;
     K.ents.lesson = keepNests ? [] : [a, b].map(p => fl.ground({ kind: 'nest', at: { x: p[0], z: p[2] }, faction: 'cobra', tag: 'lesson', hp: 150 }));
     fl.timer(240 / (T0.fast ? 4 : 1), 'sk_pickup'); K.pickT = 0;
-    const nestObj = () => objective('sk_o_nests', [{ t: tx('sk_o_nestsL', { n: fl.count('lesson') }) }, { t: tx('sk_o_pickL') }], [(a[0] + b[0]) / 2, 200, (a[2] + b[2]) / 2], 60);
+    // (g5) the marker sits on a nest that is still up (the edge arrow points at it), not between the two
+    const nestAt = () => { const e = (K.ents.lesson || []).find(n => n && n.alive); return e ? [e.x, e.y + 2, e.z] : [(a[0] + b[0]) / 2, 200, (a[2] + b[2]) / 2]; };
+    const nestObj = () => objective('sk_o_nests', [{ t: tx('sk_o_nestsL', { n: fl.count('lesson') }) }, { t: tx('sk_o_pickL') }], nestAt(), 20);
     if (!keepNests) { nestObj(); tip('guns');
     talk([['yoav', 'sk_p1', R], ['sunny', 'sk_p2', R], ['nehorai', 'sk_p3', R]]); }
     let left = fl.count('lesson');

@@ -755,11 +755,11 @@
      landing), ring (x gate radius), ringSkip (a ring flown past counts when the next one is taken), ringNear (x radius at
      the crossing), hold ('pause': a hover hold waits while you are near; 'drain'), holdPull (no input = drift back into the
      hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
-     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the rotor's base damage per touch) */
+     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the rotor's base damage per touch), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go) */
   const LEVELS = {
-    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.085, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3 },
-    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.05, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65 },
-    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1 },
+    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32 },
+    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14 },
+    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0 },
   };
   F.LEVELS = LEVELS;
   let LV = LEVELS.relaxed; F._level = 'relaxed';
@@ -835,16 +835,42 @@
     const fT = I.fwd > 0 ? I.fwd * FM.vmax : I.fwd * FM.vback;
     if (LV.scheme === 'turn') {
       // A / D turn the nose (a banked turn; the yaw rate limit in flight() makes it slower at speed), W / S the speed; no sidestep
-      c.vx = sh * fT; c.vz = ch * fT; c.h = wrap(S.h - I.side * 0.95);
+      // keys are all-or-nothing: the turn starts slow (~33 deg/s, a tap is a small correction) and builds to full over ~0.7 s held;
+      // the touch stick is proportional
+      const sd = Math.abs(I.side) > 0.3 ? Math.sign(I.side) : 0; S.turnHold = sd && sd === S.turnSgn ? (S.turnHold || 0) + dt : 0; S.turnSgn = sd;
+      const tk = S.touch ? 0.48 : 0.18 + 0.32 * sat(S.turnHold / 0.7);
+      c.vx = sh * fT; c.vz = ch * fT; c.h = wrap(S.h - I.side * tk);
       if (Math.abs(I.side) > 0.3) S.turnUsed = (S.turnUsed || 0) + Math.abs(S.yawV) * dt;
     } else { const rT = I.side * FM.vside; c.vx = sh * fT - ch * rT; c.vz = ch * fT + sh * rT; c.h = S.cam.yaw; }
     c.vs = I.up > 0.05 ? I.up * FM.vup : I.up < -0.05 ? I.up * FM.vdown : null;
     if (c.vs !== null) S.upT = S.time;
-    if (S.autoLand) { if (Math.abs(I.fwd) > 0.2 || Math.abs(I.side) > 0.2 || I.up > 0.1) S.autoLand = null; else { autoLandCtl(); return; } }
+    // the auto-land: Space (or E / LAND again) cancels it; on the turn scheme the stick only nudges it (a novice keeps steering while it
+    // lands), on ace any stick input takes the controls back
+    if (S.autoLand) { if (I.up > 0.1 || (LV.scheme !== 'turn' && (Math.abs(I.fwd) > 0.2 || Math.abs(I.side) > 0.2))) S.autoLand = null;
+      else { const vx0 = c.vx, vz0 = c.vz; autoLandCtl(); if (LV.scheme === 'turn' && (I.fwd || I.side)) { c.vx += vx0 * 0.12; c.vz += vz0 * 0.12; } return; } }
     if (LV.altAuto && c.vs === null && !S.grounded && S.time - (S.upT || -99) > 3.5) { const y = autoAlt(dt); if (y !== null) c.vs = clamp((y - S.p.y) * 0.55, -7, 8); }
+    if (LV.avoid && !S.grounded) pilotAvoid(dt);
+    // (g5) the nose's aim assist (turn scheme): with the stick's turn let go, a hostile close to the nose pulls it on (a keyboard tap
+    // that stops a few degrees off still ends on target); a turn input always wins
+    if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) < 0.1) { const e = frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
     // let go near a hover ring (relaxed): NESHER drifts back into it and holds
     if (LV.holdPull && Math.abs(I.fwd) < 0.1 && Math.abs(I.side) < 0.1) { const hv = S.hoverT.find(h => !h.done) || S.padTasks.find(p => !p.done && p.need === 'hover');
       if (hv) { const dx = hv.x - S.p.x, dz = hv.z - S.p.z, d = hyp(dx, dz); if (d < hv.r * 2.5) { c.vx = clamp(dx * 0.6, -8, 8); c.vz = clamp(dz * 0.6, -8, 8); } } }
+  }
+  // (g5) relaxed / normal: a tower ahead slows NESHER before it hits (a fatal rotor strike is a fast one), and close to a wall the
+  // stick's push into it turns into a slide along it, with a nudge away (the bot's own wall rule, softer). The pull-up warning stays.
+  function pilotAvoid(dt) {
+    const c = S.ctl, P = S.p, V = S.v, A = S.avo || (S.avo = { t: 0, cap: 1e9, walls: [] }), R = FM_R(), sp = hyp(V.x, V.z);
+    A.t -= dt; if (A.t <= 0) { A.t = 0.15; A.cap = 1e9; A.walls.length = 0;
+      if (sp > 4) { const ux = V.x / sp, uz = V.z / sp, ts = [0.5, 1.1, 1.9, 2.8], caps = [10, 16, 24, 34];
+        for (let i = 0; i < ts.length && A.cap > 1e8; i++) { const x = P.x + ux * sp * ts[i], z = P.z + uz * sp * ts[i], n = S.world.solids(x, z, R + 3, _sol);
+          for (let j = 0; j < n; j++) { const q = _sol[j]; if (q.y1 > P.y - 1 && q.y0 < P.y + 6 && x > q.minX - R - 3 && x < q.maxX + R + 3 && z > q.minZ - R - 3 && z < q.maxZ + R + 3) { A.cap = caps[i]; break; } } } }
+      const n = S.world.solids(P.x, P.z, R + 12, _sol); for (let j = 0; j < n; j++) { const q = _sol[j]; if (q.y1 > P.y - 1 && q.y0 < P.y + 6) A.walls.push(q); } }
+    const k0 = LV.avoid, cs = hyp(c.vx, c.vz), cap = A.cap + (1 - k0) * 30; if (cs > cap) { c.vx *= cap / cs; c.vz *= cap / cs; }
+    const lim = R + 10; for (const q of A.walls) { const qx = clamp(P.x, q.minX, q.maxX), qz = clamp(P.z, q.minZ, q.maxZ), d = hyp(P.x - qx, P.z - qz); if (d < 0.01 || d > lim) continue;
+      const nx = (P.x - qx) / d, nz = (P.z - qz) / d, k = (lim - d) / lim, vn = c.vx * nx + c.vz * nz;
+      if (vn < 0) { c.vx -= vn * nx * Math.min(1, k * 1.6) * k0; c.vz -= vn * nz * Math.min(1, k * 1.6) * k0; }
+      c.vx += nx * k * 7 * k0; c.vz += nz * k * 7 * k0; }
   }
   // the height the altitude hold follows when the player leaves it alone: the next ring, the hover ring, the approach over a pad,
   // the set-down height of a load; never below what is under us and ahead (a roof, a ridge) with a margin. null = hold what we have.
@@ -853,6 +879,8 @@
     const tg = curTask(); let y = null, d = 1e9, land = false;
     if (tg) { d = hyp(tg.x - P.x, tg.z - P.z); if (tg.kind === 'gate') y = tg.y - 2; else if (tg.kind === 'hover') y = tg.y - 1.5; else if (tg.kind === 'padHover') y = tg.y + 6;
       else if (tg.kind === 'pad') { y = tg.y + (d < tg.r * 2 ? 9 : 16); land = d < tg.r * 2; } else if (tg.kind === 'zone') y = tg.y + ly + (d < 30 ? 6 : 14); }
+    // (g5) no ring / pad to fly: a gun on a roof ahead is shot from above it (from below, its own roof edge eats the bullets)
+    if (y === null || (tg && tg.kind === 'obj')) { const th = frontThreat(480, 0.9, 'alt'); if (th && !th.air) { y = Math.max(y === null ? -1e9 : y, th.y + 24); } }
     S.altT = (S.altT || 0) - dt;
     if (S.altT <= 0) { S.altT = 0.25; const h = spd > 3 ? Math.atan2(V.x, V.z) : S.h, l = Math.max(45, spd * 3 + 25);
       S.altAhead = lineClear(P.x, P.z, P.x + Math.sin(h) * l, P.z + Math.cos(h) * l, 0); S.altUnder = groundClear(P.x, P.z, 0); S.altLook = l; }
@@ -1062,11 +1090,11 @@
     if (!S.frozen) { C.yaw = wrap(C.yaw + I.lookX); C.pitch = clamp(C.pitch + I.lookY, -1.25, 0.75); }
     // (g5) the 'turn' scheme: the camera settles in behind the nose (the stick turns the helicopter, the view follows) and tilts
     // toward the objective, or a hostile, ahead; a look with the mouse / right-hand drag holds for ~2 s and then it eases back
-    if (!S.frozen && !F.T.bot && LV.scheme === 'turn' && S.seat === 'pilot' && C.cine <= 0 && S.time - (S.lookT === undefined ? -99 : S.lookT) > 2.2) {
+    if (!S.frozen && !F.T.bot && LV.scheme === 'turn' && S.seat === 'pilot' && !(C.cine > 0) && S.time - (S.lookT === undefined ? -99 : S.lookT) > 2.2) {
       C.yaw = wrap(C.yaw + wrap(S.h - C.yaw) * damp(Math.abs(I.side) > 0.1 ? 3.4 : 2, dt));
-      let tp = -0.14; const tg = curTask(), th = nearestThreat(P, 650);
+      let tp = -0.14; const tg = curTask(), th = frontThreat(650, 0.6);
       const ahead = (x, z) => Math.abs(wrap(Math.atan2(x - P.x, z - P.z) - S.h)) < 0.7;
-      if (th && ahead(th.x, th.z)) tp = Math.atan2(th.y - P.y, Math.max(20, hyp(th.x - P.x, th.z - P.z)));
+      if (th) tp = Math.atan2(th.y + (th.cy || 1) - (P.y + 5.8), Math.max(20, hyp(th.x - P.x, th.z - P.z)));
       else if (tg && ahead(tg.x, tg.z) && hyp(tg.x - P.x, tg.z - P.z) > 10) tp = Math.atan2(tg.y - P.y, hyp(tg.x - P.x, tg.z - P.z)) * 0.8;
       C.pitch = lerp(C.pitch, clamp(tp, -0.7, 0.3), damp(1.3, dt));
     }
@@ -1084,7 +1112,8 @@
       let lx = 0, ly = 0, lz = 0, lD = 0;
       if (C.ld > 0 && L_ && L_.obj) { const cyL = L_.p.y - (L_.hang || 0) - (L_.objH || 2) * 0.5; ly = clamp(P.y + 3.4 - cyL, 0, 45); lx = clamp(L_.p.x - P.x, -30, 30); lz = clamp(L_.p.z - P.z, -30, 30); lD = (L_.len || 12) * 0.75 + 3; }
       const ldk = C.ld, pv = C.pitch, up = sat((pv + 0.12) / 0.62), dropK = 0.5 + 0.5 * up; C.pOff = -0.12 * ldk * (1 - up);
-      Vs.b.set(P.x + V.x * 0.28 + lx * 0.35 * ldk, P.y + 3.4 + V.y * 0.1 - ly * dropK * ldk, P.z + V.z * 0.28 + lz * 0.35 * ldk);
+      const lift = LV.scheme === 'turn' && S.seat === 'pilot' ? 2.4 : 0;   // (g5) the turn scheme: NESHER sits under the reticle, not on it
+      Vs.b.set(P.x + V.x * 0.28 + lx * 0.35 * ldk, P.y + 3.4 + lift + V.y * 0.1 - ly * dropK * ldk, P.z + V.z * 0.28 + lz * 0.35 * ldk);
       if (C.snap) { C.tgt.copy(Vs.b); } else C.tgt.lerp(Vs.b, damp(9, dt));
       const dist = (C.dist || 19) + spd * 0.13 + Math.max(S.slAttached ? 9 : 0, lD * ldk), cp = Math.cos(pv), dx = -Math.sin(C.yaw) * cp, dy = -Math.sin(pv), dz = -Math.cos(C.yaw) * cp;
       // keep the camera out of walls: a ray from the target back to where it wants to be
@@ -2271,6 +2300,10 @@
     navCase(task, dt); navPost(dt, task);
   }
   function nearest(list, P, max) { let best = null, bd = max; for (const e of list) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } } return best; }
+  // (g5) the hostile closest to the nose's line (within `cone` rad, `max` m): what the turn scheme's camera tilts to
+  const _ft = {};
+  function frontThreat(max, cone, key) { const P = S.p, c = _ft[key || 'cam'] || (_ft[key || 'cam'] = { t: 0, e: null, s: null }); c.t -= S.dtR; if (c.s === S && c.t > 0 && (!c.e || (c.e.alive && c.e.hostile))) return c.e; c.t = 0.2; c.s = S;
+    let best = null, bk = cone; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.z - P.z); if (d > max || d < 8) return; const a = Math.abs(wrap(Math.atan2(e.x - P.x, e.z - P.z) - S.h)); if (a < bk) { bk = a; best = e; } }); c.e = best; return best; }
   function nearestThreat(P, max) { let best = null, bd = max; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z) * (e.kind === 'launcher' ? 0.5 : 1) * (e.prio ? 0.3 : 1); if (d < bd) { bd = d; best = e; } }); return best; }
   // gates: line up with the ring's normal, then fly through its centre
   function gateCtl(g, nx_) {
