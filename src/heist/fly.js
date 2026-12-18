@@ -886,6 +886,10 @@
     let eA = null; if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const tk = curTask(); if (!tk || tk.kind === 'obj') { let bk = LV.nose * 3.5; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d > 650 || d < 20) continue; const a = Math.abs(wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h)); if (a < bk) { bk = a; eA = e; } } } }
     if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const e = eA || frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
     // let go near a hover ring (relaxed): NESHER drifts back into it and holds
+    // (g5) a ring close by but well below, with a roof under us holding the height up (the altitude hold never sinks into a roof):
+    // drift off the roof toward the ring's column so the height can follow it down (relaxed, normal)
+    if (LV.altAuto && LV.avoid > 0 && S.gateAct && !S.grounded) { const g = S.gateAct, dx = g.x - S.p.x, dz = g.z - S.p.z, dd = hyp(dx, dz);
+      if (dd > 3 && dd < g.r * 3 && g.y - S.p.y < -g.r * 0.6 && (S.altUnder || -1e9) + 6 > g.y) { const k = 7 * LV.avoid; c.vx += dx / dd * k; c.vz += dz / dd * k; } }
     if (LV.holdPull && Math.abs(I.fwd) < 0.1 && Math.abs(I.side) < 0.1) { const hv = S.hoverT.find(h => !h.done) || S.padTasks.find(p => !p.done && p.need === 'hover');
       if (hv) { const dx = hv.x - S.p.x, dz = hv.z - S.p.z, d = hyp(dx, dz); if (d < hv.r * 2.5) { c.vx = clamp(dx * 0.6, -8, 8); c.vz = clamp(dz * 0.6, -8, 8); } } }
   }
