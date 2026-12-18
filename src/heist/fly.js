@@ -157,10 +157,11 @@
      numbers, F.LEVELS). The story keeps it in localStorage kotc_fly_level (crewstory4). HFly.diff stays the story's
      per-beat multiplier; the level multiplies on top of it (damage, accuracy). HFly.assist keeps its meaning (> 1 = the
      touch magnet on every input).
-     Controls: scheme 'turn' (relaxed, normal): A / D or the stick's x turn the nose (keys ramp from ~33 deg/s to full over
-     0.7 s), W / S speed, no sidestep; the height holds and follows the next ring / hover ring / pad approach / drop zone
-     (and 24 m above a gun on a roof ahead) 3.5 s after the last Space / Shift; the chase camera eases in behind the nose and
-     tilts to the hostile nearest the nose or the objective ahead; a mouse move / right-hand drag is a free look for ~2 s.
+     Controls: scheme 'turn' (relaxed, normal): A / D or the stick's x turn the nose (keys ramp from ~27 to ~64 deg/s over
+     0.9 s held; letting go brakes the turn 2.5x harder), W / S speed, no sidestep; the height holds and follows the next ring / hover ring / pad approach / drop zone
+     (and 24 m above a gun on a roof ahead; in a dogfight with nothing else to fly to, the nearest hostile aircraft, at most
+     45 m over where the fight began) 3.5 s after the last Space / Shift; the chase camera eases in behind the nose and
+     tilts to the hostile nearest the nose (a hostile aircraft within ~57 deg: frontAir) or the objective ahead; a mouse move / right-hand drag is a free look for ~2 s.
      Scheme 'strafe' (ace) is the build before g5. Pointer lock is never required: LMB or J fires, RMB (under lock) or K / R
      fires rockets; blur / a hidden tab clear every held button and key.
      Guidance: one objective marker (curTask: ring > hover ring > drop zone > pad > objective point) with the distance and
@@ -174,7 +175,10 @@
      rings x1.6 / 1.25 / 1 wide (a skipped ring counts when the next is taken: relaxed, normal), hover holds pause while
      near (relaxed, normal; relaxed also drifts back into the ring when let go), task timers off / x2 / x1, the load's hp
      floor 25 / 10 / 0 %, its swing x0.55 / 0.8 / 1, hull top-up at a checkpoint 100 / 60 / 0 %, crash -> fail 1.2 / 2 /
-     2.5 s (sky4), wall avoid 1 / 0.5 / 0, nose assist 0.32 / 0.14 / 0 rad, top speed x0.6 / 0.85 / 1.
+     2.5 s (sky4), wall avoid 1 / 0.5 / 0 (a tower ahead slows us, the speed into a wall goes along it toward the objective,
+     a close ring far below with a roof holding the height drifts us toward its column), nose assist 0.32 / 0.14 / 0 rad
+     (x3.5 for a hostile aircraft when no ring / pad is up; it waits 0.8 s after a turn input), a scrape / bump under 12 m/s
+     cannot take the hull below 25 / 10 / 0 %, top speed x0.6 / 0.85 / 1.
      The gunner seat (C / SEAT, HFly.gunnerAuto(on)) is flown by the autopilot through the objective (rings, hover, pads,
      the hook, the load's zone: the bot's own task code, navTaskOf / navCase / navPost) and orbits when there is none; a
      story autopilot (HFly.autopilot) still wins. HFly.topUp(), HFly.pauseHTML() (the level buttons, the gunner toggle,
