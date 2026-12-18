@@ -77,7 +77,9 @@ const HHud = {
   #hcut video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   #hcut .caption { bottom:70px; }
   #hcut .skip { top:20px; }
-  #stage.compact #hcut .skip { font-size:24px; padding:18px 30px; min-width:150px; } /* phones: a thumb-sized target (about 44 css px tall at 844x390) */
+  #stage.compact #hcut .skip { font-size:24px; padding:18px 30px; min-width:150px; } /* small screens and touch: a bigger button ... */
+  #stage.compact #hcut .skip::after { content:''; position:absolute; inset:-16px -14px; } /* ... and a wider touch area: about 46 css px tall even at 667x375 */
+  @media (pointer: coarse) { #hcut .skip { font-size:24px; padding:18px 30px; min-width:150px; } #hcut .skip::after { content:''; position:absolute; inset:-16px -14px; } }
   `,
   init(stage) {
     if (this.ready) return; this.ready = true; this.stage = stage;
