@@ -214,6 +214,7 @@
     fl_helpTS: 'הסטיק: שמאלה/ימינה פונים, קדימה/אחורה מהירות · הגובה נשמר לבד · ▲▼ לשנות · האש יורה לבד כשיש מטרה בכוונת',
     fl_helpGK: 'עידו טס · W/A/S/D או החצים מכוונים · J מיניגאן · K רקטות · C חזרה להגה',
     fl_helpGTS: 'עידו טס · הסטיק מכוון · יורים לבד על מטרה בכוונת · מושב: חזרה להגה',
+    fl_q_zone: 'E — נשר מניח את הפוד לבד בטבעת', fl_q_zoneT: 'נחיתה — נשר מניח את הפוד לבד בטבעת', fl_q_zoning: 'מניחים את הפוד… (E מבטל)', fl_q_zoningT: 'מניחים את הפוד… (נחיתה מבטלת)',
     fl_q_land: 'E — נחיתה אוטומטית על המנחת', fl_q_landT: 'נחיתה — המסוק נוחת לבד על המנחת', fl_q_landing: 'נוחתים לבד… (E מבטל)', fl_q_landingT: 'נוחתים לבד… (נחיתה מבטלת)',
     fl_lv: 'רמת טיסה', fl_lv_relaxed: 'רגוע', fl_lv_normal: 'רגיל', fl_lv_ace: 'אס',
     fl_lvd_relaxed: 'הגובה נשמר לבד, עזרה בכיוון, המסוק סולח על נגיעות', fl_lvd_normal: 'אותה שליטה, פחות עזרה ופחות סליחה', fl_lvd_ace: 'השליטה הישנה: העכבר מכוון את האף, A/D הצידה, בלי עזרה',
@@ -246,6 +247,7 @@
     fl_helpTS: 'Stick: left/right turns, forward/back is speed · height holds by itself · ▲▼ to change · the gun fires by itself when a target is in the sight',
     fl_helpGK: 'Ido flies · W/A/S/D or the arrows aim · J minigun · K rockets · C back to the controls',
     fl_helpGTS: 'Ido flies · the stick aims · it fires by itself on a target in the sight · SEAT: back to the controls',
+    fl_q_zone: 'E — NESHER sets the POD down in the ring himself', fl_q_zoneT: 'LAND — NESHER sets the POD down in the ring himself', fl_q_zoning: 'Setting the POD down… (E cancels)', fl_q_zoningT: 'Setting the POD down… (LAND cancels)',
     fl_q_land: 'E — auto-land on the pad', fl_q_landT: 'LAND — the helicopter lands itself on the pad', fl_q_landing: 'Landing itself… (E cancels)', fl_q_landingT: 'Landing itself… (LAND cancels)',
     fl_lv: 'Flight level', fl_lv_relaxed: 'Relaxed', fl_lv_normal: 'Normal', fl_lv_ace: 'Ace',
     fl_lvd_relaxed: 'Height holds by itself, aim help, the helicopter forgives bumps', fl_lvd_normal: 'Same controls, less help, less forgiving', fl_lvd_ace: 'The old controls: the mouse points the nose, A/D strafe, no help',
@@ -880,6 +882,9 @@
     // lands), on ace any stick input takes the controls back
     if (S.autoLand) { if (I.up > 0.1 || (LV.scheme !== 'turn' && (Math.abs(I.fwd) > 0.2 || Math.abs(I.side) > 0.2))) S.autoLand = null;
       else { const vx0 = c.vx, vz0 = c.vz; autoLandCtl(); if (LV.scheme === 'turn' && (I.fwd || I.side)) { c.vx += vx0 * 0.12; c.vz += vz0 * 0.12; } return; } }
+    // (g5) the load's set-down (E / LAND with a drop zone as the objective): Space cancels, the stick nudges it on the turn scheme
+    if (S.autoZone) { if (I.up > 0.1 || !landZone() || (LV.scheme !== 'turn' && (Math.abs(I.fwd) > 0.2 || Math.abs(I.side) > 0.2))) S.autoZone = null;
+      else { const vx0 = c.vx, vz0 = c.vz, B = navB(); if (B.task !== 'deliver') { B.task = 'deliver'; B.taskT = 0; B.stage = 0; } B.taskT += dt; navCase('deliver', dt); navPost(dt, 'deliver'); if (LV.scheme === 'turn' && (I.fwd || I.side)) { c.vx += vx0 * 0.12; c.vz += vz0 * 0.12; } return; } }
     if (LV.altAuto && c.vs === null && !S.grounded && S.time - (S.upT || -99) > 3.5) { const y = autoAlt(dt); if (y !== null) c.vs = clamp((y - S.p.y) * 0.55, -7, 8); }
     if (LV.avoid && !S.grounded) pilotAvoid(dt);
     // (g5) the nose's aim assist (turn scheme): with the stick's turn let go, a hostile close to the nose pulls it on (a keyboard tap
@@ -887,7 +892,11 @@
     // (g5) in a dogfight (no ring, hover or pad to fly) the nose also comes round to a hostile aircraft in a wider cone (relaxed ~64 deg)
     // the nose assist waits 0.8 s after the last turn input: a tap on A / D is a correction the player meant, not one to undo
     if (Math.abs(I.side) >= 0.1) S.sideT = S.time; const noseOk = S.time - (S.sideT === undefined ? -99 : S.sideT) > 0.8;
-    let eA = null; if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const tk = curTask(); if (!tk || tk.kind === 'obj') { let bk = LV.nose * 3.5; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d > 650 || d < 20) continue; const a = Math.abs(wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h)); if (a < bk) { bk = a; eA = e; } } } }
+    let eA = null; if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const tk = curTask(); if (!tk || tk.kind === 'obj') { let bk = LV.nose * 3.5; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d > 650 || d < 20) continue; const a = Math.abs(wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h)); if (a < bk) { bk = a; eA = e; } }
+        // (g5) slow over the objective with a gun or a vehicle close by (not in front: it was flown over): the nose comes round to it
+        if (!eA && hyp(S.v.x, S.v.z) < 14) { let bd = 330; for (const e of S.ground) { if (!e.alive || !e.hostile || e.dying) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d < bd && d > 12) { bd = d; eA = e; } } } } }
+    // (g5) the story's first pick (prio: the magnet truck that holds the winch) close by: the nose comes round to it even in a hover
+    if (LV.scheme === 'turn' && LV.nose > 0 && noseOk && !eA) { for (const e of S.ground) { if (e.prio && e.alive && e.hostile && !e.dying && hyp(e.x - S.p.x, e.z - S.p.z) < 260) { eA = e; break; } } }
     if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const e = eA || frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
     // let go near a hover ring (relaxed): NESHER drifts back into it and holds
     // (g5) a ring close by but well below, with a roof under us holding the height up (the altitude hold never sinks into a roof):
@@ -921,7 +930,8 @@
     const P = S.p, V = S.v, spd = hyp(V.x, V.z), L = S.sl, ly = S.slAttached ? L.len + L.hang + L.objH + 5 : 0;
     const tg = curTask(); let y = null, d = 1e9, land = false;
     if (tg) { d = hyp(tg.x - P.x, tg.z - P.z); if (tg.kind === 'gate') y = tg.y - 2; else if (tg.kind === 'hover') y = tg.y - 1.5; else if (tg.kind === 'padHover') y = tg.y + 6;
-      else if (tg.kind === 'pad') { y = tg.y + (d < tg.r * 2 ? 9 : 16); land = d < tg.r * 2; } else if (tg.kind === 'zone') y = tg.y + ly + (d < 30 ? 6 : 14); }
+      else if (tg.kind === 'pad') { y = tg.y + (d < tg.r * 2 ? 9 : 16); land = d < tg.r * 2; } else if (tg.kind === 'zone') y = tg.y + ly + (d < 30 ? 6 : 14);
+      else if (tg.kind === 'obj' && d < 800 && !S.slAttached) y = tg.y + 4; }   // (g5) a near objective point (a convoy, a nest: the marker sits ~20 m over them): its height, so they stay in the sight
     // (g5) no ring / pad to fly: a gun on a roof ahead is shot from above it (from below, its own roof edge eats the bullets)
     if (y === null || (tg && tg.kind === 'obj')) { const th = frontThreat(480, 0.9, 'alt'); if (th && !th.air) { y = Math.max(y === null ? -1e9 : y, th.y + 24); } }
     // (g5) a dogfight: with nothing else to fly to, the height follows the nearest hostile aircraft (a little under it, where the guns
@@ -957,6 +967,8 @@
   }
   // the landing pad that is the objective (E / LAND flies there and sets down on it, on every level)
   function landPad() { if (S.gateAct || S.hoverT.some(h => !h.done)) return null; return S.padTasks.find(p => !p.done && p.need === 'land') || null; }
+  // (g5) the slung load's drop zone when it is the objective: E / LAND flies there and sets the load down (the bot's own set-down)
+  function landZone() { if (S.gateAct || S.hoverT.some(h => !h.done) || !S.slAttached || S.sl.state !== 'attached') return null; return S.sl.zones[0] || null; }
   F.autoLand = function (x, z) { if (!S) return false; const y = support(x === undefined ? S.p.x : x, z === undefined ? S.p.z : z, S.p.y + 2); S.autoLand = { x: x === undefined ? S.p.x : x, z: z === undefined ? S.p.z : z, y }; return true; };
 
   /* ---- what holds the skids up: the terrain or the top of a collider below (roofs, decks, pads), never one above */
@@ -1123,7 +1135,7 @@
     else if (S.hp < 0.3 && !S.lowSaid) { S.lowSaid = true; sfx('heliAlarm', { kind: 'low' }); hudWarn('fl_low', 2.5); say(pilotId(), pick('fl_p_hard'), { bark: true }); }
   }
   function crash(why) {
-    if (!S || S.dead) return; S.dead = true; S.deadT = 0; S.hp = 0; S.stats.crashes++; S.autoLand = null; S.sl && S.sl.state === 'attached' && slingLost('crash');
+    if (!S || S.dead) return; S.dead = true; S.deadT = 0; S.hp = 0; S.stats.crashes++; S.autoLand = null; S.autoZone = null; S.sl && S.sl.state === 'attached' && slingLost('crash');
     const P = S.p; sfx('heliCrash', { x: P.x, y: P.y + 2, z: P.z }); if (S.fx) S.fx.explosion(P.x, P.y + 2, P.z, { r: 9, big: true }); trauma(1);
     S.cam.cine = 2.5; emit('crash', { why, x: P.x, y: P.y, z: P.z }); hudWarn('fl_down', 4);
   }
@@ -1402,7 +1414,7 @@
     const g = S.gunA, gr = gunnerGun(), gm = S.crew.gunner; if (!gr || !gm || S.dead || S.frozen || S.rpm < 0.8) { if (g.rig) gunTick(dt, g, false, 0, 0, 0, false); return; }
     g.rig = gr; g.think -= dt; const P = S.p;
     if (g.think <= 0) { g.think = 0.3; let best = null, bs = 1e9; const mk = S.aim.ent && S.aim.ent.alive && S.aim.ent.hostile ? S.aim.ent : null;
-      forEnts(e => { if (!e.alive || !e.hostile) return; const dx = e.x - P.x, dz = e.z - P.z, d = hyp(dx, e.y - P.y, dz); if (d > 750) return; if (!inArc(e.x, e.y + e.cy, e.z, gr)) return; let s = d * (e.air ? 0.6 : 1) * (e.kind === 'launcher' ? 0.5 : 1); if (e === mk) s *= 0.2; if (s < bs) { bs = s; best = e; } });
+      forEnts(e => { if (!e.alive || !e.hostile) return; const dx = e.x - P.x, dz = e.z - P.z, d = hyp(dx, e.y - P.y, dz); if (d > 750) return; if (!inArc(e.x, e.y + e.cy, e.z, gr)) return; let s = d * (e.air ? 0.6 : 1) * (e.kind === 'launcher' ? 0.5 : 1) * (e.prio ? 0.3 : 1); if (e === mk) s *= 0.2; /* (g5) prio: the story's first pick (the magnet truck), for the door gunner too */ if (s < bs) { bs = s; best = e; } });
       if (best !== g.tgt) { g.tgt = best; g.burst = 0; g.aimT = 0; if (best) { const n = clockOf(best.x, best.z), key = best.air ? 'fl_g_air' : best.kind === 'launcher' ? 'fl_g_launcher' : 'fl_g_ground'; gunnerSay(key, 6, { n }); } }
       else if (!best) { let out = null; forEnts(e => { if (e.alive && e.hostile && hyp(e.x - P.x, e.z - P.z) < 500) out = e; }); if (out) gunnerSay('fl_g_arc', 18); } }
     const t = g.tgt; let want = false;
@@ -2153,7 +2165,7 @@
     // touch buttons that only make sense sometimes
     if (touch) { const st = Input.sticks.move; if (st) { $.stick.style.display = 'block'; $.stick.style.left = clamp(st.ox, 80, 560) + 'px'; $.stick.style.top = clamp(st.oy, 80, 640) + 'px'; const v = Input.stickVec('move', 0); $.stickI.style.transform = 'translate(' + (v.x * 45).toFixed(0) + 'px,' + (v.y * 45).toFixed(0) + 'px)'; } else if ($.stick.style.display !== 'none') $.stick.style.display = 'none'; }
     if (HUD.subT > 0) { HUD.subT -= dt; if (HUD.subT <= 0) $.sub.className = 'fl-sub'; }
-    if (touch && HUD.btn) { const hk = S.sl.state !== 'up' || !!S.o.hook; if (C.hk !== hk) { C.hk = hk; HUD.btn.hook.hidden = !hk; } const ld = !gunner && ((S.agl < 30 && spd < 14 && !S.grounded) || S.landed || (!!landPad() && S.eng === 'on')); if (C.ld !== ld) { C.ld = ld; HUD.btn.land.hidden = !ld; } const rk = !gunner; if (C.rkb !== rk) { C.rkb = rk; HUD.btn.rkt.hidden = !rk; } }
+    if (touch && HUD.btn) { const hk = S.sl.state !== 'up' || !!S.o.hook; if (C.hk !== hk) { C.hk = hk; HUD.btn.hook.hidden = !hk; } const ld = !gunner && ((S.agl < 30 && spd < 14 && !S.grounded) || S.landed || ((!!landPad() || !!landZone()) && S.eng === 'on')); if (C.ld !== ld) { C.ld = ld; HUD.btn.land.hidden = !ld; } const rk = !gunner; if (C.rkb !== rk) { C.rkb = rk; HUD.btn.rkt.hidden = !rk; } }
   }
   // (g5) the help line names the controls of this level's scheme in the input the player is using (keys / keys + mouse / touch)
   function inMode() { return Input.touchMode ? 'touch' : S && S.mouseUsed ? 'mouse' : 'keys'; }
@@ -2169,6 +2181,7 @@
     else if (S.eng === 'start') { t = tx('fl_starting', { n: Math.round(S.rpm * 100) }); k = S.rpm; }
     else if (S.landed && S.eng === 'on' && S.time - S.landedT0 > 1.2 && !S.everAir && !S.frozen) { t = tx(S.touch ? 'fl_p_liftT' : 'fl_p_lift'); }
     else if ((S.sl.state === 'attached' || S.sl.state === 'pinned') && S.sl.holdG > 0) { t = tx('fl_released'); k = S.sl.holdG; }
+    else if (S.seat === 'pilot' && S.eng === 'on' && !S.frozen && !S.dead && landZone()) t = tx(S.autoZone ? (S.touch ? 'fl_q_zoningT' : 'fl_q_zoning') : S.touch ? 'fl_q_zoneT' : 'fl_q_zone');
     else if (S.seat === 'pilot' && S.eng === 'on' && !S.frozen && !S.dead && !S.landed && landPad()) t = tx(S.autoLand ? (S.touch ? 'fl_q_landingT' : 'fl_q_landing') : S.touch ? 'fl_q_landT' : 'fl_q_land');
     setC('pr', $.prompt, 'fl-prompt' + (t ? ' on' : '')); setT('prt', $.promptT, t); setS('prb', $.promptB.parentNode, 'display', k >= 0 ? '' : 'none'); if (k >= 0) setS('prw', $.promptB, 'width', ((k * 100) | 0) + '%');
   }
@@ -2486,7 +2499,8 @@
     if (!S.frozen && !S.dead && !F.T.bot) {
       if (I.seat) F.seat(S.seat === 'pilot' ? 'gunner' : 'pilot');
       if (I.cam && S.seat === 'pilot') { S.cam.mode = S.cam.mode === 'chase' ? 'cockpit' : 'chase'; S.cam.snap = true; hudToast(tx(S.cam.mode === 'chase' ? 'fl_cam_chase' : 'fl_cam_cockpit')); }
-      if (I.land && S.seat === 'pilot') { const pd = landPad(); if (S.autoLand) S.autoLand = null; else if (pd && !(S.landed && hyp(pd.x - S.p.x, pd.z - S.p.z) < pd.r)) { F.autoLand(pd.x, pd.z); S.autoLand.y = pd.y; hudToast(tx('fl_autoland')); } else if (!S.grounded) { F.autoLand(); hudToast(tx('fl_autoland')); } }
+      if (I.land && S.seat === 'pilot' && (S.autoZone || landZone())) { S.autoZone = S.autoZone ? null : landZone(); if (S.autoZone) hudToast(tx('fl_autoland')); }
+      else if (I.land && S.seat === 'pilot') { const pd = landPad(); if (S.autoLand) S.autoLand = null; else if (pd && !(S.landed && hyp(pd.x - S.p.x, pd.z - S.p.z) < pd.r)) { F.autoLand(pd.x, pd.z); S.autoLand.y = pd.y; hudToast(tx('fl_autoland')); } else if (!S.grounded) { F.autoLand(); hudToast(tx('fl_autoland')); } }
     }
     hookInput(dt);
     // who flies
@@ -2569,7 +2583,7 @@
     C.snap = true; hudHelp(); HUD.helpT = Math.max(HUD.helpT, 4);
     if (!quiet) hudToast(tx(seat === 'gunner' ? 'fl_seat_gunner' : 'fl_seat_pilot')); emit('seat', { seat }); return true;
   };
-  F.freeze = function (on) { if (!S) return; S.frozen = !!on; if (on) { S.mb = 0; S.tb.fire = S.tb.rkt = false; S.inp.fire = S.inp.rocket = false; S.autoLand = null; } };
+  F.freeze = function (on) { if (!S) return; S.frozen = !!on; if (on) { S.mb = 0; S.tb.fire = S.tb.rkt = false; S.inp.fire = S.inp.rocket = false; S.autoLand = null; S.autoZone = null; } };
   F.cam = function (s) { if (!S) return; S.shot = s || null; S.cam.shotSnap = true; S.cam.snap = true; };
   // task timers follow the level (x2 on normal, none on relaxed: they only add stress); base = the story's own seconds
   F.timer = function (sec, tag) { if (!S) return; S.timer = sec && LV.timer ? { t: sec * LV.timer, tag: tag || null, base: sec } : null; };
@@ -2580,7 +2594,7 @@
   // (g5) a new checkpoint tops the hull up to the level's floor (relaxed: full)
   F.topUp = function () { if (!S || S.dead || !LV.topUp) return; if (S.hp < LV.topUp) { S.hp = LV.topUp; if (S.hp >= 0.3) S.lowSaid = false; emit('topUp', { hp: S.hp }); } };
   // (g5) the gunner seat with the autopilot flying the objective ("Ido flies — I'm on the gun"); off = back to the controls
-  F.gunnerAuto = function (on) { if (!S) return false; if (on && !gunnerGun()) return false; S.autoLand = null; const ok = F.seat(on ? 'gunner' : 'pilot'); if (ok) { S.stats.gunnerT0 = on ? S.time : null; emit('gunnerAuto', { on: !!on }); } return ok; };
+  F.gunnerAuto = function (on) { if (!S) return false; if (on && !gunnerGun()) return false; S.autoLand = null; S.autoZone = null; const ok = F.seat(on ? 'gunner' : 'pilot'); if (ok) { S.stats.gunnerT0 = on ? S.time : null; emit('gunnerAuto', { on: !!on }); } return ok; };
   // (g5) rows for the pause / help overlay: the flight level (3 buttons), the gunner seat toggle, the controls of the input in use.
   // The buttons work through one document-level click handler (data-flv / data-fgun), so the host only drops the HTML in.
   F.pauseHTML = function () {
@@ -2610,7 +2624,7 @@
     const at = xyz(o.at || S.resetAt, {}), sup = support(at.x, at.z, at.y === undefined || isNaN(at.y) ? 1e5 : at.y + 1);
     const grounded = o.grounded !== undefined ? !!o.grounded : (at.y === undefined || isNaN(at.y) || at.y - sup < 1.5);
     S.p.set(at.x, grounded ? sup : at.y, at.z); S.v.set(0, 0, 0); S.prevP.copy(S.p); S.h = at.h || 0; S.pit = S.rol = S.pitV = S.rolV = S.yawV = 0;
-    S.hp = o.hp === undefined ? 1 : o.hp; S.dead = false; S.deadT = 0; S.wrecked = false; S.lowSaid = false; S.grounded = S.landed = grounded; S.gndT = grounded ? 1 : 0; S.everAir = !grounded; S.altHold = S.p.y; S.holdReset = true; S.autoLand = null;
+    S.hp = o.hp === undefined ? 1 : o.hp; S.dead = false; S.deadT = 0; S.wrecked = false; S.lowSaid = false; S.grounded = S.landed = grounded; S.gndT = grounded ? 1 : 0; S.everAir = !grounded; S.altHold = S.p.y; S.holdReset = true; S.autoLand = null; S.autoZone = null;
     if (grounded && o.engine !== 'on') { S.eng = o.engine === 'off' ? 'off' : 'on'; S.rpm = S.eng === 'on' ? 1 : 0; } else { S.eng = 'on'; S.rpm = 1; }
     S.rk.n = WP.rkN; S.rk.rel = 0; S.fl.n = WP.flN; S.fl.t = 0; for (const g of [S.gunP, S.gunG, S.gunA]) { g.heat = 0; g.over = false; g.spin = 0; g.tgt = null; }
     const C = S.cam; C.yaw = S.h; C.pitch = -0.12; C.snap = true; C.trauma = 0; C.cine = 0; S.shot = null; S.hud.hurt = 0; HUD.warnT = 0;   // the last life's HELICOPTER DOWN (its timer stood still while the HUD was hidden)
