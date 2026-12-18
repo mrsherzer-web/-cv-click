@@ -30,8 +30,33 @@ async function play(sec, during) {
   while ((await state()).time - t0 < sec) { if (during) await during(); await wait(50); }
 }
 async function carOnRoad(name, s, offset = -1.8) {
-  await G(([name, s, offset]) => { const g = window.__game, p = g.roadAt(name, s, offset); g.placeCar(p.x, p.z, p.yaw); }, [name, s, offset]);
+  await G(([name, s, offset]) => { const g = window.__game, p = g.roadAt(name, s, offset); g.placeCar(p.x, p.z, p.yaw); g.debug.game.car.repair(); }, [name, s, offset]);
   await wait(200);
+}
+// The runs below drive straight with no hand on the wheel. They start where the hill road is straightest for
+// the next 70 m: on a bend the car leaves the road into the fence beside it, and how far it gets depends on how
+// long this machine takes to let go of a key (on a slow one the old fixed spot, 30 m in, ended in that fence:
+// the jolt of the hit read as "reverse", and the dents left the car too weak for the runs after it).
+let STRAIGHT = 30;
+async function findStraight() {
+  STRAIGHT = await G(() => {
+    const g = window.__game, at = (d) => { try { return g.roadAt('דרך הגבעה', d, -1.8); } catch { return null; } };
+    let best = 30, bestOff = Infinity;
+    for (let d = 20; d < 600; d += 5) {
+      const a = at(d); if (!a || !at(d + 70)) break;
+      // how far the road's line strays from the straight line the car will drive
+      let off = 0;
+      for (let k = 5; k <= 70; k += 5) { const q = at(d + k); off = Math.max(off, Math.abs((q.x - a.x) * Math.cos(a.yaw) - (q.z - a.z) * Math.sin(a.yaw))); }
+      if (off >= bestOff) continue;
+      // and nothing stands on that line (a gate, a parked car, a fence that comes close)
+      const W = g.debug.world, car = g.debug.game.car, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
+      let clear = true;
+      for (let k = -30; k <= 70 && clear; k += 1) { const x = a.x + fx * k, z = a.z + fz * k; if (W.cols.resolve({ x, z }, 1.3, g.groundAt(x, z) + 0.3, car)) clear = false; }
+      if (clear) { bestOff = off; best = d; }
+    }
+    window.__straightOff = bestOff;
+    return best;
+  });
 }
 // the car's travel along its own heading since `from` (negative: backwards)
 const along = (s, from) => (s.car.x - from.car.x) * Math.sin(from.car.yaw) + (s.car.z - from.car.z) * Math.cos(from.car.yaw);
@@ -90,14 +115,19 @@ const h1 = await state();
 check('...and stays there with no pedal: no rolling back down the slope', Math.abs(along(h1, s)) < 0.3 && Math.abs(h1.car.speed) < 0.05, `${along(h1, s).toFixed(2)} m in 3 s`);
 
 // ---------- 3. the brake held through a stop: reverse waits a beat; then it is there ----------
-await carOnRoad('דרך הגבעה', 30);
+await findStraight();
+check('a stretch of the hill road with a clear straight line ahead (and behind) for the runs with no hand on the wheel', Number.isFinite(await G(() => window.__straightOff)), `from ${STRAIGHT} m, the road strays ${(await G(() => window.__straightOff)).toFixed(2)} m in 70 m`);
+await carOnRoad('דרך הגבעה', STRAIGHT);
+const hitsBefore = (await state()).car.impacts;
 await page.keyboard.down('w'); await play(2); await page.keyboard.up('w');
 const brake = await center('#btnBrake'), gas = await center('#btnGas');
+const rolling = (await state()).car.speed;
 await touch('touchStart', [{ ...brake, id: 4 }]);
 let stopped = null, early = 0;
 await play(6, async () => { const q = await state(); if (!stopped && q.car.speed < 0.5) stopped = q; else if (stopped && q.time - stopped.time < 0.45) early = Math.min(early, q.car.speed); });
 s = await state();
 await touch('touchEnd', []);
+check('the run before the brake: the car was moving and hit nothing', rolling > 5 && s.car.impacts === hitsBefore, `${(rolling * 3.6).toFixed(0)} km/h, ${s.car.impacts - hitsBefore} hits`);
 check('braking to a stop with the pedal kept down: no reverse in the first half second', !!stopped && early > -0.3, `${early.toFixed(2)} m/s at most`);
 check('...kept down longer, the car reverses (reverse is still there)', s.car.speed < -1.5 && s.car.speed > -6.5, `${(s.car.speed * 3.6).toFixed(0)} km/h`);
 const rel0 = await state();
@@ -125,7 +155,7 @@ check('...kept down after that, it backs away from the wall (asked for)', later 
 await play(2);
 
 // ---------- 5. a scene with Nehorai at the wheel: the car stops and stays ----------
-await carOnRoad('דרך הגבעה', 30);
+await carOnRoad('דרך הגבעה', STRAIGHT);
 await page.keyboard.down('w'); await play(2.2); await page.keyboard.up('w');
 await G(() => { window.__game.debug.game.cutscene = true; });
 let sceneStop = null, sceneMin = 0;
@@ -136,7 +166,7 @@ check('a scene while driving: the car brakes to a stop', !!sceneStop, sceneStop 
 check('...and stays where it stopped for the rest of the scene (it used to back away at 20 km/h)', !!sceneStop && Math.abs(along(s, sceneStop)) < 0.3 && sceneMin > -0.3, sceneStop ? `${along(s, sceneStop).toFixed(2)} m, ${sceneMin.toFixed(2)} m/s at most` : '');
 
 // ---------- 6. the touch stick: steering with a thumb that drifts down, the gas pedal held ----------
-await carOnRoad('דרך הגבעה', 30);
+await carOnRoad('דרך הגבעה', STRAIGHT);
 const stick = await page.evaluate(() => { const b = document.getElementById('stick').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
 await touch('touchStart', [{ ...stick, id: 1 }, { ...gas, id: 3 }]);
 for (let i = 1; i <= 5; i++) await touch('touchMove', [{ x: stick.x - i * 9, y: stick.y + i * 9, id: 1 }, { ...gas, id: 3 }]); // down and to the left
@@ -148,7 +178,7 @@ const input = await G(() => { const c = window.__game.debug.game.controls; retur
 await touch('touchEnd', []);
 check('gas held, the stick pushed down-left: the car drives off and turns (no brake from the stick)', top > 5 && Math.abs(s.car.yaw - d0.car.yaw) > 0.1, `stick ${input.x},${input.y} · up to ${(top * 3.6).toFixed(0)} km/h · turned ${(s.car.yaw - d0.car.yaw).toFixed(2)}`);
 // the stick alone, pulled straight down from rest, still reverses
-await carOnRoad('דרך הגבעה', 30);
+await carOnRoad('דרך הגבעה', STRAIGHT);
 await play(0.5);
 await touch('touchStart', [{ ...stick, id: 1 }]);
 for (let i = 1; i <= 5; i++) await touch('touchMove', [{ x: stick.x, y: stick.y + i * 10, id: 1 }]);
