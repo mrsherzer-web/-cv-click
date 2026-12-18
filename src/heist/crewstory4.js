@@ -75,9 +75,10 @@
    - The contract names no events: the story's step turns to 'dogfight' on onEvent({ type: 'phase', phase: 'dogfight' })
      or onEvent({ type: 'dogfight' }); other events are ignored. The results' POD condition is result.podHp of the 'lift'
      / 'escape' segments (the last one wins; never reported -> a dash).
-   - The outro deck: HLA's ship deck renders as water round the 'ship' pad (la.js, not this lane's file), so the story lays
-     its own deck plate (42 x 31.8 m, the H marking) on the pad for the outro; it stays under the results and goes with
-     the other props at the next black hold / stop().
+   - The outro deck: the story lays its own deck plate (42 x 31.8 m, the yellow pad ring) on the 'ship' pad for the outro; it
+     stays under the results and goes with the other props at the next black hold / stop(). Fix round: la.js paints the
+     ship's deck the same green-grey, and the map's own H (padMark, the pad's centre) is the pad's one H: the plate's mark
+     is the ring only, centred on it (its own H doubled the map's).
    - lastResult (the results object: score, time, stats, medal, steps) is kept on HCrewStory4 for tests / the menu.
 
    JOIN (the sky lane merged: HSky4 plays the four air steps inside the story; what changed here, what callers must know)
@@ -813,10 +814,10 @@
       top.position.set(PX - 3.5, PY - 0.19, PZ); top.receiveShadow = true; g.add(top);
       const pc = document.createElement('canvas'); pc.width = pc.height = 512; const p = pc.getContext('2d');
       p.strokeStyle = '#f2c21a'; p.lineWidth = 22; p.beginPath(); p.arc(256, 256, 226, 0, 6.3); p.stroke();
-      p.fillStyle = '#f4f4f0'; p.font = '900 300px sans-serif'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText('H', 256, 270);
+      // the ring only: the map's own H (la.js padMark, 3 cm over the deck at the pad's centre) shows inside it; a second H here doubled it
       const pt = new T.CanvasTexture(pc); pt.encoding = T.sRGBEncoding;
       const mk = new T.Mesh(new T.PlaneGeometry(22, 22), new T.MeshStandardMaterial({ map: pt, transparent: true, roughness: 0.7, depthWrite: false }));
-      mk.rotation.x = -Math.PI / 2; mk.rotation.z = Math.PI / 2; mk.position.set(PX + 1, PY + 0.02, PZ - 1); mk.receiveShadow = true; g.add(mk);
+      mk.rotation.x = -Math.PI / 2; mk.rotation.z = Math.PI / 2; mk.position.set(PX, PY + 0.02, PZ); mk.receiveShadow = true; g.add(mk);
       return g;
     },
     // what the POD holds: cash bricks, gold bars, three film cans (plain meshes, freed with the scene's props)
