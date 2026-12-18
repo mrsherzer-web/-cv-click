@@ -862,12 +862,13 @@
     const fT = I.fwd > 0 ? I.fwd * FM.vmax * LV.vmax : I.fwd * FM.vback;   // (g5) relaxed tops out under the fatal wall speed
     if (LV.scheme === 'turn') {
       // A / D turn the nose (a banked turn; the yaw rate limit in flight() makes it slower at speed), W / S the speed; no sidestep
-      // keys are all-or-nothing: the turn starts slow (~33 deg/s, a tap is a small correction) and builds to full over ~0.7 s held;
+      // keys are all-or-nothing: the turn starts slow (~27 deg/s, a tap is a small correction) and builds to ~64 deg/s over ~0.9 s held;
       // the touch stick is proportional
       const sd = Math.abs(I.side) > 0.3 ? Math.sign(I.side) : 0; S.turnHold = sd && sd === S.turnSgn ? (S.turnHold || 0) + dt : 0; S.turnSgn = sd;
-      const tk = S.touch ? 0.48 : 0.18 + 0.32 * sat(S.turnHold / 0.7);
+      const tk = S.touch ? 0.48 : 0.15 + 0.2 * sat(S.turnHold / 0.9);
       c.vx = sh * fT; c.vz = ch * fT; c.h = wrap(S.h - I.side * tk);
       if (Math.abs(I.side) > 0.3) S.turnUsed = (S.turnUsed || 0) + Math.abs(S.yawV) * dt;
+      S.yawBrake = Math.abs(I.side) < 0.1;   // let go of the turn: the nose stops crisply (flight() brakes the yaw 2.5x harder)
     } else { const rT = I.side * FM.vside; c.vx = sh * fT - ch * rT; c.vz = ch * fT + sh * rT; c.h = S.cam.yaw; }
     c.vs = I.up > 0.05 ? I.up * FM.vup : I.up < -0.05 ? I.up * FM.vdown : null;
     if (c.vs !== null) S.upT = S.time;
@@ -880,8 +881,10 @@
     // (g5) the nose's aim assist (turn scheme): with the stick's turn let go, a hostile close to the nose pulls it on (a keyboard tap
     // that stops a few degrees off still ends on target); a turn input always wins
     // (g5) in a dogfight (no ring, hover or pad to fly) the nose also comes round to a hostile aircraft in a wider cone (relaxed ~64 deg)
-    let eA = null; if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) < 0.1) { const tk = curTask(); if (!tk || tk.kind === 'obj') { let bk = LV.nose * 3.5; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d > 650 || d < 20) continue; const a = Math.abs(wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h)); if (a < bk) { bk = a; eA = e; } } } }
-    if (LV.scheme === 'turn' && LV.nose > 0 && Math.abs(I.side) < 0.1) { const e = eA || frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
+    // the nose assist waits 0.8 s after the last turn input: a tap on A / D is a correction the player meant, not one to undo
+    if (Math.abs(I.side) >= 0.1) S.sideT = S.time; const noseOk = S.time - (S.sideT === undefined ? -99 : S.sideT) > 0.8;
+    let eA = null; if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const tk = curTask(); if (!tk || tk.kind === 'obj') { let bk = LV.nose * 3.5; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const d = hyp(e.x - S.p.x, e.z - S.p.z); if (d > 650 || d < 20) continue; const a = Math.abs(wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h)); if (a < bk) { bk = a; eA = e; } } } }
+    if (LV.scheme === 'turn' && LV.nose > 0 && noseOk) { const e = eA || frontThreat(520, LV.nose, 'nose'); if (e) { const a = wrap(Math.atan2(e.x - S.p.x, e.z - S.p.z) - S.h); c.h = wrap(S.h + clamp(a * 1.5, -0.5, 0.5)); } }
     // let go near a hover ring (relaxed): NESHER drifts back into it and holds
     if (LV.holdPull && Math.abs(I.fwd) < 0.1 && Math.abs(I.side) < 0.1) { const hv = S.hoverT.find(h => !h.done) || S.padTasks.find(p => !p.done && p.need === 'hover');
       if (hv) { const dx = hv.x - S.p.x, dz = hv.z - S.p.z, d = hyp(dx, dz); if (d < hv.r * 2.5) { c.vx = clamp(dx * 0.6, -8, 8); c.vz = clamp(dz * 0.6, -8, 8); } } }
@@ -975,7 +978,8 @@
     // the heading follows what the camera looks at (rate-limited; slower at speed); on the skids it only turns once the disc is light
     const light = !S.grounded || S.liftK > 0.6;
     let yrT = 0; if (light && S.rpm > 0.9) { const R = lerp(FM.yawR, FM.yawRfast, sat(spd / 60)); yrT = clamp(wrap(c.h - S.h) * 3.2, -R, R); }
-    S.yawV += clamp(yrT - S.yawV, -FM.yawAcc * dt, FM.yawAcc * dt); const dpsi = S.yawV * dt; S.h = wrap(S.h + dpsi);
+    const yAcc = FM.yawAcc * (S.yawBrake && LV.scheme === 'turn' && Math.abs(yrT) < Math.abs(S.yawV) ? 2.5 : 1); S.yawBrake = false;
+    S.yawV += clamp(yrT - S.yawV, -yAcc * dt, yAcc * dt); const dpsi = S.yawV * dt; S.h = wrap(S.h + dpsi);
     // the tail lines the flight path up with the nose at speed (keeps the momentum, turns its direction)
     if (!S.grounded && spd > 2) { const k = FM.align * sat((spd - 4) / 22) * (S.slAttached ? 0.7 : 1), a = dpsi * k, ca = Math.cos(a), sa = Math.sin(a), vx = V.x * ca + V.z * sa, vz = -V.x * sa + V.z * ca; V.x = vx; V.z = vz; }
     const sh = Math.sin(S.h), ch = Math.cos(S.h);
