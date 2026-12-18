@@ -13,8 +13,13 @@
  *      height 1.78, seatHeight, pose, shadow (contact blob), steer / reach / aimPitch / lefty / base (forwarded to the proxy),
  *      setPose(name, t, k), blendPose(name, t, k, w, mask), glass / cig / torch / flashAnchor / handR / handL / mouthAnchor
  *      (lazy, like the mission-2 rigs), dispose() }
- *    Every name in HModels.POSES works: 'idle' 'walk' 'run' play the mocap clips (cross-faded, foot-locked to the distance
- *    the caller's t advances, walk -> jog -> run blended by speed); every other pose drives the hidden proxy with the stock
+ *    Every name in HModels.POSES works: 'idle' 'walk' 'run' play the mocap clips by his TRUE ground speed (how far
+ *    rig.group moved since the last frame; a rig held in place falls back to the walk / run speed scaled by k): a ladder
+ *    stroll -> walk -> jog -> run -> fast blended by speed on one shared phase (every clip starts at the left heel strike),
+ *    play rate within +-15% and the rest taken up by stride (leg IK), the lower body turned toward the travel direction
+ *    (the spine winds back), a backward set past ~110 deg, the crouch clip under blendPose('kneel', .., 'lower'), and a
+ *    stop finishes the step in progress. The calibration (speed, cycle) lives in gefen_anim.glb's scene extras (loco).
+ *    Every other pose drives the hidden proxy with the stock
  *    applyPose and is retargeted (world-space deltas from an I-pose reference, spine / neck split over the chain, leg IK to
  *    the proxy's feet, feet kept level, clavicles follow the arms). Pose changes cross-fade over rig.fade s (0.22; 0 = snap).
  *    Extras: rig.setWet(k) (darker, glossier cloth; rig.wet), rig.setOutfit('robe' | 'hoodie') (white terry bathrobe shell
