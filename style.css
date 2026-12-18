@@ -46,6 +46,8 @@ body {
   z-index: 5;
 }
 .screen.dim { background: rgba(10, 3, 16, .72); backdrop-filter: blur(6px); }
+/* the pause screen sits over every in-game layer (HUD, subtitles, flight / ride / garage UIs up to z 31), so its buttons are never covered on a phone */
+#pause { z-index: 40; }
 #splash { background: radial-gradient(ellipse at 50% 30%, #3a1050 0%, #120716 55%, #06020a 100%); }
 #title { align-items: flex-end; padding-bottom: 34px; background: linear-gradient(180deg, rgba(10,3,16,0) 0%, rgba(10,3,16,.1) 38%, rgba(10,3,16,.82) 62%, rgba(10,3,16,.94) 100%); }
 #title .logo.huge { font-size: 100px; }
