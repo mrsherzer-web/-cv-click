@@ -154,45 +154,36 @@
       upArm: PW[J.LeftForeArm].distanceTo(PW[J.LeftArm]), foreArm: PW[J.LeftHand].distanceTo(PW[J.LeftForeArm]),
       height: 1.78,
     };
-    // locomotion clips (only tracks for joints this skeleton has)
+    // locomotion clips (only tracks for joints this skeleton has). gefen_anim.glb holds the idle + one gait CYCLE per clip, in
+    // place, every cycle starting at the left heel strike; its scene extras carry each clip's measured ground speed (m/s).
     const clips = {};
     for (const c of a.animations || []) { c.tracks = c.tracks.filter((t) => GJ.indexOf(t.name.split('.')[0]) >= 0); clips[c.name] = c; }
     HHD._gef = { scene: root, mesh, geo, clips };
-    if (clips.walk && clips.run && clips.idle) HHD._gef.loco = measureClips(root, mesh, bones, clips, geo);
+    const cal = (a.scene && a.scene.userData && a.scene.userData.loco) || null;
+    if (clips.idle && clips.walk && cal) HHD._gef.loco = measureClips(root, mesh, bones, clips, geo, cal);
   }
-  // sample the clips once: ground offset per clip, gait period / cycles / left heel-strike time and ground speed
-  function measureClips(root, mesh, bones, clips, geo) {
-    const mixer = new T.AnimationMixer(root), out = {}, pl = new T.Vector3(), pr = new T.Vector3();
-    for (const name of ['idle', 'walk', 'run']) {
-      const c = clips[name], act = mixer.clipAction(c); act.play(); act.setEffectiveWeight(1);
+  // the gait ladder (forward, slow -> fast) and the other sets; a clip missing from the file is simply left out
+  const LADDER = ['stroll', 'walk', 'jog', 'run', 'fast'];
+  // sample the clips once: ground offset per clip (+ the calibration: speed v, cycle T)
+  function measureClips(root, mesh, bones, clips, geo, cal) {
+    const mixer = new T.AnimationMixer(root), out = { names: [] }, pl = new T.Vector3(), pr = new T.Vector3();
+    for (const name of Object.keys(clips)) {
+      const c = clips[name], k = cal[name];
+      if (name !== 'idle' && !(k && Math.abs(k.v) > 0.05)) continue;
+      const act = mixer.clipAction(c); act.play(); act.setEffectiveWeight(1);
       const N = Math.max(24, Math.round(c.duration * 60)), dt = c.duration / N;
-      const zl = [], yl = [], yr = [], zr = [];
+      let low = 1e9;
       for (let i = 0; i <= N; i++) {
-        act.time = i * dt; mixer.update(0); root.updateMatrixWorld(true);
+        act.time = Math.min(i * dt, c.duration - 1e-4); mixer.update(0); root.updateMatrixWorld(true);
         pl.setFromMatrixPosition(bones[J.LeftFoot].matrixWorld); pr.setFromMatrixPosition(bones[J.RightFoot].matrixWorld);
-        root.worldToLocal(pl); root.worldToLocal(pr);
-        zl.push(pl.z); yl.push(pl.y); zr.push(pr.z); yr.push(pr.y);
+        root.worldToLocal(pl); root.worldToLocal(pr); low = Math.min(low, pl.y, pr.y);
       }
       act.stop();
-      let low = 1e9; for (let i = 0; i <= N; i++) low = Math.min(low, yl[i], yr[i]);
       const o = { duration: c.duration, ground: geo.ankle - low };
-      if (name !== 'idle') {
-        // ground speed: how fast the planted (lower) foot slides back
-        let sum = 0, cnt = 0;
-        for (let i = 1; i <= N; i++) {
-          const L = yl[i] < yr[i]; const dz = L ? zl[i] - zl[i - 1] : zr[i] - zr[i - 1];
-          if (Math.min(yl[i], yr[i]) < low + 0.025 && dz < 0) { sum += -dz / dt; cnt++; }
-        }
-        o.speed = cnt ? sum / cnt : 1.4;
-        // heel strikes of the left foot = its most-forward moments
-        const peaks = [];
-        for (let i = 1; i < N; i++) if (zl[i] >= zl[i - 1] && zl[i] > zl[i + 1] && zl[i] > Math.max(...zl) - 0.6 * (Math.max(...zl) - Math.min(...zl))) peaks.push(i * dt);
-        const period = peaks.length > 1 ? (peaks[peaks.length - 1] - peaks[0]) / (peaks.length - 1) : c.duration;
-        o.cycles = Math.max(1, Math.round(c.duration / period)); o.period = c.duration / o.cycles; o.strike = peaks.length ? peaks[0] : 0;
-        o.stride = o.speed * o.period;
-      }
-      out[name] = o;
+      if (name !== 'idle') { o.v = Math.abs(k.v); o.T = c.duration; o.dir = k.dir || 'f'; o.stride = o.v * o.T; }
+      out[name] = o; out.names.push(name);
     }
+    out.ladder = LADDER.filter((n) => out[n]);
     mixer.stopAllAction(); mixer.uncacheRoot(root);
     for (let i = 0; i < bones.length; i++) { bones[i].quaternion.copy(geo.RL[i]); bones[i].position.copy(geo.RP[i]); }
     root.updateMatrixWorld(true);
@@ -349,8 +340,9 @@ if ( hdCabOn > 0.0 ) {
     rig.setHeadHidden = (on) => { bones[J.Head].scale.setScalar(on ? 0.001 : 1); rig.headHidden = !!on; return rig; };
     ['steer', 'reach', 'aimPitch', 'lefty', 'base'].forEach((k) => Object.defineProperty(rig, k, { enumerable: true, get: () => proxy[k], set: (v) => { proxy[k] = v; } }));
     // locomotion mixer
-    const L = G.loco ? { mixer: new T.AnimationMixer(root), info: G.loco, act: {}, w: { idle: 1, walk: 0, run: 0 }, spd: 0, phase: 0, idleT: Math.random() * 3, lastAt: null, lastName: '' } : null;
-    if (L) for (const n of ['idle', 'walk', 'run']) { const a = L.mixer.clipAction(G.clips[n]); a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); L.act[n] = a; }
+    const L = G.loco ? { mixer: new T.AnimationMixer(root), info: G.loco, act: {}, w: { idle: 1 }, cw: {}, tw: {}, spd: 0, phase: 0, idleT: Math.random() * 3,
+      px: null, pz: null, mvx: 0, mvz: 0, movedAt: -1e9, th: 0, yaw: 0, back: 0, crouch: 0, crouchW: 0, crouchAt: -1e9, rate: 1, str: 1, v: 0, src: '' } : null;
+    if (L) for (const n of G.loco.names) { const a = L.mixer.clipAction(G.clips[n]); a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); L.act[n] = a; L.cw[n] = 0; L.tw[n] = 0; }
     const st = {
       mode: 'ret', lw: new Float32Array(GJ.length), mixQ: GJ.map(() => new T.Quaternion()), mixHip: new T.Vector3(), base: new T.Quaternion(),
       outQ: GJ.map(() => new T.Quaternion()), outHip: new T.Vector3(), snapQ: GJ.map(() => new T.Quaternion()), snapHip: new T.Vector3(),
@@ -362,42 +354,162 @@ if ( hdCabOn > 0.0 ) {
       const k = HHD.now();
       if (st.lastKey === null) { st.lastKey = k; st.dt = 0; return true; }
       if (k === st.lastKey) { st.dt = 0; return false; }
-      st.dt = clamp(k - st.lastKey, 0, 0.1) || 0; st.lastKey = k; return true;
+      st.dt = clamp(k - st.lastKey, 0, 0.1) || 0; st.lastKey = k;
+      if (L) groundVel();
+      return true;
+    }
+    // the TRUE ground speed: how far the rig's group really moved since the last frame (its own parent's space, x / z),
+    // smoothed; a jump (a teleport, a respawn, a cut) is ignored
+    function groundVel() {
+      const p = group.position, dt = st.dt;
+      if (L.px === null || !(dt > 0)) { L.px = p.x; L.pz = p.z; return; }
+      let vx = (p.x - L.px) / dt, vz = (p.z - L.pz) / dt; L.px = p.x; L.pz = p.z;
+      if (vx * vx + vz * vz > 15 * 15) { vx = L.mvx; vz = L.mvz; }
+      const a = 1 - Math.exp(-dt * 14); L.mvx += (vx - L.mvx) * a; L.mvz += (vz - L.mvz) * a;
+      if (L.mvx * L.mvx + L.mvz * L.mvz > 0.09) L.movedAt = st.lastKey;
     }
     function startFade(newName) {
       if (!(rig.fade > 0) || st.name === '__none') return;
       for (let i = 0; i < GJ.length; i++) st.snapQ[i].copy(st.outQ[i]);
       st.snapHip.copy(st.outHip); st.fadeT = 0; st.fading = true;
     }
+    // ---- locomotion: the gait follows the TRUE ground speed (groundVel: the group's own displacement), not the caller's t.
+    // The caller's t / k only matter for an in-place shot (the group deliberately not moved): 'walk' = a walk, 'run' = a run.
+    // A ladder of mocap cycles (stroll 1.1, walk 1.45, jog 2.9, run 5.0, fast 5.9 m/s), neighbours blended by speed, phase-
+    // synced (every cycle starts at the left heel strike, so one phase drives them all); the play rate stays within about
+    // +-15 % of the clips' own and the rest is taken by the stride (the feet reach further / shorter, leg IK; the hips drop
+    // when a leg runs out of reach), so a planted foot stays put. Direction: the lower body turns toward the motion (up to
+    // 75 deg, the spine winds back so the chest keeps the facing); further back than ~110 deg the backward walk plays.
+    // A 'kneel' lower layer while moving (HGun's crouch) becomes the crouched walk. Starting / stopping eases the speed and
+    // the step in progress is finished before the idle takes over.
+    const LV = { q: new T.Quaternion(), q2: new T.Quaternion(), y: new T.Quaternion(), hw: new T.Quaternion(), w: GJ.map(() => new T.Quaternion()), p: GJ.map(() => new T.Vector3()),
+      a: new T.Vector3(), b: new T.Vector3(), c: new T.Vector3(), d: new T.Vector3(), Y: new T.Vector3(0, 1, 0) };
+    const SW = { hip: new T.Vector3(), d0: new T.Vector3(), th: new T.Vector3(), pole: new T.Vector3(), k: new T.Vector3(), an: new T.Vector3(), t1: new T.Vector3(), t2: new T.Vector3(), q: new T.Quaternion(), wF: new T.Quaternion(),
+      tg: [new T.Vector3(), new T.Vector3()], legs: [[J.LeftUpLeg, J.LeftLeg, J.LeftFoot], [J.RightUpLeg, J.RightLeg, J.RightFoot]] };
+    const SPINE_WIND =[[J.Spine02, 0.55], [J.Spine01, 0.22], [J.Spine, 0]];
+    function ladderW(v, out) {
+      const I = L.info, Ln = I.ladder; for (const n of Ln) out[n] = 0;
+      if (!Ln.length) return;
+      const lo = (n) => I[n].v * 0.87, hi = (n) => I[n].v * 1.15;
+      if (v <= lo(Ln[0])) { out[Ln[0]] = 1; return; }
+      for (let i = 0; i < Ln.length; i++) {
+        const a = Ln[i], b = Ln[i + 1];
+        if (!b) { out[a] = 1; return; }
+        let e0 = hi(a), e1 = lo(b); if (e1 - e0 < 0.2) { const m = (e0 + e1) / 2; e0 = m - 0.1; e1 = m + 0.1; }
+        if (v <= e0) { out[a] = 1; return; }
+        if (v < e1) { const u = smooth(e0, e1, v); out[a] = 1 - u; out[b] = u; return; }
+      }
+    }
+    const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     function locomotion(name, tt, k, fresh) {
-      const I = L.info, base = name === 'run' ? 7.6 : 4.2;
-      const target = name === 'idle' ? 0 : base * clamp(k === undefined ? 1 : k, 0, 1.4);
-      // distance travelled from the caller's t (heist.js / crew.js: t += dt * speed / base)
-      let dd = 0;
-      if (name !== 'idle' && L.lastAt !== null && L.lastName !== 'idle') { const d = tt - L.lastAt; if (d > 0 && d < 0.5) dd = d * base; }
-      if (fresh) { L.lastAt = tt; L.lastName = name; }
-      if (!fresh) dd = 0;
-      const dt = st.dt;
-      L.spd = rig.fade > 0 ? L.spd + (target - L.spd) * (1 - Math.exp(-dt * 7)) : target;
-      if (dd === 0 && name !== 'idle' && fresh) dd = dt * L.spd;
-      const v = L.spd, wi = 1 - smooth(0.12, 0.9, v), f = smooth(1.9, 4.8, v);
-      const wt = rig.fade > 0 ? 1 - Math.exp(-dt * 10) : 1;
-      L.w.idle += ((name === 'idle' ? Math.max(wi, 0.0) : wi) - L.w.idle) * wt;
-      L.w.walk += ((1 - wi) * (1 - f) - L.w.walk) * wt; L.w.run += ((1 - wi) * f - L.w.run) * wt;
-      const s = L.w.idle + L.w.walk + L.w.run || 1;
-      const stride = lerp(I.walk.stride, I.run.stride, f);
-      L.phase += dd / Math.max(0.3, stride);
+      const I = L.info, dt = st.dt, snap = !(rig.fade > 0), now = st.lastKey;
+      const ez = (rate) => (snap ? 1 : 1 - Math.exp(-dt * rate));
+      // 1. speed + direction (rig-local: +z ahead, +x his left)
+      let v = 0, th = L.th;
+      const mv = Math.hypot(L.mvx, L.mvz);
+      if (name !== 'idle') {
+        if (mv > 0.15 || now - L.movedAt < 1.0) {
+          v = mv; L.src = 'ground';
+          if (mv > 0.25) { const q = group.quaternion, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y), yw = Math.atan2(fx, fz);
+            const lz = L.mvx * Math.sin(yw) + L.mvz * Math.cos(yw), lx = L.mvx * Math.cos(yw) - L.mvz * Math.sin(yw); th = Math.atan2(lx, lz); }
+        } else { v = (name === 'run' ? (I.run || I.walk).v : I.walk.v) * clamp(k === undefined ? 1 : k, 0.4, 1.3); th = 0; L.src = 'caller'; }
+      }
+      L.v = v;
+      L.spd += (v - L.spd) * ez(9);
+      L.th = snap ? th : wrapA(L.th + wrapA(th - L.th) * ez(10));
+      const sp = L.spd, ath = Math.abs(L.th);
+      // 2. weights: idle / ladder / back / crouch
+      const crouchT = now - L.crouchAt < 0.15 ? L.crouchW : 0;
+      L.crouch += ((I.crouch ? crouchT : 0) - L.crouch) * ez(8);
+      const backT = I.back && sp > 0.2 ? smooth(1.92, 2.18, ath) : (sp > 0.2 ? 0 : L.back);
+      L.back += (backT - L.back) * ez(8);
+      for (const n of I.names) L.tw[n] = 0;
+      ladderW(sp, L.tw);
+      const fwd = (1 - L.back) * (1 - L.crouch);
+      for (const n of I.ladder) L.tw[n] *= fwd;
+      if (I.back) L.tw.back = L.back * (1 - L.crouch);
+      if (I.crouch) L.tw.crouch = L.crouch;
+      const wi = 1 - smooth(0.12, 0.6, sp);
+      L.w.idle += (wi - L.w.idle) * ez(name === 'idle' ? 7 : 10);
+      let vb = 0, Tb = 0, sum = 0;
+      for (const n of I.names) { if (n === 'idle') continue; L.cw[n] += (L.tw[n] - L.cw[n]) * ez(10); sum += L.cw[n]; }
+      for (const n of I.names) { if (n === 'idle' || sum <= 0) continue; vb += I[n].v * L.cw[n] / sum; Tb += I[n].T * L.cw[n] / sum; }
+      // 3. rate + stride: r = how much faster than the blended clips' own speed; up to +-15 % in the rate, the rest in the stride
+      const r = vb > 0 ? Math.max(sp, 0.05) / vb : 1;
+      let p = clamp(r, 0.87, 1.15), s = r / p;
+      if (s !== 1) { const x = Math.pow(s, 0.6); p *= x; s /= x; } // beyond the +-15 %: 60 % more rate, 40 % more stride
+      s = clamp(s, 0.45, 1.45);
+      L.rate = p; L.str += (s - L.str) * ez(10);
+      // the phase: by speed; stopping, the step in progress is finished (to the next heel strike of either foot)
+      if (Tb > 0) {
+        let adv = dt * p / Tb;
+        if (sp < 0.45 && L.w.idle < 0.97) { const f2 = (L.phase * 2) % 1; if (f2 > 0.06 && f2 < 0.97) adv = Math.max(adv, dt * 0.8 / Tb); }
+        L.phase += adv;
+      }
       L.idleT += dt;
-      // the mocap idle turns and looks all around: loop only its calm stretch (3.1 s .. wrap .. 0.55 s), ping-ponged
-      const span = 1.45, pp = L.idleT % (2 * span), u = pp < span ? pp : 2 * span - pp;
+      // 4. the mixer
+      const span = 1.45, pp = L.idleT % (2 * span), u = pp < span ? pp : 2 * span - pp; // the idle's calm stretch, ping-ponged
       L.act.idle.time = (3.1 + u) % I.idle.duration;
-      L.act.walk.time = (I.walk.strike + (L.phase % I.walk.cycles) * I.walk.period) % I.walk.duration;
-      L.act.run.time = (I.run.strike + (L.phase % I.run.cycles) * I.run.period) % I.run.duration;
-      for (const n of ['idle', 'walk', 'run']) L.act[n].setEffectiveWeight(L.w[n] / s);
+      const ph = L.phase % 1, wl = 1 - L.w.idle;
+      let gnd = I.idle.ground * L.w.idle;
+      for (const n of I.names) {
+        if (n === 'idle') { L.act.idle.setEffectiveWeight(L.w.idle); continue; }
+        const w = sum > 0 ? wl * L.cw[n] / sum : 0;
+        L.act[n].time = Math.min(ph * I[n].T, I[n].T - 1e-4); L.act[n].setEffectiveWeight(w); gnd += I[n].ground * w;
+      }
+      if (sum <= 0) L.act.idle.setEffectiveWeight(1);
       L.mixer.update(0);
       for (let i = 0; i < GJ.length; i++) st.mixQ[i].copy(bones[i].quaternion);
-      const gnd = (I.idle.ground * L.w.idle + I.walk.ground * L.w.walk + I.run.ground * L.w.run) / s;
-      st.mixHip.copy(bones[0].position).multiplyScalar(0.01); st.mixHip.y += gnd;
+      st.mixHip.copy(bones[0].position).multiplyScalar(0.01); st.mixHip.y += sum > 0 ? gnd : I.idle.ground;
+      // 5. stride warp + lower-body yaw (rig space; the mixer's Hips local = its rig-space rotation)
+      const yawT = sp > 0.25 ? (L.back > 0.5 ? clamp(wrapA(L.th - Math.PI), -1.2, 1.2) : clamp(L.th, -1.6, 1.6)) * (1 - L.crouch * 0.5) : 0;
+      L.yaw = snap ? yawT : L.yaw + wrapA(yawT - L.yaw) * ez(7);
+      L.yawQ = 0;
+      if (wl > 0.01 && Math.abs(L.str - 1) > 0.01) strideWarp(1 + (L.str - 1) * wl);
+      if (Math.abs(L.yaw) > 0.002) lowerYaw(L.yaw * wl);
+    }
+    // the feet's fore-aft reach from the hips scaled by s (clip space: the travel axis is z), 2-bone IK, the feet keep their
+    // world attitude; the pelvis drops if a leg cannot reach
+    function strideWarp(s) {
+      const W = LV.w, P = LV.p, Q = st.mixQ, Hw = Q[0];
+      const legs = SW.legs, L1 = geo.thigh, L2 = geo.shin, tg = SW.tg;
+      let drop = 0;
+      for (let k = 0; k < 2; k++) {
+        const [U, Lg, F] = legs[k];
+        W[U].copy(Hw).multiply(Q[U]); W[Lg].copy(W[U]).multiply(Q[Lg]); W[F].copy(W[Lg]).multiply(Q[F]);
+        P[U].copy(geo.RP[U]).multiplyScalar(0.01).applyQuaternion(Hw).add(st.mixHip);
+        P[Lg].copy(geo.RP[Lg]).multiplyScalar(0.01).applyQuaternion(W[U]).add(P[U]);
+        P[F].copy(geo.RP[F]).multiplyScalar(0.01).applyQuaternion(W[Lg]).add(P[Lg]);
+        tg[k].copy(P[F]); tg[k].z = st.mixHip.z + (P[F].z - st.mixHip.z) * s;
+        const dx = tg[k].x - P[U].x, dz = tg[k].z - P[U].z, rch = (L1 + L2) * 0.985, dy2 = rch * rch - dx * dx - dz * dz;
+        const need = P[U].y - tg[k].y; if (dy2 > 0 && need > Math.sqrt(dy2)) drop = Math.max(drop, need - Math.sqrt(dy2));
+      }
+      drop = Math.min(drop, 0.12); st.mixHip.y -= drop;
+      for (let k = 0; k < 2; k++) {
+        const [U, Lg, F] = legs[k];
+        const V = SW, hip = V.hip.copy(P[U]); hip.y -= drop;
+        const d0 = V.d0.copy(tg[k]).sub(hip), dl = d0.length() || 1e-4, d = clamp(dl, Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.002); d0.multiplyScalar(1 / dl);
+        const ca = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+        const thighDir = V.th.copy(P[Lg]).sub(P[U]).normalize();
+        const pole = V.pole.copy(thighDir); pole.addScaledVector(d0, -pole.dot(d0)); if (pole.lengthSq() < 1e-8) pole.set(0, 0, 1).addScaledVector(d0, -d0.z); pole.normalize();
+        const kPos = V.k.copy(hip).addScaledVector(d0, L1 * ca).addScaledVector(pole, L1 * sa), aPos = V.an.copy(hip).addScaledVector(d0, d);
+        const wF = V.wF.copy(W[F]);
+        W[U].premultiply(V.q.setFromUnitVectors(thighDir, V.t1.copy(kPos).sub(hip).normalize()));
+        W[Lg].copy(W[U]).multiply(Q[Lg]);
+        const shinDir = V.t1.copy(geo.RP[F]).applyQuaternion(W[Lg]).normalize();
+        W[Lg].premultiply(V.q.setFromUnitVectors(shinDir, V.t2.copy(aPos).sub(kPos).normalize()));
+        Q[U].copy(Hw).invert().multiply(W[U]); Q[Lg].copy(W[U]).invert().multiply(W[Lg]); Q[F].copy(W[Lg]).invert().multiply(wF);
+      }
+    }
+    // turn the pelvis + legs by a about the vertical; the spine winds back so the chest keeps the rig's facing
+    function lowerYaw(a) {
+      const Q = st.mixQ, W = LV.w, Hw = LV.hw.copy(Q[0]);
+      // original world rotations of the spine chain
+      W[J.Spine02].copy(Hw).multiply(Q[J.Spine02]); W[J.Spine01].copy(W[J.Spine02]).multiply(Q[J.Spine01]); W[J.Spine].copy(W[J.Spine01]).multiply(Q[J.Spine]);
+      Q[0].premultiply(LV.y.setFromAxisAngle(LV.Y, a));
+      let par = Q[0];
+      for (const [j, f] of SPINE_WIND) { const nw = LV.q.setFromAxisAngle(LV.Y, a * f).multiply(W[j]); const loc = LV.q2.copy(par).invert().multiply(nw); Q[j].copy(loc); par = W[j].copy(nw); }
+      L.yawQ = a;
     }
     // ---- the retarget: proxy (or mixer) -> Gefen joints; layer weights lw (1 = proxy)
     const footQ = new T.Quaternion(), yawQ = new T.Quaternion();
@@ -411,7 +523,8 @@ if ( hdCabOn > 0.0 ) {
       }
       // upper-body layers over the mocap: the proxy's upper body relative to ITS hips, re-based onto Gefen's mocap pelvis
       const rb = st.base;
-      if (!ret && anyRet) rb.copy(t.Wm[0]).multiply(geo.REFI[0]).multiply(t.q.copy(Qp[1]).invert()); else rb.identity();
+      // (the pelvis without the locomotion's lower-body turn: the upper layer keeps the rig's facing)
+      if (!ret && anyRet) rb.copy(t.Wm[0]).premultiply(t.q.setFromAxisAngle(t.Y, -((L && L.yawQ) || 0))).multiply(geo.REFI[0]).multiply(t.q.copy(Qp[1]).invert()); else rb.identity();
       for (let i = 0; i < n; i++) {
         const name = GJ[i], mp = MAP[name], p = geo.par[i];
         if (!mp || mp.foot) { if (ret) W[i].copy(W[p]).multiply(geo.RL[i]); else W[i].copy(t.Wm[i]); continue; }
@@ -573,7 +686,7 @@ if ( hdCabOn > 0.0 ) {
       st.mode = newMode; st.name = name; rig.pose = name; st.lw.fill(0);
       proxy.setPose(name, tt, k);
       if (loco) locomotion(name, tt, k, fresh);
-      else if (L) { L.lastName = name; L.spd *= 0.5; L.w.idle = 1; L.w.walk = L.w.run = 0; }
+      else if (L) { L.spd *= 0.5; L.w.idle = 1; L.back = L.crouch = L.yaw = 0; for (const n in L.cw) L.cw[n] = 0; }
       shadow.visible = proxy.shadow ? proxy.shadow.visible : true;
       rig._dirty = true; solve(); write();
       return rig;
@@ -581,7 +694,15 @@ if ( hdCabOn > 0.0 ) {
     rig.blendPose = (name, tt, k, w, mask) => {
       if (!proxy.blendPose) return rig;
       w = clamp(w === undefined ? 1 : w, 0, 1);
+      // a crouch ('kneel' on the legs) while he moves: the crouched walk cycle takes the legs (see locomotion), the static
+      // kneel only holds them as he slows to a stop
+      let lowW = 1;
+      if (L && L.info.crouch && st.mode === 'mix' && name === 'kneel' && mask === 'lower') {
+        L.crouchW = w; L.crouchAt = st.lastKey; lowW = 1 - smooth(0.25, 0.7, L.spd);
+        if (lowW <= 0.001) return rig;
+      }
       proxy.blendPose(name, tt || 0, k === undefined ? 1 : k, w, mask);
+      if (lowW < 1) w *= lowW;
       if (!mask && st.mode === 'mix' && w > 0 && name !== 'idle' && name !== 'walk' && name !== 'run') { /* whole body over the mocap */ }
       for (let i = 0; i < GJ.length; i++) {
         const nm = GJ[i];
