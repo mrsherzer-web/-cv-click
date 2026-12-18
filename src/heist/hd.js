@@ -408,7 +408,7 @@ if ( hdCabOn > 0.0 ) {
       let v = 0, th = L.th;
       const mv = Math.hypot(L.mvx, L.mvz);
       if (name !== 'idle') {
-        if (mv > 0.15 || now - L.movedAt < 1.0) {
+        if (mv > 0.15) {
           v = mv; L.src = 'ground';
           if (mv > 0.25) { const q = group.quaternion, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y), yw = Math.atan2(fx, fz);
             const lz = L.mvx * Math.sin(yw) + L.mvz * Math.cos(yw), lx = L.mvx * Math.cos(yw) - L.mvz * Math.sin(yw); th = Math.atan2(lx, lz); }
