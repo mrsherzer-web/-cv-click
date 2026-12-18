@@ -5540,10 +5540,14 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
   /* ---- mission 4: the RECORDED soundtrack. Each of the nine LA scores has a recorded loop under assets/m4/audio/ (an mp3 that holds
      [the loop's last 0.5 s][the loop][its first 0.5 s], so any window of `len` seconds from `ls` loops seamlessly whatever delay the
      decoder adds). music(name) plays the recording when it is decoded, the synth score otherwise:
-      - lazy: a file is fetched the first time its score is asked for (and the next score of the mission is fetched ahead, bytes only);
+      - lazy: a file is fetched the first time its score is asked for; once it is in, the next scores of the mission are fetched
+        ahead, bytes only, one at a time;
       - not decoded yet: up to REC_WAIT s of waiting (the old score is still fading out, so there is no silence), then the synth starts
-        and the recording crossfades over it (1.5 s) once it is ready; a file that fails (404, a decoder that refuses it) = the synth,
-        for the rest of the session, one request per file;
+        and the recording crossfades over it (1.5 s) once it is ready; a file that is not there (404) or that the decoder refuses =
+        the synth for the rest of the session; a network failure (offline, a 5xx) is tried again after 30 s or when the page is
+        back online;
+      - after a stopAll (the mission ended or was left) the decoded recordings and fetched bytes are let go after 60 s unless a
+        recorded score plays again (a quick restart keeps them);
       - memory: phones / the med and low tiers decode at 22.05 kHz and hold at most 2 decoded recordings, desktops 3 (least recently
         used that is not playing goes first); the compressed bytes of a file are dropped once it is decoded;
       - it runs into the same musOut as the synth: duck(), muffle(), the chapter-1 bus lowpass (and the shelf that answers it), the
@@ -5567,16 +5571,22 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     la_heist: ['la_air', 'la_fight'], la_air: ['la_war', 'la_chase'], la_war: ['la_orchid', 'la_air'], la_orchid: ['la_fight', 'la_heist'], la_dawn: [] };
   var REC_IL = [{ g: 0.66, f: 2400 }, { g: 0.8, f: 4200 }, { g: 0.85, f: 6500 }, { g: 1, f: 20000 }];   // musicIntensity -> level, lowpass
   // the cache outlives an audio context (AudioBuffers are not tied to one) and a stopAll (a second run of the mission starts at once)
-  var RC = { buf: {}, bytes: {}, used: {}, busy: {}, miss: {}, cbs: {}, off: false };
+  // miss[name]: true = the file is not there (404 / 410) or does not decode, for good; a number = a network failure at that
+  // time: the score is tried again after REC_RETRY ms or when the browser says it is back online.
+  // After a stopAll the cache is kept for REC_DROP ms (an instant restart), then let go unless a recording plays again.
+  var RC = { buf: {}, bytes: {}, used: {}, busy: {}, miss: {}, cbs: {}, off: false, dropT: 0 };
+  var REC_RETRY = 30000, REC_DROP = 60000;
+  try { window.addEventListener('online', function () { for (var k in RC.miss) if (RC.miss[k] !== true) delete RC.miss[k]; }); } catch (e) {}
+  function recDrop() { RC.dropT = 0; if (S && S.recs.some(function (r) { return !r.dead; })) return; RC.buf = {}; RC.bytes = {}; }
   function recLite() {
     try {
       if (window.Heist && Heist.q && Heist.q !== 'high') return true;
       return !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
     } catch (e) { return false; }
   }
-  function recOk(name) { return !RC.off && !!REC[name] && !RC.miss[name] && typeof fetch === 'function'; }
-  function recFail(name) {
-    RC.miss[name] = true; RC.busy[name] = false; delete RC.bytes[name];
+  function recOk(name) { var m = RC.miss[name]; if (m && m !== true && Date.now() - m > REC_RETRY) { delete RC.miss[name]; m = 0; } return !RC.off && !!REC[name] && !m && typeof fetch === 'function'; }
+  function recFail(name, net) {
+    RC.miss[name] = net ? Date.now() : true; RC.busy[name] = false; delete RC.bytes[name];
     var cbs = RC.cbs[name] || []; RC.cbs[name] = [];
     cbs.forEach(function (f) { try { f(false); } catch (e) {} });
   }
@@ -5587,14 +5597,15 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (RC.busy[name]) return;
     RC.busy[name] = 'fetch';
     var p;
-    try { p = fetch(REC[name].f); } catch (e) { recFail(name); return; }
-    p.then(function (r) { if (!r || !r.ok) throw new Error('no file'); return r.arrayBuffer(); })
+    var gone = false;
+    try { p = fetch(REC[name].f); } catch (e) { recFail(name, true); return; }
+    p.then(function (r) { if (!r || !r.ok) { gone = !!r && (r.status === 404 || r.status === 410); throw new Error('no file'); } return r.arrayBuffer(); })
       .then(function (ab) {
         if (!ab || ab.byteLength < 1024) throw new Error('empty');
         RC.bytes[name] = ab; RC.busy[name] = false;
         var cbs = RC.cbs[name] || []; RC.cbs[name] = [];
         cbs.forEach(function (f) { try { f(true); } catch (e) {} });
-      })['catch'](function () { recFail(name); });
+      })['catch'](function () { recFail(name, !gone); });          // a 404 is for good; a network error or a 5xx is tried again
   }
   function recEvict(keep) {                                // at most 2 (phones) / 3 decoded buffers; never one that is playing
     var cap = recLite() ? 2 : 3, playing = {}, names = [], i;
@@ -5616,7 +5627,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       if (RC.buf[name]) { if (then) then(true); return; }
       if (then) (RC.cbs[name] = RC.cbs[name] || []).push(then);
       if (RC.busy[name] === 'decode') return;
-      var ab = RC.bytes[name]; if (!ab) { recFail(name); return; }
+      var ab = RC.bytes[name]; if (!ab) { recFail(name, true); return; }
       RC.busy[name] = 'decode';
       recEvict(name);
       var a = AS(), ctx = null, lite = recLite();
@@ -5642,7 +5653,11 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
       } catch (e) { bad(); }
     });
   }
-  function recPrefetch(name) { (REC_NEXT[name] || []).forEach(function (n) { if (recOk(n) && !RC.buf[n] && !RC.bytes[n] && !RC.busy[n]) recFetch(n); }); }
+  // the next scenes' files, one at a time (called once the current score is in, so they never share its bandwidth)
+  function recPrefetch(name) {
+    var list = REC_NEXT[name] || [];
+    (function nx(i) { if (i >= list.length) return; var n = list[i]; if (recOk(n) && !RC.buf[n] && !RC.bytes[n] && !RC.busy[n]) recFetch(n, function () { nx(i + 1); }); else nx(i + 1); })(0);
+  }
   // a playing recording: src (looping) -> lp (intensity) -> ig (intensity level) -> fg (fades) -> musOut
   function recStart(name, t, fadeIn) {
     var c = S.ctx, R = REC[name], b = RC.buf[name], r = { name: name, rec: true, dead: false, stopAt: 0, I: S.musI, t0: t };
@@ -5711,12 +5726,12 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     if (name) {
       var fadeIn = S.tracks.length || S.recs.length ? fade * 0.6 : 0.4;
       if (recOk(name)) {
-        recPrefetch(name);
-        if (RC.buf[name]) S.cur = recStart(name, t + 0.05, fadeIn);
+        if (RC.dropT) { clearTimeout(RC.dropT); RC.dropT = 0; }
+        if (RC.buf[name]) { S.cur = recStart(name, t + 0.05, fadeIn); recPrefetch(name); }
         else {
           var s0 = S;
           S.cur = { name: name, ph: true, dead: false, stopAt: 0, until: t + (busy ? REC_WAIT : REC_WAIT * 0.7), fade: fade, fadeIn: fadeIn };
-          recLoad(name, function (ok) { recArrived(name, ok, s0); });
+          recLoad(name, function (ok) { recArrived(name, ok, s0); recPrefetch(name); });
         }
       } else S.cur = synthStart(name, t, fade);
     }
@@ -5784,6 +5799,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     S.tracks.forEach(function (tr) { retire(tr, t, 0.25); });
     S.recs.forEach(function (r) { recRetire(r, t, 0.25); });
     S.cur = null;
+    if (RC.dropT) clearTimeout(RC.dropT); RC.dropT = setTimeout(recDrop, REC_DROP); // the recordings let go of their memory if no score comes back soon
     if (S.mfx) { var f = S.mfx; [f.verbRet, f.dlyRet, f.choRet].forEach(function (g) { glide(g.gain, 0, t, 0.06); }); f.idleAt = t + 0.6; }
     // silence anything already scheduled ahead (stings, pops) and the sfx reverb tail
     var old = S.gen; glide(old.dry.gain, 0, t, 0.03); glide(old.verb.gain, 0, t, 0.03);
