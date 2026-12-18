@@ -946,6 +946,9 @@
     if (tg) { d = hyp(tg.x - P.x, tg.z - P.z); if (tg.kind === 'gate') y = tg.y - 2; else if (tg.kind === 'hover') y = tg.y - 1.5; else if (tg.kind === 'padHover') y = tg.y + 6;
       else if (tg.kind === 'pad') { y = tg.y + (d < tg.r * 2 ? 9 : 16); land = d < tg.r * 2; } else if (tg.kind === 'zone') y = tg.y + ly + (d < 30 ? 6 : 14);
       else if (tg.kind === 'obj' && d < 800 && !S.slAttached) y = tg.y + 4; }   // (g5) a near objective point (a convoy, a nest: the marker sits ~20 m over them): its height, so they stay in the sight
+    // (g5) the objective is a gun position the guns cannot see (a taller tower stands between): climb in steps until they can
+    if (tg && tg.kind === 'obj' && y !== null && d < 600) { let ge = null, gd = 45; for (const e of S.ground) { if (!e.alive || !e.hostile) continue; const q = hyp(e.x - tg.x, e.z - tg.z); if (q < gd) { gd = q; ge = e; } }
+      if (ge !== S.losE) { S.losE = ge; S.losNo = 0; S.losUp = 0; } if (ge) { S.losNo = losTo(ge) ? 0 : (S.losNo || 0) + dt; if (S.losNo > 2) { S.losNo = 0; S.losUp = Math.min(100, (S.losUp || 0) + 20); } y += S.losUp || 0; } }
     // (g5) no ring / pad to fly: a gun on a roof ahead is shot from above it (from below, its own roof edge eats the bullets)
     if (y === null || (tg && tg.kind === 'obj')) { const th = frontThreat(480, 0.9, 'alt'); if (th && !th.air) { y = Math.max(y === null ? -1e9 : y, th.y + 24); } }
     // (g5) a dogfight: with nothing else to fly to, the height follows the nearest hostile aircraft (a little under it, where the guns
@@ -1277,6 +1280,10 @@
     const h = rayEnts(ox, oy, oz, dx, dy, dz, best, isPlayer ? 0.6 : 0.2); S.stats.shots += isPlayer ? 1 : 0;
     const hx = ox + dx * best, hy = oy + dy * best, hz = oz + dz * best;
     if (h) { const e = h.ent, f = h.fig; if (isPlayer) S.stats.hits++; hurtEnt(e, WP.dmg * (isPlayer ? 1 : 0.8) * (e.kind === 'nest' ? 1.2 : 1), isPlayer ? 'player' : 'gunner', f, hx, hy, hz); if (fx && (g.n % 3 === 0)) fx.impact(e.air || e.veh ? 'metal' : 'body', hx, hy, hz, -dx, -dy, -dz, 0.8); if (isPlayer) S.hud.hitM = 0.12; }
+    // (g5) relaxed / normal: rounds that strike the roof edge / sandbags right in front of a ground position still wear it down
+    // (a novice hovering a little low over a roof nest poured fire into its parapet for minutes and never scored)
+    if (!h && mat && LV.magnet > 0 && (isPlayer || g === S.gunA || g === S.gunG)) { const rr = LV.magnet > 0.1 ? 4.5 : 3; let ce = null, cd = rr; for (const e of S.ground) { if (!e.alive || !e.hostile || e.figs) continue; const d = hyp(hx - e.x, hy - e.y - (e.cy || 1), hz - e.z); if (d < cd) { cd = d; ce = e; } }
+      if (ce) hurtEnt(ce, WP.dmg * 0.6 * (isPlayer ? 1 : 0.8), isPlayer ? 'player' : 'gunner', null, hx, hy, hz); }
     else if (mat && fx) { if (g.n % 3 === 0) fx.impact(mat, hx, hy, hz, nx, ny, nz, 1); else if (g.n % 3 === 1) fx.burst(mat === 'water' ? 'water' : 'dust', hx, hy, hz, { n: 1, dir: [nx, ny, nz], speed: 3, size: mat === 'water' ? 1.4 : 0.9, life: 0.6 }); }
     if (fx && g.n % 2 === 0) fx.tracer(ox, oy, oz, hx, hy, hz, { color: isPlayer ? '#ffcf7a' : '#ffc06a', speed: 900, width: 0.07 });
     if (fx && g.n % 4 === 0) { fx.flash(ox, oy, oz, { color: '#ffb35a', power: 0.7, life: 0.05 }); if (g.rig && g.rig !== S.rig.chin) fx.burst('shell', ox - dx * 0.6, oy - 0.2, oz - dz * 0.6, { n: 1, speed: 2.5, size: 0.04, life: 1.2 }); }
