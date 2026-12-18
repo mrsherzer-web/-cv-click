@@ -521,7 +521,7 @@
     walk(W, A, dt, cam, sp) {
       const H = W.H, mv = H.moveInput(), mag = Math.min(1, mv.mag);
       const run = mag > 0.05 && (H.key('ShiftLeft', 'ShiftRight') || (!mv.keys && Input.touchMode && mag > 0.97));
-      const v = (run ? (sp && sp.run || 4.6) : (sp && sp.walk || 1.55)) * Math.min(1, mag * 1.15);
+      const v = H.footSpeed(mv, sp && sp.walk || 1.55, sp && sp.run || 4.6, run);
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
       let wx = fx * -mv.y + rx * mv.x, wz = fz * -mv.y + rz * mv.x; const wl = Math.hypot(wx, wz); if (wl > 1e-3) { wx /= wl; wz /= wl; }
       const k = 1 - Math.exp(-9 * dt), tvx = wl > 1e-3 ? wx * v : 0, tvz = wl > 1e-3 ? wz * v : 0;

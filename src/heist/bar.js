@@ -1301,7 +1301,7 @@ const HBar = {
     const H = this.H, C = this.C, cam = H.cam, e = HX.clamp(A.buzz, 0, 1.2);
     const mv = H.moveInput(), mag = Math.min(1, mv.mag);
     const run = mag > 0.05 && (H.key('ShiftLeft', 'ShiftRight') || (!mv.keys && Input.touchMode && mag > 0.97));
-    const sp = (run ? C.RUN : C.WALK) * (1 - e * 0.12) * Math.min(1, mag * 1.15);
+    const sp = H.footSpeed(mv, C.WALK, C.RUN, run) * (1 - e * 0.12);
     const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
     let wx = (fx * -mv.y + rx * mv.x), wz = (fz * -mv.y + rz * mv.x); const wl = Math.hypot(wx, wz); if (wl > 1e-3) { wx /= wl; wz /= wl; }
     if (e > 0.05 && wl > 1e-3) { const sw = (Math.sin(this.S.t * 1.3) * 0.7 + Math.sin(this.S.t * 0.53 + 1) * 0.5) * e * 0.32; const c = Math.cos(sw), s = Math.sin(sw); const tx = wx * c - wz * s; wz = wx * s + wz * c; wx = tx; }

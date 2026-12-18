@@ -1458,6 +1458,11 @@
       if (I.roll && a.rollT <= 0 && !a.down && a.stag <= 0 && T_ - (a.rollEnd || -9) > 0.25 && a.grounded) { let dx = wx, dz = wz; if (wl < 0.2) { dx = fx_; dz = fz_; } else { dx /= Math.min(1, wl) || 1; dz /= Math.min(1, wl) || 1; const l2 = hyp(dx, dz); dx /= l2; dz /= l2; }
         if (!tryVault(a, dx, dz)) { a.rollT = 0.62; a.rollX = dx; a.rollZ = dz; a.aiming = false; a.reloadT > 0 && (a.reloadT += 0.2); emit('roll', a); SND.at('whoosh', a.x, a.y + 0.5, a.z, 0.5); } }
       let speed = a.down ? 0.95 : S.peace ? (a.sprint ? 5.6 : 3.3) : a.crouch && a.coverK < 0.5 ? 2.4 : a.aiming ? 2.7 : a.sprint ? 6.5 : 4.7; if (d && !S.peace) speed *= d.move || 1; if (a.stag > 0) speed *= 0.3; if (a.meleeT > 0) speed *= 0.5; if (a.id === 'ido') speed *= 1.05;
+      // the touch stick: speed follows the thumb. The inner half walks / jogs as before (normal speed x deflection), the outer half
+      // ramps on to the sprint speed (full stick = today's top speed); the sprint STATE (enemy sight, camera, FOV) still needs the outer edge
+      if (touch && !a.down && !a.aiming && !(a.crouch && a.coverK < 0.5) && mag > 0.05) { const base = S.peace ? 3.3 : 4.7, top = S.peace ? 5.6 : 6.5;
+        const ok = !I.aim && !(I.fire && !S.peace) && a.stag <= 0 && a.reloadT <= 0, fwd = clamp((I.mz / mag - 0.4) / 0.25, 0, 1), u = clamp((mag - 0.5) / 0.5, 0, 1);
+        speed = base + (ok ? (top - base) * fwd * u * Math.sqrt(u) / mag : 0); if (d && !S.peace) speed *= d.move || 1; if (a.stag > 0) speed *= 0.3; if (a.meleeT > 0) speed *= 0.5; if (a.id === 'ido') speed *= 1.05; }
       if (S.focusT > 0 && S.H.timeScale < 1) speed *= 1.5;
       if (a.rollT > 0) { a.rollT -= dt; const u = 1 - a.rollT / 0.62, v = lerp(8.2, 3.6, u); a.vx = a.rollX * v; a.vz = a.rollZ * v; if (a.rollT <= 0) { a.rollEnd = T_; a.h = Math.atan2(a.rollX, a.rollZ); } }
       else { const k = 1 - Math.exp(-(mag > 0.05 ? 13 : 16) * dt); a.vx += (wx * speed - a.vx) * k; a.vz += (wz * speed - a.vz) * k; }
