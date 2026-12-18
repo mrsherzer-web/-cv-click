@@ -798,7 +798,7 @@
   const QS = { // per tier: what is drawn how far
     high: { tileR: 2600, treeR: 1100, palmR: 2200, carR: 420, cars: 90, city: 2048, lite: 1024, hillF: 12.5, hill: 25, hillFar: 50, near: 260, people: true, nearR: 230 },
     med: { tileR: 1800, treeR: 600, palmR: 1500, carR: 300, cars: 36, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
-    low: { tileR: 1250, treeR: 420, palmR: 950, carR: 200, cars: 16, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
+    low: { tileR: 1250, treeR: 320, palmR: 950, carR: 200, cars: 16, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
   };
   const qs = () => QS[R.q] || QS.high;
   // the tiling noise (R coarse, G medium, B fine, A cells): 256 x 256, repeat, mipmapped
@@ -1840,7 +1840,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
-    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 420) ** 2;   // low 420 m: the stacks are ~80k tris (sky4 budget fix)
+    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 370) ** 2;   // low 370 m: the stacks are ~80k tris (sky4 budget fix; 420 m let the escape's wash leg reach 351k)
       if (R.yardSc.userData.cs !== cs) { R.yardSc.userData.cs = cs; R.yardSc.traverse(o => { if (o.isMesh) o.castShadow = cs; }); } }
     // the fix round's small dressing: Sunny's lot (~7 draws) and the wash's tags + debris (1 + 2-4) are not drawn from far away
     if (R.lotSc) { const c = R.lotSc.userData.c; R.lotSc.visible = (cx - c[0]) ** 2 + (cz - c[1]) ** 2 < (R.q === 'high' ? 1000 : R.q === 'med' ? 650 : 450) ** 2; }
