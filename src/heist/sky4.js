@@ -1045,6 +1045,7 @@
     if (J.convoy.st !== 'done') { K.ents.garage = fl.friend({ kind: 'point', at: [GAR.x, K.world.ground(GAR.x, GAR.z), GAR.z], hp: 2600 * garK(), r: 14, cy: 3, tag: 'garage' }); K.flags.friendHp_garage = 1; if (J.convoy.st === 'rolling') { J.convoy.st = 'wait'; convoyRoll(); } }
   }
   // (g5) the garage's armour by level (relaxed x2.5, normal x1.5): the convoy job is a defence with a clock in it
+  const airK = () => { const l = window.HFly && HFly.level; return l === 'relaxed' ? 0.55 : l === 'normal' ? 0.8 : 1; };   // (g5) the must-kill helicopters of the escape (with the POD under her) are softer on relaxed / normal
   const garK = () => { const l = window.HFly && HFly.level; return l === 'relaxed' ? 2.5 : l === 'normal' ? 1.5 : 1; };
   function freewayNodes(x0, x1) {
     const rd = K.world.roads; if (!rd || !rd.nodes) return []; const out = [];
@@ -1452,7 +1453,7 @@
   ES.run.canyon = function* (how) {
     const fl = F(), gh = GHv(); diff('pod'); music('la_chase', 1); K.podAt = fl.sling.hp; K.extra = null;
     // the Gardeners lift off the club after them
-    for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: gh.x + 70 * s, y: gh.y + 40, z: gh.z + 60, h: 0 }, ai: 'hunt', hp: 360, tag: 'gcy', faction: 'gardener' });
+    for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: gh.x + 70 * s, y: gh.y + 40, z: gh.z + 60, h: 0 }, ai: 'hunt', hp: Math.round(360 * airK()), tag: 'gcy', faction: 'gardener' });
     if (how !== 'retry' && !(how === 'start' && K.o.titled)) card('sk_esCard', 'sk_esCardSub', 4);   // opts.titled: the story's own card named this already
     yield* film('escape', 10, filmEscape, [['sunny', 'sk_x1', R], ['ido', 'sk_x2'], ['director', 'sk_x3', R], ['dolev', 'sk_x4']]);
     if (!legResume('canyon', how)) { tip('sink', 8); talk([['sunny', 'sk_x5', R], ['hadar', 'sk_x6'], ['gardener', 'sk_x7', R], ['gefen', 'sk_x8']]); }
@@ -1475,7 +1476,7 @@
     if (!legResume('towers', how)) talk([['sunny', 'sk_tw1', R], ['queen', 'sk_tw2', R], ['ido', 'sk_tw3'], ['queen', 'sk_tw4', R]]);
     yield* gatesRun('sk_o_towers', ROUTE.towers, 'tw', (g, quiet) => {
       if (g === 2) { gangs(); if (!quiet) talk([['yoav', 'sk_tw5'], ['nehorai', 'sk_tw6']]); }
-      if (g === 4) { for (const s of [-1, 1]) fl.air({ kind: 'cobra2', at: { x: 260, y: 190, z: -60 + 90 * s, h: -PI / 2 }, ai: 'hunt', hp: 300, tag: 'qwing', faction: 'cobra' }); if (!quiet) talk([['hadar', 'sk_tw7'], ['dolev', 'sk_tw8'], ['gefen', 'sk_tw9']], { clear: true }); }
+      if (g === 4) { for (const s of [-1, 1]) fl.air({ kind: 'cobra2', at: { x: 260, y: 190, z: -60 + 90 * s, h: -PI / 2 }, ai: 'hunt', hp: Math.round(300 * airK()), tag: 'qwing', faction: 'cobra' }); if (!quiet) talk([['hadar', 'sk_tw7'], ['dolev', 'sk_tw8'], ['gefen', 'sk_tw9']], { clear: true }); }
     }, how);
     yield* clearAir('sk_o_towers', 'qwing', 'sk_o_cobL', []);
     talk([['sunny', 'sk_tw10', R]], { clear: true });
@@ -1513,7 +1514,7 @@
     if (!K.dirBeaten) {
       yield* gatesRun('sk_o_port', ROUTE.port, 'po');
       // the Director's gunship rises from behind GOLDEN PELICAN's bridge
-      const d = fl.air({ kind: 'director', at: { x: 500, y: 26, z: 3245, h: PI }, ai: 'flee', hostile: false, hp: 2200, tag: 'dir', faction: 'gardener', speed: 20, path: [[500, 80, 3150]] });
+      const d = fl.air({ kind: 'director', at: { x: 500, y: 26, z: 3245, h: PI }, ai: 'flee', hostile: false, hp: Math.round(2200 * airK()), tag: 'dir', faction: 'gardener', speed: 20, path: [[500, 80, 3150]] });
       K.dir = d; K.dirTaken = false; K.salvo = { t: 4, st: 'idle' }; dirBeam();
       yield* film('director', 9, filmDirector, [['director', 'sk_dr1', R], ['hadar', 'sk_dr2'], ['director', 'sk_dr3', R], ['ido', 'sk_dr4']]);
       d.path = null; d.ai = 'boss'; d.hostile = true; if (d.y < 70) d.y = 70;
@@ -1526,9 +1527,9 @@
       while (!K.dirTaken) {
         const ph = K.flags.phase_dir || 1;
         if (ph !== lastPh) { lastPh = ph; if (ph > (K.dirKeep || 1)) { K.dirKeep = ph; subCp('dir' + ph); }
-          if (ph === 2) { for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: 430 + 260 * s, y: 120, z: 3350, h: PI }, ai: 'hunt', hp: 300, tag: 'desc', faction: 'gardener' }); talk([['director', 'sk_dr6', R], ['dolev', 'sk_dr7']], { clear: true }); }
+          if (ph === 2) { for (const s of [-1, 1]) fl.air({ kind: 'gardener', at: { x: 430 + 260 * s, y: 120, z: 3350, h: PI }, ai: 'hunt', hp: Math.round(300 * airK()), tag: 'desc', faction: 'gardener' }); talk([['director', 'sk_dr6', R], ['dolev', 'sk_dr7']], { clear: true }); }
           if (ph === 3) { K.salvo.st = 'idle'; K.salvo.t = 2; talk([['director', 'sk_dr8', R], ['yoav', 'sk_dr9']], { clear: true }); } }
-        K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; const ls = [{ t: tx('sk_o_dirL') + ' · ' + Math.max(0, Math.round((d.alive ? d.hp / d.maxHp : 0) * 100)) + '%' }]; if (ph >= 2) ls.push({ t: tx('sk_o_gardL', { n: fl.count('desc') }), done: fl.count('desc') === 0 }); escObj('sk_o_port', [], ls); }
+        K.objT2 = (K.objT2 || 0) - K.dt; if (K.objT2 <= 0) { K.objT2 = 0.4; const ls = [{ t: tx('sk_o_dirL') + ' · ' + Math.max(0, Math.round((d.alive ? d.hp / d.maxHp : 0) * 100)) + '%' }]; if (ph >= 2) ls.push({ t: tx('sk_o_gardL', { n: fl.count('desc') }), done: fl.count('desc') === 0 }); if (d.alive) ls.mark = [Math.round(d.x), Math.round(d.y), Math.round(d.z)]; escObj('sk_o_port', [], ls); }   // (g5) the marker rides on the Director (before: none, and a first-timer lost him over the port)
         if (!talking() && K.time - K.lastLineT > 15) { const l = BOSS_BANTER[(K.flags.bant = ((K.flags.bant || 0) + 1)) % BOSS_BANTER.length]; talk([l]); }
         yield;
       }
@@ -1663,7 +1664,8 @@
   /* ======================================================================= test hooks */
   SK.goto = function (seg, cp) {
     if (K && K.flyOpen && K.seg === seg) { const s = SEGS[seg]; if (s.cps.indexOf(cp) < 0) return false; if (K.failed) { K.failed = null; K.autoRetry = 0; ui.card(null); try { F().freeze(false); F().hud(true); } catch (e) {} }
-      if (seg === 'airwar' && cp === 'jobs' && !K.jobsSaved) K.jobsSaved = newJobs(); goCp(cp, 'jump'); return true; }
+      if (seg === 'airwar') K.jobsSaved = cp === 'jobs' ? newJobs() : null; K.cyKeep = 0; K.winchKeep = 0; K.legKeep = null; K.dirKeep = 1; K.gateKeep = 0;   // a jump starts the checkpoint fresh (no sub-checkpoint of an earlier try)
+      goCp(cp, 'jump'); return true; }
     const o = Object.assign({}, K ? K.o : {}, { seg, cp }); const H = K ? K.H : HEIST(); return SK.open(H, o);
   };
   SK.win = function () {

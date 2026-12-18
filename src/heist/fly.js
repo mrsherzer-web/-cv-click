@@ -790,9 +790,9 @@
      hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
      (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the damage of a rotor touch under the fatal speed), gunK (x the damage our own guns and rockets do), avoid (0..1: slow before a tower ahead, slide along a wall), nose (rad: a hostile this close to the nose pulls it on when the turn is let go), vmax (x the stick's top speed) */
   const LEVELS = {
-    relaxed: { gunK: 1.5, scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32, vmax: 0.6 },
-    normal: { gunK: 1.2, scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14, vmax: 0.85 },
-    ace: { gunK: 1, scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0, vmax: 1 },
+    relaxed: { gunK: 1.5, scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.12, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3, avoid: 1, nose: 0.32, vmax: 0.6, airRad: 0.55 },
+    normal: { gunK: 1.2, scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.06, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65, avoid: 0.5, nose: 0.14, vmax: 0.85, airRad: 0.8 },
+    ace: { gunK: 1, scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1, avoid: 0, nose: 0, vmax: 1, airRad: 1 },
   };
   F.LEVELS = LEVELS;
   let LV = LEVELS.relaxed; F._level = 'relaxed';
@@ -936,9 +936,9 @@
     if (y === null || (tg && tg.kind === 'obj')) { const th = frontThreat(480, 0.9, 'alt'); if (th && !th.air) { y = Math.max(y === null ? -1e9 : y, th.y + 24); } }
     // (g5) a dogfight: with nothing else to fly to, the height follows the nearest hostile aircraft (a little under it, where the guns
     // reach it); a keyboard or stick pilot has no other way to get level with a helicopter 80 m above
-    if (y === null && !S.slAttached) { let a = null, ad = 900; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const dd = hyp(e.x - P.x, e.z - P.z); if (dd < ad) { ad = dd; a = e; } }
+    if (y === null) { let a = null, ad = 900; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const dd = hyp(e.x - P.x, e.z - P.z); if (dd < ad) { ad = dd; a = e; } }
       // she keeps herself 15-40 m over us, so following her all the way is a climb without end: at most 45 m over where the fight began
-      if (a) { if (S.airBase == null) S.airBase = P.y; y = Math.min(a.y - 3, S.airBase + 45); } else S.airBase = null; }
+      if (a) { if (S.airBase == null) S.airBase = P.y; y = Math.min(a.y - 3, S.airBase + (S.slAttached ? 60 : 45)); } else S.airBase = null; }   // (g5) with a load on too: the escape's escorts are fought with the POD under her
     S.altT = (S.altT || 0) - dt;
     if (S.altT <= 0) { S.altT = 0.25; const h = spd > 3 ? Math.atan2(V.x, V.z) : S.h, l = Math.max(45, spd * 3 + 25);
       S.altAhead = lineClear(P.x, P.z, P.x + Math.sin(h) * l, P.z + Math.cos(h) * l, 0); S.altUnder = groundClear(P.x, P.z, 0); S.altLook = l; }
@@ -1010,7 +1010,11 @@
     else if (S.hand && S.wallD > 0 && F.assist > 0 && !c.land) { const cm = hyp(cvx, cvz); if (cm > 1 && (cvx * V.x + cvz * V.z) > 0) { const vc = Math.sqrt(2 * 5.5 * Math.max(0, S.wallD - 14)), tv = spd > vc ? Math.max(0, vc - 2 * (spd - vc)) : vc; if (cm > tv) { cvx *= tv / cm; cvz *= tv / cm; } } }
     const dk = FM.drag1 + FM.drag2 * spd; let ax = (cvx - V.x) * FM.kv + V.x * dk, az = (cvz - V.z) * FM.kv + V.z * dk;
     if (S.slAttached) { ax -= S.slFx * 0.8; az -= S.slFz * 0.8; }
-    const amax = G9 * Math.tan(FM.tilt), am = hyp(ax, az); if (am > amax) { ax *= amax / am; az *= amax / am; }
+    let amax = G9 * Math.tan(FM.tilt); const am = hyp(ax, az);
+    // (g5) the climb comes first: when the disc is at full thrust and the wanted climb is not met (a heavy load at full speed), the
+    // tilt gives way so the thrust lifts (before, a stick held forward with the POD on sank NESHER under a ring 60 m up)
+    if (F.assist > 0 && !S.grounded && S.vNeed > G9 && S.tcapL > 0) { const amV = Math.sqrt(Math.max(0, S.tcapL * S.tcapL - S.vNeed * S.vNeed)); if (amV < amax) amax = Math.max(G9 * 0.12, amV); }
+    if (am > amax) { ax *= amax / am; az *= amax / am; }
     let pitD = Math.atan2(ax * sh + az * ch, G9), rolD = Math.atan2(-(ax * ch - az * sh), G9);
     // a coordinated bank into the turn at speed (looks right; the alignment above does the turning)
     rolD += clamp(Math.atan2(-S.yawV * spd * 0.85, G9) * 0.9, -FM.bankMax, FM.bankMax) * sat(spd / 15);
@@ -1045,6 +1049,7 @@
     const eff = 1 + 0.12 * sstep(6, 22, spd) + 0.15 * sat(1 - S.agl / (1.6 * FM_R()));
     const rk = S.rpm > 0.6 ? ((S.rpm - 0.6) / 0.4) * ((S.rpm - 0.6) / 0.4) : 0, tcap = FM.tmax * G9 * eff * rk * (0.85 + 0.15 * sat(S.hp * 2.5)); // damage costs a little power, never so much that a loaded NESHER cannot hover (no soft-lock)
     let avN = (vs - V.y) * FM.kz + G9; if (S.slAttached) avN -= S.slFy * 0.9;
+    S.vNeed = avN; S.tcapL = tcap * 0.97;
     let aT = clamp(avN / Math.max(0.45, up.y), 0, tcap); if (S.dead) aT *= 0.25;
     S.torque = sat(aT / (FM.tmax * G9 * 0.82)); S.coll = sat(aT / (FM.tmax * G9)); S.liftK = sat(aT * up.y / G9);
     // integrate
@@ -1476,7 +1481,7 @@
     if (!hostile && mode !== 'flee') { // idle: circle where it is
       e.orbA += dt * 0.2; vx = Math.cos(e.orbA) * 20; vz = Math.sin(e.orbA) * 20; }
     else if (mode === 'hunt') {
-      const rad = e.ai === 'boss' && e.phase === 3 ? 120 : e.rad;
+      const rad = e.ai === 'boss' && e.phase === 3 ? 120 : e.ai === 'boss' ? e.rad : e.rad * (LV.airRad || 1);   // (g5) relaxed / normal: the hunters circle closer (a first-timer cannot chase one 250 m out)
       if (e.brk > 0) { e.brk -= dt; const l = hyp(e.vx, e.vz) || 1; vx = e.vx / l * sp; vz = e.vz / l * sp; vy = 6; }
       else if (dh > rad + 380) { vx = dx / dh * sp; vz = dz / dh * sp; faceX = dx; faceZ = dz; }
       else { e.orbA += dt * (0.16 + 0.1 * Math.sin(S.time * 0.13 + e.id)) * (e.id % 2 ? 1 : -1); const tx = P.x + Math.sin(e.orbA) * rad, tz = P.z + Math.cos(e.orbA) * rad, ex = tx - e.x, ez = tz - e.z, el = hyp(ex, ez) || 1;
