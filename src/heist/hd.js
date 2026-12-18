@@ -15,8 +15,8 @@
  *      (lazy, like the mission-2 rigs), dispose() }
  *    Every name in HModels.POSES works: 'idle' 'walk' 'run' play the mocap clips by his TRUE ground speed (how far
  *    rig.group moved since the last frame; a rig held in place falls back to the walk / run speed scaled by k): a ladder
- *    stroll -> walk -> jog -> run -> fast blended by speed on one shared phase (every clip starts at the left heel strike),
- *    play rate within +-15% and the rest taken up by stride (leg IK), the lower body turned toward the travel direction
+ *    stroll -> walk (brisk up to 2.35 m/s) -> jog -> run -> fast blended by speed on one shared phase (every clip starts at the
+ *    left heel strike), a speed off the clip's own shared by play rate and stride (leg IK), the lower body turned toward the travel direction
  *    (the spine winds back), a backward set past ~110 deg, the crouch clip under blendPose('kneel', .., 'lower'), and a
  *    stop finishes the step in progress. The calibration (speed, cycle) lives in gefen_anim.glb's scene extras (loco).
  *    Every other pose drives the hidden proxy with the stock
@@ -380,10 +380,10 @@ if ( hdCabOn > 0.0 ) {
     }
     // ---- locomotion: the gait follows the TRUE ground speed (groundVel: the group's own displacement), not the caller's t.
     // The caller's t / k only matter for an in-place shot (the group deliberately not moved): 'walk' = a walk, 'run' = a run.
-    // A ladder of mocap cycles (stroll 1.1, walk 1.45, jog 2.9, run 5.0, fast 5.9 m/s), neighbours blended by speed, phase-
-    // synced (every cycle starts at the left heel strike, so one phase drives them all); the play rate stays within about
-    // +-15 % of the clips' own and the rest is taken by the stride (the feet reach further / shorter, leg IK; the hips drop
-    // when a leg runs out of reach), so a planted foot stays put. Direction: the lower body turns toward the motion (up to
+    // A ladder of mocap cycles (stroll 1.1, walk 1.45 (brisk up to 2.35), jog 2.9, run 5.0, fast 5.9 m/s), neighbours blended by
+    // speed, phase-synced (every cycle starts at the left heel strike, so one phase drives them all); a speed off the clips' own
+    // is shared between the play rate and the stride (the feet reach further / shorter, leg IK; the hips drop when a leg runs
+    // out of reach), so a planted foot stays put. Direction: the lower body turns toward the motion (up to
     // 75 deg, the spine winds back so the chest keeps the facing); further back than ~110 deg the backward walk plays.
     // A 'kneel' lower layer while moving (HGun's crouch) becomes the crouched walk. Starting / stopping eases the speed and
     // the step in progress is finished before the idle takes over.
@@ -395,7 +395,8 @@ if ( hdCabOn > 0.0 ) {
     function ladderW(v, out) {
       const I = L.info, Ln = I.ladder; for (const n of Ln) out[n] = 0;
       if (!Ln.length) return;
-      const lo = (n) => I[n].v * 0.87, hi = (n) => I[n].v * 1.15;
+      // a walk stretches up to a brisk 2.35 m/s before the jog takes over (people walk that fast; a jog below ~2.4 reads as a shuffle)
+      const lo = (n) => I[n].v * 0.87, hi = (n) => (n === 'walk' ? Math.max(I[n].v * 1.15, 2.35) : I[n].v * 1.15);
       if (v <= lo(Ln[0])) { out[Ln[0]] = 1; return; }
       for (let i = 0; i < Ln.length; i++) {
         const a = Ln[i], b = Ln[i + 1];
@@ -439,11 +440,10 @@ if ( hdCabOn > 0.0 ) {
       let vb = 0, Tb = 0, sum = 0;
       for (const n of I.names) { if (n === 'idle') continue; L.cw[n] += (L.tw[n] - L.cw[n]) * ez(10); sum += L.cw[n]; }
       for (const n of I.names) { if (n === 'idle' || sum <= 0) continue; vb += I[n].v * L.cw[n] / sum; Tb += I[n].T * L.cw[n] / sum; }
-      // 3. rate + stride: r = how much faster than the blended clips' own speed; up to +-15 % in the rate, the rest in the stride
+      // 3. rate + stride: r = how much faster than the blended clips' own speed, shared like a person does it (a faster walk / run
+      // is both quicker steps and longer ones): about half in the rate, half in the stride; the stride within 0.45..1.45
       const r = vb > 0 ? Math.max(sp, 0.05) / vb : 1;
-      let p = clamp(r, 0.87, 1.15), s = r / p;
-      if (s !== 1) { const x = Math.pow(s, 0.6); p *= x; s /= x; } // beyond the +-15 %: 60 % more rate, 40 % more stride
-      s = clamp(s, 0.45, 1.45);
+      let s = clamp(Math.pow(r, 0.45), 0.45, 1.45), p = r / s;
       L.rate = p; L.str += (s - L.str) * ez(10);
       // the phase: by speed; stopping, the step in progress is finished (to the next heel strike of either foot)
       if (Tb > 0) {
