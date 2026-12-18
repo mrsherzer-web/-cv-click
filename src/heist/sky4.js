@@ -1720,7 +1720,7 @@
     sk_l5: ['אני על המקלע הימני! תעלה, אני מטפל בהם!', "I'm on the right gun! Go up, I've got them!"],
     /* ---- takeoff: the course */
     sk_g1: ['יפה. עכשיו האף: הוא הולך אחרי העכבר. W קדימה. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. Now the nose: it follows your mouse. W flies forward. First ring: straight ahead, down past the tower.'],
-    sk_g1S: ['יפה. עכשיו טסים: קדימה זה מהירות, ימינה ושמאלה מסובבים את האף. את הגובה הוא שומר לבד. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. Now fly: forward is speed, left and right turn the nose. He keeps the height by himself. First ring: straight ahead, down past the tower.'],
+    sk_g1S: ['יפה. עכשיו טסים: קדימה זה מהירות, ימינה ושמאלה מסובבים את האף. את הגובה נשר שומר לבד. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. Now fly: forward is speed, left and right turn the nose. NESHER holds the height by itself. First ring: straight ahead, down past the tower.'],
     sk_g1T: ['יפה. הג׳ויסטיק השמאלי טס, גרירה בצד ימין מסובבת את המבט. טבעת ראשונה: ישר, למטה, ליד המגדל.', 'Nice. The left stick flies, a drag on the right side turns your view. First ring: straight ahead, down past the tower.'],
     sk_g2: ['אחי, אני טס. אני ממש טס.', "Bro, I'm flying. I'm actually flying."],
     sk_g3a: ['עכשיו למטה, לאורך הרחוב. שיפט מוריד. אל תמהר, הגשר מחכה לך.', "Now down, along the street. Shift sinks you. No rush, the bridge will wait."],
