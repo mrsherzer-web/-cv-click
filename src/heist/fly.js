@@ -908,6 +908,9 @@
       else if (tg.kind === 'pad') { y = tg.y + (d < tg.r * 2 ? 9 : 16); land = d < tg.r * 2; } else if (tg.kind === 'zone') y = tg.y + ly + (d < 30 ? 6 : 14); }
     // (g5) no ring / pad to fly: a gun on a roof ahead is shot from above it (from below, its own roof edge eats the bullets)
     if (y === null || (tg && tg.kind === 'obj')) { const th = frontThreat(480, 0.9, 'alt'); if (th && !th.air) { y = Math.max(y === null ? -1e9 : y, th.y + 24); } }
+    // (g5) a dogfight: with nothing else to fly to, the height follows the nearest hostile aircraft (a little under it, where the guns
+    // reach it); a keyboard or stick pilot has no other way to get level with a helicopter 80 m above
+    if (y === null && !S.slAttached) { let a = null, ad = 900; for (const e of S.air) { if (!e.alive || !e.hostile) continue; const dd = hyp(e.x - P.x, e.z - P.z); if (dd < ad) { ad = dd; a = e; } } if (a) y = a.y - 3; }
     S.altT = (S.altT || 0) - dt;
     if (S.altT <= 0) { S.altT = 0.25; const h = spd > 3 ? Math.atan2(V.x, V.z) : S.h, l = Math.max(45, spd * 3 + 25);
       S.altAhead = lineClear(P.x, P.z, P.x + Math.sin(h) * l, P.z + Math.cos(h) * l, 0); S.altUnder = groundClear(P.x, P.z, 0); S.altLook = l; }
@@ -1081,14 +1084,17 @@
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 6 + (imp | 0), dir: [nx, 0.4, nz], spread: 0.8, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, nx, 0, nz, 1.2); }
     sfx('heliHit', { x, y, z, intensity: Math.min(1, imp / 16) });
     if (imp > LV.wall) { crash('wall'); return; }   // (g5) a fatal wall hit by level (ace 26 m/s)
-    damage(Math.max(0, imp - 4) * 0.025, 'wall', x, y, z);
+    damage(soft(Math.max(0, imp - 4) * 0.025, imp), 'wall', x, y, z);
     if (S.time - S.crashSayT > 6 && imp > 8) { S.crashSayT = S.time; say(pilotId(), pick('fl_p_crash'), { bark: true }); }
     S.stats.bumps++;
   }
+  // (g5) a slow scrape or bump (under 12 m/s) cannot take the hull below the level's floor (relaxed 25 %, normal 10 %): a novice who
+  // rubs a tower for a while gets sparks and a warning, not a crash. A fast hit still costs what it costs.
+  function soft(k, v) { const fl = LV.scrape <= 0.3 ? 0.25 : LV.scrape < 1 ? 0.1 : 0; if (fl <= 0 || v >= 12 || !S) return k; return Math.min(k, Math.max(0, (S.hp - fl) / Math.max(1e-6, F.diff.dmg * LV.dmg * (F.T.god ? 0.02 : 1)))); }
   function rotorStrike(vn, x, y, z) {
     if (S.rotorHit > 0) return; S.rotorHit = 0.35; trauma(0.6); hudWarn('fl_blade', 1.2);
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 18, speed: 14, life: 0.5, size: 0.4 }); S.fx.burst('debris', x, y, z, { n: 6, speed: 8, life: 1.4, size: 0.5 }); }
-    sfx('heliHit', { x, y, z, intensity: 1 }); damage(0.06 * LV.scrape + Math.max(0, vn - 4) * 0.03, 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
+    sfx('heliHit', { x, y, z, intensity: 1 }); damage(soft(0.06 * LV.scrape + Math.max(0, vn - 4) * 0.03, vn), 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
     if (S.time - S.bladeSayT > 8) { S.bladeSayT = S.time; say(pilotId(), pick('fl_p_blade'), { bark: true }); }
   }
   function damage(k, by, x, y, z) {
