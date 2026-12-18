@@ -755,11 +755,11 @@
      landing), ring (x gate radius), ringSkip (a ring flown past counts when the next one is taken), ringNear (x radius at
      the crossing), hold ('pause': a hover hold waits while you are near; 'drain'), holdPull (no input = drift back into the
      hover ring), timer (x task timers; 0 = no timer), slingMin (the load's hp floor), swing (x the load's swing), topUp
-     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto */
+     (the hull at a new checkpoint), failT (s from a crash to the fail; sky4), altAuto, scrape (x the rotor's base damage per touch) */
   const LEVELS = {
-    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.085, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true },
-    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.05, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true },
-    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false },
+    relaxed: { scheme: 'turn', dmg: 0.45, acc: 0.6, lock: 0.6, autoFlare: 1.2, magnet: 0.085, autoFire: 'all', wall: 42, rotor: 36, land: [21, 44], ring: 1.6, ringSkip: true, ringNear: 1.15, hold: 'pause', holdPull: true, timer: 0, slingMin: 0.25, swing: 0.55, topUp: 1, failT: 1.2, altAuto: true, scrape: 0.3 },
+    normal: { scheme: 'turn', dmg: 0.7, acc: 0.8, lock: 0.8, autoFlare: 2.6, magnet: 0.05, autoFire: 'touch', wall: 33, rotor: 28, land: [17, 36], ring: 1.25, ringSkip: true, ringNear: 1.05, hold: 'pause', holdPull: false, timer: 2, slingMin: 0.1, swing: 0.8, topUp: 0.6, failT: 2, altAuto: true, scrape: 0.65 },
+    ace: { scheme: 'strafe', dmg: 1, acc: 1, lock: 1, autoFlare: 0, magnet: 0, autoFire: 'none', wall: 26, rotor: 22, land: [14, 30], ring: 1, ringSkip: false, ringNear: 1, hold: 'drain', holdPull: false, timer: 1, slingMin: 0, swing: 1, topUp: 0, failT: 2.5, altAuto: false, scrape: 1 },
   };
   F.LEVELS = LEVELS;
   let LV = LEVELS.relaxed; F._level = 'relaxed';
@@ -1023,14 +1023,15 @@
     if (imp < 2.5 || S.time - S.bumpT < 0.25) return; S.bumpT = S.time; trauma(Math.min(1, imp / 18));
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 6 + (imp | 0), dir: [nx, 0.4, nz], spread: 0.8, speed: 9, life: 0.5, size: 0.35 }); S.fx.impact('metal', x, y, z, nx, 0, nz, 1.2); }
     sfx('heliHit', { x, y, z, intensity: Math.min(1, imp / 16) });
-    if (imp > LV.wall) { crash('wall'); return; }   // (g5) a fatal wall hit by level (ace 26 m/s) damage(Math.max(0, imp - 4) * 0.025, 'wall', x, y, z);
+    if (imp > LV.wall) { crash('wall'); return; }   // (g5) a fatal wall hit by level (ace 26 m/s)
+    damage(Math.max(0, imp - 4) * 0.025, 'wall', x, y, z);
     if (S.time - S.crashSayT > 6 && imp > 8) { S.crashSayT = S.time; say(pilotId(), pick('fl_p_crash'), { bark: true }); }
     S.stats.bumps++;
   }
   function rotorStrike(vn, x, y, z) {
     if (S.rotorHit > 0) return; S.rotorHit = 0.35; trauma(0.6); hudWarn('fl_blade', 1.2);
     if (S.fx) { S.fx.burst('spark', x, y, z, { n: 18, speed: 14, life: 0.5, size: 0.4 }); S.fx.burst('debris', x, y, z, { n: 6, speed: 8, life: 1.4, size: 0.5 }); }
-    sfx('heliHit', { x, y, z, intensity: 1 }); damage(0.06 + Math.max(0, vn - 4) * 0.03, 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
+    sfx('heliHit', { x, y, z, intensity: 1 }); damage(0.06 * LV.scrape + Math.max(0, vn - 4) * 0.03, 'rotor', x, y, z); if (vn > LV.rotor) crash('rotor');
     if (S.time - S.bladeSayT > 8) { S.bladeSayT = S.time; say(pilotId(), pick('fl_p_blade'), { bark: true }); }
   }
   function damage(k, by, x, y, z) {
