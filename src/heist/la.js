@@ -987,7 +987,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
     vec3 sc; float sr;
     if ( roadN || roadE ) {
       sc = vec3( 0.1, 0.099, 0.097 ) * ( 0.72 + 0.56 * n2.b ) * ( 0.85 + 0.3 * n1.r ); sr = 0.93;
-      sc *= mix( 1.0, texture2D( tDA, vW.xz / 5.0 ).r * 2.0, 0.8 );   // the photo asphalt: grain, cracks
+      sc *= max( 1.0 + ( texture2D( tDA, vW.xz / 7.0 ).r * 2.0 - 1.0 ) * 1.7, 0.2 );   // the photo asphalt: grain, cracks (x 1 on average)
       float pnt = 0.0, yel = 0.0;
       if ( roadN && abs( dz ) > rE ) { float ax = abs( dx );
         sc *= 1.0 - 0.18 * ( 1.0 - smoothstep( 0.4, 1.3, abs( ax - ( aN > 0.5 ? 5.5 : 3.0 ) ) ) );                       // the oily wheel tracks
@@ -1029,7 +1029,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
   if ( ad < 37.6 ) {
     float kD = 1.0 - smoothstep( 700.0, 1600.0, dist ), wall = smoothstep( 21.9, 22.3, ad ) * ( 1.0 - smoothstep( 35.0, 35.4, ad ) );
     vec2 tuv = wall > 0.5 ? vec2( zz / 6.0, ( ad - 22.0 ) / 13.0 ) : vec2( vWU.x / 5.5, zz / 6.0 );
-    vec3 cc = sRGBToLinear( texture2D( tWash, tuv ) ).rgb; if ( wall < 0.5 ) cc = mix( vec3( 0.3, 0.29, 0.27 ), cc, 0.55 );   // the bed: the streaks only faintly
+    vec3 cc = sRGBToLinear( texture2D( tWash, tuv ) ).rgb; if ( wall < 0.5 ) cc = mix( vec3( 0.3, 0.29, 0.27 ), cc, 0.7 );   // the bed: the streaks only faintly
     cc *= vec3( 1.0, 0.97, 0.9 ) * ( 0.84 + 0.32 * n0.r );
     float fz = max( fwidth( zz ), 0.004 ), fx = max( fwidth( vWU.x ), 0.004 );
     float seam = 1.0 - smoothstep( 0.03, 0.03 + 1.5 * fz, abs( fract( zz / 6.0 + 0.5 ) - 0.5 ) * 6.0 );
