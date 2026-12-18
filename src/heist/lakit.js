@@ -465,7 +465,7 @@ void main() {
   // disc stay procedural on top; the env bake sees it too. uPh = weights of slot 0 / 1, their u offsets; uPhG = gains, haze
   float phW = uPh.x + uPh.y;
   if ( phW > 0.001 ) {
-    float az = atan( d.x, -d.z ) * 0.15915494, el = asin( clamp( h, 0.0, 1.0 ) ) * 0.63661977, vv = clamp( el, 0.003, 0.997 ), zt = smoothstep( 0.62, 0.92, el );
+    float az = atan( d.x, -d.z ) * 0.15915494, el = asin( clamp( h, 0.0, 1.0 ) ) * 0.63661977, vv = clamp( pow( el, 0.62 ), 0.003, 0.997 ), zt = smoothstep( 0.62, 0.92, el );
     vec3 p0 = vec3( 0.0 ), p1 = vec3( 0.0 );
     if ( uPh.x > 0.0 ) { p0 = texture2D( tPh0, vec2( az + uPh.z, vv ) ).rgb; p0 = mix( p0, uPhT0, zt ); p0 = pow( p0, vec3( 2.2 ) ) * uPhG.x; }
     if ( uPh.y > 0.0 ) { p1 = texture2D( tPh1, vec2( az + uPh.w, vv ) ).rgb; p1 = mix( p1, uPhT1, zt ); p1 = pow( p1, vec3( 2.2 ) ) * uPhG.y; }
@@ -505,13 +505,13 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
   gl_FragColor = vec4( uC * ( core + ray ) * uA * ( 1.0 - smoothstep( 0.8, 1.0, r ) ), 1.0 ); }`;
 
   /* the photographic skies (assets/m4, generated, invented): one per preset (noon borrows the morning), a 2048 x 860 cylinder
-     (1024 on low) from the horizon (v = 0) to the zenith; u = the bearing / 360 + an offset that turns the picture's bright
+     (1024 on low) from the horizon (v = 0) to the zenith (v = elevation^0.62: the low sky, what a flight sees, gets more of it); u = the bearing / 360 + an offset that turns the picture's bright
      side (SKYPH.u = where it is in the picture) to the preset's sun. g = gain into the sky's HDR (x 1 / exposure), top = the
      picture's top-row average (the zenith blends to it: no pinch). A missing / failed file leaves the procedural sky. */
   const SKYPH = {
-    dawn: { f: 'sky_dawn', u: 0.899, g: 1.25, top: [0.379, 0.44, 0.573] }, morning: { f: 'sky_morning', u: 0.247, g: 1.25, top: [0.264, 0.395, 0.55] },
-    noon: { f: 'sky_morning', u: 0.247, g: 1.3, top: [0.264, 0.395, 0.55] }, golden: { f: 'sky_golden', u: 0.244, g: 1.25, top: [0.403, 0.402, 0.496] },
-    dusk: { f: 'sky_dusk', u: 0.29, g: 1.2, top: [0.153, 0.2, 0.32] }, night: { f: 'sky_night', u: 0.389, g: 1.1, top: [0.027, 0.034, 0.059] },
+    dawn: { f: 'sky_dawn', u: 0.899, g: 1.15, top: [0.379, 0.44, 0.573] }, morning: { f: 'sky_morning', u: 0.247, g: 1.05, top: [0.264, 0.395, 0.55] },
+    noon: { f: 'sky_morning', u: 0.247, g: 1.1, top: [0.264, 0.395, 0.55] }, golden: { f: 'sky_golden', u: 0.244, g: 1.1, top: [0.403, 0.402, 0.496] },
+    dusk: { f: 'sky_dusk', u: 0.29, g: 1.15, top: [0.153, 0.2, 0.32] }, night: { f: 'sky_night', u: 0.389, g: 0.55, top: [0.027, 0.034, 0.059] },
   };
   K.SKYPH = SKYPH; K._skyGen = 0;
   const skyFile = name => 'm4/' + SKYPH[name].f + (K.q === 'low' ? '_lo' : '') + '.jpg';
