@@ -257,7 +257,7 @@
     cineFx(o) { if (window.HReal && HReal.on && HReal.cine) { try { if (o) HReal.cine(o); else HReal.cine({ snap: false }); } catch (e) {} } },
     actor(id, rig, x, z, h, o) {
       const F = this.fl, W = this.world(); if (!F || !W || !rig) return null; o = o || {};
-      const a = { id, rig, x, z, h: h || 0, y: 0, path: null, pi: 0, v: 1.35, wt: Math.random() * 2, pose: o.pose || 'idle', pk: o.pk === undefined ? 1 : o.pk,
+      const a = { id, rig, x, z, h: h || 0, y: 0, path: null, pi: 0, v: 1.45, wt: Math.random() * 2, pose: o.pose || 'idle', pk: o.pk === undefined ? 1 : o.pk,
         ph: o.ph === undefined ? Math.random() * 4 : o.ph, face: o.face === undefined ? null : o.face, look: null, hy: 0, tw: 0, hide: !!o.hide, fixY: o.y,
         talkMask: o.talkMask || 'upper', poseFn: o.poseFn || null, then: null, hh: (rig.height || 1.75) * (rig.hd ? 0.875 : 0.905), run: false };
       const g = rig.group; if (g.parent !== W.scene) { if (g.parent) g.parent.remove(g); W.scene.add(g); }
@@ -265,7 +265,7 @@
       F.actors.push(a); F.by[id] = a;
       return a;
     },
-    walk(a, pts, v, then) { if (!a) return; a.path = pts.map(p => [p[0], p[1]]); a.pi = 0; a.v = v || 1.35; a.then = then || null; a.run = a.v > 2.6; },
+    walk(a, pts, v, then) { if (!a) return; a.path = pts.map(p => [p[0], p[1]]); a.pi = 0; a.v = v || 1.45; a.then = then || null; a.run = a.v > 2.6; },
     yOf(a, W) { const F = this.fl; if (a.fixY !== undefined) return a.fixY; if (F && F.yfn) { const y = F.yfn(a.x, a.z); if (y !== undefined && y !== null) return y; } return W.ground(a.x, a.z); },
     headOf(a, out) {
       out = out || [0, 0, 0]; out[0] = a.x; out[1] = a.y + a.hh; out[2] = a.z;
