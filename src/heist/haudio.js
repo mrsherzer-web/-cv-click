@@ -57,6 +57,9 @@
  * 3. BEDS   HAudio.ambience(level, { la, yard, sky, club, port, night })   each 0..1, a key left out = 0, all 0 = off.
  * 4. MUSIC  HAudio.music('la_day' | 'la_deal' | 'la_fight' | 'la_chase' | 'la_air' | 'la_war' | 'la_orchid' | 'la_heist' | 'la_dawn'),
  *    all looped, all with musicIntensity 0..3 layers (la_orchid from outside the club: muffle(0.85)).
+ *    Each has a RECORDED loop in assets/m4/audio/<name>.mp3, played when it is there and decoded (the synth score otherwise and as the
+ *    stand-in while it loads): see "the RECORDED soundtrack" above music(). HAudio.musicLoad(name) -> Promise<bool> loads one ahead;
+ *    HAudio.debug().music -> { name, mode 'rec' | 'synth' | 'wait', t, loading, held, ... }.
  *
  * DIFFERENCES FROM LA_SPEC B3 (what a caller must know):
  *  - gunAuto's `rate` is the rate of fire in rounds per minute / 1000 (0.66 = 660 rpm; a plain rpm above 4 is understood too), not
