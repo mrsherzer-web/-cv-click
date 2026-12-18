@@ -524,7 +524,7 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
     const P = SKYPH[name]; if (!P || K.T.noSkyPhoto) return null;
     const file = skyFile(name), C = K._skyT || (K._skyT = {}); let e = C[file]; if (e) return e;
     const T = TH, r = image(file), tx = new T.Texture(r.im); e = C[file] = { tex: tx, ok: false, file };
-    tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.magFilter = T.LinearFilter;
+    tx.format = T.RGBFormat; tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.magFilter = T.LinearFilter;
     whenImg(file, im => { if (!im || K._skyT !== C) return; e.ok = true; tx.needsUpdate = true; K._skyGen++; });
     K._texs.push(tx); return e;
   }

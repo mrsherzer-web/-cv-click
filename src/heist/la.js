@@ -830,7 +830,7 @@
     const T = TH, u = { value: fallback || R.tex.grey || (R.tex.grey = keep(Object.assign(new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat), { needsUpdate: true }))) };
     if (R.q === 'low' || HLA.T.noPhoto) return u;
     const im = new Image(), own = R.own;
-    im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; } catch (e) {} };
+    im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.format = T.RGBFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; } catch (e) {} };
     im.onerror = () => {}; im.src = 'assets/m4/' + file; return u;
   }
   // which street segments exist: texel (i - i0, j - j0): R = the x-running segment from line i to i + 1 on line j (1 street, 2 a wash bridge), G = the z-running one
