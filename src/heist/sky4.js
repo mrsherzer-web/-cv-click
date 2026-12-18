@@ -387,6 +387,16 @@
   #sk-ui .sk-intro button.y { background:#ffc94a; color:#1a1208; border-color:#ffc94a; }
   #sk-ui.rtl .sk-intro { direction:rtl; }
   #stage.compact #sk-ui .sk-intro { width:560px; max-height:none; overflow:visible; transform:translate(-50%, -56%) scale(var(--u,1)); }   /* the phone: the stage is scaled down, the card is scaled back up */
+  /* the phone: the card owns the screen while it is up (the flight HUD under it is hidden; the subtitle line below stays clear of it),
+     a wide, low card in the upper part, every text at least 16 px before the stage's scale (12 px or more on a 375 px tall screen),
+     the two choices 60 px tall (46 px or more on screen) */
+  #stage.sk-intro-on #fl-ui, #stage.sk-intro-on #hhud > :not(.hh-pause) { visibility:hidden; }
+  #stage.compact #sk-ui .sk-intro { width:720px; top:2.5%; padding:12px 24px 14px; transform:translateX(-50%) scale(var(--u,1)); transform-origin:top center; }
+  #stage.compact #sk-ui .sk-intro b { font-size:30px; }
+  #stage.compact #sk-ui .sk-intro p { font-size:16px; margin:0 0 6px; }
+  #stage.compact #sk-ui .sk-intro .row { margin:5px 0; } #stage.compact #sk-ui .sk-intro .row span { font-size:17px; }
+  #stage.compact #sk-ui .sk-intro .tb { font-size:16px; min-width:56px; height:48px; border-radius:24px; } #stage.compact #sk-ui .sk-intro kbd { font-size:16px; }
+  #stage.compact #sk-ui .sk-intro .btns { margin-top:10px; gap:14px; } #stage.compact #sk-ui .sk-intro button { font-size:18px; min-height:60px; padding:0 28px; }
   `;
   const ui = {
     $: null,
@@ -401,7 +411,7 @@
       this.lang();
     },
     lang() { const $ = this.$; if (!$) return; $.root.classList.toggle('rtl', !en()); $.skip.textContent = tx('sk_skip'); },
-    close() { if (!this.$) return; try { this.$.host.classList.remove('sk-filming'); this.$.root.remove(); } catch (e) {} this.$ = null; },
+    close() { if (!this.$) return; try { this.$.host.classList.remove('sk-filming', 'sk-intro-on'); this.$.root.remove(); } catch (e) {} this.$ = null; },
     film(on) { if (!this.$) return; this.$.root.classList.toggle('film', !!on); try { this.$.host.classList.toggle('sk-filming', !!on); } catch (e) {} },
     skip(on, fn) { const $ = this.$; if (!$) return; $.onSkip = on ? fn : null; $.skip.classList.toggle('on', !!on); },
     card(title, sub, cls, secs) { const $ = this.$; if (!$) return; if (!title) { $.card.classList.remove('on'); $.cardT = 0; return; } $.cardB.textContent = title; $.cardI.textContent = sub || ''; $.card.className = 'sk-card on ' + (cls || ''); $.cardT = secs === undefined ? 3.4 : secs; $.fitT = 0; },
@@ -415,7 +425,7 @@
     },
     // (g5) the first flight's intro card: the three controls of the input in use (pictures), then "I fly" / "Ido flies, I'm on the gun"
     intro(on, rows, pick) {
-      const $ = this.$; if (!$) return; const el = $.intro; if (!on) { el.classList.remove('on'); el.innerHTML = ''; return; }
+      const $ = this.$; if (!$) return; const el = $.intro; try { $.host.classList.toggle('sk-intro-on', !!on); } catch (e) {} if (!on) { el.classList.remove('on'); el.innerHTML = ''; return; }
       const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
       el.innerHTML = '<b>' + esc(tx('sk_i_title')) + '</b><p>' + esc(tx('sk_i_sub')) + '</p>' + rows.map(r => '<div class="row"><div class="pic">' + r[0] + '</div><span>' + esc(r[1]) + '</span></div>').join('')
         + '<div class="btns"><button type="button" class="y" data-a="pilot">' + esc(tx('sk_i_me')) + '</button><button type="button" data-a="gunner">' + esc(tx('sk_off_gunner')) + '</button></div>';
