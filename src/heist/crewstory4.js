@@ -142,7 +142,7 @@
     c4_passed: 'המשימה הושלמה', c4_resTitle: 'לוס אנג׳לס', c4_resText: 'החוב שולם. פחות או יותר.',
     c4_r_acc: 'דיוק', c4_r_down: 'הוצאו מכלל פעולה', c4_r_downV: 'תנים {a} · קוברות {b} · גננים {c}', c4_r_air: 'הפלות באוויר',
     c4_r_pod: 'מצב הפוד', c4_r_medal: 'מדליית המטווח', c4_m_gold: 'זהב', c4_m_silver: 'כסף', c4_m_bronze: 'ארד', c4_m_none: '—',
-    c4_r_take: 'השלל', c4_r_retries: 'ניסיונות חוזרים', c4_r_score: 'ניקוד', c4_r_new: 'שיא חדש!', c4_next: 'המשך יבוא…', c4_free: 'שיטוט חופשי',
+    c4_r_take: 'השלל', c4_r_retries: 'ניסיונות חוזרים', c4_r_skips: 'קטעי טיסה שדולגו', c4_r_score: 'ניקוד', c4_r_new: 'שיא חדש!', c4_next: 'המשך יבוא…', c4_free: 'שיטוט חופשי',
     c4_p_step: 'שלב', c4_p_clock: 'השעה בלוס אנג׳לס', c4_p_down: 'הוצאו מכלל פעולה', c4_p_retries: 'ניסיונות חוזרים',
     c4_end1: 'אמרתי לכם. לא התגעגעתי. ספרתי.', c4_end2: 'אפשר עוד טייק? הפעם בלי ליפול.', c4_end3: 'ואת המסוק אני עדיין שומר.',
     c4_fin: 'המשך יבוא',
@@ -206,7 +206,7 @@
     c4_passed: 'MISSION COMPLETE', c4_resTitle: 'LOS ANGELES', c4_resText: 'The debt is paid. More or less.',
     c4_r_acc: 'Accuracy', c4_r_down: 'Takedowns', c4_r_downV: 'Jackals {a} · Cobras {b} · Gardeners {c}', c4_r_air: 'Air kills',
     c4_r_pod: 'POD condition', c4_r_medal: 'Range medal', c4_m_gold: 'Gold', c4_m_silver: 'Silver', c4_m_bronze: 'Bronze', c4_m_none: '—',
-    c4_r_take: 'The take', c4_r_retries: 'Retries', c4_r_score: 'Score', c4_r_new: 'NEW BEST!', c4_next: 'TO BE CONTINUED…', c4_free: 'Free roam',
+    c4_r_take: 'The take', c4_r_retries: 'Retries', c4_r_skips: 'Flight parts skipped', c4_r_score: 'Score', c4_r_new: 'NEW BEST!', c4_next: 'TO BE CONTINUED…', c4_free: 'Free roam',
     c4_p_step: 'Step', c4_p_clock: 'Local time', c4_p_down: 'Takedowns', c4_p_retries: 'Retries',
     c4_end1: 'Told you. I didn\'t miss you. I counted.', c4_end2: 'Can we do another take? This time without falling.', c4_end3: 'And I\'m still keeping the helicopter.',
     c4_fin: 'TO BE CONTINUED',
@@ -252,6 +252,9 @@
   const CLOCK = { land: '06:20', cruise: '07:40', garage: '09:00', yard: '17:00', river: '18:10', tower: '19:00', heli: '19:40', war: '21:00', orchid: '23:00', lift: '23:40', escape: '23:55', outro: '05:50' };
   const AIR = { heli: 'takeoff', war: 'airwar', lift: 'lift', escape: 'escape' };
   const KEY_CP = 'kotc_crew4_cp', KEY_DONE = 'kotc_crew4_done', KEY_BEST = 'kotc_crew4_best';
+  // (g5) the flight level (HFly: relaxed / normal / ace) is remembered here: read once, written whenever the player changes it
+  const KEY_FLY = 'kotc_fly_level', KEY_INTRO = 'kotc_fly_intro';   // (g5) the flight intro card is shown once
+  try { const l = localStorage.getItem(KEY_FLY); if (window.HFly && HFly.setLevel && l) HFly.setLevel(l); if (window.HFly && HFly.on) HFly.on('level', e => { try { localStorage.setItem(KEY_FLY, e.level); } catch (x) {} }); } catch (e) {}
   const BASE_UNLOCKED = window.HGun && HGun.LOADOUT && HGun.LOADOUT.unlocked ? HGun.LOADOUT.unlocked.slice() : [];
   // the bridges: what plays before a step opens (a film of the map at that hour, or black) and who says what
   const BR = {
@@ -351,7 +354,7 @@
       try { if (window.HLAKit && HLAKit.T) HLAKit.T.fast = !!T.fast; } catch (e) {}
       for (const k of ['HGun', 'HRide', 'HYard', 'HTower', 'HOrchid', 'HGarage', 'HSky4', 'HFly', 'HLA']) { const M = window[k]; if (M && M.T) { M.T.fast = !!T.fast; M.T.bot = !!T.bot; if ('god' in M.T || T.god) M.T.god = !!T.god; } }
     },
-    fresh() { return { v: 1, cp: 'land', loadouts: {}, unlocked: [], stats: { shots: 0, hits: 0, kills: { jackal: 0, cobra: 0, gardener: 0 }, air: 0, downs: 0, retries: 0, podHp: null, crate: 0 }, medal: null, best: null, seen: {}, steps: {}, t: 0 }; },
+    fresh() { return { v: 1, cp: 'land', loadouts: {}, unlocked: [], stats: { shots: 0, hits: 0, kills: { jackal: 0, cobra: 0, gardener: 0 }, air: 0, downs: 0, retries: 0, podHp: null, crate: 0, relaxed: 0, skips: 0 }, medal: null, best: null, seen: {}, steps: {}, t: 0 }; },
     load() {
       const s = ls.get(KEY_CP); if (!s) return null;
       let o = null; try { o = JSON.parse(s); } catch (e) { return null; }
@@ -368,7 +371,11 @@
       if (isObj(o.loadouts)) for (const id of IDS) { const L = o.loadouts[id]; if (Array.isArray(L)) { const l = L.filter(gun).slice(0, 4); if (l.length) f.loadouts[id] = l; } }
       if (Array.isArray(o.unlocked)) for (const w of o.unlocked) if (gun(w) && f.unlocked.indexOf(w) < 0) f.unlocked.push(w);
       const st = isObj(o.stats) ? o.stats : {}, fs = f.stats;
-      for (const k of ['shots', 'hits', 'air', 'downs', 'retries', 'crate']) fs[k] = Math.round(num(st[k], 0));
+      for (const k of ['shots', 'hits', 'air', 'downs', 'retries', 'crate', 'relaxed', 'skips']) fs[k] = Math.round(num(st[k], 0));
+      if (fs.relaxed > fs.retries) fs.relaxed = fs.retries;
+      // (g5) the flight's inner checkpoint (a continue resumes there) and the seat picked for the flights
+      if (isObj(o.sky) && CPS.indexOf(o.sky.step) >= 0 && typeof o.sky.seg === 'string' && o.sky.seg.length < 20 && typeof o.sky.cp === 'string' && o.sky.cp.length < 20) { let kp = isObj(o.sky.keep) ? o.sky.keep : null; try { if (kp && JSON.stringify(kp).length > 4000) kp = null; } catch (e) { kp = null; } f.sky = { step: o.sky.step, seg: o.sky.seg, cp: o.sky.cp, keep: kp }; }
+      if (o.flySeat === 'gunner') f.flySeat = 'gunner';
       if (fs.hits > fs.shots) fs.hits = fs.shots;
       const kl = isObj(st.kills) ? st.kills : {}; for (const k of ['jackal', 'cobra', 'gardener']) fs.kills[k] = Math.round(num(kl[k], 0));
       fs.podHp = st.podHp === null || st.podHp === undefined ? null : num(st.podHp, null, 0, 1);
@@ -635,6 +642,8 @@
         s.air += k.air !== undefined ? k.air : st.airKills || 0;
         for (const f of ['jackal', 'cobra', 'gardener']) s.kills[f] += k[f] !== undefined ? k[f] : gk[f] || 0;
         if (r.podHp !== undefined && r.podHp !== null && (cp === 'escape' || cp === 'lift')) s.podHp = r.podHp;
+        if (Array.isArray(r.skipped)) s.skips += r.skipped.length;   // (g5) parts skipped from the fail card: noted on the results, no points taken
+        delete this.save.sky;
       }
     },
     arena(cp, M, opts, kind) {
@@ -709,6 +718,13 @@
       this.holdBlack(); this.syncT();
       // the POD's condition goes from the lift into the escape (HSky4 keeps it per page; from a saved checkpoint it comes from the save)
       const pod = cp === 'escape' && this.save && typeof this.save.stats.podHp === 'number' ? this.save.stats.podHp : undefined;
+      // (g5) a continue resumes the flight at its inner checkpoint (sv), in the seat picked before; the intro card once ever
+      const sv = this.skyResume && this.save && this.save.sky && this.save.sky.step === cp && this.save.sky.seg === seg ? this.save.sky : null; this.skyResume = false; if (!sv && this.save) delete this.save.sky;   // only a continue resumes inside the flight
+      const seat = this.save && this.save.flySeat === 'gunner' ? 'gunner' : 'pilot';
+      const skyEv = ev => { const s = this.save; if (!s) return;
+        if ((ev.type === 'checkpoint' || ev.type === 'subCheckpoint') && ev.cp) { s.sky = { step: cp, seg, cp: ev.cp, keep: ev.keep || null }; this.persist(); }
+        else if (ev.type === 'seatPick') { if (ev.seat === 'gunner') s.flySeat = 'gunner'; else delete s.flySeat; this.persist(); }
+        else if (ev.type === 'intro') ls.set(KEY_INTRO, '1'); };
       // HSky4 could not run the segment (open() -> false, onDone({ skipped }) at any time, or still 'loading' after the watchdog's
       // 20 s): close it, the step's holding card, then on. Once per open, whichever comes first.
       let handed = false;
@@ -721,11 +737,11 @@
       };
       let ok = false;
       try {
-        ok = S.open(H, { seg, crew: this.crew('combat'), aboard, seat: 'pilot', quality: H.q, seen: this.seen(cp), podHp: pod, titled: cp !== 'lift',
-          onEvent: ev => { if (run !== this.run || !ev) return; if ((ev.type === 'phase' && ev.phase === 'dogfight') || ev.type === 'dogfight') this.setStep('dogfight'); },
+        ok = S.open(H, { seg, crew: this.crew('combat'), aboard, seat, quality: H.q, seen: this.seen(cp), podHp: pod, titled: cp !== 'lift', cp: sv ? sv.cp : undefined, keep: sv && sv.keep ? sv.keep : undefined, intro: !ls.get(KEY_INTRO),
+          onEvent: ev => { if (run !== this.run || !ev) return; skyEv(ev); if ((ev.type === 'phase' && ev.phase === 'dogfight') || ev.type === 'dogfight') this.setStep('dogfight'); },
           // HSky4 fades to black itself (1.1 s) and closes with { black: true } before onDone: no second fade, straight on
           onDone: r => { if (run !== this.run || handed) return; if (r && r.skipped) { skip('skipped: ' + (r.reason || '?')); return; } handed = true; this.sky = null; this.cur = null; if (this.skySkipped) delete this.skySkipped[cp]; this.bank(cp, r || {}, 'sky'); const live = S.active; HHud.fade(1, live ? 0.5 : 0); this.at(live ? this.k(0.6) : 0, () => { try { S.close({ black: true }); } catch (e) { console.error(e); } this.holdBlack(); this.finish(cp); }); },
-          onFail: (kind, retry) => { if (run !== this.run || handed) return; this.failCard(kind, retry); } });
+          onFail: (kind, retry, info) => { if (run !== this.run || handed) return; this.failCard(kind, retry, info); } });
       } catch (e) { console.error(e); ok = false; }
       if (!ok) { skip(); return; }
       if (handed) return;
@@ -861,7 +877,7 @@
       const acc = st.shots > 0 ? Math.round(100 * st.hits / st.shots) : 0, L = x => this.ltr(x);
       const C3 = window.HCrewStory3, face = id => { const f = C3 && C3.FACE && C3.FACE[id], ac = (window.HLAKit && HLAKit.ACC[id]) || '#fff'; if (!f) return `<i style="--ac:${ac}"></i>`; const pos = f[2] > 1 ? f[1] / (f[2] - 1) * 100 : 0; return `<i style="--ac:${ac};background-image:url(assets/${f[0]}.jpg);background-size:${f[2] * 100}% 100%;background-position:${pos}% 0%"></i>`; };
       const medal = t('c4_m_' + (s.medal || 'none')), pod = st.podHp === null || st.podHp === undefined ? '—' : L(Math.round(clamp(st.podHp, 0, 1) * 100) + '%');
-      const end = st.retries >= 4 ? ['c4_end2', 'dolev'] : s.medal === 'gold' ? ['c4_end3', 'ido'] : ['c4_end1', 'sunny'];
+      const end = st.retries - (st.relaxed || 0) >= 4 ? ['c4_end2', 'dolev'] : s.medal === 'gold' ? ['c4_end3', 'ido'] : ['c4_end1', 'sunny'];
       const el = document.createElement('section'); el.className = 'screen c4-res'; el.id = 'hresults'; el.style.zIndex = 9;
       el.innerHTML = `<div class="c4-bg"></div><div class="panel"><div class="c4-top"><span class="c4-pass">${t('c4_passed')}</span><h2 class="c4-rt">${t('c4_resTitle')}</h2><p>${t('c4_resText')}</p></div>
         <div class="c4-crew">${IDS.map(face).join('')}</div>
@@ -872,7 +888,8 @@
         <div><span>${t('c4_r_air')}</span><b dir="ltr">${st.air}</b></div>
         <div><span>${t('c4_r_pod')}</span><b>${pod}</b></div>
         <div><span>${t('c4_r_medal')}</span><b class="m-${s.medal || 'none'}">${medal}</b></div>
-        <div><span>${t('c4_r_retries')}</span><b dir="ltr">${st.retries}</b></div>
+        <div><span>${t('c4_r_retries')}</span><b dir="ltr">${st.retries}</b></div>${st.skips > 0 ? `
+        <div><span>${t('c4_r_skips')}</span><b dir="ltr">${st.skips}</b></div>` : ''}
         <div class="c4-take"><span>${t('c4_r_take')}</span><b dir="ltr">$40,000,000</b></div>
         <div class="c4-score"><span>${t('c4_r_score')}</span><b><span dir="ltr">${score.toLocaleString('en-US')}</span>${isNew ? ` <em>${t('c4_r_new')}</em>` : ''}</b></div></div>
         <p class="c4-end"></p><p class="c4-next">${t('c4_next')}</p>
@@ -892,19 +909,27 @@
     },
 
     /* ======================================================================= fail card / continue card */
-    failCard(kind, retry) {
+    failCard(kind, retry, info) {
       const $ = this.$, run = this.run; if (!$) { if (retry) retry(); return; }
-      if (this.save) this.save.stats.retries++; this.stepFails = (this.stepFails || 0) + 1; this.persist();
+      // (g5) a flight retry on "relaxed" is counted (and costs its points) but never brings on the "another take" ending
+      if (this.save) { this.save.stats.retries++; if (AIR[this.cp] && window.HFly && HFly.level === 'relaxed') this.save.stats.relaxed = (this.save.stats.relaxed || 0) + 1; } this.stepFails = (this.stepFails || 0) + 1; this.persist();
       this.failing = true;
       // HSky4's 'friendLost' is Sunny's garage (airwar's convoy job); the other kinds read as they are
       const key = kind === 'friendLost' && this.step === 'airwar' ? 'c4_f_garage' : 'c4_f_' + (['wipe', 'crash', 'podLost', 'timeout', 'friendLost', 'wreck'].indexOf(kind) >= 0 ? kind : 'other');
-      $.failT.textContent = t(key); $.failS.textContent = t('c4_f_sub'); $.fail.classList.add('on');
-      $.failBar.style.transition = 'none'; $.failBar.style.transform = 'scaleX(0)'; void $.failBar.offsetWidth; $.failBar.style.transition = 'transform ' + this.k(2.4) + 's linear'; $.failBar.style.transform = 'scaleX(1)';
+      // (g5) a flight's fail card: one line on what brought NESHER down, and HSky4's offers (the gun seat after 2 fails, a skip after 3);
+      // with offers on the card it waits longer before the retry goes by itself (Enter / Space / RETRY still retry at once)
+      const offers = info && Array.isArray(info.offers) ? info.offers.filter(o => o && typeof o.fn === 'function' && o.label) : [], dur = offers.length ? 9 : 2.4;
+      $.failT.textContent = t(key); $.failS.textContent = info && info.tip ? info.tip : t('c4_f_sub'); $.fail.classList.add('on');
+      $.failBar.style.transition = 'none'; $.failBar.style.transform = 'scaleX(0)'; void $.failBar.offsetWidth; $.failBar.style.transition = 'transform ' + this.k(dur) + 's linear'; $.failBar.style.transform = 'scaleX(1)';
       this.sfx('wasted');
       let done = false;
-      const go = () => { if (done) return; done = true; this.failing = false; this.failGo = null; $.fail.classList.remove('on'); if (run !== this.run) return; try { if (retry) retry(); } catch (e) { console.error(e); } };
+      const close = () => { done = true; this.failing = false; this.failGo = null; $.fail.classList.remove('on'); $.failO.textContent = ''; };
+      const go = () => { if (done) return; close(); if (run !== this.run) return; try { if (retry) retry(); } catch (e) { console.error(e); } };
+      const pick = o => { if (done) return; close(); if (run !== this.run) return; try { o.fn(); } catch (e) { console.error(e); } };
+      $.failO.textContent = '';
+      for (const o of offers) { const b = document.createElement('button'); b.type = 'button'; b.dataset.a = String(o.id || ''); b.textContent = o.label; const pk = e => { e.stopPropagation(); e.preventDefault(); pick(o); }; b.addEventListener('pointerdown', pk); b.addEventListener('click', pk); $.failO.appendChild(b); }   // click: Enter on a focused button
       this.failGo = go;
-      this.at(this.k(2.4), go);
+      this.at(this.k(dur), go);
     },
     contCard() {
       const $ = this.$, s = this.save; if (!$) { this.go(s.cp); return; }
@@ -915,7 +940,7 @@
     },
     cont(yes) {
       if (!this.contOn || !this.$) return; this.contOn = false; this.$.cont.classList.remove('on');
-      if (yes) this.go(this.save.cp); else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('land'); }
+      if (yes) { this.skyResume = true; this.go(this.save.cp); } else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('land'); }
     },
 
     /* ======================================================================= per frame */
@@ -923,7 +948,11 @@
       if (!this.active || !this.H || this.H.paused) return;
       const P = Input.pressed;
       if (this.contOn) { if (P.has('Enter') || P.has('Space')) { P.delete('Enter'); P.delete('Space'); this.cont(true); } return; }
-      if (this.failing && this.failGo) { if (P.has('Enter') || P.has('Space')) { P.delete('Enter'); P.delete('Space'); this.failGo(); } return; }
+      if (this.failing && this.failGo) {
+        // (g5) the offers on a flight's fail card: Tab / arrows move between the buttons, Enter / Space press the one in focus (else retry)
+        const bs = this.$ ? [this.$.failB, ...this.$.failO.querySelectorAll('button')] : [], f = bs.indexOf(document.activeElement);
+        if (bs.length > 1 && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some(k => P.has(k))) { for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) P.delete(k); try { bs[(Math.max(0, f) + 1) % bs.length].focus(); } catch (e) {} }
+        if (P.has('Enter') || P.has('Space')) { P.delete('Enter'); P.delete('Space'); if (f > 0) bs[f].dispatchEvent(new Event('pointerdown')); else this.failGo(); } return; }
       if (this.skipFn && !this.cur && (P.has('Enter') || P.has('Space') || this._skipReq)) { this._skipReq = false; P.delete('Enter'); P.delete('Space'); const f = this.skipFn; this.skipFn = null; f(); }
       this._skipReq = false;
       if (this.$) this.$.skip.hidden = !(this.skipFn && !this.cur);
@@ -982,7 +1011,7 @@
       const s = this.save || this.fresh(), st = s.stats, k = st.kills, cp = this.cp || 'land';
       const rows = [[t('c4_p_step'), this.stepName(cp)], [t('c4_p_clock'), this.ltr(CLOCK[cp])], [t('s_time'), this.ltr(this.clock(s.t || this.playT))],
         [t('c4_p_down'), this.ltr(String(k.jackal + k.cobra + k.gardener))], [t('c4_p_retries'), this.ltr(String(st.retries))]];
-      return rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+      return rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('') + (window.HFly && HFly.active && HFly.pauseHTML ? HFly.pauseHTML() : '');   // (g5) the flight level + the gunner seat
     },
 
     /* ======================================================================= UI: cards, letterbox, skip, fail, continue, results */
@@ -1028,6 +1057,8 @@
     #c4-ui button { pointer-events:auto; font:800 16px/1 var(--body, system-ui); color:#fff; border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.6); cursor:pointer; padding:11px 22px; margin:6px 6px 0; }
     #c4-ui button.y { background:#ffc94a; color:#1a1208; border-color:#ffc94a; }
     #c4-ui .c4-fail button { margin-top:14px; }
+    #c4-ui .c4-offers { display:inline; } #c4-ui .c4-offers button { font-size:15px; }
+    #stage.compact #c4-ui .c4-fail { width:600px; transform:translate(-50%, -46%) scale(var(--u,1)); } #stage.compact #c4-ui .c4-fail.on { transform:translate(-50%, -50%) scale(var(--u,1)); } #stage.compact #c4-ui .c4-fail p { font-size:17px; }   /* (g5) the phone: readable tip line and offers */
     #c4-ui .c4-skip { position:absolute; right:24px; bottom:calc(7.5vh + 10px); padding:9px 18px; margin:0; }
     [dir="rtl"] #c4-ui .c4-skip { right:auto; left:24px; }
     #hhud.touch ~ #c4-ui .c4-skip, #c4-ui.touch .c4-skip { padding:13px 26px; font-size:19px; }
@@ -1063,7 +1094,7 @@
         <div class="c4-card"><b></b><strong></strong><span></span></div>
         <div class="c4-title"><b></b><span></span></div>
         <div class="c4-hold"><small></small><b></b><p></p><div class="c4-bar"><i></i></div></div>
-        <div class="c4-fail"><b></b><p></p><div class="c4-bar"><i></i></div><button type="button" class="y" data-a="retry"></button></div>
+        <div class="c4-fail"><b></b><p></p><div class="c4-bar"><i></i></div><button type="button" class="y" data-a="retry"></button><span class="c4-offers"></span></div>
         <div class="c4-cont"><small></small><b></b><p></p><button type="button" class="y" data-a="yes"></button><button type="button" data-a="no"></button></div>
         <div class="c4-fin"><b></b></div>
         <button class="c4-skip" type="button" hidden></button>`;
@@ -1071,14 +1102,14 @@
       const q = s => root.querySelector(s);
       this.$ = { root, card: q('.c4-card'), cardC: q('.c4-card b'), cardN: q('.c4-card strong'), cardL: q('.c4-card span'), title: q('.c4-title'), titleT: q('.c4-title b'), titleS: q('.c4-title span'),
         hold: q('.c4-hold'), holdK: q('.c4-hold small'), holdN: q('.c4-hold b'), holdT: q('.c4-hold p'), holdBar: q('.c4-hold .c4-bar i'),
-        fail: q('.c4-fail'), failT: q('.c4-fail b'), failS: q('.c4-fail p'), failBar: q('.c4-fail .c4-bar i'), failB: q('.c4-fail button'),
+        fail: q('.c4-fail'), failT: q('.c4-fail b'), failS: q('.c4-fail p'), failBar: q('.c4-fail .c4-bar i'), failB: q('.c4-fail [data-a=retry]'), failO: q('.c4-fail .c4-offers'),
         cont: q('.c4-cont'), contK: q('.c4-cont small'), contQ: q('.c4-cont b'), contS: q('.c4-cont p'), contY: q('.c4-cont [data-a=yes]'), contN: q('.c4-cont [data-a=no]'),
         fin: q('.c4-fin'), finT: q('.c4-fin b'), skip: q('.c4-skip') };
       const $ = this.$;
       $.skip.textContent = t('skip'); $.failB.textContent = t('c4_retry'); $.contK.textContent = t('c4_title'); $.contQ.textContent = t('c4_contQ'); $.contY.textContent = t('c4_cont'); $.contN.textContent = t('c4_restart'); $.finT.textContent = t('c4_fin');
       const stop = e => { e.stopPropagation(); e.preventDefault(); };
       $.skip.addEventListener('pointerdown', e => { stop(e); this._skipReq = true; });
-      $.failB.addEventListener('pointerdown', e => { stop(e); if (this.failGo) this.failGo(); });
+      $.failB.addEventListener('pointerdown', e => { stop(e); if (this.failGo) this.failGo(); }); $.failB.addEventListener('click', e => { stop(e); if (this.failGo) this.failGo(); });
       $.contY.addEventListener('click', e => { stop(e); this.cont(true); });
       $.contN.addEventListener('click', e => { stop(e); this.cont(false); });
     },

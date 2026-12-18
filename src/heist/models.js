@@ -1882,6 +1882,42 @@
     return rig;
   }
 
+  // the stock walk / run by the rig's TRUE ground speed: how far rig.group really moved since the last frame (its parent's
+  // space). Cadence and stance share follow the speed, walk <-> run by speed (hysteresis), and the legs are placed by IK so
+  // a planted foot sweeps back at exactly that speed (no skating); a rig that is not moved (an in-place shot) keeps the
+  // caller's t / k and the swing poser below.
+  const gaitNow = () => (window.Heist && Heist.active ? Heist.time : performance.now() / 1000);
+  function gaitOf(rig, name, t, k) {
+    if (name === 'carry' || !rig.group) return null;
+    const g = rig._gait || (rig._gait = { px: null, pz: 0, key: null, v: 0, c: 0, a: 1, f: 1, b: 0.6, Z: 0.3, fw: 1, run: false, on: false });
+    const now = gaitNow(), p = rig.group.position;
+    if (g.key !== now) {
+      const dt = g.key === null ? 0 : clamp(now - g.key, 0, 0.1); g.key = now;
+      if (g.px !== null && dt > 0) {
+        const dx = p.x - g.px, dz = p.z - g.pz; let v = Math.hypot(dx, dz) / dt;
+        if (v > 15) v = g.v; // a teleport, not a step
+        else if (v > 0.05) { // the travel direction against the facing: + forward, - backward
+          const ry = rig.group.rotation.y, fw = (dx * Math.sin(ry) + dz * Math.cos(ry)) / (v * dt);
+          g.fw += (fw - g.fw) * (1 - Math.exp(-dt * 8));
+        }
+        g.v += (v - g.v) * (1 - Math.exp(-dt * 14));
+        if (g.v > 0.15) {
+          const fresh = !g.on, sv = g.v / (rig.group.scale.y || 1); // rig-space speed
+          if (fresh) { g.on = true; g.run = sv > 2.2; g.c = t * (g.run ? 1.45 : 0.92); }
+          g.run = g.run ? sv > 2.0 : sv > 2.4;
+          g.a = g.run ? clamp(Math.pow(sv / 3.7, 0.55), 0.75, 1.3) : clamp(Math.pow(sv / 1.4, 0.6), 0.3, 1.32);
+          // cadence (cycles / s), stance share of the cycle, and the stance sweep -> each planted foot moves back at the speed
+          const f = g.run ? clamp(1.15 + 0.1 * sv, 1.3, 2) : clamp(0.62 + 0.36 * sv, 0.75, 1.5);
+          const b = g.run ? clamp(0.42 - 0.03 * sv, 0.2, 0.36) : clamp(0.64 - 0.06 * sv, 0.5, 0.62);
+          const e = fresh ? 1 : 1 - Math.exp(-dt * 10);
+          g.f += (f - g.f) * e; g.b += (b - g.b) * e; g.Z += (Math.min(0.46, b * sv / f / 2) - g.Z) * e;
+          g.c += g.f * dt;
+        } else g.on = false;
+      }
+      g.px = p.x; g.pz = p.z;
+    }
+    return g.on ? g : null;
+  }
   function applyPose(rig, name, t, k) {
     const B = rig.bones, o = rig.outfit;
     rig.group.visible = name !== 'hidden';
@@ -1902,18 +1938,23 @@
       R(BN.uArmL).z += 0.015 * breath; R(BN.uArmR).z -= 0.015 * breath;
       R(BN.hips).z = 0.02 * Math.sin(t * 0.3); R(BN.thighL).z = -0.02; R(BN.thighR).z = 0.02;
     } else if (name === 'walk' || name === 'run' || name === 'carry') {
-      const run = name === 'run', a = clamp(k, 0, 1.5);
-      const ph = t * Math.PI * 2 * (run ? 1.45 : 0.92), s = Math.sin(ph), c = Math.cos(ph);
+      const G = gaitOf(rig, name, t, k); // the rig's own ground speed when it is really moved (else the caller's t / k)
+      const run = G ? G.run : name === 'run', a = G ? G.a : clamp(k, 0, 1.5);
+      // with G the left heel strikes at cycle 0 (its foot furthest forward = the swing poser's s = 1)
+      const ph = G ? G.c * Math.PI * 2 + Math.PI / 2 : t * Math.PI * 2 * (run ? 1.45 : 0.92), s = Math.sin(ph), c = Math.cos(ph);
       const th = run ? 0.75 : 0.42, kn = run ? 1.35 : 0.62, ar = run ? 0.75 : 0.36;
-      R(BN.thighL).x = (-s * th - (run ? 0.12 : 0)) * a; R(BN.thighR).x = (s * th - (run ? 0.12 : 0)) * a;
-      R(BN.shinL).x = (0.06 + kn * Math.max(0, c) + (run ? 0.35 * Math.max(0, s) : 0)) * a;
-      R(BN.shinR).x = (0.06 + kn * Math.max(0, -c) + (run ? 0.35 * Math.max(0, -s) : 0)) * a;
+      if (G) gaitLegs(B, G);
+      else {
+        R(BN.thighL).x = (-s * th - (run ? 0.12 : 0)) * a; R(BN.thighR).x = (s * th - (run ? 0.12 : 0)) * a;
+        R(BN.shinL).x = (0.06 + kn * Math.max(0, c) + (run ? 0.35 * Math.max(0, s) : 0)) * a;
+        R(BN.shinR).x = (0.06 + kn * Math.max(0, -c) + (run ? 0.35 * Math.max(0, -s) : 0)) * a;
+      }
       R(BN.uArmL).x = s * ar * a; R(BN.uArmR).x = -s * ar * a;
       R(BN.fArmL).x = -(run ? 1.35 : 0.25 + 0.15 * Math.max(0, -s)) * a - 0.12 * (1 - a);
       R(BN.fArmR).x = -(run ? 1.35 : 0.25 + 0.15 * Math.max(0, s)) * a - 0.12 * (1 - a);
-      R(BN.spine).x = (run ? 0.22 : 0.05) * a; R(BN.spine).y = s * (run ? 0.14 : 0.08) * a; R(BN.hips).y = -s * 0.07 * a;
+      R(BN.spine).x = (run ? 0.22 : 0.05) * a; R(BN.spine).y = s * (run ? 0.14 : 0.08) * a; R(BN.hips).y = -s * (G ? 0.03 : 0.07) * a;
       R(BN.head).x = -R(BN.spine).x * 0.6; R(BN.head).y = -R(BN.spine).y * 0.7;
-      B[BN.hips].position.y = BIND.hips + (Math.cos(ph * 2) * (run ? 0.035 : 0.018) - (run ? 0.03 : 0.005)) * a;
+      if (!G) B[BN.hips].position.y = BIND.hips + (Math.cos(ph * 2) * (run ? 0.035 : 0.018) - (run ? 0.03 : 0.005)) * a;
       if (o.suit && rig.bag) { R(BN.uArmR).x *= 0.45; R(BN.fArmR).x = -0.08; R(BN.uArmR).z = -0.12; } // the bag is heavy
       if (name === 'carry') { // hauling a heavy bag in the right hand: arm straight down, body leaning away, free arm out
         R(BN.uArmR).set(-s * 0.07 * a, 0, -0.2); R(BN.fArmR).set(-0.05, 0, 0);
@@ -2008,6 +2049,29 @@
   // 'drive' hands hold (centre, radius, tilt back from vertical) -> the lux car's wheel is placed to match
   const SEAT_HIP = 0.55, SEAT_SURF = 0.44, DRIVE_WHEEL = { y: 0.9, z: 0.45, r: 0.17, tilt: 0.5 };
   // planar 2-bone leg IK in the hips frame: hip joint at height hy, sole target (ty, tz); spread = thigh roll
+  // the stock gait's legs (G from gaitOf): each foot is planted for G.b of the cycle and sweeps back from +Z to -Z (rig
+  // space) at the ground speed, then swings forward with a lift; the hips ride as low as the planted legs need (walk) or
+  // dip in stance and float in flight (run). Walking backwards reverses the sweep.
+  const LEG = 0.926;
+  function gaitLegs(B, G) {
+    const u0 = G.c - Math.floor(G.c), Z = G.Z * (G.fw < -0.3 ? -1 : 1), b = G.b, run = G.run;
+    const lift = run ? Math.min(0.3, 0.12 + 0.03 * G.v) : 0.07 + 0.03 * Math.min(G.v, 2.4);
+    const foot = (u, o) => { // o: [z, y, planted, progress]
+      if (u < b) { const q = u / b; o[0] = Z * (1 - 2 * q); o[1] = 0; o[2] = 1; o[3] = q; }
+      else { const w = (u - b) / (1 - b), e = w * w * (3 - 2 * w); o[0] = Z * (2 * e - 1); o[1] = lift * Math.sin(Math.PI * w); o[2] = 0; o[3] = w; }
+      return o;
+    };
+    const fl = foot(u0, GL.l), fr = foot((u0 + 0.5) % 1, GL.r), top = (z) => Math.sqrt(LEG * LEG - Math.min(z * z, 0.8));
+    let hy;
+    if (run) { // one leg on the ground or none: the hips dip through the stance and float in the flight
+      const st = fl[2] ? fl : fr[2] ? fr : null, base = top(Z);
+      if (st) hy = base - 0.06 * Math.sin(Math.PI * st[3]);
+      else { const q = ((u0 % 0.5) - b) / (0.5 - b); hy = base + 0.03 * Math.sin(Math.PI * clamp(q, 0, 1)); }
+    } else hy = Math.min(0.9, fl[2] ? top(fl[0]) : 9, fr[2] ? top(fr[0]) : 9);
+    B[BN.hips].position.y = hy + (BIND.hips - BIND.hipY);
+    legIK(B, 1, hy, fl[1], fl[0] + 0.02, -0.02); legIK(B, -1, hy, fr[1], fr[0] + 0.02, 0.02);
+  }
+  const GL = { l: [0, 0, 0, 0], r: [0, 0, 0, 0] };
   function legIK(B, side, hy, ty, tz, spread) {
     const L1 = 0.425, L2 = 0.505, dy = ty - hy, d0 = Math.hypot(dy, tz), d = clamp(d0, 0.15, L1 + L2 - 0.002);
     const base = Math.atan2(-tz, -dy), A = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
