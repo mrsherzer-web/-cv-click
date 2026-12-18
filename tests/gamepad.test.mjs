@@ -69,6 +69,11 @@ check('and a click on Xbox the letters', await device() === 'xbox');
 for (let i = 0; i < 10 && await focusId() !== 'startBtn'; i++) await tap(12, 450);
 check('back up to the start button', await focusId() === 'startBtn', String(await focusId()));
 await tap(0);
+// (a build with the asset layer plays the opening film first: its skip button is highlighted, A skips it)
+if (await until(() => window.__game.state.started || !!document.querySelector('.hfi-skip.pad-focus'), null, 20000) && !(await G(() => window.__game.state.started))) {
+  check('the opening film\'s skip button is highlighted for the pad', true);
+  await tap(0);
+}
 check('A starts the game', await until(() => window.__game.state.started));
 // whatever opens the story (a film, lines): the test goes to the open world
 await G(() => { const g = window.__game.debug.game; g.missions.stop?.(); g.missions.quit?.(); g.cutscene = false; g.setPopulation?.({ traffic: 0, people: 0 }); });
