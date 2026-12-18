@@ -1,6 +1,10 @@
 /* HLA (window.HLA): chapter 3, mission 4 "LOS ANGELES" - the one coherent Los Angeles that is flown over and driven through
-   (LA_SPEC.md, B6). three.js r128 (Heist.T), no imports, no external assets: everything is procedural (canvas textures,
-   geometry in code) on top of HLAKit (look, fx, props, vehicles, materials). Hebrew first + English (I18N la_*).
+   (LA_SPEC.md, B6). three.js r128 (Heist.T), no imports: everything is procedural (canvas textures, geometry in code) on
+   top of HLAKit (look, fx, props, vehicles, materials), plus optional photo detail maps from assets/m4 (high / med only,
+   loaded in the background by photoU(): det_asphalt (roads x 5 m, pavements), det_scrub (hills x 26 m, per-channel ratio),
+   det_roof (flat roofs x 14 m), det_wall (facade grime x 4 m), tex_wash (THE WASH's panel instead of the canvas). Each is a
+   multiply that averages to x 1, starting on a mid-grey 1 x 1: a missing file = the procedural look of before. Hook:
+   HLA.T.noPhoto = true before build skips them. Hebrew first + English (I18N la_*).
    Everything here is invented (names, signs, liveries); only the general geography of the basin is real.
 
    ======================================================================================= THE API AS BUILT
@@ -1064,7 +1068,7 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   }
   // the buildings: aC = wall colour + lit fraction, aR = roof colour + style, aB = (base y, floor height, seed): window grids by style, lit windows at night
   const B_PARS = `
-uniform sampler2D tNoise; uniform float lkLamp; uniform sampler2D tDR;
+uniform sampler2D tNoise; uniform float lkLamp; uniform sampler2D tDR; uniform sampler2D tDW;
 varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;
 ` + GLSL_H;
   const B_MAP = `
@@ -1101,6 +1105,7 @@ if ( st > 8.5 ) {
   float blind = step( 0.72, laH( vec3( ci, fi, seed + 3.0 ) ) ) * ( 1.0 - aa );
   glass = mix( glass, vec3( 0.3, 0.28, 0.24 ), blind * 0.55 * step( fy, 0.5 + 0.4 * laH( vec3( ci, fi, seed + 5.0 ) ) ) );
   vec3 wc = ( st > 3.5 && st < 4.5 ) ? wallC * 0.5 : wallC;
+  wc *= 1.0 + ( texture2D( tDW, vec2( u, v ) * 0.25 ).r * 2.0 - 1.0 ) * 2.2;   // the photo stucco grime (x 1 on average)
   if ( shop > 0.5 && v > 3.6 && v < 4.4 ) { float k = laH( vec3( floor( u / 7.0 ), 1.0, seed ) ); wc = k < 0.25 ? vec3( 0.5, 0.06, 0.04 ) : k < 0.5 ? vec3( 0.04, 0.16, 0.4 ) : k < 0.75 ? vec3( 0.7, 0.45, 0.04 ) : vec3( 0.06, 0.3, 0.12 ); w2 = 0.0; bE += wc * 1.6 * lkLamp; }
   if ( st > 4.5 && st < 5.5 && v < 4.4 && fract( u / 14.0 ) > 0.3 && fract( u / 14.0 ) < 0.62 ) wc = vec3( 0.26, 0.27, 0.28 ) * ( 1.0 - 0.25 * step( fract( v * 3.0 ), 0.2 ) );
   alb = mix( wc * ( 0.82 + 0.32 * nz.b ), glass, w2 );
@@ -1115,7 +1120,7 @@ diffuseColor.rgb = alb;
 `;
   function buildMat() {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 1, flatShading: true });
-    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 }, tDR: photoU('det_roof.jpg') };
+    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 }, tDR: photoU('det_roof.jpg'), tDW: photoU('det_wall.jpg') };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = 'attribute vec4 aC; attribute vec4 aR; attribute vec4 aB; varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vC = aC; vR = aR; vB = aB;');
       sh.fragmentShader = B_PARS + sh.fragmentShader.replace('#include <map_fragment>', B_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;'); };

@@ -112,6 +112,11 @@
        to half a second. bark = a small line above the band, never queued. It ticks itself through an H.mods entry (game
        dt: it stops with pause; slow motion does not stretch it), class lk-sub in #lk-ui inside H.stage, band y 560-680.
 
+   PHOTO SKIES   every look draws assets/m4/sky_<preset>.jpg (2048, _lo 1024 on low; noon uses the morning one) over its
+       procedural sky when the picture has decoded (HLAKit.skyPreload() starts them from load(); never waited for): two slots
+       blended with look.set(), the picture's bright side turned to the preset's sun (HLAKit.SKYPH), the horizon sunk into the
+       fog's haze, stars / moon / sun disc kept on top, the env map baked from it. A missing file = the procedural sky.
+       Only the pictures a look shows stay on the GPU. HLAKit.T.noSkyPhoto = true (before load) turns them off.
    TEST HOOKS   HLAKit.T = { fast } (lines 6x faster); HLAKit.stats() -> { looks, tex, texMB, geos, mats };
        HLAKit.PRESETS, HLAKit.SUN (the sun table), HLAKit.MATS, HLAKit.KINDS, HLAKit.CAST, HLAKit.PROPS, HLAKit.VEHICLES.
 
