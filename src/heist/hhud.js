@@ -77,6 +77,9 @@ const HHud = {
   #hcut video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   #hcut .caption { bottom:70px; }
   #hcut .skip { top:20px; }
+  #stage.compact #hcut .skip { font-size:24px; padding:18px 30px; min-width:150px; } /* small screens and touch: a bigger button ... */
+  #stage.compact #hcut .skip::after { content:''; position:absolute; inset:-16px -14px; } /* ... and a wider touch area: about 46 css px tall even at 667x375 */
+  @media (pointer: coarse) { #hcut .skip { font-size:24px; padding:18px 30px; min-width:150px; } #hcut .skip::after { content:''; position:absolute; inset:-16px -14px; } }
   `,
   init(stage) {
     if (this.ready) return; this.ready = true; this.stage = stage;
@@ -104,7 +107,7 @@ const HHud = {
     const load = document.createElement('section'); load.id = 'hload'; load.className = 'screen'; load.hidden = true;
     load.innerHTML = `<h1>THE BIG SCORE</h1><p></p><div class="bar"><i></i></div><div class="tip"></div>`; stage.appendChild(load); this.$.load = load;
     const cut = document.createElement('section'); cut.id = 'hcut'; cut.className = 'screen'; cut.hidden = true;
-    cut.innerHTML = `<video playsinline preload="auto"></video><div class="letterbox top"></div><div class="letterbox bottom"></div><div class="caption"></div><button class="btn ghost skip" type="button"></button>`;
+    cut.innerHTML = `<video playsinline preload="auto"></video><div class="letterbox top"></div><div class="letterbox bottom"></div><div class="caption"></div><button class="btn ghost skip" type="button" data-i18n="skip"></button>`;
     stage.appendChild(cut); this.$.cut = cut; this.$.cutV = cut.querySelector('video'); this.$.cutC = cut.querySelector('.caption'); this.$.cutSkip = cut.querySelector('.skip');
     this.$.cutSkip.addEventListener('click', () => this.endCut(true));
   },
@@ -223,17 +226,21 @@ const HHud = {
   },
 
   /* ---------- video cutscenes (segments of assets/heist.mp4 or assets/crew.mp4) ---------- */
-  playCut(start, end, captions, done, src) {
-    const $ = this.$, v = $.cutV; this._cutDone = done; this._cutEnd = end; this._cutStart = start; this._cutGo = false; this._caps = captions || []; this._capIdx = -1;
+  // o (optional): { silent: the file has no sound (stays muted, so phones may start it without a tap), poster: a still shown until the first frame }
+  playCut(start, end, captions, done, src, o) {
+    o = o || {}; const $ = this.$, v = $.cutV; this._cutErr = ''; this._cutDone = done; this._cutEnd = end; this._cutStart = start; this._cutGo = false; this._caps = captions || []; this._capIdx = -1;
     const want = src || 'assets/heist.mp4'; // chapter 3 cuts come from assets/crew.mp4
+    if (o.poster) v.poster = o.poster; else v.removeAttribute('poster');
+    if (o.silent) { v.muted = true; v.defaultMuted = true; v.setAttribute('muted', ''); } else { v.defaultMuted = false; v.removeAttribute('muted'); }
     if (v.getAttribute('src') !== want) { v.src = want; try { v.load(); } catch (e) {} }
     $.cut.hidden = false; $.cutC.classList.remove('show'); $.cutSkip.textContent = t('skip');
-    v.muted = !(typeof AudioSys !== 'undefined' && AudioSys.enabled);
+    v.muted = !!o.silent || !(typeof AudioSys !== 'undefined' && AudioSys.enabled);
     // a token per cut: a start still waiting for the metadata when the cut ends (skipped) or is replaced never plays it
     const tok = this._cutTok = (this._cutTok || 0) + 1, live = () => tok === this._cutTok && !$.cut.hidden;
     if (this._cutPend) { v.removeEventListener('loadedmetadata', this._cutPend); this._cutPend = null; }
-    const go = () => { this._cutPend = null; if (!live()) return; try { v.currentTime = start; } catch (e) {} this._cutGo = true; const p = v.play(); if (p && p.catch) p.catch(err => { if (err && err.name === 'AbortError') return; if (!live()) return; v.muted = true; v.play().catch(() => { if (live()) this.endCut(true); }); }); };
-    if (v.readyState >= 1) go(); else { this._cutPend = go; v.addEventListener('loadedmetadata', go, { once: true }); }
+    const go = () => { this._cutPend = null; if (!live()) return; try { v.currentTime = start; } catch (e) {} this._cutGo = true; const p = v.play(); if (p && p.catch) p.catch(err => { if (err && err.name === 'AbortError') return; if (!live()) return; v.muted = true; v.play().catch(e2 => { if (live()) { this._cutErr = (e2 && e2.name) || 'play'; this.endCut(true); } }); }); };
+    // a cut from the file's start plays at once (Safari may not fetch the metadata of a video nobody has asked to play)
+    if (v.readyState >= 1 || start === 0) go(); else { this._cutPend = go; v.addEventListener('loadedmetadata', go, { once: true }); }
     if (!this._cutBound) {
       this._cutBound = true;
       v.addEventListener('timeupdate', () => {

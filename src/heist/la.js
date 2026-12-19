@@ -1,6 +1,10 @@
 /* HLA (window.HLA): chapter 3, mission 4 "LOS ANGELES" - the one coherent Los Angeles that is flown over and driven through
-   (LA_SPEC.md, B6). three.js r128 (Heist.T), no imports, no external assets: everything is procedural (canvas textures,
-   geometry in code) on top of HLAKit (look, fx, props, vehicles, materials). Hebrew first + English (I18N la_*).
+   (LA_SPEC.md, B6). three.js r128 (Heist.T), no imports: everything is procedural (canvas textures, geometry in code) on
+   top of HLAKit (look, fx, props, vehicles, materials), plus optional photo detail maps from assets/m4 (high / med only,
+   loaded in the background by photoU(): det_asphalt (roads x 5 m, pavements), det_scrub (hills x 26 m, per-channel ratio),
+   det_roof (flat roofs x 14 m), det_wall (facade grime x 4 m), tex_wash (THE WASH's panel instead of the canvas). Each is a
+   multiply that averages to x 1, starting on a mid-grey 1 x 1: a missing file = the procedural look of before. Hook:
+   HLA.T.noPhoto = true before build skips them. Hebrew first + English (I18N la_*).
    Everything here is invented (names, signs, liveries); only the general geography of the basin is real.
 
    ======================================================================================= THE API AS BUILT
@@ -794,7 +798,7 @@
   const QS = { // per tier: what is drawn how far
     high: { tileR: 2600, treeR: 1100, palmR: 2200, carR: 420, cars: 90, city: 2048, lite: 1024, hillF: 12.5, hill: 25, hillFar: 50, near: 260, people: true, nearR: 230 },
     med: { tileR: 1800, treeR: 600, palmR: 1500, carR: 300, cars: 36, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
-    low: { tileR: 1250, treeR: 420, palmR: 950, carR: 200, cars: 16, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
+    low: { tileR: 1250, treeR: 320, palmR: 950, carR: 200, cars: 16, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
   };
   const qs = () => QS[R.q] || QS.high;
   // the tiling noise (R coarse, G medium, B fine, A cells): 256 x 256, repeat, mipmapped
@@ -817,6 +821,17 @@
     for (let i = 0; i < 64; i++) { const x = r() * S, w = 1 + r() * S * 0.02, h = S * (0.2 + r() * 0.8), a = 0.05 + r() * 0.18, col = r() > 0.3 ? '40,36,30' : '228,224,212', g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(' + col + ',' + a + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g; c.fillRect(x, 0, w, h); }
     c.strokeStyle = 'rgba(30,28,24,0.55)'; c.lineWidth = Math.max(1, S / 400); for (let i = 0; i < 5; i++) { let x = r() * S, y = r() * S, a = r() * 6.28; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 10; k++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * S * 0.03; y += Math.sin(a) * S * 0.03; c.lineTo(x, y); } c.stroke(); }
     const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'low' ? 1 : 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return keep(t);
+  }
+  // the photographic detail maps (assets/m4, generated, made seamless offline; not on low): det_asphalt / det_roof (grey,
+  // mean 128 = x 1), det_scrub (per-channel mean 128: the hills keep the bake's colour, gain the bushes), tex_wash (THE WASH's
+  // concrete panel). Each uniform starts on a 1 x 1 mid-grey (exactly today's look) and takes the photo when it has decoded;
+  // a missing file stays on the grey / the canvas. Loaded in parallel with the build, never waited for.
+  function photoU(file, fallback) {
+    const T = TH, u = { value: fallback || R.tex.grey || (R.tex.grey = keep(Object.assign(new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat), { needsUpdate: true }))) };
+    if (R.q === 'low' || HLA.T.noPhoto) return u;
+    const im = new Image(), own = R.own;
+    im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.format = T.RGBFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; } catch (e) {} };
+    im.onerror = () => {}; im.src = 'assets/m4/' + file; return u;
   }
   // which street segments exist: texel (i - i0, j - j0): R = the x-running segment from line i to i + 1 on line j (1 street, 2 a wash bridge), G = the z-running one
   function streetTexture() {
@@ -934,6 +949,7 @@ float laH( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot(
   // the street lights' pools at night near and the bake's glow far
   const G_PARS = `
 uniform sampler2D tCity; uniform sampler2D tLite; uniform sampler2D tStreet; uniform sampler2D tNoise; uniform vec4 uCity; uniform float uNear; uniform float lkLamp;
+uniform sampler2D tDA; uniform sampler2D tDS;
 varying vec3 vW;
 ` + GLSL_H + `
 float laArtX( float i ) { return abs( mod( i, 6.0 ) - 3.0 ) < 0.5 ? 1.0 : 0.0; }
@@ -952,6 +968,7 @@ float gR = 0.93; vec3 gE = vec3( 0.0 );
 if ( vW.y > 0.8 && gfn.y > 0.2 ) { // the hills: brush clumps, rock on the steep faces
   float near = smoothstep( 2200.0, 150.0, dist );
   col *= mix( 1.0, 0.5 + 0.25 * n2.g, smoothstep( 0.5, 0.72, n1.g ) * near );
+  col *= mix( vec3( 1.0 ), texture2D( tDS, vW.xz / 26.0 ).rgb * 2.0, 0.75 * smoothstep( 3000.0, 400.0, dist ) );   // the photo scrub (x 1 on average)
   col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, gfn.y ) * 0.8 );
   gR = 1.0;
 }
@@ -970,6 +987,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
     vec3 sc; float sr;
     if ( roadN || roadE ) {
       sc = vec3( 0.1, 0.099, 0.097 ) * ( 0.72 + 0.56 * n2.b ) * ( 0.85 + 0.3 * n1.r ); sr = 0.93;
+      sc *= max( 1.0 + ( texture2D( tDA, vW.xz / 7.0 ).r * 2.0 - 1.0 ) * 1.7, 0.2 );   // the photo asphalt: grain, cracks (x 1 on average)
       float pnt = 0.0, yel = 0.0;
       if ( roadN && abs( dz ) > rE ) { float ax = abs( dx );
         sc *= 1.0 - 0.18 * ( 1.0 - smoothstep( 0.4, 1.3, abs( ax - ( aN > 0.5 ? 5.5 : 3.0 ) ) ) );                       // the oily wheel tracks
@@ -988,6 +1006,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
     } else {
       float ax = inN ? abs( dx ) : abs( dz ), rr = inN ? rN : rE, along = inN ? vW.z : vW.x;
       sc = vec3( 0.36, 0.345, 0.32 ) * ( 0.86 + 0.28 * n2.r ); sr = 0.86;
+      sc *= mix( 1.0, texture2D( tDA, vW.zx / 2.6 ).r * 2.0, 0.35 );
       if ( ( inN ? aN : aE ) < 0.5 && ax > rr + 0.4 && ax < rr + 1.9 ) sc = mix( vec3( 0.2, 0.21, 0.11 ), vec3( 0.3, 0.27, 0.16 ), n2.g ) * ( 0.8 + 0.4 * n1.b );   // the parkway strip
       sc = mix( sc, vec3( 0.5, 0.49, 0.45 ), 1.0 - smoothstep( 0.2, 0.32, ax - rr ) );
       sc *= 1.0 - 0.3 * step( fract( along / 1.6 ), 0.035 );
@@ -1010,7 +1029,7 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
   if ( ad < 37.6 ) {
     float kD = 1.0 - smoothstep( 700.0, 1600.0, dist ), wall = smoothstep( 21.9, 22.3, ad ) * ( 1.0 - smoothstep( 35.0, 35.4, ad ) );
     vec2 tuv = wall > 0.5 ? vec2( zz / 6.0, ( ad - 22.0 ) / 13.0 ) : vec2( vWU.x / 5.5, zz / 6.0 );
-    vec3 cc = sRGBToLinear( texture2D( tWash, tuv ) ).rgb; if ( wall < 0.5 ) cc = mix( vec3( 0.3, 0.29, 0.27 ), cc, 0.55 );   // the bed: the streaks only faintly
+    vec3 cc = sRGBToLinear( texture2D( tWash, tuv ) ).rgb; if ( wall < 0.5 ) cc = mix( vec3( 0.3, 0.29, 0.27 ), cc, 0.7 );   // the bed: the streaks only faintly
     cc *= vec3( 1.0, 0.97, 0.9 ) * ( 0.84 + 0.32 * n0.r );
     float fz = max( fwidth( zz ), 0.004 ), fx = max( fwidth( vWU.x ), 0.004 );
     float seam = 1.0 - smoothstep( 0.03, 0.03 + 1.5 * fz, abs( fract( zz / 6.0 + 0.5 ) - 0.5 ) * 6.0 );
@@ -1039,8 +1058,9 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   // groundMat(of): of = the ground material -> THE WASH's variant (LA_WASH: the aWU attribute, the concrete texture; the same uniforms)
   function groundMat(of) {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), W = !!of;
-    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; const U = W ? Object.assign({ tWash: { value: R.tex.wash } }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
-      uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 } };
+    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; const U = W ? Object.assign({ tWash: photoU('tex_wash.jpg', R.tex.wash) }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
+      uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 },
+      tDA: photoU('det_asphalt.jpg'), tDS: photoU('det_scrub.jpg') };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = (W ? 'attribute vec2 aWU; varying vec2 vWU;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (W ? ' vWU = aWU;' : ''));
       sh.fragmentShader = (W ? 'uniform sampler2D tWash; varying vec2 vWU;\n' : '') + G_PARS + sh.fragmentShader.replace('#include <map_fragment>', G_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
@@ -1048,7 +1068,7 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   }
   // the buildings: aC = wall colour + lit fraction, aR = roof colour + style, aB = (base y, floor height, seed): window grids by style, lit windows at night
   const B_PARS = `
-uniform sampler2D tNoise; uniform float lkLamp;
+uniform sampler2D tNoise; uniform float lkLamp; uniform sampler2D tDR; uniform sampler2D tDW;
 varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;
 ` + GLSL_H;
   const B_MAP = `
@@ -1066,7 +1086,7 @@ if ( st > 8.5 ) {
   else if ( st < 12.5 ) { alb = wallC * ( 0.75 + 0.35 * nz.r ); bR = 0.92; }
   else { alb = wallC * 0.4; bE = wallC * ( 0.6 + 2.4 * lkLamp ); bR = 0.5; }
 } else if ( bfn.y > 0.7 ) {
-  alb = roofC * ( 0.74 + 0.4 * nz.r ); bR = 0.9;
+  alb = roofC * ( 0.74 + 0.4 * nz.r ) * mix( 1.0, texture2D( tDR, vW.xz / 14.0 ).r * 2.0, 0.6 ); bR = 0.9;
 } else if ( st < 6.5 ) {
   vec2 tg = normalize( vec2( -bfn.z, bfn.x ) + 1e-5 ); float u = dot( vW.xz, tg ), v = vW.y - y0;
   float cw = st < 0.5 ? 3.6 : st < 1.5 ? 5.0 : st < 2.5 ? 3.2 : st < 3.5 ? 1.6 : st < 4.5 ? 1.5 : st < 5.5 ? 4.0 : 8.0;
@@ -1085,6 +1105,7 @@ if ( st > 8.5 ) {
   float blind = step( 0.72, laH( vec3( ci, fi, seed + 3.0 ) ) ) * ( 1.0 - aa );
   glass = mix( glass, vec3( 0.3, 0.28, 0.24 ), blind * 0.55 * step( fy, 0.5 + 0.4 * laH( vec3( ci, fi, seed + 5.0 ) ) ) );
   vec3 wc = ( st > 3.5 && st < 4.5 ) ? wallC * 0.5 : wallC;
+  wc *= 1.0 + ( texture2D( tDW, vec2( u, v ) * 0.25 ).r * 2.0 - 1.0 ) * 2.2;   // the photo stucco grime (x 1 on average)
   if ( shop > 0.5 && v > 3.6 && v < 4.4 ) { float k = laH( vec3( floor( u / 7.0 ), 1.0, seed ) ); wc = k < 0.25 ? vec3( 0.5, 0.06, 0.04 ) : k < 0.5 ? vec3( 0.04, 0.16, 0.4 ) : k < 0.75 ? vec3( 0.7, 0.45, 0.04 ) : vec3( 0.06, 0.3, 0.12 ); w2 = 0.0; bE += wc * 1.6 * lkLamp; }
   if ( st > 4.5 && st < 5.5 && v < 4.4 && fract( u / 14.0 ) > 0.3 && fract( u / 14.0 ) < 0.62 ) wc = vec3( 0.26, 0.27, 0.28 ) * ( 1.0 - 0.25 * step( fract( v * 3.0 ), 0.2 ) );
   alb = mix( wc * ( 0.82 + 0.32 * nz.b ), glass, w2 );
@@ -1099,7 +1120,7 @@ diffuseColor.rgb = alb;
 `;
   function buildMat() {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 1, flatShading: true });
-    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 } };
+    m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 }, tDR: photoU('det_roof.jpg'), tDW: photoU('det_wall.jpg') };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = 'attribute vec4 aC; attribute vec4 aR; attribute vec4 aB; varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vC = aC; vR = aR; vB = aB;');
       sh.fragmentShader = B_PARS + sh.fragmentShader.replace('#include <map_fragment>', B_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;'); };
@@ -1819,7 +1840,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
-    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 420) ** 2;   // low 420 m: the stacks are ~80k tris (sky4 budget fix)
+    if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 370) ** 2;   // low 370 m: the stacks are ~80k tris (sky4 budget fix; 420 m let the escape's wash leg reach 351k)
       if (R.yardSc.userData.cs !== cs) { R.yardSc.userData.cs = cs; R.yardSc.traverse(o => { if (o.isMesh) o.castShadow = cs; }); } }
     // the fix round's small dressing: Sunny's lot (~7 draws) and the wash's tags + debris (1 + 2-4) are not drawn from far away
     if (R.lotSc) { const c = R.lotSc.userData.c; R.lotSc.visible = (cx - c[0]) ** 2 + (cz - c[1]) ** 2 < (R.q === 'high' ? 1000 : R.q === 'med' ? 650 : 450) ** 2; }

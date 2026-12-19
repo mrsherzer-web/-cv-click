@@ -196,7 +196,7 @@
   'use strict';
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, {
-    fl_alt: 'גובה', fl_spd: 'קמ״ש', fl_hull: 'מסוק', fl_gun: 'מיניגאן', fl_rkt: 'רקטות', fl_flr: 'נורים', fl_hot: 'רותח!', fl_reload: 'טוען…',
+    fl_alt: 'גובה', fl_spd: 'קמ״ש', fl_hull: 'מסוק', fl_gun: 'מיניגאן', fl_rkt: 'רקטות', fl_flr: 'נורים', fl_hot: 'רותח!', fl_block: 'חסום! לעלות או להתקרב', fl_reload: 'טוען…',
     fl_lock: 'ננעלים עליכם', fl_missile: 'טיל! נורים!', fl_pull: 'למשוך למעלה!', fl_bounds: 'חוזרים לעיר', fl_low: 'נזק כבד',
     fl_seat_pilot: 'טייס', fl_seat_gunner: 'מקלען', fl_auto: 'טייס אוטומטי', fl_autoland: 'נחיתה אוטומטית', fl_landed: 'על הקרקע',
     fl_p_start: 'החזיקו רווח — מתניעים', fl_p_startT: 'החזיקו ▲ — מתניעים', fl_p_lift: 'החזיקו רווח — ממריאים', fl_p_liftT: 'החזיקו ▲ — ממריאים',
@@ -231,7 +231,7 @@
     fl_p_blade: 'זה הרוטור! תתרחק מהקיר!', fl_p_land: 'נגענו. בעדינות, כמו חנייה ברוורס.|על הקרקע.', fl_b_lift: 'עולים!|ממריאים. תחזיקו בכובעים.',
   });
   Object.assign(I18N.en, {
-    fl_alt: 'ALT', fl_spd: 'KM/H', fl_hull: 'HULL', fl_gun: 'MINIGUN', fl_rkt: 'ROCKETS', fl_flr: 'FLARES', fl_hot: 'HOT!', fl_reload: 'RELOADING…',
+    fl_alt: 'ALT', fl_spd: 'KM/H', fl_hull: 'HULL', fl_gun: 'MINIGUN', fl_rkt: 'ROCKETS', fl_flr: 'FLARES', fl_hot: 'HOT!', fl_block: 'BLOCKED: CLIMB OR GET CLOSER', fl_reload: 'RELOADING…',
     fl_lock: 'LOCKING ON YOU', fl_missile: 'MISSILE! FLARES!', fl_pull: 'PULL UP!', fl_bounds: 'TURN BACK', fl_low: 'HEAVY DAMAGE',
     fl_seat_pilot: 'PILOT', fl_seat_gunner: 'GUNNER', fl_auto: 'AUTOPILOT', fl_autoland: 'AUTO-LAND', fl_landed: 'ON THE GROUND',
     fl_p_start: 'Hold Space — start the engine', fl_p_startT: 'Hold ▲ — start the engine', fl_p_lift: 'Hold Space — lift off', fl_p_liftT: 'Hold ▲ — lift off',
@@ -453,6 +453,13 @@
   function ownGeos(...roots) { const l = []; for (const r of roots) if (r) r.traverse(o => { if (o.geometry && l.indexOf(o.geometry) < 0) l.push(o.geometry); }); return l; }
   function freeGeos(l) { for (const g of l) { try { g.dispose(); } catch (e) {} } l.length = 0; }
   const anchor = (parent, p, h) => { const o = new TH.Object3D(); o.position.set(p[0], p[1], p[2]); if (h) o.rotation.y = h; o.x = p[0]; o.y = p[1]; o.z = p[2]; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; parent.add(o); return o; };
+  // low tier: an enemy helicopter past 200 m drops its tail rotor, chin gun and lamps (3-4 draw calls each, a few pixels
+  // at that range; the body, main rotor and disc stay)
+  function lowDetail(rig) {
+    const c = S.H && S.H.camera; if (!c || !rig.group) return; const p = rig.group.position, far = (p.x - c.position.x) ** 2 + (p.y - c.position.y) ** 2 + (p.z - c.position.z) ** 2 > 200 * 200;
+    if (rig._far === far) return; rig._far = far;
+    if (rig.tail) rig.tail.visible = !far; if (rig.chin && rig.chin.mount) rig.chin.mount.visible = !far; if (rig.lamps) rig.lamps.visible = !far;
+  }
   function gunRig(K_, parent, at, h, short) {
     const T = TH, mg = minigun(K_, short), mount = new T.Group(), yaw = new T.Group(), pitch = new T.Group(), spin = new T.Group();
     mount.position.set(at[0], at[1], at[2]); mount.rotation.y = h; parent.add(mount); mount.add(yaw); yaw.add(pitch);
@@ -1285,6 +1292,9 @@
     let best = 1700, mat = null, nx = 0, ny = 1, nz = 0; Vs.f.set(ox, oy, oz); Vs.b.set(dx, dy, dz); const r = S.world.ray(Vs.f, Vs.b, best); if (r) { best = r.t; mat = r.mat; nx = r.nx; ny = r.ny; nz = r.nz; }
     const h = rayEnts(ox, oy, oz, dx, dy, dz, best, isPlayer ? 0.6 : 0.2); S.stats.shots += isPlayer ? 1 : 0;
     const hx = ox + dx * best, hy = oy + dy * best, hz = oz + dz * best;
+    // (g7) a building between the gun and the marked hostile eats the stream: after ~3 s of it the HUD says so (a novice holding the
+    // height by hand, under the climb the level would make, fired into the roof in front of a nest for minutes with nothing said)
+    if (isPlayer) { const e = S.aim.near; if (h) S.blkN = 0; else if (mat && e && !e.air && best < hyp(e.x - ox, e.y + (e.cy || 1) - oy, e.z - oz) - 6) { S.blkN = (S.blkN || 0) + 1; if (S.blkN >= 66 && S.time - (S.blkT || -99) > 4) { S.blkT = S.time; S.blkN = 0; hudWarn('fl_block', 2.5); } } }
     if (h) { const e = h.ent, f = h.fig; if (isPlayer) S.stats.hits++; hurtEnt(e, WP.dmg * (isPlayer ? 1 : 0.8) * (e.kind === 'nest' ? 1.2 : 1), isPlayer ? 'player' : 'gunner', f, hx, hy, hz); if (fx && (g.n % 3 === 0)) fx.impact(e.air || e.veh ? 'metal' : 'body', hx, hy, hz, -dx, -dy, -dz, 0.8); if (isPlayer) S.hud.hitM = 0.12; }
     // (g5) relaxed / normal: rounds that strike the roof edge / sandbags right in front of a ground position still wear it down
     // (a novice hovering a little low over a roof nest poured fire into its parapet for minutes and never scored)
@@ -1395,7 +1405,8 @@
         void big; continue; }
       // draw
       if (ni < 48) { Vs.m.lookAt(Vs.f.set(0, 0, 0), Vs.d.set(-dx, -dy, -dz), Math.abs(dy) > 0.98 ? Vs.b.set(1, 0, 0) : Vs.b.set(0, 1, 0)); Vs.m.setPosition(p.x, p.y, p.z); pm.im.setMatrixAt(ni++, Vs.m); }
-      if (ns < pm.sprites.length) { const s = pm.sprites[ns++]; s.visible = true; s.position.set(p.x - dx * 0.9, p.y - dy * 0.9, p.z - dz * 0.9); const k = p.kind === 'missile' ? 3.2 : 2.2; s.scale.set(k, k, 1); }
+      // low: a glow (one draw call each) only for rockets within 250 m of the camera, at most 6
+      if (ns < (S.q === 'low' ? 6 : pm.sprites.length) && (S.q !== 'low' || (p.x - S.H.camera.position.x) ** 2 + (p.y - S.H.camera.position.y) ** 2 + (p.z - S.H.camera.position.z) ** 2 < 250 * 250)) { const s = pm.sprites[ns++]; s.visible = true; s.position.set(p.x - dx * 0.9, p.y - dy * 0.9, p.z - dz * 0.9); const k = p.kind === 'missile' ? 3.2 : 2.2; s.scale.set(k, k, 1); }
     }
     pm.im.count = ni; pm.im.instanceMatrix.needsUpdate = true; for (let i = ns; i < pm.sprites.length; i++) if (pm.sprites[i].visible) pm.sprites[i].visible = false;
   }
@@ -1534,7 +1545,7 @@
     const yr = clamp(wrap(ht - e.h) * 2.4, -1.5, 1.5); e.yawV = lerp(e.yawV, yr, damp(4, dt)); e.h = wrap(e.h + e.yawV * dt);
     const sh = Math.sin(e.h), ch = Math.cos(e.h), af = ax * sh + az * ch, ar = -(ax * ch - az * sh);
     e.pit = lerp(e.pit, clamp(Math.atan2(af + spd * 0.02 * 9, 9.81) * 0.9, -0.5, 0.55), damp(3, dt)); e.rol = lerp(e.rol, clamp(Math.atan2(ar, 9.81) + clamp(-e.yawV * spd * 0.03, -0.7, 0.7), -0.9, 0.9), damp(3, dt));
-    if (e.rig) { e.rig.group.position.set(e.x, e.y, e.z); e.rig.group.rotation.set(e.pit, e.h, e.rol, 'YXZ'); }
+    if (e.rig) { e.rig.group.position.set(e.x, e.y, e.z); e.rig.group.rotation.set(e.pit, e.h, e.rol, 'YXZ'); if (S.q === 'low') lowDetail(e.rig); }
     // fire: telegraphed bursts from the chin gun (accuracy ramps the longer you stay in its sights), dodgeable rocket pairs
     if (hostile && e.faction !== 'news') {
       const facing = Math.abs(wrap(Math.atan2(dx, dz) - e.h)) < 0.5; e.expo = attack && e.los && facing ? Math.min(1, e.expo + dt * 0.25) : Math.max(0, e.expo - dt * 0.4);
@@ -1801,7 +1812,7 @@
     const tgt = a || (S.padTasks.find(p => !p.done)) || (S.hoverT.find(h => !h.done)) || null;
     if (tgt && !S.frozen && S.o.hud !== false) { pts[0].set(S.p.x, S.p.y + 2, S.p.z); pts[1].set(tgt.x, tgt.y + (a ? 0 : 3), tgt.z); np = 2; if (a && b) { pts[2].set(b.x, b.y, b.z); np = 3; } }
     let L = 0; for (let i = 1; i < np; i++) L += pts[i].distanceTo(pts[i - 1]);
-    const n = Math.min(R.sprites.length, S.q === 'low' ? 6 : S.q === 'med' ? 10 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
+    const n = Math.min(R.sprites.length, S.q === 'low' ? 4 : S.q === 'med' ? 10 : 26), step = Math.max(10, L / n); let k = 0;   // each dot is a draw call: fewer on med / low (sky4 budget fix)
     if (np >= 2) { let acc = R.ph * step; for (let i = 1; i < np && k < n; i++) { const l = pts[i].distanceTo(pts[i - 1]); while (acc < l && k < n) { const s = R.sprites[k++], t = acc / l; s.position.lerpVectors(pts[i - 1], pts[i], t); const d = s.position.distanceTo(S.H.camera.position); const sc = clamp(d * 0.012, 0.5, 6) * (i === 1 && acc < 12 ? acc / 12 : 1); s.scale.set(sc, sc, 1); s.visible = d > 6; acc += step; } acc -= l; } }
     for (; k < R.sprites.length; k++) if (R.sprites[k].visible) R.sprites[k].visible = false;
   }
