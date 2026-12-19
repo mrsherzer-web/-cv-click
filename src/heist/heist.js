@@ -390,6 +390,14 @@ const Heist = {
     const st = Input.stickVec('move'); if (st && st.mag > 0) return { x: st.x / st.mag * st.mag, y: st.y / st.mag * st.mag, mag: st.mag };
     return { x: 0, y: 0, mag: 0 };
   },
+  /* on-foot speed from the move input: keys walk, Shift runs (as ever); the touch stick ramps smoothly with the thumb (inner half: walk
+     speed x deflection, outer half: on to the run speed, full stick = run). canRun false (a sneak stance) keeps the stick at walk speed. */
+  footSpeed(mv, walk, run, keyRun, canRun) {
+    const m = Math.min(1, mv.mag || 0);
+    if (mv.keys || !Input.touchMode) return (keyRun ? run : walk) * Math.min(1, m * 1.15);
+    const u = HX.clamp((m - 0.5) / 0.5, 0, 1);
+    return walk * Math.min(1, m * 1.15) + (canRun === false ? 0 : (run - walk) * u * Math.sqrt(u));
+  },
   actionPressed() { return this.pressed('KeyE', 'KeyF', 'Enter') || Input.pressed.has('touchSpecial'); },
 
   /* ================= frame ================= */
@@ -494,7 +502,7 @@ const Heist = {
     if (p.knockT > 0) { p.knockT -= dt; p.rig.setPose('fall', this.time, HX.clamp(1 - p.knockT / 1.4, 0, 1)); p.vx *= 0.9; p.vz *= 0.9; p.x += p.vx * dt; p.z += p.vz * dt; const rk = HX.resolveCircle(p.x, p.z, 0.38); p.x = rk.x; p.z = rk.z; this.syncPlayer(); return; }
     const mv = this.moveInput();
     const run = mv.mag > 0.05 && (this.key('ShiftLeft', 'ShiftRight') || mv.mag > 0.92 && !mv.keys);
-    const sp = (run ? 7.6 : 4.2) * Math.min(1, mv.mag * 1.15);
+    const sp = this.footSpeed(mv, 4.2, 7.6, run);
     // camera-relative: up on the stick = away from the camera
     const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
     const dx = fx * -mv.y + rx * mv.x, dz = fz * -mv.y + rz * mv.x;
