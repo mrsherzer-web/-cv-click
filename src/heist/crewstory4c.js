@@ -5,7 +5,7 @@
       through HHud.playCut like chapter 3's crew.mp4, muted and started at once (one file per cut needs no seeking, so a
       host without HTTP Range works in Chromium; Safari / iOS insists on Range for video and then fails the cut soft, see below).
       While a cut buffers its poster shows (assets/crew4_<name>_0.jpg, the frame at 0.5 s), never black:
-        arrive   the crew's white private jet over the city, early morning, the sun over the inland hills   before the landing film (openLand)
+        arrive   the crew's white private jet over the dark city, last minutes before sunrise (stars, thin glow behind the hills)   before the landing film (openLand)
         river    the stolen pickup down the empty concrete wash, Hadar on the MG in the bed (golden hour)   before the river bridge (18:10)
         pad      NESHER on the unfinished tower's roof       before the heli bridge (golden hour, 19:40)
         war      the gang war from above, night              before the war bridge (21:00)
@@ -39,9 +39,8 @@
 (function () {
   'use strict';
   const SHEET = 'assets/crew4_faces.jpg', CARD_VID = 'assets/crew4_card.mp4', KEY = 'kotc_crew4_cuts';
-  // (g10) 'arrive' is left out: its film (bright sun high over the city) contradicts the landing scene, which opens before dawn
-  // under stars; the file stays in assets, and putting 'arrive: 6.0' back turns the cut on again
-  const CUTS = { river: 6.0, pad: 6.0, war: 6.0, orchid: 6.0, lift: 6.0, escape: 6.0, dawn: 6.0 }; // seconds; file assets/crew4_<name>.mp4
+  // 'arrive' shows the minutes before sunrise, like the landing scene it hands over to (which opens before dawn under stars)
+  const CUTS = { arrive: 6.0, river: 6.0, pad: 6.0, war: 6.0, orchid: 6.0, lift: 6.0, escape: 6.0, dawn: 6.0 }; // seconds; file assets/crew4_<name>.mp4
   const STALL_MS = 4000, STALL0_MS = 3000; // no progress for this long (before the first frame: STALL0) -> hand over to the in-engine film
   const AT_BRIDGE = { river: 'river', heli: 'pad', war: 'war', orchid: 'orchid', lift: 'lift', escape: 'escape' };
   const IDS = ['sunny', 'tooth', 'queen', 'head', 'director', 'jackal', 'cobra', 'gardener', 'dj', 'pilot'];
