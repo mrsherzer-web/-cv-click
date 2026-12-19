@@ -16,6 +16,7 @@
     stage.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
     stage.style.setProperty('--u', Math.min(1.5, Math.max(1, 0.8 / s)).toFixed(3));
     stage.classList.toggle('compact', s < 0.75);
+    stage.style.setProperty('--px', (1 / s).toFixed(4));   // stage px per screen px: compact layouts size touch targets in real screen px with it
     // render the canvas at device resolution for crisp sprites
     const dpr = Math.min(2, window.devicePixelRatio || 1), k = Math.max(1, Math.min(2, s * dpr));
     const cw = Math.round(1280 * k), ch = Math.round(720 * k);

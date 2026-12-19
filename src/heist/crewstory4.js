@@ -1063,6 +1063,12 @@
     #c4-ui .c4-skip { position:absolute; right:24px; bottom:calc(7.5vh + 10px); padding:9px 18px; margin:0; }
     [dir="rtl"] #c4-ui .c4-skip { right:auto; left:24px; }
     #hhud.touch ~ #c4-ui .c4-skip, #c4-ui.touch .c4-skip { padding:13px 26px; font-size:19px; }
+    /* (g10) phones: touch targets of at least 48 screen px (--px: stage px per screen px; the fail / continue cards are scaled by --u) at least 10 px apart */
+    #stage.compact #c4-ui .c4-skip { min-height:calc(48px * var(--px)); min-width:calc(48px * var(--px)); padding:0 calc(16px * var(--px)); font-size:calc(15px * var(--px)); }
+    #stage.compact #c4-ui .c4-cont { width:600px; transform:translate(-50%, -46%) scale(var(--u,1)); } #stage.compact #c4-ui .c4-cont.on { transform:translate(-50%, -50%) scale(var(--u,1)); }
+    #stage.compact #c4-ui .c4-fail button, #stage.compact #c4-ui .c4-cont button { min-height:calc(48px * var(--px) / var(--u,1)); min-width:calc(48px * var(--px) / var(--u,1)); margin:calc(5px * var(--px) / var(--u,1)); padding-top:0; padding-bottom:0; }
+    #stage.compact #c4-ui .c4-fail button { margin-top:12px; }
+    #stage.compact #hhud.c4-on .hh-pause { width:calc(48px * var(--px) / var(--u,1)); height:calc(48px * var(--px) / var(--u,1)); }
     #c4-ui .c4-fin { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#000; opacity:0; transition:opacity 1s; }
     #c4-ui .c4-fin.on { opacity:1; }
     #c4-ui .c4-fin b { font:400 clamp(44px, 11vh, 110px)/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:10px; color:#ffe2b8; text-shadow:0 0 40px rgba(255,170,60,.55); }

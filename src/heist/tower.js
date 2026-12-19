@@ -272,7 +272,7 @@ const HTower = (function () {
   #tw-ui .tw-ow .ring { width:26px; height:26px; border-radius:50%; background:conic-gradient(#2fd468 var(--k,100%), rgba(255,255,255,.12) 0); -webkit-mask: radial-gradient(circle, transparent 7px, #000 8px); mask: radial-gradient(circle, transparent 7px, #000 8px); }
   #tw-ui .tw-ow.cd { color:#9aa89e; } #tw-ui .tw-ow kbd { font: 800 12px/1 monospace; color:#7dff9a; border:1px solid rgba(125,255,154,.5); border-radius:6px; padding:3px 6px; }
   #stage.compact #tw-ui .tw-card b { font-size:84px; } #stage.compact #tw-ui .tw-card i { font-size:28px; }
-  #stage.compact #tw-ui .tw-wave b { font-size:54px; } #stage.compact #tw-ui .tw-wave i { font-size:24px; } #stage.compact #tw-ui .tw-skip { font-size:22px; padding:12px 22px; }
+  #stage.compact #tw-ui .tw-wave b { font-size:54px; } #stage.compact #tw-ui .tw-wave i { font-size:24px; } #stage.compact #tw-ui .tw-skip { font-size:22px; padding:12px 22px; } #stage.compact #tw-ui .tw-skip { padding:0 24px; min-width:calc(48px * var(--px)); line-height:calc(48px * var(--px) - 2px); }
   #stage.compact #tw-ui .tw-bar { top:150px; width:min(52%, 680px); } #stage.compact #tw-ui .tw-bar h5 { font-size:18px; } #stage.compact #tw-ui .tw-ow { font-size:18px; }
   .gn-touch #tw-ui .tw-bar { top:auto; bottom:13%; } .gn-touch #tw-ui .tw-ow { top:auto; bottom:31%; right:auto; left:2.2%; } .gn-touch #tw-ui .tw-ow kbd { display:none; }
   `;

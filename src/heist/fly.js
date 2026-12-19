@@ -2018,6 +2018,8 @@
   }
 
   /* ======================================================================= the flight HUD (DOM, 1280 x 720 logical px inside H.stage) + the touch buttons */
+  // (g10) the phone's touch buttons: centre x, y and radius in stage px (the desktop / tablet layout is the one in hudOpen)
+  const FLB_C = { cam: [1226, 306, 44], up: [1226, 410, 44], down: [1226, 514, 44], seat: [1110, 410, 44], land: [972, 380, 44], hook: [966, 494, 44], fire: [1100, 556, 64], rkt: [972, 660, 46], flare: [1226, 664, 44] };
   const CSS = `
   #fl-ui { position:absolute; inset:0; z-index:5; pointer-events:none; font-family:var(--body, Rubik, sans-serif); color:#e9fff0; overflow:hidden; user-select:none; -webkit-user-select:none; direction:ltr; }
   #fl-ui * { box-sizing:border-box; }
@@ -2097,6 +2099,9 @@
   #fl-ui.touch .fl-wp { transform-origin:top left; }
   #fl-ui.touch .fl-help { top:auto; bottom:12px; transform-origin:bottom center; max-width:calc(560px / var(--u, 1)); }
   #fl-ui.touch .fl-tape, #fl-ui.touch .fl-hdg, #fl-ui.touch .fl-top { translate:var(--fl-dx, 0px) 0; }
+  /* (g10) phones: every touch button at least 88 stage px across (46 screen px at 667x375) and 16 stage px (8+ screen px) from the next */
+  ${Object.entries(FLB_C).map(([n, p]) => `#stage.compact #fl-ui .fl-b[data-b=${n}] { left:${p[0] - p[2]}px !important; top:${p[1] - p[2]}px !important; width:${2 * p[2]}px !important; height:${2 * p[2]}px !important; }`).join('\n  ')}
+  #stage.compact #fl-ui .fl-b { font-size:19px; } #stage.compact #fl-ui .fl-b.fire { font-size:24px; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, warnK: '', helpT: 0, subT: 0 };
   function injectCss() { if (document.getElementById('fl-css')) return; const s = document.createElement('style'); s.id = 'fl-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -2688,7 +2693,8 @@
     const st = document.createElement('style'); st.textContent = `.fl-pz { margin-top:10px; display:flex; flex-direction:column; gap:6px; } .fl-pz-row { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
       .fl-pz-b { font:700 14px/1 var(--body,sans-serif); padding:9px 14px; border-radius:8px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.08); color:#fff; cursor:pointer; min-height:40px; }
       .fl-pz-b.on { background:#ffd23a; color:#111; border-color:#ffd23a; } .fl-pz-b.wide { width:100%; } .fl-pz-d { font-size:13px; opacity:.8; }
-      .fl-pz-c p { margin:4px 0 0; font-size:13px; line-height:1.45; opacity:.9; white-space:normal; }`; (document.head || document.documentElement).appendChild(st);
+      .fl-pz-c p { margin:4px 0 0; font-size:13px; line-height:1.45; opacity:.9; white-space:normal; }
+      #stage.compact .fl-pz-row { gap:calc(10px * var(--px) / 1.15); } #stage.compact .fl-pz-b { min-height:calc(48px * var(--px) / 1.15); min-width:calc(48px * var(--px) / 1.15); padding:0 16px; font-size:17px; }   /* (g10) phones: 48 px targets on the pause screen */`; (document.head || document.documentElement).appendChild(st);
   }
   F.repair = function (k) { if (!S) return; S.hp = Math.min(1, S.hp + (k === undefined ? 1 : k)); if (S.hp >= 0.3) S.lowSaid = false; };
   F.done = function (ok, extra) { if (!S) return; const r = Object.assign({ ok: ok !== false, time: S.time, retries: S.retries, phase: F.phase, stats: F.stats() }, extra || {}); if (S.o.onDone) { try { S.o.onDone(r); } catch (e) { console.error('HFly onDone', e); } } return r; };

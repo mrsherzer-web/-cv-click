@@ -397,7 +397,7 @@ const HGarage = (function () {
   /* phones: the stage scales down, so everything grows */
   #stage.compact #gr-ui .gr-card b { font-size:84px; } #stage.compact #gr-ui .gr-card i { font-size:28px; }
   #stage.compact #gr-ui .gr-choice { width:min(84%, 1000px); bottom:20%; } #stage.compact #gr-ui .gr-choice button { font-size:25px; padding:15px 20px; } #stage.compact #gr-ui .pf { width:44px; height:44px; }
-  #stage.compact #gr-ui kbd { display:none; } #stage.compact #gr-ui .gr-skip { font-size:22px; padding:12px 22px; }
+  #stage.compact #gr-ui kbd { display:none; } #stage.compact #gr-ui .gr-skip { font-size:22px; padding:0 22px; min-width:calc(48px * var(--px)); line-height:calc(48px * var(--px) - 2px); }   /* (g10) 48 screen px tall */
   #stage.compact #gr-ui .gr-tut { width:min(50%, 620px); top:172px; left:50%; padding:12px 16px; } /* touch: up top, away from both thumbs (a stray tap must not skip a step) */ #stage.compact #gr-ui .gr-tut header { font-size:16px; } #stage.compact #gr-ui .gr-tut h3 { font-size:28px; } #stage.compact #gr-ui .gr-tut p { font-size:21px; } #stage.compact #gr-ui .gr-tut .sk { font-size:19px; padding:9px 18px; }
   #stage.compact #gr-ui .gr-clock { top:auto; bottom:30%; left:34%; } #stage.compact #gr-ui .gr-clock b { font-size:56px; } #stage.compact #gr-ui .gr-clock i { font-size:19px; } #stage.compact #gr-ui .gr-clock .sk { font-size:19px; padding:9px 18px; }
   #stage.compact #gr-ui .gr-medal { transform:translate(-50%,-50%) scale(1.35); }

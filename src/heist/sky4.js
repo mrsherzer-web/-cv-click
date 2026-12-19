@@ -368,7 +368,7 @@
   #stage.sk-filming #lk-ui .lk-sub, .sk-filming #lk-ui .lk-sub { bottom:calc(10.5% + 10px); }
   #sk-ui .sk-skip { position:absolute; right:3%; top:calc(10.5% + 10px); pointer-events:auto; touch-action:none; display:none; padding:8px 18px; border-radius:20px; border:1px solid rgba(255,255,255,.3); background:rgba(10,10,10,.6); color:#fff; font:700 15px/1 var(--body, Rubik, sans-serif); letter-spacing:1px; }
   #sk-ui.film .sk-skip.on { display:block; }
-  #stage.compact #sk-ui .sk-skip { font-size:21px; padding:12px 24px; }
+  #stage.compact #sk-ui .sk-skip { font-size:21px; padding:0 24px; min-width:calc(48px * var(--px)); line-height:calc(48px * var(--px) - 2px); top:auto; bottom:calc(10.5% + 10px); }   /* (g10) 48 screen px tall, in the bottom corner (the top corner is the pause button's in English) */
   #sk-ui.rtl .sk-tip, #sk-ui.rtl .sk-card { direction:rtl; }
   #sk-ui .sk-intro { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(560px, 90%); max-height:94%; overflow:auto; pointer-events:auto; padding:16px 22px 18px; border-radius:16px; background:linear-gradient(180deg, rgba(20,14,26,.9), rgba(10,8,14,.95)); border:1px solid rgba(255,159,67,.55); box-shadow:0 12px 48px rgba(0,0,0,.6); text-align:center; display:none; }
   #sk-ui .sk-intro.on { display:block; }
