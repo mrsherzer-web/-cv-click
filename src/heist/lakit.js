@@ -1053,8 +1053,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
   #stage.compact #lk-ui .lk-sub { bottom:46px; max-width:86%; padding:10px 22px 10px 12px; gap:14px; } [dir="rtl"] #stage.compact #lk-ui .lk-sub { padding:10px 12px 10px 22px; }
   /* (g10) phones in mission 4's touch play (on foot .gn-touch, in flight .fl-touch): the band sits in the gap between the move stick's corner
      (the thumb rests left of x 380) and the action buttons (right of x 900), so a long line grows upwards there and never covers a control */
-  #stage.compact.gn-touch #lk-ui .lk-sub, #stage.compact.fl-touch #lk-ui .lk-sub, [dir="rtl"] #stage.compact.gn-touch #lk-ui .lk-sub, [dir="rtl"] #stage.compact.fl-touch #lk-ui .lk-sub { left:640px; max-width:500px; width:max-content; bottom:20px; gap:10px; padding-top:8px; padding-bottom:8px; }
-  #stage.compact.gn-touch #lk-ui .lk-sub span, #stage.compact.fl-touch #lk-ui .lk-sub span { font-size:25px; line-height:1.26; } #stage.compact.gn-touch #lk-ui .pf, #stage.compact.fl-touch #lk-ui .pf { width:52px; height:52px; }
+  #stage.compact.gn-touch #lk-ui .lk-sub, #stage.compact.fl-touch #lk-ui .lk-sub, [dir="rtl"] #stage.compact.gn-touch #lk-ui .lk-sub, [dir="rtl"] #stage.compact.fl-touch #lk-ui .lk-sub, #stage.compact:has(#hhud.rd-on.touch) #lk-ui .lk-sub, [dir="rtl"] #stage.compact:has(#hhud.rd-on.touch) #lk-ui .lk-sub { left:640px; max-width:500px; width:max-content; bottom:20px; gap:10px; padding-top:8px; padding-bottom:8px; }
+  #stage.compact.gn-touch #lk-ui .lk-sub span, #stage.compact.fl-touch #lk-ui .lk-sub span, #stage.compact:has(#hhud.rd-on.touch) #lk-ui .lk-sub span { font-size:25px; line-height:1.26; } #stage.compact.gn-touch #lk-ui .pf, #stage.compact.fl-touch #lk-ui .pf { width:52px; height:52px; }
   #stage.compact #lk-ui .lk-sub span { font-size:27px; line-height:1.28; } #stage.compact #lk-ui .lk-sub b { font-size:18px; } #stage.compact #lk-ui .lk-sub b em { font-size:13px; } #stage.compact #lk-ui .pf { width:60px; height:60px; }
   #stage.compact #lk-ui .lk-bark { bottom:150px; font-size:20px; max-width:80%; }
 `;
