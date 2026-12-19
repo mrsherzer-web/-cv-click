@@ -312,3 +312,21 @@ body {
 #btnCrewM4 .ch-img .ch-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; opacity: 0; transition: opacity .5s; pointer-events: none; }
 #btnCrewM4 .ch-img .ch-vid.on { opacity: 1; }
 #btnCrewM4 .ch-img::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -30px 30px rgba(14,5,22,.9); pointer-events: none; }
+
+/* (g10) phones: every touch target at least 48 screen px both ways and at least 10 screen px from its neighbours.
+   --px (main.js fit) = stage px per screen px; inside a .panel (scaled 1.15 on compact) the sizes divide by 1.15. Desktop is untouched. */
+#stage.compact .btn { min-height: calc(48px * var(--px)); min-width: calc(48px * var(--px)); margin: calc(5px * var(--px)); }
+#stage.compact .panel .btn { min-height: calc(48px * var(--px) / 1.15); min-width: calc(48px * var(--px) / 1.15); margin: calc(5px * var(--px) / 1.15); }
+#stage.compact .row { gap: 0; }
+#stage.compact .chapters { gap: calc(10px * var(--px)); }
+#stage.compact #crewpick .panel.pick { max-width: none; padding-left: 10px; padding-right: 10px; }
+#stage.compact #crewpick .chapters { gap: calc(10px * var(--px) / 1.15); }
+#stage.compact #crewpick .chapter { width: 256px; }
+/* the pause screen on a phone: the numbers (and the flight's own block) on one side, the buttons on the other, so it fits the height */
+#stage.compact #pause .panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: min-content; column-gap: 26px; align-items: center; max-width: 1040px; padding: 16px 28px 18px; }
+#stage.compact #pause .panel > h2 { grid-column: 1 / -1; font-size: 44px; margin: 0 0 4px; }
+#stage.compact #pause #pauseStats { grid-column: 1; grid-row: 2 / span 3; margin: 0; align-self: start; }
+#stage.compact #pause #pauseStats .fl-pz { grid-column: 1 / -1; }
+#stage.compact #pause #btnResume { grid-column: 2; grid-row: 2; }
+#stage.compact #pause #btnQuit { grid-column: 2; grid-row: 3; }
+#stage.compact #pause .panel > .row { grid-column: 2; grid-row: 4; }

@@ -1042,6 +1042,7 @@
     #hresults.c4r .c4r-btns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
     #hresults.c4r .c4r-btns .btn { margin:0; font-size:17px; padding:10px 28px; min-width:0; min-height:0; height:auto; line-height:1.2; }
     #hresults.c4r .c4r-btns .btn.big { padding:10px 40px; }
+    #stage.compact #hresults.c4r .c4r-btns { gap:0; } #stage.compact #hresults.c4r .c4r-btns .btn { min-height:calc(48px * var(--px) / 1.15); min-width:calc(48px * var(--px) / 1.15); margin:0 calc(5px * var(--px) / 1.15); } #stage.compact #hresults.c4-res.c4r .panel { max-height:calc(98vh * var(--px) / 1.15); } #stage.compact #hresults.c4r .c4r-cols { grid-template-columns:1.1fr 1fr; } #stage.compact #hresults.c4r .c4r-head { grid-template-columns:1fr auto; } #stage.compact #hresults.c4r .c4r-head .c4-crew { grid-column:2; grid-row:1 / span 3; justify-content:normal; }   /* (g10) phones: 48 px targets */
     @media (max-width: 720px) { #hresults.c4r .c4r-cols { grid-template-columns:1fr; } #hresults.c4r .c4r-head { grid-template-columns:1fr; } #hresults.c4r .c4r-head .c4-crew { grid-column:1; grid-row:auto; justify-content:flex-start; } }
     @media (max-height: 500px) {
       #hresults.c4-res.c4r .panel { padding:8px 14px 10px; max-height:98vh; }
