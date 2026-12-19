@@ -5,12 +5,15 @@
       through HHud.playCut like chapter 3's crew.mp4, muted and started at once (one file per cut needs no seeking, so a
       host without HTTP Range works in Chromium; Safari / iOS insists on Range for video and then fails the cut soft, see below).
       While a cut buffers its poster shows (assets/crew4_<name>_0.jpg, the frame at 0.5 s), never black:
-        arrive   an airliner over the city at dawn           before the landing film (openLand)
+        arrive   the crew's white private jet over the dark city, last minutes before sunrise (stars, thin glow behind the hills)   before the landing film (openLand)
+        river    the stolen pickup down the empty concrete wash, Hadar on the MG in the bed (golden hour)   before the river bridge (18:10)
         pad      NESHER on the unfinished tower's roof       before the heli bridge (golden hour, 19:40)
         war      the gang war from above, night              before the war bridge (21:00)
         orchid   THE ORCHID's hill house and glasshouse      before the orchid bridge (23:00)
+        lift     NESHER over the glasshouse as its roof opens, the cable going down to the POD, the four on its roof   before the lift
+                 (23:40; the POD is not lifted yet; the lift has no bridge film: after the cut HSky4's own 'roof' film and title card open the step)
         escape   NESHER with the POD on the cable, harbour   before the escape bridge (23:55)
-        dawn     the deck of the GOLDEN PELICAN at dawn      before the outro film (05:50)
+        dawn     the deck of the GOLDEN PELICAN at dawn (NESHER parked, the POD, Sunny alone on deck from behind; the six still aboard)   before the outro film (05:50)
       Each cut sits at a step boundary, after go() has closed the last module and held black (the player has no control; the
       Heist loop renders nothing and stops time while a cut is up). Skippable: HHud's skip button, Enter / Space on it, or Esc.
       A hidden tab freezes the cut; it continues when the page is back (a lost window focus alone does not: the cut runs on).
@@ -36,9 +39,10 @@
 (function () {
   'use strict';
   const SHEET = 'assets/crew4_faces.jpg', CARD_VID = 'assets/crew4_card.mp4', KEY = 'kotc_crew4_cuts';
-  const CUTS = { arrive: 6.0, pad: 6.0, war: 6.0, orchid: 6.0, escape: 6.0, dawn: 6.0 }; // seconds; file assets/crew4_<name>.mp4
+  // 'arrive' shows the minutes before sunrise, like the landing scene it hands over to (which opens before dawn under stars)
+  const CUTS = { arrive: 6.0, river: 6.0, pad: 6.0, war: 6.0, orchid: 6.0, lift: 6.0, escape: 6.0, dawn: 6.0 }; // seconds; file assets/crew4_<name>.mp4
   const STALL_MS = 4000, STALL0_MS = 3000; // no progress for this long (before the first frame: STALL0) -> hand over to the in-engine film
-  const AT_BRIDGE = { heli: 'pad', war: 'war', orchid: 'orchid', escape: 'escape' };
+  const AT_BRIDGE = { river: 'river', heli: 'pad', war: 'war', orchid: 'orchid', lift: 'lift', escape: 'escape' };
   const IDS = ['sunny', 'tooth', 'queen', 'head', 'director', 'jackal', 'cobra', 'gardener', 'dj', 'pilot'];
   const FACES = {}; IDS.forEach((id, i) => { FACES[id] = ['crew4_faces', i, IDS.length]; });
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };

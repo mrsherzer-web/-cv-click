@@ -1394,14 +1394,15 @@
   #rd-ui.touch .rd-spd b { display:inline-block; vertical-align:middle; font-size:38px; } #rd-ui.touch .rd-spd small { display:inline-block; vertical-align:middle; margin-inline-start:6px; } #rd-ui.touch .rd-spd .lim { vertical-align:middle; }
   #rd-ui.touch .rd-top { left:58%; gap:8px; } [dir="rtl"] #rd-ui.touch .rd-top { left:46%; } #rd-ui.touch .rd-top .hb { width:84px; } #rd-ui.touch .rd-top .chip { padding:3px 7px; } #rd-ui.touch .rd-top .hl { display:none; }
   #rd-ui.touch .rd-heat { right:84px; bottom:auto; top:calc(22px + 168px * var(--u, 1)); width:150px; transform-origin:top right; } [dir="rtl"] #rd-ui.touch .rd-heat { right:auto; left:84px; text-align:left; transform-origin:top left; }
+  #stage.compact #rd-ui .rd-b:not(.fire):not(.hb) { left:calc(var(--cx) - 44px) !important; top:calc(var(--cy) - 44px) !important; width:88px !important; height:88px !important; font-size:19px; }   /* (g10) phones: every button is at least 44 screen px */
   #rd-ui.touch .rd-help { top:auto; bottom:162px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, helpT: 0, mapT: 0, btn: {} };
   function injectCss() { if (document.getElementById('rd-css')) return; const s = document.createElement('style'); s.id = 'rd-css'; s.textContent = CSS; document.head.appendChild(s); }
   function hudOpen() {
     injectCss(); const H = S.H, el = document.createElement('div'); el.id = 'rd-ui'; HUD.el = el;
-    const B = (n, label, x, y, r, extra) => `<button class="rd-b ${n}" data-b="${n}" tabindex="-1" type="button" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px"${extra || ''}>${label}</button>`;
-    const gun = !!(S.car.rig.gun);
+    const gun = !!(S.car.rig.gun), CC = gun ? { use: [1060, 440] } : {};   // (g10) phones: where a button's 48 px target sits when it would crowd the fire button
+    const B = (n, label, x, y, r, extra) => `<button class="rd-b ${n}" data-b="${n}" tabindex="-1" type="button" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;--cx:${(CC[n] || [x])[0]}px;--cy:${(CC[n] || [x, y])[1]}px"${extra || ''}>${label}</button>`;
     el.innerHTML = `<div class="rd-marks"></div><div class="rd-ret"><i></i><b></b><s class="a"></s><s class="b"></s><s class="c"></s></div><div class="rd-hm"><i></i><i></i><i></i><i></i></div>
       <div class="rd-top"><span class="hl">${tx(S.vkind === 'pickup' ? 'rd_hull_pickup' : 'rd_hull_van')}</span><div class="hb"><i></i></div><span class="chip seat"></span><span class="chip foes"></span></div>
       <div class="rd-spd"><span class="lim"></span><b>0</b><small>${tx('rd_kmh')}</small></div><div class="rd-heat"><span>${tx('rd_heat')}</span><div class="bar"><i></i></div></div>

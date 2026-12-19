@@ -797,7 +797,7 @@
   const icol = im => { im.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3); return im; };
   const QS = { // per tier: what is drawn how far
     high: { tileR: 2600, treeR: 1100, palmR: 2200, carR: 420, cars: 90, city: 2048, lite: 1024, hillF: 12.5, hill: 25, hillFar: 50, near: 260, people: true, nearR: 230 },
-    med: { tileR: 1800, treeR: 600, palmR: 1500, carR: 300, cars: 36, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
+    med: { tileR: 1800, treeR: 480, palmR: 1500, carR: 300, cars: 36, city: 2048, lite: 1024, hillF: 16, hill: 33, hillFar: 66, near: 200, people: false, nearR: 170 },
     low: { tileR: 1250, treeR: 320, palmR: 950, carR: 200, cars: 16, city: 1024, lite: 512, hillF: 25, hill: 50, hillFar: 100, near: 150, people: false, nearR: 120 },
   };
   const qs = () => QS[R.q] || QS.high;
@@ -1432,7 +1432,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
           }
         }
         const deck = addM(gridGeo(P, U, I), mat, { recv: true, cast: false, name: 'la-fwy' }); R.fwy.push(deck);
-        if (g && g.tris) { const sm = K.mesh(g, 'paint'); sm.castShadow = true; sm.receiveShadow = true; sm.userData.rlSkip = true; sm.name = 'la-fwy-struct'; R.scene.add(sm); R.fwy.push(sm); if (lo) { sm.geometry.computeBoundingSphere(); const c = sm.geometry.boundingSphere; sm.userData.bs = { x: c.center.x, z: c.center.z, r: c.radius }; } }
+        if (g && g.tris) { const sm = K.mesh(g, 'paint'); sm.castShadow = true; sm.receiveShadow = true; sm.userData.rlSkip = true; sm.name = 'la-fwy-struct'; R.scene.add(sm); R.fwy.push(sm); if (lo || R.q === 'med') { sm.geometry.computeBoundingSphere(); const c = sm.geometry.boundingSphere; sm.userData.bs = { x: c.center.x, z: c.center.z, r: c.radius }; } }
         i = e; yield 'fwy';
         if (e < i1) i = e + 1;
       }
@@ -1841,13 +1841,16 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
     if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 370) ** 2;   // low 370 m: the stacks are ~80k tris (sky4 budget fix; 420 m let the escape's wash leg reach 351k)
+      // (g10) the stacks' instances are not frustum culled one by one (~80k tris drawn whatever the view): while they cast no shadow, skip them
+      // when the whole yard (a 100 m sphere round it) is out of the camera's view (the phone's wash: the yard behind the pickup / NESHER)
+      if (R.yardSc.visible && !cs && _fr.f) { const ys = _fr.ys || (_fr.ys = new TH.Sphere(new TH.Vector3(LM.yard.x, ground(LM.yard.x, LM.yard.z) + 6, LM.yard.z), 100)); R.yardSc.visible = _fr.f.intersectsSphere(ys); }
       if (R.yardSc.userData.cs !== cs) { R.yardSc.userData.cs = cs; R.yardSc.traverse(o => { if (o.isMesh) o.castShadow = cs; }); } }
     // the fix round's small dressing: Sunny's lot (~7 draws) and the wash's tags + debris (1 + 2-4) are not drawn from far away
     if (R.lotSc) { const c = R.lotSc.userData.c; R.lotSc.visible = (cx - c[0]) ** 2 + (cz - c[1]) ** 2 < (R.q === 'high' ? 1000 : R.q === 'med' ? 650 : 450) ** 2; }
     if (R.washTags || R.washDeb) { const wz = clamp(cz, -1700, 400), wd2 = (cx - washX(wz)) ** 2 + (cz - wz) ** 2, wv = wd2 < (R.q === 'high' ? 1400 : R.q === 'med' ? 800 : 600) ** 2; if (R.washTags) R.washTags.visible = wv; if (R.washDeb) R.washDeb.visible = wv; }
     if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
     if (R.stk) R.stk.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1500 : R.q === 'med' ? 2200 : 3000) ** 2;
-    if (R.q === 'low' && R.fwy) for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < 1400; }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
+    if ((R.q === 'low' || R.q === 'med') && R.fwy) { const fr = R.q === 'low' ? 1400 : 1800; for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < fr; } }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
     if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; if (NR.ped) NR.ped.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
     if (!on) return; const Rn = Q.nearR;
     if ((cx - NR.cx) ** 2 + (cz - NR.cz) ** 2 > 35 * 35) { NR.cx = cx; NR.cz = cz; nearRefresh(cx, cz, Rn); }

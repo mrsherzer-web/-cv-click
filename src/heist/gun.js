@@ -1831,6 +1831,9 @@
   function nextUp(id) { const L = S.order, i = L.indexOf(id); for (let k = 1; k <= L.length; k++) { const m = memberOf(L[(i + k) % L.length]); if (m && canSwitchTo(m) && !m.down) return m.id; } return null; }
 
   /* ======================================================================= the combat HUD (DOM, 1280 x 720 logical px inside H.stage) + the touch buttons */
+  // (g10) the phone's action buttons: centre x, y and radius in stage px (the desktop / tablet layout is the one in hudOpen)
+  const BTN_C = { auto: [1122, 258, 44], ab: [1226, 258, 44], crouch: [1018, 362, 44], weapon: [1122, 362, 44], reload: [1226, 362, 44], use: [840, 380, 44], nade: [950, 470, 44],
+    roll: [1226, 500, 44], fire: [1100, 548, 64], melee: [1226, 620, 44], aim: [968, 640, 48] };
   const CSS = `
   #gn-ui { position:absolute; inset:0; z-index:3; pointer-events:none; font-family:var(--body, Rubik, sans-serif); color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none; }
   #gn-ui[hidden] { display:none; }
@@ -1937,7 +1940,14 @@
   #stage.compact #gn-ui .gn-hint { font-size:24px; max-width:1000px; } #gn-ui.touch .gn-hint, #stage.compact #gn-ui.touch .gn-hint { top:auto; bottom:31%; left:44%; white-space:normal; width:max-content; max-width:560px; font-size:22px; text-align:center; } #gn-ui.touch .gn-hint kbd { display:none; }
   #gn-ui.touch .gn-toast { top:200px; } #gn-ui.touch .gn-warn { top:250px; } #gn-ui.touch .gn-brk { top:172px; }
   /* touch: the subtitle box (the kit's line, or HGun's own without the kit) stays clear of the AIM and USE buttons */
-  .gn-touch #lk-ui .lk-sub { left:44%; max-width:600px; } #gn-ui.touch .gn-sub, #stage.compact #gn-ui.touch .gn-sub { left:44%; max-width:600px; }
+  .gn-touch #lk-ui .lk-sub { left:44%; max-width:600px; } #gn-ui.touch .gn-sub { left:44%; max-width:600px; } #stage.compact #gn-ui.touch .gn-sub { left:640px; max-width:500px; bottom:20px; }   /* (g10) phones: between the stick's corner and the buttons */
+  /* (g10) phones: every action button at least 88 stage px across (46 screen px at 667x375) and 16 stage px (8+ screen px) from the next; the crew strip's
+     portraits 48 screen px with room for the current one's zoom */
+  ${Object.entries(BTN_C).map(([n, p]) => `#stage.compact #gn-ui .gn-b[data-b=${n}] { left:${p[0] - p[2]}px !important; top:${p[1] - p[2]}px !important; width:${2 * p[2]}px !important; height:${2 * p[2]}px !important; }`).join('\n  ')}
+  #stage.compact #gn-ui.touch .gn-m { width:calc(48px * var(--px)); height:calc(52px * var(--px)); } #stage.compact #gn-ui.touch .gn-m .pf { width:calc(40px * var(--px)); height:calc(40px * var(--px)); } #stage.compact #gn-ui.touch .gn-crew { gap:calc(10px * var(--px)); } #stage.compact #gn-ui.touch .gn-m.cur { transform:scale(1.08); } [dir="rtl"] #stage.compact #gn-ui.touch .gn-crew { left:140px; right:auto; justify-content:flex-start; }
+  [dir="ltr"] #stage.compact #gn-ui.touch .gn-crew { left:auto; right:128px; justify-content:flex-end; }   /* (g10) the strip stops short of the pause button's corner */
+  [dir="ltr"] #stage.compact #gn-ui .gn-b[data-b=auto] { left:786px !important; top:206px !important; } [dir="ltr"] #stage.compact #gn-ui .gn-b[data-b=ab] { left:896px !important; top:206px !important; }   /* (g10) English: the pause button sits top right, so the top pair moves left of it */
+  #stage.compact #gn-ui.touch .gn-act { min-height:calc(48px * var(--px)); min-width:calc(56px * var(--px)); } #stage.compact #gn-ui.touch .gn-acts { gap:calc(10px * var(--px)); }
   `;
   const ICON = { fire: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/>', reload: '<path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19 4v4h-4"/>', weapon: '<path d="M4 8h13l3 3M17 8v3M20 16H7l-3-3M7 16v-3"/>',
     nade: '<circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3M14 5h4"/>', crouch: '<path d="M12 4v10M7 10l5 5 5-5M5 20h14"/>', roll: '<path d="M5 15a7 7 0 1 1 7 5"/><path d="M12 16v4h-4"/>', use: '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V7a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-2-6-5l-1-2.500a1.5 1.5 0 0 1 2.700-1.300L8 14"/>', melee: '<path d="M6 11h10a3 3 0 0 1 0 6H9a3 3 0 0 1-3-3zM6 11V8h9v3M9 8V6h6v2"/>' };

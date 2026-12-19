@@ -368,7 +368,7 @@
   #stage.sk-filming #lk-ui .lk-sub, .sk-filming #lk-ui .lk-sub { bottom:calc(10.5% + 10px); }
   #sk-ui .sk-skip { position:absolute; right:3%; top:calc(10.5% + 10px); pointer-events:auto; touch-action:none; display:none; padding:8px 18px; border-radius:20px; border:1px solid rgba(255,255,255,.3); background:rgba(10,10,10,.6); color:#fff; font:700 15px/1 var(--body, Rubik, sans-serif); letter-spacing:1px; }
   #sk-ui.film .sk-skip.on { display:block; }
-  #stage.compact #sk-ui .sk-skip { font-size:21px; padding:12px 24px; }
+  #stage.compact #sk-ui .sk-skip { font-size:21px; padding:0 24px; min-width:calc(48px * var(--px)); line-height:calc(48px * var(--px) - 2px); top:auto; bottom:calc(10.5% + 10px); }   /* (g10) 48 screen px tall, in the bottom corner (the top corner is the pause button's in English) */
   #sk-ui.rtl .sk-tip, #sk-ui.rtl .sk-card { direction:rtl; }
   #sk-ui .sk-intro { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(560px, 90%); max-height:94%; overflow:auto; pointer-events:auto; padding:16px 22px 18px; border-radius:16px; background:linear-gradient(180deg, rgba(20,14,26,.9), rgba(10,8,14,.95)); border:1px solid rgba(255,159,67,.55); box-shadow:0 12px 48px rgba(0,0,0,.6); text-align:center; display:none; }
   #sk-ui .sk-intro.on { display:block; }
@@ -394,6 +394,8 @@
      the two choices 60 px tall (46 px or more on screen) */
   #stage.sk-intro-on #fl-ui, #stage.sk-intro-on #hhud > :not(.hh-pause) { visibility:hidden; }
   #stage.compact #sk-ui .sk-intro { width:720px; top:2.5%; padding:12px 24px 14px; transform:translateX(-50%) scale(var(--u,1)); transform-origin:top center; }
+  /* (g10) the pause button stays up beside the card (48 px on a phone): the card keeps 126 stage px clear at each side so the two never touch */
+  #stage.compact #sk-ui .sk-intro { width:min(720px, calc(1028px / var(--u,1))); padding-left:12px; padding-right:12px; }
   #stage.compact #sk-ui .sk-intro b { font-size:30px; }
   #stage.compact #sk-ui .sk-intro p { font-size:16px; margin:0 0 6px; }
   #stage.compact #sk-ui .sk-intro .row { margin:5px 0; } #stage.compact #sk-ui .sk-intro .row span { font-size:17px; }
@@ -439,11 +441,21 @@
     // the key tip / the title card sit centred; on a narrow stage (the phone) the objective panel reaches under them, and the
     // card can land on the tip: each drops below what it would cover
     fit(el, underTip) {
-      const $ = this.$; el.style.top = ''; const R = x => x.getBoundingClientRect(), boxes = [];
+      const $ = this.$; el.style.top = ''; if (el.style.left) { el.style.left = ''; el.style.maxWidth = ''; } const R = x => x.getBoundingClientRect(), boxes = [];
       const hh = document.getElementById('hhud'), o = hh && hh.querySelector('.hh-obj');
       try { if (o && !o.hidden && +getComputedStyle(hh).opacity >= 0.2) boxes.push(R(o)); } catch (e) {}
       if (underTip) boxes.push(R($.tip)); if (!boxes.length) return;
       let a = R(el); if (!a.width) return; const hr = R($.host), top0 = hr.top, k = hr.height / ($.host.offsetHeight || hr.height) || 1;   // the stage may be CSS-scaled
+      // (g10) phones in flight: the tip first tries the gap beside the objective (narrower, between it and the map / pause column),
+      // so it stays near the top and the helicopter keeps the middle of the screen; only when it does not fit there does it go under
+      if (el === $.tip && o && $.host.classList.contains('compact') && $.host.classList.contains('fl-touch')) { const ob = R(o);
+        if (ob.width && a.left < ob.right && a.right > ob.left && a.top < ob.bottom && a.bottom > ob.top) {
+          const right = ob.left + ob.width / 2 > hr.left + hr.width / 2, sc = a.width / (el.offsetWidth || a.width); let lo = right ? hr.left + 245 * k : ob.right + 12 * k, hi = right ? ob.left - 12 * k : hr.right - 245 * k;
+          // the weapon panel under the map is wider than the map column: when it reaches the tip's rows, the gap starts past it
+          const wpE = document.querySelector('#fl-ui .fl-wp'), W = wpE && wpE.offsetParent ? R(wpE) : null, wpIn = W && W.width && W.top < hr.top + 330 * k;
+          if (wpIn) { if (W.left + W.width / 2 < hr.left + hr.width / 2) lo = Math.max(lo, W.right + 12 * k); else hi = Math.min(hi, W.left - 12 * k); }
+          if (hi - lo > 160 * k) { el.style.maxWidth = Math.floor((hi - lo) / sc) + 'px'; el.style.left = Math.round(((lo + hi) / 2 - hr.left) / k) + 'px'; a = R(el);
+            if (a.left < lo - 2 || a.right > hi + 2 || a.bottom > hr.top + 330 * k || (wpIn && a.left < W.right + 4 * k && a.right > W.left - 4 * k && a.top < W.bottom && a.bottom > W.top - 4 * k)) { el.style.maxWidth = ''; el.style.left = ''; a = R(el); } } } }
       for (let pass = 0; pass < 3; pass++) { let moved = false;
         for (const b of boxes) if (b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) { el.style.top = Math.round((b.bottom - top0 + 6) / k) + 'px'; a = R(el); moved = true; }
         if (!moved) break; }

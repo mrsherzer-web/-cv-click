@@ -512,11 +512,14 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
   /* the photographic skies (assets/m4, generated, invented): one per preset (noon borrows the morning), a 2048 x 860 cylinder
      (1024 on low) from the horizon (v = 0) to the zenith (v = elevation^0.62: the low sky, what a flight sees, gets more of it); u = the bearing / 360 + an offset that turns the picture's bright
      side (SKYPH.u = where it is in the picture) to the preset's sun. g = gain into the sky's HDR (x 1 / exposure), top = the
-     picture's top-row average (the zenith blends to it: no pinch). A missing / failed file leaves the procedural sky. */
+     picture's top-row average (the zenith blends to it: no pinch). A missing / failed file leaves the procedural sky.
+     The pictures wrap with no join: their broad light falls off from the sun to a dark point opposite it on both sides
+     (morning, golden, dusk keep their deep far side) and their cloud detail is cross-faded over a narrow arc, so u / top
+     here are measured from the pictures as they are now. */
   const SKYPH = {
-    dawn: { f: 'sky_dawn', u: 0.899, g: 1.15, top: [0.379, 0.44, 0.573] }, morning: { f: 'sky_morning', u: 0.247, g: 1.05, top: [0.264, 0.395, 0.55] },
-    noon: { f: 'sky_morning', u: 0.247, g: 1.1, top: [0.264, 0.395, 0.55] }, golden: { f: 'sky_golden', u: 0.244, g: 1.1, top: [0.403, 0.402, 0.496] },
-    dusk: { f: 'sky_dusk', u: 0.29, g: 1.15, top: [0.153, 0.2, 0.32] }, night: { f: 'sky_night', u: 0.389, g: 0.55, top: [0.027, 0.034, 0.059] },
+    dawn: { f: 'sky_dawn', u: 0.88, g: 1.1, top: [0.395, 0.454, 0.587] }, morning: { f: 'sky_morning', u: 0.433, g: 1.05, top: [0.302, 0.425, 0.576] },
+    noon: { f: 'sky_morning', u: 0.433, g: 1.1, top: [0.302, 0.425, 0.576] }, golden: { f: 'sky_golden', u: 0.436, g: 1.1, top: [0.432, 0.423, 0.508] },
+    dusk: { f: 'sky_dusk', u: 0.433, g: 1.15, top: [0.175, 0.212, 0.329] }, night: { f: 'sky_night', u: 0.393, g: 0.56, top: [0.025, 0.033, 0.057] },
   };
   K.SKYPH = SKYPH; K._skyGen = 0;
   const skyFile = name => 'm4/' + SKYPH[name].f + (K.q === 'low' ? '_lo' : '') + '.jpg';
@@ -1051,6 +1054,10 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
   #lk-ui .lk-bark.on { opacity:.94; }
   #lk-ui .lk-bark b { color:var(--ac,#fff); margin-inline-end:7px; font-weight:800; }
   #stage.compact #lk-ui .lk-sub { bottom:46px; max-width:86%; padding:10px 22px 10px 12px; gap:14px; } [dir="rtl"] #stage.compact #lk-ui .lk-sub { padding:10px 12px 10px 22px; }
+  /* (g10) phones in mission 4's touch play (on foot .gn-touch, in flight .fl-touch): the band sits in the gap between the move stick's corner
+     (the thumb rests left of x 380) and the action buttons (right of x 900), so a long line grows upwards there and never covers a control */
+  #stage.compact.gn-touch #lk-ui .lk-sub, #stage.compact.fl-touch #lk-ui .lk-sub, [dir="rtl"] #stage.compact.gn-touch #lk-ui .lk-sub, [dir="rtl"] #stage.compact.fl-touch #lk-ui .lk-sub, #stage.compact:has(#hhud.rd-on.touch) #lk-ui .lk-sub, [dir="rtl"] #stage.compact:has(#hhud.rd-on.touch) #lk-ui .lk-sub { left:640px; max-width:500px; width:max-content; bottom:20px; gap:10px; padding-top:8px; padding-bottom:8px; }
+  #stage.compact.gn-touch #lk-ui .lk-sub span, #stage.compact.fl-touch #lk-ui .lk-sub span, #stage.compact:has(#hhud.rd-on.touch) #lk-ui .lk-sub span { font-size:25px; line-height:1.26; } #stage.compact.gn-touch #lk-ui .pf, #stage.compact.fl-touch #lk-ui .pf { width:52px; height:52px; }
   #stage.compact #lk-ui .lk-sub span { font-size:27px; line-height:1.28; } #stage.compact #lk-ui .lk-sub b { font-size:18px; } #stage.compact #lk-ui .lk-sub b em { font-size:13px; } #stage.compact #lk-ui .pf { width:60px; height:60px; }
   #stage.compact #lk-ui .lk-bark { bottom:150px; font-size:20px; max-width:80%; }
 `;
