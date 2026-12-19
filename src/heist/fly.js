@@ -2148,7 +2148,7 @@
   #fl-ui.touch .fl-sl, [dir="rtl"] #fl-ui.touch .fl-sl { top:calc(30px + 244px * var(--u, 1)); right:auto; left:30px; width:176px; } #fl-ui.touch .fl-help { top:auto; bottom:12px; left:40%; white-space:normal; max-width:560px; text-align:center; }
   .fl-touch #lk-ui .lk-sub, #fl-ui.touch .fl-sub { left:44%; max-width:600px; }
   .fl-stick { position:absolute; width:140px; height:140px; margin:-70px 0 0 -70px; border-radius:50%; box-shadow:inset 0 0 0 3px rgba(255,255,255,.3); display:none; } .fl-stick i { position:absolute; left:40px; top:40px; width:60px; height:60px; border-radius:50%; background:rgba(255,210,63,.6); }
-  #fl-ui.touch .fl-spd { left:300px; } #fl-ui.touch .fl-alt { left:870px; } #fl-ui.touch .fl-vs { left:982px; }
+  #fl-ui.touch .fl-spd { left:300px; } #fl-ui.touch .fl-alt { left:870px; } #fl-ui.touch .fl-vs { left:982px; } #stage.compact #fl-ui.touch .fl-alt { left:836px; } /* (g10) clear of the phone LAND button */
   .fl-sub { position:absolute; left:50%; bottom:44px; transform:translateX(-50%); max-width:900px; text-align:center; font:600 22px/1.3 var(--body,sans-serif); color:#fff; text-shadow:0 2px 3px #000; background:rgba(0,0,0,.42); padding:6px 16px; border-radius:8px; display:none; } .fl-sub.on { display:block; } .fl-sub b { margin-inline-end:8px; }
   /* legibility on small screens (flyqa): the small-text panels follow the stage's --u (1 on a full-size screen, ~1.48 on a phone), as hhud's panels do */
   .fl-top { transform:translateX(-50%) scale(var(--u, 1)); transform-origin:top center; } .fl-hdg { font-size:calc(16px * var(--u, 1)); }
@@ -2270,7 +2270,10 @@
     if (wk !== 'fl_pull') HUD.pullOn = false;
     setT('warn', $.warn, wk ? tx(wk) : ''); setS('warnO', $.warn, 'opacity', wk ? (Math.sin(S.time * 10) > -0.3 ? '1' : '0.5') : '0');
     if (HUD.toastT > 0) { HUD.toastT -= dt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
-    hudHelp(); if (HUD.helpT > 0) { HUD.helpT -= dt; setS('helpO', $.help, 'opacity', HUD.helpT > 0.8 ? '1' : '0'); } else setS('helpO', $.help, 'opacity', '0');
+    // (g10) touch: the help line sits in the subtitle band, so it waits (hidden, its time held) while a subtitle is up
+    const subUp = touch && (($.sub.classList.contains('on')) || ((HUD.lkSub && HUD.lkSub.isConnected) || (HUD.lkSub = document.querySelector('#lk-ui .lk-sub'))) && HUD.lkSub && HUD.lkSub.classList.contains('on'));
+    setS('helpV', $.help, 'visibility', subUp ? 'hidden' : '');
+    hudHelp(); if (HUD.helpT > 0) { if (!subUp) HUD.helpT -= dt; setS('helpO', $.help, 'opacity', HUD.helpT > 0.8 && !subUp ? '1' : '0'); } else setS('helpO', $.help, 'opacity', '0');
     for (const r of HUD.arcs) { r.t = Math.max(0, r.t - dt); r.el.style.opacity = r.t > 0 ? Math.min(1, r.t * 2).toFixed(2) : '0'; if (r.t > 0) r.el.style.transform = 'rotate(' + (-r.a * 57.3).toFixed(0) + 'deg)'; }
     S.hud.hurt = Math.max(0, S.hud.hurt - dt * 0.8); setS('hurt', $.hurt, 'opacity', (Math.max(S.hud.hurt * 0.8, hp < 0.3 ? 0.25 + 0.15 * Math.sin(S.time * 5) : 0)).toFixed(2));
     // the prompt: the engine start, lift off, the hook release

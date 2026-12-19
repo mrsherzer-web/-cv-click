@@ -39,7 +39,9 @@
 (function () {
   'use strict';
   const SHEET = 'assets/crew4_faces.jpg', CARD_VID = 'assets/crew4_card.mp4', KEY = 'kotc_crew4_cuts';
-  const CUTS = { arrive: 6.0, river: 6.0, pad: 6.0, war: 6.0, orchid: 6.0, lift: 6.0, escape: 6.0, dawn: 6.0 }; // seconds; file assets/crew4_<name>.mp4
+  // (g10) 'arrive' is left out: its film (bright sun high over the city) contradicts the landing scene, which opens before dawn
+  // under stars; the file stays in assets, and putting 'arrive: 6.0' back turns the cut on again
+  const CUTS = { river: 6.0, pad: 6.0, war: 6.0, orchid: 6.0, lift: 6.0, escape: 6.0, dawn: 6.0 }; // seconds; file assets/crew4_<name>.mp4
   const STALL_MS = 4000, STALL0_MS = 3000; // no progress for this long (before the first frame: STALL0) -> hand over to the in-engine film
   const AT_BRIDGE = { river: 'river', heli: 'pad', war: 'war', orchid: 'orchid', lift: 'lift', escape: 'escape' };
   const IDS = ['sunny', 'tooth', 'queen', 'head', 'director', 'jackal', 'cobra', 'gardener', 'dj', 'pilot'];
