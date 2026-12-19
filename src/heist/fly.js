@@ -2270,8 +2270,10 @@
     if (wk !== 'fl_pull') HUD.pullOn = false;
     setT('warn', $.warn, wk ? tx(wk) : ''); setS('warnO', $.warn, 'opacity', wk ? (Math.sin(S.time * 10) > -0.3 ? '1' : '0.5') : '0');
     if (HUD.toastT > 0) { HUD.toastT -= dt; if (HUD.toastT <= 0) $.toast.style.opacity = 0; }
-    // (g10) touch: the help line sits in the subtitle band, so it waits (hidden, its time held) while a subtitle is up
-    const subUp = touch && (($.sub.classList.contains('on')) || ((HUD.lkSub && HUD.lkSub.isConnected) || (HUD.lkSub = document.querySelector('#lk-ui .lk-sub'))) && HUD.lkSub && HUD.lkSub.classList.contains('on'));
+    // (g10) touch: the help line sits in the subtitle band, so it waits (hidden, its time held) while a subtitle is up,
+    // and 1.2 s after one ends (the subtitle's fade-out, and the gap to the next line of a conversation: no flicker)
+    const subOn = touch && ($.sub.classList.contains('on') || (((HUD.lkSub && HUD.lkSub.isConnected) || (HUD.lkSub = document.querySelector('#lk-ui .lk-sub'))) && HUD.lkSub.classList.contains('on')));
+    HUD.subHold = subOn ? 1.2 : Math.max(0, (HUD.subHold || 0) - dt); const subUp = subOn || HUD.subHold > 0;
     setS('helpV', $.help, 'visibility', subUp ? 'hidden' : '');
     hudHelp(); if (HUD.helpT > 0) { if (!subUp) HUD.helpT -= dt; setS('helpO', $.help, 'opacity', HUD.helpT > 0.8 && !subUp ? '1' : '0'); } else setS('helpO', $.help, 'opacity', '0');
     for (const r of HUD.arcs) { r.t = Math.max(0, r.t - dt); r.el.style.opacity = r.t > 0 ? Math.min(1, r.t * 2).toFixed(2) : '0'; if (r.t > 0) r.el.style.transform = 'rotate(' + (-r.a * 57.3).toFixed(0) + 'deg)'; }
