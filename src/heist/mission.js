@@ -185,7 +185,7 @@ const HMission = {
     if (this.alt() && this.alt().vaultUpdate) { this.alt().vaultUpdate(dt); return; }
     const H = this.H, V = this.vault, p = H.player, cam = H.cam;
     const mv = H.moveInput(), run = mv.mag > 0.05 && (H.key('ShiftLeft', 'ShiftRight') || (mv.mag > 0.92 && !mv.keys));
-    const sp = (run ? 6.2 : 3.8) * Math.min(1, mv.mag * 1.15);
+    const sp = H.footSpeed(mv, 3.8, 6.2, run);
     const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
     V.vx = HX.damp(V.vx, (fx * -mv.y + rx * mv.x) * sp, 12, dt); V.vz = HX.damp(V.vz, (fz * -mv.y + rz * mv.x) * sp, 12, dt);
     V.px = HX.clamp(V.px + V.vx * dt, V.bounds.x0, V.bounds.x1); V.pz = HX.clamp(V.pz + V.vz * dt, V.bounds.z0, V.bounds.z1);
