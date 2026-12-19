@@ -196,7 +196,7 @@
   'use strict';
   if (typeof I18N === 'undefined') return;
   Object.assign(I18N.he, {
-    fl_alt: 'גובה', fl_spd: 'קמ״ש', fl_hull: 'מסוק', fl_gun: 'מיניגאן', fl_rkt: 'רקטות', fl_flr: 'נורים', fl_hot: 'רותח!', fl_reload: 'טוען…',
+    fl_alt: 'גובה', fl_spd: 'קמ״ש', fl_hull: 'מסוק', fl_gun: 'מיניגאן', fl_rkt: 'רקטות', fl_flr: 'נורים', fl_hot: 'רותח!', fl_block: 'חסום! לעלות או להתקרב', fl_reload: 'טוען…',
     fl_lock: 'ננעלים עליכם', fl_missile: 'טיל! נורים!', fl_pull: 'למשוך למעלה!', fl_bounds: 'חוזרים לעיר', fl_low: 'נזק כבד',
     fl_seat_pilot: 'טייס', fl_seat_gunner: 'מקלען', fl_auto: 'טייס אוטומטי', fl_autoland: 'נחיתה אוטומטית', fl_landed: 'על הקרקע',
     fl_p_start: 'החזיקו רווח — מתניעים', fl_p_startT: 'החזיקו ▲ — מתניעים', fl_p_lift: 'החזיקו רווח — ממריאים', fl_p_liftT: 'החזיקו ▲ — ממריאים',
@@ -231,7 +231,7 @@
     fl_p_blade: 'זה הרוטור! תתרחק מהקיר!', fl_p_land: 'נגענו. בעדינות, כמו חנייה ברוורס.|על הקרקע.', fl_b_lift: 'עולים!|ממריאים. תחזיקו בכובעים.',
   });
   Object.assign(I18N.en, {
-    fl_alt: 'ALT', fl_spd: 'KM/H', fl_hull: 'HULL', fl_gun: 'MINIGUN', fl_rkt: 'ROCKETS', fl_flr: 'FLARES', fl_hot: 'HOT!', fl_reload: 'RELOADING…',
+    fl_alt: 'ALT', fl_spd: 'KM/H', fl_hull: 'HULL', fl_gun: 'MINIGUN', fl_rkt: 'ROCKETS', fl_flr: 'FLARES', fl_hot: 'HOT!', fl_block: 'BLOCKED: CLIMB OR GET CLOSER', fl_reload: 'RELOADING…',
     fl_lock: 'LOCKING ON YOU', fl_missile: 'MISSILE! FLARES!', fl_pull: 'PULL UP!', fl_bounds: 'TURN BACK', fl_low: 'HEAVY DAMAGE',
     fl_seat_pilot: 'PILOT', fl_seat_gunner: 'GUNNER', fl_auto: 'AUTOPILOT', fl_autoland: 'AUTO-LAND', fl_landed: 'ON THE GROUND',
     fl_p_start: 'Hold Space — start the engine', fl_p_startT: 'Hold ▲ — start the engine', fl_p_lift: 'Hold Space — lift off', fl_p_liftT: 'Hold ▲ — lift off',
@@ -1292,6 +1292,9 @@
     let best = 1700, mat = null, nx = 0, ny = 1, nz = 0; Vs.f.set(ox, oy, oz); Vs.b.set(dx, dy, dz); const r = S.world.ray(Vs.f, Vs.b, best); if (r) { best = r.t; mat = r.mat; nx = r.nx; ny = r.ny; nz = r.nz; }
     const h = rayEnts(ox, oy, oz, dx, dy, dz, best, isPlayer ? 0.6 : 0.2); S.stats.shots += isPlayer ? 1 : 0;
     const hx = ox + dx * best, hy = oy + dy * best, hz = oz + dz * best;
+    // (g7) a building between the gun and the marked hostile eats the stream: after ~3 s of it the HUD says so (a novice holding the
+    // height by hand, under the climb the level would make, fired into the roof in front of a nest for minutes with nothing said)
+    if (isPlayer) { const e = S.aim.near; if (h) S.blkN = 0; else if (mat && e && !e.air && best < hyp(e.x - ox, e.y + (e.cy || 1) - oy, e.z - oz) - 6) { S.blkN = (S.blkN || 0) + 1; if (S.blkN >= 66 && S.time - (S.blkT || -99) > 4) { S.blkT = S.time; S.blkN = 0; hudWarn('fl_block', 2.5); } } }
     if (h) { const e = h.ent, f = h.fig; if (isPlayer) S.stats.hits++; hurtEnt(e, WP.dmg * (isPlayer ? 1 : 0.8) * (e.kind === 'nest' ? 1.2 : 1), isPlayer ? 'player' : 'gunner', f, hx, hy, hz); if (fx && (g.n % 3 === 0)) fx.impact(e.air || e.veh ? 'metal' : 'body', hx, hy, hz, -dx, -dy, -dz, 0.8); if (isPlayer) S.hud.hitM = 0.12; }
     // (g5) relaxed / normal: rounds that strike the roof edge / sandbags right in front of a ground position still wear it down
     // (a novice hovering a little low over a roof nest poured fire into its parapet for minutes and never scored)
