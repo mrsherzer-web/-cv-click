@@ -6,14 +6,14 @@
       host without HTTP Range works in Chromium; Safari / iOS insists on Range for video and then fails the cut soft, see below).
       While a cut buffers its poster shows (assets/crew4_<name>_0.jpg, the frame at 0.5 s), never black:
         arrive   the crew's white private jet over the city, early morning, the sun over the inland hills   before the landing film (openLand)
-        river    the stolen pickup down the concrete wash, the Jackals charging at it (golden hour)   before the river bridge (18:10)
+        river    the stolen pickup down the empty concrete wash, Hadar on the MG in the bed (golden hour)   before the river bridge (18:10)
         pad      NESHER on the unfinished tower's roof       before the heli bridge (golden hour, 19:40)
         war      the gang war from above, night              before the war bridge (21:00)
         orchid   THE ORCHID's hill house and glasshouse      before the orchid bridge (23:00)
-        lift     NESHER pulls the POD up out of the open glasshouse roof, two of the crew riding on it   before the lift
-                 (23:40; the lift has no bridge film: after the cut HSky4's own 'roof' film and title card open the step)
+        lift     NESHER over the glasshouse as its roof opens, the cable going down to the POD, the four on its roof   before the lift
+                 (23:40; the POD is not lifted yet; the lift has no bridge film: after the cut HSky4's own 'roof' film and title card open the step)
         escape   NESHER with the POD on the cable, harbour   before the escape bridge (23:55)
-        dawn     the deck of the GOLDEN PELICAN at dawn (NESHER parked, the POD, the six and Sunny from behind)   before the outro film (05:50)
+        dawn     the deck of the GOLDEN PELICAN at dawn (NESHER parked, the POD, Sunny alone on deck from behind; the six still aboard)   before the outro film (05:50)
       Each cut sits at a step boundary, after go() has closed the last module and held black (the player has no control; the
       Heist loop renders nothing and stops time while a cut is up). Skippable: HHud's skip button, Enter / Space on it, or Esc.
       A hidden tab freezes the cut; it continues when the page is back (a lost window focus alone does not: the cut runs on).
