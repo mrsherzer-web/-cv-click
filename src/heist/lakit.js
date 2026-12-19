@@ -513,12 +513,13 @@ void main() { float r = length( vU ); float a = atan( vU.y, vU.x );
      (1024 on low) from the horizon (v = 0) to the zenith (v = elevation^0.62: the low sky, what a flight sees, gets more of it); u = the bearing / 360 + an offset that turns the picture's bright
      side (SKYPH.u = where it is in the picture) to the preset's sun. g = gain into the sky's HDR (x 1 / exposure), top = the
      picture's top-row average (the zenith blends to it: no pinch). A missing / failed file leaves the procedural sky.
-     The pictures wrap with no join: their broad light is matched across the wrap over a wide arc away from the sun and
-     their cloud detail over a narrow one, so u / top / g here are measured from the pictures as they are now. */
+     The pictures wrap with no join: their broad light falls off from the sun to a dark point opposite it on both sides
+     (morning, golden, dusk keep their deep far side) and their cloud detail is cross-faded over a narrow arc, so u / top
+     here are measured from the pictures as they are now. */
   const SKYPH = {
-    dawn: { f: 'sky_dawn', u: 0.88, g: 1.1, top: [0.395, 0.454, 0.587] }, morning: { f: 'sky_morning', u: 0.177, g: 0.95, top: [0.33, 0.454, 0.6] },
-    noon: { f: 'sky_morning', u: 0.177, g: 1.0, top: [0.33, 0.454, 0.6] }, golden: { f: 'sky_golden', u: 0.181, g: 1.0, top: [0.46, 0.448, 0.53] },
-    dusk: { f: 'sky_dusk', u: 0.23, g: 1.0, top: [0.2, 0.23, 0.341] }, night: { f: 'sky_night', u: 0.393, g: 0.56, top: [0.025, 0.033, 0.057] },
+    dawn: { f: 'sky_dawn', u: 0.88, g: 1.1, top: [0.395, 0.454, 0.587] }, morning: { f: 'sky_morning', u: 0.433, g: 1.05, top: [0.302, 0.425, 0.576] },
+    noon: { f: 'sky_morning', u: 0.433, g: 1.1, top: [0.302, 0.425, 0.576] }, golden: { f: 'sky_golden', u: 0.436, g: 1.1, top: [0.432, 0.423, 0.508] },
+    dusk: { f: 'sky_dusk', u: 0.433, g: 1.15, top: [0.175, 0.212, 0.329] }, night: { f: 'sky_night', u: 0.393, g: 0.56, top: [0.025, 0.033, 0.057] },
   };
   K.SKYPH = SKYPH; K._skyGen = 0;
   const skyFile = name => 'm4/' + SKYPH[name].f + (K.q === 'low' ? '_lo' : '') + '.jpg';
