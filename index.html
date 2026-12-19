@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<script>/* the single-page build keeps only the body: when the page arrives without a viewport tag, add the phone one so it lays out at the screen's real width */
+(function () { if (!document.querySelector('meta[name=viewport]')) { var m = document.createElement('meta'); m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no'; (document.head || document.documentElement).appendChild(m); } })();</script>
 <div id="stage">
   <canvas id="game" dir="ltr" width="1280" height="720"></canvas>
 
