@@ -1055,6 +1055,7 @@
     [dir="rtl"] #c4-ui .c4-bar i { transform-origin:right; }
     #c4-ui .c4-fail { border-color:rgba(255,80,80,.55); } #c4-ui .c4-fail b { color:#ff6b5c; } #c4-ui .c4-fail .c4-bar i { background:#ff6b5c; }
     #c4-ui button { pointer-events:auto; font:800 16px/1 var(--body, system-ui); color:#fff; border-radius:999px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.6); cursor:pointer; padding:11px 22px; margin:6px 6px 0; }
+    #c4-ui .c4-fail:not(.on) button, #c4-ui .c4-cont:not(.on) button { pointer-events:none; }   /* a hidden panel's buttons must not catch taps meant for what is on top (the first-flight card) */
     #c4-ui button.y { background:#ffc94a; color:#1a1208; border-color:#ffc94a; }
     #c4-ui .c4-fail button { margin-top:14px; }
     #c4-ui .c4-offers { display:inline; } #c4-ui .c4-offers button { font-size:15px; }
