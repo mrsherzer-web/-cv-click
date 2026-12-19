@@ -439,11 +439,18 @@
     // the key tip / the title card sit centred; on a narrow stage (the phone) the objective panel reaches under them, and the
     // card can land on the tip: each drops below what it would cover
     fit(el, underTip) {
-      const $ = this.$; el.style.top = ''; const R = x => x.getBoundingClientRect(), boxes = [];
+      const $ = this.$; el.style.top = ''; if (el.style.left) { el.style.left = ''; el.style.maxWidth = ''; } const R = x => x.getBoundingClientRect(), boxes = [];
       const hh = document.getElementById('hhud'), o = hh && hh.querySelector('.hh-obj');
       try { if (o && !o.hidden && +getComputedStyle(hh).opacity >= 0.2) boxes.push(R(o)); } catch (e) {}
       if (underTip) boxes.push(R($.tip)); if (!boxes.length) return;
       let a = R(el); if (!a.width) return; const hr = R($.host), top0 = hr.top, k = hr.height / ($.host.offsetHeight || hr.height) || 1;   // the stage may be CSS-scaled
+      // (g10) phones in flight: the tip first tries the gap beside the objective (narrower, between it and the map / pause column),
+      // so it stays near the top and the helicopter keeps the middle of the screen; only when it does not fit there does it go under
+      if (el === $.tip && o && $.host.classList.contains('compact') && $.host.classList.contains('fl-touch')) { const ob = R(o);
+        if (ob.width && a.left < ob.right && a.right > ob.left && a.top < ob.bottom && a.bottom > ob.top) {
+          const right = ob.left + ob.width / 2 > hr.left + hr.width / 2, lo = right ? hr.left + 245 * k : ob.right + 12 * k, hi = right ? ob.left - 12 * k : hr.right - 245 * k, sc = a.width / (el.offsetWidth || a.width);
+          if (hi - lo > 160 * k) { el.style.maxWidth = Math.floor((hi - lo) / sc) + 'px'; el.style.left = Math.round(((lo + hi) / 2 - hr.left) / k) + 'px'; a = R(el);
+            if (a.left < lo - 2 || a.right > hi + 2 || a.bottom > hr.top + 330 * k) { el.style.maxWidth = ''; el.style.left = ''; a = R(el); } } } }
       for (let pass = 0; pass < 3; pass++) { let moved = false;
         for (const b of boxes) if (b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) { el.style.top = Math.round((b.bottom - top0 + 6) / k) + 'px'; a = R(el); moved = true; }
         if (!moved) break; }

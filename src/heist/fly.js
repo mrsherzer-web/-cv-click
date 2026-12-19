@@ -1204,10 +1204,10 @@
     let mode = C.mode; if (S.seat === 'gunner' && mode !== 'cine') mode = 'gunner'; if (C.cine > 0) { C.cine -= dt; mode = 'cine'; }
     const vf = W.view || { near: 0.5, far: 9000 }; let near = Math.max(1, vf.near || 1), far = vf.far || 9000, fov = 62;
     if (S.shot) { // a scripted shot (HFly.cam)
-      if (typeof S.shot === 'function') { S.shot(dt, cam); C.vis = 'shot'; setPlanes(cam, cam.near < 0.6 ? cam.near : Math.max(0.5, cam.near), far, cam.fov); return; }
+      if (typeof S.shot === 'function') { frameOff(cam); S.shot(dt, cam); C.vis = 'shot'; setPlanes(cam, cam.near < 0.6 ? cam.near : Math.max(0.5, cam.near), far, cam.fov); return; }
       const sh_ = S.shot, e = damp(1 / Math.max(0.05, sh_.ease === undefined ? 0.6 : sh_.ease), dt);
       const lp = sh_.look && sh_.look.x !== undefined ? sh_.look : sh_.look ? { x: sh_.look[0], y: sh_.look[1], z: sh_.look[2] } : { x: P.x, y: P.y + 2, z: P.z };
-      Vs.b.set(sh_.pos[0], sh_.pos[1], sh_.pos[2]); if (C.shotSnap) { cam.position.copy(Vs.b); C.shotSnap = false; } else cam.position.lerp(Vs.b, e); cam.lookAt(lp.x, lp.y, lp.z); setPlanes(cam, near, far, sh_.fov || 50); C.vis = 'shot'; return;
+      Vs.b.set(sh_.pos[0], sh_.pos[1], sh_.pos[2]); if (C.shotSnap) { cam.position.copy(Vs.b); C.shotSnap = false; } else cam.position.lerp(Vs.b, e); cam.lookAt(lp.x, lp.y, lp.z); setPlanes(cam, near, far, sh_.fov || 50); C.vis = 'shot'; frameOff(cam); return;
     }
     if (mode === 'chase') {
       let lx = 0, ly = 0, lz = 0, lD = 0;
@@ -1241,7 +1241,67 @@
     }
     C.snap = false;
     C.fov = C.fovS === undefined ? fov : lerp(C.fov, fov, damp(3, dt)); C.fovS = 1; setPlanes(cam, near, far, C.fov);
+    frameTick(dt, cam, C.vis === 'chase');
   }
+  /* (g10) phones: in the chase view the picture slides up or down (the lens's centre moves, the reticle moves with it, the aim is
+     unchanged: it is still the camera's axis) so the whole helicopter sits between the read-outs / lesson tip above it and the
+     subtitle band, buttons and stick below it. Desktop, the other views and F.T.frameV17 keep V17's centred framing. */
+  const FR = { f: 0, rig: null, box: null, t: 9, obs: [], cr: null, s: 1, snap: false, rdy: null, hx: [0.4, 0.6], seen: 0 };
+  F.T.frameV17 = false;
+  const FR_SEL = '#lk-ui .lk-sub.on, #fl-ui .fl-sub.on, #sk-ui .sk-tip.on, #hhud .hh-obj, #hhud .hh-pause, #fl-ui .fl-stick, #fl-ui .fl-b, #fl-ui .fl-top, #fl-ui .fl-hdg, #fl-ui .fl-tape';
+  function frameBox() { // points on the helicopter's own parts in the group's space (the bullet pool, lamps and effects are left out); the rotor as a ring of its full reach
+    const r = S.rig; if (!r || !r.group) return null; r.group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(r.group.matrixWorld).invert(), v = new THREE.Vector3(), pts = [], rot = [];
+    for (const p of [r.body, r.glass, r.detail, r.livery, r.tail, r.chin, r.doors && r.doors.L, r.doors && r.doors.R, r.rotor]) {
+      if (!p || !p.traverse) continue; const isR = p === r.rotor;
+      p.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || (o.userData && o.userData.rlSkip)) return; const pa = o.geometry.attributes.position, st = Math.max(1, Math.floor(pa.count / 40));
+        for (let i = 0; i < pa.count; i += st) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); (isR ? rot : pts).push(v.clone()); } });
+    }
+    if (rot.length) { let cx = 0, cy = 0, cz = 0; for (const q of rot) { cx += q.x; cy += q.y; cz += q.z; } cx /= rot.length; cy /= rot.length; cz /= rot.length; let rr = 0; for (const q of rot) rr = Math.max(rr, Math.hypot(q.x - cx, q.z - cz));
+      for (let i = 0; i < 16; i++) pts.push(new THREE.Vector3(cx + Math.sin(i * PI / 8) * rr, cy, cz + Math.cos(i * PI / 8) * rr)); }
+    if (pts.length > 400) { const k = pts.length / 400, o = []; for (let i = 0; i < 400; i++) o.push(pts[Math.floor(i * k)]); return o; }
+    return pts.length ? pts : null;
+  }
+  function frameDom(px) { const v = Math.round(px * 10) / 10; if (v === FR.rdy || !HUD.el) return; FR.rdy = v; HUD.el.style.setProperty('--rdy', v + 'px'); }
+  function frameOff(cam) { if (FR.f !== 0 || (cam && cam.view && cam.view.enabled)) { FR.f = 0; if (cam) cam.clearViewOffset(); } frameDom(0); F.frameNdcY = 0; }
+  function frameObs(cv) { // what the helicopter must stay clear of, as fractions of the picture (left, top, right, bottom)
+    const cr = cv.getBoundingClientRect(), st = S.H.stage || document.getElementById('stage'); FR.cr = cr; FR.s = st ? st.getBoundingClientRect().height / 720 : 1; FR.obs = [];
+    if (cr.width < 2 || cr.height < 2) return; const W_ = cr.width, H_ = cr.height;
+    for (const el of document.querySelectorAll(FR_SEL)) { const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) continue;
+      FR.obs.push([(r.left - cr.left) / W_, (r.top - cr.top) / H_, (r.right - cr.left) / W_, (r.bottom - cr.top) / H_]); }
+    // the band a two-line subtitle with a portrait takes, kept free even between lines (so the helicopter does not jump when one starts)
+    if (st) { const sr = st.getBoundingClientRect(), k = sr.height / 720; FR.obs.push([(sr.left + 390 * k - cr.left) / W_, (sr.top + 505 * k - cr.top) / H_, (sr.left + 890 * k - cr.left) / W_, (sr.top + 700 * k - cr.top) / H_]); }
+  }
+  function frameTick(dt, cam, on) {
+    const H = S.H, st = H.stage || document.getElementById('stage'), cv = H.renderer && H.renderer.domElement;
+    if (!on || F.T.frameV17 || !S.touch || !st || !cv || !st.classList.contains('compact')) { frameOff(cam); return; }
+    if (FR.rig !== S.rig) { FR.rig = S.rig; FR.box = frameBox(); } const B = FR.box; if (!B) { frameOff(cam); return; }
+    FR.t += dt; if (FR.t > 0.3 || FR.snap || !FR.cr) { FR.t = 0; frameObs(cv); }
+    const Vs = scratch(), M = S.rig.group.matrixWorld; let yt = 9, yb = -9, xl = 9, xr = -9, n = 0;
+    for (const q of B) { Vs.f.copy(q).applyMatrix4(M).project(cam); if (Vs.f.z > 1) continue; n++;
+      const fy = (1 - Vs.f.y) / 2 + FR.f, fx = (1 + Vs.f.x) / 2; if (fy < yt) yt = fy; if (fy > yb) yb = fy; if (fx < xl) xl = fx; if (fx > xr) xr = fx; }   // fy: as if unshifted
+    let tgt = 0;
+    if (n >= 8) {
+      let top = 0, bot = 1; const mx = 0.01;
+      for (const o of FR.obs) { if (o[2] < xl - mx || o[0] > xr + mx) continue;   // above the middle: the heli stays under it; below: over it
+        if (o[1] + o[3] < 1) top = Math.max(top, o[3]); else bot = Math.min(bot, o[1]); }
+      // a read-out that was there a moment ago still counts for a few seconds (a tip comes and goes: the picture does not chase it)
+      FR.topS = Math.max(top, (FR.topS || 0) - 0.04 * dt); FR.botS = Math.min(bot, (FR.botS === undefined ? 1 : FR.botS) + 0.04 * dt); top = FR.topS; bot = FR.botS;
+      const m = 10 / Math.max(200, FR.cr.height); let lo = yb - (bot - m), hi = yt - (top + m);   // the shift f keeps the box inside when lo <= f <= hi
+      if (lo > hi) lo = hi = (lo + hi) / 2;
+      // the nearest hostile within 900 m that is in view unshifted stays in view
+      let best = 900, ey = null; const P = S.p; forEnts(e => { if (!e.alive || !e.hostile) return; const d = hyp(e.x - P.x, e.y - P.y, e.z - P.z); if (d >= best) return; Vs.e.set(e.x, e.y + (e.cy || 1), e.z).project(cam);
+        const fy = (1 - Vs.e.y) / 2 + FR.f; if (Vs.e.z > 1 || Math.abs(Vs.e.x) > 0.98 || fy < 0.02 || fy > 0.98) return; best = d; ey = fy; });
+      if (ey !== null) { const eLo = ey - 0.95, eHi = ey - 0.05; if (eLo > hi) lo = hi = eLo; else if (eHi < lo) lo = hi = eHi; else { lo = Math.max(lo, eLo); hi = Math.min(hi, eHi); } }
+      tgt = clamp(clamp(0, lo, hi), -0.24, 0.4);
+      FR.last = { yt, yb, xl, xr, top, bot, lo, hi, ey };
+    }
+    FR.f = FR.snap ? tgt : lerp(FR.f, tgt, damp(3, dt)); FR.snap = false; if (Math.abs(FR.f) < 1e-4) FR.f = 0;
+    const w = cv.width, h = cv.height; if (FR.f === 0) { if (cam.view && cam.view.enabled) cam.clearViewOffset(); } else cam.setViewOffset(w, h, 0, FR.f * h, w, h);
+    F.frameNdcY = 2 * FR.f; frameDom(FR.cr ? FR.f * FR.cr.height / FR.s : 0);
+  }
+  F.frameDbg = () => ({ f: FR.f, obs: FR.obs, last: FR.last, box: FR.box && FR.box.length });
+  F.reframe = () => { const cam = S && S.H && S.H.camera; if (!cam) return; FR.snap = true; frameTick(0, cam, S.cam && S.cam.vis === 'chase'); cam.updateMatrixWorld(); };
   function setPlanes(cam, near, far, fov) { if (cam.near !== near || cam.far !== far || Math.abs(cam.fov - fov) > 0.01) { cam.near = near; cam.far = far; cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); }
   function gunnerGun() { const g = S.rig && S.rig.guns; if (!g) return null; return g[S.gSide] || g.L || null; }
 
@@ -2025,15 +2085,15 @@
   #fl-ui * { box-sizing:border-box; }
   #hhud.fl-on .hh-bl, #hhud.fl-on .hh-tr, #hhud.fl-on .hh-speed { display:none !important; }
   #fl-ui .g { --c:#8dffb0; color:var(--c); text-shadow:0 0 4px rgba(0,0,0,.9), 0 1px 2px #000; }
-  .fl-ret { position:absolute; left:640px; top:360px; width:0; height:0; }
+  .fl-ret { position:absolute; left:640px; top:calc(360px - var(--rdy, 0px)); width:0; height:0; }
   .fl-ret i { position:absolute; border:2px solid var(--c); border-radius:50%; width:34px; height:34px; left:-17px; top:-17px; box-shadow:0 0 3px #000, inset 0 0 2px #000; }
   .fl-ret b { position:absolute; width:4px; height:4px; left:-2px; top:-2px; background:var(--c); border-radius:50%; box-shadow:0 0 2px #000; }
   .fl-ret s { position:absolute; background:var(--c); box-shadow:0 0 2px #000; } .fl-ret s.a { width:12px; height:2px; left:-35px; top:-1px; } .fl-ret s.b { width:12px; height:2px; left:23px; top:-1px; } .fl-ret s.c { width:2px; height:10px; left:-1px; top:22px; }
   .fl-ret.foe { --c:#ff5a4a; } .fl-ret.off i { border-style:dashed; opacity:.6; } .fl-ret.hot { --c:#ffb020; }
-  .fl-hm { position:absolute; left:640px; top:360px; width:0; height:0; opacity:0; } .fl-hm i { position:absolute; width:12px; height:2.5px; background:#fff; left:-6px; top:-1px; box-shadow:0 0 3px #000; }
+  .fl-hm { position:absolute; left:640px; top:calc(360px - var(--rdy, 0px)); width:0; height:0; opacity:0; } .fl-hm i { position:absolute; width:12px; height:2.5px; background:#fff; left:-6px; top:-1px; box-shadow:0 0 3px #000; }
   .fl-hm i:nth-child(1){transform:rotate(45deg) translate(22px,0)} .fl-hm i:nth-child(2){transform:rotate(135deg) translate(22px,0)} .fl-hm i:nth-child(3){transform:rotate(225deg) translate(22px,0)} .fl-hm i:nth-child(4){transform:rotate(315deg) translate(22px,0)} .fl-hm.kill i { background:#ff4a3a; width:16px; left:-8px; }
   .fl-pip { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border:2px solid var(--c); transform:rotate(45deg); box-shadow:0 0 3px #000; left:0; top:0; }
-  .fl-hor { position:absolute; left:640px; top:360px; width:0; height:0; } .fl-hor i { position:absolute; left:-190px; width:130px; height:2px; background:var(--c); opacity:.55; box-shadow:0 0 2px #000; } .fl-hor i + i { left:60px; }
+  .fl-hor { position:absolute; left:640px; top:calc(360px - var(--rdy, 0px)); width:0; height:0; } .fl-hor i { position:absolute; left:-190px; width:130px; height:2px; background:var(--c); opacity:.55; box-shadow:0 0 2px #000; } .fl-hor i + i { left:60px; }
   .fl-hor u { position:absolute; left:-40px; width:80px; height:0; border-top:1px dashed var(--c); opacity:.35; }
   .fl-tape { position:absolute; top:12px; left:440px; width:400px; height:34px; overflow:hidden; border-bottom:2px solid rgba(141,255,176,.55); -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent); mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent); }
   .fl-tape .s { position:absolute; top:0; left:0; height:34px; white-space:nowrap; font:700 13px/1 var(--body,sans-serif); }
@@ -2076,7 +2136,7 @@
   .fl-mk.obj.nxt .br { width:9px; height:9px; left:-4.5px; top:-4.5px; opacity:.55; } .fl-mk.obj.nxt b { display:none; }
   .fl-mk.lock .br { animation:flk .25s steps(2) infinite; } @keyframes flk { 50% { opacity:.2; } }
   .fl-mk.tele .br { border-color:#fff; } .fl-mk.hit .br { border-color:#fff; }
-  .fl-arc { position:absolute; left:640px; top:360px; width:0; height:0; opacity:0; } .fl-arc i { position:absolute; left:-70px; top:-140px; width:140px; height:40px; border-top:5px solid #ff3a2a; border-radius:50% 50% 0 0 / 100% 100% 0 0; filter:drop-shadow(0 0 4px #ff3a2a); }
+  .fl-arc { position:absolute; left:640px; top:calc(360px - var(--rdy, 0px)); width:0; height:0; opacity:0; } .fl-arc i { position:absolute; left:-70px; top:-140px; width:140px; height:40px; border-top:5px solid #ff3a2a; border-radius:50% 50% 0 0 / 100% 100% 0 0; filter:drop-shadow(0 0 4px #ff3a2a); }
   .fl-fade { position:absolute; inset:0; background:#000; opacity:0; } .fl-hurt { position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center, transparent 55%, rgba(200,20,10,.55)); }
   .fl-tb { position:absolute; inset:0; display:none; } #fl-ui.touch .fl-tb { display:block; }
   .fl-b { position:absolute; pointer-events:auto; touch-action:none; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(10,20,14,.42); color:#fff; font:800 15px/1 var(--body,sans-serif); letter-spacing:.5px; padding:0; outline:none; -webkit-tap-highlight-color:transparent; text-shadow:0 1px 2px #000; }
@@ -2139,7 +2199,7 @@
     const hh = document.getElementById('hhud'); if (hh) hh.classList.add('fl-on');
     hudHelp();
   }
-  function hudClose() { if (HUD.el) { HUD.el.remove(); HUD.el = null; } HUD.$ = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('fl-on'); try { if (S && S.H.stage) S.H.stage.classList.remove('fl-touch'); } catch (e) {} }
+  function hudClose() { try { frameOff(S && S.H && S.H.camera); } catch (e) {} FR.rig = null; FR.cr = null; FR.topS = 0; FR.botS = 1; if (HUD.el) { HUD.el.remove(); HUD.el = null; } HUD.$ = null; const hh = document.getElementById('hhud'); if (hh) hh.classList.remove('fl-on'); try { if (S && S.H.stage) S.H.stage.classList.remove('fl-touch'); } catch (e) {} }
   function hudToast(text) { if (!HUD.$ || !S || S.o.hud === false) return; HUD.$.toast.textContent = text; HUD.$.toast.style.opacity = 1; HUD.toastT = 2; }
   function hudWarn(key, sec) { if (!S) return; HUD.warnK = key; HUD.warnT = sec || 1.5; if (HUD.$) HUD.$.warn.textContent = tx(key); }
   function hitFrom(x, z) { if (!S) return; const a = wrap(Math.atan2(x - S.p.x, z - S.p.z) - S.cam.yaw); let b = HUD.arcs[0]; for (const r of HUD.arcs) if (r.t < b.t) b = r; if (b) { b.t = 0.9; b.a = a; } S.hud.hurt = Math.min(1, S.hud.hurt + 0.25); if (S.time - S.hitSayT > 9) { S.hitSayT = S.time; say(pilotId(), pick('fl_p_hit'), { bark: true }); } }
