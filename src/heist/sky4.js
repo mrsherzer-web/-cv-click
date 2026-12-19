@@ -394,6 +394,8 @@
      the two choices 60 px tall (46 px or more on screen) */
   #stage.sk-intro-on #fl-ui, #stage.sk-intro-on #hhud > :not(.hh-pause) { visibility:hidden; }
   #stage.compact #sk-ui .sk-intro { width:720px; top:2.5%; padding:12px 24px 14px; transform:translateX(-50%) scale(var(--u,1)); transform-origin:top center; }
+  /* (g10) the pause button stays up beside the card (48 px on a phone): the card keeps 126 stage px clear at each side so the two never touch */
+  #stage.compact #sk-ui .sk-intro { width:min(720px, calc(1028px / var(--u,1))); padding-left:12px; padding-right:12px; }
   #stage.compact #sk-ui .sk-intro b { font-size:30px; }
   #stage.compact #sk-ui .sk-intro p { font-size:16px; margin:0 0 6px; }
   #stage.compact #sk-ui .sk-intro .row { margin:5px 0; } #stage.compact #sk-ui .sk-intro .row span { font-size:17px; }
@@ -448,9 +450,12 @@
       // so it stays near the top and the helicopter keeps the middle of the screen; only when it does not fit there does it go under
       if (el === $.tip && o && $.host.classList.contains('compact') && $.host.classList.contains('fl-touch')) { const ob = R(o);
         if (ob.width && a.left < ob.right && a.right > ob.left && a.top < ob.bottom && a.bottom > ob.top) {
-          const right = ob.left + ob.width / 2 > hr.left + hr.width / 2, lo = right ? hr.left + 245 * k : ob.right + 12 * k, hi = right ? ob.left - 12 * k : hr.right - 245 * k, sc = a.width / (el.offsetWidth || a.width);
+          const right = ob.left + ob.width / 2 > hr.left + hr.width / 2, sc = a.width / (el.offsetWidth || a.width); let lo = right ? hr.left + 245 * k : ob.right + 12 * k, hi = right ? ob.left - 12 * k : hr.right - 245 * k;
+          // the weapon panel under the map is wider than the map column: when it reaches the tip's rows, the gap starts past it
+          const wpE = document.querySelector('#fl-ui .fl-wp'), W = wpE && wpE.offsetParent ? R(wpE) : null, wpIn = W && W.width && W.top < hr.top + 330 * k;
+          if (wpIn) { if (W.left + W.width / 2 < hr.left + hr.width / 2) lo = Math.max(lo, W.right + 12 * k); else hi = Math.min(hi, W.left - 12 * k); }
           if (hi - lo > 160 * k) { el.style.maxWidth = Math.floor((hi - lo) / sc) + 'px'; el.style.left = Math.round(((lo + hi) / 2 - hr.left) / k) + 'px'; a = R(el);
-            if (a.left < lo - 2 || a.right > hi + 2 || a.bottom > hr.top + 330 * k) { el.style.maxWidth = ''; el.style.left = ''; a = R(el); } } } }
+            if (a.left < lo - 2 || a.right > hi + 2 || a.bottom > hr.top + 330 * k || (wpIn && a.left < W.right + 4 * k && a.right > W.left - 4 * k && a.top < W.bottom && a.bottom > W.top - 4 * k)) { el.style.maxWidth = ''; el.style.left = ''; a = R(el); } } } }
       for (let pass = 0; pass < 3; pass++) { let moved = false;
         for (const b of boxes) if (b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) { el.style.top = Math.round((b.bottom - top0 + 6) / k) + 'px'; a = R(el); moved = true; }
         if (!moved) break; }
