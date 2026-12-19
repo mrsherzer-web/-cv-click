@@ -1432,7 +1432,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
           }
         }
         const deck = addM(gridGeo(P, U, I), mat, { recv: true, cast: false, name: 'la-fwy' }); R.fwy.push(deck);
-        if (g && g.tris) { const sm = K.mesh(g, 'paint'); sm.castShadow = true; sm.receiveShadow = true; sm.userData.rlSkip = true; sm.name = 'la-fwy-struct'; R.scene.add(sm); R.fwy.push(sm); if (lo) { sm.geometry.computeBoundingSphere(); const c = sm.geometry.boundingSphere; sm.userData.bs = { x: c.center.x, z: c.center.z, r: c.radius }; } }
+        if (g && g.tris) { const sm = K.mesh(g, 'paint'); sm.castShadow = true; sm.receiveShadow = true; sm.userData.rlSkip = true; sm.name = 'la-fwy-struct'; R.scene.add(sm); R.fwy.push(sm); if (lo || R.q === 'med') { sm.geometry.computeBoundingSphere(); const c = sm.geometry.boundingSphere; sm.userData.bs = { x: c.center.x, z: c.center.z, r: c.radius }; } }
         i = e; yield 'fwy';
         if (e < i1) i = e + 1;
       }
@@ -1850,7 +1850,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (R.washTags || R.washDeb) { const wz = clamp(cz, -1700, 400), wd2 = (cx - washX(wz)) ** 2 + (cz - wz) ** 2, wv = wd2 < (R.q === 'high' ? 1400 : R.q === 'med' ? 800 : 600) ** 2; if (R.washTags) R.washTags.visible = wv; if (R.washDeb) R.washDeb.visible = wv; }
     if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
     if (R.stk) R.stk.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1500 : R.q === 'med' ? 2200 : 3000) ** 2;
-    if (R.q === 'low' && R.fwy) for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < 1400; }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
+    if ((R.q === 'low' || R.q === 'med') && R.fwy) { const fr = R.q === 'low' ? 1400 : 1800; for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < fr; } }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
     if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; if (NR.ped) NR.ped.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
     if (!on) return; const Rn = Q.nearR;
     if ((cx - NR.cx) ** 2 + (cz - NR.cz) ** 2 > 35 * 35) { NR.cx = cx; NR.cz = cz; nearRefresh(cx, cz, Rn); }
