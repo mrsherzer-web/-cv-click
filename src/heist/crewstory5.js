@@ -120,9 +120,9 @@
     },
     // a run of lines and beats: ['who', 'key', opts] | number (a pause, s) | function (called in order). done() after the last.
     lines(list, done) {
-      const run = this.run; let i = 0;
+      const run = this.run, cut = this.cutN || 0; let i = 0;
       const next = () => {
-        if (run !== this.run || !this.active) return;
+        if (run !== this.run || cut !== (this.cutN || 0) || !this.active) return;
         if (i >= list.length) { if (done) done(); return; }
         const it = list[i++];
         if (typeof it === 'number') { this.at(this.k(it), next); return; }
@@ -131,6 +131,8 @@
       };
       next();
     },
+    // a skip: stop the lines that are running and the beats they queued, WITHOUT ending the step (a drive's own tick must go on)
+    cutLines() { this.cutN = (this.cutN || 0) + 1; this.jobs = []; try { HLAKit.sayClear(); } catch (e) {} },
     world() { return window.HLA && HLA.phase === 'ready' && HLA.world ? HLA.world : null; },
     time(preset, sec) { try { HLA.setTime(preset, sec ? this.k(sec) : 0); } catch (e) { console.error(e); } },
     syncT() {

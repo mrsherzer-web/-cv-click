@@ -19,7 +19,7 @@
   Object.assign(S5, {
     /* ======================================================================= 04: the red carpet */
     carpet() {
-      const W = this.useMap('dusk'); if (!W) return; const F = this.save.flags; let run = this.run;
+      const W = this.useMap('dusk'); if (!W) return; const F = this.save.flags, run = this.run;
       this.time('night', 200); this.music('lounge', 0.7); this.amb(0.5, { la: 0.6, night: 0.5 });
       this.card(4, 4.5); this.fadeIn(1.0); F.exposed = false;
       const mid = (CX0 + CX1) / 2, len = CX1 - CX0, gold = this.mat('#d9b24a', { metal: 0.8, rough: 0.3 });
@@ -78,7 +78,7 @@
       };
       // the hand-over by the van: the card goes back to Gefen, the three go round to the staff entrance
       this.cine(true); this.cam([CX1 + 3.5, 1.6, CZ + 3.2], [CX1 + 8.2, 1.4, CZ - 0.4], 40); this.camTo([CX1 + 4.5, 1.6, CZ + 2.4], [CX1 + 8.2, 1.4, CZ - 0.4], 36, 4);
-      this.skipFn = () => { run = ++this.run; this.jobs = []; this.moves = []; try { HLAKit.sayClear(); } catch (e) {} control(); };
+      this.skipFn = () => { this.cutLines(); this.moves = []; control(); };
       this.lines([0.8, () => { this.pose('dolev', 'point'); D.group.rotation.y = 0.9; this.sfx('click'); }, ['dolev', 'c5_c0'], () => this.pose('dolev', 'idle'), ['gefen', 'c5_c0b'],
         () => { this.walkTo('gefen', CX1 + 9, CZ - 12, 2.6, 'walk'); this.walkTo('nehorai', CX1 + 10.5, CZ - 13, 2.8, 'walk'); this.walkTo('hadar', CX1 + 12, CZ - 12.5, 3.0, 'walk'); this.camTo([CX1 + 12, 2.2, CZ + 0.4], [CX1 - 6, 1.2, CZ], 50, 2.2); }, 2.3], () => control());
       this.sceneTick = dt => {
@@ -385,7 +385,7 @@
         const r2 = this.run; this.at(this.k(quick ? 0.3 : 5), () => { if (r2 !== this.run) return; this.fin(true); this.sfx('missionComplete'); this.at(this.k(quick ? 0.6 : 5.5), () => { if (r2 === this.run) results(); }); });
       };
       if (quick) { control(); return; }
-      this.cine(true); this.skipFn = () => { this.run++; this.jobs = []; try { HLAKit.sayClear(); } catch (e) {} control(); };
+      this.cine(true); this.skipFn = () => { this.cutLines(); control(); };
       const eye = Y + 1.6;
       this.cam([X - 5.5, eye + 0.3, Z - 1.2], [X + 2.8, eye - 0.5, Z - 4.6], 44); this.camTo([X - 3.8, eye + 0.1, Z - 1.6], [X + 2.8, eye - 0.5, Z - 4.6], 38, 6);
       this.lines([0.9, ['news', ch === 'A' ? 'c5_nA' : 'c5_nB'], 0.3, ['yoav', 'c5_v1'], ['dolev', 'c5_v2'], 0.4,

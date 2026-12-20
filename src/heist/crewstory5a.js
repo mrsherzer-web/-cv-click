@@ -95,7 +95,7 @@
         this.camTo([bx, Y + 3.3, bz], [V0.x + RD.x * 6, Y + 1.3, V0.z + RD.z * 6], 58, 1.9);
         this.at(this.k(2.0), () => { if (run !== this.run) return; this.cine(false); this.portDrive(P, 'deck'); });
       };
-      this.skipFn = () => { this.run++; this.jobs = []; try { HLAKit.sayClear(); } catch (e) {} toWheel(); };
+      this.skipFn = () => { this.cutLines(); toWheel(); };
       this.lines([0.9, ['sunny', 'c5_l1'], 0.3,
         // the camera stays on Gefen: over his shoulder the crane lifts a container off a row of camera trucks, and every lamp turns on him
         () => { this.camTo([G.x + 1.75, eye + 0.05, G.z + 2.3], [G.x - 4, eye - 0.35, G.z - 4.6], 40, 2.2); lift = 1; this.sfx('craneMagnet', { kind: 'grab' }); this.sfx('metalGroan', { duration: 3, x: 301, y: 6, z: 3107 }); }, 2.6,
@@ -154,7 +154,7 @@
           if (P.heli) P.heli.group.visible = false; P.heliUp = 0;
           this.cine(false); try { HRide.cam(null); } catch (e) {} this.park(false); phase = 'toGate'; objs(); goal();
         };
-        this.skipFn = () => { this.run++; this.jobs = []; try { HLAKit.sayClear(); } catch (e) {} end(); };
+        this.skipFn = () => { this.cutLines(); this.moves = []; end(); };
         this.lines([0.4,
           () => { this.walkTo('dolev', bx + 0.9, bz + 0.9, 3.2, 'carry'); this.walkTo('nehorai', bx + 0.9, bz - 0.6, 3.6, 'carry'); if (P.loot[0]) P.loot[0].visible = false; if (P.loot[1]) P.loot[1].visible = false; try { this.rig('dolev').bag.visible = true; this.rig('nehorai').bag.visible = true; } catch (e) {} },
           ['dolev', 'c5_ld1'], ['nehorai', 'c5_ld2'], () => { try { HRide.cam({ pos: [bx + 4.6, 1.9, bz + 5.4], look: [bx + 1.6, 1.4, bz + 2.6], fov: 38, ease: 0 }); } catch (e) {} this.sfx('hookClunk'); }, ['gefen', 'c5_ld3'],
@@ -178,7 +178,7 @@
         // off the ramp's side and into the harbour
         if ((phase === 'ramp' || phase === 'toLP') && !this.T.god) { if (car.y < -0.7 || (car.onWater && car.z > 3100)) { seaT += dt; if (seaT > 0.7) { phase = 'done'; this.sfx('glassBig'); this.failCard('c5_f_sea', 'c5_f_seaS', () => this.go('deck')); return; } } else seaT = 0; }
         if (phase === 'ramp') { if (!said.o) { said.o = 1; objs(); goal(); } if (car.y < 0.6 && Math.hypot(car.x - RF.x, car.z - RF.z) < 26) { phase = 'toLP'; objs(); } }
-        else if (phase === 'toLP') { if (!said.o2) { said.o2 = 1; objs(); goal(); } if (Math.hypot(car.x - LP.x, car.z - LP.z) < 9 && Math.abs(car.vf) < 3.2) this.at(0, loading); else if (this.T.bot && Math.hypot(car.x - LP.x, car.z - LP.z) < 14) { car.vx *= 0.9; car.vz *= 0.9; } }
+        else if (phase === 'toLP') { if (!said.o2) { said.o2 = 1; objs(); goal(); } if (Math.hypot(car.x - LP.x, car.z - LP.z) < 9 && Math.abs(car.vf) < 3.2) { phase = 'wait'; this.at(0, loading); } else if (this.T.bot && Math.hypot(car.x - LP.x, car.z - LP.z) < 14) { car.vx *= 0.9; car.vz *= 0.9; } }
         else if (phase === 'toGate') {
           if (!late && !said.g && car.z < GATE_Z + 70) { said.g = 1; this.say('sunny', 'c5_g_ok', { radio: true }); }
           if (car.z < GATE_Z - 5) { if (!late) this.toast('c5_t_made', '#7dffb0'); this.at(0, startChase); phase = 'wait'; }
@@ -188,7 +188,7 @@
             const near = Math.hypot(car.x - 281, car.z - 2640) < 190;
             this.label(0, near ? this.toScreen(281, 9, 2575) : null, t('c5_rA'), '#ffd98a'); this.label(1, near ? this.toScreen(352, 9, 2640) : null, t('c5_rB'), '#9fd0ff');
             if (car.z < 2606 && car.x > 255 && car.x < 310) picked = 'A'; else if (car.x > 326 && car.z > 2622 && car.z < 2660) picked = 'B';
-            if (picked) { F.route = picked; this.persist(); this.label(0, null); this.label(1, null); this.say('yoav', picked === 'A' ? 'c5_rA1' : 'c5_rB1'); objs(); goal(); if (this.chase) { const o = this.chase.o; if (picked === 'A') { o.fill = 22; o.vmax = 23; } else { o.fill = 44; o.range = 70; o.drain = 4.5; } } }
+            if (picked) { F.route = picked; this.persist(); this.label(0, null); this.label(1, null); this.say('yoav', picked === 'A' ? 'c5_rA1' : 'c5_rB1'); objs(); goal(); if (this.chase) { const o = this.chase.o; if (picked === 'A') { o.fill = 30; o.vmax = 22; } else { o.fill = 44; o.range = 70; o.drain = 4.5; } } }
           }
           // the river: over either bridge
           if (car.x > 566 && car.z < 2700 && car.z > 2480) { riverT += dt; if (riverT > 0.25) { phase = 'done'; if (!F.route) F.route = car.z > 2590 ? 'B' : 'A'; this.persist(); this.label(0, null); this.label(1, null); this.cut(() => this.go('air'), 0.35); } }
