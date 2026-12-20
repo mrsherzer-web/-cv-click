@@ -1099,11 +1099,13 @@
         </div>
         <div class="c4r-score"><span>${t('c4_r_score')}</span><b dir="ltr">${R.score.toLocaleString('en-US')}</b>${isNew ? `<em>${t('c4_r_new')}</em>` : ''}</div>
         <div class="c4r-tail"><p class="c4-end"></p><p class="c4-next">${t('c4_next')}</p></div>
-        <div class="c4r-btns"><button class="btn big" type="button" data-a="menu">${t('quit')}</button><button class="btn" type="button" data-a="free">${t('c4_free')}</button></div></div>`;
+        <div class="c4r-btns"><button class="btn big" type="button" data-a="menu">${t('quit')}</button><button class="btn" type="button" data-a="free">${t('c4_free')}</button>${window.HCrewStory5 && I18N.he.c4_to5 ? `<button class="btn" type="button" data-a="ch5">${t('c4_to5')}</button>` : ''}</div></div>`;
       el.querySelector('.c4-end').textContent = endTxt;
       const H = this.H;
       el.querySelector('[data-a=menu]').addEventListener('click', () => { el.remove(); H.quit(); });
       el.querySelector('[data-a=free]').addEventListener('click', () => { el.remove(); this.toFree(); });
+      // the story goes on: chapter 5 opens on this deck
+      const b5 = el.querySelector('[data-a=ch5]'); if (b5) b5.addEventListener('click', () => { el.remove(); const Hh = this.H || window.Heist; if (!Hh || !Hh.active) return; const opts = Object.assign({}, Hh.opts, { story: 'crew5', free: false }); delete opts.cp; delete opts.lab; Hh.stop(); Hh.start(opts); });
       setTimeout(() => { const bt = el.querySelector('[data-a=menu]'); if (bt && el.isConnected) { try { bt.focus({ preventScroll: true }); } catch (e) { bt.focus(); } const pn = el.querySelector('.panel'); if (pn) pn.scrollTop = 0; } }, 80);
     },
   });
