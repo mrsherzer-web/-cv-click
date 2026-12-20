@@ -33,7 +33,7 @@
     #c5-ui button:disabled, #c5-ui button.off { opacity:.35; }
     #c5-ui .fail:not(.on) button, #c5-ui .cont:not(.on) button, #c5-ui .choice:not(.on) button { pointer-events:none; }
     #c5-ui .choice { width:760px; top:56%; border-color:rgba(255,255,255,.3); background:linear-gradient(180deg, rgba(8,8,12,.55), rgba(6,6,10,.78)); }
-    #c5-ui .choice .q { font:400 30px/1.2 'Secular One','Bebas Neue',sans-serif; margin:6px 0 4px; }
+    #c5-ui .choice.low { top:74%; } #c5-ui .choice .q { font:400 30px/1.2 'Secular One','Bebas Neue',sans-serif; margin:6px 0 4px; }
     #c5-ui .choice .ops { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
     #c5-ui .choice button { flex:1 1 280px; min-height:96px; font-size:25px; padding:14px 18px; }
     #c5-ui .choice button em { display:block; font:500 15px/1.3 var(--body, system-ui); font-style:normal; opacity:.75; margin-top:6px; }
@@ -46,7 +46,7 @@
     #c5-ui .acts button.alt { background:rgba(10,6,14,.78); color:#fff; border-color:rgba(255,255,255,.45); }
     #c5-ui .acts button kbd { font:700 12px/1 ui-monospace,monospace; opacity:.6; margin-inline-start:10px; border:1px solid currentColor; border-radius:5px; padding:2px 5px; }
     #c5-ui.touch .acts button { min-height:92px; min-width:180px; font-size:23px; } #c5-ui.touch .acts button kbd { display:none; }
-    #c5-ui .acts.row { flex-direction:row; flex-wrap:wrap; justify-content:flex-end; }
+    #c5-ui .acts.row { flex-direction:row; flex-wrap:nowrap; justify-content:flex-end; max-width:620px; direction:ltr; } #c5-ui .acts.row button { min-width:96px; }
     #c5-ui .chips { position:absolute; top:18px; right:22px; display:flex; flex-direction:column; gap:8px; align-items:stretch; } [dir="rtl"] #c5-ui .chips { right:auto; left:22px; }
     #c5-ui .chip { min-width:150px; padding:7px 14px 8px; border-radius:12px; background:rgba(8,8,12,.62); border:1px solid rgba(255,255,255,.18); text-align:center; }
     #c5-ui .chip small { display:block; font:700 12px/1 var(--body, system-ui); letter-spacing:2px; opacity:.8; }
@@ -57,7 +57,7 @@
     #c5-ui .tip.on { opacity:1; }
     #c5-ui .tbar { position:absolute; left:50%; top:400px; width:520px; height:30px; transform:translateX(-50%); border-radius:15px; background:rgba(8,8,12,.75); border:2px solid rgba(255,255,255,.5); overflow:hidden; display:none; }
     #c5-ui .tbar.on { display:block; } #c5-ui .tbar .z { position:absolute; top:0; bottom:0; background:#3fd47a; opacity:.85; } #c5-ui .tbar .k { position:absolute; top:-3px; bottom:-3px; width:8px; margin-left:-4px; background:#fff; border-radius:4px; box-shadow:0 0 10px #fff; }
-    #c5-ui .phone { position:absolute; top:70px; right:24px; width:300px; border-radius:18px; overflow:hidden; background:#0b0b10; border:2px solid rgba(255,255,255,.35); box-shadow:0 10px 40px rgba(0,0,0,.6); display:none; }
+    #c5-ui .phone { position:absolute; top:128px; right:24px; width:300px; border-radius:18px; overflow:hidden; background:#0b0b10; border:2px solid rgba(255,255,255,.35); box-shadow:0 10px 40px rgba(0,0,0,.6); display:none; }
     #c5-ui .phone.on { display:block; } #c5-ui .phone canvas { display:block; width:300px; height:188px; } #c5-ui .phone span { display:block; padding:7px 10px 8px; font:700 14px/1 var(--body, system-ui); text-align:center; color:#7dffb0; }
     #c5-ui .ping { position:absolute; width:74px; height:74px; margin:-37px 0 0 -37px; border-radius:50%; border:4px solid #ffe08a; box-shadow:0 0 22px #ffe08a; opacity:0; }
     #c5-ui .ping.go { animation:c5ping .7s ease-out; } @keyframes c5ping { 0% { opacity:1; transform:scale(.3); } 100% { opacity:0; transform:scale(1.5); } }
@@ -152,7 +152,7 @@
         const pk = e => { stop(e); this.choicePick(it); }; el.addEventListener('pointerdown', pk); el.addEventListener('click', pk);
         $.chO.appendChild(el);
       });
-      this.chO = st; $.choice.classList.add('on');
+      this.chO = st; $.choice.classList.toggle('low', !!o.low); $.choice.classList.add('on');
     },
     choiceKeys(P) {
       const st = this.chO; if (!st) return;

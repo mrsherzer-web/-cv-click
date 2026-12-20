@@ -86,6 +86,7 @@
     c5_lens: ['עדשות על דולב', 'LENSES ON DOLEV'], c5_sus: ['חשד', 'SUSPICION'],
     c5_b_pose: ['פוזה על הרכב של הבמאי', 'A POSE ON THE DIRECTOR\'S CAR'], c5_b_talk: ['ריאיון מאולתר', 'AN IMPROVISED INTERVIEW'], c5_b_bomb: ['להתפרץ לצילום הרשמי', 'CRASH THE OFFICIAL PHOTO'],
     c5_b_now: ['עכשיו!', 'NOW!'], c5_h_time: ['לחצו כשהסמן בתוך האזור הירוק', 'Press when the marker is inside the green zone'],
+    c5_h_lose: ['גז עד הסוף ופנו בפינות: כשלא רואים אתכם, המד יורד', 'Floor it and turn corners: when they cannot see you, the meter drops'],
     c5_c1: ['אני רוצה להודות לכל מי שאמר לי שאני לא אגיע לפה. בעיקר למאבטח בכניסה.', 'I want to thank everyone who said I\'d never make it here. Especially the guard at the door.'],
     c5_c2: ['הרכב הזה? אני והוא ביחסים.', 'This car? Me and it, we\'re in a relationship.'], c5_c3: ['חברים, להצטופף! אני באמצע, כמו תמיד.', 'Squeeze in, friends! I\'m in the middle, as always.'],
     c5_c4: ['רגע, רגע, אני מוזמן! כתוב ״פלוס אחד״!', 'Wait, wait, I\'m invited! It says "plus one"!'],

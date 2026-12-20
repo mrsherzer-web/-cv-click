@@ -52,7 +52,7 @@
     begin(H, free) {
       this.stop();
       this.H = H; this.active = true; this.run++;
-      this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.failing = false; this.skipFn = null;
+      this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.failing = false; this.skipFn = null; this.ended = false;
       this.cleanups = []; this.props = []; this.btnList = []; this.sceneTick = null; this.camFn = null; this.camS = null; this.sticks = false; this.walk = null; this.chase = null;
       this.focus = { x: 0, y: 0, z: 0 }; this.lookD = { x: 0, y: 0 }; this.loops = [];
       this.mod = { preUpdate: dt => this.pre(dt), update: dt => this.tick(dt) };
@@ -151,7 +151,7 @@
       return o;
     },
     setSave(s) { this.save = s; this.baseT = s.t || 0; this.playT = 0; },
-    persist() { if (!this.save || this.step === 'world') return; this.persistT = this.playT; ls.set(KEY_CP, JSON.stringify(this.save)); },
+    persist() { if (!this.save || this.step === 'world' || this.ended) return; this.persistT = this.playT; ls.set(KEY_CP, JSON.stringify(this.save)); },
     setChoice(c) { if (c !== 'A' && c !== 'B') return; this.save.choice = c; ls.set(KEY_CHOICE, c); this.persist(); },
     done() { let d = null; try { d = JSON.parse(ls.get(KEY_DONE) || 'null'); } catch (e) { d = null; } return d && typeof d === 'object' ? d : {}; },
     savedLabel() { const s = this.load(); return s && CPS.indexOf(s.cp) > 0 ? t('c5_cp_' + s.cp) : ''; },
@@ -408,6 +408,8 @@
       }
       // the trail starts behind the van so the pursuers have something to follow at once
       for (let d = (o.start || 45) + 40; d >= 0; d -= 6) ch.trail.push([car.x - fx * d, car.z - fz * d]);
+      // each one starts on the trail where it stands (not at its far end)
+      for (const p of ch.list) { let b = 0, bd = 1e9; for (let j = 0; j < ch.trail.length; j++) { const dd = Math.hypot(ch.trail[j][0] - p.x, ch.trail[j][1] - p.z); if (dd < bd) { bd = dd; b = j; } } p.ti = Math.min(ch.trail.length - 1, b + 1); }
       this.chase = ch; this.chip('heat', o.label || t('c5_heat'), null, o.col || '#ff5a4a', ch.heat);
       return ch;
     },
@@ -416,7 +418,7 @@
       const ch = this.chase, car = this.car(), W = this.world(); if (!ch || !car || ch.done || this.failing) return;
       const o = ch.o; ch.t += dt;
       if (Math.hypot(car.x - ch.lastX, car.z - ch.lastZ) > 5) { ch.trail.push([car.x, car.z]); ch.lastX = car.x; ch.lastZ = car.z; if (ch.trail.length > 400) { ch.trail.splice(0, 100); for (const p of ch.list) p.ti = Math.max(0, p.ti - 100); } }
-      let seen = 0, near = 1e9; const vmax = (o.vmax || 23) * (this.T.god ? 0.6 : 1), range = o.range || 150, ray = this._ray || (this._ray = { o: { x: 0, y: 0, z: 0 }, d: { x: 0, y: 0, z: 0 } });
+      let seen = 0, near = 1e9; const fr = (this._fr = (this._fr || 0) + 1), vmax = (o.vmax || 23) * (this.T.god ? 0.6 : 1), range = o.range || 150, ray = this._ray || (this._ray = { o: { x: 0, y: 0, z: 0 }, d: { x: 0, y: 0, z: 0 } });
       for (let i = 0; i < ch.list.length; i++) {
         const p = ch.list[i], tr = ch.trail;
         // follow the trail, a slot behind the van
@@ -431,7 +433,7 @@
         try { if (p.rig.wheels) for (const w of p.rig.wheels) if (w.spin) w.spin.rotation.x += p.v * dt / 0.34; } catch (e) {}
         if (o.siren && p.rig.setSiren) { p.sirT += dt; try { p.rig.setSiren(p.sirT); } catch (e) {} }
         // does it see the van? (every third frame per pursuer)
-        if (((this._fr = (this._fr || 0) + 1) + i) % 3 === 0) {
+        if ((fr + i) % 3 === 0) {
           let s = dCar < range;
           if (s && dCar > 14) { const r = ray; r.o.x = p.x; r.o.y = W.ground(p.x, p.z) + 1.5; r.o.z = p.z; r.d.x = (car.x - p.x) / dCar; r.d.y = (car.y + 1.2 - r.o.y) / dCar; r.d.z = (car.z - p.z) / dCar; let hit = null; try { hit = W.ray(r.o, r.d, dCar - 3); } catch (e) { hit = null; } if (hit && hit.t < dCar - 4) s = false; }
           p.sees = s;

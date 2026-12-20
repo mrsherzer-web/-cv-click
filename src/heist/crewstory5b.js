@@ -26,7 +26,7 @@
       this.box(len, 0.05, 4.4, '#a3121c', mid, 0.02, CZ, { rough: 0.95, shadow: false });
       for (let x = CX0; x <= CX1; x += 5) for (const sz of [-1, 1]) this.cyl(0.05, 1.0, 0, x, 0, CZ + sz * 2.5, { mat: gold, seg: 8 });
       for (const sz of [-1, 1]) this.box(len, 0.05, 0.05, '#7a0f18', mid, 0.9, CZ + sz * 2.5, { shadow: false });
-      this.sign(t('c5_poster'), 24, 3.2, mid, 9.2, -1438.4, { bg: '#2a1020', fg: '#ffd98a', frame: true });
+      this.sign(t('c5_poster'), 13, 2.1, CX0 - 1.5, 6.3, CZ, { ry: PI / 2, bg: '#2a1020', fg: '#ffd98a', frame: true }); for (const sz of [-1, 1]) this.cyl(0.14, 7.4, '#1b1820', CX0 - 1.75, 0, CZ + sz * 6.3, { seg: 8 }); this.box(0.3, 2.4, 13.2, '#17131f', CX0 - 1.72, 5.1, CZ);
       for (let i = 0; i < 4; i++) this.lamp(0xffd9a0, 1.5, 30, CX0 + 8 + i * 15, 6.5, CZ - 4);
       // the press wall at the west end, the Director's car on the south kerb
       this.box(0.3, 3.4, 9, '#17131f', CX0 - 1.6, 0, CZ); this.sign(t('c5_title'), 8.4, 2.4, CX0 - 1.42, 1.9, CZ, { ry: PI / 2, bg: '#17131f', fg: '#ffd98a', frame: true });
@@ -172,12 +172,12 @@
     /* ======================================================================= 04d: the old hall, seat 12 */
     hall() {
       const T3 = this.H.T;
-      this.bw(false); this.useRoom({ bg: 0x020203, amb: 0.2, sun: 0.05, sky: 0x4a5270, gnd: 0x0a0808, fog: [0x020203, 8, 34], exposure: 1.15, grade: 0.35 });
+      this.bw(false); this.useRoom({ bg: 0x030305, amb: 0.62, sun: 0.14, sky: 0x5a6488, gnd: 0x161012, fog: [0x030305, 10, 46], exposure: 1.3, grade: 0.35 });
       this.music('creep', 0.5); this.amb(0.08, {}); this.fadeIn(0.9);
       this.box(21, 0.1, 31, '#141012', 0, -0.1, 0, { shadow: false }); this.box(21, 7, 0.2, '#191316', 0, 0, -15.2); this.box(21, 7, 0.2, '#191316', 0, 0, 15.2); this.box(0.2, 7, 31, '#1a1417', -10.3, 0, 0); this.box(0.2, 7, 31, '#1a1417', 10.3, 0, 0);
       // the torn screen
       const stx = this.tex(512, 256, (c, w, h) => { c.fillStyle = '#6f7482'; c.fillRect(0, 0, w, h); c.fillStyle = '#050506'; c.beginPath(); c.moveTo(w * 0.78, h * 0.08); c.lineTo(w * 0.82, h * 0.22); c.lineTo(w * 0.795, h * 0.36); c.lineTo(w * 0.835, h * 0.52); c.lineTo(w * 0.8, h * 0.52); c.lineTo(w * 0.765, h * 0.34); c.lineTo(w * 0.785, h * 0.22); c.closePath(); c.fill(); });
-      this.pic(13, 5.4, stx, 0, 3.6, -15.05, { lit: false }); this.lamp(0x8f9ac0, 0.55, 26, 0, 4, -12);
+      this.pic(13, 5.4, stx, 0, 3.6, -15.05, { lit: false }); this.lamp(0x8f9ac0, 1.0, 30, 0, 4, -12); this.lamp(0x6f7aa8, 0.5, 26, 0, 5, 6);
       // twelve rows, an aisle down the middle; a row can be crossed between the seats, never through them
       const blocks = [], seatM = this.mat('#4a1c1a', { rough: 0.9 }), rowZ = r => -9 + r * 1.9;
       for (let r = 0; r < 12; r++) for (const sx of [-1, 1]) { const z = rowZ(r), x = sx * 4.85; this.box(7.5, 0.45, 0.55, 0, x, 0, z, { mat: seatM, shadow: false }); this.box(7.5, 0.6, 0.12, 0, x, 0.45, z + 0.24, { mat: seatM, shadow: false }); blocks.push({ x0: x - 3.75, x1: x + 3.75, z0: z - 0.28, z1: z + 0.3 }); }
@@ -191,7 +191,7 @@
       const beat = [[-9.3, 13.2], [-9.3, -10.6], [0, -10.6], [0, 13.2], [9.3, 13.2]]; let ui = 1, ux = -9.3, uz = 13.2, uh = PI;
       const w = this.walker({ x: 8.6, z: 13.9, yaw: PI, eye: 1.55, speed: 2.5, fov: 62, bounds: { x0: -9.9, x1: 9.9, z0: -11.6, z1: 14.6 }, blocks });
       let phase = 'enter', tt = 0, tapT = 0, tapN = 0, seenT = 0, hold = 0, h1 = false, done = false, eyeT = 1.55, flashK = 0;
-      this.obj('c5_o10', ['c5_o10a', 'c5_o10b']); this.tipLine(t(Input.touchMode ? 'c5_h_walkT' : 'c5_h_walk'));
+      this.obj('c5_o10', [{ t: 'c5_o10a', cur: true }, { t: 'c5_o10b' }]); this.tipLine(t(Input.touchMode ? 'c5_h_walkT' : 'c5_h_walk'));
       const freed = () => {
         if (done) return; done = true; phase = 'out'; this.btns(null); this.chipDel('free'); this.labelsOff(); this.ping(null); this.tipLine(''); this.cine(true); this.sfx('hookClunk'); torch.intensity = 0; cone.visible = false; back.material.emissiveIntensity = 0; tapL.intensity = 0.5;
         this.pose('sunny', 'idle'); sun.group.position.set(SX - 0.9, 0, SZ + 0.8); sun.group.rotation.y = -PI / 2;
@@ -231,7 +231,7 @@
     /* ======================================================================= 05: the new hall, the choice */
     stage() {
       const run = this.run;
-      this.bw(false); this.useRoom({ bg: 0x040306, amb: 0.3, sun: 0.1, sky: 0x6a5a80, gnd: 0x120c0c, fog: [0x040306, 14, 50], exposure: 1.1, grade: 0.3 });
+      this.bw(false); this.useRoom({ bg: 0x040306, amb: 0.3, sun: 0.1, sky: 0x6a5a80, gnd: 0x120c0c, fog: [0x040306, 14, 50], exposure: 1.1, grade: 0.3, bloomTh: 0.96 });
       this.music('creep', 0.7); this.amb(0.15, {}); this.card(5, 4.5); this.fadeIn(1.0);
       // the stage (y = 1), the curtains, the screen, the heads of the hall
       this.box(18, 1, 7, '#2a1c16', 0, 0, -3.5); this.box(18, 0.1, 22, '#120e10', 0, -0.1, 11, { shadow: false });
@@ -239,25 +239,25 @@
       const film = this.tex(480, 270, c => { c.fillStyle = '#0a0a0c'; c.fillRect(0, 0, 480, 270); }), buf = document.createElement('canvas'); buf.width = 480; buf.height = 270; const bc = buf.getContext('2d');
       this.pic(10.4, 5.85, film, 0, 4.4, -6.7);
       for (let r = 0; r < 6; r++) for (let i = 0; i < 12; i++) { if ((i * 7 + r * 3) % 5 === 0) continue; this.box(0.5, 0.55, 0.3, '#08070a', -6.6 + i * 1.2 + (r % 2) * 0.5, 0.75 - r * 0.02, 3.2 + r * 1.7, { shadow: false }); }
-      const spot = this.lamp(0xfff2dc, 2.2, 14, -0.4, 6, 0.5), house = this.lamp(0xffd0a0, 0.5, 40, 0, 6, 12);
+      const spot = this.lamp(0xfff2dc, 1.7, 14, -0.4, 6, 0.5), house = this.lamp(0xffd0a0, 0.5, 40, 0, 6, 12);
       const G = this.put('gefen', 0, 1, -2.2, 0, 'idle'), Dr = this.put('director', 1.7, 1, -2.5, -0.5, 'idle');
       const caseM = this.box(0.44, 0.44, 0.13, '#8f969e', 0.32, 0.7, 0.06, { parent: G.group, metal: 0.7, rough: 0.35 });
       this.onLeave(() => { try { if (caseM.parent) caseM.parent.remove(caseM); caseM.geometry.dispose(); caseM.material.dispose(); } catch (e) {} });
-      this.put('guest0', -5.2, 1, -3.4, 0.6, 'idle'); this.put('staff0', 6.2, 1, -3.8, -0.7, 'guard');
+      this.put('guest0', 4.7, 1, -4.1, -0.5, 'idle'); this.put('staff0', 6.2, 1, -3.8, -0.7, 'guard');
       let ft = -1, dark = 0, tt = 0, alarm = 0;
       this.sceneTick = dt => {
         tt += dt; this.rigsTick(dt); this.movesTick(dt);
         if (ft >= 0) { ft += dt * (this.T.fast ? 4 : 0.62); this.filmFrame(bc, 480, 270, ft); const c = film.ctx; c.drawImage(buf, 0, 0); c.fillStyle = 'rgba(120,80,30,.14)'; c.fillRect(0, 0, 480, 270); film.needsUpdate = true; if (ft > 7.6) { alarm -= dt; if (alarm <= 0) { alarm = 0.6; this.sfx('lockTone', { vol: 0.4 }); } } }
-        if (dark > 0) { dark = Math.min(1, dark + dt * 0.8); spot.intensity = 2.2 * (1 - dark * 0.85); house.intensity = 0.5 * (1 - dark); }
+        if (dark > 0) { dark = Math.min(1, dark + dt * 0.8); spot.intensity = 1.7 * (1 - dark * 0.85); house.intensity = 0.5 * (1 - dark); }
       };
       // the camera stays on Gefen's face
-      this.cine(true); this.cam([-1.1, 2.55, 2.4], [0, 2.5, -2.2], 40); this.camTo([-0.5, 2.6, 0.2], [0.02, 2.6, -2.2], 30, 11);
+      this.cine(true); this.cam([-1.1, 2.55, 2.4], [0, 2.4, -2.2], 40); this.camTo([-0.5, 2.6, 0.2], [0.02, 2.36, -2.2], 30, 11);
       let gone = false; const toEscape = () => { this.skipFn = null; if (gone) return; gone = true; this.cut(() => this.go('escape'), 0.6); };
       const endA = () => {
         this.setChoice('A'); this.skipFn = toEscape; this.music('triumph', 0.4);
         this.lines([['gefen', 'c5_A1'], () => { ft = 0; this.camTo([-3.6, 2.6, 2.6], [0, 3.6, -6.5], 46, 1.6); this.sfx('click'); }, 0.9, ['film', 'c5_A2'], () => this.sfx('crowdPanic', { vol: 0.22, duration: 1.4 }), 1.2, ['film', 'c5_A3'],
           // the laughter dies; Gefen stays to the end; the Director runs
-          () => { this.music(undefined, 0); this.camTo([-0.9, 2.6, 0.6], [0, 2.6, -2.2], 34, 1.4); }, 1.5, ['gefen', 'c5_A4'], () => { Dr.group.rotation.y = PI / 2; this.walkTo('director', 9.5, -4.6, 1.5, 'run'); this.camTo([-3.4, 2.4, 1.2], [3, 2.2, -3], 44, 1.2); this.sfx('crowdPanic', { vol: 0.4, duration: 2 }); }, 1.7,
+          () => { this.music(undefined, 0); this.camTo([-0.9, 2.6, 0.6], [0, 2.45, -2.2], 34, 1.4); }, 1.5, ['gefen', 'c5_A4'], () => { Dr.group.rotation.y = PI / 2; this.walkTo('director', 9.5, -4.6, 1.5, 'run'); this.camTo([-3.4, 2.4, 1.2], [3, 2.2, -3], 44, 1.2); this.sfx('crowdPanic', { vol: 0.4, duration: 2 }); }, 1.7,
           ['nehorai', 'c5_A5', { radio: true }], 0.4], toEscape);
       };
       const endB = () => {
@@ -270,7 +270,7 @@
       // No default and no countdown: the panel waits for the player.
       this.lines([1.4, ['director', 'c5_s1'], 0.5, ['nehorai', 'c5_s2', { radio: true }], 0.4], () => {
         if (run !== this.run) return; this.music(undefined, 0.2);
-        this.choice({ title: 'c5_s_q', opts: [{ id: 'A', label: 'c5_sA', sub: 'c5_sAs' }, { id: 'B', label: 'c5_sB', sub: 'c5_sBs' }] }, id => { if (id === 'A') endA(); else endB(); });
+        this.choice({ title: 'c5_s_q', low: true, opts: [{ id: 'A', label: 'c5_sA', sub: 'c5_sAs' }, { id: 'B', label: 'c5_sB', sub: 'c5_sBs' }] }, id => { if (id === 'A') endA(); else endB(); });
       });
       this.info = () => ({ ft: Math.round(ft * 10) / 10, choice: this.save.choice });
       const win = () => { this.winFn = win; if (this.chO) return; if (this.skipFn) { const f = this.skipFn; this.skipFn = null; f(); } }; this.winFn = win;
@@ -283,7 +283,7 @@
       this.box(alongX ? hw * 2 : 0.3, 7.5, alongX ? 0.3 : hw * 2, '#b99a6b', x, 0, z, { rough: 0.95 });
       const tx = this.tex(384, 192, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#141a33'); g.addColorStop(0.62, '#4a3a5a'); g.addColorStop(1, '#201a22'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#2b2b33'; c.beginPath(); c.moveTo(w * 0.5, h * 0.6); c.lineTo(w * 0.95, h); c.lineTo(w * 0.05, h); c.closePath(); c.fill(); c.strokeStyle = '#e8d38a'; c.setLineDash([10, 12]); c.lineWidth = 3; c.beginPath(); c.moveTo(w * 0.5, h * 0.62); c.lineTo(w * 0.5, h); c.stroke(); c.setLineDash([]);
         for (let i = 0; i < 10; i++) { const l = i < 5, bx = l ? i * w * 0.085 : w - (i - 4) * w * 0.085, bh = h * (0.25 + ((i * 37) % 30) / 100); c.fillStyle = '#0e0f18'; c.fillRect(bx, h * 0.62 - bh, w * 0.08, bh + (l ? i : 9 - i) * 6); c.fillStyle = '#ffd98a'; for (let k = 0; k < 6; k++) c.fillRect(bx + 4 + (k % 2) * 12, h * 0.62 - bh + 6 + ((k / 2) | 0) * 14, 5, 6); } });
-      for (const s of [-1, 1]) this.pic(hw * 2 - 0.4, 7.1, tx, x + (alongX ? 0 : s * 0.17), 3.7, z + (alongX ? s * 0.17 : 0), { ry: alongX ? (s > 0 ? 0 : PI) : (s > 0 ? PI / 2 : -PI / 2), lit: false });
+      for (const s of [-1, 1]) this.pic(hw * 2 - 0.4, 7.1, tx, x + (alongX ? 0 : s * 0.17), 3.7, z + (alongX ? s * 0.17 : 0), { ry: alongX ? (s > 0 ? 0 : PI) : (s > 0 ? PI / 2 : -PI / 2) });
     },
     truckWall(x, z, alongX) {
       this.veh('truck', '#2c2f36', x, z, alongX ? PI / 2 : 0, { seed: 11, lights: false }); this.wall(alongX ? x - 8 : x - 1.6, alongX ? z - 1.6 : z - 8, alongX ? x + 8 : x + 1.6, alongX ? z + 1.6 : z + 8, 4, 'truck');
@@ -298,15 +298,16 @@
         // the police are at the exits; lose them in the streets, then up to the villa
         const route = this.routeTo(-219, CZ, HILL.x, HILL.z, [[-219, CZ], [181, CZ], [181, -1560], [HILL.x, HILL.z]]);
         const S = this.drive({ route, at: { x: -219, z: CZ, h: PI / 2 }, speed: 8, crew, tick: (dt, car) => tick(dt, car) }); if (!S) return;
-        this.fadeIn(0.7); this.obj('c5_o11', ['c5_o11a']); HRide.goal(HILL.x, HILL.z, t('c5_m_villa'));
+        this.fadeIn(0.7); this.obj('c5_o11', ['c5_o11a']); HRide.goal(null);   // no marker until the police are gone: first disappear, then the villa
+        this.tipLine(t('c5_h_lose')); this.at(this.k(9), () => { if (run === this.run) this.tipLine(''); });
         let lost = false, arr = false;
         const quiet = () => { try { HAudio.siren(0); } catch (e) {} };
-        this.chaseOn({ n: 3, kind: 'police', label: t('c5_heat'), col: '#ff5a4a', vmax: 25.5, range: 150, fill: 20, drain: 7, start: 38, heat0: 0.5, calm: 3.5, siren: true,
+        this.chaseOn({ n: 3, kind: 'police', label: t('c5_heat'), col: '#ff5a4a', vmax: 20.5, range: 120, fill: 50, drain: 5, start: 60, heat0: 0.2, calm: 0.3, siren: true,
           onFull: () => { quiet(); this.failCard('c5_f_caught', 'c5_f_caughtS', () => this.go('escape')); },
-          onLost: () => { lost = true; this.chaseOff(); quiet(); this.say('yoav', 'c5_x1'); this.music('la_dawn', 0.5); this.obj('c5_o11', ['c5_o11a', 'c5_o11c']); this.sfx('checkpoint'); } });
+          onLost: () => { lost = true; this.chaseOff(); quiet(); this.say('yoav', 'c5_x1'); this.music('la_dawn', 0.5); this.obj('c5_o11', ['c5_o11a', 'c5_o11c']); this.sfx('checkpoint'); HRide.goal(HILL.x, HILL.z, t('c5_m_villa')); } });
         this.onLeave(quiet);
         const tick = (dt, car) => { if (arr || this.failing) return; if (lost && Math.hypot(car.x - HILL.x, car.z - HILL.z) < 26) { arr = true; this.cut(() => this.go('villa'), 0.7); } };
-        const win = () => { this.winFn = win; if (!lost) { lost = true; this.chaseOff(); quiet(); } try { HRide.reset({ x: HILL.x - 14, z: HILL.z, h: PI / 2 }); } catch (e) {} }; this.winFn = win;
+        const win = () => { this.winFn = win; if (!lost) { lost = true; this.chaseOff(); quiet(); HRide.goal(HILL.x, HILL.z, t('c5_m_villa')); } try { HRide.reset({ x: HILL.x - 14, z: HILL.z, h: PI / 2 }); } catch (e) {} }; this.winFn = win;
         this.T_caught = () => { if (this.chase) this.chase.heat = 1; };
         this.info = () => ({ ch, lost, arr });
       } else {
@@ -322,7 +323,7 @@
         this.flatWall(-3, -1360, false); this.truckWall(-19, -1376, true);
         const J = [{ x: -119, z: CZ, line: 'c5_i1', fake: [-119, CZ - 16], real: [-119, CZ + 16] }, { x: -119, z: -1360, line: 'c5_i2', fake: [-135, -1360], real: [-103, -1360] }, { x: -19, z: -1360, line: 'c5_i3', fake: [-3, -1360], real: [-19, -1344] }];
         let ji = 0, out = false, bumpT = 0;
-        this.chaseOn({ n: 2, kind: 'suv', color: '#141518', label: t('c5_heatB'), col: '#c9a0ff', vmax: 22, range: 120, fill: 30, drain: 8, start: 44, heat0: 0.3, calm: 1e9,
+        this.chaseOn({ n: 2, kind: 'suv', color: '#141518', label: t('c5_heatB'), col: '#c9a0ff', vmax: 21, range: 120, fill: 75, drain: 8, start: 70, heat0: 0.15, calm: 1e9,
           onFull: () => this.failCard('c5_f_shot', 'c5_f_shotS', () => this.go('escape')) });
         const tick = (dt, car) => {
           if (out || this.failing) return;
@@ -344,13 +345,15 @@
     villa(quick) {
       const W = this.useMap('night'); if (!W) return; const run = this.run, ch = this.save.choice === 'B' ? 'B' : 'A', T3 = this.H.T;
       this.bw(false); this.music('villa', 0.5); this.amb(0.35, { night: 1, la: 0.3 }); if (!quick) this.card(6, 4.5); this.fadeIn(1.2);
-      let gy = 0; for (const [dx, dz] of [[0, 0], [7, 5], [-7, 5], [7, -6], [-7, -6]]) gy = Math.max(gy, W.ground(VIL.x + dx, VIL.z + dz)); const Y = gy + 0.6, X = VIL.x, Z = VIL.z;
+      let gy = -1e9; for (let dx = -9; dx <= 9; dx += 1.5) for (let dz = -9; dz <= 7; dz += 1.5) gy = Math.max(gy, W.ground(VIL.x + dx, VIL.z + dz)); const Y = gy + 0.7, X = VIL.x, Z = VIL.z;
       // the house (north), the balcony (south, over the city), the rail, the bench
       this.box(16, 30, 14, '#3a3836', X, Y - 30.2, Z - 1); this.box(16, 0.2, 14, '#6b5a48', X, Y - 0.2, Z - 1);
-      this.box(16, 3.4, 0.25, '#e9e2d4', X, Y, Z - 8); for (const sx of [-1, 1]) { this.box(0.25, 3.4, 8, '#e9e2d4', X + sx * 8, Y, Z - 4); this.box(6.4, 3.4, 0.2, '#e9e2d4', X + sx * 4.8, Y, Z); } this.box(16.4, 0.25, 8.6, '#d8d0c0', X, Y + 3.4, Z - 4); this.box(3.2, 0.8, 0.2, '#e9e2d4', X, Y + 2.6, Z);
+      this.box(16, 3.4, 0.25, '#cdbfa8', X, Y, Z - 8); for (const sx of [-1, 1]) { this.box(0.25, 3.4, 8, '#cdbfa8', X + sx * 8, Y, Z - 4); this.box(6.4, 3.4, 0.2, '#cdbfa8', X + sx * 4.8, Y, Z); } this.box(16.4, 0.25, 8.6, '#d8d0c0', X, Y + 3.4, Z - 4); this.box(3.2, 0.8, 0.2, '#cdbfa8', X, Y + 2.6, Z);
       const glass = this.mat('#ffd9a0', { emissive: '#ffb860', glow: 0.55, alpha: 0.28 }); for (const sx of [-1, 1]) this.box(4.6, 2.2, 0.06, 0, X + sx * 4.9, Y + 0.6, Z + 0.12, { mat: glass, shadow: false });
       const door = this.box(1.5, 2.6, 0.08, '#caa26a', 0, Y, Z, { alpha: 0.55 }); door.geometry.translate(0.75, 0, 0); door.position.x = X - 1.55;
-      this.lamp(0xffc47a, 1.6, 16, X, Y + 2.8, Z - 4); this.lamp(0xffc47a, 0.7, 10, X, Y + 2.4, Z + 1.2);
+      this.lamp(0xffc47a, 1.05, 16, X, Y + 2.8, Z - 4); this.lamp(0xffc47a, 0.7, 10, X, Y + 2.4, Z + 1.2);
+      // a rug, a low table, the boxes of the food that was ordered
+      this.box(6, 0.03, 4, '#7a2f2a', X + 1.5, Y, Z - 3.4, { rough: 1, shadow: false }); this.box(1.8, 0.4, 0.9, '#3a2a20', X + 2.9, Y, Z - 3.5); for (let i = 0; i < 3; i++) this.box(0.42, 0.07 + i * 0.03, 0.42, i % 2 ? '#e8e2d2' : '#d9a05a', X + 2.4 + i * 0.5, Y + 0.4, Z - 3.5 + (i % 2) * 0.12, { ry: i * 0.4 });
       this.box(5, 0.5, 1.6, '#7a4a3a', X + 3, Y, Z - 5.2); this.box(1.6, 0.9, 0.1, '#0c0e14', X - 4, Y + 1.2, Z - 7.8, { emissive: '#6fa8ff', glow: 0.9 });
       const rail = this.mat('#2a2a2e', { metal: 0.6, rough: 0.4 }); this.box(16, 0.08, 0.1, 0, X, Y + 1.05, Z + 5.9, { mat: rail }); for (let i = -8; i <= 8; i += 1.6) this.box(0.06, 1.05, 0.06, 0, X + i, Y, Z + 5.9, { mat: rail }); for (const sx of [-1, 1]) this.box(0.1, 0.08, 6, 0, X + sx * 8, Y + 1.05, Z + 3, { mat: rail });
       this.box(2.2, 0.45, 0.6, '#5a4630', X + 2.2, Y, Z + 4.6);
@@ -359,17 +362,17 @@
       const G = this.put('gefen', X - 0.2, Y, Z - 2.4, 0.5, 'idle'), I = this.put('ido', X + 1.1, Y, Z + 5.2, 0, 'lean');
       const cup = this.cyl(0.035, 0.13, '#dfe9ff', X + 1.75, Y + 1.09, Z + 5.9, { alpha: 0.5, emissive: '#b48cff', glow: 0, seg: 10 }), glow = this.lamp(0xb48cff, 0, 3, X + 1.5, Y + 1.2, Z + 5.6);
       // the far roof, and who stands on it
-      const RX = X - 34, RZ = Z + 74, ry = W.ground(RX, RZ); this.box(14, 9, 11, '#17181c', RX, ry, RZ);
-      const sil = new T3.Group(); sil.position.set(RX, ry + 9, RZ - 3); sil.rotation.y = PI; this.own(sil); const dk = this.mat('#050507', { rough: 1 });
+      const RX = X - 34, RZ = Z + 74, g0 = W.ground(RX, RZ), ry = Math.max(g0 + 6, Y - 5) - 9; this.box(14, ry + 9 - g0 + 2, 11, '#1d1f29', RX, g0 - 2, RZ); this.box(14.4, 0.5, 0.3, '#2b2e3c', RX, ry + 9, RZ - 5.5); this.lamp(0xb48cff, 0.0, 6, RX, ry + 11, RZ - 4.6);
+      const sil = new T3.Group(); sil.position.set(RX, ry + 9, RZ - 4.6); sil.rotation.y = PI; this.own(sil); const dk = this.mat('#050507', { rough: 1 });
       this.box(0.5, 0.95, 0.28, 0, 0, 0.85, 0, { mat: dk, parent: sil }); this.box(0.2, 0.85, 0.22, 0, -0.13, 0, 0, { mat: dk, parent: sil }); this.box(0.2, 0.85, 0.22, 0, 0.13, 0, 0, { mat: dk, parent: sil }); this.cyl(0.16, 0.3, 0, 0, 1.82, 0, { mat: dk, parent: sil, seg: 10 });
       const arm = this.box(0.14, 0.75, 0.14, 0, 0.34, 0, 0, { mat: dk, parent: sil }); arm.geometry.translate(0, 0.37, 0); arm.position.y = 1.7; arm.rotation.z = PI;
-      const hand = this.box(0.1, 0.1, 0.1, 0, 0, 0.75, 0, { mat: this.mat('#b48cff', { emissive: '#b48cff', glow: 0 }), parent: arm }); sil.visible = false;
+      const hand = this.box(0.16, 0.16, 0.16, 0, 0, 0.72, 0, { mat: this.mat('#b48cff', { emissive: '#b48cff', glow: 0 }), parent: arm }); sil.visible = false;
       let tt = 0, shake = 0, glowK = 0, armK = 0, armT = 0, doorK = 0, doorT = 0, ctl = false;
       this.sceneTick = dt => {
         tt += dt; this.rigsTick(dt); this.movesTick(dt);
         armK += clamp(armT - armK, -dt * 1.4, dt * 0.9); doorK += clamp(doorT - doorK, -dt * 1.2, dt * 1.2);
         cup.position.x = X + 1.75 + (shake > 0 ? Math.sin(tt * 46) * 0.012 * shake : 0); cup.rotation.z = shake > 0 ? Math.sin(tt * 38) * 0.1 * shake : 0;
-        cup.material.emissiveIntensity = glowK * (0.7 + 0.3 * Math.sin(tt * 3)); glow.intensity = glowK * 0.9; hand.material.emissiveIntensity = armK * 2.4;
+        cup.material.emissiveIntensity = glowK * (0.7 + 0.3 * Math.sin(tt * 3)); glow.intensity = glowK * 0.9; hand.material.emissiveIntensity = armK * 3.2;
         arm.rotation.z = PI - armK * (PI - 0.25); door.rotation.y = -doorK * 1.35;
       };
       const results = () => { if (run !== this.run && !ctl) return; this.fin(false); this.finish(ch); };
@@ -379,7 +382,7 @@
         G.group.position.set(X + 2.2, Y - 0.02, Z + 4.75); G.group.rotation.y = 0; this.pose('gefen', 'sit'); I.group.position.set(X + 1.1, Y, Z + 5.2);
         this.walker({ rig: I, x: X + 1.1, z: Z + 5.2, y: Y, yaw: 0.2, eye: 1.5, dist: 4.6, fov: 52, speed: 2.4, pitch: -0.08, bounds: { x0: X - 7.6, x1: X + 7.6, z0: Z + 0.5, z1: Z + 5.5 }, blocks: [{ x0: X + 1.1, x1: X + 3.3, z0: Z + 4.3, z1: Z + 4.9 }] });
         this.obj('c5_o12', ['c5_o12a']); this.tipLine(t(Input.touchMode ? 'c5_h_walkT' : 'c5_h_walk'));
-        const r2 = this.run; this.at(this.k(quick ? 0.3 : 3.2), () => { if (r2 !== this.run) return; this.fin(true); this.sfx('missionComplete'); this.at(this.k(quick ? 0.6 : 3.6), () => { if (r2 === this.run) results(); }); });
+        const r2 = this.run; this.at(this.k(quick ? 0.3 : 5), () => { if (r2 !== this.run) return; this.fin(true); this.sfx('missionComplete'); this.at(this.k(quick ? 0.6 : 5.5), () => { if (r2 === this.run) results(); }); });
       };
       if (quick) { control(); return; }
       this.cine(true); this.skipFn = () => { this.run++; this.jobs = []; try { HLAKit.sayClear(); } catch (e) {} control(); };
@@ -391,12 +394,12 @@
         () => { shake = 1; this.sfx('shellTink', { x: X + 1.75, y: Y + 1.1, z: Z + 5.9, vol: 0.6 }); }, 1.3, () => { shake = 0; this.pose('ido', 'point'); glowK = 1; this.sfx('click'); }, 0.8,
         ['titan', 'c5_v3'], ['ido', 'c5_v4'], ['titan', 'c5_v5'],
         // the far roof
-        () => { sil.visible = true; this.cam([X + 0.4, eye + 0.25, Z + 4.2], [RX, ry + 10, RZ - 3], 30); this.camTo([X + 0.6, eye + 0.2, Z + 4.6], [RX, ry + 10.2, RZ - 3], 12, 3.2); }, 1.4, () => { armT = 1; this.sfx('lockTone', { vol: 0.3 }); }, 2.6,
+        () => { sil.visible = true; this.cam([X + 0.4, eye + 0.25, Z + 4.2], [RX, ry + 10, RZ - 4.6], 30); this.camTo([X + 0.6, eye + 0.2, Z + 4.6], [RX, ry + 10.3, RZ - 4.6], 9, 3.2); }, 1.4, () => { armT = 1; this.sfx('lockTone', { vol: 0.3 }); }, 2.6,
         () => { this.cam([X + 2.6, eye, Z + 6.6], [X + 1.1, eye - 0.1, Z + 5.2], 30); this.pose('ido', 'idle'); }, 0.9,
         ['gefen', 'c5_v6'], () => { this.pose('ido', 'crossed'); glowK = 0.2; }, ['ido', 'c5_v7'],
         // Gefen opens the door and stops laughing
         () => { this.cam([X + 3.4, eye + 0.1, Z + 4.4], [X - 0.6, eye - 0.2, Z + 0.4], 36); this.walkTo('gefen', X - 0.4, Z + 1.0, 1.6, 'walk'); doorT = 1; this.sfx('click'); }, 1.8,
-        ['gefen', 'c5_v8'], () => { sil.visible = false; this.cam([X + 0.9, eye + 0.3, Z + 4.4], [RX, ry + 9.6, RZ - 3], 20); }, 1.5, () => { this.cam([X + 3.2, eye, Z + 6.5], [X + 1.1, eye - 0.15, Z + 5.2], 30); }, ['ido', 'c5_v9'],
+        ['gefen', 'c5_v8'], () => { sil.visible = false; this.cam([X + 0.9, eye + 0.3, Z + 4.4], [RX, ry + 10, RZ - 4.6], 14); }, 1.5, () => { this.cam([X + 3.2, eye, Z + 6.5], [X + 1.1, eye - 0.15, Z + 5.2], 30); }, ['ido', 'c5_v9'],
         () => { this.walkTo('gefen', X + 2.2, Z + 4.75, 2.2, 'walk', () => { G.group.rotation.y = 0; this.pose('gefen', 'sit'); G.group.position.y = Y - 0.02; }); this.camTo([X + 1.6, eye + 0.9, Z - 0.4], [X + 1.6, eye - 0.6, Z + 6], 46, 3.2); }, 3.4], control);
       const win = () => { this.winFn = win; if (!ctl && this.skipFn) { const f = this.skipFn; this.skipFn = null; f(); } }; this.winFn = win;
       this.info = () => ({ ctl, ch, ended: !!this.ended });
@@ -407,12 +410,12 @@
       const H = this.H, s = this.save, F = s.flags || {}; if (!H) return;
       const d = this.done(); d[ch] = true; d.last = ch; ls.set('kotc_crew5_done', JSON.stringify(d)); ls.set('kotc_crew5_choice', ch); ls.del('kotc_crew5_cp'); this.ended = true;
       const old = document.getElementById('hresults'); if (old) old.remove();
-      const el = document.createElement('div'); el.id = 'hresults'; el.className = 'c5-res';
+      const el = document.createElement('section'); el.id = 'hresults'; el.className = 'screen c5-res'; el.style.zIndex = 9;
       const rows = [[t('c5_r_late'), t(F.late ? 'c5_r_lateY' : 'c5_r_lateN')], [t('c5_r_route'), t(F.route === 'B' ? 'c5_rB' : 'c5_rA')], [t('c5_r_buckle'), t(F.buckle === 'thrown' ? 'c5_r_thrown' : 'c5_r_stuck')], [t('c5_r_dolev'), t(F.exposed ? 'c5_r_dolevY' : 'c5_r_dolevN')], [t('c5_r_time'), this.ltr(this.clock(s.t || this.playT))], [t('c5_p_retries'), this.ltr(String(s.retries || 0))]];
       el.innerHTML = `<div class="c5-bg"></div><div class="panel"><span class="c5-pass">${t('c5_fin')}</span><h2>${t(ch === 'A' ? 'c5_rA_t' : 'c5_rB_t')}</h2><p>${t(ch === 'A' ? 'c5_rA_s' : 'c5_rB_s')}</p><p class="c5-end">${t('c5_r_loyal')}</p>
         <div class="statlist">${rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>
         <button class="btn big" type="button" data-a="world">${t('c5_r_world')}</button><button class="btn" type="button" data-a="other">${t('c5_r_other')}</button><button class="btn" type="button" data-a="menu">${t('c5_r_menu')}</button></div>`;
-      H.stage.appendChild(el); this.step = 'end';
+      H.stage.appendChild(el); this.step = 'end'; this.tipLine(''); this.clearHud(); this.btns(null); if (this.$) this.$.card.classList.remove('on');
       const close = () => { el.remove(); this.fin(false); };
       el.querySelector('[data-a=menu]').addEventListener('click', () => { close(); H.quit(); });
       el.querySelector('[data-a=world]').addEventListener('click', () => { close(); this.go('world'); });
