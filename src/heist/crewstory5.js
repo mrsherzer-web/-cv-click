@@ -379,6 +379,7 @@
           onEvent: e => { if (run === this.run && o.onEvent) { try { o.onEvent(e); } catch (er) { console.error(er); } } } });
       } catch (e) { console.error(e); ok = false; }
       if (!ok) { console.error('HCrewStory5: the drive did not open'); return null; }
+      this.parked = false;   // a new ride never inherits a hold from an earlier scene
       const S = R.debug(); this.rideS = S; this.scene = W.scene; this.inMap = true;   // what a step adds during a drive goes on the map
       return S;
     },

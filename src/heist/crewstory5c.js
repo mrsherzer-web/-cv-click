@@ -25,11 +25,21 @@
       const W = this.world(); let r = null;
       try { r = W.roads.route(ax, az, bx, bz, { avoid: ['wash', 'freeway'] }); } catch (e) { r = null; }
       if (!r || r.length < 3) return fb;
-      const out = r.map(p => [p[0], p[2]]); let len = 0; for (let i = 1; i < out.length; i++) len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]);
+      const out = r.map(p => [p[0], p[2]]); if (this.routeBlocked(out)) return fb; let len = 0; for (let i = 1; i < out.length; i++) len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]);
       if (len > 2.4 * (Math.abs(ax - bx) + Math.abs(az - bz)) + 200) return fb;
       if (Math.hypot(out[0][0] - ax, out[0][1] - az) > 8) out.unshift([ax, az]);
       const e = out[out.length - 1]; if (Math.hypot(e[0] - bx, e[1] - bz) > 8) out.push([bx, bz]);
       return out;
+    },
+    // true when a polyline of street points passes through a solid the van cannot drive through (the router does not know about parked trains)
+    routeBlocked(pts) {
+      const W = this.world(), o = []; if (!W || !W.solids) return false;
+      try {
+        for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 6));
+          for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, m = W.solids(x, z, 3, o);
+            for (let j = 0; j < m; j++) { const c = o[j]; if (c.kind === 'bridge' || c.kind === 'fwy' || c.y1 < 0.7 || c.y0 > 2.2) continue; if (x > c.minX - 0.6 && x < c.maxX + 0.6 && z > c.minZ - 0.6 && z < c.maxZ + 0.6) return true; } } }
+      } catch (e) {}
+      return false;
     },
     spin(rig, v, dt) { try { if (rig && rig.wheels) for (const w of rig.wheels) if (w.spin) w.spin.rotation.x += v * dt / 0.34; } catch (e) {} },
     // a car of ours that follows the van's trail, `gap` m behind (Sunny's escort)
@@ -193,8 +203,8 @@
       const esc = this.veh('sedan', '#ff8a3c', 681, 2296, PI, { seed: 2 }), fol = esc ? this.follower(esc, 22) : null;
       let phase = stuck ? 'go' : 'los', tt = 0, d0 = Math.hypot(681 - GAR.x, 2262 - GAR.z), sun = null, backT = 0, turnT = 0, called = false;
       const objs = () => { if (phase === 'los') this.obj('c5_o5', ['c5_o5a']); else if (phase === 'back') this.obj('c5_o5', ['c5_o5a', 'c5_o5b', 'c5_o5c']); else this.obj('c5_o5', ['c5_o5a', 'c5_o5b']); };
-      HRide.goal(GAR.x, GAR.z, t('c5_m_garage')); objs();
-      if (!stuck) this.chaseOn({ n: 2, kind: 'suv', color: '#141518', label: t('c5_expo'), col: '#c9a0ff', vmax: 24, range: 140, fill: 26, drain: 6, start: 60, heat0: 0.45, calm: 3.5,
+      HRide.goal(GAR.x, GAR.z, t('c5_m_garage')); objs(); if (!stuck) { this.tipLine(t('c5_h_lose')); this.at(10, () => { if (run === this.run) this.tipLine(''); }); }
+      if (!stuck) this.chaseOn({ n: 2, kind: 'suv', color: '#141518', label: t('c5_expo'), col: '#c9a0ff', vmax: 19.5, range: 125, fill: 46, drain: 6, start: 60, heat0: 0.3, calm: 1.2,
         onFull: () => this.failCard('c5_f_shot', 'c5_f_shotS', () => this.go('run')), onLost: () => { if (phase === 'los') { phase = 'go'; this.chaseOff(); this.sfx('checkpoint'); objs(); } } });
       const call = () => {
         if (called) return; called = true; phase = 'call'; this.park(true); this.cine(true); this.music('creep', 0.6); this.sfx('lockTone'); this.at(0.5, () => this.sfx('lockTone'));
@@ -226,7 +236,7 @@
         if (dG < 40 && !called) { if (!sun) { sun = { x: fol ? fol.x : car.x, z: fol ? fol.z : car.z, t: 99, hit: true }; this.chaseOff(); } call(); }
       };
       const win = () => { this.winFn = win; if (!called) { this.chaseOff(); if (!sun) sun = { x: 681, z: 2262, t: 0, hit: true }; call(); } }; this.winFn = win;
-      this.info = () => ({ phase, stuck, sun: sun ? Math.round(sun.t) : null, called });
+      this.info = () => ({ phase, stuck, sun: sun ? Math.round(sun.t) : null, called, sx: sun ? Math.round(sun.x) : null, sz: sun ? Math.round(sun.z) : null });
     },
 
     /* ======================================================================= 03: the reel */
@@ -289,15 +299,19 @@
       const after = () => {
         if (phase === 'talk') return; phase = 'talk'; this.btns(null); this.tipLine(''); this.chipDel('frame'); this.obj('', []); this.cine(true);
         this.skipFn = () => { this.run++; this.jobs = []; this.go('roam'); };
-        const G = this.rig('gefen');
+        const G = this.rig('gefen'), G1 = [-1.4, 2.75];
+        const face = (id, x, z) => { const r = this.rig(id); if (r) r.group.rotation.y = Math.atan2(x - r.group.position.x, z - r.group.position.z); };
         this.lines([
           // the Gefen of today stops the wheel with his hand
-          () => { this.walkTo('gefen', -0.15, 1.05, 1.5, 'walk', () => { G.group.rotation.y = 0.5; this.pose('gefen', 'point'); this.sfx('hookClunk'); dark = 0.01; }); this.camTo([2.6, 1.6, 3.2], [-0.2, 1.4, 1.2], 38, 1.6); }, 2.1,
-          ['gefen', 'c5_m2'], () => { this.camTo([-0.6, 1.6, 3.4], [-2.6, 1.5, 1.6], 36, 1.0); }, ['yoav', 'c5_m3'], 1.7,
+          () => { this.walkTo('gefen', -0.15, 1.05, 1.5, 'walk', () => { G.group.rotation.y = 0.5; this.pose('gefen', 'point'); this.sfx('hookClunk'); dark = 0.01; }); this.camTo([2.6, 1.6, 3.2], [-0.2, 1.4, 1.2], 38, 1.6); }, 2.4,
+          // he steps away from the machine and says it to Yoav's face
+          () => { this.walkTo('gefen', -1.15, 1.0, 1.6, 'walk', () => this.walkTo('gefen', G1[0], G1[1], 1.6, 'walk', () => { face('gefen', -2.7, 1.6); this.pose('gefen', 'idle'); })); face('yoav', G1[0], G1[1]); this.camTo([-1.85, 1.6, 0.65], [G1[0], 1.5, G1[1]], 36, 1.5); }, 1.9,
+          ['gefen', 'c5_m2'], () => { this.camTo([-0.62, 1.6, 1.95], [-2.7, 1.5, 1.6], 34, 0.9); }, ['yoav', 'c5_m3'], 1.7,
           // the worn staff card
-          () => { this.pose('gefen', 'tinker'); const card = this.box(0.09, 0.006, 0.055, '#e9e2d0', -0.05, 1.12, 1.32, { emissive: '#8a8576', glow: 0.5 }); this.card5 = card; this.camTo([1.3, 1.55, 2.9], [-0.15, 1.35, 1.1], 30, 1.2); this.sfx('click'); },
+          () => { this.pose('gefen', 'point'); const card = this.box(0.13, 0.08, 0.008, '#e9e2d0', -1.82, 1.32, 2.4, { emissive: '#8a8576', glow: 0.6 }); card.rotation.y = -0.6; this.card5 = card; this.camTo([-2.5, 1.46, 3.4], [-1.72, 1.34, 2.48], 30, 1.1); this.sfx('click'); }, 0.7,
+          () => { this.walkTo('dolev', 1.75, 3.15, 1.8, 'walk', () => this.walkTo('dolev', -0.5, 3.05, 1.8, 'walk', () => face('dolev', G1[0], G1[1]))); },
           ['gefen', 'c5_m4'],
-          () => { this.walkTo('dolev', 0.75, 0.75, 1.1, 'walk', () => { this.rig('dolev').group.rotation.y = -1.9; this.pose('dolev', 'point'); if (this.card5) this.card5.position.set(0.55, 1.2, 0.85); this.sfx('click'); }); this.camTo([-1.6, 1.6, 3.3], [0.5, 1.4, 0.8], 34, 1.2); }, 1.2,
+          () => { face('dolev', G1[0], G1[1]); this.pose('dolev', 'point'); this.pose('gefen', 'idle'); if (this.card5) { this.card5.position.set(-0.93, 1.32, 2.95); this.card5.rotation.y = -1.0; } this.sfx('click'); this.camTo([-2.55, 1.6, 4.35], [-0.72, 1.45, 2.98], 32, 1.0); }, 0.9,
           ['dolev', 'c5_m5'],
           () => { this.rig('nehorai').group.rotation.y = PI / 2; this.pose('nehorai', 'point'); this.camTo([1.6, 1.8, 0.6], [6.3, 2.3, -1.2], 36, 1.3); }, ['nehorai', 'c5_m6'], 0.7], () => { this.skipFn = null; this.cut(() => this.go('roam'), 0.5); });
       };
@@ -329,7 +343,7 @@
     roam() {
       const W = this.world(); if (!W) return; const F = this.save.flags, run = this.run;
       this.time('noon', 0); this.time('golden', 300); this.music('la_day', 0.6); this.amb(0.45, { la: 1 });
-      const fb = [[GAR.x, GAR.z], [1581, 740], [1581, 140], [981, 140], [981, -460], [381, -460], [381, -1060], [-219, -1060], [STU.x, STU.z]];
+      const fb = [[GAR.x, GAR.z], [1581, 740], [1581, 140], [981, 140], [981, -560], [381, -560], [381, -1060], [-219, -1060], [STU.x, STU.z]];
       const route = this.routeTo(GAR.x, GAR.z, STU.x, STU.z, fb), a = route[0], b = route[1];
       const S = this.drive({ route, at: { x: a[0], z: a[1], h: Math.atan2(b[0] - a[0], b[1] - a[1]) }, speed: 0, crew: ['yoav', 'hadar', 'gefen', 'nehorai', 'dolev'], tick: (dt, car, RS) => tick(dt, car, RS) });
       if (!S) return; this.fadeIn(0.9);
