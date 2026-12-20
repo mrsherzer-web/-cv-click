@@ -69,7 +69,7 @@
     G.boss = null; G.bossPending = false; G.corpse = null; G.buddy = null; G.laughT = 0; G.intermission = 0; G.neonFlicker = 1;
     overlay('levelup', false); overlay('pause', false); overlay('over', false);
     FX.reset();
-    show('title'); $('hud').hidden = true;
+    show('title'); $('hud').hidden = true; try { ch5State(); } catch (e) {}
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
     AudioSys.setIntensity(0, false); AudioSys.startMusic(); AudioSys.setMusicVolume(0.42);
     setTimeout(() => $('btnStart').focus(), 50);
@@ -107,6 +107,15 @@
   if ($('btnCrewM4')) $('btnCrewM4').addEventListener('click', () => startHeist('crew4'));
   $('btnCrewFree').addEventListener('click', () => startHeist('crew', true));
   $('btnMulti').addEventListener('click', () => startHeist('multi'));
+  if ($('btnCh5')) $('btnCh5').addEventListener('click', () => startHeist('crew5'));
+  // chapter 5's card: NEW until an ending was seen; a chapter left half-way shows where "continue" picks it up
+  function ch5State() {
+    const m = $('btnCh5'); if (!m || !window.HCrewStory5 || !I18N.he.ch5c) return;
+    let d = null, c = ''; try { d = JSON.parse(localStorage.getItem('kotc_crew5_done') || 'null'); c = HCrewStory5.savedLabel ? HCrewStory5.savedLabel() : ''; } catch (e) { d = null; }
+    const done = !!(d && (d.A || d.B)), n = m.querySelector('.ch-n'), sm = m.querySelector('small'); m.classList.toggle('new', !done);
+    if (n) { if (done) { delete n.dataset.i18n; n.textContent = t('ch5d', { e: d.A && d.B ? '\u05d0\u05f3 + \u05d1\u05f3' : d.A ? '\u05d0\u05f3' : '\u05d1\u05f3' }); } else { n.dataset.i18n = 'ch5n'; n.textContent = t('ch5n'); } }
+    if (sm) { if (c) { delete sm.dataset.i18n; sm.textContent = t('ch5c', { s: c }); } else { sm.dataset.i18n = 'ch5s'; sm.textContent = t('ch5s'); } }
+  }
   function startHeist(story, free) {
     AudioSys.init(); AudioSys.resume(); AudioSys.sfx('select');
     show(null); $('hud').hidden = true; G.state = 'heist'; G.player = null;
@@ -120,6 +129,7 @@
     if (window.HMission && HMission.story === 'multi' && window.HMultiStory && HMultiStory.pauseStats) return HMultiStory.pauseStats(); // chapter 4 has its own numbers
     if (window.HMission && HMission.story === 'crew2' && window.HCrewStory2 && HCrewStory2.active && !HCrewStory2.lab && HCrewStory2.pauseStats) return HCrewStory2.pauseStats(); // chapter 3, mission 2
     if (window.HMission && HMission.story === 'crew3' && window.HCrewStory3 && HCrewStory3.active && !HCrewStory3.lab && HCrewStory3.pauseStats) return HCrewStory3.pauseStats(); // chapter 3, mission 3
+    if (window.HMission && HMission.story === 'crew5' && window.HCrewStory5 && HCrewStory5.active && HCrewStory5.pauseStats) return HCrewStory5.pauseStats(); // chapter 5
     if (window.HMission && HMission.story === 'crew4' && window.HCrewStory4 && HCrewStory4.active && HCrewStory4.pauseStats) return HCrewStory4.pauseStats(); // chapter 3, mission 4
     const m = window.HMission || {}, s = m.stats || { t0: 0, maxWanted: 0 };
     const rows = [[t('h_s_take'), '$' + (m.money || 0).toLocaleString('en-US')], [t('s_time'), fmtTime(Math.max(0, (Heist.time || 0) - (s.t0 || 0)))], [t('h_s_stars'), '★'.repeat(Math.max(HAI.wanted, s.maxWanted || 0)) || '—']];
@@ -131,7 +141,7 @@
   document.querySelectorAll('.lang-toggle').forEach(b => b.addEventListener('click', () => {
     AudioSys.sfx('click'); setLang(LANG === 'he' ? 'en' : 'he');
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
-    crewPickState();
+    crewPickState(); try { ch5State(); } catch (e) {}
   }));
   function syncSound() { document.querySelectorAll('.sound-toggle').forEach(b => { b.textContent = AudioSys.enabled ? '🔊' : '🔇'; }); }
   function toggleSound() { AudioSys.toggle(); video.muted = !AudioSys.enabled; if (window.HHud && HHud.ready) HHud.muteCut(!AudioSys.enabled); syncSound(); }

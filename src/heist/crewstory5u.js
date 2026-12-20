@@ -1,0 +1,199 @@
+/* Chapter 5 "PREMIERE": the chapter's own HUD (src/heist/crewstory5u.js), mixed into HCrewStory5.
+   Letterbox, scene card, fail / continue cards, the choice panel (no default, no countdown), action buttons (keyboard + touch),
+   chips (a timer, a meter), the timing bar, the phone call, the tap marker, the reticle, black-and-white, the end card.
+   Everything sits in #c5-ui inside H.stage (1280 x 720 stage pixels), so it scales with the stage on a phone. */
+(function () {
+  'use strict';
+  const S5 = window.HCrewStory5; if (!S5) return;
+  const clamp = S5.clamp;
+  const stop = e => { e.stopPropagation(); e.preventDefault(); };
+  Object.assign(S5, {
+    CSS: `
+    #c5-ui { position:absolute; inset:0; pointer-events:none; z-index:8; font-family:var(--body, system-ui); color:#fff; }
+    #c5-ui .lb { position:absolute; left:0; right:0; height:54px; background:#000; transform:scaleY(0); transition:transform .5s cubic-bezier(.3,.7,.2,1); }
+    #c5-ui .lb.t { top:0; transform-origin:top; } #c5-ui .lb.b { bottom:0; transform-origin:bottom; } #c5-ui.cine .lb { transform:scaleY(1); }
+    #hhud.c5-cine > .hh-obj, #hhud.c5-cine > .hh-tr, #hhud.c5-cine > .hh-speed, #hhud.c5-cine > .hh-help, #hhud.c5-cine > .hh-prompt, #hhud.c5-cine > .hh-bl, #hhud.c5-cine > .hh-tl, #hhud.c5-cine > .hh-toasts { opacity:0 !important; transition:opacity .3s; }
+    #hhud.c5-on .hh-money { display:none; }
+    #c5-ui .c5card { position:absolute; left:6%; bottom:21%; opacity:0; transform:translateY(10px); transition:opacity .6s, transform .6s; text-shadow:0 2px 14px rgba(0,0,0,.85); }
+    [dir="rtl"] #c5-ui .c5card { left:auto; right:6%; text-align:right; }
+    #c5-ui .c5card.on { opacity:1; transform:none; }
+    #c5-ui .c5card b { display:block; font:400 34px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:5px; color:#ffc94a; }
+    #c5-ui .c5card strong { display:block; font:400 54px/1.1 'Secular One','Bebas Neue',sans-serif; margin-top:2px; }
+    #c5-ui .c5card span { display:block; font:700 17px/1 var(--body, system-ui); letter-spacing:3px; opacity:.8; margin-top:8px; }
+    #c5-ui .fail, #c5-ui .cont, #c5-ui .choice { position:absolute; left:50%; top:50%; width:620px; transform:translate(-50%, -46%); opacity:0; transition:opacity .35s, transform .35s; padding:20px 26px 22px; border-radius:16px;
+      background:linear-gradient(180deg, rgba(20,14,26,.9), rgba(10,8,14,.94)); border:1px solid rgba(255,201,74,.35); box-shadow:0 12px 48px rgba(0,0,0,.6); text-align:center; visibility:hidden; }
+    #c5-ui .fail.on, #c5-ui .cont.on, #c5-ui .choice.on { opacity:1; transform:translate(-50%, -50%); pointer-events:auto; visibility:visible; }
+    #c5-ui .cont small, #c5-ui .choice small { display:block; font:700 14px/1 var(--body, system-ui); letter-spacing:4px; color:#ffc94a; }
+    #c5-ui .fail b, #c5-ui .cont b { display:block; font:400 44px/1.1 'Secular One','Bebas Neue',sans-serif; margin:8px 0 6px; }
+    #c5-ui .fail p, #c5-ui .cont p { margin:0 0 12px; font:500 19px/1.45 var(--body, system-ui); opacity:.92; }
+    #c5-ui .pbar { height:4px; border-radius:2px; background:rgba(255,255,255,.14); overflow:hidden; } #c5-ui .pbar i { display:block; height:100%; background:#ff6b5c; transform:scaleX(0); transform-origin:left; } [dir="rtl"] #c5-ui .pbar i { transform-origin:right; }
+    #c5-ui .fail { border-color:rgba(255,80,80,.55); } #c5-ui .fail b { color:#ff6b5c; }
+    #c5-ui button { pointer-events:auto; font:800 19px/1.15 var(--body, system-ui); color:#fff; border-radius:16px; border:1px solid rgba(255,255,255,.4); background:rgba(10,6,14,.72); cursor:pointer; padding:14px 24px; margin:8px 6px 0; min-height:56px; -webkit-tap-highlight-color:transparent; touch-action:none; }
+    #c5-ui button.y { background:#ffc94a; color:#1a1208; border-color:#ffc94a; }
+    #c5-ui button:disabled, #c5-ui button.off { opacity:.35; }
+    #c5-ui .fail:not(.on) button, #c5-ui .cont:not(.on) button, #c5-ui .choice:not(.on) button { pointer-events:none; }
+    #c5-ui .choice { width:760px; top:56%; border-color:rgba(255,255,255,.3); background:linear-gradient(180deg, rgba(8,8,12,.55), rgba(6,6,10,.78)); }
+    #c5-ui .choice .q { font:400 30px/1.2 'Secular One','Bebas Neue',sans-serif; margin:6px 0 4px; }
+    #c5-ui .choice .ops { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
+    #c5-ui .choice button { flex:1 1 280px; min-height:96px; font-size:25px; padding:14px 18px; }
+    #c5-ui .choice button em { display:block; font:500 15px/1.3 var(--body, system-ui); font-style:normal; opacity:.75; margin-top:6px; }
+    #c5-ui .choice button i { font-style:normal; opacity:.5; font-size:14px; margin-inline-end:8px; }
+    #c5-ui .choice button.f { outline:3px solid #ffc94a; }
+    #c5-ui .acts { position:absolute; right:26px; bottom:170px; display:flex; flex-direction:column-reverse; align-items:flex-end; gap:10px; max-width:420px; }
+    [dir="rtl"] #c5-ui .acts { right:auto; left:26px; align-items:flex-start; }
+    #c5-ui.touch .acts { right:26px; left:auto; align-items:flex-end; bottom:150px; }
+    #c5-ui .acts button { margin:0; min-width:150px; background:rgba(255,201,74,.92); color:#1a1208; border-color:#ffc94a; box-shadow:0 6px 22px rgba(0,0,0,.45); }
+    #c5-ui .acts button.alt { background:rgba(10,6,14,.78); color:#fff; border-color:rgba(255,255,255,.45); }
+    #c5-ui .acts button kbd { font:700 12px/1 ui-monospace,monospace; opacity:.6; margin-inline-start:10px; border:1px solid currentColor; border-radius:5px; padding:2px 5px; }
+    #c5-ui.touch .acts button { min-height:92px; min-width:180px; font-size:23px; } #c5-ui.touch .acts button kbd { display:none; }
+    #c5-ui .acts.row { flex-direction:row; flex-wrap:wrap; justify-content:flex-end; }
+    #c5-ui .chips { position:absolute; top:18px; right:22px; display:flex; flex-direction:column; gap:8px; align-items:stretch; } [dir="rtl"] #c5-ui .chips { right:auto; left:22px; }
+    #c5-ui .chip { min-width:150px; padding:7px 14px 8px; border-radius:12px; background:rgba(8,8,12,.62); border:1px solid rgba(255,255,255,.18); text-align:center; }
+    #c5-ui .chip small { display:block; font:700 12px/1 var(--body, system-ui); letter-spacing:2px; opacity:.8; }
+    #c5-ui .chip b { display:block; font:400 30px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:2px; margin-top:3px; }
+    #c5-ui .chip .m { height:8px; border-radius:4px; background:rgba(255,255,255,.16); overflow:hidden; margin-top:6px; } #c5-ui .chip .m i { display:block; height:100%; width:100%; transform-origin:left; transform:scaleX(0); background:currentColor; } [dir="rtl"] #c5-ui .chip .m i { transform-origin:right; }
+    #c5-ui .chip.warn b { color:#ff6b5c; }
+    #c5-ui .tip { position:absolute; top:132px; left:50%; transform:translateX(-50%); padding:8px 16px; border-radius:10px; background:rgba(8,8,12,.6); font:600 17px/1.3 var(--body, system-ui); opacity:0; transition:opacity .25s; white-space:nowrap; }
+    #c5-ui .tip.on { opacity:1; }
+    #c5-ui .tbar { position:absolute; left:50%; top:400px; width:520px; height:30px; transform:translateX(-50%); border-radius:15px; background:rgba(8,8,12,.75); border:2px solid rgba(255,255,255,.5); overflow:hidden; display:none; }
+    #c5-ui .tbar.on { display:block; } #c5-ui .tbar .z { position:absolute; top:0; bottom:0; background:#3fd47a; opacity:.85; } #c5-ui .tbar .k { position:absolute; top:-3px; bottom:-3px; width:8px; margin-left:-4px; background:#fff; border-radius:4px; box-shadow:0 0 10px #fff; }
+    #c5-ui .phone { position:absolute; top:70px; right:24px; width:300px; border-radius:18px; overflow:hidden; background:#0b0b10; border:2px solid rgba(255,255,255,.35); box-shadow:0 10px 40px rgba(0,0,0,.6); display:none; }
+    #c5-ui .phone.on { display:block; } #c5-ui .phone canvas { display:block; width:300px; height:188px; } #c5-ui .phone span { display:block; padding:7px 10px 8px; font:700 14px/1 var(--body, system-ui); text-align:center; color:#7dffb0; }
+    #c5-ui .ping { position:absolute; width:74px; height:74px; margin:-37px 0 0 -37px; border-radius:50%; border:4px solid #ffe08a; box-shadow:0 0 22px #ffe08a; opacity:0; }
+    #c5-ui .ping.go { animation:c5ping .7s ease-out; } @keyframes c5ping { 0% { opacity:1; transform:scale(.3); } 100% { opacity:0; transform:scale(1.5); } }
+    #c5-ui .ret { position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; border:2px solid rgba(255,255,255,.75); border-radius:50%; display:none; } #c5-ui .ret.on { display:block; } #c5-ui .ret.hot { border-color:#ffc94a; box-shadow:0 0 14px #ffc94a; transform:scale(1.25); }
+    #c5-ui .c5skip { position:absolute; top:auto; right:24px; bottom:64px; padding:9px 18px; margin:0; min-height:48px; border-radius:999px; font-size:16px; } [dir="rtl"] #c5-ui .c5skip { right:auto; left:24px; } #c5-ui.touch .c5skip { min-height:84px; padding:0 30px; font-size:21px; }
+    #c5-ui .fin { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.0); opacity:0; transition:opacity 1.2s; }
+    #c5-ui .fin.on { opacity:1; } #c5-ui .fin b { font:400 92px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:8px; color:#ffe2b8; text-shadow:0 0 40px rgba(255,170,60,.6), 0 4px 18px #000; }
+    #c5-ui .mark { position:absolute; padding:5px 10px; border-radius:8px; font:800 15px/1 var(--body, system-ui); transform:translate(-50%, -130%); background:rgba(8,8,12,.7); border:2px solid currentColor; white-space:nowrap; display:none; }
+    #hresults.c5-res { -webkit-backdrop-filter:none; backdrop-filter:none; background:transparent; }
+    #hresults.c5-res .c5-bg { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, rgba(10,6,16,.4), rgba(6,4,10,.9) 75%); }
+    #hresults.c5-res .panel { position:relative; width:860px; max-width:95%; max-height:94vh; overflow:auto; padding:18px 28px 20px; border-color:rgba(255,201,74,.5); background:linear-gradient(180deg, rgba(34,18,12,.9), rgba(14,9,20,.94)); }
+    #hresults.c5-res .c5-pass { display:block; font:400 22px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:4px; color:#ffc94a; }
+    #hresults.c5-res h2 { font-family:'Secular One','Bebas Neue',sans-serif; font-size:52px; font-weight:400; margin:2px 0 4px; color:#fff; text-shadow:0 0 34px rgba(255,150,60,.75); }
+    #hresults.c5-res p { margin:0 0 8px; } #hresults.c5-res .c5-end { font-style:italic; color:#ffe2b8; } #hresults.c5-res .statlist { margin:6px 0 12px; font-size:16px; } #hresults.c5-res .btn { margin:4px 6px; }
+    @media (max-height: 500px) { #hresults.c5-res .panel { padding:10px 18px 12px; } #hresults.c5-res h2 { font-size:34px; } #hresults.c5-res .statlist { font-size:13px; margin:2px 0 6px; } }
+    `,
+    ui() {
+      const H = this.H; if (!H || !H.stage) return;
+      if (!document.getElementById('c5-style')) { const st = document.createElement('style'); st.id = 'c5-style'; st.textContent = this.CSS; document.head.appendChild(st); }
+      const old = document.getElementById('c5-ui'); if (old) old.remove();
+      const root = document.createElement('div'); root.id = 'c5-ui'; if (typeof Input !== 'undefined' && Input.touchMode) root.classList.add('touch');
+      root.innerHTML = `<div class="lb t"></div><div class="lb b"></div>
+        <div class="c5card"><b></b><strong></strong><span></span></div>
+        <div class="chips"></div><div class="tip"></div><div class="tbar"><div class="z"></div><div class="k"></div></div>
+        <div class="ret"></div><div class="ping"></div><div class="mark"></div>
+        <div class="phone"><canvas width="300" height="188"></canvas><span></span></div>
+        <div class="acts"></div>
+        <div class="choice"><small></small><div class="q"></div><div class="ops"></div></div>
+        <div class="fail"><b></b><p></p><div class="pbar"><i></i></div><button type="button" class="y" data-a="retry"></button></div>
+        <div class="cont"><small></small><b></b><p></p><button type="button" class="y" data-a="yes"></button><button type="button" data-a="no"></button></div>
+        <div class="fin"><b></b></div>
+        <button class="c5skip" type="button" hidden></button>`;
+      H.stage.appendChild(root);
+      const q = s => root.querySelector(s);
+      const $ = this.$ = { root, card: q('.c5card'), cardC: q('.c5card b'), cardN: q('.c5card strong'), cardL: q('.c5card span'), chips: q('.chips'), tip: q('.tip'), tbar: q('.tbar'), tz: q('.tbar .z'), tk: q('.tbar .k'),
+        ret: q('.ret'), ping: q('.ping'), mark: q('.mark'), phone: q('.phone'), phoneC: q('.phone canvas'), phoneS: q('.phone span'), acts: q('.acts'),
+        choice: q('.choice'), chK: q('.choice small'), chQ: q('.choice .q'), chO: q('.choice .ops'),
+        fail: q('.fail'), failT: q('.fail b'), failS: q('.fail p'), failBar: q('.fail .pbar i'), failB: q('.fail [data-a=retry]'),
+        cont: q('.cont'), contK: q('.cont small'), contQ: q('.cont b'), contS: q('.cont p'), contY: q('.cont [data-a=yes]'), contN: q('.cont [data-a=no]'), fin: q('.fin'), finT: q('.fin b'), skip: q('.c5skip') };
+      $.skip.textContent = t('c5_skip'); $.failB.textContent = t('c5_retry'); $.contK.textContent = t('c5_title'); $.contQ.textContent = t('c5_contQ'); $.contY.textContent = t('c5_cont'); $.contN.textContent = t('c5_restart'); $.finT.textContent = t('c5_fin');
+      $.skip.addEventListener('pointerdown', e => { stop(e); this._skipReq = true; });
+      const fg = e => { stop(e); if (this.failGo) this.failGo(); }; $.failB.addEventListener('pointerdown', fg); $.failB.addEventListener('click', fg);
+      $.contY.addEventListener('click', e => { stop(e); this.cont(true); }); $.contN.addEventListener('click', e => { stop(e); this.cont(false); });
+      this.chipEls = {}; this.markEls = [$.mark];
+    },
+    clearHud() { try { if (HHud.setObjective) HHud.setObjective('', []); HHud.help(''); HHud.prompt(); if (HHud.hideBanner) HHud.hideBanner(); } catch (e) {} },
+    cine(on) { if (HHud.el) HHud.el.classList.toggle('c5-cine', !!on); if (this.$) this.$.root.classList.toggle('cine', !!on); },
+    // the scene card: "02 · DON'T LOOK AT THE CAMERA / a chase to the river"
+    card(n, sec) {
+      const $ = this.$; if (!$) return; const run = this.run;
+      $.cardC.textContent = '0' + n; $.cardN.textContent = t('c5_n' + n); $.cardL.textContent = t('c5_p' + n); $.card.classList.add('on');
+      this.at(this.k(sec || 4.5), () => { if (this.$ && run === this.run) this.$.card.classList.remove('on'); });
+      this.onLeave(() => { if (this.$) this.$.card.classList.remove('on'); });
+    },
+    // the objective panel: lines are strings (the last one is the current one) or { t, done, cur }
+    obj(title, lines) { try { HHud.setObjective(title ? t(title) : '', (lines || []).map((l, i, a) => typeof l === 'string' ? { t: t(l), done: i < a.length - 1, cur: i === a.length - 1 } : { t: t(l.t), done: !!l.done, cur: !!l.cur })); } catch (e) {} },
+    help(text) { try { HHud.help(text || ''); } catch (e) {} },
+    toast(key, color) { try { HHud.toast(t(key), color); } catch (e) {} },
+    tipLine(text) { const $ = this.$; if (!$) return; $.tip.textContent = text || ''; $.tip.classList.toggle('on', !!text); },
+
+    /* ---- action buttons: [{ id, label (a key of the text table), keys [...], fn, alt }]; null clears. Keyboard and touch alike. */
+    btns(list, row) {
+      const $ = this.$; this.btnList = [];
+      if (!$) return; $.acts.textContent = ''; $.acts.classList.toggle('row', !!row);
+      for (const b of list || []) {
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.a = b.id; if (b.alt) el.className = 'alt';
+        el.textContent = b.text || t(b.label); if (b.keys && b.keys.length && !b.noKbd) { const k = document.createElement('kbd'); k.textContent = b.keys[0].replace('Key', '').replace('Digit', '').replace('Space', '␣').replace('Arrow', ''); el.appendChild(k); }
+        const o = { id: b.id, keys: b.keys || [], fn: b.fn, el, off: !!b.off, hold: !!b.hold, down: false }; if (o.off) el.classList.add('off');
+        el.addEventListener('pointerdown', e => { stop(e); o.down = true; this.fire(o); });
+        const up = () => { o.down = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+        el.addEventListener('click', e => { stop(e); });
+        $.acts.appendChild(el); this.btnList.push(o);
+      }
+    },
+    btn(id) { return this.btnList.find(b => b.id === id) || null; },
+    btnOff(id, off) { const b = this.btn(id); if (b) { b.off = !!off; b.el.classList.toggle('off', !!off); } },
+    // is a hold-button held (its key or the finger on it)?
+    held(id) { const b = this.btn(id); if (!b || b.off) return false; if (b.down) return true; for (const k of b.keys) if (Input.keys.has(k)) return true; return false; },
+    fire(b) { if (!b || b.off || this.failing || !this.active || (this.H && this.H.paused)) return; if (!b.hold) this.sfx('click'); if (b.fn) { try { b.fn(); } catch (e) { console.error(e); } } },
+
+    /* ---- a choice: big buttons, 1 / 2 / 3 or a tap; arrows move a focus that starts on NOTHING, Enter takes the focused one.
+       No timer here, ever: the panel waits. */
+    choice(o, cb) {
+      const $ = this.$; if (!$) { return; }
+      $.chK.textContent = o.kicker ? t(o.kicker) : t('c5_pick'); $.chQ.textContent = o.title ? t(o.title) : ''; $.chO.textContent = '';
+      const st = { opts: [], byId: {}, focus: -1, cb };
+      o.opts.forEach((op, i) => {
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.c = op.id;
+        const n = document.createElement('i'); n.textContent = String(i + 1); el.appendChild(n); el.appendChild(document.createTextNode(t(op.label)));
+        if (op.sub) { const em = document.createElement('em'); em.textContent = t(op.sub); el.appendChild(em); }
+        const it = { id: op.id, el, i }; st.opts.push(it); st.byId[op.id] = it;
+        const pk = e => { stop(e); this.choicePick(it); }; el.addEventListener('pointerdown', pk); el.addEventListener('click', pk);
+        $.chO.appendChild(el);
+      });
+      this.chO = st; $.choice.classList.add('on');
+    },
+    choiceKeys(P) {
+      const st = this.chO; if (!st) return;
+      for (let i = 0; i < st.opts.length; i++) if (P.has('Digit' + (i + 1)) || P.has('Numpad' + (i + 1))) { P.delete('Digit' + (i + 1)); P.delete('Numpad' + (i + 1)); this.choicePick(st.opts[i]); return; }
+      let mv = 0; for (const k of ['ArrowLeft', 'ArrowUp']) if (P.has(k)) { P.delete(k); mv = -1; } for (const k of ['ArrowRight', 'ArrowDown']) if (P.has(k)) { P.delete(k); mv = 1; }
+      if (mv) { const n = st.opts.length; st.focus = st.focus < 0 ? (mv > 0 ? 0 : n - 1) : (st.focus + (document.dir === 'rtl' ? -mv : mv) + n) % n; st.opts.forEach((o, i) => o.el.classList.toggle('f', i === st.focus)); }
+      if (P.has('Enter') || P.has('Space')) { P.delete('Enter'); P.delete('Space'); if (st.focus >= 0) this.choicePick(st.opts[st.focus]); }
+    },
+    choicePick(it) { const st = this.chO; if (!st || !it || this.failing) return; this.chO = null; if (this.$) this.$.choice.classList.remove('on'); this.sfx('select'); try { st.cb(it.id); } catch (e) { console.error(e); } },
+    choiceOff() { this.chO = null; if (this.$) this.$.choice.classList.remove('on'); },
+
+    /* ---- chips: a label over a value and / or a meter */
+    chip(id, label, text, color, k, warn) {
+      const $ = this.$; if (!$) return; let c = this.chipEls[id];
+      if (!c) { const el = document.createElement('div'); el.className = 'chip'; el.innerHTML = '<small></small><b></b><div class="m"><i></i></div>'; $.chips.appendChild(el); c = this.chipEls[id] = { el, s: el.querySelector('small'), b: el.querySelector('b'), m: el.querySelector('.m'), i: el.querySelector('.m i') }; }
+      if (c.label !== label) { c.label = label; c.s.textContent = label; }
+      const tx = text === null || text === undefined ? '' : String(text); if (c.text !== tx) { c.text = tx; c.b.textContent = tx; c.b.style.display = tx ? '' : 'none'; }
+      if (k === undefined || k === null) c.m.style.display = 'none'; else { c.m.style.display = ''; c.i.style.transform = 'scaleX(' + clamp(k, 0, 1).toFixed(3) + ')'; }
+      c.el.style.color = color || '#fff'; c.el.classList.toggle('warn', !!warn);
+    },
+    chipDel(id) { const c = this.chipEls && this.chipEls[id]; if (c) { c.el.remove(); delete this.chipEls[id]; } },
+    chipClear() { if (this.chipEls) for (const id of Object.keys(this.chipEls)) this.chipDel(id); },
+
+    /* ---- the timing bar: a marker sweeps; the green zone is where to press */
+    barShow(z0, z1) { const $ = this.$; if (!$) return; $.tz.style.left = (z0 * 100) + '%'; $.tz.style.width = ((z1 - z0) * 100) + '%'; $.tbar.classList.add('on'); },
+    barSet(k) { const $ = this.$; if ($) $.tk.style.left = (clamp(k, 0, 1) * 100) + '%'; },
+    barHide() { const $ = this.$; if ($) $.tbar.classList.remove('on'); },
+
+    /* ---- the phone (a drawn picture + a caption), the tap marker, the reticle, a floating label, black-and-white, the end card */
+    phone(draw, caption) { const $ = this.$; if (!$) return; if (!draw) { $.phone.classList.remove('on'); return; } const c = $.phoneC.getContext('2d'); try { draw(c, 300, 188); } catch (e) { console.error(e); } $.phoneS.textContent = caption || ''; $.phone.classList.add('on'); },
+    // stage pixels of a world point, or null when it is behind the camera
+    toScreen(x, y, z) { const H = this.H, v = this._v || (this._v = new H.T.Vector3()); v.set(x, y, z).project(H.camera); if (v.z > 1 || v.z < -1) return null; return [(v.x * 0.5 + 0.5) * 1280, (-v.y * 0.5 + 0.5) * 720]; },
+    ping(p) { const $ = this.$; if (!$) return; const el = $.ping; if (!p) { el.classList.remove('go'); return; } el.style.left = clamp(p[0], 40, 1240) + 'px'; el.style.top = clamp(p[1], 40, 680) + 'px'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); },
+    reticle(on, hot) { const $ = this.$; if (!$) return; $.ret.classList.toggle('on', !!on); $.ret.classList.toggle('hot', !!hot); },
+    // floating labels over world points: label(i, [sx, sy] | null, text, color)
+    label(i, p, text, color) { const $ = this.$; if (!$) return; const L = this.markEls || (this.markEls = [$.mark]); let el = L[i]; if (!el) { if (!p || !text) return; el = L[i] = $.mark.cloneNode(false); $.root.appendChild(el); } if (!p || !text) { el.style.display = 'none'; return; } el.style.display = 'block'; el.style.left = clamp(p[0], 60, 1220) + 'px'; el.style.top = clamp(p[1], 60, 690) + 'px'; el.style.color = color || '#fff'; if (el.textContent !== text) el.textContent = text; },
+    labelsOff() { for (const el of this.markEls || []) if (el) el.style.display = 'none'; },
+    bw(on) { try { const cv = this.H && (this.H.canvas || (this.H.renderer && this.H.renderer.domElement)); if (cv) cv.style.filter = on ? 'grayscale(1) contrast(1.18) brightness(1.05)' : ''; } catch (e) {} },
+    fin(on) { if (this.$) this.$.fin.classList.toggle('on', !!on); },
+    // black in, then black out (a cut between two set-ups)
+    fadeIn(sec) { try { HHud.fade(1, 0); requestAnimationFrame(() => { try { HHud.fade(0, this.k(sec === undefined ? 0.8 : sec)); } catch (e) {} }); } catch (e) {} },
+    cut(fn, sec) { const run = this.run; HHud.fade(1, this.k(sec || 0.4)); this.at(this.k((sec || 0.4) + 0.08), () => { if (run !== this.run) return; try { fn(); } catch (e) { console.error(e); } }); },
+  });
+})();

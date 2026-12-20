@@ -941,12 +941,15 @@
   const ART = 11, LOC = 6, ROWA = 15, ROWL = 9, LANE_R = 5.65, LANE_L = 2.0;
   const isArtX = x => { const i = Math.round((x - 81) / 100); return i % 6 === 3; }, isArtZ = z => { const j = Math.round((z - 40) / 100); return j % 6 === 1 || j === 12; };
   function cruiseRoute() {
-    const W = S.world, LM = W.lm || HLA.LM, b = S.o.to || LM.garage; let r = null;
+    const W = S.world, LM = W.lm || HLA.LM, own = S.o.route && S.o.route.length > 1 ? S.o.route.map(p => [p[0], 0, p.length > 2 ? p[2] : p[1]]) : null;   // (chapter 5) opts.route: the caller's own way points
+    const b = own ? { x: own[own.length - 1][0], z: own[own.length - 1][2] } : (S.o.to || LM.garage); let r = null;
     // the pick-up: the terminal's landside kerb (x = 2381, the street along the terminal's west face); the map's own airport road runs into the terminal block
     const a = S.o.from || null;
+    if (own) r = own; else {
     try { r = a ? W.roads.route(a.x, a.z, b.x, b.z) : W.roads.route(2381, 1340, b.x, b.z); } catch (e) { r = null; }
     if (!r || r.length < 2) r = [[2381, 0, 1340], [b.x, 0, b.z]];
     if (!a) r = [[2381, 0, 1532], [2381, 0, 1440]].concat(r);
+    }
     S.route0 = r.map(p => [p[0], 0, p[2]]); const rp = roundPath(S.route0, 14, 2.5); S.cline = mkPath(rp);
     // the drive line: the right lane (the outer lane of a boulevard, the only lane of a street), smoothed round the corners, tapering out into the garage's forecourt
     const C = S.cline, pts = [], tmp = {}, n = Math.floor(C.len / 2.5) + 1, raw = new Float32Array(n), base = new Float32Array(n); // right of travel = (-dz, dx)
@@ -1085,6 +1088,7 @@
   let _neonC = null;
   function buildGags() {
     const K = HLAKit, C = S.cline, LM = S.world.lm || HLA.LM; S.gags = [];
+    if (S.o.gags === false) { S.goalMk = { x: S.goal.x, z: S.goal.z }; return; }   // (chapter 5) opts.gags: false = a plain street, no juice stand / tour bus / film shoot
     // 1. the juice stand on the sidewalk of the first long street (on the van's right), "PRESSED & BLESSED"
     const sj = Math.min(C.len * 0.18, 300), a = C.at(sj), jx = a.x - a.dz * 13.2, jz = a.z + a.dx * 13.2, g = K.geo();
     g.push().tr(jx, gY(jx, jz) + 0.15, jz).ry(a.h + PI / 2); g.col('#f2e6c8').rm(0.7, 0).box(0, 0, 0, 3.2, 1.05, 1.0); g.col('#7ccf5a').box(0, 1.05, 0, 3.3, 0.06, 1.1);
@@ -1268,6 +1272,7 @@
   ];
   function cruiseScript(dt) {
     const sc = S.script, s = S.pathS, c = S.car, sun = '@sun', drv = '@drv';
+    if (S.o.script === false) { if (once('start')) setPhase('drive'); return; }   // (chapter 5) opts.script: false = the caller runs the talk, the goal and the end of the drive
     if (once('start')) { setPhase('drive'); seq([['dj', 'rd_d1', 1.0], [sun, 'rd_c1', 0.3], [drv, 'rd_c2'], [sun, 'rd_c3'], ['gefen', 'rd_c4'], [sun, 'rd_c5'], ['dj', 'rd_d6', 1.5]]); objective(); }
     for (const b of BEATS) { const s0 = b.s === 'juice' ? (S.juice ? S.juice.s : 1e9) : b.s === 'shoot1' ? (S.shoot ? S.shoot.s0 - 150 : 1e9) : b.s === 'shoot2' ? (S.shoot ? S.shoot.s0 - 45 : 1e9) : b.s; if (s > s0 && once(b.id)) seq(b.lines); }
     if (S.bus && S.bus.on) { const B = S.bus, d = hyp(B.car.x - c.x, B.car.z - c.z); if (d < 70 && once('bus')) seq([[sun, 'rd_t1'], ['dolev', 'rd_t2'], ['hadar', 'rd_t3'], [drv, 'rd_t4'], [sun, 'rd_t5']]); if (B.passed && once('bus2')) S.sayQ.push(['tourist', 'rd_t6', 0, true, tx('rd_tourist')]); }
@@ -1462,7 +1467,7 @@
     // markers: the technical (with its health), the goal (garage / tunnel)
     let i = 0; if (S.techE && S.techE.alive) { const e = S.techE, pj = project(e.car.x, e.car.y + 3.2, e.car.z); setMark(i++, 'foe' + (pj.on ? '' : ' edge'), pj.x, pj.y, tx('rd_m_tech'), clamp(e.hp / e.hp0, 0, 1)); }
     const gm = S.mode === 'cruise' ? S.goalMk : (S.phase === 'tunnel' ? S.tunMk : null);
-    if (gm && !S.script.arrived) { const d = hyp(gm.x - c.x, gm.z - c.z); if (d < 600) { const pj = project(gm.x, gY(gm.x, gm.z) + 4, gm.z); setMark(i++, 'goal' + (pj.on ? '' : ' edge'), pj.x, pj.y, tx(S.mode === 'cruise' ? 'rd_m_garage' : 'rd_m_tunnel') + ' · ' + tx('rd_dist', { n: Math.round(d) }), null); } }
+    if (gm && !S.script.arrived) { const d = hyp(gm.x - c.x, gm.z - c.z); if (d < 600) { const pj = project(gm.x, gY(gm.x, gm.z) + 4, gm.z); setMark(i++, 'goal' + (pj.on ? '' : ' edge'), pj.x, pj.y, (S.goalLabel || tx(S.mode === 'cruise' ? 'rd_m_garage' : 'rd_m_tunnel')) + ' · ' + tx('rd_dist', { n: Math.round(d) }), null); } }
     for (; i < HUD.marks.length; i++) { const m = HUD.marks[i]; if (m.c.on) { m.c.on = false; m.el.style.display = 'none'; } }
     mapTick(dt);
   }
@@ -1541,6 +1546,8 @@
     return true;
   };
   const _noBtn = [];
+  // (chapter 5) HRide.goal(x, z): move the goal and its minimap marker during a drive
+  HRide.goal = function (x, z, label) { if (!S) return; S.goal = { x, z }; S.goalMk = { x, z }; if (label !== undefined) S.goalLabel = label || null; };
   // E: in the van, the radio's knob (WASH FM -> KOYOTE 88.3 -> off -> ...); in the pickup, "Yoav, take him" (a called shot, 6 s between)
   const RADIO = ['la_day', 'la_fight', null];
   function useAction() {

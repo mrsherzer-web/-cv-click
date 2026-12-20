@@ -69,6 +69,8 @@ body {
 .chapter.new .ch-n { color: var(--lava-2); }
 .chapter.new b { text-shadow: 0 0 14px rgba(255,45,149,.75); }
 .chapter:hover, .chapter:focus-visible { transform: translateY(-5px) scale(1.03); border-color: var(--shirt); box-shadow: 0 0 34px rgba(255,210,63,.35), 0 12px 30px rgba(0,0,0,.6); outline: none; }
+/* five chapter cards on the title */
+.chapters.five { gap: 11px; } .chapters.five .chapter { width: 234px; } .chapters.five .chapter b { font-size: 27px; } .chapters.five .chapter small { font-size: 13px; padding: 0 8px; } .chapters.five .chapter .ch-img { height: 108px; }
 #stage.compact .chapter { width: 300px; } #stage.compact .chapter b { font-size: 34px; } #stage.compact .chapter small { font-size: 17px; }
 
 .logo {
@@ -319,6 +321,7 @@ body {
 #stage.compact .panel .btn { min-height: calc(48px * var(--px) / 1.15); min-width: calc(48px * var(--px) / 1.15); margin: calc(5px * var(--px) / 1.15); }
 #stage.compact .row { gap: 0; }
 #stage.compact .chapters { gap: calc(10px * var(--px)); }
+#stage.compact .chapters.five .chapter { width: 236px; } #stage.compact .chapters.five .chapter b { font-size: 29px; } #stage.compact .chapters.five .chapter small { font-size: 15px; } #stage.compact .chapters.five { gap: calc(10px * var(--px)); }
 #stage.compact #crewpick .panel.pick { max-width: none; padding-left: 10px; padding-right: 10px; }
 #stage.compact #crewpick .chapters { gap: calc(10px * var(--px) / 1.15); }
 #stage.compact #crewpick .chapter { width: 256px; }
