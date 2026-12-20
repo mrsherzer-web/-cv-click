@@ -93,7 +93,8 @@ export class Sound {
     this.staticWanted = null;
     this.crowdNode = null;    // the crowd while it cheers
     this.crowdWanted = null;
-    this.applause = null;     // two seconds of clapping hands, made once
+    this.applause = null;
+    this.volume = 1;          // the player's setting (setVolume)     // two seconds of clapping hands, made once
   }
 
   // call from a tap: browsers only let sound start inside a user gesture
@@ -103,7 +104,7 @@ export class Sound {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted || this.paused ? 0 : 0.8;
+    this.master.gain.value = this.muted || this.paused ? 0 : 0.8 * this.volume;
     this.master.connect(ctx.destination);
     // one second of noise, shared by wind, skids and hits
     const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = buf.getChannelData(0);
@@ -130,8 +131,14 @@ export class Sound {
     this.level();
   }
 
+  // the player's volume for the game's own sounds, 0..1
+  setVolume(v) {
+    this.volume = Math.min(1, Math.max(0, Number(v) || 0));
+    this.level();
+  }
+
   level() {
-    if (this.master) this.master.gain.setTargetAtTime(this.muted || this.paused ? 0 : 0.8, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(this.muted || this.paused ? 0 : 0.8 * this.volume, this.ctx.currentTime, 0.05);
   }
 
   noiseSource(loop = false) {

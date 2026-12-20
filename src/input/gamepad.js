@@ -110,6 +110,20 @@ export class Pad {
   }
 
   // ---------- the pad itself ----------
+  // a short shake in the hands, for a hit taken or a crash. Only when the player left it on, and only on
+  // pads and browsers that can; strength 0..1
+  rumble(strength = 0.5, ms = 140) {
+    if (this.settings.rumble === false) return false;
+    const gp = this.read(), s = Math.min(1, Math.max(0, strength));
+    if (!gp || s <= 0) return false;
+    try {
+      const a = gp.vibrationActuator;
+      if (a?.playEffect) { a.playEffect('dual-rumble', { startDelay: 0, duration: ms, weakMagnitude: s, strongMagnitude: s * 0.7 }).catch?.(() => {}); return true; }
+      if (a?.pulse) { a.pulse(s, ms); return true; }
+    } catch { /* a pad without it */ }
+    return false;
+  }
+
   read() {
     let list = [];
     try { list = navigator.getGamepads?.() || []; } catch { /* a page that may not read pads */ }
@@ -282,7 +296,7 @@ export class Pad {
 
   // B: the way back, where the menu on top has one
   back() {
-    const ids = ['resumeBtn', 'phoneClose', 'garageClose', 'resetNo'];
+    const ids = ['settingsClose', 'savesClose', 'resumeBtn', 'phoneClose', 'garageClose', 'resetNo'];
     for (const id of ids) { const el = document.getElementById(id); if (el && this.items.includes(el)) { this.press(el); return; } }
     const x = document.querySelector('#keypad:not([hidden]) button[data-d="x"]');
     if (x && this.items.includes(x)) this.press(x);

@@ -21,6 +21,7 @@ export class Controls {
     this.move = { x: 0, y: 0 };
     this.run = false;
     this.lookDX = 0;
+    this.view = { sens: 1, flipX: false, flipY: false }; // the player's settings for turning the view
     this.lookDY = 0;
     this.enabled = false;
     this.mode = 'foot';             // 'foot' or 'car'
@@ -205,10 +206,10 @@ export class Controls {
     // drifts off the level, so on the touch stick the push counts only when it is more up or down than
     // sideways; and a pedal that is held always wins over the stick (no braking under a held gas pedal)
     // (a controller's stick only steers: its triggers are the pedals)
-    const x = this.move.x, H = this.hold, P = this.pad;
+    const x = this.move.x, H = this.hold, P = this.pad, V = this.view;
     const y = padStick || (this.stickId !== null && Math.abs(this.move.y) <= Math.abs(x)) ? 0 : this.move.y;
     const out = {
-      move: this.move, run: this.run || this.keyRun || P.run, lookDX: this.lookDX, lookDY: this.lookDY,
+      move: this.move, run: this.run || this.keyRun || P.run, lookDX: this.lookDX * V.sens * (V.flipX ? -1 : 1), lookDY: this.lookDY * V.sens * (V.flipY ? -1 : 1),
       steer: this.move.x,
       throttle: Math.max(H.gas ? 1 : 0, y > 0.3 && !H.brake ? (y - 0.3) / 0.7 : 0, P.gas),
       brake: Math.max(H.brake ? 1 : 0, y < -0.3 && !H.gas ? (-y - 0.3) / 0.7 : 0, P.brake),

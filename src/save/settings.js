@@ -2,7 +2,8 @@
 const KEY = 'nehorai-game:settings:v1';
 
 export function loadSettings() {
-  const defaults = { quality: 'medium' };
+  // volGame: the game's own sounds; volMedia: music, voices and films; lookSens: how fast the view turns
+  const defaults = { quality: 'medium', volGame: 1, volMedia: 1, lookSens: 1, invertX: false, invertY: false, rumble: true, bigCaptions: false };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   } catch {

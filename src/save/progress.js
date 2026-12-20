@@ -5,6 +5,8 @@
 // mission). Saved after every mission and activity, at each
 // checkpoint, on pause and when the page goes into the background.
 // Every read and write is guarded: in a private window or with storage blocked the game still runs.
+import { noteSave } from './slots.js';
+
 const KEY = 'nehorai-game:save:v1';
 
 export const newProgress = () => ({
@@ -46,7 +48,9 @@ export function loadProgress() {
 export function saveProgress(p) {
   try {
     p.savedAt = Date.now();
-    localStorage.setItem(KEY, JSON.stringify(p));
+    const text = JSON.stringify(p);
+    localStorage.setItem(KEY, text);
+    noteSave(text); // a backup when the story has moved on (save/slots.js)
     return true;
   } catch {
     return false;

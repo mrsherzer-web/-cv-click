@@ -483,6 +483,7 @@ export class Hud {
   }
 
   hurt() {
+    this.onHurt?.(); // (the controller's rumble listens here)
     const h = this.el.hurt;
     h.classList.add('on');
     clearTimeout(this.hurtTimer);

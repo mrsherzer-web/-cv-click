@@ -20,6 +20,8 @@ import { Crowd, SIGNS } from './friends/crowd.js';
 import * as Ending from './ui/ending.js';
 import { loadSettings, saveSettings } from './save/settings.js';
 import { Pad } from './input/gamepad.js';
+import { installMenus } from './ui/menus.js';
+import { installMediaVolume, setMediaVolume } from './audio/media-volume.js';
 
 const hud = new Hud();
 const settings = loadSettings();
@@ -144,7 +146,8 @@ function boot() {
     game.sound?.setPaused(on);
     hud.setPaused(on);
   };
-  controls.onPause = () => { if (!paused && hud.failShown) return; setPaused(!paused); }; // (the fail sheet is a menu of its own: no pause menu over it)
+  let menus = null;
+  controls.onPause = () => { if (menus?.close()) return; if (!paused && hud.failShown) return; setPaused(!paused); }; // (Esc first leaves the settings or the saves screen) // (the fail sheet is a menu of its own: no pause menu over it)
   // a game controller (Xbox, PlayStation): beside the keyboard and the touch buttons, never in their place
   pad = new Pad({ controls, hud, settings, save: saveSettings, desktop, isStarted: () => started, isPaused: () => paused, pause: () => { if (!hud.failShown) setPaused(true); } });
   pad.onKeysHowto = keysHowto;
@@ -261,6 +264,29 @@ function boot() {
   const showMute = () => muteBtn.setAttribute('aria-pressed', String(!!settings.muted));
   sound.setMuted(!!settings.muted);
   showMute();
+  // the settings screen: volumes, the view, the controller's rumble, the captions
+  installMediaVolume(settings.volMedia);
+  const applySetting = () => {
+    sound.setVolume(settings.volGame);
+    setMediaVolume(settings.volMedia);
+    controls.view = { sens: Number(settings.lookSens) || 1, flipX: !!settings.invertX, flipY: !!settings.invertY };
+    document.documentElement.dataset.captions = settings.bigCaptions ? 'big' : 'regular';
+  };
+  applySetting();
+  hud.onHurt = () => pad?.rumble(0.6, 130);
+  { const crash = game.car.onCrash; game.car.onCrash = (v) => { crash(v); pad?.rumble(Math.min(1, v / 12), 200); }; }
+  // the saves screen replaces the game in use and loads the page again: the game is saved once more, then may not save
+  const realSave = game.save;
+  menus = installMenus({
+    settings, save: saveSettings,
+    apply: (key) => { applySetting(); if (key === 'rumble' && settings.rumble) pad?.rumble(0.7, 160); },
+    canLeave: () => !game.missions.active,
+    beforeReplace: (keep = false, undo = false) => {
+      if (undo) { game.save = realSave; return; }
+      if (started) game.save();
+      if (!keep) game.save = () => false;
+    },
+  });
   onPress(muteBtn, () => { settings.muted = !settings.muted; sound.setMuted(settings.muted); showMute(); saveSettings(settings); });
   const begin = (fresh) => {
     sound.start();

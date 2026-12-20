@@ -203,6 +203,10 @@
         </div>
       </div>
       <p class="fineprint pad-status"></p>
+      <div class="menu-pair">
+        <button class="secondary" type="button" data-open="settings">הגדרות</button>
+        <button class="secondary" type="button" data-open="saves">שמירות</button>
+      </div>
       <a class="secondary linkbtn" href="characters.html">חדר הדמויות</a>
       <p class="fineprint" id="startNote">מומלץ לשחק כשהטלפון לרוחב. כל הדמויות והאירועים במשחק בדיוניים.</p>
       <p class="fineprint" id="studioLine" dir="ltr" lang="en" style="text-align: center; font-size: 10.5px; letter-spacing: .3em; opacity: .72;">SHERZER PRODUCTION</p>
@@ -245,7 +249,7 @@
   <div class="overlay" id="resetConfirm" hidden>
     <div class="sheet">
       <h2>להתחיל מההתחלה?</h2>
-      <p class="lead">הכסף, המשימות, השדרוגים והצבע של הרנו יימחקו מהדפדפן הזה. אי אפשר לבטל את זה.</p>
+      <p class="lead">הכסף, המשימות, השדרוגים והצבע של הרנו יימחקו ממקום השמירה הזה. גיבויים שכבר נשמרו נשארים במסך השמירות.</p>
       <button class="primary danger-solid" id="resetYes" type="button">כן, להתחיל מחדש</button>
       <button class="secondary" id="resetNo" type="button">לא, להמשיך לשחק</button>
     </div>
@@ -271,6 +275,10 @@
         </div>
       </div>
       <p class="fineprint pad-status"></p>
+      <div class="menu-pair">
+        <button class="secondary" type="button" data-open="settings">הגדרות</button>
+        <button class="secondary" type="button" data-open="saves">שמירות</button>
+      </div>
       <div class="missions" id="missionList" hidden>
         <span class="setting-name">משימות</span>
         <div class="mission-rows" id="missionRows"></div>
@@ -281,6 +289,89 @@
       <button class="secondary" id="fullscreenBtn" type="button" hidden>מסך מלא</button>
       <button class="secondary danger" id="resetBtn" type="button">להתחיל את המשחק מחדש</button>
       <p class="fineprint"><span id="fpsText">FPS: –</span> · פרקים 1–10 · כל הדמויות והאירועים במשחק בדיוניים.</p>
+    </div>
+  </div>
+
+  <div class="overlay" id="settingsMenu" hidden>
+    <div class="sheet">
+      <h2>הגדרות</h2>
+      <div class="setting">
+        <span class="setting-name">צלילי המשחק</span>
+        <div class="stepper" role="group" aria-label="צלילי המשחק">
+          <button type="button" data-step="volGame" data-dir="-1" aria-label="צלילי המשחק: פחות">−</button>
+          <output data-value="volGame" dir="ltr"></output>
+          <button type="button" data-step="volGame" data-dir="1" aria-label="צלילי המשחק: יותר">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-name">מוזיקה, דיבור וסרטונים</span>
+        <div class="stepper" role="group" aria-label="מוזיקה, דיבור וסרטונים">
+          <button type="button" data-step="volMedia" data-dir="-1" aria-label="מוזיקה, דיבור וסרטונים: פחות">−</button>
+          <output data-value="volMedia" dir="ltr"></output>
+          <button type="button" data-step="volMedia" data-dir="1" aria-label="מוזיקה, דיבור וסרטונים: יותר">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-name">רגישות המצלמה</span>
+        <div class="stepper" role="group" aria-label="רגישות המצלמה">
+          <button type="button" data-step="lookSens" data-dir="-1" aria-label="רגישות המצלמה: פחות">−</button>
+          <output data-value="lookSens" dir="ltr"></output>
+          <button type="button" data-step="lookSens" data-dir="1" aria-label="רגישות המצלמה: יותר">+</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-name">מצלמה לצדדים</span>
+        <div class="segmented" role="group" aria-label="מצלמה לצדדים">
+          <button type="button" data-flag="invertX" data-on="0" aria-pressed="true">רגיל</button>
+          <button type="button" data-flag="invertX" data-on="1" aria-pressed="false">הפוך</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-name">מצלמה למעלה ולמטה</span>
+        <div class="segmented" role="group" aria-label="מצלמה למעלה ולמטה">
+          <button type="button" data-flag="invertY" data-on="0" aria-pressed="true">רגיל</button>
+          <button type="button" data-flag="invertY" data-on="1" aria-pressed="false">הפוך</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-name">רטט בשלט</span>
+        <div class="segmented" role="group" aria-label="רטט בשלט">
+          <button type="button" data-flag="rumble" data-on="0" aria-pressed="true">כבוי</button>
+          <button type="button" data-flag="rumble" data-on="1" aria-pressed="false">פועל</button>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-name">כתוביות</span>
+        <div class="segmented" role="group" aria-label="כתוביות">
+          <button type="button" data-flag="bigCaptions" data-on="0" aria-pressed="true">רגילות</button>
+          <button type="button" data-flag="bigCaptions" data-on="1" aria-pressed="false">גדולות</button>
+        </div>
+      </div>
+      <p class="fineprint">ההגדרות נשמרות בדפדפן הזה. רטט עובד רק בשלט ובדפדפן שתומכים בו.</p>
+      <button class="primary menu-close" id="settingsClose" type="button">חזרה</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="savesMenu" hidden>
+    <div class="sheet saves-sheet">
+      <h2>שמירות</h2>
+      <span class="setting-name">מקומות שמירה</span>
+      <div class="place-rows" id="placeRows"></div>
+      <span class="setting-name">גיבויים של המקום שבשימוש</span>
+      <div class="place-rows" id="backupRows"></div>
+      <span class="setting-name">שמירה מחוץ לדפדפן</span>
+      <div class="menu-pair">
+        <button class="secondary" id="exportBtn" type="button">לייצא את השמירה</button>
+        <button class="secondary" id="copyBtn" type="button">להעתיק את הטקסט</button>
+      </div>
+      <textarea id="saveText" dir="ltr" rows="3" spellcheck="false" aria-label="טקסט השמירה" placeholder="כאן מופיעה שמירה שיוצאה, וכאן מדביקים שמירה כדי לטעון אותה"></textarea>
+      <div class="menu-pair">
+        <button class="secondary" id="importFileBtn" type="button">לקרוא קובץ שמירה</button>
+        <button class="secondary" id="importBtn" type="button">לטעון את הטקסט</button>
+      </div>
+      <input id="importFile" type="file" accept=".json,application/json,text/plain" hidden>
+      <p class="fineprint" id="savesNote" role="status"></p>
+      <button class="primary menu-close" id="savesClose" type="button">חזרה</button>
     </div>
   </div>
 

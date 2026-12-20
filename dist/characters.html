@@ -673,6 +673,22 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .device-setting .segmented button { min-width: 0; padding: 0 10px; font-size: 13.5px; }
 .pad-status { margin-top: -6px; }
 #startScreen .device-setting .segmented button { min-height: 34px; }
+
+/* the settings and the saves screens */
+.menu-pair { display: flex; gap: 8px; }
+.menu-pair > * { flex: 1 1 0; min-width: 0; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .07); border: 1px solid var(--line); direction: ltr; }
+.stepper button { width: 44px; min-height: 40px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .1); color: inherit; cursor: pointer; font-size: 20px; font-weight: 700; }
+.stepper output { min-width: 58px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.saves-sheet { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.place-rows { display: flex; flex-direction: column; gap: 6px; }
+.place-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+.place-row.active { border-color: var(--accent); }
+.place-acts { display: flex; gap: 6px; flex: none; }
+.buy.quiet { background: rgba(255, 255, 255, .1); color: inherit; }
+#saveText { width: 100%; box-sizing: border-box; resize: vertical; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: inherit; padding: 8px; font: 12px/1.4 ui-monospace, monospace; }
+#savesNote.bad { color: #ff9180; }
+:root[data-captions="big"] .caption { font-size: 22px; max-width: min(88vw, 760px); padding: 12px 20px; }
 </style>
 <style>
 /* Character room: the 3D stage fills the screen; title on top, the selected character's card,
