@@ -17,6 +17,7 @@
     #c5-ui .c5card { position:absolute; left:6%; bottom:21%; opacity:0; transform:translateY(10px); transition:opacity .6s, transform .6s; text-shadow:0 2px 14px rgba(0,0,0,.85); }
     [dir="rtl"] #c5-ui .c5card { left:auto; right:6%; text-align:right; }
     #c5-ui .c5card.on { opacity:1; transform:none; }
+    #c5-ui.touch .c5card { bottom:auto; top:27%; } #c5-ui.touch .c5card b { font-size:28px; } #c5-ui.touch .c5card strong { font-size:44px; }
     #c5-ui .c5card b { display:block; font:400 34px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:5px; color:#ffc94a; }
     #c5-ui .c5card strong { display:block; font:400 54px/1.1 'Secular One','Bebas Neue',sans-serif; margin-top:2px; }
     #c5-ui .c5card span { display:block; font:700 17px/1 var(--body, system-ui); letter-spacing:3px; opacity:.8; margin-top:8px; }
@@ -32,6 +33,7 @@
     #c5-ui button.y { background:#ffc94a; color:#1a1208; border-color:#ffc94a; }
     #c5-ui button:disabled, #c5-ui button.off { opacity:.35; }
     #c5-ui .fail:not(.on) button, #c5-ui .cont:not(.on) button, #c5-ui .choice:not(.on) button { pointer-events:none; }
+    #c5-ui.touch .fail button, #c5-ui.touch .cont button { min-height:92px; min-width:220px; font-size:24px; padding:14px 30px; }
     #c5-ui .choice { width:760px; top:56%; border-color:rgba(255,255,255,.3); background:linear-gradient(180deg, rgba(8,8,12,.55), rgba(6,6,10,.78)); }
     #c5-ui .choice.low { top:74%; } #c5-ui .choice .q { font:400 30px/1.2 'Secular One','Bebas Neue',sans-serif; margin:6px 0 4px; }
     #c5-ui .choice .ops { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
