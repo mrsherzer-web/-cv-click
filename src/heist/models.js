@@ -1503,8 +1503,11 @@
     const H = BN.head;
     if (o.beard) { // short full beard: cheeks, jaw, chin and moustache in one shell; lips drawn over it
       const A = Math.PI * 0.45;
-      out.push(headShell(-A, A, 14, (a) => Math.PI * (0.585 - 0.145 * smooth01((Math.abs(a) / A - 0.15) / 0.8)), Math.PI * 0.94, 6, 1.07, o.beard));
-      const s = 1.07, th = Math.acos(clamp((1.566 - 1.615) / (0.112 * s), -1, 1)), pz = headPoint(0, th, s)[2];
+      // o.beardJaw: a trimmed jaw-line beard (clean cheeks, a moustache, sideburns that climb only by the ears)
+      const s = o.beardS || 1.07, top = o.beardJaw ? (a) => { const u = Math.abs(a) / A; return Math.PI * (0.588 + 0.068 * smooth01((u - 0.2) / 0.14) - 0.2 * smooth01((u - 0.7) / 0.28)); } : (a) => Math.PI * (0.585 - 0.145 * smooth01((Math.abs(a) / A - 0.15) / 0.8));
+      out.push(headShell(-A, A, 14, top, Math.PI * 0.94, 6, s, o.beard));
+      if (o.beardFade) out.push(headShell(-A, A, 14, (a) => top(a) - Math.PI * 0.03 * smooth01((Math.abs(a) / A - 0.2) / 0.5), top, 2, 1 + (s - 1) * 0.55, mixHex(o.beard, o.skin, 0.5)));   // a trimmed beard thins out up the cheeks
+      const th = Math.acos(clamp((1.566 - 1.615) / (0.112 * s), -1, 1)), pz = headPoint(0, th, s)[2];
       out.push(sbox(0, 1.566, pz + 0.002, 0.036, 0.011, 0.012, 0x7a463a, H));
     }
     if (o.balaclava) { // full head cover with an eye slit
@@ -3402,10 +3405,12 @@
   //   blendPose('flash', t, 1, 1, 'upper'); setPose('barLean', t, 1) then blendPose('sip', t, 1, 1, 'armR') (new masks
   //   'armR' / 'armL' = just that arm, re-solved from the current spine and head).
   //   HModels.CREW2 { nehorai, dolev } = { name: { he, en }, accent, css, face }; CREW2_KINDS; BAR; LOW; STOOL; GAIT; DICE_RELEASE.
-  const CREW2_KINDS = ['nehorai', 'dolev'];
+  const CREW2_KINDS = ['nehorai', 'dolev', 'erez', 'idoDark']; // chapter 6 adds Erez Por (Gefen's childhood friend) and the other Ido (black suit, a scar, a gold ring)
   const CREW2 = {
     nehorai: { name: { he: 'נהוראי', en: 'Nehorai' }, accent: 0xff8a5c, css: '#ff8a5c', face: 0 },
     dolev: { name: { he: 'דולב', en: 'Dolev' }, accent: 0xb7e36a, css: '#b7e36a', face: 1 },
+    erez: { name: { he: 'ארז', en: 'Erez' }, accent: 0xe0a15a, css: '#e0a15a', face: 2 },
+    idoDark: { name: { he: 'עידו הידנה', en: 'Ido Hidna' }, accent: 0xc9a24a, css: '#c9a24a', face: 3 },
   };
   const BAR = { top: 1.08, edge: 0.15, stoolEdge: 0.28 }, LOW = { seat: 0.36, table: 0.46 }, STOOL = { seat: 0.76, rest: 0.26 };
   const GAIT = { sneak: 1.0, flash: 1.1, carryBag: 1.15 }, DICE_RELEASE = 0.58;
@@ -3424,9 +3429,18 @@
         top: 0x141518, sleeve: 0x141518, fore: skin, pants: 0x8f8a66, thighLow: 0x8f8a66, shin: skin,
         shoes: 0x2a5fa8, sole: 0x2a5fa8, crewNeck: 0x1d1e23, pushed: true, chestLogo: 0x7cc8ee, shortsHem: true, cargo: 0x827d5a,
         watchR: 0x0d0d0f, feet: shoes === 'bare' ? 'bare' : 'flip', flipStrap: 0xe9e6dc, build: 0.97, height: 1.0 };
+    } else if (kind === 'erez') { // chapter 6: short dark crop with faded sides and a short textured fringe, thick dark brows, a short dark beard and moustache; a plain brown tee, dark jeans, white trainers
+      const skin = 0xcf9f7c;
+      o = { skin: skin, hair: 0x17100b, hairStyle: 'c2crop', brows: 0x120c08, browThick: true, beard: 0x2c1e15, stache: 0x2c1e15, beardS: 1.034, beardFade: true, beardJaw: true,
+        top: 0x6e4b31, sleeve: 0x6e4b31, fore: skin, pants: 0x22252c, thighLow: 0x22252c, shin: 0x22252c,
+        shoes: 0xe9e7e1, sole: 0xcfccc4, shortSleeve: true, tee: true, watch: 0x111113, build: 1.03, height: 1.0 };
+    } else if (kind === 'idoDark') { // chapter 6: Ido's own face in a black suit: a scar down the left cheek, a gold ring
+      o = crewOutfit('ido', false);
+      Object.assign(o, { hair: 0x150f0a, brows: 0x150f0a, top: 0x0b0b0d, sleeve: 0x0b0b0d, fore: 0x0b0b0d, pants: 0x0b0b0d, thighLow: 0x0b0b0d, shin: 0x0b0b0d, shoes: 0x060607, sole: 0x18181a,
+        shortSleeve: false, tee: false, emblem: null, emblemMark: null, watch: null, suit: 0xf1efe9, tie: 0x0a0a0c, scar: 0x9c5a4c, ring: 0xd9b44a, build: 1.0, height: 1.01 });
     } else o = crewOutfit(kind, false);
     if (night) { // the house job: dark everyday clothes, beanie, gaiter, gloves, trainers
-      const N = { nehorai: [0x17181c, 0x2b2d32], dolev: [0x141518, 0x38382e], yoav: [0x252b3a, 0x2a2c31], hadar: [0x29302c, 0x1b1c1e], ido: [0x2d3137, 0x1b2030] }[kind]; // [top, trousers]: dark, but everyday
+      const N = { erez: [0x191a1e, 0x22252c], idoDark: [0x0b0b0d, 0x0b0b0d], nehorai: [0x17181c, 0x2b2d32], dolev: [0x141518, 0x38382e], yoav: [0x252b3a, 0x2a2c31], hadar: [0x29302c, 0x1b1c1e], ido: [0x2d3137, 0x1b2030] }[kind]; // [top, trousers]: dark, but everyday
       const hairUnder = o.hairStyle;
       Object.assign(o, { night: true, top: N[0], sleeve: N[0], fore: N[0], pants: N[1], thighLow: N[1], shin: N[1],
         shoes: 0x0e0e10, sole: 0x202023, hands: 0x0e0f11, beanie: kind === 'yoav' ? 0x1a1d26 : 0x16171b, gaiter: 0x1e2025, hairUnder: hairUnder, hairStyle: 'none',
@@ -3484,6 +3498,29 @@
       }
       [-0.045, -0.012, 0.024, 0.052].forEach((x, i) => c2Curl(out, [x, 1.693 - Math.abs(x) * 0.12 + (i % 2) * 0.006, 0.098], 0.021, i % 2 ? hi : o.hair)); // the fringe
     }
+    if (st === 'c2crop') { // a short crop: faded sides and nape, a thicker dark top, a short textured fringe falling onto the forehead
+      const e0 = (a) => Math.PI * (0.25 + 0.11 * smooth01(azw(a) / 0.3));
+      out.push(headShell(0, Math.PI * 2, 24, 0.0, e0, 6, 1.05, o.hair));
+      out.push(headShell(0, Math.PI * 2, 24, e0, (a) => lerp(e0(a), C2_FADE(a), 0.5), 2, 1.022, mixHex(o.hair, o.skin, 0.22)));
+      out.push(headShell(0, Math.PI * 2, 24, (a) => lerp(e0(a), C2_FADE(a), 0.5), C2_FADE, 2, 1.012, mixHex(o.hair, o.skin, 0.5)));
+      out.push(headRim(e0, 1.05, 1.02, o.hair, 24));
+      const r = rng(6161), hi = mixHex(o.hair, 0x4a3524, 0.3);
+      for (let i = 0; i < 22; i++) { // the texture on top: low and small (a crop, not curls)
+        const a = r() * Math.PI * 2, el = Math.acos(1 - r() * 0.34), dx = Math.sin(a) * Math.sin(el), dy = Math.cos(el), dz = Math.cos(a) * Math.sin(el);
+        c2Curl(out, [dx * 0.094, 1.664 + dy * 0.057, dz * 0.104 + 0.003], 0.0085 + r() * 0.0035, i % 5 ? o.hair : hi);
+      }
+      [-0.058, -0.043, -0.028, -0.013, 0.002, 0.017, 0.032, 0.047, 0.06].forEach((x, i) => { // the short straight fringe: a jagged row of locks on the forehead
+        const len = 0.017 + ((i * 7) % 5) * 0.0022, ax = Math.abs(x);
+        out.push(skinned(xf(box(0, 0, 0, 0.0155, len, 0.011, i % 4 === 2 ? hi : o.hair), [x, 1.6965 - len / 2 - ax * ax * 3.2, 0.1035 - ax * ax * 7.5], [0.16, x * 5.2, 0]), H));
+      });
+    }
+    if (o.browThick) [1, -1].forEach((sd) => out.push(skinned(xf(box(0, 0, 0, 0.041, 0.0165, 0.013, o.brows), [sd * 0.0385, 1.6535, 0.1005], [0, sd * 0.16, -sd * 0.07]), H))); // heavy straight brows
+    if (o.stache) { // a short moustache over the lip, its ends running down into the beard
+      const pz = headPoint(0, Math.acos(clamp((1.5795 - 1.615) / 0.112, -1, 1)), 1)[2];
+      out.push(skinned(xf(box(0, 0, 0, 0.05, 0.0095, 0.012, o.stache), [0, 1.5795, pz + 0.003], [0, 0, 0]), H));
+      [1, -1].forEach((sd) => out.push(skinned(xf(box(0, 0, 0, 0.011, 0.024, 0.011, o.stache), [sd * 0.0285, 1.566, pz - 0.0005], [0, sd * 0.3, sd * 0.2]), H)));
+    }
+    if (o.scar) { const m = headAt(1.6, 0.52, 1); out.push(skinned(xf(box(0, 0, 0, 0.0055, 0.062, 0.006, o.scar), [m[0], 1.602, m[2] + 0.0015], [0, 0.52, 0.22]), H)); } // down the left cheek, through the brow line
     if (o.stubble) { // a day's stubble along the jaw and chin, a faint moustache
       const A = Math.PI * 0.47;
       out.push(headShell(-A, A, 14, (a) => Math.PI * (0.705 - 0.2 * smooth01((Math.abs(a) / A - 0.3) / 0.65)), Math.PI * 0.95, 5, 1.012, o.stubble));
@@ -3556,9 +3593,16 @@
       [1, -1].forEach((sd) => out.push(skinned(xf(box(0, 0, 0, 0.012, 0.085, 0.006, o.jacket), [sd * 0.105, 1.11, c2ChestZ(0.105, 1.11) + 0.003], [0, 0, sd * 0.3]), S)));
       out.push(trunk([[0.95, 0.167, 0.108, 0.104], [1.04, 0.161, 0.106, 0.1]], o.top, HP), trunk([[0.943, 0.1685, 0.1095, 0.1055], [0.968, 0.168, 0.1092, 0.1052]], o.jacket, HP));
     }
+    if (o.suit) { // a black suit over a white shirt: the shirt's V, a narrow tie, two lapels, a pocket square
+      [1.4, 1.34, 1.28].forEach((y, i) => out.push(sbox(0, y, c2ChestZ(0, y) + 0.0035, 0.05 - i * 0.014, 0.064, 0.005, o.suit, S)));
+      [1.39, 1.32, 1.25].forEach((y) => out.push(sbox(0, y, c2ChestZ(0, y) + 0.0065, 0.016, 0.075, 0.004, o.tie, S)));
+      [1, -1].forEach((sd) => out.push(skinned(xf(box(0, 0, 0, 0.03, 0.19, 0.006, mixHex(o.top, 0xffffff, 0.06)), [sd * 0.046, 1.335, c2ChestZ(0.046, 1.335) + 0.005], [0, 0, sd * 0.21]), S)));
+      out.push(sbox(0.075, 1.345, c2ChestZ(0.075, 1.345) + 0.004, 0.026, 0.008, 0.004, o.suit, S));
+    }
     [1, -1].forEach((sd) => {
       const F = sd > 0 ? BN.fArmL : BN.fArmR, SH = sd > 0 ? BN.shinL : BN.shinR;
       const e0 = [sd * (BIND.shoulderX + 0.025), BIND.elbowY, -0.005], w0 = [sd * (BIND.shoulderX + 0.035), BIND.wristY, 0.01];
+      if (o.ring && sd < 0) out.push(limb([w0[0], w0[1] - 0.062, w0[2] + 0.012], [w0[0], w0[1] - 0.074, w0[2] + 0.012], 0.0235, 0.0235, 8, o.ring, F, 0.6)); // a wide gold ring on the right hand
       if (o.pushed) out.push(limb(e0, L3(e0, w0, 0.6), 0.05, 0.0465, 7, o.sleeve, F, 0.95), limb(L3(e0, w0, 0.5), L3(e0, w0, 0.64), 0.049, 0.048, 7, o.crewNeck, F, 0.95)); // sleeves pushed up the forearm
       if (o.watchR && sd < 0) { // a chunky black sports watch on the right wrist
         out.push(limb([w0[0], w0[1] + 0.054, w0[2]], [w0[0], w0[1] + 0.02, w0[2]], 0.0405, 0.0395, 8, o.watchR, F, 0.92));
@@ -4067,7 +4111,7 @@
   const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club' };
   const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea };
   const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2 };
-  const LA_CREW = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev'];
+  const LA_CREW = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'erez'];
   const PI_ = Math.PI;
   // looks: [metalness, gloss (roughness = 0.72 - gloss), glow, 0]
   const LL = { leather: [0, 0.32], satin: [0.12, 0.38], silk: [0.04, 0.2], gold: [1, 0.46], steel: [0.9, 0.4], rust: [0.55, 0.12], visor: [0.65, 0.62], patent: [0.1, 0.55], plate: [0.45, 0.42],

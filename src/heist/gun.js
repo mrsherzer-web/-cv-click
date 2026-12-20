@@ -204,9 +204,9 @@
 
   /* ======================================================================= constants (Shared conventions of the spec) */
   const R_ACT = 0.35, H_STAND = 1.8, EYE_STAND = 1.62, H_CROUCH = 1.1, EYE_CROUCH = 1.0, STEP = 0.45, GRAV = 20, SLAB = 0.3;
-  const IDS = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'gefen'];
-  const ACC = { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', gefen: '#ffc94a' };
-  const FACTION = { jackal: { col: 0xd9722c, css: '#ff9a4a' }, cobra: { col: 0x39ff6a, css: '#5dff8a' }, gardener: { col: 0xa05cff, css: '#c08cff' }, enemy: { col: 0xff5a5a, css: '#ff6a6a' } };
+  const IDS = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'gefen', 'erez']; // erez: chapter 6
+  const ACC = { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', gefen: '#ffc94a', erez: '#e0a15a' };
+  const FACTION = { jackal: { col: 0xd9722c, css: '#ff9a4a' }, cobra: { col: 0x39ff6a, css: '#5dff8a' }, gardener: { col: 0xa05cff, css: '#c08cff' }, enemy: { col: 0xff5a5a, css: '#ff6a6a' }, crown: { col: 0xd8dbe6, css: '#e3e6ee' } }; // crown: THE BLACK CROWN (chapter 6)
   const KIND_FACTION = { jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener' };
   const CAP = { high: { enemies: 16, rigs: 44, corpses: 5, parts: 3000, decals: 256, lights: 4, markers: 28 }, med: { enemies: 12, rigs: 26, corpses: 3, parts: 1500, decals: 128, lights: 2, markers: 20 }, low: { enemies: 8, rigs: 16, corpses: 2, parts: 600, decals: 64, lights: 0, markers: 14 } };
 
@@ -235,14 +235,14 @@
   const HAND = ['VESPER 9', 'VESPER 9 x2', 'KITE', 'ARAK-15', 'BRUTUS 12', 'LONGSHOT', 'HAMSA', 'SABABA 40', 'SHOFAR'];
   /* the only loadout table (the bench, the crate and the story read it) */
   const LOADOUT = {
-    start: { yoav: ['LONGSHOT', 'VESPER 9'], hadar: ['BRUTUS 12', 'VESPER 9'], ido: ['KITE', 'VESPER 9'], gefen: ['ARAK-15', 'VESPER 9 x2'], nehorai: ['BRUTUS 12', 'KITE'], dolev: ['KITE', 'VESPER 9'] },
-    crate: { yoav: ['LONGSHOT', 'VESPER 9'], hadar: ['HAMSA', 'BRUTUS 12'], ido: ['KITE', 'VESPER 9'], gefen: ['ARAK-15', 'VESPER 9 x2'], nehorai: ['BRUTUS 12', 'KITE'], dolev: ['SABABA 40', 'VESPER 9'] },
-    frags: { yoav: 2, hadar: 2, ido: 2, gefen: 2, nehorai: 2, dolev: 4 },
+    start: { yoav: ['LONGSHOT', 'VESPER 9'], hadar: ['BRUTUS 12', 'VESPER 9'], ido: ['KITE', 'VESPER 9'], gefen: ['ARAK-15', 'VESPER 9 x2'], nehorai: ['BRUTUS 12', 'KITE'], dolev: ['KITE', 'VESPER 9'], erez: ['ARAK-15', 'BRUTUS 12'] },
+    crate: { yoav: ['LONGSHOT', 'VESPER 9'], hadar: ['HAMSA', 'BRUTUS 12'], ido: ['KITE', 'VESPER 9'], gefen: ['ARAK-15', 'VESPER 9 x2'], nehorai: ['BRUTUS 12', 'KITE'], dolev: ['SABABA 40', 'VESPER 9'], erez: ['ARAK-15', 'BRUTUS 12'] },
+    frags: { yoav: 2, hadar: 2, ido: 2, gefen: 2, nehorai: 2, dolev: 4, erez: 3 },
     unlocked: ['VESPER 9', 'VESPER 9 x2', 'KITE', 'ARAK-15', 'BRUTUS 12', 'LONGSHOT'], crateWeapons: ['HAMSA', 'SABABA 40', 'SHOFAR'], third: 'SHOFAR',
-    hp: { yoav: 100, hadar: 150, ido: 100, gefen: 100, nehorai: 110, dolev: 100 },
+    hp: { yoav: 100, hadar: 150, ido: 100, gefen: 100, nehorai: 110, dolev: 100, erez: 130 },
   };
   /* abilities (X): cd = cooldown s, dur = how long it lasts */
-  const ABIL = { yoav: { cd: 30, dur: 7, icon: 'eye' }, hadar: { cd: 32, dur: 6, icon: 'shield' }, ido: { cd: 34, dur: 4, icon: 'clock' }, gefen: { cd: 28, dur: 12, icon: 'cash' }, nehorai: { cd: 40, dur: 5, icon: 'medic' }, dolev: { cd: 34, dur: 0, icon: 'blast' } };
+  const ABIL = { yoav: { cd: 30, dur: 7, icon: 'eye' }, hadar: { cd: 32, dur: 6, icon: 'shield' }, ido: { cd: 34, dur: 4, icon: 'clock' }, gefen: { cd: 28, dur: 12, icon: 'cash' }, nehorai: { cd: 40, dur: 5, icon: 'medic' }, dolev: { cd: 34, dur: 0, icon: 'blast' }, erez: { cd: 30, dur: 7, icon: 'shield' } };
 
   /* ======================================================================= the Space (HGun.space())
      Axis-aligned boxes / vertical cylinders (walls, cover, glass), floors (slabs 0.3 m thick; ramps), open ledges, links.
@@ -1240,6 +1240,7 @@
     else if (id === 'hadar') { for (const e of S.enemies) { if (!e.alive || !e.ai) continue; if (hyp(e.x - a.x, e.z - a.z) < 34) { e.pinned = ab.dur; if (e.ai.role !== 'heavy' && e.ai.role !== 'boss') e.stag = Math.max(e.stag, 0.3); } } a.dmgBoost = ab.dur; }
     else if (id === 'ido') { S.focusT = ab.dur; SND.ui('slowIn', 0.9); }
     else if (id === 'nehorai') { for (const m of S.members) if ((m.down || m.out) && hyp(m.x - a.x, m.z - a.z) < 30) reviveA(m, a); S.healT = ab.dur; S.healBy = a; }
+    else if (id === 'erez') { for (const e of S.enemies) { if (!e.alive || !e.ai) continue; if (hyp(e.x - a.x, e.z - a.z) < 14) { e.stag = Math.max(e.stag, 1); if (e.ai.role !== 'heavy' && e.ai.role !== 'boss') e.pinned = 2.5; } } a.dmgBoost = ab.dur; } // BREACH (chapter 6)
     else if (id === 'dolev') { const f = aimPoint(a, 16); for (let i = 0; i < 4; i++) { const an = (i - 1.5) * 0.22, c = Math.cos(an), s = Math.sin(an), dx = f[0] - a.x, dz = f[2] - a.z; const pj = throwFrag(a, a.x + dx * c - dz * s, f[1], a.z + dz * c + dx * s, 1.5 + i * 0.16); } }
     a.abCd = ab.cd; a.abOn = ab.dur; SND.ui('abilityOn', 0.9); crewBark(a, 'ab', true); emit('ability', a, { name: id }); return true; }
   // where an actor is aiming, `dist` metres out (or the wall before it)
@@ -1382,7 +1383,7 @@
   }
   function unbindInput() { for (const l of S.listeners) l[0].removeEventListener(l[1], l[2], l[3]); S.listeners.length = 0; }
   // Tab, 1-6 and X never reach the rest of the game while HGun is open (the HCrew switcher would eat them otherwise)
-  function grabKeys() { const P = Input.pressed, k = S.keys; k.tab = false; k.n = 0; k.x = false; if (P.has('Tab')) { k.tab = true; P.delete('Tab'); } for (let i = 1; i <= 6; i++) if (P.has('Digit' + i)) { k.n = i; P.delete('Digit' + i); } if (P.has('KeyX')) { k.x = true; P.delete('KeyX'); } }
+  function grabKeys() { const P = Input.pressed, k = S.keys; k.tab = false; k.n = 0; k.x = false; if (P.has('Tab')) { k.tab = true; P.delete('Tab'); } for (let i = 1; i <= 7; i++) if (P.has('Digit' + i)) { k.n = i; P.delete('Digit' + i); } if (P.has('KeyX')) { k.x = true; P.delete('KeyX'); } }
   function readInput(dt) {
     const I = S.inp, H = S.H; I.mx = I.mz = 0; I.lookX = I.lookY = 0; I.reload = I.nade = I.roll = I.crouch = I.use = I.melee = I.ability = I.shoulder = false; I.next = 0; I.switchTo = null; I.action = null; I.sprint = false; I.useHeld = false;
     const touch = S.touch = !!Input.touchMode, tb = S.tb, k = S.keys;
