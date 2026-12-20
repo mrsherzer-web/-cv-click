@@ -94,7 +94,7 @@
           link = clamp(link + (both ? dt / (this.T.fast ? 1.2 : 8.5) : -dt / 16), 0, 1);
           this.chip('link', t('c5_link'), null, both ? '#7dffb0' : '#ff9f43', link, !both);
           if (!both) { nagT += dt; if (nagT > 9) { nagT = 0; this.say('ido', 'c5_a2', { radio: true }); } } else nagT = 0;
-          if (link >= 1) { phase = 'mark'; this.sfx('select'); this.say('ido', 'c5_a3', { radio: true }); this.obj('c5_o3', ['c5_o3a', 'c5_o3b']); this.btns([{ id: 'mark', label: 'c5_b_mark', keys: ['Space', 'KeyE', 'Enter'], fn: mark }]); }
+          if (link >= 1) { phase = 'mark'; this.sfx('checkpoint'); this.say('ido', 'c5_a3', { radio: true }); this.obj('c5_o3', ['c5_o3a', 'c5_o3b']); this.btns([{ id: 'mark', label: 'c5_b_mark', keys: ['Space', 'KeyE', 'Enter'], fn: mark }]); }
         } else {
           this.chip('link', t('c5_link'), null, '#7dffb0', 1);
           hot = -1; let best = 95;
@@ -195,7 +195,7 @@
       const objs = () => { if (phase === 'los') this.obj('c5_o5', ['c5_o5a']); else if (phase === 'back') this.obj('c5_o5', ['c5_o5a', 'c5_o5b', 'c5_o5c']); else this.obj('c5_o5', ['c5_o5a', 'c5_o5b']); };
       HRide.goal(GAR.x, GAR.z, t('c5_m_garage')); objs();
       if (!stuck) this.chaseOn({ n: 2, kind: 'suv', color: '#141518', label: t('c5_expo'), col: '#c9a0ff', vmax: 24, range: 140, fill: 26, drain: 6, start: 60, heat0: 0.45, calm: 3.5,
-        onFull: () => this.failCard('c5_f_shot', 'c5_f_shotS', () => this.go('run')), onLost: () => { if (phase === 'los') { phase = 'go'; this.chaseOff(); this.sfx('select'); objs(); } } });
+        onFull: () => this.failCard('c5_f_shot', 'c5_f_shotS', () => this.go('run')), onLost: () => { if (phase === 'los') { phase = 'go'; this.chaseOff(); this.sfx('checkpoint'); objs(); } } });
       const call = () => {
         if (called) return; called = true; phase = 'call'; this.park(true); this.cine(true); this.music('creep', 0.6); this.sfx('lockTone'); this.at(0.5, () => this.sfx('lockTone'));
         this.at(this.k(1.1), () => { if (run !== this.run) return; this.phone((c, w, h) => this.hallPic(c, w, h, { old: true, tear: 1, sunny: true }), t('c5_call') + ' · ' + t('c5_seat')); this.sfx('radioChirp');
@@ -343,7 +343,7 @@
         if (!onLine) offT += dt;
         if (!talked && frac > 0.16 && offT < 12 && tt < (this.T.fast ? 1e9 : 170)) { talked = true; F.talk = true; this.persist(); this.lines([['gefen', 'c5_w1'], ['hadar', 'c5_w2'], ['gefen', 'c5_w3'], 0.8, ['yoav', 'c5_w4'], ['gefen', 'c5_w5']]); }
         if (!dusk && frac > 0.72) { dusk = true; this.time('dusk', 140); }
-        if (d < 20 && Math.abs(car.vf) < 7) { arr = true; this.toast('c5_t_studio', '#7dffb0'); this.sfx('select'); this.at(this.k(1.2), () => { if (run === this.run) this.cut(() => this.go('carpet'), 0.6); }); }
+        if (d < 20 && Math.abs(car.vf) < 7) { arr = true; this.toast('c5_t_studio', '#7dffb0'); this.sfx('checkpoint'); this.at(this.k(1.2), () => { if (run === this.run) this.cut(() => this.go('carpet'), 0.6); }); }
       };
       const win = () => { this.winFn = win; try { HRide.reset({ x: STU.x, z: STU.z + 12, h: PI }); } catch (e) {} }; this.winFn = win;
       this.info = () => ({ talked, dusk, arr, d: this.car() ? Math.round(Math.hypot(this.car().x - STU.x, this.car().z - STU.z)) : null });

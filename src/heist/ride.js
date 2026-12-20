@@ -1467,7 +1467,7 @@
     // markers: the technical (with its health), the goal (garage / tunnel)
     let i = 0; if (S.techE && S.techE.alive) { const e = S.techE, pj = project(e.car.x, e.car.y + 3.2, e.car.z); setMark(i++, 'foe' + (pj.on ? '' : ' edge'), pj.x, pj.y, tx('rd_m_tech'), clamp(e.hp / e.hp0, 0, 1)); }
     const gm = S.mode === 'cruise' ? S.goalMk : (S.phase === 'tunnel' ? S.tunMk : null);
-    if (gm && !S.script.arrived) { const d = hyp(gm.x - c.x, gm.z - c.z); if (d < 600) { const pj = project(gm.x, gY(gm.x, gm.z) + 4, gm.z); setMark(i++, 'goal' + (pj.on ? '' : ' edge'), pj.x, pj.y, (S.goalLabel || tx(S.mode === 'cruise' ? 'rd_m_garage' : 'rd_m_tunnel')) + ' · ' + tx('rd_dist', { n: Math.round(d) }), null); } }
+    if (gm && !S.script.arrived && !S.noGoal) { const d = hyp(gm.x - c.x, gm.z - c.z); if (d < 600) { const pj = project(gm.x, gY(gm.x, gm.z) + 4, gm.z); setMark(i++, 'goal' + (pj.on ? '' : ' edge'), pj.x, pj.y, (S.goalLabel || tx(S.mode === 'cruise' ? 'rd_m_garage' : 'rd_m_tunnel')) + ' · ' + tx('rd_dist', { n: Math.round(d) }), null); } }
     for (; i < HUD.marks.length; i++) { const m = HUD.marks[i]; if (m.c.on) { m.c.on = false; m.el.style.display = 'none'; } }
     mapTick(dt);
   }
@@ -1478,10 +1478,10 @@
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, sz, sz); try { if (S.world.minimap) S.world.minimap(g, { x: c.x, z: c.z, r: R, heading: h, size: sz }); } catch (e) {}
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(8,10,12,.2)'; g.fillRect(0, 0, sz, sz);
     const P = S.mode === 'cruise' ? S.cline : S.path, s0 = S.pathS; g.strokeStyle = S.mode === 'cruise' ? '#ffd23a' : 'rgba(120,200,255,.8)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); let first = true;
-    for (let s = Math.max(0, s0 - 30); s < Math.min(P.len, s0 + R * 1.3); s += 8) { P.at(s, _ap2); const dx = _ap2.x - c.x, dz = _ap2.z - c.z, bx = sz / 2 + (dx * ct - dz * st) * k, by = sz / 2 + (dx * st + dz * ct) * k; if (first) { g.moveTo(bx, by); first = false; } else g.lineTo(bx, by); } g.stroke();
+    for (let s = Math.max(0, s0 - 30); s < Math.min(P.len, s0 + R * 1.3); s += 8) { P.at(s, _ap2); const dx = _ap2.x - c.x, dz = _ap2.z - c.z, bx = sz / 2 + (dx * ct - dz * st) * k, by = sz / 2 + (dx * st + dz * ct) * k; if (first) { g.moveTo(bx, by); first = false; } else g.lineTo(bx, by); } if (!S.noGoal) g.stroke();
     const blip = (x, z, col, r) => { const dx = x - c.x, dz = z - c.z; let bx = (dx * ct - dz * st) * k, by = (dx * st + dz * ct) * k; const l = hyp(bx, by), mx = sz / 2 - 6; if (l > mx) { bx *= mx / l; by *= mx / l; } g.fillStyle = col; g.beginPath(); g.arc(sz / 2 + bx, sz / 2 + by, r, 0, TAU); g.fill(); };
     if (S.mode === 'wash') { for (const e of S.foes) if (e.alive) blip(e.car.x, e.car.z, e.kind === 'tech' ? '#ff2a1a' : '#ff7a5a', e.kind === 'tech' ? 5 : 3.5); blip(wX(WZ.tun0), WZ.tun0, '#ffd23a', 4); }
-    else blip(S.goalMk.x, S.goalMk.z, '#ffd23a', 5);
+    else if (!S.noGoal) blip(S.goalMk.x, S.goalMk.z, '#ffd23a', 5);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(sz / 2, sz / 2 - 8); g.lineTo(sz / 2 + 5.5, sz / 2 + 6); g.lineTo(sz / 2, sz / 2 + 3); g.lineTo(sz / 2 - 5.5, sz / 2 + 6); g.closePath(); g.fill();
   }
   const NAMES = { yoav: ['יואב', 'Yoav'], hadar: ['הדר', 'Hadar'], ido: ['עידו', 'Ido'], gefen: ['גפן', 'Gefen'], nehorai: ['נהוראי', 'Nehorai'], dolev: ['דולב', 'Dolev'], sunny: ['סאני', 'Sunny'] };
@@ -1546,8 +1546,8 @@
     return true;
   };
   const _noBtn = [];
-  // (chapter 5) HRide.goal(x, z): move the goal and its minimap marker during a drive
-  HRide.goal = function (x, z, label) { if (!S) return; S.goal = { x, z }; S.goalMk = { x, z }; if (label !== undefined) S.goalLabel = label || null; };
+  // (chapter 5) HRide.goal(x, z, label): move the goal and its minimap marker during a drive; goal(null): no goal, no yellow line (the open city)
+  HRide.goal = function (x, z, label) { if (!S) return; if (x == null) { S.noGoal = true; return; } S.noGoal = false; S.goal = { x, z }; S.goalMk = { x, z }; if (label !== undefined) S.goalLabel = label || null; };
   // E: in the van, the radio's knob (WASH FM -> KOYOTE 88.3 -> off -> ...); in the pickup, "Yoav, take him" (a called shot, 6 s between)
   const RADIO = ['la_day', 'la_fight', null];
   function useAction() {

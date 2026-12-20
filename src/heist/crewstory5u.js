@@ -161,7 +161,7 @@
       if (mv) { const n = st.opts.length; st.focus = st.focus < 0 ? (mv > 0 ? 0 : n - 1) : (st.focus + (document.dir === 'rtl' ? -mv : mv) + n) % n; st.opts.forEach((o, i) => o.el.classList.toggle('f', i === st.focus)); }
       if (P.has('Enter') || P.has('Space')) { P.delete('Enter'); P.delete('Space'); if (st.focus >= 0) this.choicePick(st.opts[st.focus]); }
     },
-    choicePick(it) { const st = this.chO; if (!st || !it || this.failing) return; this.chO = null; if (this.$) this.$.choice.classList.remove('on'); this.sfx('select'); try { st.cb(it.id); } catch (e) { console.error(e); } },
+    choicePick(it) { const st = this.chO; if (!st || !it || this.failing) return; this.chO = null; if (this.$) this.$.choice.classList.remove('on'); this.sfx('ui'); try { st.cb(it.id); } catch (e) { console.error(e); } },
     choiceOff() { this.chO = null; if (this.$) this.$.choice.classList.remove('on'); },
 
     /* ---- chips: a label over a value and / or a meter */
