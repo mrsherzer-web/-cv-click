@@ -120,25 +120,28 @@
       // the ramp as ground: the landing (level with the deck) and the slope, both from the foot up
       S.ramps.push({ on: true, x: RF.x, z: RF.z, dx: -RD.x, dz: -RD.z, len: 54, w: 8.4, y: 0, hgt: DECK_Y, curve: 1 }, { on: true, x: RP.x, z: RP.z, dx: -RD.x, dz: -RD.z, len: 11, w: 8.4, y: DECK_Y, hgt: 0, curve: 1 });
       this.portWalls(P);
-      let phase = from === 'deck' ? 'ramp' : from === 'load' ? 'toLP' : 'fork', clock = F.clock === undefined || from === 'deck' ? 540 : F.clock, late = from === 'deck' ? false : !!F.late, picked = null, armK = late ? 1 : 0, said = {}, seaT = 0, riverT = 0;
-      if (from === 'deck') { F.late = false; F.route = null; }
+      let saidLate = false;
+      let phase = from === 'deck' ? 'ramp' : from === 'load' ? 'toLP' : 'fork', clock = F.clock === undefined ? 540 : F.clock, late = !!F.late, picked = null, armK = late ? 1 : 0, said = {}, seaT = 0, riverT = 0;
+      if (from === 'deck') F.route = null;      // a retry or a load on the deck keeps the customs clock and the late state (a new game starts with empty flags)
+      if (late && P.gateCol) P.gateCol.on = true;      // a late state that came back from a save or a retry: the main gate is shut, the bypass is the way
+      const sideX = (SIDE.x0 + SIDE.x1) / 2;
       const objs = () => {
-        if (phase === 'ramp') this.obj('c5_o1', ['c5_o1a']); else if (phase === 'toLP') this.obj('c5_o1', ['c5_o1a', 'c5_o1b']); else if (phase === 'toGate') this.obj('c5_o1', ['c5_o1a', 'c5_o1b', late ? 'c5_o1d' : 'c5_o1c']);
+        if (phase === 'ramp') this.obj('c5_o1', late ? [{ t: 'c5_o1a', cur: true }, { t: 'c5_o1e' }] : ['c5_o1a']); else if (phase === 'toLP') this.obj('c5_o1', late ? [{ t: 'c5_o1a', done: true }, { t: 'c5_o1b', cur: true }, { t: 'c5_o1e' }] : ['c5_o1a', 'c5_o1b']); else if (phase === 'toGate') this.obj('c5_o1', ['c5_o1a', 'c5_o1b', late ? 'c5_o1d' : 'c5_o1c']);
         else if (phase === 'fork') this.obj('c5_o2', picked ? ['c5_o2a', 'c5_o2b'] : ['c5_o2a']);
       };
       const goal = () => { if (phase === 'ramp' || phase === 'toLP') HRide.goal(LP.x, LP.z, t('c5_m_load')); else if (phase === 'toGate') HRide.goal(late ? (SIDE.x0 + SIDE.x1) / 2 : LANE, GATE_Z - 6, t(late ? 'c5_m_side' : 'c5_m_gate')); else HRide.goal(620, picked === 'B' ? 2640 : 2540, t('c5_m_river')); };
-      const lateNow = () => { if (late) return; late = true; F.late = true; this.persist(); this.toast('c5_t_late', '#ff6b5c'); this.sfx('shipHorn', { duration: 1.6 }); if (P.gateCol) P.gateCol.on = true; this.lines([['sunny', 'c5_g_late', { radio: true }], ['sunny', 'c5_g_late2', { radio: true }]]); objs(); goal(); };
+      const lateNow = () => { if (late) return; late = true; saidLate = true; clock = 0; F.late = true; F.clock = 0; this.persist(); this.toast('c5_t_late', '#ff6b5c'); this.sfx('shipHorn', { duration: 1.6 }); if (P.gateCol) P.gateCol.on = true; this.lines([['sunny', 'c5_g_late', { radio: true }], ['sunny', 'c5_g_late2', { radio: true }]]); objs(); goal(); };
       const startChase = () => {
         phase = 'fork'; this.step = 'chase'; this.chipDel('customs'); F.clock = clock; this.persist();
-        this.music('la_chase', 2); this.card(2, 4.5); objs(); goal();
+        this.music('la_chase', 2); this.card(2, 4.5); this.label(2, null); objs(); goal();
         this.at(this.k(1.2), () => { if (run === this.run) this.say('hadar', 'c5_r0'); });
         // the Director's camera trucks pull out after the van; a patrol car too when customs were late
         this.chaseOn({ n: 2, kind: 'suv', color: '#141518', label: t('c5_expo'), col: '#c9a0ff', vmax: 21, range: 130, fill: 34, drain: 7, start: 70, heat0: 0.1, calm: 1e9,
           onFull: () => this.failCard('c5_f_shot', 'c5_f_shotS', () => this.go('chase')) });
-        if (late && this.chase) { const car = this.car(), r = this.veh('police', null, car.x + 4, car.z + 95, car.h, {}); if (r) this.chase.list.push({ rig: r, x: car.x + 4, z: car.z + 95, h: car.h, v: 10, ti: 0, sees: false, sirT: 0, lost: 0 }); this.chase.o.siren = true; }
+        if (late && this.chase) { const car = this.car(), r = this.veh('police', null, car.x + 4, car.z + 95, car.h, {}); if (r) this.chase.list.push({ rig: r, x: car.x + 4, z: car.z + 95, h: car.h, v: 10, ti: 0, sees: false, sirT: 0, lost: 0, police: true }); this.chase.o.siren = true; }
       };
       const loading = () => {
-        phase = 'loading'; this.step = 'load'; this.cp = 'load'; this.save.cp = 'load'; F.clock = clock; this.persist();
+        phase = 'loading'; this.step = 'load'; this.cp = 'load'; this.save.cp = 'load'; F.clock = clock; this.persist(); this.label(2, null);
         this.park(true); this.cine(true); this.obj('', []);
         const car = this.car(), bx = car.x + 5.2, bz = car.z + 0.4;     // the van's back doors (it stands heading west)
         try { HRide.setCrew({ driver: { id: 'yoav', rig: this.rig('yoav') }, pax: [{ id: 'hadar', rig: this.rig('hadar') }] }); } catch (e) { console.error(e); }
@@ -153,6 +156,7 @@
           try { HRide.setCrew({ driver: { id: 'yoav', rig: this.rig('yoav') }, pax: ['hadar', 'gefen', 'nehorai', 'dolev'].map(id => ({ id, rig: this.rig(id) })) }); } catch (e) { console.error(e); }
           if (P.heli) P.heli.group.visible = false; P.heliUp = 0;
           this.cine(false); try { HRide.cam(null); } catch (e) {} this.park(false); phase = 'toGate'; objs(); goal();
+          if (late && !saidLate) { saidLate = true; this.toast('c5_t_late', '#ff6b5c'); this.say('sunny', 'c5_g_late', { radio: true }); }
         };
         this.skipFn = () => { this.cutLines(); this.moves = []; end(); };
         this.lines([0.4,
@@ -171,8 +175,9 @@
         if (this.failing || phase === 'loading' || phase === 'done') return;
         // the customs clock runs in game time only: nine minutes on the dial, six times faster than the wall
         if (phase === 'ramp' || phase === 'toLP' || phase === 'toGate') {
-          if (!late) { clock = Math.max(0, clock - dt * 6); if (clock <= 0) lateNow(); }
-          this.chip('customs', t('c5_customs'), this.ltr(this.clock(clock)), late ? '#ff6b5c' : clock < 120 ? '#ffb35c' : '#fff', null, late || clock < 120);
+          if (!late) { clock = Math.max(0, clock - dt * 6); F.clock = clock; if (clock <= 0) lateNow(); }
+          this.chip('customs', t('c5_customs'), late ? t('c5_customs_on') : this.ltr(this.clock(clock)), late ? '#ff6b5c' : clock < 120 ? '#ffb35c' : '#fff', null, late || clock < 120);
+          this.label(2, late && phase !== 'toGate' ? this.toScreen(sideX, 7, GATE_Z) : null, t('c5_m_side2'), '#7dffb0');
           armK = clamp(late ? armK + dt * 0.8 : 1 - clock / 40, 0, 1); if (P.arm) P.arm.rotation.z = 1.35 * (1 - armK);
         }
         // off the ramp's side and into the harbour
@@ -202,7 +207,7 @@
         else if (phase === 'fork') HRide.reset({ x: 570, z: 2540, h: PI / 2, speed: 8 });
       };
       this.winFn = win;
-      this.info = () => ({ phase, clock: Math.round(clock), late, picked });
+      this.info = () => ({ phase, clock: Math.round(clock * 10) / 10, late, picked, gate: !!(P.gateCol && P.gateCol.on), cops: this.chase ? this.chase.list.filter(c => c.police).length : 0 });
       if (from === 'load') this.at(0.3, loading); else if (from === 'chase') this.at(0.2, startChase);
     },
   });

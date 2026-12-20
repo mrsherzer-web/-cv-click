@@ -64,12 +64,16 @@
       HAI.maxTraffic = 0; HAI.patrols = 0;
       const c = H.camera; this.cam0 = c ? { near: c.near, far: c.far, fov: c.fov } : null;
       this.ui();
+      this._bg = () => { try { if (this.active && this.H && !this.H.paused && this.H.pause) this.H.pause(); } catch (e) {} };
+      this._bgV = () => { if (document.hidden) this._bg(); };
+      window.addEventListener('pagehide', this._bg); document.addEventListener('freeze', this._bg); document.addEventListener('visibilitychange', this._bgV);
       if (HHud.el) HHud.el.classList.add('c5-on');
       this.black(); HHud.fade(1, 0);
       this.syncT();
       const want = H.opts && H.opts.cp, saved = this.load();
       if (want && (CPS.indexOf(want) >= 0 || this.STEPS[want])) {
         this.setSave(saved || this.fresh()); if (H.opts.choice === 'A' || H.opts.choice === 'B') this.save.choice = H.opts.choice; if (H.opts.flags) Object.assign(this.save.flags, H.opts.flags);
+        if (!this.save.choice && ['escape', 'villa', 'end'].indexOf(CP_STEP[want] || want) >= 0) this.save.choice = 'A';
         this.go(CP_STEP[want] || want); return;
       }
       if (free) { this.setSave(saved || this.fresh()); this.go('world'); return; }
@@ -95,6 +99,7 @@
       this.$ = null;
       const r = document.getElementById('hresults'); if (r && r.classList.contains('c5-res')) r.remove();
       this.lookOn(false);
+      if (this._bg) { window.removeEventListener('pagehide', this._bg); document.removeEventListener('freeze', this._bg); document.removeEventListener('visibilitychange', this._bgV); this._bg = this._bgV = null; }
       this.hold = null; this.mapI = null; this.roomI = null; this.mod = null;
       this.active = false; this.H = null;
     },
@@ -115,6 +120,7 @@
       if (who === 'titan') { who = 'director'; o.name = t('c5_n_titan'); o.color = '#b48cff'; }
       else if (who === 'off') { who = 'director'; o.name = t('c5_n_off'); o.color = '#d8d8d8'; }
       else if (who === 'news') { who = 'dj'; o.name = t('c5_n_news'); o.color = '#9fd0ff'; o.radio = true; }
+      else if (who === 'msg') { who = 'director'; o.name = HLAKit.CAST.director.name[LANG === 'he' ? 'he' : 'en'] + ' · ' + t('c5_n_msg'); o.color = '#7dffb0'; }
       else if (who === 'film') { who = 'director'; o.name = HLAKit.CAST.director.name[LANG === 'he' ? 'he' : 'en'] + ' · ' + t('c5_n_film'); o.pa = true; }
       try { return HLAKit.say(who, t(key), o) || 0; } catch (e) { console.error(e); return 0; }
     },
@@ -156,7 +162,9 @@
     persist() { if (!this.save || this.step === 'world' || this.ended) return; this.persistT = this.playT; ls.set(KEY_CP, JSON.stringify(this.save)); },
     setChoice(c) { if (c !== 'A' && c !== 'B') return; this.save.choice = c; ls.set(KEY_CHOICE, c); this.persist(); },
     done() { let d = null; try { d = JSON.parse(ls.get(KEY_DONE) || 'null'); } catch (e) { d = null; } return d && typeof d === 'object' ? d : {}; },
-    savedLabel() { const s = this.load(); return s && CPS.indexOf(s.cp) > 0 ? t('c5_cp_' + s.cp) : ''; },
+    cpName(s) { return s && s.cp === 'garage' && s.flags && s.flags.roam ? 'roam' : s ? s.cp : ''; },
+    resumeStep(s) { return this.cpName(s) === 'roam' ? 'roam' : CP_STEP[s.cp]; },
+    savedLabel() { const s = this.load(); return s && CPS.indexOf(s.cp) > 0 ? t('c5_cp_' + this.cpName(s)) : ''; },
 
     /* ======================================================================= the step machine */
     onLeave(fn) { this.cleanups.push(fn); },
@@ -195,14 +203,14 @@
       this.failGo = go; this.at(this.k(3.2), go);
     },
     contCard() {
-      const $ = this.$, s = this.save; if (!$) { this.go(CP_STEP[s.cp]); return; }
+      const $ = this.$, s = this.save; if (!$) { this.go(this.resumeStep(s)); return; }
       this.black(); this.clearHud(); HHud.fade(0, 0);
-      $.contS.textContent = t('c5_cp_' + s.cp); $.cont.classList.add('on'); this.contOn = true;
+      $.contS.textContent = t('c5_cp_' + this.cpName(s)); $.cont.classList.add('on'); this.contOn = true;
       setTimeout(() => { try { if (this.$ && this.contOn) this.$.contY.focus(); } catch (e) {} }, 60);
     },
     cont(yes) {
       if (!this.contOn || !this.$) return; this.contOn = false; this.$.cont.classList.remove('on'); HHud.fade(1, 0);
-      if (yes) this.go(CP_STEP[this.save.cp]); else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('deck'); }
+      if (yes) this.go(this.resumeStep(this.save)); else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('deck'); }
     },
 
     /* ======================================================================= per frame */
@@ -407,7 +415,7 @@
       for (let i = 0; i < (o.n || 2); i++) {
         const back = (o.start || 45) + i * 16, x = car.x - fx * back + (i % 2 ? 3 : -3) * fz, z = car.z - fz * back - (i % 2 ? 3 : -3) * fx;
         const rig = this.veh(o.kind || 'suv', o.color || '#1c1d22', x, z, car.h, { seed: 3 + i }); if (!rig) continue;
-        ch.list.push({ rig, x, z, h: car.h, v: 12, ti: 0, sees: false, sirT: i * 0.37, lost: 0 });
+        ch.list.push({ rig, x, z, h: car.h, v: 12, ti: 0, sees: false, sirT: i * 0.37, lost: 0, police: o.kind === 'police' });
       }
       // the trail starts behind the van so the pursuers have something to follow at once
       for (let d = (o.start || 45) + 40; d >= 0; d -= 6) ch.trail.push([car.x - fx * d, car.z - fz * d]);

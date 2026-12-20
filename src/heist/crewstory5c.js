@@ -137,17 +137,30 @@
       const BK = { x: -0.42, y: 0.455, z: -0.875 };
       this.box(0.13, 0.1, 0.035, 0, BK.x, BK.y - 0.05, BK.z, { mat: this.mat('#8f969e', { rough: 0.35, metal: 0.8 }) });
       const led = this.box(0.03, 0.03, 0.02, 0, BK.x, BK.y - 0.015, BK.z + 0.02, { mat: this.mat('#300', { emissive: '#ff2a1a', glow: 0 }) }); const ledL = this.lamp(0xff2a1a, 0, 1.6, BK.x, BK.y, BK.z + 0.12);
-      // the crates: each slides with the turns between its two places; c0 hides the buckle until the second turn
+      // the crates: each slides with the turns between its two places; c0 (with c4 on top) hides the buckle.
+      // Hadar does not wait for the driver: she can shove the crate she looks at (a key / a button), and the hiding pair stays aside.
       const crates = [{ x0: -0.44, x1: 0.34, z: -0.55, s: 0.62 }, { x0: 0.5, x1: 0.72, z: -0.5, s: 0.5 }, { x0: -0.72, x1: -0.3, z: 0.25, s: 0.46 }, { x0: 0.2, x1: 0.7, z: 0.35, s: 0.42 }, { x0: -0.2, x1: 0.42, z: -0.52, s: 0.4, y: 0.62 }];
-      for (let i = 0; i < crates.length; i++) { const c = crates[i]; let g = null; try { g = HLAKit.prop('crate', { s: c.s, seed: 3 + i }); this.own(g); } catch (e) { g = this.box(c.s, c.s, c.s, '#b08a58', 0, 0, 0); } g.position.set(c.x0, c.y || 0, c.z); g.rotation.y = (i * 0.7) % 0.5 - 0.2; c.g = g; c.x = c.x0; }
+      for (let i = 0; i < crates.length; i++) { const c = crates[i]; let g = null; try { g = HLAKit.prop('crate', { s: c.s, seed: 3 + i }); this.own(g); } catch (e) { g = this.box(c.s, c.s, c.s, '#b08a58', 0, 0, 0); } g.position.set(c.x0, c.y || 0, c.z); g.rotation.y = (i * 0.7) % 0.5 - 0.2; c.g = g; c.x = c.x0; c.p = 0; c.pk = 0; c.sc = g.scale.x; }
       this.put('gefen', 0.72, 0, 1.25, PI, 'sit'); this.put('nehorai', -0.72, 0, 1.3, PI, 'sit');
       // the camera truck at the right window, when it comes
       const truck = this.box(0.5, 2.6, 5, '#101114', -2.1, -0.4, -9); const lens = this.cyl(0.16, 0.3, '#0a0a0c', -1.72, 1.02, -9, { rz: PI / 2, parent: null }); lens.visible = truck.visible = false;
       const aim = { yaw: PI, pitch: -0.25, y0: PI - 1.25, y1: PI + 1.25, p0: -0.8, p1: 0.35, rate: 1.15 }, EYE = [0, 1.18, 1.35];
-      let tt = 0, sh = 0, shT = 0, turnN = 0, turnT = 2.2, speakT = 0, nextSay = 3.0, sayN = 0, phase = 'search', hot = false, pulled = false, tk = 0, miss = 0, tz = -9, done = false, roll = 0, barT = 0;
+      let tt = 0, sh = 0, shT = 0, turnN = 0, turnT = 2.2, speakT = 0, nextSay = 3.0, sayN = 0, phase = 'search', hot = false, pulled = false, tk = 0, miss = 0, tz = -9, done = false, roll = 0, barT = 0, aimed = -1, shoves = 0;
+      // the road behind the scene: the bridge (route A) is nearly straight, so the turns alone never clear the buckle there; the lower road (route B) weaves
+      const weave = F.route === 'B', AMP = weave ? 1 : 0.35; const O4A = weave ? 'c5_o4a' : 'c5_o4a2';
+      const stack = i => (i === 0 || i === 4 ? [0, 4] : [i]);
+      const pickCrate = () => {      // the nearest crate under the reticle (a ray against each crate's box)
+        const cp = Math.cos(aim.pitch), dx = Math.sin(aim.yaw) * cp, dy = Math.sin(aim.pitch), dz = Math.cos(aim.yaw) * cp; let best = -1, bt = 1e9;
+        for (let i = 0; i < crates.length; i++) { const c = crates[i], h = c.s / 2 + 0.03, mn = [c.x - h, (c.y || 0) - 0.03, c.z - h], mx = [c.x + h, (c.y || 0) + c.s + 0.03, c.z + h], o = EYE, d = [dx, dy, dz]; let t0 = 0, t1 = 1e9, ok = true;
+          for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1e-6) { if (o[k] < mn[k] || o[k] > mx[k]) { ok = false; break; } } else { let a = (mn[k] - o[k]) / d[k], b = (mx[k] - o[k]) / d[k]; if (a > b) { const q = a; a = b; b = q; } t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) { ok = false; break; } } }
+          if (ok && t0 < bt) { bt = t0; best = i; } }
+        return best;
+      };
+      const canShove = i => i >= 0 && !(stack(i).length > 1 && crates[0].p);     // the hiding pair moves once and stays
+      const shove = i => { if (done || phase !== 'search' || !canShove(i)) return; const on = stack(i).length > 1 ? 1 : (crates[i].p ? 0 : 1); for (const j of stack(i)) crates[j].p = on; shoves++; this.sfx('metalGroan', { duration: 0.5, vol: 0.45 }); this.sfx('hitMetal', { vol: 0.3 }); };
       const uncovered = () => Math.abs(crates[0].x - BK.x) > 0.36 && Math.abs(crates[4].x - BK.x) > 0.3;
       this.sticks = true; this.lookOn(true); this.reticle(true, false);
-      this.obj('c5_o4', ['c5_o4a']); this.tipLine(t(Input.touchMode ? 'c5_h_lookT' : 'c5_h_look'));
+      this.obj('c5_o4', [O4A]); this.tipLine(t(Input.touchMode ? 'c5_h_cargoT' : 'c5_h_cargo'));
       const end = how => {
         if (done) return; done = true; F.buckle = how; this.persist(); this.btns(null); this.barHide(); this.reticle(false);
         if (how === 'stuck') { this.sfx('hookClunk'); this.say('hadar', 'c5_k6'); } else { this.sfx('shellTink'); this.say('hadar', 'c5_k7'); }
@@ -155,21 +168,24 @@
       };
       const stick = () => { if (done || phase !== 'truck') return; if (Math.abs(tk - 0.5) < 0.13) end('stuck'); else { miss++; this.sfx('hitMetal'); if (miss >= 3) end('thrown'); } };
       const pull = () => {
-        if (pulled || !hot) return; pulled = true; phase = 'pulled'; this.btns(null); this.sfx('hookClunk'); led.material.emissiveIntensity = 3; ledL.intensity = 1.2;
+        if (pulled || !hot) return; pulled = true; phase = 'pulled'; this.sfx('hookClunk'); this.tipLine('');
+        const thr = { id: 'throw', label: 'c5_b_throw', keys: ['KeyQ', 'KeyX'], fn: () => end('thrown'), alt: true }; this.btns([thr], true); led.material.emissiveIntensity = 3; ledL.intensity = 1.2;
         const d = this.say('director', 'c5_k4', { pa: true });
-        this.at(Math.min(1.5, Math.max(0.7, d * 0.7)), () => { if (run !== this.run) return; try { HLAKit.sayClear(); } catch (e) {} led.material.emissiveIntensity = 0; ledL.intensity = 0; this.sfx('click'); this.music(undefined, 0); });
-        this.at(this.k(3.0), () => { if (run !== this.run) return; this.say('yoav', 'c5_k5'); phase = 'truck'; truck.visible = lens.visible = true; this.obj('c5_o4', ['c5_o4a', 'c5_o4b', 'c5_o4c']); this.barShow(0.37, 0.63);
+        this.at(Math.min(1.5, Math.max(0.7, d * 0.7)), () => { if (run !== this.run) return; try { if (!done) HLAKit.sayClear(); } catch (e) {} led.material.emissiveIntensity = 0; ledL.intensity = 0; this.sfx('click'); this.music(undefined, 0); });
+        this.at(this.k(3.0), () => { if (run !== this.run || done) return; this.say('yoav', 'c5_k5'); phase = 'truck'; truck.visible = lens.visible = true; this.obj('c5_o4', [O4A, 'c5_o4b', 'c5_o4c']); this.barShow(0.37, 0.63);
           this.btns([{ id: 'stick', label: 'c5_b_stick', keys: ['Space', 'KeyE', 'Enter'], fn: stick }, { id: 'throw', label: 'c5_b_throw', keys: ['KeyQ', 'KeyX'], fn: () => end('thrown'), alt: true }], true); });
       };
-      this.btns([{ id: 'pull', label: 'c5_b_pull', keys: ['Space', 'KeyE', 'Enter'], fn: pull, off: true }]);
+      this.btns([{ id: 'pull', label: 'c5_b_pull', keys: ['Space', 'KeyE', 'Enter'], fn: pull, off: true }, { id: 'move', label: 'c5_b_move', keys: ['KeyF', 'KeyR'], fn: () => shove(aimed), alt: true, off: true }]);
+      if (this.T.bot) { crates[0].p = crates[4].p = 1; }
       this.at(this.k(0.5), () => { if (run === this.run) this.say('hadar', 'c5_k1'); });
       this.camFn = (dt, c) => { const cp = Math.cos(aim.pitch); this.putCam(c, EYE, [EYE[0] + Math.sin(aim.yaw) * cp * 4, EYE[1] + Math.sin(aim.pitch) * 4, EYE[2] + Math.cos(aim.yaw) * cp * 4], 64); c.rotateZ(roll); };
       this.sceneTick = dt => {
         tt += dt; this.rigsTick(dt);
         // the road: a turn every few seconds; everything loose slides, the light swings through the back windows
-        turnT -= dt; if (turnT <= 0) { turnN++; shT = turnN % 2 ? -1 : 1; turnT = 3.6 + (turnN % 3) * 0.7; this.sfx('metalGroan', { duration: 0.8, vol: 0.35 }); }
+        turnT -= dt; if (turnT <= 0) { turnN++; shT = (turnN % 2 ? -1 : 1) * AMP; turnT = (weave ? 3.6 : 5.2) + (turnN % 3) * 0.7; this.sfx('metalGroan', { duration: 0.8, vol: weave ? 0.35 : 0.2 }); }
         const o = sh; sh += clamp(shT - sh, -dt * 1.15, dt * 1.15); roll += ((sh - o) / Math.max(dt, 1e-3) * 0.05 - roll) * Math.min(1, dt * 5);
-        for (let i = 0; i < crates.length; i++) { const c = crates[i], k = i === 0 || i === 4 ? ease(clamp(sh * 1.2, 0, 1)) : ease(clamp((sh + 1) / 2 * 1.1 - i * 0.03, 0, 1)); c.x = lerp(c.x0, c.x1, k); c.g.position.x = c.x; c.g.rotation.z = (sh - o) * 0.6; }
+        for (let i = 0; i < crates.length; i++) { const c = crates[i]; c.pk += clamp(c.p - c.pk, -dt * 2.6, dt * 2.6); const hide = i === 0 || i === 4, k0 = hide ? ease(clamp(sh * 1.2, 0, 1)) : ease(clamp((sh + 1) / 2 * 1.1 - i * 0.03, 0, 1)), pe = ease(c.pk), k = hide ? Math.max(k0, pe) : lerp(k0, 1 - k0, pe);
+          c.x = lerp(c.x0, c.x1, k); c.g.position.x = c.x; c.g.rotation.z = (sh - o) * 0.6; c.g.scale.setScalar(c.sc * (phase === 'search' && stack(aimed).indexOf(i) >= 0 && canShove(aimed) ? 1.045 : 1)); }
         sweep.position.x = Math.sin(tt * 0.9) * 0.9; sweep.intensity = 0.7 + 0.3 * Math.sin(tt * 2.3); for (let i = 0; i < 2; i++) wins[i].material.emissiveIntensity = 1.1 + 0.35 * Math.sin(tt * 1.7 + i * 2);
         if (done) return;
         if (phase === 'search') {
@@ -181,16 +197,20 @@
           const cp = Math.cos(aim.pitch), dx = BK.x - EYE[0], dy = BK.y - EYE[1], dz = BK.z - EYE[2], dl = Math.hypot(dx, dy, dz);
           const dot = (Math.sin(aim.yaw) * cp * dx + Math.sin(aim.pitch) * dy + Math.cos(aim.yaw) * cp * dz) / dl;
           hot = uncovered() && dot > Math.cos(Input.touchMode ? 0.13 : 0.1); this.reticle(true, hot); this.btnOff('pull', !hot);
-          if (hot && !this._o4b) { this._o4b = true; this.obj('c5_o4', ['c5_o4a', 'c5_o4b']); }
+          aimed = hot ? -1 : pickCrate(); this.btnOff('move', !canShove(aimed));
+          if (hot && !this._o4b) { this._o4b = true; this.obj('c5_o4', [O4A, 'c5_o4b']); }
           if (hot && this.T.bot) pull();
         } else {
           this.aimTick(dt, aim);
-          if (phase === 'truck') { tz += (-0.6 - tz) * Math.min(1, dt * 1.6); barT += dt; tk = 0.5 + 0.5 * Math.sin(barT * 2.3); this.barSet(tk); truck.position.z = tz + (tk - 0.5) * 1.6; lens.position.z = truck.position.z + 0.2; if (this.T.bot && Math.abs(tk - 0.5) < 0.06 && barT > 0.6) stick(); }
+          if (phase === 'truck') { tz += (-0.6 - tz) * Math.min(1, dt * 1.6); barT += dt; tk = 0.5 + 0.5 * Math.sin(barT * 2.3); this.barSet(tk); truck.position.z = tz + (tk - 0.5) * 1.6; lens.position.z = truck.position.z + 0.2; if (this.T.bot && Math.abs(tk - 0.5) < 0.06 && barT > 0.6) stick();
+            if (!done && barT > 18) { phase = 'gone'; this.barHide(); this.toast('c5_t_gone', '#ffb35c'); this.obj('c5_o4', [O4A, 'c5_o4b', 'c5_o4d']); this.btns([{ id: 'throw', label: 'c5_b_throw', keys: ['KeyQ', 'KeyX', 'Space', 'KeyE', 'Enter'], fn: () => end('thrown') }], true); } }
+          else if (phase === 'gone') { tz += (-16 - tz) * Math.min(1, dt * 0.9); truck.position.z = tz; lens.position.z = tz + 0.2; if (tz < -13) truck.visible = lens.visible = false; }
         }
       };
       this.onLeave(() => { this._o4b = false; });
-      const win = () => { this.winFn = win; if (done) return; if (phase === 'search') { hot = true; pull(); } else if (phase === 'truck') end('stuck'); }; this.winFn = win;
-      this.info = () => ({ phase, hot, unc: uncovered(), sh: Math.round(sh * 100) / 100, miss });
+      const win = () => { this.winFn = win; if (done) return; if (phase === 'search') { hot = true; pull(); } else if (phase === 'truck') end('stuck'); else if (phase === 'gone') end('thrown'); }; this.winFn = win;
+      this.T_gone = () => { if (phase === 'truck') barT = 18.1; };
+      this.info = () => ({ phase, hot, unc: uncovered(), sh: Math.round(sh * 100) / 100, miss, aimed, shoves, weave, yaw: Math.round(aim.yaw * 100) / 100, pitch: Math.round(aim.pitch * 100) / 100, c0: Math.round(crates[0].x * 100) / 100 });
     },
 
     /* ======================================================================= 02d: break the line of sight, the garage, Sunny */
@@ -347,7 +367,15 @@
       const route = this.routeTo(GAR.x, GAR.z, STU.x, STU.z, fb), a = route[0], b = route[1];
       const S = this.drive({ route, at: { x: a[0], z: a[1], h: Math.atan2(b[0] - a[0], b[1] - a[1]) }, speed: 0, crew: ['yoav', 'hadar', 'gefen', 'nehorai', 'dolev'], tick: (dt, car, RS) => tick(dt, car, RS) });
       if (!S) return; this.fadeIn(0.9);
-      this.obj('c5_o7', ['c5_o7a']); HRide.goal(STU.x, STU.z, t('c5_m_dolev'));
+      const back = !!F.roam;      // this roam was already reached once: we came back from a save
+      F.roam = 1; this.persist();
+      this.obj('c5_o7', [{ t: 'c5_o7b', done: false, cur: false }, { t: 'c5_o7a', cur: true }]); HRide.goal(STU.x, STU.z, t('c5_m_dolev'));
+      // Sunny is held while they drive: the Director writes to Gefen why nobody has to hurry, and why nobody can come early
+      const msg = (c, w, h) => { c.fillStyle = '#0b0d12'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d2a22'; const r = 14, x = 14, y = 16, bw = w - 28, bh = h - 46; c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + bw, y, x + bw, y + bh, r); c.arcTo(x + bw, y + bh, x, y + bh, r); c.arcTo(x, y + bh, x, y, r); c.arcTo(x, y, x + bw, y, r); c.closePath(); c.fill();
+        const he = LANG === 'he'; c.fillStyle = '#e9fff1'; c.font = '600 17px Rubik, system-ui, sans-serif'; c.textBaseline = 'top'; c.direction = he ? 'rtl' : 'ltr'; c.textAlign = he ? 'right' : 'left';
+        const words = t('c5_w0').split(' '); let line = '', yy = y + 12; const tx = he ? x + bw - 12 : x + 12; for (const wd of words) { const tr = line ? line + ' ' + wd : wd; if (c.measureText(tr).width > bw - 24 && line) { c.fillText(line, tx, yy); yy += 23; line = wd; } else line = tr; } if (line) c.fillText(line, tx, yy);
+        c.fillStyle = '#7dffb0'; c.font = '700 12px Rubik, system-ui, sans-serif'; c.fillText('●', he ? w - 16 : 16, h - 22); };
+      this.at(this.k(back ? 0.8 : 2.2), () => { if (run !== this.run) return; this.sfx('radioChirp'); this.phone(msg, t('c5_msg')); const d = this.say('msg', 'c5_w0'); this.at(Math.max(this.k(7), d + 1.5), () => { if (run === this.run) this.phone(null); }); });
       const d0 = Math.hypot(a[0] - STU.x, a[1] - STU.z); let tt = 0, talked = !!F.talk, dusk = false, arr = false, offT = 0;
       const tick = (dt, car, RS) => {
         tt += dt; if (arr) { car.vx *= 0.9; car.vz *= 0.9; return; }
@@ -355,12 +383,12 @@
         // the talk happens only on a straight drive: early, and on the line
         let onLine = true; try { const s = RS.pathS || 0, p = RS.cline.at(clamp(s, 0, RS.cline.len - 1), this._rp || (this._rp = {})); onLine = Math.hypot(p.x - car.x, p.z - car.z) < 45; } catch (e) {}
         if (!onLine) offT += dt;
-        if (!talked && frac > 0.16 && offT < 12 && tt < (this.T.fast ? 1e9 : 170)) { talked = true; F.talk = true; this.persist(); this.lines([['gefen', 'c5_w1'], ['hadar', 'c5_w2'], ['gefen', 'c5_w3'], 0.8, ['yoav', 'c5_w4'], ['gefen', 'c5_w5']]); }
+        if (!talked && frac > 0.16 && offT < 12 && tt > 12 && tt < (this.T.fast ? 1e9 : 170)) { talked = true; F.talk = true; this.persist(); this.lines([['gefen', 'c5_w1'], ['hadar', 'c5_w2'], ['gefen', 'c5_w3'], 0.8, ['yoav', 'c5_w4'], ['gefen', 'c5_w5']]); }
         if (!dusk && frac > 0.72) { dusk = true; this.time('dusk', 140); }
         if (d < 20 && Math.abs(car.vf) < 7) { arr = true; this.toast('c5_t_studio', '#7dffb0'); this.sfx('checkpoint'); this.at(this.k(1.2), () => { if (run === this.run) this.cut(() => this.go('carpet'), 0.6); }); }
       };
       const win = () => { this.winFn = win; try { HRide.reset({ x: STU.x, z: STU.z + 12, h: PI }); } catch (e) {} }; this.winFn = win;
-      this.info = () => ({ talked, dusk, arr, d: this.car() ? Math.round(Math.hypot(this.car().x - STU.x, this.car().z - STU.z)) : null });
+      this.info = () => ({ talked, dusk, arr, back, goal: !!(S && !S.noGoal), phone: !!(this.$ && this.$.phone.classList.contains('on')), d: this.car() ? Math.round(Math.hypot(this.car().x - STU.x, this.car().z - STU.z)) : null });
     },
   });
   S5.def('air', function () { this.air(); });

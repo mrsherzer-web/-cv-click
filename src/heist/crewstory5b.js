@@ -268,8 +268,10 @@
           () => { this.walkTo('gefen', -7.0, -3.9, 1.8, 'run'); this.camTo([4.4, 2.5, 0.2], [1.7, 2.4, -2.5], 34, 1.4); }, 1.2, ['director', 'c5_B3'], 0.3, ['ido', 'c5_B4', { radio: true }], 0.3], toEscape);
       };
       // No default and no countdown: the panel waits for the player.
-      this.lines([1.4, ['director', 'c5_s1'], 0.5, ['nehorai', 'c5_s2', { radio: true }], 0.4], () => {
+      this.lines([1.4, ['director', 'c5_s1'], 0.5, ['nehorai', 'c5_s2', { radio: true }], 0.3, ['nehorai', 'c5_s3', { radio: true }], 0.4], () => {
         if (run !== this.run) return; this.music(undefined, 0.2);
+        // the choice was made and saved before this load (we left in the middle of what followed): it holds, nobody asks again
+        const kept = this.save.choice; if (kept === 'A' || kept === 'B') { if (kept === 'A') endA(); else endB(); return; }
         this.choice({ title: 'c5_s_q', low: true, opts: [{ id: 'A', label: 'c5_sA', sub: 'c5_sAs' }, { id: 'B', label: 'c5_sB', sub: 'c5_sBs' }] }, id => { if (id === 'A') endA(); else endB(); });
       });
       this.info = () => ({ ft: Math.round(ft * 10) / 10, choice: this.save.choice });
@@ -290,8 +292,9 @@
       for (const s of [-1, 1]) { try { const b = HLAKit.prop('barrier'); b.position.set(x + (alongX ? s * 6.5 : 0), 0, z + (alongX ? 0 : s * 6.5)); b.rotation.y = alongX ? 0 : PI / 2; this.own(b); } catch (e) {} }
     },
     escape() {
-      const W = this.world(); if (!W) return; const run = this.run, ch = this.save.choice === 'B' ? 'B' : 'A';
-      if (!this.save.choice) this.setChoice(ch);
+      const W = this.world(); if (!W) return; const run = this.run, ch = this.save.choice;
+      if (ch !== 'A' && ch !== 'B') { this.go('stage'); return; }      // no choice on record: back to the stage, which has no default
+      try { HAudio.siren(0); } catch (e) {}
       this.bw(false); this.time('night', 0); this.music(ch === 'A' ? 'la_war' : 'la_chase', 2); this.amb(0.5, { la: 1, night: 1 });
       const crew = ['yoav', 'gefen', 'hadar', 'dolev', 'nehorai'];
       if (ch === 'A') {
@@ -309,7 +312,7 @@
         const tick = (dt, car) => { if (arr || this.failing) return; if (lost && Math.hypot(car.x - HILL.x, car.z - HILL.z) < 26) { arr = true; this.cut(() => this.go('villa'), 0.7); } };
         const win = () => { this.winFn = win; if (!lost) { lost = true; this.chaseOff(); quiet(); HRide.goal(HILL.x, HILL.z, t('c5_m_villa')); } try { HRide.reset({ x: HILL.x - 14, z: HILL.z, h: PI / 2 }); } catch (e) {} }; this.winFn = win;
         this.T_caught = () => { if (this.chase) this.chase.heat = 1; };
-        this.info = () => ({ ch, lost, arr });
+        this.info = () => ({ ch, lost, arr, kind: this.chase ? this.chase.o.kind : null, cops: this.chase ? this.chase.list.filter(c => c.police).length : 0, siren: !!(this.chase && this.chase.o.siren) });
       } else {
         // no police: camera cars between the sets. Three junctions; at each one a way is plywood, and Ido calls it from the air
         const route = [[-219, CZ], [-119, CZ], [-119, -1360], [-19, -1360], [-19, -1262]];
@@ -337,7 +340,7 @@
         };
         const win = () => { this.winFn = win; if (!out) try { HRide.reset({ x: -19, z: -1300, h: 0, speed: 8 }); } catch (e) {} }; this.winFn = win;
         this.T_caught = () => { if (this.chase) this.chase.heat = 1; };
-        this.info = () => ({ ch, ji, out });
+        this.info = () => ({ ch, ji, out, kind: this.chase ? this.chase.o.kind : null, cops: this.chase ? this.chase.list.filter(c => c.police).length : 0, siren: !!(this.chase && this.chase.o.siren) });
       }
     },
 
@@ -374,11 +377,14 @@
         cup.position.x = X + 1.75 + (shake > 0 ? Math.sin(tt * 46) * 0.012 * shake : 0); cup.rotation.z = shake > 0 ? Math.sin(tt * 38) * 0.1 * shake : 0;
         cup.material.emissiveIntensity = glowK * (0.7 + 0.3 * Math.sin(tt * 3)); glow.intensity = glowK * 0.9; hand.material.emissiveIntensity = armK * 3.2;
         arm.rotation.z = PI - armK * (PI - 0.25); door.rotation.y = -doorK * 1.35;
+        // once control is back nothing may take the camera or the sticks away again
+        if (ctl && this.walk && !this.ended) { if (!this.camFn) this.camFn = (d2, c) => this.walkCam(d2, c); this.sticks = true; this.walk.off = false; }
       };
       const results = () => { if (run !== this.run && !ctl) return; this.fin(false); this.finish(ch); };
       const control = () => {
         // the camera comes back to the player: Ido, on the balcony
-        this.skipFn = null; if (ctl || !this.active) return; ctl = true; this.cine(false); this.pose('ido', 'idle'); sil.visible = false; armT = 0; doorT = 1; glowK = 0.25; shake = 0; this.moves = [];
+        this.skipFn = null; if (ctl || !this.active) return; ctl = true; this.cine(false); this.bw(false); this.camS = null; try { HHud.fade(0, 0.3); } catch (e) {} if (this.$) this.$.skip.hidden = true;
+        this.pose('ido', 'idle'); sil.visible = false; armT = 0; doorT = 1; glowK = 0.25; shake = 0; this.moves = [];
         G.group.position.set(X + 2.2, Y - 0.02, Z + 4.75); G.group.rotation.y = 0; this.pose('gefen', 'sit'); I.group.position.set(X + 1.1, Y, Z + 5.2);
         this.walker({ rig: I, x: X + 1.1, z: Z + 5.2, y: Y, yaw: 0.2, eye: 1.5, dist: 4.6, fov: 52, speed: 2.4, pitch: -0.08, bounds: { x0: X - 7.6, x1: X + 7.6, z0: Z + 0.5, z1: Z + 5.5 }, blocks: [{ x0: X + 1.1, x1: X + 3.3, z0: Z + 4.3, z1: Z + 4.9 }] });
         this.obj('c5_o12', ['c5_o12a']); this.tipLine(t(Input.touchMode ? 'c5_h_walkT' : 'c5_h_walk'));
@@ -402,7 +408,7 @@
         ['gefen', 'c5_v8'], () => { sil.visible = false; this.cam([X + 0.9, eye + 0.3, Z + 4.4], [RX, ry + 10, RZ - 4.6], 14); }, 1.5, () => { this.cam([X + 3.2, eye, Z + 6.5], [X + 1.1, eye - 0.15, Z + 5.2], 30); }, ['ido', 'c5_v9'],
         () => { this.walkTo('gefen', X + 2.2, Z + 4.75, 2.2, 'walk', () => { G.group.rotation.y = 0; this.pose('gefen', 'sit'); G.group.position.y = Y - 0.02; }); this.camTo([X + 1.6, eye + 0.9, Z - 0.4], [X + 1.6, eye - 0.6, Z + 6], 46, 3.2); }, 3.4], control);
       const win = () => { this.winFn = win; if (!ctl && this.skipFn) { const f = this.skipFn; this.skipFn = null; f(); } }; this.winFn = win;
-      this.info = () => ({ ctl, ch, ended: !!this.ended });
+      this.info = () => ({ ctl, ch, ended: !!this.ended, cam: !!this.camFn, sticks: !!this.sticks, cine: !!(this.$ && this.$.root.classList.contains('cine')), wx: this.walk ? Math.round(this.walk.x * 100) / 100 : null, wz: this.walk ? Math.round(this.walk.z * 100) / 100 : null, yaw: this.walk ? Math.round(this.walk.yaw * 100) / 100 : null });
     },
 
     /* ---- the end: what was chosen, what happened on the way, and three ways on */
