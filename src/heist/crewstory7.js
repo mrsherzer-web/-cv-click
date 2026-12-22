@@ -60,6 +60,7 @@
     },
     begin(H, free) {
       this.stop();
+      this.txSwap = {}; for (const l of ['he', 'en']) if (I18N[l] && I18N[l].c7_abd_ido) { this.txSwap[l] = I18N[l].gn_abd_ido; I18N[l].gn_abd_ido = I18N[l].c7_abd_ido; }   // worded for this stage only; stop() puts the fight's own wording back
       this.H = H; this.active = true; this.run++;
       this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.failing = false; this.skipFn = null; this.ended = false;
       this.cleanups = []; this.props = []; this.btnList = []; this.sceneTick = null; this.camFn = null; this.camS = null; this.sticks = false; this.walk = null; this.chase = null;
@@ -91,6 +92,7 @@
     },
     stop() {
       const H = this.H;
+      if (this.txSwap) { for (const l in this.txSwap) I18N[l].gn_abd_ido = this.txSwap[l]; this.txSwap = null; }
       if (this.active) { try { this.persist(); } catch (e) { console.error(e); } this.clearHud(); }
       this.run++; this.jobs = []; this.skipFn = null; this.failing = false; this.contOn = false;
       try { this.leave(); } catch (e) { console.error(e); }

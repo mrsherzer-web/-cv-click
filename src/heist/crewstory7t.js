@@ -10,6 +10,7 @@
     ch7n: ['שלב 7 · חדש', 'STAGE 7 · NEW'], ch7: ['חוקי הרחוב', 'STREET RULES'], ch7s: ['מלחמת רחוב בלוס אנג׳לס · שבעה חברים', 'A street war in Los Angeles · seven friends'],
     ch7c: ['המשך: {s}', 'Continue: {s}'], ch7d: ['שלב 7 · הושלם', 'STAGE 7 · DONE'],
     c7_title: ['חוקי הרחוב', 'STREET RULES'], c7_sub: ['מלך הספה · שלב 7', 'King of the Couch · Stage 7'],
+    c7_abd_ido: ['ריכוז מלא: הכול נראה לאט', 'Full focus: everything looks slow'],   // Ido is an ordinary man in this stage: his skill in a fight reads as concentration
     c7_tip1: ['בקרב אגרופים: חסימה ברגע האחרון פותחת מכת נגד.', 'In a fist fight: a block at the last moment opens a counter.'],
     c7_tip2: ['כל שדרוג במוסך משנה את הנהיגה: בלמים, מתלים, מנוע, טורבו.', 'Every upgrade in the garage changes the drive: brakes, suspension, engine, turbo.'],
     c7_tip3: ['Tab או 1–7 מחליפים דמות בקרב. לכל אחד יכולת משלו ב־X.', 'Tab or 1–7 switch characters in a fight. Each one has an ability on X.'], c7_tip3T: ['הקשה על תמונה של חבר מחליפה לוחם בקרב. לכל אחד יכולת משלו בכפתור X.', 'Tap a friend\'s picture to switch fighters. Each one has an ability on the X button.'],
