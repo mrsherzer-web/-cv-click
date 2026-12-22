@@ -11,7 +11,7 @@
     CSS: `
     #c7-ui { position:absolute; inset:0; pointer-events:none; z-index:8; font-family:var(--body, system-ui); color:#fff; }
     #c7-ui .lb { position:absolute; left:0; right:0; height:54px; background:#000; transform:scaleY(0); transition:transform .5s cubic-bezier(.3,.7,.2,1); }
-    #c7-ui .lb.t { top:0; transform-origin:top; } #c7-ui .lb.b { bottom:0; transform-origin:bottom; } #c7-ui.cine .lb { transform:scaleY(1); }
+    #c7-ui .lb.t { top:0; transform-origin:top; } #c7-ui .lb.b { bottom:0; transform-origin:bottom; } #c7-ui.cine .lb { transform:scaleY(1); } #c7-ui.cine .chips { opacity:0; }
     #hhud.c7-cine > .hh-obj, #hhud.c7-cine > .hh-tr, #hhud.c7-cine > .hh-speed, #hhud.c7-cine > .hh-help, #hhud.c7-cine > .hh-prompt, #hhud.c7-cine > .hh-bl, #hhud.c7-cine > .hh-tl, #hhud.c7-cine > .hh-toasts { opacity:0 !important; transition:opacity .3s; }
     #hhud.c7-on .hh-money { display:none; }
     #hhud.c7-on .hh-toasts { top:22px; right:214px; max-width:250px; } [dir="rtl"] #hhud.c7-on .hh-toasts { right:auto; left:214px; }

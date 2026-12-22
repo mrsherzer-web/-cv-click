@@ -248,7 +248,7 @@
        racer(path, { s, lat, v, kind, color, seed, rig, name, W, L, mass, D }) -> p; racerTick(p, dt, vWant): drives p along its path at p.lat (easing to p.latT);
        bump(car, p): a collision between the player's car and p (both give); returns the impact's speed */
     racer(pa, o) {
-      const rig = o.rig || this.veh(o.kind || 'sport', o.color, 0, 0, 0, { seed: o.seed || 3 }); if (!rig) return null; rig.group.rotation.order = 'YXZ';
+      const rig = o.rig || this.veh(o.kind || 'sport', o.color, 0, 0, 0, { seed: o.seed || 3 }); if (!rig) return null; if (o.rig && !rig.group.parent) { rig._own = true; ((this.world() && this.world().scene) || this.scene).add(rig.group); this.props.push(rig); } rig.group.rotation.order = 'YXZ';
       const q = pa.at(o.s || 0), p = Object.assign({ pa, rig, s: o.s || 0, lat: o.lat || 0, latT: o.lat || 0, latV: 0, v: o.v || 0, x: q.x, z: q.z, y: o.y || 0, h: q.h, W: rig.dims ? rig.dims.W : 1.95, L: rig.dims ? rig.dims.L : 4.5, mass: o.mass || 1500, spin: 0, on: true, dy: 0 }, o); p.pa = pa; p.rig = rig;
       this.racerPut(p, 0); return p;
     },

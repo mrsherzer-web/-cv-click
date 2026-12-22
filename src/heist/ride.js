@@ -492,7 +492,7 @@
   function crewVis() { const low = S.q === 'low'; for (const m of S.crew.pax || []) if (m.rig && m.seat) m.rig.group.visible = !low || m.seat === 'passenger'; }
   function crewTick(dt) {
     const t = S.time, c = S.crew, car = S.car; if (!car) return;
-    const dr = c.driver; if (dr && dr.rig && dr.seat) { const r = dr.rig; r.steer = clamp(car.steer * 1.1, -1, 1); try { r.setPose('drive', t, 1); } catch (e) {} r.group.visible = S.cam.vis !== 'hood'; }
+    const dr = c.driver; if (dr && dr.rig && dr.seat) { const r = dr.rig; r.steer = clamp(car.steer * 1.1, -1, 1); try { r.setPose((S.o && S.o.driverPose) || 'drive', t, 1); } catch (e) {} r.group.visible = S.cam.vis !== 'hood'; }
     const gm = c.gunner; if (gm && gm.rig && gm.seat === 'gunner') { const r = gm.rig, V = car.rig; if (V.gun) { r.aimYaw = 0; r.aimPitch = -V.gun.pitch.rotation.x; }
       try { r.setPose(havePose('gunner') ? 'gunner' : 'aim2', t, S.gunS.firing ? 0.5 + 0.5 * Math.sin(t * 60) : 0); } catch (e) {} r.group.visible = !(S.seat === 'gunner' && S.cam.vis === 'gunner' && S.cam.close); }
     if (S.q !== 'low' || true) for (const m of c.pax || []) if (m.rig && m.seat && m.rig.group.visible) { const bed = m.seat === 'bedL' || m.seat === 'bedR'; try { m.rig.setPose(bed ? (havePose('rifleCrouch') ? 'rifleCrouch' : 'sit') : 'sit', t + (m.rig.group.id % 7), bed ? 0.2 : 1); } catch (e) {} }
