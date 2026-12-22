@@ -826,11 +826,14 @@
   // mean 128 = x 1), det_scrub (per-channel mean 128: the hills keep the bake's colour, gain the bushes), tex_wash (THE WASH's
   // concrete panel). Each uniform starts on a 1 x 1 mid-grey (exactly today's look) and takes the photo when it has decoded;
   // a missing file stays on the grey / the canvas. Loaded in parallel with the build, never waited for.
-  function photoU(file, fallback) {
+  // the photo paths' switches: 1 once their files are in, 0 again on the low tier (a device that was stepped down to it keeps the cheap drawn shader)
+  function flagU() { const u = { value: 0, ready: false }; (R.flags || (R.flags = [])).push(u); return u; }
+  function flagOn(u) { u.ready = true; u.value = R.q === 'low' ? 0 : 1; }
+  function photoU(file, fallback, o) {
     const T = TH, u = { value: fallback || R.tex.grey || (R.tex.grey = keep(Object.assign(new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat), { needsUpdate: true }))) };
     if (R.q === 'low' || HLA.T.noPhoto) return u;
     const im = new Image(), own = R.own;
-    im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.format = T.RGBFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; } catch (e) {} };
+    im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.format = T.RGBFormat; t.wrapS = t.wrapT = o && o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; if (o && o.done) o.done(); } catch (e) {} };
     im.onerror = () => {}; im.src = 'assets/m4/' + file; return u;
   }
   // which street segments exist: texel (i - i0, j - j0): R = the x-running segment from line i to i + 1 on line j (1 street, 2 a wash bridge), G = the z-running one
@@ -904,6 +907,10 @@
     { for (let z = WASH.z0; z < WASH.z1; z += 3) { const x = washX(z), ca = WASH.ca[z - WASH.z0]; rect(x - WASH.lip / ca, z, x + WASH.lip / ca, z + 3, '#c2beb2'); rect(x - WASH.bed / ca, z, x + WASH.bed / ca, z + 3, '#b0aca2'); rect(x - WASH.low / ca, z, x + WASH.low / ca, z + 3, '#4a5a52'); } }
     for (const f of FWY) { c.lineWidth = f.W * kx; c.strokeStyle = '#6e6c66'; c.beginPath(); let on = false; for (let i = 0; i < f.n; i += 2) { if (f.y[i] < -50) { on = false; continue; } if (on) c.lineTo(X(f.sp.x[i]), Z(f.sp.z[i])); else { c.moveTo(X(f.sp.x[i]), Z(f.sp.z[i])); on = true; } } c.stroke(); }
     yield 'bake';
+    // the ground alone (no roofs, no tree crowns): what the near ground is drawn from, where the buildings and trees themselves stand on it
+    // (else every roof bleeds a halo of its colour onto the lawn around it). Not on the low tier.
+    if (R.q !== 'low' && !HLA.T.noPhoto && !HLA.T.noFac) { const cg = document.createElement('canvas'); cg.width = W; cg.height = Hh; cg.getContext('2d').drawImage(cv, 0, 0);
+      const tg = new TH.CanvasTexture(cg); tg.flipY = false; tg.wrapS = tg.wrapT = TH.ClampToEdgeWrapping; tg.minFilter = TH.LinearMipmapLinearFilter; tg.generateMipmaps = true; tg.anisotropy = 4; R.tex.cityG = keep(tg); }
     // 5. roofs (flat: their colour + a dark edge; pitched: two halves, one lit), then the trees and palms
     const roofCol = (b) => b.rc;
     for (const b of L.boxes) { if (b.y0 > 0.5 && b.st === 7) continue; const x0 = X(b.x0), z0 = Z(b.z0), w = Math.max(0.8, (b.x1 - b.x0) * kx), h = Math.max(0.8, (b.z1 - b.z0) * kz);
@@ -951,6 +958,17 @@ float laH( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot(
 uniform sampler2D tCity; uniform sampler2D tLite; uniform sampler2D tStreet; uniform sampler2D tNoise; uniform vec4 uCity; uniform float uNear; uniform float lkLamp;
 uniform sampler2D tDA; uniform sampler2D tDS;
 varying vec3 vW;
+#ifdef LA_GND
+// det_ground (a generated photo pack around 0.5 = x 1): R concrete pavement, 4 x 4 slabs a tile; G grass; B sand. uGnd turns 1 when it is in.
+uniform sampler2D tGD; uniform float uGnd; uniform sampler2D tCityG;   // tCityG: the bake before its roofs and tree crowns
+#if __VERSION__ >= 300
+#define laTG( s, uv, dx, dy ) textureGrad( s, uv, dx, dy )
+#elif defined( GL_EXT_shader_texture_lod )
+#define laTG( s, uv, dx, dy ) texture2DGradEXT( s, uv, dx, dy )
+#else
+#define laTG( s, uv, dx, dy ) texture2D( s, uv )
+#endif
+#endif
 ` + GLSL_H + `
 float laArtX( float i ) { return abs( mod( i, 6.0 ) - 3.0 ) < 0.5 ? 1.0 : 0.0; }
 float laArtZ( float j ) { return ( abs( mod( j, 6.0 ) - 1.0 ) < 0.5 || abs( j - 12.0 ) < 0.5 ) ? 1.0 : 0.0; }
@@ -961,8 +979,15 @@ float laPool( vec2 d ) { return exp( -dot( d, d ) / 40.0 ); }
 vec2 cuv = ( vW.xz - uCity.xy ) * uCity.zw;
 vec3 col = sRGBToLinear( texture2D( tCity, cuv ) ).rgb;
 float dist = length( vViewPosition );
+#ifdef LA_GND
+vec3 s0 = texture2D( tCityG, cuv ).rgb;
+col = mix( sRGBToLinear( vec4( s0, 1.0 ) ).rgb, col, smoothstep( 240.0, 520.0, dist ) );
+#endif
 vec4 n0 = texture2D( tNoise, vW.xz * 0.0041 ), n1 = texture2D( tNoise, vW.xz * 0.029 ), n2 = texture2D( tNoise, vW.xz * 0.23 );
 vec3 gfn = normalize( cross( dFdx( vW ), dFdy( vW ) ) );
+#ifdef LA_GND
+vec2 gdx = dFdx( vW.xz ) / 6.4, gdy = dFdy( vW.xz ) / 6.4;
+#endif
 col *= 0.8 + 0.4 * n0.r;
 float gR = 0.93; vec3 gE = vec3( 0.0 );
 if ( vW.y > 0.8 && gfn.y > 0.2 ) { // the hills: brush clumps, rock on the steep faces
@@ -972,6 +997,31 @@ if ( vW.y > 0.8 && gfn.y > 0.2 ) { // the hills: brush clumps, rock on the steep
   col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, gfn.y ) * 0.8 );
   gR = 1.0;
 }
+#ifdef LA_GND
+else if ( uGnd > 0.5 ) {
+  // THE FLAT GROUND'S MATERIALS, read off the bake's own colour: park grass, a residential block's lawns, sand, and everything
+  // built (concrete lots and plazas, dark asphalt). Photo detail within ~400 m; the pale lots a step darker everywhere.
+  float lum0 = dot( s0, vec3( 0.3, 0.5, 0.2 ) ), warm = s0.r - s0.b, rg = s0.r - s0.g;
+  float kGr = smoothstep( 0.03, 0.06, s0.g - max( s0.r, s0.b ) );
+  float kSd = smoothstep( 0.028, 0.045, rg ) * smoothstep( 0.09, 0.13, warm ) * ( 1.0 - kGr );
+  float kLw = smoothstep( 0.092, 0.108, warm ) * ( 1.0 - smoothstep( 0.6, 0.66, lum0 ) ) * ( 1.0 - smoothstep( 0.015, 0.03, rg ) ) * ( 1.0 - kGr );
+  float kPv = ( 1.0 - kGr ) * ( 1.0 - kSd ) * ( 1.0 - kLw ) * ( 1.0 - step( s0.r + 0.06, s0.b ) );   // not the water the bake paints
+  float kDt = kSd * ( 1.0 - smoothstep( 0.58, 0.64, lum0 ) ); kSd -= kDt;   // the dark warm ground is packed dirt (the yards), not beach sand
+  float kD = 1.0 - smoothstep( 90.0, 420.0, dist );
+  col *= 1.0 - 0.27 * kPv * smoothstep( 0.45, 0.6, lum0 );
+  col = mix( col, col * vec3( 0.5, 0.47, 0.43 ), kDt );
+  vec3 lawn = mix( vec3( 0.07, 0.125, 0.04 ), vec3( 0.19, 0.17, 0.085 ), smoothstep( 0.42, 0.72, n1.g ) * 0.85 ) * ( 0.8 + 0.4 * n0.r );   // green with dry patches
+  col = mix( col, mix( col * vec3( 0.62, 0.72, 0.6 ), lawn, kD ), kLw );
+  col *= 1.0 - 0.18 * kGr;
+  if ( kD > 0.0 ) {
+    float dP = texture2D( tGD, vW.xz / 6.4 ).r, dG = texture2D( tGD, vW.xz / 3.2 ).g, dS = texture2D( tGD, vW.xz / 4.5 ).b, dA = texture2D( tDA, vW.xz / 7.0 ).r;
+    col *= mix( 1.0, max( 1.0 + ( mix( dP, dA, 1.0 - smoothstep( 0.4, 0.5, lum0 ) ) * 2.0 - 1.0 ) * 1.4, 0.25 ), kPv * kD );
+    col *= mix( 1.0, 0.5 + dG, ( kGr + kLw ) * kD );
+    col *= mix( 1.0, 0.6 + dS * 0.8, kSd * kD );
+    col *= mix( 1.0, ( 0.45 + texture2D( tGD, vW.xz / 7.3 ).g * 0.75 ) * ( 0.6 + 0.8 * dA ), kDt * kD );
+  }
+}
+#endif
 float kN = 1.0 - smoothstep( uNear * 0.6, uNear, dist );
 if ( vW.y > -0.4 && vW.y < 0.9 ) {
   vec2 g = vW.xz - vec2( 81.0, 40.0 ), cell = floor( g / 100.0 ), f = g - cell * 100.0;
@@ -1007,8 +1057,19 @@ if ( vW.y > -0.4 && vW.y < 0.9 ) {
       float ax = inN ? abs( dx ) : abs( dz ), rr = inN ? rN : rE, along = inN ? vW.z : vW.x;
       sc = vec3( 0.36, 0.345, 0.32 ) * ( 0.86 + 0.28 * n2.r ); sr = 0.86;
       sc *= mix( 1.0, texture2D( tDA, vW.zx / 2.6 ).r * 2.0, 0.35 );
-      if ( ( inN ? aN : aE ) < 0.5 && ax > rr + 0.4 && ax < rr + 1.9 ) sc = mix( vec3( 0.2, 0.21, 0.11 ), vec3( 0.3, 0.27, 0.16 ), n2.g ) * ( 0.8 + 0.4 * n1.b );   // the parkway strip
+#ifdef LA_GND
+      if ( uGnd > 0.5 ) sc = vec3( 0.31, 0.3, 0.28 ) * ( 0.9 + 0.2 * n1.r ) * max( 1.0 + ( laTG( tGD, vec2( along, ax - rr ) / 6.4, gdx, gdy ).r * 2.0 - 1.0 ) * 1.5, 0.25 );   // the photo pavement: 1.6 m slabs along the street
+#endif
+      if ( ( inN ? aN : aE ) < 0.5 && ax > rr + 0.4 && ax < rr + 1.9 ) {   // the parkway strip
+        sc = mix( vec3( 0.2, 0.21, 0.11 ), vec3( 0.3, 0.27, 0.16 ), n2.g ) * ( 0.8 + 0.4 * n1.b );
+#ifdef LA_GND
+        if ( uGnd > 0.5 ) sc = mix( vec3( 0.075, 0.125, 0.045 ), vec3( 0.2, 0.18, 0.09 ), smoothstep( 0.4, 0.75, n2.g ) ) * ( 0.5 + laTG( tGD, vW.xz / 3.2, gdx * 2.0, gdy * 2.0 ).g );
+#endif
+      }
       sc = mix( sc, vec3( 0.5, 0.49, 0.45 ), 1.0 - smoothstep( 0.2, 0.32, ax - rr ) );
+#ifdef LA_GND
+      if ( uGnd < 0.5 )
+#endif
       sc *= 1.0 - 0.3 * step( fract( along / 1.6 ), 0.035 );
     }
     col = mix( col, sc, kN ); gR = mix( gR, sr, kN );
@@ -1058,19 +1119,116 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   // groundMat(of): of = the ground material -> THE WASH's variant (LA_WASH: the aWU attribute, the concrete texture; the same uniforms)
   function groundMat(of) {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), W = !!of;
-    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; const U = W ? Object.assign({ tWash: photoU('tex_wash.jpg', R.tex.wash) }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
+    const gnd = R.q !== 'low' && !HLA.T.noPhoto && !HLA.T.noFac;   // the photo ground: never on the low tier
+    m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; if (gnd) { m.defines.LA_GND = ''; m.extensions = { shaderTextureLOD: true }; }
+    const U = W ? Object.assign({ tWash: photoU('tex_wash.jpg', R.tex.wash) }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
       uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 },
-      tDA: photoU('det_asphalt.jpg'), tDS: photoU('det_scrub.jpg') };
+      tDA: photoU('det_asphalt.jpg'), tDS: photoU('det_scrub.jpg'), uGnd: flagU(), tCityG: { value: R.tex.cityG || R.tex.city }, tGD: gnd ? photoU('det_ground' + (R.q === 'high' ? '' : '_lo') + '.jpg', null, { done: () => { flagOn(U.uGnd); } }) : { value: null } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = (W ? 'attribute vec2 aWU; varying vec2 vWU;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (W ? ' vWU = aWU;' : ''));
       sh.fragmentShader = (W ? 'uniform sampler2D tWash; varying vec2 vWU;\n' : '') + G_PARS + sh.fragmentShader.replace('#include <map_fragment>', G_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
-    m.customProgramCacheKey = () => W ? 'laGroundW' : 'laGround'; m.userData.rlSkip = true; m.userData.laU = U; return keep(m);
+    m.customProgramCacheKey = () => (W ? 'laGroundW' : 'laGround') + (gnd ? 'G' : ''); m.userData.rlSkip = true; m.userData.laU = U; return keep(m);
   }
   // the buildings: aC = wall colour + lit fraction, aR = roof colour + style, aB = (base y, floor height, seed): window grids by style, lit windows at night
+  // THE WIDE FRONTS (tFB fac_base, 4096 x 2048: twelve slots, 4 x 3): 0 a lobby with its doors, 1 lobby glass (13.3 m x 6.6 m),
+  //   2 a corrugated warehouse front (16.5 x 8.9), 3 a brick one with its dock (11.3 x 5.7), 4 a repair garage (10 x 5.07),
+  //   5 a parking entrance (7.7 x 3.9), 6..9 four murals (16:9), 10 and 11 spare. Generated photographs, no brands and no lettering.
+  const B_WIDE = `
+#ifdef LA_FAC
+uniform sampler2D tFB;
+uniform sampler2D tFR;   // fac_roof 2048 x 2048, four quarters: asphalt shingles | clay barrel tiles (whole periods: they repeat) / two flat roofs with their plant, from straight above
+vec3 laFB( float k, float su, float sv, vec2 m, vec2 dx, vec2 dy ) {   // slot k, across 0..1, up 0..1 (0 = the ground); m: the slot's metres
+  vec2 gs = vec2( 0.25 / m.x, 0.33333 / m.y );
+  vec3 c = laTG( tFB, vec2( ( mod( k, 4.0 ) + clamp( su, 0.004, 0.996 ) ) * 0.25, 1.0 - ( floor( k * 0.25 ) + clamp( 1.0 - sv, 0.008, 0.992 ) ) * 0.33333 ), dx * gs, dy * gs ).rgb;
+  return c * c;
+}
+// a tile of w metres repeated along a wall from its middle, mirrored cell to cell and stretched by a fifth at most: the cells meet the
+// corners, and what is left over at the two ends is the tile's own plain edge
+float laMir( float ul, float wl, float w, out float ci ) {
+  float n = max( 1.0, floor( wl / w + 0.5 ) ), c = ( ul - wl * 0.5 ) / ( w * clamp( wl / ( n * w ), 0.8, 1.2 ) ) + n * 0.5;
+  ci = floor( c ); float f = c - ci; return mod( ci, 2.0 ) > 0.5 ? 1.0 - f : f;
+}
+// styles 3..6: true when this fragment was shaded here (else the drawn facade goes on)
+bool laWide( float st, float u, float v, float fh, float seed, float lit, vec3 wallC, vec3 bfn, vec2 dWx, vec2 dWy, out vec3 alb, out float rr, out vec3 emi ) {
+  alb = wallC; rr = 0.86; emi = vec3( 0.0 );
+  float wl = 1e4, ul = -u, top = 1e4, fidx = 0.0, ci = 0.0;
+  if ( vX.z > vX.x ) { top = vB.w - vB.x;
+    if ( abs( bfn.z ) > 0.5 ) { wl = vX.z - vX.x; if ( bfn.z > 0.0 ) { ul = vW.x - vX.x; } else { ul = vX.z - vW.x; fidx = 1.0; } }
+    else { wl = vX.w - vX.y; if ( bfn.x > 0.0 ) { ul = vX.w - vW.z; fidx = 2.0; } else { ul = vW.z - vX.y; fidx = 3.0; } } }
+  bool boxed = wl < 9000.0; float hb = laH( vec3( seed, 4.0, 9.0 ) ), hf = laH( vec3( seed, fidx, 3.0 ) );
+  if ( st < 4.5 ) {
+    // offices and towers: the street floor is a granite and glass lobby, two storeys of it under a tower, the lower half under a low block
+    if ( vB.x > 1.0 || top < fh * 2.0 + 2.0 ) return false;
+    bool tall = !boxed || top > 26.0; float Hb = tall ? fh * 2.0 - 0.4 : fh - 0.25, Ht = tall ? Hb : 6.07;
+    if ( v > Hb + ( tall ? 0.4 : 0.25 ) ) return false;
+    if ( v > Hb ) { alb = vec3( 0.035, 0.035, 0.04 ); rr = 0.45; return true; }       // the band over it
+    float su = laMir( ul, wl, 13.3, ci ), nC = max( 1.0, floor( wl / 13.3 + 0.5 ) );
+    float k = ( boxed && wl > 9.0 && abs( ci - floor( hf * nC ) ) < 0.5 && laH( vec3( seed, fidx, 5.0 ) ) < 0.8 ) ? 0.0 : 1.0;
+    vec3 sp = laFB( k, su, v / Ht, vec2( 13.3, Ht ), dWx, dWy );
+    alb = sp; rr = mix( 0.5, 0.1, 1.0 - smoothstep( 0.01, 0.07, dot( sp, vec3( 0.3, 0.5, 0.2 ) ) ) );
+    emi = sp * ( 0.2 + ( k < 0.5 ? 1.2 : 0.9 * step( 0.4, laH( vec3( ci, seed, 8.0 ) ) ) ) );
+    return true;
+  }
+  if ( !boxed ) return false;
+  if ( st > 5.5 ) {
+    // the parking structure: an entrance in the middle of some of its walls
+    if ( wl < 9.5 || v > 3.9 || hf > 0.6 ) return false;
+    float su = ( ul - wl * 0.5 ) / 7.7 + 0.5; if ( su < 0.0 || su > 1.0 ) return false;
+    vec3 sp = laFB( 5.0, su, v / 3.9, vec2( 7.7, 3.9 ), dWx, dWy );
+    alb = sp * clamp( wallC / vec3( 0.339, 0.314, 0.292 ), 0.6, 1.5 ); rr = 0.9; emi = sp * 0.5 * step( 0.28, su ) * step( su, 0.72 );
+    return true;
+  }
+  // warehouses: the whole front from a photograph. q: the tile's metres across and up, the top of its lower part, where its top strip
+  // (the clerestory) starts (2: none). Between the two: the sheet's or the blocks' own plain band folded upward, or laid brick.
+  float kind = ( hb < 0.42 || ( hb > 0.75 && top > 9.5 ) ) ? 2.0 : hb < 0.75 ? 3.0 : 4.0;   // corrugated sheet, brick, the repair garage (low sheds only)
+  vec4 q = kind < 2.5 ? vec4( 16.5, 8.9, 0.508, 0.869 ) : kind < 3.5 ? vec4( 11.3, 5.7, 0.682, 0.682 ) : vec4( 10.0, 5.07, 0.7, 2.0 );
+  vec3 base = kind < 2.5 ? vec3( 0.498, 0.506, 0.501 ) : kind < 3.5 ? vec3( 0.322, 0.179, 0.128 ) : vec3( 0.198, 0.369, 0.365 );
+  float su = laMir( ul, wl, q.x, ci ), vb = q.z * q.y, vs = ( 1.0 - min( q.w, 1.0 ) ) * q.y, sv = v / q.y;
+  // a mural in place of the doors: about one wall in four of the brick and block sheds, where it fits
+  float mh = min( min( top - vs - 1.0, 6.5 ), ( wl - 1.5 ) * 0.5625 );
+  bool mur = kind > 2.5 && mh > 3.2 && laH( vec3( seed, fidx, 11.0 ) ) < 0.27, fill = false, strip = false;
+  if ( top - v < vs ) { sv = 1.0 - ( top - v ) / q.y; strip = true; }
+  else if ( v >= vb || mur ) {
+    if ( kind > 2.5 && kind < 3.5 ) fill = true;
+    else { float sp_ = kind < 2.5 ? 0.345 : 0.26, f = mod( max( v - ( mur ? 0.0 : vb ), 0.0 ) / q.y, 2.0 * sp_ ); sv = q.z + ( f < sp_ ? f : 2.0 * sp_ - f ); }
+  }
+  float rel = texture2D( tFM, vec2( ul, v ) / 1.6 ).g * 2.0 - 1.0;
+  vec3 sp = fill ? base * ( 1.0 + rel * 1.15 ) * ( 1.0 - 0.3 * step( abs( v - vb ), 0.06 ) ) : laFB( kind, su, sv, q.xy, dWx, dWy );
+  sp *= mix( vec3( 1.0 ), clamp( wallC / base, 0.6, 1.5 ), 0.3 );
+  if ( mur && !strip ) {
+    float mw = mh / 0.5625, mx = ( ul - ( wl - mw ) * 0.5 ) / mw, my = ( v - 0.55 ) / mh;
+    if ( mx > 0.0 && mx < 1.0 && my > 0.0 && my < 1.0 )
+      sp = laFB( 6.0 + min( floor( laH( vec3( seed, fidx, 12.0 ) ) * 4.0 ), 3.0 ), mx, my, vec2( mw, mh ), dWx, dWy ) * ( 1.0 + rel * ( kind < 3.5 ? 0.55 : 0.15 ) );
+  }
+  alb = sp * ( 0.8 + 0.2 * smoothstep( 0.0, 1.2, v ) ); rr = kind < 2.5 ? 0.62 : 0.88;
+  // lit at night: the clerestory band, the open repair bays
+  if ( strip ) emi = sp * 1.1 * step( laH( vec3( ci, seed, 7.0 ) ), lit + 0.3 ) * ( kind < 2.5 ? step( 0.882, sv ) * step( sv, 0.946 ) : step( 0.712, sv ) * step( sv, 0.85 ) );
+  else if ( kind > 3.5 && !mur && v < 3.2 ) emi = sp * 0.6;
+  return true;
+}
+#endif
+`;
   const B_PARS = `
 uniform sampler2D tNoise; uniform float lkLamp; uniform sampler2D tDR; uniform sampler2D tDW;
 varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;
-` + GLSL_H;
+#ifdef LA_FAC
+// PHOTO FACADES (generated photographs, packed by tools into three files in assets/m4):
+//   tFW fac_win  2048 x 2048: 8 x 8 tiles of 256. Tiles 0..47 = 4 window families x 12 (aluminium sliders, sashes in painted brick,
+//       wooden casements, steel loft windows), each frame in the middle 73.5 % of its tile; the bottom quarter = 6 doors, 256 x 512 each
+//   tFS fac_shop 4096 x 2048: 4 x 4 shop fronts of 1024 x 512, each about 7.6 m x 4.4 m with its sign
+//   tFM fac_mat  1024 x 1024: wall relief around 0.5: R stucco (4 m), G painted brick (1.6 m), B concrete panels (4.8 m)
+// uFac turns 1 when all three have decoded; until then (and on the low tier, which never compiles this) the drawn windows stay.
+uniform sampler2D tFW; uniform sampler2D tFS; uniform sampler2D tFM; uniform float uFac;
+varying vec4 vX;   // the box's footprint x0, z0, x1, z1 (x1 <= x0: not a plain box); vB.w is then the box's top
+#if __VERSION__ >= 300
+#define laTG( s, uv, dx, dy ) textureGrad( s, uv, dx, dy )
+#elif defined( GL_EXT_shader_texture_lod )
+#define laTG( s, uv, dx, dy ) texture2DGradEXT( s, uv, dx, dy )
+#else
+#define laTG( s, uv, dx, dy ) texture2D( s, uv )
+#endif
+#endif
+` + GLSL_H + B_WIDE;
   const B_MAP = `
 vec3 bfn = normalize( ( vec4( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), 0.0 ) * viewMatrix ).xyz ); // camera-relative: steady far from the origin
 if ( abs( bfn.x ) > 0.997 ) bfn = vec3( sign( bfn.x ), 0.0, 0.0 ); else if ( abs( bfn.z ) > 0.997 ) bfn = vec3( 0.0, 0.0, sign( bfn.z ) );
@@ -1079,16 +1237,116 @@ vec3 wallC = vC.rgb * vC.rgb, roofC = vR.rgb * vR.rgb;
 float lit = vC.a, y0 = vB.x, fh = max( vB.y, 2.4 ), seed = floor( vB.z + 0.5 );
 vec4 nz = texture2D( tNoise, vW.xz * 0.043 + vW.y * 0.021 );
 vec3 alb = wallC; float bR = 0.86, bM = 0.0; vec3 bE = vec3( 0.0 );
+#ifdef LA_FAC
+vec2 dWx = vec2( length( dFdx( vW.xz ) ), dFdx( vW.y ) ), dWy = vec2( length( dFdy( vW.xz ) ), dFdy( vW.y ) );   // metres along the wall / up it, per pixel
+#endif
 if ( st > 8.5 ) {
-  if ( st < 9.5 ) { alb = roofC * ( 0.78 + 0.34 * nz.g ) * ( 1.0 - 0.2 * step( fract( vW.y * 3.4 ), 0.16 ) ); bR = 0.82; }
+  if ( st < 9.5 ) { alb = roofC * ( 0.78 + 0.34 * nz.g ) * ( 1.0 - 0.2 * step( fract( vW.y * 3.4 ), 0.16 ) ); bR = 0.82;
+#ifdef LA_FAC
+    if ( uFac > 0.5 ) {   // the pitched roofs: clay barrel tiles on the red and brown ones, asphalt shingles on the others, laid up the slope
+      vec2 hd = normalize( bfn.xz + 1e-5 ); bool clay = roofC.r > roofC.b * 1.8 && roofC.r > roofC.g * 1.25;
+      vec2 tuv = vec2( dot( vW.xz, vec2( -hd.y, hd.x ) ), vW.y / max( length( bfn.xz ), 0.25 ) ) / ( clay ? vec2( 3.4, 4.4 ) : vec2( 2.64, 2.31 ) );
+      vec2 tdx = dFdx( tuv ), tdy = dFdy( tuv ); float rk = 1.0 - smoothstep( 0.1, 0.35, max( length( tdx ), length( tdy ) ) );
+      vec3 rp = laTG( tFR, vec2( clay ? 0.5 : 0.0, 0.5 ) + clamp( fract( tuv ), 0.004, 0.996 ) * 0.5, tdx * 0.5, tdy * 0.5 ).rgb; rp *= rp;
+      alb = roofC * ( 0.9 + 0.2 * nz.g ) * mix( vec3( 1.0 ), clamp( rp / ( clay ? vec3( 0.362, 0.161, 0.092 ) : vec3( 0.23, 0.229, 0.214 ) ), 0.2, 2.2 ), rk ); bR = clay ? 0.78 : 0.93;
+    }
+#endif
+  }
   else if ( st < 10.5 ) { float w = texture2D( tNoise, vW.xz * 0.35 + vec2( vB.w * 0.03, vB.w * 0.021 ) ).b; alb = mix( vec3( 0.02, 0.2, 0.3 ), vec3( 0.25, 0.6, 0.65 ), smoothstep( 0.55, 0.8, w ) ); bR = 0.06; bE = vec3( 0.04, 0.3, 0.42 ) * lkLamp; }
   else if ( st < 11.5 ) { alb = wallC * 0.25; bE = wallC * ( 0.25 + 3.2 * lkLamp ); bR = 0.35; }
   else if ( st < 12.5 ) { alb = wallC * ( 0.75 + 0.35 * nz.r ); bR = 0.92; }
   else { alb = wallC * 0.4; bE = wallC * ( 0.6 + 2.4 * lkLamp ); bR = 0.5; }
 } else if ( bfn.y > 0.7 ) {
   alb = roofC * ( 0.74 + 0.4 * nz.r ) * mix( 1.0, texture2D( tDR, vW.xz / 14.0 ).r * 2.0, 0.6 ); bR = 0.9;
+#ifdef LA_FAC
+  if ( uFac > 0.5 && vX.z > vX.x && st < 8.5 ) {   // the big flat roofs carry their plant: air handlers, ducts, skylights, solar panels
+    vec2 rsz = vX.zw - vX.xy; float rs = min( min( rsz.x, rsz.y ) - 1.0, 24.0 );
+    if ( rs > 12.0 ) {
+      vec2 rc = vX.xy + rsz * 0.5 + ( vec2( laH( vec3( seed, 1.0, 2.0 ) ), laH( vec3( seed, 2.0, 2.0 ) ) ) - 0.5 ) * ( rsz - rs ) * 0.8;
+      vec2 ruv = ( vW.xz - rc ) / rs; if ( laH( vec3( seed, 5.0, 2.0 ) ) > 0.5 ) ruv = vec2( -ruv.y, ruv.x ); ruv += 0.5;
+      float edge = smoothstep( 0.0, 0.06, min( min( ruv.x, 1.0 - ruv.x ), min( ruv.y, 1.0 - ruv.y ) ) ) * ( 1.0 - smoothstep( 0.03, 0.1, length( dFdx( vW.xz ) ) / rs ) );
+      if ( edge > 0.0 ) {
+        float kk = step( 0.5, laH( vec3( seed, 3.0, 2.0 ) ) );
+        vec3 rp = laTG( tFR, vec2( kk * 0.5, 0.0 ) + clamp( ruv, 0.004, 0.996 ) * 0.5, dFdx( vW.xz ) * 0.5 / rs, dFdy( vW.xz ) * 0.5 / rs ).rgb; rp *= rp;
+        alb *= mix( vec3( 1.0 ), clamp( rp / ( kk < 0.5 ? vec3( 0.269, 0.256, 0.224 ) : vec3( 0.256, 0.272, 0.285 ) ), 0.12, 2.6 ), edge );
+      }
+    }
+  }
+#endif
 } else if ( st < 6.5 ) {
   vec2 tg = normalize( vec2( -bfn.z, bfn.x ) + 1e-5 ); float u = dot( vW.xz, tg ), v = vW.y - y0;
+#ifdef LA_FAC
+  if ( uFac > 0.5 && st < 2.5 ) {
+    // houses, shops, apartments. The wall's own length and a coordinate that grows to the viewer's right: the cells fit the wall
+    // (no window is cut at a corner) and the photos are not mirrored. A shape that is not a plain box keeps world-anchored cells.
+    float wl = 1e4, ul = -u, top = 1e4, fidx = 0.0;
+    if ( vX.z > vX.x ) {
+      top = vB.w - y0;
+      if ( abs( bfn.z ) > 0.5 ) { wl = vX.z - vX.x; if ( bfn.z > 0.0 ) { ul = vW.x - vX.x; } else { ul = vX.z - vW.x; fidx = 1.0; } }
+      else { wl = vX.w - vX.y; if ( bfn.x > 0.0 ) { ul = vX.w - vW.z; fidx = 2.0; } else { ul = vW.z - vX.y; fidx = 3.0; } }
+    }
+    bool boxed = wl < 9000.0;
+    float hb = laH( vec3( seed, 4.0, 9.0 ) );   // one roll per building: its window family (0 sliders, 1 brick sashes, 2 casements, 3 loft)
+    float fam = st < 0.5 ? ( hb < 0.5 ? 2.0 : hb < 0.8 ? 0.0 : 1.0 ) : st < 1.5 ? ( hb < 0.4 ? 1.0 : hb < 0.7 ? 0.0 : hb < 0.86 ? 3.0 : 2.0 ) : ( hb < 0.34 ? 0.0 : hb < 0.6 ? 1.0 : hb < 0.8 ? 2.0 : 3.0 );
+    // per family: the cell's width, the frame's width and height, the sill (m); the photos' mean colour for the far fade
+    vec4 fq = fam < 0.5 ? vec4( 3.2, 1.75, 1.67, 0.95 ) : fam < 1.5 ? vec4( 2.6, 1.12, 1.56, 0.92 ) : fam < 2.5 ? vec4( 3.0, 1.22, 1.5, 0.98 ) : vec4( 3.8, 2.05, 2.13, 0.78 );
+    vec3 favg = fam < 0.5 ? vec3( 0.297, 0.274, 0.238 ) : fam < 1.5 ? vec3( 0.296, 0.263, 0.214 ) : fam < 2.5 ? vec3( 0.175, 0.16, 0.153 ) : vec3( 0.165, 0.146, 0.127 );
+    // the wall: the building's own colour with its material's relief and the old grime
+    bool brick = fam > 0.5 && fam < 1.5;
+    vec3 m3 = texture2D( tFM, vec2( ul, v ) / ( brick ? 1.6 : 4.0 ) ).rgb;
+    vec3 wc = wallC * ( 1.0 + ( ( brick ? m3.g : ( fam > 2.5 && hb > 0.93 ) ? m3.b : m3.r ) * 2.0 - 1.0 ) * ( brick ? 1.15 : 0.85 ) );
+    wc *= 1.0 + ( texture2D( tDW, vec2( u, v ) * 0.25 ).r * 2.0 - 1.0 ) * 2.2;
+    wc *= 0.86 + 0.24 * nz.b;
+    vec3 emi = vec3( 0.0 ); float rr = 0.86;
+    if ( st > 0.5 && st < 1.5 && v < 4.4 ) {
+      // the shop band: whole shop fronts of about 7 m, a different one in each bay
+      float nS = max( 1.0, floor( wl / 5.8 ) ), sW = boxed ? wl / nS : 7.0, tW = min( sW, 8.2 );
+      float sc = ul / sW, si = floor( sc ), su = ( sc - si - 0.5 ) * sW / tW + 0.5, sv = v / 4.4;
+      alb = wc * ( 0.76 + 0.24 * smoothstep( 0.0, 1.2, v ) );
+      if ( su > 0.0 && su < 1.0 && sW > 4.3 ) {
+        float k = mod( floor( hb * 16.0 ) + si * 7.0 + fidx * 3.0, 16.0 );
+        vec2 gs = vec2( 0.25 / tW, 0.25 / 4.4 );
+        vec3 sp = laTG( tFS, vec2( ( mod( k, 4.0 ) + clamp( su, 0.003, 0.997 ) ) * 0.25, 1.0 - ( floor( k * 0.25 ) + clamp( 1.0 - sv, 0.006, 0.994 ) ) * 0.25 ), dWx * gs, dWy * gs ).rgb; sp *= sp;
+        alb = sp; rr = mix( 0.82, 0.22, 1.0 - smoothstep( 0.008, 0.07, dot( sp, vec3( 0.3, 0.5, 0.2 ) ) ) );
+        emi = sp * ( 0.18 + 1.2 * step( 0.3, laH( vec3( si, seed, 8.0 ) ) ) );
+      }
+    } else {
+      float base = 0.0, ffh = fh; if ( st > 0.5 && st < 1.5 ) { base = 4.4; ffh = 3.4; }
+      float vv = v - base, nC = max( 1.0, floor( wl / fq.x + 0.5 ) ), cwF = boxed ? wl / nC : fq.x;
+      float cu = ul / cwF, ci = floor( cu ), lx = ( cu - ci - 0.5 ) * cwF, fi = floor( vv / ffh ), ly = vv - fi * ffh;
+      float ks = min( 1.0, min( ( ffh - 0.62 ) / fq.z, ( cwF - 0.5 ) / fq.y ) ), ww = fq.y * ks, wh = fq.z * ks, sy = min( fq.w, ( ffh - wh ) * 0.62 );
+      // a window where the whole frame fits under the roof line; a house leaves some cells blank
+      float has = step( 0.45, ks ) * step( base + fi * ffh + sy + wh + 0.2, top ) * ( st < 0.5 ? step( 0.4, laH( vec3( ci, fi, seed ) ) ) : 1.0 );
+      float px = lx / ww + 0.5, py = ( ly - sy ) / wh, ti = fam * 12.0 + min( floor( laH( vec3( ci, fi, seed + 21.0 ) ) * 12.0 ), 11.0 );
+      vec2 gs = vec2( 0.73529 / ( 8.0 * ww ), 0.73529 / ( 8.0 * wh ) );
+      vec2 auv = vec2( ( mod( ti, 8.0 ) + 0.13235 + 0.73529 * px ) * 0.125, 1.0 - ( floor( ti * 0.125 ) + 0.13235 + 0.73529 * ( 1.0 - py ) ) * 0.125 );
+      // one door on the ground floor of a wall (every apartment wall, most house walls)
+      float isD = 0.0;
+      if ( boxed && base < 1.0 && fi < 0.5 && ffh > 2.6 && cwF > 1.5 && abs( ci - floor( laH( vec3( seed, fidx, 3.0 ) ) * nC ) ) < 0.5 && ( st > 1.5 || laH( vec3( seed, fidx, 5.0 ) ) < 0.6 ) ) {
+        isD = 1.0; has = 1.0; ww = 0.98; wh = 2.2; sy = 0.12; px = lx / ww + 0.5; py = ( ly - sy ) / wh;
+        gs = vec2( 0.83333 / ( 8.0 * ww ), 0.90909 / ( 4.0 * wh ) );
+        auv = vec2( ( min( floor( laH( vec3( seed, fidx, 7.0 ) ) * 6.0 ), 5.0 ) + 0.08333 + 0.83333 * px ) * 0.125, 0.25 - ( 0.04545 + 0.90909 * ( 1.0 - py ) ) * 0.25 );
+      }
+      float inw = has * step( 0.0, px ) * step( px, 1.0 ) * step( 0.0, py ) * step( py, 1.0 );
+      vec3 ph = laTG( tFW, auv, dWx * gs, dWy * gs ).rgb; ph *= ph;
+      // the wall around the frame: a soft shadow at the reveal, a streak under the sill, the coping at the top, the dark foot
+      float dd = max( abs( lx ) - ww * 0.5, max( sy - ly, ly - sy - wh ) );
+      vec3 w2c = wc * ( 1.0 - has * ( 0.2 * ( 1.0 - smoothstep( 0.0, 0.13, dd ) ) + 0.1 * step( abs( lx ), ww * 0.5 ) * step( ly, sy ) * ( 1.0 - smoothstep( 0.0, 0.55, sy - ly ) ) ) );
+      w2c *= ( 1.0 - 0.24 * step( top - v, 0.22 ) ) * ( 0.76 + 0.24 * smoothstep( 0.0, 1.2, v ) );
+      // far away the cells blur to the wall and the photos' mean
+      float aa = clamp( max( ( dWx.x + dWy.x ) / cwF, ( abs( dWx.y ) + abs( dWy.y ) ) / ffh ) * 1.7 - 0.25, 0.0, 1.0 );
+      float cover = ww * wh / ( cwF * ffh ) * ( st < 0.5 ? 0.6 : 1.0 );
+      alb = mix( mix( w2c, ph, inw ), mix( wc, favg, cover ), aa );
+      rr = mix( 0.86, 0.14, inw * ( 1.0 - aa ) * ( 1.0 - smoothstep( 0.012, 0.1, dot( ph, vec3( 0.3, 0.5, 0.2 ) ) ) ) );
+      float on = step( laH( vec3( ci, fi, seed + 7.0 ) ), lit ) * ( 1.0 - isD );
+      vec3 wcol = mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.75, 0.85, 1.0 ), step( 0.72, laH( vec3( ci, fi, seed + 9.0 ) ) ) );
+      emi = mix( wcol * ( ph * 1.2 + 0.3 ) * on * inw * 0.9, vec3( 1.0, 0.76, 0.5 ) * lit * cover * 0.45, aa );
+    }
+    bR = rr; bM = 0.0; bE += emi * lkLamp;
+  } else if ( uFac > 0.5 && st > 2.5 && laWide( st, u, v, fh, seed, lit, wallC, bfn, dWx, dWy, alb, bR, bE ) ) {
+    bM = 0.0; bE *= lkLamp; alb *= 0.9 + 0.2 * nz.b;
+  } else {
+#endif
   float cw = st < 0.5 ? 3.6 : st < 1.5 ? 5.0 : st < 2.5 ? 3.2 : st < 3.5 ? 1.6 : st < 4.5 ? 1.5 : st < 5.5 ? 4.0 : 8.0;
   vec4 wr = st < 0.5 ? vec4( 0.3, 0.7, 0.3, 0.76 ) : st < 1.5 ? vec4( 0.06, 0.94, 0.07, 0.78 ) : st < 2.5 ? vec4( 0.22, 0.78, 0.3, 0.8 ) : st < 3.5 ? vec4( 0.04, 0.96, 0.36, 0.9 ) : st < 4.5 ? vec4( 0.04, 0.96, 0.06, 0.95 ) : st < 5.5 ? vec4( 0.1, 0.9, 0.0, 0.0 ) : vec4( 0.05, 0.95, 0.3, 0.93 );
   float ffh = fh, vv = v, shop = 0.0;
@@ -1106,6 +1364,9 @@ if ( st > 8.5 ) {
   glass = mix( glass, vec3( 0.3, 0.28, 0.24 ), blind * 0.55 * step( fy, 0.5 + 0.4 * laH( vec3( ci, fi, seed + 5.0 ) ) ) );
   vec3 wc = ( st > 3.5 && st < 4.5 ) ? wallC * 0.5 : wallC;
   wc *= 1.0 + ( texture2D( tDW, vec2( u, v ) * 0.25 ).r * 2.0 - 1.0 ) * 2.2;   // the photo stucco grime (x 1 on average)
+#ifdef LA_FAC
+  if ( uFac > 0.5 && ( st < 3.5 || st > 4.5 ) ) { bool bk = st > 4.5 && st < 5.5 && laH( vec3( seed, 4.0, 9.0 ) ) < 0.55; vec3 m3 = texture2D( tFM, vec2( u, v ) / ( bk ? 1.6 : 4.8 ) ).rgb; wc *= 1.0 + ( ( bk ? m3.g : m3.b ) * 2.0 - 1.0 ) * 1.1; }
+#endif
   if ( shop > 0.5 && v > 3.6 && v < 4.4 ) { float k = laH( vec3( floor( u / 7.0 ), 1.0, seed ) ); wc = k < 0.25 ? vec3( 0.5, 0.06, 0.04 ) : k < 0.5 ? vec3( 0.04, 0.16, 0.4 ) : k < 0.75 ? vec3( 0.7, 0.45, 0.04 ) : vec3( 0.06, 0.3, 0.12 ); w2 = 0.0; bE += wc * 1.6 * lkLamp; }
   if ( st > 4.5 && st < 5.5 && v < 4.4 && fract( u / 14.0 ) > 0.3 && fract( u / 14.0 ) < 0.62 ) wc = vec3( 0.26, 0.27, 0.28 ) * ( 1.0 - 0.25 * step( fract( v * 3.0 ), 0.2 ) );
   alb = mix( wc * ( 0.82 + 0.32 * nz.b ), glass, w2 );
@@ -1115,16 +1376,22 @@ if ( st > 8.5 ) {
   if ( st > 5.5 ) { wcol = vec3( 1.0, 0.55, 0.2 ); on = 1.0; glass = vec3( 0.02 ); }
   bE += wcol * mix( on * win, lit * area * 0.6, aa ) * lkLamp * ( shop > 0.5 ? 1.5 : 0.75 );
   alb *= 0.74 + 0.26 * smoothstep( 0.0, 1.4, v );
+#ifdef LA_FAC
+  }
+#endif
 } else { alb = wallC * ( 0.8 + 0.3 * nz.b ); }
 diffuseColor.rgb = alb;
 `;
   function buildMat() {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 1, flatShading: true });
     m.defines = { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkLamp: K ? K.U.lamp : { value: 0 }, tDR: photoU('det_roof.jpg'), tDW: photoU('det_wall.jpg') };
+    // the photo facades: never on the low tier (its shader stays as it was), half-size files below the high tier
+    const fac = R.q !== 'low' && !HLA.T.noPhoto && !HLA.T.noFac, lo = R.q === 'high' ? '' : '_lo';
+    if (fac) { m.defines.LA_FAC = ''; m.extensions = { shaderTextureLOD: true }; let n = 0; const done = () => { if (++n === 5) flagOn(U.uFac); }; U.tFR = photoU('fac_roof' + lo + '.jpg', null, { clamp: true, done }); U.tFB = photoU('fac_base' + lo + '.jpg', null, { clamp: true, done }); U.uFac = flagU(); U.tFW = photoU('fac_win' + lo + '.jpg', null, { clamp: true, done }); U.tFS = photoU('fac_shop' + lo + '.jpg', null, { clamp: true, done }); U.tFM = photoU('fac_mat' + lo + '.jpg', null, { done }); }
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'attribute vec4 aC; attribute vec4 aR; attribute vec4 aB; varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vC = aC; vR = aR; vB = aB;');
+      sh.vertexShader = 'attribute vec4 aC; attribute vec4 aR; attribute vec4 aB; varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;\n#ifdef LA_FAC\nattribute vec4 aX; varying vec4 vX;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vC = aC; vR = aR; vB = aB;\n#ifdef LA_FAC\nvX = aX * 8191.875 - 4096.0;\n#endif');
       sh.fragmentShader = B_PARS + sh.fragmentShader.replace('#include <map_fragment>', B_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;'); };
-    m.customProgramCacheKey = () => 'laBuild'; m.userData.rlSkip = true; return keep(m);
+    m.customProgramCacheKey = () => fac ? 'laBuildF' : 'laBuild'; m.userData.rlSkip = true; m.userData.laU = U; return keep(m);
   }
   // the freeway deck: pale concrete, tyre tracks, the lane lines (uv.x = metres across from the median, uv.y = metres along)
   function fwyMat(lanes) {
@@ -1208,9 +1475,10 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
      derivatives: 8 vertices a box), the terrain, the wash, the sea, the horizon, the freeways */
   const hex = c => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const _hx = new Map(); const hexC = c => { let v = _hx.get(c); if (!v) _hx.set(c, v = hex(c)); return v; };
-  function BB() { this.p = []; this.c = []; this.r = []; this.b = []; this.i = []; }
+  const NOX = [1, 0, 0, 0], qx = v => Math.max(0, Math.min(65535, Math.round((v + 4096) * 8)));
+  function BB() { this.p = []; this.c = []; this.r = []; this.b = []; this.x = []; this.i = []; this._X = NOX; }
   BB.prototype = {
-    v(x, y, z) { this.p.push(x, y, z); const C = this._C, Rr = this._R, B = this._B; this.c.push(C[0], C[1], C[2], C[3]); this.r.push(Rr[0], Rr[1], Rr[2], Rr[3]); this.b.push(B[0], B[1], B[2], B[3]); return this.p.length / 3 - 1; },
+    v(x, y, z) { this.p.push(x, y, z); const C = this._C, Rr = this._R, B = this._B, X = this._X; this.c.push(C[0], C[1], C[2], C[3]); this.r.push(Rr[0], Rr[1], Rr[2], Rr[3]); this.b.push(B[0], B[1], B[2], B[3]); this.x.push(X[0], X[1], X[2], X[3]); return this.p.length / 3 - 1; },
     // wall colour (#hex), lit 0..1, roof colour, style, base y, floor height, seed
     set(wall, lit, roof, st, y0, fh, seed) { const w = hexC(wall), r = hexC(roof); this._C = [w[0], w[1], w[2], clamp(lit, 0, 1) * 255]; this._R = [r[0], r[1], r[2], st]; this._B = [y0, fh, seed % 997, (seed * 7) % 211]; return this; },
     // a prism over a polygon (any winding) from y0 to y1 (a number or one height per vertex); o { k: top scale, rot: top turn (rad), cx, cz: centre of both, cap: false }
@@ -1224,7 +1492,10 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       if (o.cap !== false) for (let k = 1; k < n - 1; k++) this.i.push(t0[0], t0[k], t0[k + 1]);
       return this;
     },
-    box(x0, z0, x1, z1, y0, y1, o) { return this.prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o); },
+    box(x0, z0, x1, z1, y0, y1, o) {
+      const B = this._B; if (!o || ((o.k === undefined || o.k === 1) && !o.rot)) { this._X = [qx(x0), qx(z0), qx(x1), qx(z1)]; if (typeof y1 === 'number' && this._R[3] < 8.5) this._B = [B[0], B[1], B[2], y1]; }
+      this.prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, o); this._X = NOX; this._B = B; return this;
+    },
     // a pitched (gable or hip) roof on a footprint: the ridge along the longer side
     roof(x0, z0, x1, z1, y, rh, hip) {
       const ov = 0.45, alongX = x1 - x0 >= z1 - z0; x0 -= ov; z0 -= ov; x1 += ov; z1 += ov; const ins = hip ? Math.min(x1 - x0, z1 - z0) * 0.5 : 0, yr = y + rh;
@@ -1239,9 +1510,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const T = TH, g = new T.BufferGeometry(), nv = this.nv;
       g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.p), 3));
       g.setAttribute('aC', new T.BufferAttribute(new Uint8Array(this.c), 4, true)); g.setAttribute('aR', new T.BufferAttribute(new Uint8Array(this.r), 4, true));
-      g.setAttribute('aB', new T.BufferAttribute(new Float32Array(this.b), 4));
+      g.setAttribute('aB', new T.BufferAttribute(new Float32Array(this.b), 4)); g.setAttribute('aX', new T.BufferAttribute(new Uint16Array(this.x), 4, true));
       g.setIndex(new T.BufferAttribute(nv > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-      this.p = this.c = this.r = this.b = this.i = null; return keep(g);
+      this.p = this.c = this.r = this.b = this.x = this.i = null; return keep(g);
     },
   };
   // a plain mesh of a position / uv grid (terrain patches, the wash): rows of [x, y, z, u, v]
@@ -2037,7 +2308,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     },
     stop() { HLA.dispose(); },
     setTime(preset, seconds) { if (R.look) R.look.set(preset, seconds || 0); R.preset = preset; if (R.world) R.world.preset = preset; TR.density = preset === 'night' ? 0.55 : preset === 'dawn' ? 0.45 : preset === 'golden' || preset === 'dusk' ? 1.5 : 1; },
-    setQuality(q) { if (!QS[q]) return; R.q = q; if (R.mats.ground && R.mats.ground.userData.laU) R.mats.ground.userData.laU.uNear.value = QS[q].near * 3.2; if (R.world) R.world.q = q; },
+    setQuality(q) { if (!QS[q]) return; R.q = q; if (R.flags) for (const u of R.flags) u.value = u.ready && q !== 'low' ? 1 : 0; if (R.mats.ground && R.mats.ground.userData.laU) R.mats.ground.userData.laU.uNear.value = QS[q].near * 3.2; if (R.world) R.world.q = q; },
     traffic(d) { TR.density = clamp(d === undefined ? 1 : d, 0, 2); return TR.density; },
     // the greenhouse's roof blown off (open = true): the glass gone, shards on the floor, the collider off, the POD on its lift rising to the roof line
     orchidRoof(open) { const S = L.set && L.set.orchid; if (!S) return; open = !!open; S.open = open; if (S.ghRoof) S.ghRoof.off = open; if (R.ghRoof) R.ghRoof.visible = !open; if (R.ghDebris) R.ghDebris.visible = open;

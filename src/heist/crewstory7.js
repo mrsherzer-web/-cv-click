@@ -47,7 +47,7 @@
       const tick = () => { if (prog) { try { prog(clamp(0.25 * (smallN ? small / smallN : 1) + 0.75 * laK, 0, 1)); } catch (e) {} } };
       const jobs = [];
       const add = p => { smallN++; jobs.push(Promise.resolve(p).catch(e => { console.error(e); return false; }).then(v => { small++; tick(); return v; })); };
-      for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(M.load(H)); } catch (e) { console.error(e); } } }
+      for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(k === 'HHD' ? M.load(H, ['erez']) : M.load(H)); } catch (e) { console.error(e); } } }
       add(new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(true); im.src = 'assets/m3/art_la.jpg'; }));
       jobs.push((async () => {
         try {

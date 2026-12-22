@@ -1844,6 +1844,7 @@
       if (window.HHD && HHD.ready && HHD.person) { const hg = HHD.person('gefen', opts); if (hg) return laGefen(hg, opts); }
       kind = 'civ'; opts = Object.assign({}, opts, { seed: 7 });
     }
+    if (kind === 'erez' && opts.proc !== true && window.HHD && HHD.ready && HHD.person && HHD.has && HHD.has('erez')) { const he = HHD.person('erez', opts); if (he) return he; } // the HD scan (hd.js) when its file is in, else the hand-built Erez below
     if (LA_BUILD[kind]) return laPerson(kind, opts); // chapter 3, mission 4: the LA cast
     if ((opts.outfit === 'staff' || opts.outfit === 'combat') && LA_CREW.indexOf(kind) >= 0) return laCrew(kind, opts);
     if (MULTI_BUILD[kind] && (kind !== 'ido' || opts.outfit === 'white')) return multiPerson(kind, opts); // chapter 4
@@ -3429,10 +3430,10 @@
         top: 0x141518, sleeve: 0x141518, fore: skin, pants: 0x8f8a66, thighLow: 0x8f8a66, shin: skin,
         shoes: 0x2a5fa8, sole: 0x2a5fa8, crewNeck: 0x1d1e23, pushed: true, chestLogo: 0x7cc8ee, shortsHem: true, cargo: 0x827d5a,
         watchR: 0x0d0d0f, feet: shoes === 'bare' ? 'bare' : 'flip', flipStrap: 0xe9e6dc, build: 0.97, height: 1.0 };
-    } else if (kind === 'erez') { // chapter 6: short dark crop with faded sides and a short textured fringe, thick dark brows, a short dark beard and moustache; a plain brown tee, dark jeans, white trainers
+    } else if (kind === 'erez') { // chapter 6: short dark crop with faded sides and a short textured fringe, thick dark brows, a short dark beard and moustache; a plain washed charcoal tee (the colour of the HD scan), dark jeans, white trainers
       const skin = 0xcf9f7c;
       o = { skin: skin, hair: 0x17100b, hairStyle: 'c2crop', brows: 0x120c08, browThick: true, beard: 0x2c1e15, stache: 0x2c1e15, beardS: 1.034, beardFade: true, beardJaw: true,
-        top: 0x6e4b31, sleeve: 0x6e4b31, fore: skin, pants: 0x22252c, thighLow: 0x22252c, shin: 0x22252c,
+        top: 0x45464a, sleeve: 0x45464a, fore: skin, pants: 0x1c2130, thighLow: 0x1c2130, shin: 0x1c2130,
         shoes: 0xe9e7e1, sole: 0xcfccc4, shortSleeve: true, tee: true, watch: 0x111113, build: 1.03, height: 1.0 };
     } else if (kind === 'idoDark') { // chapter 6: Ido's own face in a black suit: a scar down the left cheek, a gold ring
       o = crewOutfit('ido', false);

@@ -64,12 +64,15 @@
     return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = () => res(); s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
   }
   function gltf(url) { return new Promise((res, rej) => new T.GLTFLoader().load(url, res, undefined, rej)); }
-  HHD.has = (what) => !!(what === 'gefen' ? HHD._gef : what === 'nox' ? HHD._nox : null);
-  HHD.load = function (H) {
+  HHD.has = (what) => !!(what === 'gefen' ? HHD._gef : what === 'nox' ? HHD._nox : what === 'erez' ? HHD._erez : null);
+  HHD.load = function (H, extra) {
     // in flight, or both assets in: the same promise. A failed part (a dropped connection) is fetched again on the next
-    // start of the mission instead of leaving the whole session on the fallback rigs.
-    if (HHD._p && (HHD.loading || (HHD._gef && HHD._nox))) return HHD._p;
-    HHD.loading = true;
+    // start of the mission instead of leaving the whole session on the fallback rigs. extra: ['erez'] also loads the second
+    // scan (assets/m3/erez.glb; optional: a missing file leaves HModels on the hand-built Erez).
+    const wantE = !!(extra && extra.indexOf('erez') >= 0) && !HHD._erez && !(HHD._erezMiss >= 2);
+    if (HHD._p && HHD.loading) return wantE && !HHD._loadE ? (HHD._p = HHD._p.then(() => HHD.load(H, extra))) : HHD._p;
+    if (HHD._p && HHD._gef && HHD._nox && !wantE) return HHD._p;
+    HHD.loading = true; HHD._loadE = wantE;
     HHD._p = (async () => {
       try {
         T = window.THREE;
@@ -77,14 +80,16 @@
         HHD.H = H || window.Heist || null;
         HHD.q = (HHD.H && HHD.H.q) || 'high';
         if (!T.GLTFLoader || !T.SkeletonUtils) { if (!HHD._inj) HHD._inj = inject(HHD.base + 'vendor/three-ext.js').catch((e) => { HHD._inj = null; throw e; }); await HHD._inj; }
-        const [g, a, n] = await Promise.all([HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen.glb'), HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen_anim.glb'),
-          HHD._nox ? null : gltf(HHD.base + 'assets/m3/nox.glb').catch((e) => { console.warn('HHD nox', e); return null; })]);
+        const [g, a, n, e2] = await Promise.all([HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen.glb'), HHD._gef ? null : gltf(HHD.base + 'assets/m3/gefen_anim.glb'),
+          HHD._nox ? null : gltf(HHD.base + 'assets/m3/nox.glb').catch((e) => { console.warn('HHD nox', e); return null; }),
+          wantE ? gltf(HHD.base + 'assets/m3/erez.glb').catch((e) => { console.warn('HHD erez', e); HHD._erezMiss = (HHD._erezMiss || 0) + 1; return null; }) : null]);
         if (g) prepGefen(g, a);
+        if (e2 && HHD._gef) { try { prepScan('erez', e2); } catch (e) { console.warn('HHD erez prep', e); } }
         if (n) { try { prepNox(n); } catch (e) { console.warn('HHD nox prep', e); } }
         HHD.ready = !!HHD._gef;
         HHD.failed = !HHD.ready;
       } catch (e) { console.warn('HHD.load failed', e); HHD.ready = false; HHD.failed = true; }
-      HHD.loading = false;
+      HHD.loading = false; HHD._loadE = false;
       return HHD.ready;
     })();
     return HHD._p;
@@ -119,6 +124,21 @@
   const ARM_L = new Set(['LeftArm', 'LeftForeArm', 'LeftHand']), ARM_R = new Set(['RightArm', 'RightForeArm', 'RightHand']);
   const P_LEG = 0.93, P_THIGH = 0.425, P_SHIN = 0.505; // proxy (pre-scale): hip joint height, thigh, shin (knee -> sole)
 
+  // a second scan on the same 24-joint skeleton (Erez): its own mesh and rest tables, Gefen's motion clips (the tracks are
+  // joint rotations + the hips' travel, bound by joint name; the ground offset per clip is measured on this skeleton)
+  function prepScan(id, g) {
+    const root = g.scene, G = HHD._gef;
+    let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+    if (!mesh) throw new Error(id + ': no skinned mesh');
+    const bones = GJ.map((n) => mesh.skeleton.bones.find((b) => b.name === n));
+    if (bones.some((b) => !b)) throw new Error(id + ': skeleton mismatch');
+    const m = mesh.material;
+    if (HHD.q === 'low') shrink(m.map, 1024);
+    m.envMapIntensity = 0.5; m.roughness = 1.25; m.metalness = 0; m.userData.lin = true;
+    const geo = scanGeo(bones), tpl = { id, scene: root, mesh, geo, clips: G.clips };
+    if (G.clips.idle && G.clips.walk && HHD._cal) tpl.loco = measureClips(root, mesh, bones, G.clips, geo, HHD._cal);
+    HHD['_' + id] = tpl;
+  }
   function prepGefen(g, a) {
     const root = g.scene;
     let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
@@ -129,6 +149,16 @@
     const m = mesh.material;
     if (HHD.q === 'low') shrink(m.map, 1024);
     m.envMapIntensity = 0.55; m.roughness = 1.3; m.metalness = 0; m.userData.lin = true; // the scan's cloth reads as leather at 0.69: cotton
+    const geo = scanGeo(bones);
+    // locomotion clips (only tracks for joints this skeleton has). gefen_anim.glb holds the idle + one gait CYCLE per clip, in
+    // place, every cycle starting at the left heel strike; its scene extras carry each clip's measured ground speed (m/s).
+    const clips = {};
+    for (const c of a.animations || []) { c.tracks = c.tracks.filter((t) => GJ.indexOf(t.name.split('.')[0]) >= 0); clips[c.name] = c; }
+    HHD._gef = { id: 'gefen', scene: root, mesh, geo, clips };
+    const cal = (a.scene && a.scene.userData && a.scene.userData.loco) || null; HHD._cal = cal;
+    if (clips.idle && clips.walk && cal) HHD._gef.loco = measureClips(root, mesh, bones, clips, geo, cal);
+  }
+  function scanGeo(bones) {
     // rest tables in rig space (metres): rest local q / pos, world q, world pos
     const n = GJ.length, par = new Int8Array(n), RL = [], RP = [], RW = [], PW = [];
     for (let i = 0; i < n; i++) { const b = bones[i]; par[i] = b.parent && b.parent.isBone ? GJ.indexOf(b.parent.name) : -1; RL.push(b.quaternion.clone()); RP.push(b.position.clone()); }
@@ -159,13 +189,7 @@
       upArm: PW[J.LeftForeArm].distanceTo(PW[J.LeftArm]), foreArm: PW[J.LeftHand].distanceTo(PW[J.LeftForeArm]),
       height: 1.78,
     };
-    // locomotion clips (only tracks for joints this skeleton has). gefen_anim.glb holds the idle + one gait CYCLE per clip, in
-    // place, every cycle starting at the left heel strike; its scene extras carry each clip's measured ground speed (m/s).
-    const clips = {};
-    for (const c of a.animations || []) { c.tracks = c.tracks.filter((t) => GJ.indexOf(t.name.split('.')[0]) >= 0); clips[c.name] = c; }
-    HHD._gef = { scene: root, mesh, geo, clips };
-    const cal = (a.scene && a.scene.userData && a.scene.userData.loco) || null;
-    if (clips.idle && clips.walk && cal) HHD._gef.loco = measureClips(root, mesh, bones, clips, geo, cal);
+    return geo;
   }
   // the gait ladder (forward, slow -> fast) and the other sets; a clip missing from the file is simply left out
   const LADDER = ['stroll', 'walk', 'jog', 'run', 'fast'];
@@ -228,9 +252,10 @@
   }
 
   HHD.person = function (kind, opts) {
-    if (!HHD._gef || !window.HModels || !HModels.person) return null;
+    const G = kind === 'erez' ? HHD._erez : HHD._gef;
+    if (!G || !window.HModels || !HModels.person) return null;
     opts = opts || {};
-    try { return makeGefen(opts); } catch (e) { console.error('HHD.person', e); return null; }
+    try { return makeGefen(opts, G); } catch (e) { console.error('HHD.person', e); return null; }
   };
   // the scan's cloth: the photo baked his black cotton to ~1% albedo, a flat hole in the picture under any light. Per texel
   // in the shader: dark + unsaturated (hoodie, trousers; not skin, hair, brows or the white print) is lifted to a charcoal
@@ -238,6 +263,7 @@
   // sun / a window behind him) and soaks darker when wet (hdWet; the skin stays skin).
   const SHEEN_GLSL = `
 uniform float hdLift;
+uniform vec3 hdTint;
 uniform float hdWet;
 uniform vec3 hdSheen;
 float hdCloth = 0.0;
@@ -289,8 +315,8 @@ if ( hdCabOn > 0.0 ) {
     m.customProgramCacheKey = () => (pk ? pk() : '') + '|' + key;
     return m;
   }
-  function clothShader(m) {
-    const U = { hdLift: { value: 2.4 }, hdWet: { value: 0 }, hdSheen: { value: new T.Color(0.25, 0.235, 0.21) } };
+  function clothShader(m, lift, tint) {
+    const U = { hdLift: { value: lift || 2.4 }, hdWet: { value: 0 }, hdSheen: { value: new T.Color(0.25, 0.235, 0.21) }, hdTint: { value: tint || new T.Vector3(1.1, 1.0, 0.88) } };
     m.userData.hdU = U;
     m.customProgramCacheKey = () => 'hdcloth1';
     m.onBeforeCompile = (sh) => {
@@ -307,7 +333,7 @@ if ( hdCabOn > 0.0 ) {
   float hdL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), hdMx = max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b );
   float hdSat = ( hdMx - min( min( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) ) / max( hdMx, 1e-4 );
   hdCloth = ( 1.0 - smoothstep( 0.022, 0.06, hdL ) ) * ( 1.0 - smoothstep( 0.26, 0.42, hdSat ) ) * ( 1.0 - smoothstep( 0.25, 0.6, vHdHead ) );
-  diffuseColor.rgb *= mix( vec3( 1.0 ), hdLift * mix( 1.0, 0.5, hdWet ) * vec3( 1.1, 1.0, 0.88 ), hdCloth ); // the photo's cotton is a warm, washed black
+  diffuseColor.rgb *= mix( vec3( 1.0 ), hdLift * mix( 1.0, 0.5, hdWet ) * hdTint, hdCloth ); // the photo's cotton is a warm, washed black
 }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
@@ -322,25 +348,26 @@ if ( hdCabOn > 0.0 ) {
     };
     return m;
   }
-  function makeGefen(opts) {
-    const G = HHD._gef, geo = G.geo, t = tmp();
+  const SCAN = { gefen: { accent: 0xffc94a, css: '#ffc94a' }, erez: { accent: 0xe0a15a, css: '#e0a15a', lift: 1.0, tint: [1, 1, 1], pockets: false } };
+  function makeGefen(opts, G0) {
+    const G = G0 || HHD._gef, geo = G.geo, t = tmp(), who = G.id || 'gefen', WHO = SCAN[who] || SCAN.gefen;
     const root = T.SkeletonUtils.clone(G.scene);
     let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
     const bones = GJ.map((n) => mesh.skeleton.bones.find((b) => b.name === n));
     const arm = bones[0].parent; // 'Armature' (scale 0.01)
-    mesh.material = track(cabLit(clothShader(mesh.material.clone()), 'hdcab1')); mesh.material.envMap = envTex();
+    mesh.material = track(cabLit(clothShader(mesh.material.clone(), WHO.lift, WHO.tint && new T.Vector3(WHO.tint[0], WHO.tint[1], WHO.tint[2])), 'hdcab1')); mesh.material.envMap = envTex();
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false;
-    const group = new T.Group(); group.name = 'person-gefen'; group.add(root);
+    const group = new T.Group(); group.name = 'person-' + who; group.add(root);
     const shadow = blob(0.8, 0.8, 0.85); group.add(shadow);
     // the hidden proxy: a stock rig whose bones the stock poses drive
     const proxy = HModels.person('civ', { seed: 7 });
     const PB = proxy.bones;
     const rig = {
-      kind: 'gefen', crew: 'gefen', hd: true, accent: 0xffc94a, accentCss: '#ffc94a', group, mesh, root, bones: PB, gbones: bones, proxy,
+      kind: who, crew: who, hd: true, accent: WHO.accent, accentCss: WHO.css, group, mesh, root, bones: PB, gbones: bones, proxy,
       height: geo.height, seatHeight: (HModels.SEAT_SURF || 0.44) * geo.S, outfit: proxy.outfit, masked: false, bag: null, laptop: null,
       pose: 'idle', fade: 0.22, wet: 0, drip: 0, blink: null, shadow,
     };
-    group.userData.hdRig = rig;
+    group.userData.hdRig = rig; if (WHO.pockets === false) rig.pockets = false;
     // the in-car camera sits in his head: fold the head away (head-bone scale; the hood stays)
     rig.setHeadHidden = (on) => { bones[J.Head].scale.setScalar(on ? 0.001 : 1); rig.headHidden = !!on; return rig; };
     ['steer', 'reach', 'aimPitch', 'lefty', 'base'].forEach((k) => Object.defineProperty(rig, k, { enumerable: true, get: () => proxy[k], set: (v) => { proxy[k] = v; } }));
@@ -1541,7 +1568,7 @@ if ( hdCabOn > 0.0 ) {
     };
     rig.outfitHD = 'hoodie';
     rig.setOutfit = (o) => {
-      const on = o === 'robe'; if (on && !robe) makeRobe();
+      const on = o === 'robe' && rig.kind === 'gefen'; if (on && !robe) makeRobe();
       if (robe) { robe.visible = on; rig.towel.visible = on; }
       rig.outfitHD = on ? 'robe' : 'hoodie'; if (rig.wet) rig.setWet(rig.wet); return rig;
     };
