@@ -14,6 +14,7 @@
     #c7-ui .lb.t { top:0; transform-origin:top; } #c7-ui .lb.b { bottom:0; transform-origin:bottom; } #c7-ui.cine .lb { transform:scaleY(1); }
     #hhud.c7-cine > .hh-obj, #hhud.c7-cine > .hh-tr, #hhud.c7-cine > .hh-speed, #hhud.c7-cine > .hh-help, #hhud.c7-cine > .hh-prompt, #hhud.c7-cine > .hh-bl, #hhud.c7-cine > .hh-tl, #hhud.c7-cine > .hh-toasts { opacity:0 !important; transition:opacity .3s; }
     #hhud.c7-on .hh-money { display:none; }
+    #hhud.c7-on .hh-toasts { top:22px; right:214px; max-width:250px; } [dir="rtl"] #hhud.c7-on .hh-toasts { right:auto; left:214px; }
     #c7-ui .c7card { position:absolute; left:6%; bottom:21%; opacity:0; transform:translateY(10px); transition:opacity .6s, transform .6s; text-shadow:0 2px 14px rgba(0,0,0,.85); }
     [dir="rtl"] #c7-ui .c7card { left:auto; right:6%; text-align:right; }
     #c7-ui .c7card.on { opacity:1; transform:none; }

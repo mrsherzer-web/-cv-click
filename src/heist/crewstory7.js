@@ -388,7 +388,7 @@
       let ok = false;
       try {
         ok = R.open(H, { world: this.nextWorld || W, mode: 'cruise', vehicle: o.vehicle === 'pickup' ? 'pickup' : 'van', color: o.color, quality: H.q, route: o.route, at: o.at, speed: o.speed || 0, rig: o.rig, crew, seat: 'driver', autoDrive: !!o.auto, autoReset: false,
-          gags: false, script: false, banners: false, objective: false, music: false, offLimit: 1e9,
+          gags: false, script: false, banners: false, objective: false, music: false, offLimit: 1e9, hull: t('c7_car'),
           update: dt => { if (run !== this.run || !this.active) return; try { if (this.chase) this.chaseTick(dt); if (o.tick) o.tick(dt, R.debug().car, R.debug()); } catch (e) { console.error(e); } },
           onEvent: e => { if (run === this.run && o.onEvent) { try { o.onEvent(e); } catch (er) { console.error(er); } } } });
       } catch (e) { console.error(e); ok = false; }
@@ -419,7 +419,7 @@
       const car = this.car(), W = this.world(); if (!car || !W) return null;
       const ch = { o, list: [], trail: [], heat: o.heat0 === undefined ? 0.35 : o.heat0, seenT: 0, calmT: 0, t: 0, lastX: car.x, lastZ: car.z, done: false, peak: 0, caughtT: 0 };
       const fx = Math.sin(car.h), fz = Math.cos(car.h);
-      for (let i = 0; i < (o.n || 2); i++) {
+      for (let i = 0; i < (o.n === undefined ? 2 : o.n); i++) {
         const back = (o.start || 45) + i * 16, x = car.x - fx * back + (i % 2 ? 3 : -3) * fz, z = car.z - fz * back - (i % 2 ? 3 : -3) * fx;
         const rig = this.veh(o.kind || 'suv', o.color || '#1c1d22', x, z, car.h, { seed: 3 + i }); if (!rig) continue;
         ch.list.push({ rig, x, z, h: car.h, v: 12, ti: 0, sees: false, sirT: i * 0.37, lost: 0, police: o.kind === 'police' });

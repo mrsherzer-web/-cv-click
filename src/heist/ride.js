@@ -1016,7 +1016,7 @@
   function lanePos(L, s, o) { const a = L.dir > 0 ? L.a0 + s : L.a1 - s; o.x = L.ax === 'z' ? L.px : a; o.z = L.ax === 'z' ? a : L.pz; return o; }
   const _lp = { x: 0, z: 0 };
   function placeTraffic(car, near) {
-    const TR = S.tr, cam = S.H.camera; if (car.lane) { const i = car.lane.cars.indexOf(car); if (i >= 0) car.lane.cars.splice(i, 1); car.lane = null; } car.on = false;
+    const TR = S.tr, cam = S.H.camera; if (car.lane) { const i = car.lane.cars.indexOf(car); if (i >= 0) car.lane.cars.splice(i, 1); car.lane = null; } car.on = false; if (!TR.lanes.length) return false;   // a route without a single straight street (a freeway, a climb)
     for (let tries = 0; tries < 14; tries++) { const L = TR.lanes[(rnd() * TR.lanes.length) | 0]; if (S.shoot && L.tag === 'main' && L.ax === S.shoot.ax && L.dir === S.shoot.dir && L.lat === LANE_R && Math.abs(L.c - S.shoot.c) < 1) continue;
       let s; if (near) { const along = L.ax === 'z' ? near.z : near.x, at = L.dir > 0 ? along - L.a0 : L.a1 - along; s = clamp(at + rs(-160, 220), 4, L.len - 4); } else s = tries < 8 ? rs(0, 25) : rs(0, L.len);
       lanePos(L, s, _lp); const dx = _lp.x - S.car.x, dz = _lp.z - S.car.z; if (dx * dx + dz * dz < 30 * 30) continue;
@@ -1409,7 +1409,7 @@
     const gun = !!(S.car.rig.gun), CC = gun ? { use: [1060, 440] } : {};   // (g10) phones: where a button's 48 px target sits when it would crowd the fire button
     const B = (n, label, x, y, r, extra) => `<button class="rd-b ${n}" data-b="${n}" tabindex="-1" type="button" style="left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;--cx:${(CC[n] || [x])[0]}px;--cy:${(CC[n] || [x, y])[1]}px"${extra || ''}>${label}</button>`;
     el.innerHTML = `<div class="rd-marks"></div><div class="rd-ret"><i></i><b></b><s class="a"></s><s class="b"></s><s class="c"></s></div><div class="rd-hm"><i></i><i></i><i></i><i></i></div>
-      <div class="rd-top"><span class="hl">${tx(S.vkind === 'pickup' ? 'rd_hull_pickup' : 'rd_hull_van')}</span><div class="hb"><i></i></div><span class="chip seat"></span><span class="chip foes"></span></div>
+      <div class="rd-top"><span class="hl">${(S.o && S.o.hull) || tx(S.vkind === 'pickup' ? 'rd_hull_pickup' : 'rd_hull_van')}</span><div class="hb"><i></i></div><span class="chip seat"></span><span class="chip foes"></span></div>
       <div class="rd-spd"><span class="lim"></span><b>0</b><small>${tx('rd_kmh')}</small></div><div class="rd-heat"><span>${tx('rd_heat')}</span><div class="bar"><i></i></div></div>
       <div class="rd-map"><canvas width="180" height="180"></canvas></div>
       <div class="rd-warn"></div><div class="rd-toast"></div><div class="rd-help"></div><div class="rd-arc"><i></i></div><div class="rd-arc"><i></i></div><div class="rd-arc"><i></i></div><div class="rd-hurt"></div><div class="rd-sub"></div>

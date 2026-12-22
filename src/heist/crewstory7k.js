@@ -189,7 +189,7 @@
       return { n, len, st, x: X, z: Z, h: Hh, c: C,
         at(s, o) { o = o || {}; const q = clamp(s / st, 0, n - 1.0001), i = Math.floor(q), u = q - i; o.x = lerp(X[i], X[i + 1], u); o.z = lerp(Z[i], Z[i + 1], u); o.h = Hh[i] + wrap(Hh[i + 1] - Hh[i]) * u; o.c = Math.max(C[i], C[i + 1]); o.i = i; return o; },
         // lat > 0 = to the right of the travel direction
-        near(x, z, hint) { const o = { s: 0, lat: 0, d: 1e9, i: 0 }; if (hint !== undefined) { const c = Math.floor(hint / st); for (let i = Math.max(0, c - 14); i < Math.min(n - 1, c + 22); i++) seg(i, x, z, o); if (o.d < 45) return o; } for (let i = 0; i < n - 1; i++) seg(i, x, z, o); return o; } };
+        near(x, z, hint) { const o = { s: 0, lat: 0, d: 1e9, i: 0 }; if (hint !== undefined) { const c = Math.floor(hint / st), lo = Math.max(0, c - 14), hi = Math.min(n - 1, c + 22); for (let i = lo; i < hi; i++) seg(i, x, z, o); if (o.d < 45 && !(o.i === lo && lo > 0) && !(o.i >= hi - 1 && hi < n - 1)) return o; o.d = 1e9; } for (let i = 0; i < n - 1; i++) seg(i, x, z, o); return o; } };
     },
     /* a paved strip in the air or on a slope. pts: the centre line [[x, z, y?]]; without y it lies on the terrain (never under it, no steeper than o.grade).
        o: { w (12), grade (0.16), y0, y1 (fixed ends), color, rail (0.8), lamps, name } -> { path, y[], ground(x, z), on(x, z), lat limits } and its mesh in the scene */
@@ -242,7 +242,7 @@
     },
     hurtCar(a) { const S = this.rideS; if (!S || this.T.god || !a) return; S.hp = Math.max(0.05, S.hp - a * this.carArmor()); try { S.car.rig.setDamage(clamp((1 - S.hp) * 0.9, 0, 0.9)); } catch (e) {} },
     // the car's state on a chip; at the floor it is over
-    carChip(fail) { const S = this.rideS; if (!S) return; const k = clamp((S.hp - 0.05) / 0.95, 0, 1); this.chip('car', t('c7_car'), null, k < 0.3 ? '#ff5a4a' : '#7dffb0', k, k < 0.3); if (k <= 0.004 && !this.failing && fail !== false) { this.park(true); try { HLAKit.fx(this.scene).explosion(S.car.x, S.car.y + 1, S.car.z, { r: 3 }); } catch (e) {} this.sfx('explSmall'); this.failCard('c7_f_car', 'c7_f_carS', fail); } },
+    carChip(fail) { const S = this.rideS; if (!S) return; const k = clamp((S.hp - 0.05) / 0.95, 0, 1); if (k <= 0.004 && !this.failing && fail !== false) { this.park(true); try { HLAKit.fx(this.scene).explosion(S.car.x, S.car.y + 1, S.car.z, { r: 3 }); } catch (e) {} this.sfx('explSmall'); this.failCard('c7_f_car', 'c7_f_carS', fail); } },
 
     /* ============================================================================================ 6. other cars of ours on a path
        racer(path, { s, lat, v, kind, color, seed, rig, name, W, L, mass, D }) -> p; racerTick(p, dt, vWant): drives p along its path at p.lat (easing to p.latT);
@@ -323,7 +323,7 @@
       if (!ch) return P; P.ch = ch; P.list = () => (S.chase === ch ? ch.list : []);
       P.add = (kind, back) => {
         const car = S.car(); if (!car || S.chase !== ch) return null; const tr = ch.trail, i = Math.max(0, tr.length - Math.round((back || 100) / 5)), q = tr[i] || [car.x, car.z]; const rig = S.veh(kind === 'police' ? 'police' : kind, kind === 'sport' ? '#0b0b0d' : '#0c0c0e', q[0], q[1], car.h, { seed: 3 + n }); if (!rig) return null; n++;
-        const p = { rig, x: q[0], z: q[1], h: car.h, v: Math.max(12, car.vf * 0.8), ti: Math.min(tr.length - 1, i + 1), sees: false, sirT: n * 0.31, lost: 0, police: kind === 'police', hp: kind === 'police' ? 90 : 110, r: 1.9, foe: kind !== 'police' }; ch.list.push(p); if (p.police) ch.o.siren = true; return p;
+        const p = { rig, x: q[0], z: q[1], h: car.h, v: Math.max(12, car.vf * 0.8), ti: Math.min(tr.length - 1, i + 1), sees: false, sirT: n * 0.31, lost: 0, police: kind === 'police', hp: (kind === 'police' ? 90 : 110) * (o.tough || 1), r: 1.9, foe: kind !== 'police' }; ch.list.push(p); if (p.police) ch.o.siren = true; return p;
       };
       P.kill = p => { if (p.dead) return; p.dead = true; ch.list = ch.list.filter(q => q !== p); const y = (p.y || W.ground(p.x, p.z)); try { HLAKit.fx(S.scene).explosion(p.x, y + 1, p.z, { r: 3.6, scorch: true }); } catch (e) {} S.sfx('explSmall', { x: p.x, y: y + 1, z: p.z }); try { if (p.rig.setWreck) p.rig.setWreck(true); else p.rig.setDamage(1); if (p.rig.setSiren) p.rig.setSiren(-1); } catch (e) {} };
       P.tick = (dt, car) => {
@@ -392,6 +392,43 @@
       };
       this.camFn = (dt, c) => { const k = cam.on ? 1 - Math.exp(-6 * dt) : 1; cam.on = true; cam.x = lerp(cam.x, R.x * 0.7, k); const y = o.y ? o.y(R.s) : 0, ch = o.camH ? o.camH(R.s) : 2.5; cam.y = lerp(cam.y, y + ch, k); this.putCam(c, [cam.x, cam.y, R.s - 4.6], [cam.x * 0.8 + R.tx * 0.12, y + 1.25 + R.y * 0.3, R.s + 5], 62); };
       R.info = () => ({ s: Math.round(R.s), gap: Math.round(R.gap), st: Math.round(R.st) }); this.onLeave(() => { R.dead = true; }); return R;
+    }
+  });
+
+  /* ============================================================================================ 12. small shared things: a side / full panel, big numbers, the pace of an AI at the wheel, the city tunnel, turn boards */
+  Object.assign(S7, {
+    css7() { if (document.getElementById('c7-css7')) return; const st = document.createElement('style'); st.id = 'c7-css7'; const R = '#' + this.$.root.id + ' '; st.textContent = `
+      ${R}.c7-pan { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(4,5,8,.62); pointer-events:auto; z-index:6; } ${R}.c7-pan.side { background:none; justify-content:flex-end; padding:14px 18px; pointer-events:none; } ${R}.c7-pan.side .bp { pointer-events:auto; width:500px; }
+      ${R}.c7-pan .bp { width:980px; max-width:96%; max-height:94%; overflow:auto; box-sizing:border-box; padding:14px 20px; border-radius:14px; background:linear-gradient(180deg, rgba(38,10,14,.95), rgba(12,10,18,.96)); border:2px solid rgba(255,90,95,.45); color:#eee; font:500 16px/1.3 var(--body, system-ui); }
+      ${R}.c7-pan h3 { margin:0 0 2px; font:400 28px/1.1 'Secular One','Bebas Neue',sans-serif; color:#ffc94a; } ${R}.c7-pan .cash { color:#7dffb0; font-weight:800; } ${R}.c7-pan .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:8px; } ${R}.c7-pan section { background:rgba(255,255,255,.05); border-radius:10px; padding:7px 11px; }
+      ${R}.c7-pan h4 { margin:0 0 4px; font:700 14px/1 var(--body, system-ui); letter-spacing:1px; color:#ff9a8a; } ${R}.c7-pan .row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0; } ${R}.c7-pan .row span { flex:1; min-width:0; } ${R}.c7-pan .pip { display:inline-block; width:14px; height:8px; margin-inline-end:3px; border-radius:2px; background:rgba(255,255,255,.18); } ${R}.c7-pan .pip.on { background:#ffc94a; } ${R}.c7-pan .sw { display:inline-block; width:26px; height:16px; border-radius:4px; vertical-align:-3px; border:1px solid rgba(255,255,255,.4); }
+      ${R}.c7-pan button { min-height:42px; padding:6px 12px; border-radius:9px; border:2px solid rgba(255,255,255,.35); background:rgba(255,255,255,.1); color:#fff; font:700 15px/1.1 var(--body, system-ui); cursor:pointer; } ${R}.c7-pan button.go { background:#ffc94a; color:#1a1208; border-color:#ffc94a; min-height:50px; flex:1; font-size:19px; } ${R}.c7-pan button[disabled] { opacity:.38; } ${R}.c7-pan kbd { margin-inline-start:6px; font-size:11px; opacity:.7; } ${R}.c7-pan .muted { opacity:.62; font-size:14px; } ${R}.c7-pan .foot { display:flex; gap:10px; margin-top:8px; position:sticky; bottom:-2px; } ${R}.c7-pan .two { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; } ${R}.c7-pan .two button { display:flex; justify-content:space-between; align-items:center; gap:6px; min-height:40px; font-size:14px; }
+      ${R}.c7-pan .bar { height:9px; border-radius:5px; background:rgba(255,255,255,.14); overflow:hidden; flex:1.4; } ${R}.c7-pan .bar i { display:block; height:100%; background:linear-gradient(90deg,#ff5a5f,#ffc94a); border-radius:5px; transition:width .25s; }
+      ${R}.c7-big { position:absolute; left:0; right:0; top:26%; text-align:center; font:400 128px/1 'Secular One','Bebas Neue',sans-serif; color:#fff; text-shadow:0 6px 30px rgba(0,0,0,.8); pointer-events:none; opacity:0; transform:scale(1.5); } ${R}.c7-big.go { animation:c7big .85s ease-out; } @keyframes c7big { 0% { opacity:0; transform:scale(1.7); } 18% { opacity:1; transform:scale(1); } 75% { opacity:1; } 100% { opacity:0; transform:scale(.94); } }`; document.head.appendChild(st); },
+    // o: { side, html(B) -> markup (B(id, label, { dis, cls, key }) = a button), act(id) -> false to close, close(), closeKey } ; digits 1-9 press the buttons in order
+    panel7(o) {
+      const $ = this.$; if (!$) return null; this.panel7Off(); this.css7(); const el = document.createElement('div'); el.className = 'c7-pan' + (o.side ? ' side' : ''); el.dir = LANG === 'he' ? 'rtl' : 'ltr'; $.root.appendChild(el); const keys = {}, P = { el, o, keys };
+      const draw = () => { let k = 0; for (const x of Object.keys(keys)) delete keys[x]; const B = (id, label, q) => { q = q || {}; let kk = q.key || ''; if (!kk && ++k <= 9) kk = 'Digit' + k; if (kk === 'none') kk = ''; if (kk) keys[kk] = id; return `<button type="button" data-b="${id}"${q.dis ? ' disabled' : ''} class="${q.cls || ''}">${label}${kk && !Input.touchMode ? '<kbd>' + kk.replace('Digit', '').replace('Key', '') + '</kbd>' : ''}</button>`; }; const old = el.firstChild, sc = old ? old.scrollTop : 0; el.innerHTML = `<div class="bp">${o.html(B)}</div>`; el.firstChild.scrollTop = sc; for (const bt of el.querySelectorAll('button[data-b]')) bt.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!bt.disabled) act(bt.dataset.b); }); };
+      const act = id => { if (this.p7 !== P || this.failing) return; this.sfx('click', { vol: 0.6 }); let r; try { r = o.act(id); } catch (e) { console.error(e); } if (r === false) { if (this.p7 === P) this.panel7Off(); } else if (this.p7 === P) draw(); };
+      P.kd = e => { if (!el.isConnected || (this.H && this.H.paused)) return; const id = keys[e.code] || (o.closeKey && e.code === o.closeKey ? 'close' : null); if (!id) return; e.preventDefault(); e.stopPropagation(); if (e.repeat) return; const bt = el.querySelector(`button[data-b="${id}"]`); if (!bt || !bt.disabled) act(id); }; window.addEventListener('keydown', P.kd, true); P.act = act; P.draw = draw; this.p7 = P; draw(); this.onLeave(() => { if (this.p7 === P) this.panel7Off(); }); return P;
+    },
+    panel7Off() { const p = this.p7; if (!p) return; this.p7 = null; window.removeEventListener('keydown', p.kd, true); p.el.remove(); },
+    pips(n, of) { let h = ''; for (let i = 0; i < of; i++) h += `<i class="pip${i < n ? ' on' : ''}"></i>`; return h; },
+    big(text, color) { const $ = this.$; if (!$) return; this.css7(); let el = this._big; if (!el || !el.isConnected) { el = this._big = document.createElement('div'); el.className = 'c7-big'; $.root.appendChild(el); } el.textContent = text; el.style.color = color || '#fff'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); },
+    // how fast a driver who follows pa may go at s (it brakes in time for the next bend)
+    paceAt(pa, s, max, grip) { let v = max; const o = this._pq || (this._pq = {}); for (let d = 0; d < 90; d += 6) { pa.at(Math.min(pa.len - 1, s + d), o); if (o.c > 0.002) v = Math.min(v, Math.sqrt((grip || 6.2) / o.c + 2 * 7.5 * Math.max(0, d - 8))); } return v; },
+    noTraffic(S) { try { S.tr.cars.length = 0; S.tr.ints = []; for (const L of S.tr.lanes) { L.cars.length = 0; L.stops = []; } for (const q of S.tr.ims) q.im.count = 0; } catch (e) {} },
+    putOn(car, pa, s, lat, v, y) { const q = pa.at(s, {}), rx = -Math.cos(q.h), rz = Math.sin(q.h); car.x = q.x + rx * (lat || 0); car.z = q.z + rz * (lat || 0); car.h = q.h; car.w = 0; car.vx = Math.sin(q.h) * v; car.vz = Math.cos(q.h) * v; car.vf = v; if (y !== undefined) { car.y = y; if (this.dk) this.dk.y = y; } },
+    // a board with arrows on the outside of a bend: dir 1 = turn right, -1 = left (seen by somebody driving with heading h)
+    turnBoard(x, z, h, dir, y) { const tx = this.tex(512, 128, (c, w, hh) => { c.fillStyle = '#0b0b0d'; c.fillRect(0, 0, w, hh); c.fillStyle = '#ffb020'; for (let i = 0; i < 5; i++) { const x0 = 30 + i * 96; c.beginPath(); if (dir > 0) { c.moveTo(x0, 14); c.lineTo(x0 + 34, 14); c.lineTo(x0 + 78, 64); c.lineTo(x0 + 34, 114); c.lineTo(x0, 114); c.lineTo(x0 + 44, 64); } else { c.moveTo(x0 + 78, 14); c.lineTo(x0 + 44, 14); c.lineTo(x0, 64); c.lineTo(x0 + 44, 114); c.lineTo(x0 + 78, 114); c.lineTo(x0 + 34, 64); } c.fill(); } }); const g = y === undefined ? this.world().ground(x, z) : y; this.pic(8, 2, tx, x, g + 1.7, z, { ry: h + PI, lit: true }); this.box(7.6, 0.75, 0.2, 0x2a2a2e, x, g, z, { ry: h }); },
+    // the box tunnel on the boulevard x = 381, z 180..520 (north under downtown): drawn, and walls for the car
+    TUN: { x: 381, z0: 180, z1: 520, w: 11 },
+    cityTunnel() {
+      const U = this.TUN, len = U.z1 - U.z0, mid = (U.z0 + U.z1) / 2, G = this.geo({ basic: true }), E = this.geo(), L = this.geo({ basic: true });
+      for (const s of [-1, 1]) { G.box(0.3, 1.1, len, 0x17120c, U.x + s * (U.w - 0.1), 0, mid).box(0.3, 1.5, len, 0x2a2114, U.x + s * (U.w - 0.1), 1.1, mid).box(0.3, 4.2, len, 0x1b160f, U.x + s * (U.w - 0.1), 2.6, mid); L.box(0.12, 0.16, len, 0xff9a3a, U.x + s * (U.w - 0.4), 5.2, mid); E.box(0.9, 7.6, len, 0x2f2d2a, U.x + s * (U.w + 0.6), 0, mid); }
+      G.box(U.w * 2, 0.2, len, 0x120f0b, U.x, 6.7, mid); E.box(U.w * 2 + 2.2, 0.7, len, 0x2f2d2a, U.x, 6.95, mid); for (let z = U.z0 + 6; z < U.z1; z += 14) { L.box(3.2, 0.06, 0.5, 0xffd9a0, U.x, 6.6, z); G.box(U.w * 2, 0.5, 0.5, 0x1c1710, U.x, 6.2, z + 7); }
+      for (const z of [U.z0, U.z1]) { E.box(U.w * 2 + 5, 2.6, 0.8, 0x3a3733, U.x, 6.7, z); L.box(U.w * 2 - 4, 0.12, 0.1, 0xff7a2a, U.x, 6.95, z + (z === U.z1 ? 0.5 : -0.5)); } G.done(); E.done(); L.done();
+      for (const s of [-1, 1]) this.wall(U.x + s * U.w, U.z0, U.x + s * (U.w + 1.6), U.z1, 7);
     }
   });
   function H7hi(S) { return S.H && S.H.q === 'high'; }
