@@ -40,7 +40,7 @@
   });
 
   /* ============================================================================================ the warehouse: home. 22 x 16 m, the big gate in the front wall (z = 8), the inner gate in the back wall
-     o: { couch 'old' | 'none' | 'new', table (the meeting table), night, car (the car on the lift), open (the inner gate 0..1) } -> the spots */
+     o: { couch 'old' | 'none' | 'new', table (the meeting table), night, car (the car on the lift), open (the inner gate 0..1), gate (the big gate as its own object, out.gate) } -> the spots */
   Object.assign(S7, {
     homeSet(o) {
       o = o || {}; const nt = !!o.night, T = this.H.T;
@@ -48,8 +48,7 @@
       const G = this.geo(), M = this.geo({ metal: 0.55, rough: 0.45 });
       G.box(22, 0.1, 16, 0x4a4a4c, 0, -0.1, 0); for (let i = 0; i < 5; i++) G.box(0.05, 0.012, 16, 0x37373a, -8.8 + i * 4.4, 0, 0);
       G.box(0.3, 6, 16, 0x5a4238, -11, 0, 0).box(0.3, 6, 16, 0x5a4238, 11, 0, 0).box(7, 6, 0.3, 0x5a4238, -7.5, 0, -8).box(7, 6, 0.3, 0x5a4238, 7.5, 0, -8).box(8, 1.8, 0.3, 0x5a4238, 0, 4.2, -8);
-      G.box(13, 6, 0.3, 0x55403a, -4.5, 0, 8).box(2, 6, 0.3, 0x55403a, 10, 0, 8).box(7, 1.6, 0.3, 0x55403a, 5.5, 4.4, 8); M.box(7, 4.4, 0.12, 0x3f4854, 5.5, 0, 8);
-      for (let i = 0; i < 11; i++) M.box(7, 0.05, 0.05, 0x2c333c, 5.5, 0.3 + i * 0.39, 7.92);
+      G.box(13, 6, 0.3, 0x55403a, -4.5, 0, 8).box(2, 6, 0.3, 0x55403a, 10, 0, 8).box(7, 1.6, 0.3, 0x55403a, 5.5, 4.4, 8); if (!o.gate) { M.box(7, 4.4, 0.12, 0x3f4854, 5.5, 0, 8); for (let i = 0; i < 11; i++) M.box(7, 0.05, 0.05, 0x2c333c, 5.5, 0.3 + i * 0.39, 7.92); }
       G.box(22, 0.2, 16, 0x26272a, 0, 6, 0); for (let i = -1; i < 2; i++) M.box(0.25, 0.4, 16, 0x3a2f28, i * 6.5, 5.6, 0); for (let i = -1; i < 2; i++) M.box(22, 0.3, 0.2, 0x3a2f28, 0, 5.5, i * 5);
       // high windows
       const wn = this.geo({ basic: true }); for (let i = 0; i < 5; i++) { wn.box(0.04, 1.1, 1.9, nt ? 0x141c30 : 0xbfd3ea, -10.82, 4.2, -6 + i * 3); wn.box(0.04, 1.1, 1.9, nt ? 0x141c30 : 0xbfd3ea, 10.82, 4.2, -6 + i * 3); } wn.done();
@@ -66,7 +65,7 @@
       G.box(8.4, 4.4, 0.3, 0x3a2a28, 0, 0, -13).box(0.3, 4.4, 5, 0x3a2a28, -4.1, 0, -10.6).box(0.3, 4.4, 5, 0x3a2a28, 4.1, 0, -10.6).box(8.4, 0.2, 5.2, 0x26201e, 0, 4.4, -10.6).box(8.2, 0.02, 5, 0x3b2a22, 0, 0, -10.5);
       G.done(); M.done();
       const out = { couch: [0, -1.15], bag: [-8.4, -3], lift: [7, -2.6], kitchen: [-6.2, -6.6], money: [-6.8, 4.1], board: [4.4, 3.6], gate: [5.5, 7.4] };
-      out.inner = this.box(8, 4.2, 0.14, 0x39424e, 0, 0, -7.95, { metal: 0.5, rough: 0.5 }); if (o.open) out.inner.position.y += 4.1 * o.open;
+      out.inner = this.box(8, 4.2, 0.14, 0x39424e, 0, 0, -7.95, { metal: 0.5, rough: 0.5 }); if (o.open) out.inner.position.y += 4.1 * o.open; if (o.gate) out.gate = this.box(7, 4.4, 0.12, 0x3f4854, 5.5, 0, 8, { metal: 0.55, rough: 0.45 });
       if (o.car !== false) { out.car = this.carProp('sedan', '#5a1f1a', 7, -2.6, PI, { seed: 5 }); this.box(2.6, 0.12, 4.6, 0x2a2b2f, 7, 0, -2.6, { metal: 0.5 }); if (out.car) out.car.group.position.y = 0.14; }
       this.lamp(nt ? 0xffc98a : 0xffe0b8, nt ? 1.5 : 0.8, 15, 0, 4.6, 0); if (this.H.q !== 'low') { this.lamp(0xffd9a0, nt ? 1.0 : 0.5, 12, -6.5, 4.4, -3); this.lamp(0xcfe0ff, nt ? 0.8 : 0.5, 12, 7, 4.4, -3); }
       return out;

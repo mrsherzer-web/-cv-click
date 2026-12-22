@@ -1567,7 +1567,10 @@
     if (I.use && !S.frozen && !S.dead) useAction();
     S.hornT = Math.max(0, S.hornT - dt); S.useCD = Math.max(0, (S.useCD || 0) - dt);
     // who drives
-    if (S.dead || S.frozen || S.finished && S.mode === 'cruise' && S.script.arrived) { c.ctl.thr = 0; c.ctl.brk = S.dead ? 0.5 : 1; c.ctl.st = 0; c.ctl.hb = S.dead ? 1 : 0; if (S.frozen && S.mode === 'wash' && !S.dead) aiDrive(dt); }
+    if (S.dead || S.frozen || S.finished && S.mode === 'cruise' && S.script.arrived) { c.ctl.thr = 0; c.ctl.brk = S.dead ? 0.5 : 1; c.ctl.st = 0; c.ctl.hb = S.dead ? 1 : 0;
+      // a frozen car that has stopped stays put: the brake pedal held at a standstill is reverse gear in carStep
+      if (S.frozen && !S.dead && S.mode !== 'wash' && c.vf <= 0.6) { c.ctl.brk = 0; c.ctl.hb = 1; if (Math.hypot(c.vx, c.vz) < 2) { c.vx = 0; c.vz = 0; } }
+      if (S.frozen && S.mode === 'wash' && !S.dead) aiDrive(dt); }
     else if (HRide.T.bot || S.seat === 'gunner' || S.o.autoDrive) aiDrive(dt);
     else playerDrive(dt);
     if (S.script.arrived) { c.ctl.thr = 0; c.ctl.brk = 1; }

@@ -43,7 +43,8 @@
     brawl(o) {
       const run = this.run, god = this.T.god, gy = o.ground || (() => o.y || 0), rnd = Math.random;
       const hr = this.put(o.hero, o.x, gy(o.x, o.z), o.z, o.h || 0, 'box');
-      const h = { rig: hr, x: o.x, z: o.z, h: o.h || 0, hp: o.hp || 100, max: 100, st: 100, act: null, t: 0, n: 0, nT: 0, q: null, blk: false, blkT: -9, inv: 0, hurt: 0, vx: 0, vz: 0, down: false, tired: 0, mv: 0 };
+      let gymN = 0; try { gymN = clamp((this.base().gym | 0), 0, 5); } catch (e) { gymN = 0; }   // the training at the beach: a little more health, breath back sooner
+      const hp0 = (o.hp || 100) + gymN * 8, h = { rig: hr, x: o.x, z: o.z, h: o.h || 0, hp: hp0, max: hp0, gym: gymN, st: 100, act: null, t: 0, n: 0, nT: 0, q: null, blk: false, blkT: -9, inv: 0, hurt: 0, vx: 0, vz: 0, down: false, tired: 0, mv: 0 };
       const F = (o.foes || []).map((f, i) => { const k = FK[f.kind || 'thug'], r = this.put(f.id, f.x, gy(f.x, f.z), f.z, ang(o.x - f.x, o.z - f.z), 'box'); return { i, id: f.id, rig: r, k, kind: f.kind || 'thug', x: f.x, z: f.z, h: 0, hp: f.hp || k.hp, max: f.hp || k.hp, st: 'wait', t: 0, wait: f.delay || 0, vx: 0, vz: 0, guard: 0, n: 0, off: rnd() * 6, orb: (i - (o.foes.length - 1) / 2) * 1.25, label: f.label, seen: 0 }; });
       const B = { h, F, o, run, t: 0, stop: 0, slow: 0, ctr: 0, gap: 0.9, att: null, over: false, shake: 0, yaw: null, onWin: o.onWin };
       this.B = B; this.walk = null; this.sticks = true; const cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, on: false };
@@ -98,7 +99,7 @@
           const mv = moveVec(), sp = h.blk ? 1.3 : h.act ? 0.7 : 3.1; h.mv = hyp(mv[0], mv[1]);
           if (h.hurt <= 0 && h.inv <= 0.1) slide(h, mv[0] * sp * dt, mv[1] * sp * dt);
           if (tg && !h.act) h.h += clamp(wrap(ang(tg.x - h.x, tg.z - h.z) - h.h), -9 * dt, 9 * dt); else if (!tg && h.mv > 0.1) h.h = ang(mv[0], mv[1]);
-          h.nT += dt; if (h.nT > 1.0) h.n = 0; h.st = Math.min(100, h.st + dt * (h.act ? 3 : h.blk ? 7 : 24));
+          h.nT += dt; if (h.nT > 1.0) h.n = 0; h.st = Math.min(100, h.st + dt * (h.act ? 3 : h.blk ? 7 : 24) * (1 + 0.07 * (h.gym || 0)));
           if (h.act) { const a = h.act; a.t += dt; if (!a.done && a.t >= a.m.hit * a.sl) { a.done = true; let b = null, bd = a.m.r; for (const f of F) { if (!alive(f)) continue; const d = hyp(f.x - h.x, f.z - h.z); if (d < bd && Math.abs(wrap(ang(f.x - h.x, f.z - h.z) - h.h)) < 1.0) { bd = d; b = f; } } if (b) hitFoe(b, a.m, a.w); } if (a.t >= a.m.d * a.sl) { h.act = null; if (h.q) { const q = h.q; h.q = null; start(q); } } }
           else if (h.q && h.hurt <= 0 && h.inv <= 0) { const q = h.q; h.q = null; start(q); }
         }

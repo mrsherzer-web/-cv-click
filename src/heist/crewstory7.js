@@ -84,7 +84,8 @@
         this.setSave(saved || this.fresh()); if (H.opts.choice === 'A' || H.opts.choice === 'B') this.save.choice = H.opts.choice; if (H.opts.flags) Object.assign(this.save.flags, H.opts.flags);
         this.go(CP_STEP[want] || want); return;
       }
-      if (free) { this.setSave(saved || this.fresh()); this.go('world'); return; }
+      // the story was finished and nothing is in progress: the base, as the couch scene left it
+      if (free || (this.isDone() && !(saved && saved.cp && CPS.indexOf(saved.cp) > 0))) { this.setSave(saved || this.fresh()); this.go('world'); return; }
       if (saved && saved.cp && CPS.indexOf(saved.cp) > 0) { this.setSave(saved); this.contCard(); return; }
       this.setSave(this.fresh()); this.go('open');
     },

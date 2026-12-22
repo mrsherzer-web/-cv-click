@@ -71,7 +71,7 @@
     #c7-ui .mark { position:absolute; padding:5px 10px; border-radius:8px; font:800 15px/1 var(--body, system-ui); transform:translate(-50%, -130%); background:rgba(8,8,12,.7); border:2px solid currentColor; white-space:nowrap; display:none; }
     #hresults.c7-res { -webkit-backdrop-filter:none; backdrop-filter:none; background:transparent; }
     #hresults.c7-res .c7-bg { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, rgba(10,6,16,.4), rgba(6,4,10,.9) 75%); }
-    #hresults.c7-res .panel { position:relative; width:860px; max-width:95%; max-height:94vh; overflow:auto; padding:18px 28px 20px; border-color:rgba(255,201,74,.5); background:linear-gradient(180deg, rgba(34,18,12,.9), rgba(14,9,20,.94)); }
+    #hresults.c7-res .panel { position:relative; width:860px; max-width:95%; max-height:696px; overflow:auto; padding:14px 28px 16px; border-color:rgba(255,201,74,.5); background:linear-gradient(180deg, rgba(34,18,12,.9), rgba(14,9,20,.94)); }
     #hresults.c7-res .c7-pass { display:block; font:400 22px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:4px; color:#ffc94a; }
     #hresults.c7-res h2 { font-family:'Secular One','Bebas Neue',sans-serif; font-size:52px; font-weight:400; margin:2px 0 4px; color:#fff; text-shadow:0 0 34px rgba(255,150,60,.75); }
     #hresults.c7-res p { margin:0 0 8px; } #hresults.c7-res .c7-end { font-style:italic; color:#ffe2b8; } #hresults.c7-res .statlist { margin:6px 0 12px; font-size:16px; } #hresults.c7-res .btn { margin:4px 6px; }

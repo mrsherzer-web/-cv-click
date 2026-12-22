@@ -116,7 +116,7 @@
     let d = null, c = ''; try { d = JSON.parse(localStorage.getItem('kotc_crew7_done') || 'null'); c = HCrewStory7.savedLabel ? HCrewStory7.savedLabel() : ''; } catch (e) { d = null; }
     const done = !!(d && d.done), n = m.querySelector('.ch-n'), sm = m.querySelector('small'); m.classList.toggle('new', !done);
     if (n) { if (done) { delete n.dataset.i18n; n.textContent = t('ch7d'); } else { n.dataset.i18n = 'ch7n'; n.textContent = t('ch7n'); } }
-    if (sm) { if (c) { delete sm.dataset.i18n; sm.textContent = t('ch7c', { s: c }); } else { sm.dataset.i18n = 'ch7s'; sm.textContent = t('ch7s'); } }
+    if (sm) { if (c) { delete sm.dataset.i18n; sm.textContent = t('ch7c', { s: c }); } else if (done && I18N.he.ch7w) { delete sm.dataset.i18n; sm.textContent = t('ch7w'); } else { sm.dataset.i18n = 'ch7s'; sm.textContent = t('ch7s'); } }
   }
   // chapter 6's card: NEW until it was finished; a chapter left half-way shows where "continue" picks it up
   function ch6State() {
