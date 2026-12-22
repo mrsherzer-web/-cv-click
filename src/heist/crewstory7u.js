@@ -122,7 +122,7 @@
     obj(title, lines) { const tt = k => t(Input.touchMode && I18N.he[k + 'T'] ? k + 'T' : k); try { HHud.setObjective(title ? t(title) : '', (lines || []).map((l, i, a) => typeof l === 'string' ? { t: tt(l), done: i < a.length - 1, cur: i === a.length - 1 } : { t: tt(l.t), done: !!l.done, cur: !!l.cur })); } catch (e) {} this.tipFit(); },
     help(text) { try { HHud.help(text || ''); } catch (e) {} },
     toast(key, color) { try { HHud.toast(t(key), color); } catch (e) {} },
-    tipLine(text) { const $ = this.$; if (!$) return; $.tip.textContent = text || ''; $.tip.classList.toggle('on', !!text); this.tipFit(); },
+    tipLine(text) { const $ = this.$; if (!$) return; $.tip.textContent = text || ''; $.tip.classList.toggle('on', !!text); if (!text) this.tipBox = null; this.tipFit(); },
     // phones, a gunfight: the chips live in the left column, under whatever sits above them there (the objective box in English; the pause button and the
     // weapon read-out in Hebrew), whatever its size at the moment
     chipsFit() { const $ = this.$; if (!$) return; const c = $.chips, on = this._gunCls && Input.touchMode && c.children.length > 0; let top = '';
@@ -133,7 +133,8 @@
     // the hint strip never sits on the objective box: when the two would meet, the strip drops just below the box
     tipFit() { const $ = this.$; if (!$ || !$.tip.classList.contains('on')) return; const tp = $.tip, a = tp.getBoundingClientRect(), sc = a.height / (tp.offsetHeight || 1) || 1, base = parseFloat(getComputedStyle(tp).getPropertyValue('--tip0')) || 132, cur = parseFloat(tp.style.top) || base, top0 = a.top - (cur - base) * sc, obs = [...$.root.querySelectorAll('.chips .chip')], ob = HHud.el && HHud.el.querySelector('.hh-obj'); if (ob) obs.push(ob); if (window.HGun && HGun.active) for (const m of document.querySelectorAll('#gn-ui .gn-m')) obs.push(m); let need = top0;
       for (let pass = 0; pass < 2; pass++) for (const el of obs) { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0 && a.left < b.right - 2 && b.left < a.right - 2 && need < b.bottom + 6 * sc && need + a.height > b.top - 6 * sc) need = b.bottom + 8 * sc; }
-      const top = Math.round(base + (need - top0) / sc); if (Math.abs(cur - top) > 1) tp.style.top = top === base ? '' : top + 'px'; },
+      const top = Math.round(base + (need - top0) / sc), r0 = $.root.getBoundingClientRect(); if (Math.abs(cur - top) > 1) tp.style.top = top === base ? '' : top + 'px';
+      this.tipBox = { x0: (a.left - r0.left) / sc, x1: (a.right - r0.left) / sc, y0: top, y1: top + a.height / sc }; },   // where the hint is (stage px): a marker over a head keeps clear of it
 
     /* ---- action buttons: [{ id, label (a key of the text table), keys [...], fn, alt }]; null clears. Keyboard and touch alike. */
     btns(list, row) {
@@ -206,7 +207,8 @@
     ping(p) { const $ = this.$; if (!$) return; const el = $.ping; if (!p) { el.classList.remove('go'); return; } el.style.left = clamp(p[0], 40, 1240) + 'px'; el.style.top = clamp(p[1], 40, 680) + 'px'; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); },
     reticle(on, hot) { const $ = this.$; if (!$) return; $.ret.classList.toggle('on', !!on); $.ret.classList.toggle('hot', !!hot); },
     // floating labels over world points: label(i, [sx, sy] | null, text, color)
-    label(i, p, text, color) { const $ = this.$; if (!$) return; const L = this.markEls || (this.markEls = [$.mark]); let el = L[i]; if (!el) { if (!p || !text) return; el = L[i] = $.mark.cloneNode(false); $.root.appendChild(el); } if (!p || !text) { el.style.display = 'none'; return; } el.style.display = 'block'; el.style.left = clamp(p[0], 60, 1220) + 'px'; el.style.top = clamp(p[1], 60, 690) + 'px'; el.style.color = color || '#fff'; if (el.textContent !== text) el.textContent = text; },
+    label(i, p, text, color) { const $ = this.$; if (!$) return; const L = this.markEls || (this.markEls = [$.mark]); let el = L[i]; if (!el) { if (!p || !text) return; el = L[i] = $.mark.cloneNode(false); $.root.appendChild(el); } if (!p || !text) { el.style.display = 'none'; return; } el.style.display = 'block'; const lx = clamp(p[0], 60, 1220), tb = this.tipBox; let ly = clamp(p[1], 60, 690); if (tb) { const hw = 14 + text.length * 5; if (lx + hw > tb.x0 && lx - hw < tb.x1 && ly - 9 > tb.y0 - 4 && ly - 38 < tb.y1 + 4) ly = tb.y1 + 44; }   // the marker is drawn above its point: while the hint is up it goes under the hint, not over it
+      el.style.left = lx + 'px'; el.style.top = ly + 'px'; el.style.color = color || '#fff'; if (el.textContent !== text) el.textContent = text; },
     labelsOff() { for (const el of this.markEls || []) if (el) el.style.display = 'none'; },
     bw(on) { try { const cv = this.H && (this.H.canvas || (this.H.renderer && this.H.renderer.domElement)); if (cv) cv.style.filter = on ? 'grayscale(1) contrast(1.18) brightness(1.05)' : ''; } catch (e) {} },
     fin(on) { if (this.$) this.$.fin.classList.toggle('on', !!on); },
