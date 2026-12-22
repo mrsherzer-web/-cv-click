@@ -128,7 +128,9 @@
     say(who, key, o) {
       if (!window.HLAKit || !HLAKit.say) return 0; o = Object.assign({}, o || {});
       if (EXTRA[who]) { o.name = o.name || t(EXTRA[who][0]); o.color = o.color || EXTRA[who][1]; if (!HLAKit.CAST[who]) who = 'director'; }
-      try { return HLAKit.say(who, t(key), o) || 0; } catch (e) { console.error(e); return 0; }
+      const tx = t(key), ix = tx.indexOf('\u2069\n(');
+      if (ix > 0 && !(o.dur > 0)) o.dur = Math.min(7, Math.max(1.7, 1.75 + Math.max(ix - 1, tx.length - ix - 3) * 0.058));   // a line in English with its translation under it: time to read one of the two, not both
+      try { return HLAKit.say(who, tx, o) || 0; } catch (e) { console.error(e); return 0; }
     },
     // a run of lines and beats: ['who', 'key', opts] | number (a pause, s) | function (called in order). done() after the last.
     lines(list, done) {
