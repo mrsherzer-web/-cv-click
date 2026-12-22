@@ -39,7 +39,7 @@
     active: false, H: null, step: null, cp: null, run: 0, jobs: [], save: null, playT: 0, clockT: 0, mod: null, $: null,
     T: { fast: false, bot: false, god: false }, CPS, CP_STEP, IDS, SCENE, STEPS: {}, clamp, lerp, ease,
     def(name, fn) { this.STEPS[name] = fn; },
-    tip() { return t('c7_tip' + (1 + Math.floor(Math.random() * 3))); },
+    tip() { const k = 'c7_tip' + (1 + Math.floor(Math.random() * 3)); return t(Input.touchMode && I18N.he[k + 'T'] ? k + 'T' : k); },
 
     /* ======================================================================= lifecycle */
     preload(H, prog) {
@@ -187,6 +187,8 @@
       if (this.roomI && this.H && this.H.interior === this.roomI) this.black();
       this.roomI = null;
     },
+    // the touch layout follows what is on screen: a ride and a gunfight each move the chips and the action row clear of their own controls
+    hudSync() { const $ = this.$; if (!$) return; $.skip.hidden = !this.skipFn; const fd = HHud.$ && HHud.$.fade, dk = !!(fd && +fd.style.opacity > 0.6); if (dk !== this._darkCls) { this._darkCls = dk; $.root.classList.toggle('dark', dk); } const rd = !!(window.HRide && HRide.active), gn = !!(window.HGun && HGun.active); let ch = false; const tm = !!Input.touchMode; if (tm !== this._touchCls) { this._touchCls = tm; $.root.classList.toggle('touch', tm); ch = true; } if (rd !== this._rideCls) { this._rideCls = rd; $.root.classList.toggle('ride', rd); ch = true; } if (gn !== this._gunCls) { this._gunCls = gn; $.root.classList.toggle('gun', gn); ch = true; } if (ch || this._hudDirty || (this._tipN = (this._tipN || 0) + 1) % 10 === 0) { this._hudDirty = false; this.chipsFit(); this.tipFit(); } },
     go(step) {
       if (!this.active) return;
       this.leave(); this.run++; this.jobs = []; this.failing = false; if (this.$) this.$.fail.classList.remove('on');
@@ -195,6 +197,7 @@
       if (!this.cp) this.cp = this.save.cp;
       const fn = this.STEPS[step]; if (!fn) { console.error('HCrewStory7: no step ' + step); return; }
       try { fn.call(this); } catch (e) { console.error(e); }
+      this.hudSync();
     },
     // a fail: the card, then the same part again (the choice and the flags stay)
     failCard(key, sub, retry) {
@@ -223,6 +226,7 @@
     /* ======================================================================= per frame */
     pre() {
       if (!this.active || !this.H || this.H.paused) return;
+      this.hudSync();
       const P = Input.pressed;
       if (this.contOn) { if (P.has('Enter') || P.has('Space')) { P.delete('Enter'); P.delete('Space'); this.cont(true); } return; }
       if (this.failing) { if (this.failGo && (P.has('Enter') || P.has('Space'))) { P.delete('Enter'); P.delete('Space'); this.failGo(); } return; }

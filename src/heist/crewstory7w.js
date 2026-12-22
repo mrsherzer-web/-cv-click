@@ -46,7 +46,7 @@
     c7_g_t: ['המוסך', 'THE GARAGE'], c7_g_h: ['הרכב שנבחר יוצא איתכם לעיר', 'The ride you pick is the one you drive out in'], c7_g_race: ['מכונית המרוץ של יואב', 'Yoav\'s race car'], c7_g_prize: ['מכונית הפרס', 'The prize car'], c7_g_rico: ['המכונית של ריקו', 'Rico\'s car'], c7_g_suv: ['הג׳יפ', 'The SUV'], c7_g_lowrider: ['הלואו־ריידר', 'The lowrider'],
     c7_g_pick: ['לבחור', 'Take it'], c7_g_tune: ['שדרוגים וצבע · מכונית המרוץ', 'Upgrades and paint · the race car'],
     // the city
-    c7_c_o: ['לוס אנג׳לס', 'Los Angeles'], c7_c_oa: ['לנסוע לאן שבא לכם · G מחליף יעד', 'Drive wherever you like · G changes the destination'],
+    c7_c_o: ['לוס אנג׳לס', 'Los Angeles'], c7_c_oa: ['לנסוע לאן שבא לכם · G מחליף יעד', 'Drive wherever you like · G changes the destination'], c7_c_oaT: ['לנסוע לאן שבא לכם · הכפתורים מחליפים יעד ונהג', 'Drive wherever you like · the buttons change destination and driver'],
     c7_c_h: ['WASD נהיגה · רווח בלם יד · G יעד · Q נהג · E כניסה', 'WASD drive · Space handbrake · G destination · Q driver · E enter'], c7_c_hT: ['מקל שמאל נהיגה · למטה: יעד, נהג, כניסה', 'Left stick drives · below: destination, driver, enter'],
     c7_c_dest: ['יעד', 'DESTINATION'], c7_d_base: ['הבסיס', 'The base'], c7_d_beach: ['חוף סנטה מוניקה', 'Santa Monica beach'], c7_d_race: ['מרוץ הרחוב בווניס', 'Venice street race'], c7_d_club: ['המועדון שלנו', 'Our club'], c7_d_jobA: ['נקמת הדיאבלוס', 'The Diablos\' revenge'], c7_d_jobB: ['המחסן של הכתר', 'The Crown\'s stash'],
     c7_c_bDest: ['להחליף יעד', 'Next destination'], c7_c_bDrv: ['להחליף נהג', 'Switch driver'], c7_c_bIn: ['להיכנס', 'Enter'], c7_c_bRace: ['להירשם למרוץ · {c}', 'Enter the race · {c}'], c7_c_bJob: ['להתחיל את העבודה', 'Start the job'],

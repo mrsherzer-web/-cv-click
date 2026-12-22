@@ -44,23 +44,26 @@
     #c7-ui .choice button.f { outline:3px solid #ffc94a; }
     #c7-ui .acts { position:absolute; right:26px; bottom:170px; display:flex; flex-direction:column-reverse; align-items:flex-end; gap:10px; max-width:420px; }
     [dir="rtl"] #c7-ui .acts { right:auto; left:26px; align-items:flex-start; }
-    #c7-ui.touch .acts { right:26px; left:auto; align-items:flex-end; bottom:150px; }
+    #c7-ui.touch .acts { right:26px; left:auto; align-items:flex-end; bottom:150px; } #c7-ui.touch.ride .acts { bottom:250px; right:96px; }
     #c7-ui .acts button { margin:0; min-width:150px; background:rgba(255,201,74,.92); color:#1a1208; border-color:#ffc94a; box-shadow:0 6px 22px rgba(0,0,0,.45); }
     #c7-ui .acts button.alt { background:rgba(10,6,14,.78); color:#fff; border-color:rgba(255,255,255,.45); }
     #c7-ui .acts button kbd { font:700 12px/1 ui-monospace,monospace; opacity:.6; margin-inline-start:10px; border:1px solid currentColor; border-radius:5px; padding:2px 5px; }
     #c7-ui.touch .acts button { min-height:92px; min-width:180px; font-size:23px; } #c7-ui.touch .acts button kbd { display:none; }
-    #c7-ui .acts.row { flex-direction:row; flex-wrap:nowrap; justify-content:flex-end; max-width:620px; direction:ltr; } #c7-ui .acts.row button { min-width:96px; }
+    #c7-ui .acts.row { flex-direction:row; flex-wrap:nowrap; justify-content:flex-end; max-width:620px; direction:ltr; } #c7-ui .acts.row button { min-width:96px; } #c7-ui:not(.touch) .acts.row { max-width:700px; } #c7-ui:not(.touch) .acts.row button { min-width:min-content; } [dir="rtl"] #c7-ui.ride:not(.touch) .acts { bottom:calc(28px + 180px * var(--u, 1)); }
+    #c7-ui.dark .chips, #c7-ui.dark .tip, #c7-ui.dark .acts { opacity:0 !important; } #c7-ui.dark .acts button { pointer-events:none; } #c7-ui .chips, #c7-ui .acts { transition:opacity .2s; }   /* a cut to black takes the meters, the hint and the action row with it */
     #c7-ui .chips { position:absolute; top:18px; right:22px; display:flex; flex-direction:column; gap:8px; align-items:stretch; } [dir="rtl"] #c7-ui .chips { right:auto; left:22px; }
+    #c7-ui.touch .chips { right:104px; } [dir="rtl"] #c7-ui.touch .chips { right:auto; left:104px; } #c7-ui.touch.gun .chips, [dir="rtl"] #c7-ui.touch.gun .chips { top:284px; right:auto; left:22px; } #c7-ui.touch.ride .chips { top:52px; right:calc(92px + 150px * var(--u, 1)); } [dir="rtl"] #c7-ui.touch.ride .chips { right:auto; left:calc(92px + 150px * var(--u, 1)); }
     #c7-ui .chip { min-width:150px; padding:7px 14px 8px; border-radius:12px; background:rgba(8,8,12,.62); border:1px solid rgba(255,255,255,.18); text-align:center; }
     #c7-ui .chip small { display:block; font:700 12px/1 var(--body, system-ui); letter-spacing:2px; opacity:.8; }
     #c7-ui .chip b { display:block; font:400 30px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:2px; margin-top:3px; }
     #c7-ui .chip .m { height:8px; border-radius:4px; background:rgba(255,255,255,.16); overflow:hidden; margin-top:6px; } #c7-ui .chip .m i { display:block; height:100%; width:100%; transform-origin:left; transform:scaleX(0); background:currentColor; } [dir="rtl"] #c7-ui .chip .m i { transform-origin:right; }
     #c7-ui .chip.warn b { color:#ff6b5c; }
-    #c7-ui .tip { position:absolute; top:132px; left:50%; transform:translateX(-50%); padding:8px 16px; border-radius:10px; background:rgba(8,8,12,.6); font:600 17px/1.3 var(--body, system-ui); opacity:0; transition:opacity .25s; white-space:nowrap; }
-    #c7-ui .tip.on { opacity:1; }
+    #c7-ui .tip { --tip0:132px; position:absolute; top:var(--tip0); left:50%; transform:translateX(-50%); padding:8px 16px; border-radius:10px; background:rgba(8,8,12,.6); font:600 17px/1.3 var(--body, system-ui); opacity:0; transition:opacity .25s; white-space:nowrap; }
+    #stage:has(#c7-ui) #lk-ui .lk-sub span { white-space:pre-line; }   /* a line spoken in English: its translation starts a line of its own */
+    #c7-ui .tip.on { opacity:1; } #c7-ui.gun:not(.touch) .tip { --tip0:182px; } #c7-ui.touch .tip { font-size:20px; white-space:normal; max-width:660px; box-sizing:border-box; text-align:center; text-wrap:balance; } #c7-ui.touch.gun .tip { font-size:17px; white-space:nowrap; max-width:none; } [dir="ltr"] #c7-ui.touch.gun .tip { left:22px; transform:none; max-width:470px; white-space:normal; text-align:left; }
     #c7-ui .tbar { position:absolute; left:50%; top:400px; width:520px; height:30px; transform:translateX(-50%); border-radius:15px; background:rgba(8,8,12,.75); border:2px solid rgba(255,255,255,.5); overflow:hidden; display:none; }
     #c7-ui .tbar.on { display:block; } #c7-ui .tbar .z { position:absolute; top:0; bottom:0; background:#3fd47a; opacity:.85; } #c7-ui .tbar .k { position:absolute; top:-3px; bottom:-3px; width:8px; margin-left:-4px; background:#fff; border-radius:4px; box-shadow:0 0 10px #fff; }
-    #c7-ui .phone { position:absolute; top:128px; right:24px; width:300px; border-radius:18px; overflow:hidden; background:#0b0b10; border:2px solid rgba(255,255,255,.35); box-shadow:0 10px 40px rgba(0,0,0,.6); display:none; }
+    #c7-ui .phone { position:absolute; top:128px; right:24px; width:300px; border-radius:18px; overflow:hidden; background:#0b0b10; border:2px solid rgba(255,255,255,.35); box-shadow:0 10px 40px rgba(0,0,0,.6); display:none; } #c7-ui.touch .phone { right:104px; } [dir="rtl"] #c7-ui.touch .phone { right:24px; }
     #c7-ui .phone.on { display:block; } #c7-ui .phone canvas { display:block; width:300px; height:188px; } #c7-ui .phone span { display:block; padding:7px 10px 8px; font:700 14px/1 var(--body, system-ui); text-align:center; color:#7dffb0; }
     #c7-ui .ping { position:absolute; width:74px; height:74px; margin:-37px 0 0 -37px; border-radius:50%; border:4px solid #ffe08a; box-shadow:0 0 22px #ffe08a; opacity:0; }
     #c7-ui .ping.go { animation:c7ping .7s ease-out; } @keyframes c7ping { 0% { opacity:1; transform:scale(.3); } 100% { opacity:0; transform:scale(1.5); } }
@@ -116,13 +119,25 @@
       this.onLeave(() => { if (this.$) this.$.card.classList.remove('on'); });
     },
     // the objective panel: lines are strings (the last one is the current one) or { t, done, cur }
-    obj(title, lines) { try { HHud.setObjective(title ? t(title) : '', (lines || []).map((l, i, a) => typeof l === 'string' ? { t: t(l), done: i < a.length - 1, cur: i === a.length - 1 } : { t: t(l.t), done: !!l.done, cur: !!l.cur })); } catch (e) {} },
+    obj(title, lines) { const tt = k => t(Input.touchMode && I18N.he[k + 'T'] ? k + 'T' : k); try { HHud.setObjective(title ? t(title) : '', (lines || []).map((l, i, a) => typeof l === 'string' ? { t: tt(l), done: i < a.length - 1, cur: i === a.length - 1 } : { t: tt(l.t), done: !!l.done, cur: !!l.cur })); } catch (e) {} this.tipFit(); },
     help(text) { try { HHud.help(text || ''); } catch (e) {} },
     toast(key, color) { try { HHud.toast(t(key), color); } catch (e) {} },
-    tipLine(text) { const $ = this.$; if (!$) return; $.tip.textContent = text || ''; $.tip.classList.toggle('on', !!text); },
+    tipLine(text) { const $ = this.$; if (!$) return; $.tip.textContent = text || ''; $.tip.classList.toggle('on', !!text); this.tipFit(); },
+    // phones, a gunfight: the chips live in the left column, under whatever sits above them there (the objective box in English; the pause button and the
+    // weapon read-out in Hebrew), whatever its size at the moment
+    chipsFit() { const $ = this.$; if (!$) return; const c = $.chips, on = this._gunCls && Input.touchMode && c.children.length > 0; let top = '';
+      if (on) { const st = Heist.stage.getBoundingClientRect(), sc = st.width / 1280 || 1, cr = c.getBoundingClientRect(), H = HHud.el; let y = 131;
+        for (const el of [H && H.querySelector('.hh-obj'), H && H.querySelector('.hh-pause'), document.querySelector('#gn-ui .gn-wp')]) { if (!el) continue; const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0 && b.left < cr.right + 8 * sc && cr.left < b.right + 8 * sc) y = Math.max(y, (b.bottom - st.top) / sc + 10); }
+        top = Math.round(y) + 'px'; }
+      if (c.style.top !== top) c.style.top = top; },
+    // the hint strip never sits on the objective box: when the two would meet, the strip drops just below the box
+    tipFit() { const $ = this.$; if (!$ || !$.tip.classList.contains('on')) return; const tp = $.tip, a = tp.getBoundingClientRect(), sc = a.height / (tp.offsetHeight || 1) || 1, base = parseFloat(getComputedStyle(tp).getPropertyValue('--tip0')) || 132, cur = parseFloat(tp.style.top) || base, top0 = a.top - (cur - base) * sc, obs = [...$.root.querySelectorAll('.chips .chip')], ob = HHud.el && HHud.el.querySelector('.hh-obj'); if (ob) obs.push(ob); if (window.HGun && HGun.active) for (const m of document.querySelectorAll('#gn-ui .gn-m')) obs.push(m); let need = top0;
+      for (let pass = 0; pass < 2; pass++) for (const el of obs) { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0 && a.left < b.right - 2 && b.left < a.right - 2 && need < b.bottom + 6 * sc && need + a.height > b.top - 6 * sc) need = b.bottom + 8 * sc; }
+      const top = Math.round(base + (need - top0) / sc); if (Math.abs(cur - top) > 1) tp.style.top = top === base ? '' : top + 'px'; },
 
     /* ---- action buttons: [{ id, label (a key of the text table), keys [...], fn, alt }]; null clears. Keyboard and touch alike. */
     btns(list, row) {
+      if (this.hudSync) this.hudSync();   // a ride or a gunfight that opened this very frame already has its layout
       const $ = this.$; this.btnList = [];
       if (!$) return; $.acts.textContent = ''; $.acts.classList.toggle('row', !!row);
       for (const b of list || []) {
@@ -170,13 +185,13 @@
     /* ---- chips: a label over a value and / or a meter */
     chip(id, label, text, color, k, warn) {
       const $ = this.$; if (!$) return; let c = this.chipEls[id];
-      if (!c) { const el = document.createElement('div'); el.className = 'chip'; el.innerHTML = '<small></small><b></b><div class="m"><i></i></div>'; $.chips.appendChild(el); c = this.chipEls[id] = { el, s: el.querySelector('small'), b: el.querySelector('b'), m: el.querySelector('.m'), i: el.querySelector('.m i') }; }
+      if (!c) { const el = document.createElement('div'); el.className = 'chip'; el.innerHTML = '<small></small><b></b><div class="m"><i></i></div>'; $.chips.appendChild(el); this._hudDirty = true; c = this.chipEls[id] = { el, s: el.querySelector('small'), b: el.querySelector('b'), m: el.querySelector('.m'), i: el.querySelector('.m i') }; }
       if (c.label !== label) { c.label = label; c.s.textContent = label; }
       const tx = text === null || text === undefined ? '' : String(text); if (c.text !== tx) { c.text = tx; c.b.textContent = tx; c.b.style.display = tx ? '' : 'none'; }
       if (k === undefined || k === null) c.m.style.display = 'none'; else { c.m.style.display = ''; c.i.style.transform = 'scaleX(' + clamp(k, 0, 1).toFixed(3) + ')'; }
       c.el.style.color = color || '#fff'; c.el.classList.toggle('warn', !!warn);
     },
-    chipDel(id) { const c = this.chipEls && this.chipEls[id]; if (c) { c.el.remove(); delete this.chipEls[id]; } },
+    chipDel(id) { const c = this.chipEls && this.chipEls[id]; if (c) { c.el.remove(); delete this.chipEls[id]; this._hudDirty = true; } },
     chipClear() { if (this.chipEls) for (const id of Object.keys(this.chipEls)) this.chipDel(id); },
 
     /* ---- the timing bar: a marker sweeps; the green zone is where to press */

@@ -12,7 +12,7 @@
     c7_title: ['חוקי הרחוב', 'STREET RULES'], c7_sub: ['מלך הספה · שלב 7', 'King of the Couch · Stage 7'],
     c7_tip1: ['בקרב אגרופים: חסימה ברגע האחרון פותחת מכת נגד.', 'In a fist fight: a block at the last moment opens a counter.'],
     c7_tip2: ['כל שדרוג במוסך משנה את הנהיגה: בלמים, מתלים, מנוע, טורבו.', 'Every upgrade in the garage changes the drive: brakes, suspension, engine, turbo.'],
-    c7_tip3: ['Tab או 1–7 מחליפים דמות בקרב. לכל אחד יכולת משלו ב־X.', 'Tab or 1–7 switch characters in a fight. Each one has an ability on X.'],
+    c7_tip3: ['Tab או 1–7 מחליפים דמות בקרב. לכל אחד יכולת משלו ב־X.', 'Tab or 1–7 switch characters in a fight. Each one has an ability on X.'], c7_tip3T: ['הקשה על תמונה של חבר מחליפה לוחם בקרב. לכל אחד יכולת משלו בכפתור X.', 'Tap a friend\'s picture to switch fighters. Each one has an ability on the X button.'],
     c7_n0: ['החיים באמריקה', 'LIFE IN AMERICA'], c7_p0: ['10:32 · המחסן', '10:32 · the warehouse'],
     c7_n1: ['אל תיגעו לנו בבית', 'DON\'T TOUCH OUR HOME'], c7_p1: ['דרום לוס אנג׳לס', 'South Los Angeles'],
     c7_n2: ['מלכי הכביש', 'KINGS OF THE ROAD'], c7_p2: ['18:40 · חוף וניס', '18:40 · Venice Beach'],

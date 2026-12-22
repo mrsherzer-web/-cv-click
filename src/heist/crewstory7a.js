@@ -4,7 +4,7 @@
   'use strict';
   const S7 = window.HCrewStory7; if (!S7 || !window.C7_TEXT) return;
   const { clamp, lerp, wrap, ang } = S7, PI = Math.PI, hyp = Math.hypot;
-  const EN = (en, he) => ['\u2066' + en + '\u2069 (' + he + ')', en];   // a line the script gives in English: kept as it is, with a translation under the Hebrew interface
+  const EN = (en, he) => ['\u2066' + en + '\u2069\n(' + he + ')', en];   // a line the script gives in English: kept as it is, with a translation under the Hebrew interface
   S7.EN = EN;
   const CPD = { x: 1581, z: 1640 }, BASE = { x: 1587, z: 1636 }; S7.CPD = CPD; S7.BASE = BASE;
 
@@ -24,7 +24,7 @@
     c7_0_y2: ['לאאאאאא! רק עכשיו סיימתי לתקן אותו!', 'Nooooo! I only just finished fixing it!'], c7_0_g4: ['ארז, עידו, בואו איתי.', 'Erez, Ido, come with me.'],
     c7_0_env: ['מעטפה מסאני', 'Sunny\'s envelope'], c7_0_wanted: ['פרס · הכתר השחור', 'BOUNTY · THE BLACK CROWN'],
     // ---- mission 1
-    c7_o1: ['אל תיגעו לנו בבית', 'Don\'t touch our home'], c7_o1a: ['גפן: רוץ לרכבים ובחר אחד', 'Gefen: run to the cars and pick one'], c7_o1b: ['רדוף אחרי המכוניות השחורות. Q מעביר לארז ולעידו, שיורים מהחלון', 'Chase the black cars. Q hands over to Erez and Ido, who shoot from the window'],
+    c7_o1: ['אל תיגעו לנו בבית', 'Don\'t touch our home'], c7_o1a: ['גפן: רוץ לרכבים ובחר אחד', 'Gefen: run to the cars and pick one'], c7_o1b: ['רדוף אחרי המכוניות השחורות. Q מעביר לארז ולעידו, שיורים מהחלון', 'Chase the black cars. Q hands over to Erez and Ido, who shoot from the window'], c7_o1bT: ['רדוף אחרי המכוניות השחורות. הכפתור הצהוב מעביר לארז ולעידו, שיורים מהחלון', 'Chase the black cars. The yellow button hands over to Erez and Ido, who shoot from the window'],
     c7_o1c: ['הראשון ירד. אל תאבד את השני', 'One down. Do not lose the other'], c7_o1d: ['עידו: רוץ אחרי הנהג דרך השוק', 'Ido: run after the driver through the market'], c7_o1e: ['שלושה חיכו לו בסמטה. תסיים את זה', 'Three were waiting in the alley. Finish it'],
     c7_car1: ['השחור של ארז · מהיר', 'Erez\'s black car · fast'], c7_car2: ['רכב השטח · חזק', 'The SUV · tough'], c7_car3: ['הסדאן · מאוזן', 'The sedan · balanced'], c7_b_take: ['לקחת', 'Take it'], c7_m_black: ['הם', 'THEM'], c7_m_market: ['השוק', 'THE MARKET'],
     c7_1_e1: ['משמאל! הם פונים!', 'Left! They are turning!'], c7_1_i1: ['תחזיק ישר, אני לוקח לו את הגלגלים.', 'Keep it straight, I am taking his wheels.'], c7_1_g1: ['אני מחזיק ישר! הם אלה שלא נוסעים ישר!', 'I am keeping it straight! They are the ones who are not!'],
