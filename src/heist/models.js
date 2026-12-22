@@ -4107,10 +4107,10 @@
   // chapter-4 smooth-body tools (suitBody, tsPlate, overlay) and ONE shared material (laMat): MAT.person's settings plus
   // the per-vertex `look` attribute, so gold, visors, satin and neon seams live in the same mesh as cloth and skin.
   // Geometry is cached per (kind, variant, flags); the variant is the seed folded into 0..N-1, so the cache stays small.
-  const LA_KINDS = ['sunny', 'jackal', 'tooth', 'cobra', 'queen', 'gardener', 'headGardener', 'guest', 'staff', 'pilotC'];
-  const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club' };
-  const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea };
-  const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2 };
+  const LA_KINDS = ['sunny', 'jackal', 'tooth', 'cobra', 'queen', 'gardener', 'headGardener', 'guest', 'staff', 'pilotC', 'diablo', 'rico'];   // diablo, rico: chapter 7
+  const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club', diablo: 'diablo', rico: 'diablo' };
+  const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea, diablo: 0xe02432, rico: 0xe02432 };
+  const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2, diablo: 8, rico: 1 };
   const LA_CREW = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'erez'];
   const PI_ = Math.PI;
   // looks: [metalness, gloss (roughness = 0.72 - gloss), glow, 0]
@@ -4430,24 +4430,24 @@
     { b: 'lean', skin: 3, hair: ['buzz', 0x120d0a], gear: 'rag', vest: 'canvas', under: 'tank', pants: 0x2e3f5c, tat: 1 },
   ];
   const JK_SCALE = { avg: [1.0, 1.0], lean: [0.97, 1.02], broad: [1.03, 1.01], heavy: [1.04, 0.985], fem: [0.93, 0.95], femS: [0.92, 0.97], huge: [1.04, 1.07] };
-  function laJackal(v, fl) {
-    const d = JK[v], heavy = fl.heavy, bn = heavy ? 'huge' : fl.shield ? 'broad' : d.b, K = laKit(bn), S = BN.spine, HP = BN.hips, skin = SKIN[d.skin], O = 0xd9722c, ink = inkOf(skin);
-    const gear = heavy || fl.shield ? 'weldDown' : d.gear, VC = { denim: [0x3d5c84, null], leather: [0x1c1b1d, LL.leather], canvas: [0x6b4a2c, null] }[d.vest];
+  function laJackal(v, fl, P) { // P: another gang's palette on the same cut { O, mark, vests, pants }
+    const d = JK[v], heavy = fl.heavy, bn = heavy ? 'huge' : fl.shield ? 'broad' : d.b, K = laKit(bn), S = BN.spine, HP = BN.hips, skin = SKIN[d.skin], O = P ? P.O : 0xd9722c, ink = inkOf(skin);
+    const gear = heavy || fl.shield ? 'weldDown' : d.gear, VC = (P ? P.vests : { denim: [0x3d5c84, null], leather: [0x1c1b1d, LL.leather], canvas: [0x6b4a2c, null] })[d.vest], PN = P ? P.pants[v % P.pants.length] : d.pants;
     laHead({ skin: skin, hair: d.hair[1], style: gear === 'rag' ? null : d.hair[0], brows: 0x1a120c, beard: d.beard, tip: d.hair[0] === 'mohawk' ? mixHex(skin, 0x1a120c, 0.35) : undefined, lips: K.fem ? 0x9c4a44 : 0 }, K.out);
     if (gear === 'faceBand') laFaceMask(O, K.out, null, true);
     else if (gear === 'headBand') laBandana('band', O, K.out);
     else if (gear === 'rag') laBandana('rag', O, K.out);
     else if (gear === 'weldUp' || gear === 'weldDown') laWeldMask(0x7d6a58, K.out, gear === 'weldUp');
     else if (gear === 'goggles') laShades('goggles', 0xff9a3a, 0x6b4a2c, K.out);
-    const UC = { tank: 0xe4e0d6, tee: 0x222226, rust: 0x9c4a1e, bare: skin }[d.under], sleeved = d.under === 'tee' || d.under === 'rust';
-    K.body({ top: UC, sleeve: skin, shoulder: sleeved ? UC : skin, fore: skin, hand: d.glove ? 0x2a2622 : skin, pants: d.pants, shin: d.pants, shoe: 0x2a2018, sole: 0x0c0a08 });
+    const UC = { tank: 0xe4e0d6, tee: 0x222226, rust: P ? 0x5a1016 : 0x9c4a1e, bare: skin }[d.under], sleeved = d.under === 'tee' || d.under === 'rust';
+    K.body({ top: UC, sleeve: skin, shoulder: sleeved ? UC : skin, fore: skin, hand: d.glove ? 0x2a2622 : skin, pants: PN, shin: PN, shoe: 0x2a2018, sole: 0x0c0a08 });
     if (gear === 'weldUp' || gear === 'weldDown' || gear === 'goggles') { // no bandana on the head: it is round the neck
       K.P(tubeProf([0, 1.45, -0.004], [0, 1.502, -0.002], [[0, 0.084], [1, 0.064]], 10, O, S)); K.poly([[-0.062, 1.452], [0.062, 1.452], [0, 1.365]], false, 0.013, O); }
     if (sleeved) K.limb2('up', 0, 0.42, 0.007, UC, null, 3);
     if (d.under === 'tank') gScoop(K, skin, 1.34);
     if (d.under === 'bare') { K.poly([[0.008, 1.33], [0.075, 1.345], [0.07, 1.33], [0.012, 1.3]], false, 0.0035, ink, null, { m: true }); K.poly([[-0.008, 1.3], [0.008, 1.3], [0, 1.2]], false, 0.0035, ink); } // a small chest piece
     gVest(K, VC[0], VC[1]);
-    gJackalMark(K, 0.0135, 1, 1.13);
+    (P ? P.mark : gJackalMark)(K, 0.0135, 1, 1.13);
     if (d.vest === 'leather') { [1, -1].forEach((sd) => [0, 1, 2].forEach((i) => K.box(K.at(1.445, sd * (1.0 + i * 0.22), 0.012), 0.012, 0.01, 0.012, 0xb9c0c8, S, LL.steel)));
       K.poly([[0.075, 1.2], [0.135, 1.2], [0.135, 1.208], [0.075, 1.208]], false, 0.014, 0xb9c0c8, LL.steel, { m: true }); }   // studs, zip pockets
     else { K.poly([[0.068, 1.262], [0.134, 1.262], [0.134, 1.33], [0.068, 1.33]], false, 0.0145, mixHex(VC[0], 0x000000, 0.16), null, { m: true });
@@ -4458,10 +4458,10 @@
     if (d.glove) K.limb2('fp', 0.86, 1.0, 0.005, 0x1c1b1d, LL.leather);
     gBelt(K, 0x16110d, 0xa8adb3);
     for (let i = 0; i < 6; i++) { const a = -0.7 - i * 0.16; K.box(K.at(0.985 - Math.sin(i / 5 * PI_) * 0.07, a, 0.014, true), 0.012, 0.009, 0.012, 0xb9c0c8, HP, LL.steel, [0, a, i % 2 ? 0.5 : -0.5]); } // a wallet chain
-    K.limb2('tp', 0.74, 0.96, 0.004, mixHex(d.pants, 0xffffff, 0.1));                                             // worn knees
+    K.limb2('tp', 0.74, 0.96, 0.004, mixHex(PN, 0xffffff, 0.1));                                             // worn knees
     gBoots(K, 0x2a2018, 0.55);
     if (heavy) { // scrap armour: road-sign pauldrons, a manhole lid on the chest, tyre-tread arms, shin plates
-      const R = 0x7a5a44, Y = 0xe0a81e;
+      const R = P ? 0x3a2a2c : 0x7a5a44, Y = P ? P.O : 0xe0a81e;
       gPauldrons(K, 0.112, Y, R, LL.rust, 0.3);
       K.plate([1.1, -0.82], [1.1, 0.82], [1.385, 0.72], [1.385, -0.72], 0.032, R, LL.rust, { nu: 5, nv: 3, edge: 0.012 });
       [-0.07, 0, 0.07].forEach((x) => K.poly([[x - 0.03, 1.15], [x - 0.006, 1.15], [x + 0.03, 1.33], [x + 0.006, 1.33]], false, 0.036, Y, [0.3, 0.1]));
@@ -4469,7 +4469,29 @@
       gKnees(K, R, LL.rust);
     } else if (fl.shield) { K.limb(1, 'fp', 0.05, 0.9, 0.014, 0x1a1a1a, LL.rubber, null, 3); K.limb(1, 'up', 0.3, 0.9, 0.012, 0x7a5a44, LL.rust, null, 3); gKnees(K, 0x3a3530, LL.rubber); }
     const sc = JK_SCALE[bn];
-    return K.done({ build: sc[0], height: sc[1], accent: LA_ACCENT.jackal });
+    return K.done({ build: sc[0], height: sc[1], accent: P ? P.accent : LA_ACCENT.jackal });
+  }
+  // ---- LOS DIABLOS (chapter 7), Rico Vega's gang: the same cut in black and blood red, a horned mark on the back
+  function gDiabloMark(K, lift, s, y0) {
+    const R = 0xe02432, B = 0x0d0b0c, p = (x, y) => [x * s, y0 + y * s];
+    K.poly([p(-0.07, 0.15), p(0.07, 0.15), p(0.045, 0.03), p(0, -0.012), p(-0.045, 0.03)], true, lift, R);
+    [1, -1].forEach((sd) => { K.poly([p(sd * 0.07, 0.14), p(sd * 0.03, 0.15), p(sd * 0.09, 0.25)], true, lift, R);
+      K.poly([p(sd * 0.054, 0.118), p(sd * 0.012, 0.088), p(sd * 0.05, 0.09)], true, lift + 0.0022, B); });
+    [-0.024, -0.008, 0.008, 0.024].forEach((x) => K.poly([p(x - 0.006, 0.055), p(x + 0.006, 0.055), p(x, 0.032)], true, lift + 0.0022, B));
+  }
+  const DIABLO = { O: 0xb3121c, mark: gDiabloMark, accent: 0xe02432, vests: { denim: [0x1c1d23, null], leather: [0x241012, LL.leather], canvas: [0x33343b, null] }, pants: [0x1c1c20, 0x3a3328, 0x23262e, 0x15161a] };
+  function laDiablo(v, fl) { return laJackal((v + 3) % 8, fl, DIABLO); }
+  // ---- RICO VEGA, 38, the boss of Los Diablos: an oxblood jacket over an open black shirt, a gold chain, a watch, slicked hair
+  function laRico() {
+    const K = laKit('broad'), S = BN.spine, skin = 0xb0764a, J = 0x4a0d14, SH = 0x0e0e11, GO = 0xe2b64a, ink = inkOf(skin);
+    laHead({ skin: skin, hair: 0x0f0b09, style: 'slick', beard: 0x1a120c, brows: 0x120c08, earring: GO }, K.out);
+    K.body({ top: J, sleeve: J, fore: J, hand: skin, pants: SH, shin: SH, shoe: 0x0b0b0c, sole: 0x050505 }, { shoe: LL.patent });
+    gJacket(K, { shirt: SH, lapel: 0x2e070c, lapelL: LL.satin, tie: 'none', jacket: J, btn: 0x0a0a0a, cuffs: SH });
+    K.poly([[0, 1.24], [0.05, 1.46], [-0.05, 1.46]], false, 0.012, skin); K.poly([[0.004, 1.33], [0.03, 1.41], [-0.012, 1.4]], false, 0.0135, ink);     // the open collar, the edge of a tattoo
+    K.chain(1.47, 1.33, 0.8, 16, 0.017, GO, LL.gold); K.box(K.at(1.318, 0, 0.022), 0.03, 0.04, 0.01, GO, S, LL.gold);
+    K.limb(1, 'fp', 0.86, 0.93, 0.008, GO, LL.gold); gBelt(K, 0x0c0c0d, GO, LL.leather, LL.gold);
+    [1, -1].forEach((sd) => { const m = K.seg(sd, 'fp'); K.box([m[1][0], BIND.wristY - 0.058, 0.03], 0.05, 0.014, 0.026, GO, m[2], LL.gold); });
+    return K.done({ build: 1.03, height: 1.02, accent: LA_ACCENT.rico });
   }
 
   const O_TRIM = 0xd9722c;
@@ -4717,8 +4739,8 @@
   }
 
   // ---- rigs
-  const LA_BUILD = { sunny: () => laSunny(), jackal: laJackal, tooth: () => laTooth(), cobra: laCobra, queen: () => laQueen(), gardener: laGardener, headGardener: () => laHeadGardener(), guest: laGuest, staff: laStaff, pilotC: laPilotC };
-  const LA_FLAGS = { jackal: ['heavy', 'shield'], cobra: ['heavy', 'shield'], gardener: ['tac', 'heavy', 'shield'] };
+  const LA_BUILD = { sunny: () => laSunny(), jackal: laJackal, tooth: () => laTooth(), cobra: laCobra, queen: () => laQueen(), gardener: laGardener, headGardener: () => laHeadGardener(), guest: laGuest, staff: laStaff, pilotC: laPilotC, diablo: laDiablo, rico: () => laRico() };
+  const LA_FLAGS = { diablo: ['heavy', 'shield'], jackal: ['heavy', 'shield'], cobra: ['heavy', 'shield'], gardener: ['tac', 'heavy', 'shield'] };
   let laSeed = 0;
   function laRig(kind, def, mat, crew) {
     const o = def.o, bones = buildBones(), mesh = new T.SkinnedMesh(def.geo, mat);
@@ -4740,7 +4762,7 @@
     const n = LA_VARIANTS[kind], s = opts.seed !== undefined ? opts.seed : laSeed++, fl = {};
     let v = (((s | 0) % n) + n) % n;
     (LA_FLAGS[kind] || []).forEach((f) => { if (opts[f] === true) fl[f] = true; });
-    if (fl.heavy) { delete fl.tac; delete fl.shield; v = kind === 'jackal' ? v % 2 : 0; } else if (fl.shield) { delete fl.tac; v = v % 2; }
+    if (fl.heavy) { delete fl.tac; delete fl.shield; v = kind === 'jackal' || kind === 'diablo' ? v % 2 : 0; } else if (fl.shield) { delete fl.tac; v = v % 2; }
     const key = 'la_' + kind + '_' + v + Object.keys(fl).join('');
     if (!GEO[key]) { GEO[key] = LA_BUILD[kind](v, fl); GEO[key].geo.deleteAttribute('uv'); }
     const rig = laRig(kind, GEO[key], laMat(), null);
@@ -5092,6 +5114,30 @@
     R(BN.spine).set(-0.12 * wind + 0.4 * hit, -0.45 * wind + 0.35 * hit, 0); R(BN.head).set(0.08 - 0.1 * hit, 0.3 * wind - 0.25 * hit, 0);
     laMeleeArms(rig, B, t, k);
   }, laMeleeArms);
+  // ---- (chapter 7) the fist fights: a boxer's stance and what comes out of it. k = progress 0 .. 1 of the move (hold 0 = the stance)
+  function boxLegs(rig, B, t, lean, drop) { const R = (i) => B[i].rotation, bob = 0.012 * Math.sin(t * 5.2), hy = BIND.hips - 0.07 - (drop || 0) + bob; B[BN.hips].position.set(0, hy, (lean || 0) * 0.1); legIK(B, 1, hy - 0.02, 0, 0.2 - (lean || 0) * 0.1, 0.05); legIK(B, -1, hy - 0.02, 0, -0.2 - (lean || 0) * 0.1, -0.06); R(BN.hips).y = -0.28; return hy; }
+  // the two fists in the rig's frame: guard at the chin; f = [x, y, z] targets blended by w
+  function boxFists(rig, B, l, r) { armIK(B, 1, l[0], l[1], l[2], 0.7, -0.75, -0.15); armIK(B, -1, r[0], r[1], r[2], -0.7, -0.75, -0.15); }
+  const boxMix = (a, b, w) => [lerp(a[0], b[0], w), lerp(a[1], b[1], w), lerp(a[2], b[2], w)], BXL = [0.13, 1.42, 0.36], BXR = [-0.12, 1.4, 0.22];
+  const boxBump = (k) => { const p = clamp(k, 0, 1); return c2Bump(p, 0.12, 0.4, 0.52, 1); };
+  laDef('box', (rig, B, t, k, breath) => { const R = (i) => B[i].rotation; boxLegs(rig, B, t, 0, 0); R(BN.spine).set(0.14 + 0.01 * breath, -0.12, 0); R(BN.head).set(-0.02, 0.36, 0); boxFists(rig, B, BXL, BXR); });
+  laDef('jab', (rig, B, t, k) => { const R = (i) => B[i].rotation, w = boxBump(k); boxLegs(rig, B, t, 0.7 * w, 0); R(BN.spine).set(0.16 + 0.1 * w, -0.12 - 0.42 * w, 0); R(BN.head).set(-0.06 * w, 0.36 + 0.3 * w, 0); boxFists(rig, B, boxMix(BXL, [0.02, 1.47, 0.78], w), BXR); });
+  laDef('cross', (rig, B, t, k) => { const R = (i) => B[i].rotation, w = boxBump(k); boxLegs(rig, B, t, w, 0.02 * w); R(BN.spine).set(0.16 + 0.14 * w, -0.12 + 0.78 * w, 0); R(BN.head).set(-0.08 * w, 0.36 - 0.62 * w, 0); boxFists(rig, B, BXL, boxMix(BXR, [0.0, 1.46, 0.8], w)); });
+  laDef('hook', (rig, B, t, k) => { const R = (i) => B[i].rotation, p = clamp(k, 0, 1), u = c2Bump(p, 0, 0.22, 0.3, 0.5), w = c2Bump(p, 0.24, 0.5, 0.6, 1); boxLegs(rig, B, t, 0.5 * w, 0.03 * w); R(BN.spine).set(0.16, -0.12 + 0.4 * u - 0.75 * w, -0.08 * w); R(BN.head).set(0, 0.36 - 0.3 * u + 0.5 * w, 0); boxFists(rig, B, boxMix(boxMix(BXL, [0.46, 1.4, 0.24], u), [-0.06, 1.48, 0.6], w), BXR); });
+  laDef('upper', (rig, B, t, k) => { const R = (i) => B[i].rotation, p = clamp(k, 0, 1), u = c2Bump(p, 0, 0.24, 0.32, 0.5), w = c2Bump(p, 0.28, 0.52, 0.64, 1); boxLegs(rig, B, t, 0.6 * w, 0.12 * u); R(BN.spine).set(0.16 + 0.2 * u - 0.24 * w, -0.12 + 0.7 * w, 0); R(BN.head).set(-0.1 * w, 0.36 - 0.5 * w, 0); boxFists(rig, B, BXL, boxMix(boxMix(BXR, [-0.18, 1.0, 0.16], u), [0.0, 1.66, 0.56], w)); });
+  laDef('boxBlock', (rig, B, t, k) => { const R = (i) => B[i].rotation, w = clamp(k, 0, 1); boxLegs(rig, B, t, -0.2 * w, 0.06 * w); R(BN.spine).set(0.14 + 0.14 * w, -0.12, 0); R(BN.head).set(0.2 * w, 0.2, 0); boxFists(rig, B, boxMix(BXL, [0.085, 1.5, 0.27], w), boxMix(BXR, [-0.085, 1.49, 0.25], w)); });
+  // slip: the head goes under and to the side (rig.slipSide: +1 left, -1 right)
+  laDef('slip', (rig, B, t, k) => { const R = (i) => B[i].rotation, w = Math.sin(clamp(k, 0, 1) * PI_), sd = rig.slipSide || 1; boxLegs(rig, B, t, 0, 0.2 * w); R(BN.spine).set(0.2 + 0.34 * w, -0.12, -0.42 * w * sd); R(BN.head).set(-0.2 * w, 0.36, 0.2 * w * sd); boxFists(rig, B, boxMix(BXL, [0.12, 1.24, 0.34], w), boxMix(BXR, [-0.12, 1.22, 0.26], w)); });
+  // hoop: 0 .. 0.5 the ball dips and comes up over the head, 0.62 the release, 1 the follow-through (the ball: the caller's, at rig.ballAt)
+  laDef('hoop', (rig, B, t, k) => { const R = (i) => B[i].rotation, p = clamp(k, 0, 1), dip = c2Bump(p, 0, 0.2, 0.26, 0.5), up = c2Win(p, 0.26, 0.6), hy = BIND.hips - 0.03 - 0.16 * dip + 0.05 * up;
+    B[BN.hips].position.set(0, hy, 0); if (B[BN.root]) B[BN.root].position.y = 0.32 * c2Bump(p, 0.4, 0.62, 0.68, 0.98); legIK(B, 1, hy - 0.02, 0, 0.05, 0.05); legIK(B, -1, hy - 0.02, 0, -0.05, -0.05); R(BN.spine).x = 0.1 + 0.2 * dip - 0.16 * up; R(BN.head).x = -0.1 - 0.3 * up;
+    const y = lerp(lerp(1.12, 0.92, dip), 1.92, up), z = lerp(0.36, 0.3, up) + 0.14 * c2Win(p, 0.58, 0.72); armIK(B, 1, 0.12, y - 0.03, z - 0.04, 0.8, -0.5, 0); armIK(B, -1, -0.1, y, z, -0.8, -0.5, 0); });
+  // dribble: a low bounce of the right hand
+  laDef('dribble', (rig, B, t, k) => { const R = (i) => B[i].rotation, h = Math.abs(Math.sin(t * 6)), hy = BIND.hips - 0.1; B[BN.hips].position.set(0, hy, 0); legIK(B, 1, hy - 0.02, 0, 0.18, 0.06); legIK(B, -1, hy - 0.02, 0, -0.16, -0.06); R(BN.spine).x = 0.28; R(BN.head).x = -0.24; armIK(B, -1, -0.3, 0.72 + 0.2 * h, 0.34, -0.8, -0.3, -0.4); armIK(B, 1, 0.3, 1.02, 0.3, 0.8, -0.4, -0.2); });
+  // benchPress: lying on a bench 0.45 m high, the bar at k (0 on the chest .. 1 locked out); arms straight up. curl: standing
+  laDef('curl', (rig, B, t, k) => { const R = (i) => B[i].rotation, e = smooth01(k), hy = BIND.hips - 0.03; B[BN.hips].position.set(0, hy, 0); legIK(B, 1, hy - 0.02, 0, 0.02, 0.06); legIK(B, -1, hy - 0.02, 0, -0.02, -0.06); R(BN.spine).x = 0.04 - 0.1 * e; R(BN.head).x = 0.06; for (const sd of [1, -1]) armIK(B, sd, sd * 0.2, lerp(0.86, 1.36, e), lerp(0.26, 0.24, e) + 0.12 * Math.sin(e * PI_), sd * 0.35, -1, -0.3); });
+  // rider: on a jet ski or a motorbike (hips at the seat, both hands on the bars); k leans into the turn by rig.lean
+  laDef('rider', (rig, B, t, k) => { const R = (i) => B[i].rotation, ln = rig.lean || 0; B[BN.hips].position.set(0, BIND.hips, 0); R(BN.hips).x = 0.1; for (const sd of [1, -1]) { R(sd > 0 ? BN.thighL : BN.thighR).set(-1.15, 0, sd * 0.32); R(sd > 0 ? BN.shinL : BN.shinR).x = 1.35; } R(BN.spine).set(0.42, 0, ln * 0.3); R(BN.head).set(-0.34, -ln * 0.3, 0); armIK(B, 1, 0.31, 1.22, 0.56, 0.9, -0.3, -0.2); armIK(B, -1, -0.31, 1.22, 0.56, -0.9, -0.3, -0.2); }, null, { seated: true });
   // [LA-CAST-END]
 
   // ================================================================= cash

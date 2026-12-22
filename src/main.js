@@ -69,7 +69,7 @@
     G.boss = null; G.bossPending = false; G.corpse = null; G.buddy = null; G.laughT = 0; G.intermission = 0; G.neonFlicker = 1;
     overlay('levelup', false); overlay('pause', false); overlay('over', false);
     FX.reset();
-    show('title'); $('hud').hidden = true; try { ch5State(); } catch (e) {} try { ch6State(); } catch (e) {}
+    show('title'); $('hud').hidden = true; try { ch5State(); } catch (e) {} try { ch6State(); } catch (e) {} try { ch7State(); } catch (e) {}
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
     AudioSys.setIntensity(0, false); AudioSys.startMusic(); AudioSys.setMusicVolume(0.42);
     setTimeout(() => $('btnStart').focus(), 50);
@@ -109,6 +109,15 @@
   $('btnMulti').addEventListener('click', () => startHeist('multi'));
   if ($('btnCh5')) $('btnCh5').addEventListener('click', () => startHeist('crew5'));
   if ($('btnCh6')) $('btnCh6').addEventListener('click', () => startHeist('crew6'));
+  if ($('btnCh7')) $('btnCh7').addEventListener('click', () => startHeist('crew7'));
+  // chapter 7's card: NEW until it was finished; a chapter left half-way shows where "continue" picks it up
+  function ch7State() {
+    const m = $('btnCh7'); if (!m || !window.HCrewStory7 || !I18N.he.ch7c) return;
+    let d = null, c = ''; try { d = JSON.parse(localStorage.getItem('kotc_crew7_done') || 'null'); c = HCrewStory7.savedLabel ? HCrewStory7.savedLabel() : ''; } catch (e) { d = null; }
+    const done = !!(d && d.done), n = m.querySelector('.ch-n'), sm = m.querySelector('small'); m.classList.toggle('new', !done);
+    if (n) { if (done) { delete n.dataset.i18n; n.textContent = t('ch7d'); } else { n.dataset.i18n = 'ch7n'; n.textContent = t('ch7n'); } }
+    if (sm) { if (c) { delete sm.dataset.i18n; sm.textContent = t('ch7c', { s: c }); } else { sm.dataset.i18n = 'ch7s'; sm.textContent = t('ch7s'); } }
+  }
   // chapter 6's card: NEW until it was finished; a chapter left half-way shows where "continue" picks it up
   function ch6State() {
     const m = $('btnCh6'); if (!m || !window.HCrewStory6 || !I18N.he.ch6c) return;
@@ -140,6 +149,7 @@
     if (window.HMission && HMission.story === 'crew3' && window.HCrewStory3 && HCrewStory3.active && !HCrewStory3.lab && HCrewStory3.pauseStats) return HCrewStory3.pauseStats(); // chapter 3, mission 3
     if (window.HMission && HMission.story === 'crew5' && window.HCrewStory5 && HCrewStory5.active && HCrewStory5.pauseStats) return HCrewStory5.pauseStats(); // chapter 5
     if (window.HMission && HMission.story === 'crew6' && window.HCrewStory6 && HCrewStory6.active && HCrewStory6.pauseStats) return HCrewStory6.pauseStats(); // chapter 6
+    if (window.HMission && HMission.story === 'crew7' && window.HCrewStory7 && HCrewStory7.active && HCrewStory7.pauseStats) return HCrewStory7.pauseStats(); // chapter 7
     if (window.HMission && HMission.story === 'crew4' && window.HCrewStory4 && HCrewStory4.active && HCrewStory4.pauseStats) return HCrewStory4.pauseStats(); // chapter 3, mission 4
     const m = window.HMission || {}, s = m.stats || { t0: 0, maxWanted: 0 };
     const rows = [[t('h_s_take'), '$' + (m.money || 0).toLocaleString('en-US')], [t('s_time'), fmtTime(Math.max(0, (Heist.time || 0) - (s.t0 || 0)))], [t('h_s_stars'), '★'.repeat(Math.max(HAI.wanted, s.maxWanted || 0)) || '—']];
@@ -151,7 +161,7 @@
   document.querySelectorAll('.lang-toggle').forEach(b => b.addEventListener('click', () => {
     AudioSys.sfx('click'); setLang(LANG === 'he' ? 'en' : 'he');
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
-    crewPickState(); try { ch5State(); } catch (e) {} try { ch6State(); } catch (e) {}
+    crewPickState(); try { ch5State(); } catch (e) {} try { ch6State(); } catch (e) {} try { ch7State(); } catch (e) {}
   }));
   function syncSound() { document.querySelectorAll('.sound-toggle').forEach(b => { b.textContent = AudioSys.enabled ? '🔊' : '🔇'; }); }
   function toggleSound() { AudioSys.toggle(); video.muted = !AudioSys.enabled; if (window.HHud && HHud.ready) HHud.muteCut(!AudioSys.enabled); syncSound(); }

@@ -20,7 +20,8 @@ const Heist = {
     const tip4 = m4 && window.HCrewStory4 && HCrewStory4.tip ? HCrewStory4.tip() : '';
     const m5 = this.opts.story === 'crew5' && typeof I18N !== 'undefined' && !!I18N.he.c5_title && !!window.HCrewStory5; // chapter 5: PREMIERE (its own title and tip)
     const m6 = this.opts.story === 'crew6' && typeof I18N !== 'undefined' && !!I18N.he.c6_title && !!window.HCrewStory6; // chapter 6: BLOOD IN HOLLYWOOD
-    HHud.init(stage); HHud.loading(true, m6 ? t('c6_title') : m5 ? t('c5_title') : m4 ? t('c4_title') : m3 ? t('c3_title') : m2 ? t('c2_title') : this.opts.story === 'crew4' || this.opts.story === 'crew3' || this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), m6 ? HCrewStory6.tip() : m5 ? HCrewStory5.tip() : m4 ? tip4 : t(m3 ? (Input.touchMode ? 'c3_tipT' : 'c3_tip') : m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
+    const m7 = this.opts.story === 'crew7' && typeof I18N !== 'undefined' && !!I18N.he.c7_title && !!window.HCrewStory7; // chapter 7: STREET RULES
+    HHud.init(stage); HHud.loading(true, m7 ? t('c7_title') : m6 ? t('c6_title') : m5 ? t('c5_title') : m4 ? t('c4_title') : m3 ? t('c3_title') : m2 ? t('c2_title') : this.opts.story === 'crew4' || this.opts.story === 'crew3' || this.opts.story === 'crew' || this.opts.story === 'crew2' ? 'THE CREW' : this.opts.story === 'multi' ? t('ch4') : 'THE BIG SCORE', t('h_loading'), m7 ? HCrewStory7.tip() : m6 ? HCrewStory6.tip() : m5 ? HCrewStory5.tip() : m4 ? tip4 : t(m3 ? (Input.touchMode ? 'c3_tipT' : 'c3_tip') : m2 ? (Input.touchMode ? 'c2_tipT' : 'c2_tip') : Input.touchMode ? 'h_tip1Touch' : 'h_tip1'), 0.05); this.loadArt();
     document.getElementById('game').style.visibility = 'hidden';
     if (typeof AudioSys !== 'undefined') { AudioSys.stopMusic(); }
     try {
@@ -36,6 +37,11 @@ const Heist = {
       if (this.opts.story === 'crew3' && window.HCrewStory3 && HCrewStory3.preload) { // mission 3's scans, sky and broadcast load behind the card
         HHud.loading(true, undefined, undefined, undefined, 0.42); this.loadArt();
         await HCrewStory3.preload(this, k => { if (this.active && this.state === 'loading') { HHud.loading(true, undefined, undefined, undefined, 0.42 + 0.38 * k); this.loadArt(); } });
+        if (!this.active) return;
+      }
+      if (this.opts.story === 'crew7' && window.HCrewStory7 && HCrewStory7.preload) { // chapter 7: the same LA kit and map
+        HHud.loading(true, undefined, undefined, undefined, 0.4); this.loadArt();
+        await HCrewStory7.preload(this, k => { if (this.active && this.state === 'loading') { HHud.loading(true, undefined, undefined, undefined, 0.4 + 0.55 * k); this.loadArt(); } });
         if (!this.active) return;
       }
       if (this.opts.story === 'crew6' && window.HCrewStory6 && HCrewStory6.preload) { // chapter 6: the same LA kit and map
@@ -67,8 +73,8 @@ const Heist = {
   },
   // the loading card of a story with its own art (hhud.js draws chapter 2's hotel; mission 1 wraps HHud.loading in crewstory.js)
   loadArt() {
-    const l = HHud.$ && HHud.$.load, st = this.opts.story; if (!l || (st !== 'crew2' && st !== 'crew3' && st !== 'crew4' && st !== 'crew5' && st !== 'crew6') || this.opts.lab) return;
-    const u = st === 'crew6' ? 'assets/m3/art_la.jpg' : st === 'crew5' ? 'assets/m3/art_studio.jpg' : st === 'crew4' ? 'assets/crew4_card.jpg' : st === 'crew3' ? 'assets/crew3_card.jpg' : 'assets/crew2_card.jpg';
+    const l = HHud.$ && HHud.$.load, st = this.opts.story; if (!l || (st !== 'crew2' && st !== 'crew3' && st !== 'crew4' && st !== 'crew5' && st !== 'crew6' && st !== 'crew7') || this.opts.lab) return;
+    const u = st === 'crew6' || st === 'crew7' ? 'assets/m3/art_la.jpg' : st === 'crew5' ? 'assets/m3/art_studio.jpg' : st === 'crew4' ? 'assets/crew4_card.jpg' : st === 'crew3' ? 'assets/crew3_card.jpg' : 'assets/crew2_card.jpg';
     // the art goes on once it has loaded (HHud.loading puts the hotel back on every progress tick: a missing file would be asked for each time)
     const ok = this._artOk || (this._artOk = {});
     if (ok[u] === undefined) { ok[u] = 0; const im = new Image(); im.onload = () => { ok[u] = 1; if (this.state === 'loading' && this.opts && this.opts.story === st) this.loadArt(); }; im.onerror = () => { ok[u] = -1; }; im.src = u; }
@@ -90,7 +96,7 @@ const Heist = {
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }
     for (const k of ['HCrewStory3', 'HNews', 'HVilla', 'HAir', 'HPool', 'HBeach']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 3, mission 3
     // chapter 3, mission 4 (LOS ANGELES): the story, then every module, then the map, then the kit (each stop() is safe when it never opened); all before disposeAll() frees extraScenes
-    for (const k of ['HCrewStory6', 'HCrewStory5', 'HCrewStory4', 'HSky4', 'HRide', 'HGarage', 'HYard', 'HTower', 'HOrchid', 'HFly', 'HGun', 'HLA', 'HLAKit']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } }
+    for (const k of ['HCrewStory7', 'HCrewStory6', 'HCrewStory5', 'HCrewStory4', 'HSky4', 'HRide', 'HGarage', 'HYard', 'HTower', 'HOrchid', 'HFly', 'HGun', 'HLA', 'HLAKit']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } }
     this.camPost = null;
     if (window.HReal && HReal.on) { try { HReal.disable(); } catch (e) { console.error(e); } } // chapter 3, mission 3: put back the stock look before the scene goes
     this.postFx = null;
@@ -431,7 +437,7 @@ const Heist = {
   },
   perf(real) {
     if (this.paused) return;
-    if (this.state === 'interior' && this.opts && (this.opts.story === 'crew4' || this.opts.story === 'crew5' || this.opts.story === 'crew6')) { this.perfInterior(real); return; } // mission 4 lives in module scenes
+    if (this.state === 'interior' && this.opts && (this.opts.story === 'crew4' || this.opts.story === 'crew5' || this.opts.story === 'crew6' || this.opts.story === 'crew7')) { this.perfInterior(real); return; } // mission 4 lives in module scenes
     if (this.state !== 'play') return;
     this._pf = this._pf || { t: 0, n: 0, sum: 0 }; const pf = this._pf; pf.t += real; pf.n++; pf.sum += real;
     if (pf.t > 4) {
@@ -464,6 +470,7 @@ const Heist = {
         if (window.HCrewStory4 && HCrewStory4.setQuality) { try { HCrewStory4.setQuality(this.q); } catch (e) { console.error(e); } }
         if (window.HCrewStory5 && HCrewStory5.active && HCrewStory5.setQuality) { try { HCrewStory5.setQuality(this.q); } catch (e) { console.error(e); } }
         if (window.HCrewStory6 && HCrewStory6.active && HCrewStory6.setQuality) { try { HCrewStory6.setQuality(this.q); } catch (e) { console.error(e); } }
+        if (window.HCrewStory7 && HCrewStory7.active && HCrewStory7.setQuality) { try { HCrewStory7.setQuality(this.q); } catch (e) { console.error(e); } }
       }
     }
   },

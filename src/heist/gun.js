@@ -206,8 +206,8 @@
   const R_ACT = 0.35, H_STAND = 1.8, EYE_STAND = 1.62, H_CROUCH = 1.1, EYE_CROUCH = 1.0, STEP = 0.45, GRAV = 20, SLAB = 0.3;
   const IDS = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'gefen', 'erez']; // erez: chapter 6
   const ACC = { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', gefen: '#ffc94a', erez: '#e0a15a' };
-  const FACTION = { jackal: { col: 0xd9722c, css: '#ff9a4a' }, cobra: { col: 0x39ff6a, css: '#5dff8a' }, gardener: { col: 0xa05cff, css: '#c08cff' }, enemy: { col: 0xff5a5a, css: '#ff6a6a' }, crown: { col: 0xd8dbe6, css: '#e3e6ee' } }; // crown: THE BLACK CROWN (chapter 6)
-  const KIND_FACTION = { jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener' };
+  const FACTION = { jackal: { col: 0xd9722c, css: '#ff9a4a' }, cobra: { col: 0x39ff6a, css: '#5dff8a' }, gardener: { col: 0xa05cff, css: '#c08cff' }, enemy: { col: 0xff5a5a, css: '#ff6a6a' }, crown: { col: 0xd8dbe6, css: '#e3e6ee' }, diablo: { col: 0xe02432, css: '#ff5a5f' } }; // crown: THE BLACK CROWN (chapter 6)
+  const KIND_FACTION = { jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', diablo: 'diablo', rico: 'diablo' };
   const CAP = { high: { enemies: 16, rigs: 44, corpses: 5, parts: 3000, decals: 256, lights: 4, markers: 28 }, med: { enemies: 12, rigs: 26, corpses: 3, parts: 1500, decals: 128, lights: 2, markers: 20 }, low: { enemies: 8, rigs: 16, corpses: 2, parts: 600, decals: 64, lights: 0, markers: 14 } };
 
   /* ======================================================================= the weapons (HGun.W)
@@ -807,7 +807,7 @@
   function laPose(n) { return !!(window.HModels && HModels.LA_POSES && HModels.LA_POSES.indexOf(n) >= 0); }
   /* a kind may carry its variant in the name: 'jackalHeavy', 'cobraShield', 'gardenerTac', 'cobraSniper' = the cast's base kind + its flag (the faction follows the base) */
   const _kb = { base: '', opts: null };
-  function kindBase(kind) { _kb.base = kind; _kb.opts = null; const m = /^(jackal|cobra|gardener)([A-Z][A-Za-z]*)$/.exec(kind); if (m) { _kb.base = m[1]; if (/Heavy/.test(m[2])) _kb.opts = { heavy: true }; else if (/Shield/.test(m[2])) _kb.opts = { shield: true }; else if (/Tac/.test(m[2])) _kb.opts = { tac: true }; } return _kb; }
+  function kindBase(kind) { _kb.base = kind; _kb.opts = null; const m = /^(jackal|cobra|gardener|diablo)([A-Z][A-Za-z]*)$/.exec(kind); if (m) { _kb.base = m[1]; if (/Heavy/.test(m[2])) _kb.opts = { heavy: true }; else if (/Shield/.test(m[2])) _kb.opts = { shield: true }; else if (/Tac/.test(m[2])) _kb.opts = { tac: true }; } return _kb; }
   function makeCrewRig(id) { let rig = null; try { if (id === 'gefen' && window.HHD && HHD.ready && HHD.person) rig = HHD.person('gefen', {}); } catch (e) { rig = null; }
     if (!rig) rig = HModels.person(id, {}); return rig; }
   // an HD rig layers poses over its mocap through its proxy's blendPose: give the proxy one when it has none (HModels.blendPose is the same code)

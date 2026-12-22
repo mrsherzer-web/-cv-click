@@ -77,7 +77,7 @@
        per part of each distinct prop + opts, so 400 palms are 2 draw calls. group.userData.dispose().
 
    VEHICLES   const rig = HLAKit.vehicle(kind, { color, seed, lights, damage, wreck })   kinds HLAKit.VEHICLES = sedan,
-       lowrider, suv, van, pickup, truck, bike. A car faces +z, its left (driver's) side is +x, the origin is on the ground
+       lowrider, sport, suv, van, pickup, truck, bike. A car faces +z, its left (driver's) side is +x, the origin is on the ground
        under the middle of the wheelbase. The HModels.car rig interface:
        { kind, group (userData.rig = the rig), body, wheels[{ pivot, spin, mesh }] FL FR RL RR (bike: [front, rear], the
          front pivot hangs under the fork), dims { length, width, height, wheelBase, track, trackRear, wheelRadius },
@@ -2050,6 +2050,11 @@ void main() { float on = vK.x < 0.5 ? uOn.x : vK.x < 1.5 ? uOn.y : uOn.z; float 
       st: [[-2.7, 0.84, 0.3, 0.74, 0.8, 'd'], [-2.58, 0.95, 0.18, 0.84, 0.9, 'd'], [-1.34, 0.975, 0.14, 0.88, 0.94, 'd'], [-0.66, 0.975, 0.14, 0.88, 1.28, 'c', 0.66], [0.3, 0.975, 0.14, 0.87, 1.29, 'c', 0.68], [0.98, 0.975, 0.14, 0.86, 0.92, 'd'], [2.45, 0.95, 0.16, 0.8, 0.86, 'd'], [2.64, 0.86, 0.28, 0.66, 0.72, 'd']],
       arch: [[-1.5, 0.37, 1], [1.5, 0.37]], seats: { driver: [0.42, 0.33, -0.16], passenger: [-0.42, 0.33, -0.16], rearL: [0.42, 0.34, -0.92], rearR: [-0.42, 0.34, -0.92] },
       dr: { doors: [[0.5, 0.26], [-0.72, 0.26]], handles: [-0.6], tailW: 0.42, tailH: 0.09, tailDrop: 0.12, headW: 0.38 }, dash: [1.6, 0.87, 0.92], floor: [0.17, -1.3, 0.9, 1.7], engine: [0, 0.5, 1.7, 1.4, 0.4, 1.2] },
+    // (chapter 7) a low two-seat coupe of our own: the street race, Rico's car, the prize
+    sport: { L: 4.52, W: 1.97, H: 1.2, wb: 2.66, wr: 0.34, ww: 0.28, tr: 1.64, cols: ['#b3121c', '#e0a010', '#1348b8', '#0f7a55', '#e8e8ea', '#16171a', '#c84a10', '#6a1a9a'], pr: [0.16, 0.5], grime: 0.03, whl: { rim: '#23252a', spokes: 5 }, glassK: 0.8,
+      st: [[-2.26, 0.84, 0.36, 0.86, 0.92, 'd'], [-2.14, 0.965, 0.22, 0.92, 0.98, 'd'], [-1.42, 0.985, 0.13, 0.9, 1.0, 'd'], [-0.64, 0.975, 0.12, 0.86, 1.18, 'c', 0.6], [0.06, 0.97, 0.12, 0.84, 1.19, 'c', 0.62], [0.98, 0.97, 0.12, 0.76, 0.82, 'd'], [2.02, 0.95, 0.13, 0.6, 0.66, 'd'], [2.26, 0.83, 0.22, 0.5, 0.55, 'd']],
+      arch: [[-1.33, 0.42], [1.33, 0.41]], seats: { driver: [0.4, 0.22, -0.28], passenger: [-0.4, 0.22, -0.28] },
+      dr: { doors: [[0.74, 0.22], [-0.56, 0.22]], handles: [-0.34], bumper: '#0c0c0e', grille: '#0c0c0e', handleC: '#0c0c0e', tailW: 0.56, tailH: 0.07, tailDrop: 0.12, headW: 0.36, headH: 0.09 }, dash: [1.6, 0.8, 0.88], floor: [0.15, -0.8, 0.9, 1.6], engine: [0, 0.45, 1.5, 1.2, 0.35, 0.9] },
     suv: { L: 5.08, W: 2.0, H: 1.86, wb: 3.0, wr: 0.39, ww: 0.27, tr: 1.7, cols: ['#0a0a0c'], pr: [0.18, 0.55], grime: 0.1, whl: { rim: '#2a2c30', spokes: 6 }, glassK: 0.86,
       st: [[-2.54, 0.9, 0.46, 1.0, 1.06, 'd'], [-2.42, 0.99, 0.32, 1.1, 1.82, 'c', 0.8], [0.42, 1.0, 0.3, 1.08, 1.84, 'c', 0.8], [1.12, 1.0, 0.3, 1.06, 1.12, 'd'], [2.32, 0.98, 0.32, 1.02, 1.08, 'd'], [2.54, 0.9, 0.46, 0.8, 0.86, 'd']],
       arch: [[-1.5, 0.47], [1.5, 0.47]], seats: { driver: [0.42, 0.62, 0.0], passenger: [-0.42, 0.62, 0.0], rearL: [0.42, 0.62, -0.95], rearR: [-0.42, 0.62, -0.95] },
@@ -2106,6 +2111,8 @@ void main() { float on = vK.x < 0.5 ? uOn.x : vK.x < 1.5 ? uOn.y : uOn.z; float 
     lowrider(d, g, gl, L, out, flat) { if (flat) return; // chrome: a belt spear, fender skirts' trim, twin pipes, a chain steering wheel's worth of shine
       g.col(CHROME).rm(0.15, 0.95); for (const sx of [-1, 1]) { g.box(sx * 0.978, 0.62, 0, 0.008, 0.035, 4.9).box(sx * 0.978, 0.24, -1.5, 0.008, 0.03, 0.9); g.tube([[sx * 0.55, 0.2, -2.5], [sx * 0.55, 0.2, -2.78]], 0.04, 6, { cap1: true }); }
       g.col('#f2c21a').rm(0.3, 0.8).box(0, 0.74, 2.66, 0.06, 0.1, 0.02); },
+    sport(d, g, gl, L, out, flat) { g.col('#0b0b0d').rm(0.45, 0.4); for (const sx of [-1, 1]) g.box(sx * 0.985, 0.13, 0, 0.05, 0.1, 1.5); g.box(0, 0.11, 2.3, 1.7, 0.04, 0.22).box(0, 0.16, -2.28, 1.3, 0.12, 0.14); if (flat) return;
+      g.box(0, 0.79, 1.45, 0.5, 0.02, 0.5).box(0, 1.02, -1.5, 1.1, 0.02, 0.5); for (const sx of [-1, 1]) { g.col('#0b0b0d').box(sx * 0.975, 0.5, -1.0, 0.03, 0.2, 0.34); g.col(CHROME).rm(0.15, 0.95); g.tube([[sx * 0.42, 0.24, -2.2], [sx * 0.42, 0.24, -2.4]], 0.05, 8, { cap1: true }); g.tube([[sx * 0.28, 0.24, -2.2], [sx * 0.28, 0.24, -2.4]], 0.05, 8, { cap1: true }); } },
     suv(d, g, gl, L, out, flat) { if (flat) return; g.col('#0c0c0e').rm(0.4, 0.5); for (const sx of [-1, 1]) { g.tube([[sx * 0.7, 1.9, -2.0], [sx * 0.7, 1.9, 0.2]], 0.02, 5, {}); for (const z of [-1.9, -0.9, 0.1]) g.box(sx * 0.7, 1.845, z, 0.04, 0.05, 0.06); g.box(sx * 1.03, 0.3, 0, 0.12, 0.04, 2.0); }
       if (L) { for (const sx of [-1, 1]) lens(L, 2, [0.5, 0.2, 1], sx * 0.3, 1.2, 2.56, 0.2, 0.05, 1); } },
     van(d, g, gl, L, out, flat, PAINT, wreck) { // Sunny's: a cream roof band, a roof rack with a surfboard, a ladder, rust
@@ -2191,7 +2198,7 @@ void main() { float on = vK.x < 0.5 ? uOn.x : vK.x < 1.5 ? uOn.y : uOn.z; float 
     const wheels = [], wdef = bikeK ? [[0, d.wb / 2, d.ww], [0, -d.wb / 2, d.ww + 0.02]] : [[d.tr / 2, d.wb / 2, d.ww], [-d.tr / 2, d.wb / 2, d.ww], [(d.tr - (d.wwR ? 0.2 : 0)) / 2, -d.wb / 2, d.wwR || d.ww], [-(d.tr - (d.wwR ? 0.2 : 0)) / 2, -d.wb / 2, d.wwR || d.ww]];
     let fork = null;
     if (bikeK) { const tilt = new T.Object3D(); tilt.position.set(ent.head[0], ent.head[1], ent.head[2]); tilt.rotation.x = -ent.rake; fork = new T.Object3D(); tilt.add(fork); body.add(tilt); const fm = this.mesh(ent.fork, paint); fork.add(fm); if (ent.forkLamps) { const l = new T.Mesh(ent.forkLamps, lm); l.renderOrder = 8; l.userData.rlSkip = true; fork.add(l); lamps.push(l); } }
-    wdef.forEach((w, i) => { const pivot = new T.Object3D(), spin = new T.Object3D(), wm = this.mesh(wheelGeo(d.wr, w[2], Object.assign({ bike: bikeK }, d.whl)), 'paint'); pivot.name = ['fl', 'fr', 'rl', 'rr'][i]; if (w[0] < 0) wm.rotation.y = Math.PI; spin.add(wm); pivot.add(spin);
+    wdef.forEach((w, i) => { const pivot = new T.Object3D(), spin = new T.Object3D(), wm = this.mesh(wheelGeo(d.wr, w[2], Object.assign({ bike: bikeK }, d.whl, o.whl)), 'paint'); pivot.name = ['fl', 'fr', 'rl', 'rr'][i]; if (w[0] < 0) wm.rotation.y = Math.PI; spin.add(wm); pivot.add(spin);
       if (bikeK && i === 0) { const c = Math.cos(ent.rake), s = Math.sin(ent.rake), dy = ent.axle[1] - ent.head[1], dz = ent.axle[2] - ent.head[2]; pivot.position.set(0, dy * c - dz * s, dy * s + dz * c); fork.add(pivot); } else { pivot.position.set(w[0], d.wr, w[1]); group.add(pivot); }
       wheels.push({ pivot, spin, mesh: wm }); });
     const hz = this._geoC.hitBox || (this._geoC.hitBox = (() => { const q = new T.BoxGeometry(1, 1, 1); this._geos.push(q); return q; })()), zone = (x, y, z, w, h, dd, parent) => { const m = new T.Mesh(hz, this.mat.blob); m.visible = false; m.position.set(x, y + h / 2, z); m.scale.set(w, h, dd); m.userData.rlSkip = true; (parent || body).add(m); return m; };
