@@ -1170,17 +1170,30 @@
     const c = S.car, wash = S.mode === 'wash', P = wash ? S.path : S.cline; P.near(c.x, c.z, _np, 40); S.aiS = _np.s;
     const look = clamp(7 + Math.abs(c.vf) * 0.55, 8, 24); P.at(Math.min(P.len, _np.s + look), _ap);
     let tx = _ap.x, tz = _ap.z;
-    if (!wash) { const off = cruiseLaneOff(_np.s + look); tx = _ap.x - _ap.dz * off; tz = _ap.z + _ap.dx * off; }
+    if (!wash) { let off = cruiseLaneOff(_np.s + look);
+      if (S.o.aiRunReds) { // a chase: go round whoever is slow or stopped ahead instead of queueing behind him
+        const hx = Math.sin(c.h), hz = Math.cos(c.h), base = off, cand = base > 3.5 ? [base, LANE_L, -LANE_L] : [base, 0.2, -3]; S.aiPassT = (S.aiPassT || 0) - dt;
+        const free = o2 => { const ux = _ap.x - _ap.dz * o2 - c.x, uz = _ap.z + _ap.dx * o2 - c.z, ul = hyp(ux, uz) || 1, nx = ux / ul, nz = uz / ul; for (const o of S.tr.cars) { if (!o.on) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * nx + dz * nz; if (lon < 2 || lon > 58 || Math.abs(-dx * nz + dz * nx) > 2.5) continue; const ov = o.vx * hx + o.vz * hz; if (ov < c.vf - 5 || ov < 4) return false; } return true; };
+        if (S.aiPassT <= 0) { let pick = base; for (const o2 of cand) if (free(o2)) { pick = o2; break; } if (pick !== S.aiPassO) S.aiPassT = 1.6; S.aiPassO = pick; }
+        if (S.aiPassO !== undefined) off = S.aiPassO; }
+      else S.aiPassO = undefined;
+      tx = _ap.x - _ap.dz * off; tz = _ap.z + _ap.dx * off; }
     let vT = wash ? S.pace : S.limit;
     if (wash) { const av = avoidPillars(c, tx, tz); tx = av.x; tz = av.z; }
     else { // stop lines ahead on the route, traffic ahead in the lane, the end
-      const fx = Math.sin(c.h), fz = Math.cos(c.h); for (const q of S.tr.ints) { const dx = q.x - c.x, dz = q.z - c.z, lon = dx * fx + dz * fz; if (lon < 4 || lon > 70) continue; if (Math.abs(-dx * fz + dz * fx) > 14) continue;
+      const fx = Math.sin(c.h), fz = Math.cos(c.h); for (const q of (S.o.aiRunReds ? [] : S.tr.ints)) { const dx = q.x - c.x, dz = q.z - c.z, lon = dx * fx + dz * fz; if (lon < 4 || lon > 70) continue; if (Math.abs(-dx * fz + dz * fx) > 14) continue;
           const ax = Math.abs(fz) > Math.abs(fx) ? 'z' : 'x', half = ax === 'z' ? q.hz : q.hx, st = q.st[ax], ds = lon - half - 1.2 - c.L / 2; if (ds < -1.5) continue; if (st === 'red' || (st === 'amber' && ds > c.vf * c.vf / 8)) vT = Math.min(vT, Math.max(0, ds * 0.42 - 0.4)); }
       for (const o of S.carsAll) { if (o === c) continue; const dx = o.x - c.x, dz = o.z - c.z, lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon < 0 || lon > 30 || Math.abs(lat) > 2.2) continue; const gap = lon - (o.L + c.L) / 2, ov = o.vx * fx + o.vz * fz; vT = Math.min(vT, Math.max(0, ov + (gap - 4) * 0.45)); }
       for (const o of S.tr.cars) { if (!o.on) continue; const dx = o.x - c.x, dz = o.z - c.z; if (dx * dx + dz * dz > 900) continue; const lon = dx * fx + dz * fz, lat = -dx * fz + dz * fx; if (lon < 0 || Math.abs(lat) > 2.2) continue; const gap = lon - (o.L + c.L) / 2, ov = o.vx * fx + o.vz * fz; vT = Math.min(vT, Math.max(0, ov + (gap - 4) * 0.45)); }
-      const dg = hyp(S.goal.x - c.x, S.goal.z - c.z); if (_np.s > P.len - 60) vT = Math.min(vT, Math.max(0, dg * 0.35 - 0.5)); }
+      const dg = hyp(S.goal.x - c.x, S.goal.z - c.z); if (_np.s > P.len - 60) vT = Math.min(vT, Math.max(0, dg * 0.35 - 0.5));
+      if (S.o.aiCorner && vT > 14) { const bend = Math.abs(wrap(P.at(Math.min(P.len, _np.s + look * 1.9), _ap2).h - c.h)); if (bend > 0.55) vT = Math.max(13, vT - (bend - 0.55) * 26); } } // a sharp bend ahead: come off the gas early
     driveTo(c, tx, tz, vT, dt, { gain: 1.7 });
     if (!wash && Math.abs(c.vf) < 0.4 && vT < 0.3) { c.ctl.thr = 0; c.ctl.brk = 0.6; }
+    if (!wash) { // nose against a wall while it wants to go: back out with the wheel turned the other way, then carry on
+      if (S.aiBack > 0) { S.aiBack -= dt; c.ctl.thr = 0; c.ctl.brk = c.vf > 0.6 ? 0.4 : 1; c.ctl.hb = 0; c.ctl.st = c.vf < -0.5 ? S.aiBackSt : 0; if (S.aiBack <= 0) S.aiStuck = 0; }
+      else if (vT > 3 && Math.abs(c.vf) < 0.9) { S.aiStuck = (S.aiStuck || 0) + dt; if (S.aiStuck > 1.1) { S.aiBack = 1.7; S.aiBackSt = c.ctl.st > 0 ? -1 : 1; } }
+      else S.aiStuck = 0;
+    }
     // a wash drive keeps its speed over the ramps (they are on the line)
   }
 

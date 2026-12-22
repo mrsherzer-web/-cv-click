@@ -342,7 +342,7 @@
       G.buttons = () => {
         const L = []; const ids = [null].concat(o.seats.map(s => s.id)), i = ids.indexOf(G.who), nx = ids[(i + 1) % ids.length]; L.push({ id: 'seat', text: t('c7_b_to', { n: S.nameOf(nx || o.driver) }), keys: ['KeyQ'], fn: () => G.seat(nx) }); if (G.who) L.push({ id: 'fire', label: 'c6_b_fire', keys: ['Space'], hold: true }); for (const e of (o.extra ? o.extra() : [])) L.push(e); S.btns(L, true); };
       G.seat = id => {
-        if (S.failing || !HRide.active || G.off) return; const RS = HRide.debug(); G.who = id; RS.o.autoDrive = !!id || !!S.T.autoD; RS.limit = id ? (o.limit || 26) : 15.5;
+        if (S.failing || !HRide.active || G.off) return; const RS = HRide.debug(); G.who = id; RS.o.autoDrive = !!id || !!S.T.autoD; RS.o.gunSeat = !!id; RS.limit = id ? (o.limit || 26) : 15.5;
         if (id) { const tg = o.targets()[0], car = RS.car; aim.yaw = tg ? wrap(ang(tg.x - car.x, tg.z - car.z) - car.h) : 0; aim.pitch = -0.04; camAim(); HRide.cam(camO); S.lookOn(true); S.reticle(true); S.tipLine(t(Input.touchMode ? 'c7_h_gunT' : 'c7_h_gun')); }
         else { HRide.cam(null); S.lookOn(false); S.reticle(false); S.tipLine(''); }
         S.toast2('c7_t_ctl', { n: S.nameOf(id || o.driver) }, '#ffc94a'); S.sfx('switchUp'); G.buttons(); if (o.onSeat) o.onSeat(id);
@@ -363,7 +363,7 @@
           camAim(); G.fireT -= dt; if (G.fireT < 0.05) S.reticle(true, false); if ((S.held('fire') || (RS.mb & 1) || S.T.bot) && G.fireT <= 0) { G.fireT = s.rate; fire(car, s, false); }
         } else { aiT -= dt; if (aiT <= 0) { aiT = 1.0 + Math.random() * 0.7; const q = o.seats[(Math.random() * o.seats.length) | 0]; if (q) fire(car, q, true); } if (S.T.botGun) G.seat(o.seats[0].id); }
       };
-      G.end = () => { G.off = true; try { if (HRide.active) { HRide.cam(null); const RS = HRide.debug(); RS.limit = 15.5; RS.o.autoDrive = false; } } catch (e) {} S.lookOn(false); S.reticle(false); S.btns(null); S.tipLine(''); };
+      G.end = () => { G.off = true; try { if (HRide.active) { HRide.cam(null); const RS = HRide.debug(); RS.limit = 15.5; RS.o.autoDrive = false; RS.o.gunSeat = false; } } catch (e) {} S.lookOn(false); S.reticle(false); S.btns(null); S.tipLine(''); };
       G.buttons(); return G;
     },
 
