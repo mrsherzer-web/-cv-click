@@ -829,8 +829,9 @@
   // the photo paths' switches: 1 once their files are in, 0 again on the low tier (a device that was stepped down to it keeps the cheap drawn shader)
   function flagU() { const u = { value: 0, ready: false }; (R.flags || (R.flags = [])).push(u); return u; }
   function flagOn(u) { u.ready = true; u.value = R.q === 'low' ? 0 : 1; }
+  function greyTex() { return R.tex.grey || (R.tex.grey = keep(Object.assign(new TH.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, TH.RGBAFormat), { needsUpdate: true }))); }
   function photoU(file, fallback, o) {
-    const T = TH, u = { value: fallback || R.tex.grey || (R.tex.grey = keep(Object.assign(new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat), { needsUpdate: true }))) };
+    const T = TH, u = { value: fallback || greyTex() };
     if (R.q === 'low' || HLA.T.noPhoto) return u;
     const im = new Image(), own = R.own;
     im.onload = () => { if (R.own !== own) return; try { const t = new T.Texture(im); t.format = T.RGBFormat; t.wrapS = t.wrapT = o && o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = R.q === 'high' ? 8 : 4; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; keep(t); u.value = t; if (o && o.done) o.done(); } catch (e) {} };
@@ -855,14 +856,17 @@
         let r, g, b; const i = (py * W + px) * 4;
         if (s < 230) { const y = beachY(s); if (y < SEA_Y - 0.2) { r = 70; g = 86; b = 84; } else if (s < 150) { const wet = sstep(70, 40, s); r = 214 - wet * 60; g = 198 - wet * 56; b = 164 - wet * 48; } else { r = 182; g = 172; b = 150; }
           if (x > HB.x0 && x < HB.x1 && z > HB.z) { r = 52; g = 66; b = 70; } if (!hillsRow || z > footZ(x) + 40) { d[i] = r; d[i + 1] = g; d[i + 2] = b; continue; } }
-        const h = hillAt(x, z); if (h < 0.5 && z > footZ(x)) continue;
+        const h = hillAt(x, z);
+        // the open land at the hills' foot (flat, nothing built): dry grass. A marker colour the ground shader reads as its own class
+        // (r - b large, r - g small); the blocks, lots and streets painted after this cover whatever is built there
+        if (h < 0.5 && z > footZ(x)) { const m = 0.9 + 0.2 * fbm(x / 70, z / 70, 31, 2); d[i] = 138 * m; d[i + 1] = 133 * m; d[i + 2] = 66 * m; continue; }
         const e = 6, gx = hillAt(x + e, z) - hillAt(x - e, z), gz = hillAt(x, z + e) - hillAt(x, z - e), sl = hyp(gx, gz) / (2 * e);
         const n1 = fbm(x / 90, z / 90, 21, 3), n2 = vnoise(x / 23, z / 23, 22), south = clamp(-gz / (2 * e) * 2 + 0.5, 0, 1);
         // chaparral: dark olive brush on the north faces, golden grass and sage on the south faces, bare dirt / rock where steep
-        let cr = lerp(74, 128, south * 0.7 + n1 * 0.4), cg = lerp(84, 116, south * 0.6 + n1 * 0.3), cb = lerp(46, 70, south * 0.5 + n1 * 0.2);
+        let cr = lerp(66, 108, south * 0.5 + n1 * 0.5), cg = lerp(78, 98, south * 0.45 + n1 * 0.4), cb = lerp(42, 56, south * 0.4 + n1 * 0.3);
         if (n2 > 0.62) { cr *= 0.72; cg *= 0.8; cb *= 0.72; }
-        const rock = sstep(0.55, 0.95, sl); cr = lerp(cr, 150, rock); cg = lerp(cg, 136, rock); cb = lerp(cb, 112, rock);
-        const hi = sstep(260, 420, h); cr = lerp(cr, cr * 1.1, hi); cg = lerp(cg, cg * 1.04, hi);
+        const rock = sstep(0.55, 0.95, sl); cr = lerp(cr, 118, rock); cg = lerp(cg, 104, rock); cb = lerp(cb, 84, rock);
+        const hi = sstep(260, 420, h); cr = lerp(cr, cr * 1.06, hi); cg = lerp(cg, cg * 1.03, hi);
         d[i] = cr; d[i + 1] = cg; d[i + 2] = cb; }
     };
     for (let py = 0; py < Hh; py++) { rowNat(py); if ((py & 31) === 31) yield 'bake'; }
@@ -961,6 +965,8 @@ varying vec3 vW;
 #ifdef LA_GND
 // det_ground (a generated photo pack around 0.5 = x 1): R concrete pavement, 4 x 4 slabs a tile; G grass; B sand. uGnd turns 1 when it is in.
 uniform sampler2D tGD; uniform float uGnd; uniform sampler2D tCityG;   // tCityG: the bake before its roofs and tree crowns
+// the wild ground's photographs (generated, sRGB): tDS is the brush from above here (hill_chap), tHG dry grass, tHR sandstone. uHill turns 1 when all three are in.
+uniform sampler2D tHR; uniform sampler2D tHG; uniform float uHill;
 #if __VERSION__ >= 300
 #define laTG( s, uv, dx, dy ) textureGrad( s, uv, dx, dy )
 #elif defined( GL_EXT_shader_texture_lod )
@@ -974,6 +980,28 @@ float laArtX( float i ) { return abs( mod( i, 6.0 ) - 3.0 ) < 0.5 ? 1.0 : 0.0; }
 float laArtZ( float j ) { return ( abs( mod( j, 6.0 ) - 1.0 ) < 0.5 || abs( j - 12.0 ) < 0.5 ) ? 1.0 : 0.0; }
 vec4 laSt( vec2 ij ) { vec2 t = ij + 36.0; if ( t.x < 0.0 || t.y < 0.0 || t.x > 127.0 || t.y > 127.0 ) return vec4( 0.0 ); return texture2D( tStreet, ( t + 0.5 ) / 128.0 ); }
 float laPool( vec2 d ) { return exp( -dot( d, d ) / 40.0 ); }
+#ifdef LA_GND
+float laFootZ( float x ) { return -1700.0 + 110.0 * sin( x * 0.0021 + 0.5 ) + 50.0 * sin( x * 0.0057 + 2.0 ); }
+// THE WILD GROUND (the hills, the open land at their foot) in the photographs' own colour: brush from above (27 m a tile) where
+// the bake is olive, dry grass (9.5 m) where it is golden, the edge between the two broken up by nz; sandstone (8 m, laid on the
+// two upright planes) on the steep faces. g = the bake's sRGB colour there, fn = the ground's normal.
+float laNat( vec3 g ) { return smoothstep( 0.17, 0.22, ( g.r - g.b ) / max( g.r, 0.05 ) ); }   // 1 where the bake is land (olive, golden, rock), 0 on what was painted over it (a hill road, a pool, a pad)
+vec3 laWild( vec3 w, vec3 g, vec3 fn, vec3 nz, float nm, float kN ) {
+  float kG = smoothstep( 0.3, 0.7, 0.6 * smoothstep( 0.0, 0.06, g.r - g.g ) + ( nz.g - 0.5 ) * 0.9 + ( nm - 0.5 ) * 0.8 + 0.12 );
+  vec2 q = vec2( 0.8 * w.x - 0.6 * w.z, 0.6 * w.x + 0.8 * w.z ); vec3 c = vec3( 0.0 );
+  if ( kG < 0.997 ) c = mix( sRGBToLinear( texture2D( tDS, w.xz / 27.0 ) ).rgb, sRGBToLinear( texture2D( tDS, q / 43.0 ) ).rgb, smoothstep( 0.42, 0.58, nm ) ) * vec3( 0.36, 0.56, 0.3 ) * ( 0.66 + 0.68 * nz.b );
+  if ( kG > 0.003 ) c = mix( c, sRGBToLinear( texture2D( tHG, q / 11.0 ) ).rgb * vec3( 0.5, 0.55, 0.5 ), kG );
+  // close to the eye the two big photographs run out of texels: there they are laid once more at a quarter of the size (the
+  // shrubs' canopy reads as ground cover, the grass as blades), and the grass grain of the detail pack (G, around 0.5) is cut in
+  if ( kN > 0.003 ) { vec3 cn = mix( sRGBToLinear( texture2D( tDS, w.xz / 6.3 ) ).rgb, sRGBToLinear( texture2D( tDS, q / 9.7 ) ).rgb, smoothstep( 0.38, 0.62, nz.r ) ) * vec3( 0.36, 0.56, 0.3 ) * ( 0.66 + 0.68 * nz.b );
+    if ( kG > 0.003 ) cn = mix( cn, sRGBToLinear( texture2D( tHG, w.xz / 3.1 ) ).rgb * vec3( 0.5, 0.55, 0.5 ), kG );
+    c = mix( c, cn, kN * 0.72 ) * mix( 1.0, clamp( 0.45 + 1.1 * texture2D( tGD, w.xz / 2.7 ).g, 0.5, 1.6 ), kN ); }
+  float kR = smoothstep( 0.76, 0.56, fn.y );
+  if ( kR > 0.003 ) { vec2 a = abs( fn.xz ) + 1e-4;
+    c = mix( c, mix( sRGBToLinear( texture2D( tHR, w.xy / 8.0 ) ).rgb, sRGBToLinear( texture2D( tHR, w.zy / 8.0 ) ).rgb, a.x / ( a.x + a.y ) ) * vec3( 0.6, 0.6, 0.62 ), kR ); }
+  return c;
+}
+#endif
 `;
   const G_MAP = `
 vec2 cuv = ( vW.xz - uCity.xy ) * uCity.zw;
@@ -991,10 +1019,20 @@ vec2 gdx = dFdx( vW.xz ) / 6.4, gdy = dFdy( vW.xz ) / 6.4;
 col *= 0.8 + 0.4 * n0.r;
 float gR = 0.93; vec3 gE = vec3( 0.0 );
 if ( vW.y > 0.8 && gfn.y > 0.2 ) { // the hills: brush clumps, rock on the steep faces
-  float near = smoothstep( 2200.0, 150.0, dist );
-  col *= mix( 1.0, 0.5 + 0.25 * n2.g, smoothstep( 0.5, 0.72, n1.g ) * near );
-  col *= mix( vec3( 1.0 ), texture2D( tDS, vW.xz / 26.0 ).rgb * 2.0, 0.75 * smoothstep( 3000.0, 400.0, dist ) );   // the photo scrub (x 1 on average)
-  col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, gfn.y ) * 0.8 );
+#ifdef LA_GND
+  if ( uHill > 0.5 ) {   // the photographs within ~1.5 km, the bake's own colours beyond
+    vec3 sn = normalize( ( vec4( normalize( vNormal ), 0.0 ) * viewMatrix ).xyz );
+    col = mix( col, laWild( vW, s0, normalize( mix( gfn, sn, 0.7 ) ), n1.rgb, n0.g, ( 1.0 - smoothstep( 12.0, 55.0, dist ) ) * uGnd ) * ( 0.78 + 0.44 * n0.r ), laNat( s0 ) * smoothstep( 1500.0, 300.0, dist ) );
+  } else
+#endif
+  {
+    float near = smoothstep( 2200.0, 150.0, dist );
+    col *= mix( 1.0, 0.5 + 0.25 * n2.g, smoothstep( 0.5, 0.72, n1.g ) * near );
+#ifndef LA_GND
+    col *= mix( vec3( 1.0 ), texture2D( tDS, vW.xz / 26.0 ).rgb * 2.0, 0.75 * smoothstep( 3000.0, 400.0, dist ) );   // the photo scrub (x 1 on average)
+#endif
+    col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, gfn.y ) * 0.8 );
+  }
   gR = 1.0;
 }
 #ifdef LA_GND
@@ -1005,7 +1043,10 @@ else if ( uGnd > 0.5 ) {
   float kGr = smoothstep( 0.03, 0.06, s0.g - max( s0.r, s0.b ) );
   float kSd = smoothstep( 0.028, 0.045, rg ) * smoothstep( 0.09, 0.13, warm ) * ( 1.0 - kGr );
   float kLw = smoothstep( 0.092, 0.108, warm ) * ( 1.0 - smoothstep( 0.6, 0.66, lum0 ) ) * ( 1.0 - smoothstep( 0.015, 0.03, rg ) ) * ( 1.0 - kGr );
-  float kPv = ( 1.0 - kGr ) * ( 1.0 - kSd ) * ( 1.0 - kLw ) * ( 1.0 - step( s0.r + 0.06, s0.b ) );   // not the water the bake paints
+  // the open land the bake marks at the hills' foot, and whatever lies north of the foot line
+  float kWd = max( smoothstep( 0.2, 0.235, warm ) * ( 1.0 - smoothstep( 0.03, 0.045, rg ) ) * ( 1.0 - kGr ), ( 1.0 - smoothstep( -2.0, 4.0, vW.z - laFootZ( vW.x ) ) ) * laNat( s0 ) ) * uHill;
+  kLw *= 1.0 - kWd; kSd *= 1.0 - kWd; kGr *= 1.0 - kWd;
+  float kPv = ( 1.0 - kGr ) * ( 1.0 - kSd ) * ( 1.0 - kLw ) * ( 1.0 - kWd ) * ( 1.0 - step( s0.r + 0.04, s0.b ) );   // not the water the bake paints, nor the sea floor
   float kDt = kSd * ( 1.0 - smoothstep( 0.58, 0.64, lum0 ) ); kSd -= kDt;   // the dark warm ground is packed dirt (the yards), not beach sand
   float kD = 1.0 - smoothstep( 90.0, 420.0, dist );
   col *= 1.0 - 0.27 * kPv * smoothstep( 0.45, 0.6, lum0 );
@@ -1013,11 +1054,13 @@ else if ( uGnd > 0.5 ) {
   vec3 lawn = mix( vec3( 0.07, 0.125, 0.04 ), vec3( 0.19, 0.17, 0.085 ), smoothstep( 0.42, 0.72, n1.g ) * 0.85 ) * ( 0.8 + 0.4 * n0.r );   // green with dry patches
   col = mix( col, mix( col * vec3( 0.62, 0.72, 0.6 ), lawn, kD ), kLw );
   col *= 1.0 - 0.18 * kGr;
+  col = mix( col, col * vec3( 0.74, 0.69, 0.6 ) * ( 0.86 + 0.28 * n1.r ), kSd );   // the sand: a warm bright beach, not a white one
+  if ( kWd > 0.003 ) col = mix( col, laWild( vW, s0 + vec3( 0.03, 0.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ), n1.rgb, n0.g, ( 1.0 - smoothstep( 12.0, 55.0, dist ) ) * uGnd ) * ( 0.78 + 0.44 * n0.r ), kWd * smoothstep( 1500.0, 300.0, dist ) );
   if ( kD > 0.0 ) {
     float dP = texture2D( tGD, vW.xz / 6.4 ).r, dG = texture2D( tGD, vW.xz / 3.2 ).g, dS = texture2D( tGD, vW.xz / 4.5 ).b, dA = texture2D( tDA, vW.xz / 7.0 ).r;
     col *= mix( 1.0, max( 1.0 + ( mix( dP, dA, 1.0 - smoothstep( 0.4, 0.5, lum0 ) ) * 2.0 - 1.0 ) * 1.4, 0.25 ), kPv * kD );
     col *= mix( 1.0, 0.5 + dG, ( kGr + kLw ) * kD );
-    col *= mix( 1.0, 0.6 + dS * 0.8, kSd * kD );
+    col *= mix( 1.0, clamp( 1.0 + ( dS - 0.5 ) * 2.4, 0.45, 1.5 ), kSd * kD );
     col *= mix( 1.0, ( 0.45 + texture2D( tGD, vW.xz / 7.3 ).g * 0.75 ) * ( 0.6 + 0.8 * dA ), kDt * kD );
   }
 }
@@ -1123,7 +1166,10 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
     m.defines = W ? { LK_AP: '', LA_WASH: '' } : { LK_AP: '' }; if (gnd) { m.defines.LA_GND = ''; m.extensions = { shaderTextureLOD: true }; }
     const U = W ? Object.assign({ tWash: photoU('tex_wash.jpg', R.tex.wash) }, of.userData.laU) : { tCity: { value: R.tex.city }, tLite: { value: R.tex.lite }, tStreet: { value: R.tex.street }, tNoise: { value: R.tex.noise },
       uCity: { value: new T.Vector4(CITY.x0, CITY.z0, 1 / CITY.w, 1 / CITY.h) }, uNear: { value: qs().near * 3.2 }, lkLamp: K ? K.U.lamp : { value: 0 },
-      tDA: photoU('det_asphalt.jpg'), tDS: photoU('det_scrub.jpg'), uGnd: flagU(), tCityG: { value: R.tex.cityG || R.tex.city }, tGD: gnd ? photoU('det_ground' + (R.q === 'high' ? '' : '_lo') + '.jpg', null, { done: () => { flagOn(U.uGnd); } }) : { value: null } };
+      tDA: photoU('det_asphalt.jpg'), tDS: gnd ? { value: greyTex() } : photoU('det_scrub.jpg'), uGnd: flagU(), tCityG: { value: R.tex.cityG || R.tex.city }, tGD: gnd ? photoU('det_ground' + (R.q === 'high' ? '' : '_lo') + '.jpg', null, { done: () => { flagOn(U.uGnd); } }) : { value: null },
+      tHR: { value: gnd ? greyTex() : null }, tHG: { value: gnd ? greyTex() : null }, uHill: flagU() };
+    // the wild ground's three photographs go in together (the shader reads their colours as they are: one alone would tint the hills)
+    if (gnd && !W) { let n = 0; const lo = R.q === 'high' ? '' : '_lo', trio = ['hill_chap', 'hill_rock', 'hill_grass'].map(f => photoU(f + lo + '.jpg', null, { done: () => { if (++n < 3) return; U.tDS.value = trio[0].value; U.tHR.value = trio[1].value; U.tHG.value = trio[2].value; flagOn(U.uHill); } })); }
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = (W ? 'attribute vec2 aWU; varying vec2 vWU;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (W ? ' vWU = aWU;' : ''));
       sh.fragmentShader = (W ? 'uniform sampler2D tWash; varying vec2 vWU;\n' : '') + G_PARS + sh.fragmentShader.replace('#include <map_fragment>', G_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
@@ -1413,6 +1459,9 @@ diffuseColor.rgb = c;`); };
   // the sea: everywhere at SEA_Y where the coast functions say water (it discards over land: the wash runs below sea level); waves, glints, breaking surf
   const S_PARS = `
 uniform sampler2D tNoise; uniform float lkTime; uniform float uWash;
+#ifdef LA_SEAP
+uniform sampler2D tSea; uniform float uSea;   // sea_water: a generated photograph of open water from above (sRGB); uSea turns 1 when it is in
+#endif
 varying vec3 vW;
 float laCoastX( float z ) { return -3200.0 + 160.0 * sin( z * 0.0011 ); }
 float laSouthZ( float x ) { return x < 1500.0 ? 3350.0 + 120.0 * sin( x * 0.0017 ) : 4050.0; }
@@ -1421,18 +1470,28 @@ float laBeach( float s ) { return s >= 150.0 ? 0.0 : s >= 0.0 ? -1.8 + 1.8 * smo
   function seaMat(wash) {
     const T = TH, K = kit(), m = new T.MeshStandardMaterial({ color: new T.Color(0.012, 0.05, 0.065), roughness: 0.07, metalness: 0.0, envMapIntensity: wash ? 0.75 : 1.2 });
     m.defines = wash ? { LK_AP: '', LA_WASHW: '' } : { LK_AP: '' }; const U = { tNoise: { value: R.tex.noise }, lkTime: K ? K.U.time : { value: 0 }, uWash: { value: wash ? 1 : 0 } };
+    const seaP = !wash && R.q !== 'low' && !HLA.T.noPhoto; if (seaP) { m.defines.LA_SEAP = ''; U.uSea = flagU(); U.tSea = photoU('sea_water' + (R.q === 'high' ? '' : '_lo') + '.jpg', null, { done: () => { flagOn(U.uSea); } }); }
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = (wash ? 'attribute vec2 aE; varying vec2 vE;\n' : '') + 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' + (wash ? ' vE = aE;' : ''));
       sh.fragmentShader = (wash ? 'varying vec2 vE;\n' : '') + S_PARS + sh.fragmentShader
         .replace('#include <map_fragment>', `
 float sS = min( vW.x - laCoastX( vW.z ), laSouthZ( vW.x ) - vW.z );
 bool harb = vW.x > -360.0 && vW.x < 1460.0 && vW.z > 3178.0;
-if ( uWash < 0.5 && !harb && sS > 30.0 && abs( vW.x ) < 3700.0 && vW.z > -5300.0 && vW.z < 3700.0 ) discard;
+if ( uWash < 0.5 && !harb && sS > 57.6 && abs( vW.x ) < 3700.0 && vW.z > -5300.0 && vW.z < 3700.0 ) discard;
 float depth = harb ? 11.0 : ( uWash > 0.5 ? 0.5 : -1.2 - laBeach( sS ) );
-vec3 sc = mix( vec3( 0.06, 0.2, 0.2 ), diffuseColor.rgb, smoothstep( 0.5, 7.0, depth ) );
+vec3 sc = mix( vec3( 0.045, 0.135, 0.13 ), diffuseColor.rgb, smoothstep( 0.5, 7.0, depth ) );
+if ( uWash < 0.5 && !harb ) sc = mix( vec3( 0.2, 0.17, 0.115 ), sc, smoothstep( 0.0, 0.45, depth ) );
 float foam = 0.0;
 if ( uWash < 0.5 && !harb ) { float ph = sS * 0.11 + lkTime * 1.1; float band = smoothstep( 0.82, 0.97, sin( ph ) ) * smoothstep( 4.5, 1.0, depth ) * smoothstep( 0.15, 0.6, depth );
-  float br = texture2D( tNoise, vW.xz * vec2( 0.02, 0.06 ) + vec2( 0.0, lkTime * 0.01 ) ).g; foam = band * smoothstep( 0.35, 0.65, br ) + smoothstep( 0.55, 0.15, depth ) * 0.8; }
+  float br = texture2D( tNoise, vW.xz * vec2( 0.02, 0.06 ) + vec2( 0.0, lkTime * 0.01 ) ).g; foam = band * smoothstep( 0.35, 0.65, br ) + smoothstep( 0.2, 0.03, depth ) * ( 0.3 + 0.55 * smoothstep( 0.3, 0.7, texture2D( tNoise, vW.xz * 0.11 + vec2( lkTime * 0.02, 0.0 ) ).r ) ); }
+#ifdef LA_SEAP
+if ( uSea > 0.5 ) {   // two layers of the photograph drifting across each other: the water's own mottling round its mean, its white crests as whitecaps
+  float sd = length( vViewPosition ), kS = smoothstep( 2600.0, 150.0, sd );
+  vec3 w1 = sRGBToLinear( texture2D( tSea, vW.xz / 46.0 + lkTime * vec2( 0.004, 0.0026 ) ) ).rgb, w2 = sRGBToLinear( texture2D( tSea, vW.zx / 29.0 + lkTime * vec2( -0.0035, 0.005 ) ) ).rgb;
+  sc *= mix( vec3( 1.0 ), clamp( ( w1 + w2 ) * 0.5 / vec3( 0.048, 0.151, 0.165 ), 0.35, 2.0 ), 0.85 * kS * ( 0.3 + 0.7 * smoothstep( 0.4, 5.0, depth ) ) );
+  foam = max( foam, smoothstep( 0.4, 0.72, max( w1.g, w2.g ) ) * kS * ( harb ? 0.3 : 0.75 ) );
+}
+#endif
 sc = mix( sc, vec3( 0.75, 0.78, 0.78 ), clamp( foam, 0.0, 1.0 ) );
 diffuseColor.rgb = sc; float sRough = mix( 0.07, 0.8, clamp( foam, 0.0, 1.0 ) );
 #ifdef LA_WASHW
@@ -1447,7 +1506,7 @@ diffuseColor.rgb = sc; float sRough = mix( 0.07, 0.8, clamp( foam, 0.0, 1.0 ) );
   float hx = texture2D( tNoise, ( p + vec2( e, 0.0 ) ) * 0.021 + vec2( t * 0.011, t * 0.007 ) ).r + 0.5 * texture2D( tNoise, ( p + vec2( e, 0.0 ) ) * 0.067 + vec2( -t * 0.02, t * 0.013 ) ).g;
   float hz = texture2D( tNoise, ( p + vec2( 0.0, e ) ) * 0.021 + vec2( t * 0.011, t * 0.007 ) ).r + 0.5 * texture2D( tNoise, ( p + vec2( 0.0, e ) ) * 0.067 + vec2( -t * 0.02, t * 0.013 ) ).g;
   float amp = uWash > 0.5 ? 0.6 : 2.2; vec3 nW = normalize( vec3( -( hx - h0 ) * amp, e, -( hz - h0 ) * amp ) ); normal = normalize( ( viewMatrix * vec4( nW, 0.0 ) ).xyz ); }`); };
-    m.customProgramCacheKey = () => 'laSea' + (wash ? 1 : 0); m.userData.rlSkip = true; return keep(m);
+    m.customProgramCacheKey = () => 'laSea' + (wash ? 1 : 0) + (seaP ? 'P' : ''); m.userData.rlSkip = true; return keep(m);
   }
   // point lights as sprites: street lamps, car lights, warning lights, runway / stadium / pier lights. aL = rgb (HDR), aP = (size m, mode, phase, 0)
   // mode 0: on with the lamps; 1: always; 2: blinks; 3: a car light (white toward the camera, red away; aP.w = heading)
@@ -1523,7 +1582,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   /* ---- the terrain: 400 m patches, the resolution chosen by what is in them; skirts hide the steps between resolutions; triangles in the wash
      corridor and the harbour are left out (the wash's own mesh and the sea cover them) */
   function* buildTerrain() {
-    const Q = qs(), mat = R.mats.ground, PS = 400, groups = new Map();
+    const Q = qs(), mat = R.mats.ground, PS = 400, groups = new Map(); WILD.tres.clear(); WILD.cells.clear();
     const focus = (x, z) => x > -1300 && x < 1200 && z > -3200 && z < -1450;
     const skipTri = (xs, zs) => { for (let k = 0; k < 3; k++) { const d = washD(xs[k], zs[k]); if (d > -WASH.lip - 1.5 && d < WASH.lip + 1.5 && zs[k] > LM.wash[0][1] - 4) return true; if (xs[k] > HB.x0 + 2 && xs[k] < HB.x1 - 2 && zs[k] > HB.z + 1) return true; } return false; };
     for (let pz = TB.z0; pz < TB.z1; pz += PS) for (let px = TB.x0; px < TB.x1; px += PS) {
@@ -1534,7 +1593,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       if (sea) continue;
       let res = hills ? (focus(cx, cz) ? Q.hillF : (cz < -3600 ? Q.hillFar : Q.hill)) : coast ? 25 : 100; if (wash) res = Math.min(res, 12.5);
       if (hills && cz > -1500 && !wash) res = Math.min(res, Q.hill);
-      const nx = Math.round((x1 - px) / res), nz = Math.round((z1 - pz) / res), P = [], I = [], idx = new Int32Array((nx + 1) * (nz + 1));
+      const nx = Math.round((x1 - px) / res), nz = Math.round((z1 - pz) / res), P = [], I = [], idx = new Int32Array((nx + 1) * (nz + 1)); WILD.tres.set(px + ',' + pz, nx);
       for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) { const x = px + (x1 - px) * a / nx, z = pz + (z1 - pz) * b / nz; idx[b * (nx + 1) + a] = P.length / 3; P.push(x, ground0(x, z), z); }
       const xs = [0, 0, 0], zs = [0, 0, 0];
       const tri = (i0, i1, i2) => { xs[0] = P[i0 * 3]; zs[0] = P[i0 * 3 + 2]; xs[1] = P[i1 * 3]; zs[1] = P[i1 * 3 + 2]; xs[2] = P[i2 * 3]; zs[2] = P[i2 * 3 + 2]; if (!skipTri(xs, zs)) I.push(i0, i1, i2); };
@@ -1549,6 +1608,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       yield 'terrain';
     }
     for (const G of groups.values()) { const m = addM(gridGeo(G.P, null, G.I), mat, { recv: true, name: 'la-terrain' }); R.terrain.push(m); yield 'terrain'; }
+    for (const t of L.trees) if (t.w) t.y = meshY(t.x, t.z) - 0.3;   // the hills' oaks stand on the triangles this tier draws
   }
   /* ---- THE WASH: a ribbon across the channel every 6 m of z, from the culvert to the harbour (±56 m: the flat outer strips sit 2 cm under the
      basin's), the low-flow water, the end wall; the bridges are separate */
@@ -1611,7 +1671,13 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
      towers are in four quadrant meshes that are always drawn (the skyline). */
   const TILE = 700, TN = 10;
   const tileOf = (x, z) => clamp(Math.floor((x + 3500) / TILE), 0, TN - 1) + clamp(Math.floor((z + 3500) / TILE), 0, TN - 1) * TN;
-  function treeGeo() { const K = kit(), g = K.geo(); g.col('#5a4a3a').rm(0.95, 0).cyl(0, 0, 0, 0.07, 0.05, 0.5, 3, { caps: '' }); const i0 = g.nv(); g.col('#ffffff').rm(0.9, 0).sph(0, 0.66, 0, 0.5, 0.4, 0.5, 5, 3); g.jitter(i0, 0.05, 3); return g.build(); }
+  // the far tree (a unit: the instance scales it to its crown's width and its height). One ball on a stick read as a lollipop:
+  // off the low tier the crown is a few lobes, lighter above and darker below (the shades multiply the tree's own colour)
+  function treeGeo() { const K = kit(), g = K.geo(), hi = R.q === 'high'; g.col('#5a4a3a').rm(0.95, 0).cyl(0, 0, 0, 0.07, 0.05, 0.5, 3, { caps: '' }); const i0 = g.nv();
+    if (R.q === 'low') g.col('#ffffff').rm(0.9, 0).sph(0, 0.66, 0, 0.5, 0.4, 0.5, 5, 3);
+    else { g.col('#d2d2d2').rm(0.9, 0).sph(0, 0.63, 0, 0.44, 0.31, 0.44, 6, 3); g.col('#ffffff').sph(0.05, 0.83, -0.04, 0.3, 0.19, 0.3, 5, 3);
+      g.col('#bcbcbc').sph(0.27, 0.58, 0.12, 0.27, 0.22, 0.27, 5, 3).sph(-0.22, 0.6, -0.2, 0.29, 0.23, 0.27, 5, 3); if (hi) g.col('#e4e4e4').sph(-0.13, 0.67, 0.27, 0.26, 0.22, 0.25, 5, 3); }
+    g.jitter(i0, 0.05, 3); return g.build(); }
   function palmGeo() { // a 20 m palm in a few triangles (far LOD); scaled per instance
     const K = kit(), g = K.geo(); g.col('#9a8f80').rm(0.9, 0).cyl(0, 0, 0, 0.3, 0.2, 19.2, 4, { caps: '' });
     g.col('#e8f0e0').rm(0.7, 0); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, c = Math.cos(a), s = Math.sin(a), L = 4.4, y = 19.2;
@@ -1635,7 +1701,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     for (const t of L.towers) { towerInto(tall[quad(t.x, t.z)], t); if ((++n & 15) === 0) yield 'towers'; }
     yield 'tiles';
     const tg = R.geo.tree || (R.geo.tree = keep(treeGeo())), pg = R.geo.palm || (R.geo.palm = keep(palmGeo())), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
-    const TC = ['#3f6a2a', '#4d7a30', '#5d8238', '#466a3a', '#6a7a38', '#8a5ab8'].map(c => new T.Color(c)), PC = [new T.Color('#e4ecd8'), new T.Color('#d8e4c8'), new T.Color('#f0f0dc')];
+    const TC = ['#4c7a34', '#5a8a3a', '#6a9244', '#527a44', '#788a44', '#a280c6'].map(c => new T.Color(c).convertSRGBToLinear()), PC = [new T.Color('#e4ecd8'), new T.Color('#d8e4c8'), new T.Color('#f0f0dc')];
     for (const tl of tiles) {
       if (tl.bb.nv) { tl.mesh = addM(tl.bb.build(), mb, { cast: true, name: 'la-tile' }); tl.mesh.frustumCulled = true; }
       tl.bb = null;
@@ -2061,12 +2127,149 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   function restoreLOD() { for (const d of NR.dirty) { d[0].instanceMatrix.array.set(d[1]); d[0].instanceMatrix.needsUpdate = true; } NR.dirty.length = 0; }
   function fillScatter(g, items) { const M = _N.M, P = _N.P, Q = _N.Q, S = _N.S, n = Math.min(items.length, g.userData.cap);
     for (const im of g.children) { for (let i = 0; i < n; i++) { const it = items[i], sc = it.s || 1; P.set(it.x, it.y, it.z); Q.setFromAxisAngle(_N.UP, it.h || 0); S.set(sc, sc, sc); M.compose(P, Q, S); im.setMatrixAt(i, M); } im.count = n; im.instanceMatrix.needsUpdate = true; } }
+  /* THE WILD LAND: brush on the hills and on the open strip at their foot, the hills' oaks, what stands on the beach. Its own
+     number stream and hashes: nothing else in the layout moves. The brush is dealt cell by cell round the camera (6.5 m cells, a
+     hash decides, the noise bunches it) and stands on the triangles the tier draws; nothing of it has a collider. */
+  const WILD = { keep: new Map(), ver: 0, cv: -1, cells: new Map(), tres: new Map(), lm: [[LM.orchid.x, LM.orchid.z, 165], [LM.observatory.x, LM.observatory.z, 125], [LM.sign.x, LM.sign.z, 150], [LM.canyonLZ.x, LM.canyonLZ.z, 80]] };
+  // keepOut(pts, r, line): no brush and no oak within r metres (<= 30) of these [x, z] points; line = a polyline, filled in between
+  function keepOut(pts, r, line) {
+    const put = (x, z) => { const k = Math.floor(x / 32) + ',' + Math.floor(z / 32); let a = WILD.keep.get(k); if (!a) WILD.keep.set(k, a = []); a.push(x, z, r); };
+    for (let i = 0; i < pts.length; i++) { const p = pts[i]; put(p[0], p[1]); if (line && i) { const q = pts[i - 1], n = Math.floor(hyp(p[0] - q[0], p[1] - q[1]) / (r * 0.7)); for (let k = 1; k <= n; k++) put(lerp(q[0], p[0], k / (n + 1)), lerp(q[1], p[1], k / (n + 1))); } }
+    WILD.ver++;
+  }
+  function kept(x, z) { const i = Math.floor(x / 32), j = Math.floor(z / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = WILD.keep.get((i + a) + ',' + (j + b)); if (!l) continue; for (let k = 0; k < l.length; k += 3) { const dx = x - l[k], dz = z - l[k + 1]; if (dx * dx + dz * dz < l[k + 2] * l[k + 2]) return true; } } return false; }
+  // what wild land a point is: 1 the hills, 2 the open strip at their foot (flat, nothing built, no street), 0 neither
+  function wildAt(x, z) {
+    if (z > -1180 || x < -3480 || x > 3480 || z < -3480 || coastS(x, z) < 236) return 0;
+    for (const q of WILD.lm) if ((x - q[0]) * (x - q[0]) + (z - q[1]) * (z - q[1]) < q[2] * q[2]) return 0;
+    const wd = washD(x, z); if (wd > -48 && wd < 48) return 0;
+    if (kept(x, z) || fwyNear(x, z).d < 10) return 0;
+    if (hillAt(x, z) >= 0.5 || z <= footZ(x)) return 1;
+    const i = Math.floor((x - GRID.x0) / GRID.s), j = Math.floor((z - GRID.z0) / GRID.s); if (i < GRID.i0 || i >= GRID.i1 || j < GRID.j0 || j >= GRID.j1) return 2;
+    if (L.blockType[(j - GRID.j0) * (GRID.i1 - GRID.i0 + 1) + (i - GRID.i0)]) return 0;
+    const fx = x - GX(i), fz = z - GZ(j);
+    if ((L.hsAt(i, j) && fz < ROW(artZ(j)) / 2 + 2) || (L.hsAt(i, j + 1) && GRID.s - fz < ROW(artZ(j + 1)) / 2 + 2) || (L.vsAt(i, j) && fx < ROW(artX(i)) / 2 + 2) || (L.vsAt(i + 1, j) && GRID.s - fx < ROW(artX(i + 1)) / 2 + 2)) return 0;
+    return 2;
+  }
+  // the terrain mesh's own height at a point (the patch's triangles: the hills' height field is finer than what a tier draws)
+  function meshY(x, z) {
+    const px = TB.x0 + Math.floor((x - TB.x0) / 400) * 400, pz = TB.z0 + Math.floor((z - TB.z0) / 400) * 400, n = WILD.tres.get(px + ',' + pz); if (!n) return ground(x, z);
+    const st = 400 / n, u = clamp((x - px) / st, 0, n - 1e-4), v = clamp((z - pz) / st, 0, n - 1e-4), a = u | 0, b = v | 0, fu = u - a, fv = v - b, x0 = px + a * st, z0 = pz + b * st;
+    const y00 = ground0(x0, z0), y11 = ground0(x0 + st, z0 + st);
+    if (fu <= fv) { const y01 = ground0(x0, z0 + st); return y00 + (y01 - y00) * fv + (y11 - y01) * fu; }
+    const y10 = ground0(x0 + st, z0); return y00 + (y10 - y00) * fu + (y11 - y10) * fv;
+  }
+  function layoutWild() {
+    // the brush keeps off the hill roads, the villas and their pools, THE 7's north end
+    for (const hr of L.hroads) keepOut(hr.path.map(p => [p[0], p[2]]), hr.w / 2 + 4, true);
+    keepOut(L.villas.map(v => [v.x, v.z]), 23); keepOut(L.flats.filter(f => f.y !== undefined).map(f => [(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2]), 9);
+    // the oaks: groves where the noise gathers them, a few loners; thin on the open strip
+    const r = rng(9173); let n = 0;
+    for (let t = 0; t < 60000 && n < 2400; t++) { const x = -3460 + r() * 6920, z = -3460 + r() * 2260, u = r(), g = fbm(x / 230, z / 230, 41, 3), w = wildAt(x, z);
+      if (!w || u > (w === 1 ? 0.05 + 0.95 * sstep(0.5, 0.62, g) : 0.03 + 0.3 * sstep(0.5, 0.62, g))) continue;
+      const e = 4, sx = (ground0(x + e, z) - ground0(x - e, z)) / (2 * e), sz = (ground0(x, z + e) - ground0(x, z - e)) / (2 * e); if (sx * sx + sz * sz > 0.42) continue;
+      L.trees.push({ x, z, y: ground(x, z) - 0.3, r: 2.6 + r() * 2.8, h: 5.5 + r() * 4.5, c: r() * 0.66, w: 1 }); n++; }
+    // the beach: umbrellas with a towel or two, a sunbather on some, in busy and empty stretches; a lifeguard tower every ~280 m.
+    // Along the west shore and the south one; not at Venice's boardwalk and the pier (the stages dress those themselves)
+    const B = L.beach = { umb: [], tow: [], sun: [], twr: [] }, q = rng(4417);
+    const put = (x, z, hd) => { if (coastS(x, z) < 70 || coastS(x, z) > 148) return; const y = ground(x, z), c = (q() * 7) | 0; B.umb.push([x, y, z, q() * TAU, c, (q() - 0.5) * 0.3, (q() - 0.5) * 0.3]);
+      const nt = 1 + ((q() * 2.4) | 0); for (let k = 0; k < nt; k++) { const a = hd + (k - (nt - 1) / 2) * 1.5 + (q() - 0.5) * 0.5, d = 1.2 + q() * 0.9, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d, th = -a + PI / 2 + (q() - 0.5) * 0.3;
+        B.tow.push([tx, ground(tx, tz) + 0.05, tz, th, (q() * 7) | 0]); if (q() < 0.45) B.sun.push([tx, ground(tx, tz) + 0.07, tz, th + (q() < 0.5 ? PI : 0), (q() * 4) | 0]); } };
+    for (let z = -1420; z < 3260; z += 6 + q() * 6) { if (z > 150 && z < 350) continue; if (fbm(z / 130, 3.1, 51, 2) < 0.42 || q() < 0.2) continue; const rows = 1 + ((q() * 1.9) | 0); for (let k = 0; k < rows; k++) put(coastX(z) + 84 + k * 22 + q() * 22, z + (q() - 0.5) * 5, PI); }
+    for (let x = -3040; x < -430; x += 6 + q() * 6) { if (fbm(x / 130, 7.7, 52, 2) < 0.42 || q() < 0.2) continue; const rows = 1 + ((q() * 1.9) | 0); for (let k = 0; k < rows; k++) put(x + (q() - 0.5) * 5, southZ(x) - 84 - k * 22 - q() * 22, PI / 2); }
+    for (let z = -1300; z < 3200; z += 280) { if (z > 100 && z < 400) continue; const x = coastX(z) + 118; B.twr.push([x, ground(x, z), z, PI]); }
+    for (let x = -2900; x < -500; x += 280) { const z = southZ(x) - 118; B.twr.push([x, ground(x, z), z, -PI / 2]); }
+  }
+  // the brush of one cell, or null
+  function bushCell(ci, cj) {
+    const key = (ci + 4096) * 8192 + (cj + 4096); let c = WILD.cells.get(key); if (c !== undefined) return c; c = null;
+    const x = (ci + 0.15 + 0.7 * h2(ci, cj, 72)) * 6.5, z = (cj + 0.15 + 0.7 * h2(ci, cj, 73)) * 6.5, w = wildAt(x, z);   // the record: x, ground y, z, size, turn, tint, land, kind, slope
+    if (w) { const dn = fbm(x / 60, z / 60, 33, 2);
+      if (h2(ci, cj, 71) < (w === 1 ? 0.2 + 0.72 * sstep(0.38, 0.6, dn) : 0.07 + 0.5 * sstep(0.48, 0.66, dn))) {
+        const e = 2.5, sx = (ground0(x + e, z) - ground0(x - e, z)) / (2 * e), sz = (ground0(x, z + e) - ground0(x, z - e)) / (2 * e), sl = Math.sqrt(sx * sx + sz * sz);
+        if (sl < 0.86) c = [x, meshY(x, z), z, 0.7 + 1.3 * h2(ci, cj, 74) * h2(ci, cj, 76), h2(ci, cj, 75), h2(ci, cj, 77), w, h2(ci, cj, 78), sl]; } }
+    if (WILD.cells.size > 24000) WILD.cells.clear(); WILD.cells.set(key, c); return c;
+  }
+  // the photographed shrubs: scrub oak, sagebrush, dry bunchgrass, chamise, laurel sumac, buckwheat. Each: width m, height m, the part of
+  // its cell's height the plant fills, its share of the mesh room. KMIX: the kinds' cumulative odds on the hills / on the open strip
+  const KIND = [[2.7, 1.32, 0.48, 0.4], [1.6, 1.42, 0.875, 0.36], [1.15, 1.01, 0.865, 0.46], [2.0, 2.0, 0.986, 0.26], [2.9, 2.14, 0.727, 0.24], [1.6, 0.95, 0.584, 0.34]];
+  const KMIX = [[0.27, 0.47, 0.59, 0.75, 0.88], [0.1, 0.32, 0.67, 0.75, 0.78]];
+  function buildWild() {
+    const K = kit(), T = TH, hi = R.q === 'high', lo = R.q === 'low', W = NR.wild = { bx: 1e9, bz: 1e9, onB: false, sx: 1e9, sz: 1e9, onS: false, cb: [], cu: [], cs: [], C: new T.Color(), card: null, cardsOK: false, cards: false };
+    const inst = (geo, n, name, shadow) => { const im = new T.InstancedMesh(geo, paintI(), n); im.count = 0; im.frustumCulled = false; im.castShadow = !!shadow; im.receiveShadow = true; im.userData.rlSkip = true; im.name = name; im.visible = false; icol(im); R.scene.add(im); return im; };
+    // a bush: three low domes, darker toward the ground, tinted per instance
+    { const g = K.geo(); g.col('#ffffff').rm(0.95, 0); for (const [x, z, rr, h] of [[0, 0, 1.0, 1.0], [0.78, 0.3, 0.7, 0.7], [-0.52, -0.62, 0.62, 0.58]]) { const i0 = g.nv(); g.sph(x, 0, z, rr, h, rr, 5, 2, { t1: PI * 0.58 }); g.jitter(i0, 0.13, 3 + ((rr * 10) | 0)); }
+      const P = g.p, C = g.c; for (let j = 0; j < P.length; j += 3) { const v = clamp(0.46 + P[j + 1] * 0.66, 0.42, 1.08); C[j] *= v; C[j + 1] *= v; C[j + 2] *= v; }
+      W.bush = inst(keep(g.build()), hi ? 560 : lo ? 110 : 280, 'la-wild-brush', hi);
+      // the same brush as photographs (generated shrubs, cut out of their white ground; shrubs.jpg + its matte): three crossed upright
+      // cards a bush, lit like the ground it stands on. Six kinds on one sheet. A low camera sees the cards, a high one (a helicopter)
+      // the domes: a card has no top. KIND: the kind's width and height in metres, the part of its cell's height the plant fills
+      if (!lo && !HLA.T.noPhoto) { const q = hi ? '' : '_lo', LD = new T.TextureLoader(); let n = 0; const ok = () => { if (++n === 2) { W.cardsOK = true; W.bx = 1e9; } };
+        const tc = keep(LD.load('assets/m4/shrubs' + q + '.jpg', ok)), ta = keep(LD.load('assets/m4/shrubs_a' + q + '.png', ok)); tc.encoding = T.sRGBEncoding; tc.anisotropy = ta.anisotropy = 4;
+        const cm = keep(new T.MeshStandardMaterial({ map: tc, alphaMap: ta, alphaTest: 0.36, side: T.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }));
+        cm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = lkUp;')
+          .replace('#include <alphatest_fragment>', 'vec3 lkUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), lkV = normalize( vViewPosition );\n  diffuseColor.a *= smoothstep( 0.1, 0.36, abs( dot( normalize( vNormal ), lkV ) ) / max( length( lkV - lkUp * dot( lkV, lkUp ) ), 0.05 ) );\n#include <alphatest_fragment>'); }; cm.customProgramCacheKey = () => 'laCard2';
+        W.card = KIND.map((kd, i) => { const P = [], U = [], N = [], I = [], u0 = (i % 3) / 3 + 0.002, u1 = (i % 3 + 1) / 3 - 0.002, v0 = 1 - (Math.floor(i / 3) + 1) / 2 + 0.002, v1 = v0 + kd[2] / 2 - 0.004;
+          for (let k = 0; k < 3; k++) { const a = k * PI / 3 + 0.26, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5, b = k * 4; P.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz); U.push(u0, v0, u1, v0, u1, v1, u0, v1); for (let v = 0; v < 4; v++) N.push(-cz * 2, 0, cx * 2); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N), 3)); g.setIndex(I); keep(g);
+          const im = new T.InstancedMesh(g, cm, Math.ceil((hi ? 560 : 280) * kd[3])); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-wild-shrub'; im.visible = false; icol(im); R.scene.add(im); return im; }); }
+      W.cb = ['#4a5a2c', '#55662f', '#63703a', '#3f5226', '#6c7440', '#4f6030', '#78764a', '#5a6a36'].map(c => new T.Color(c).convertSRGBToLinear()); }
+    // the beach: an umbrella in two meshes (the pole and the pale panels; the coloured panels), a towel, a sunbather (high), a lifeguard tower
+    { const um = part => { const g = K.geo(), n = 8, R0 = 1.3, yr = 1.82, ya = 2.24; if (!part) g.col('#e8e6e0').rm(0.6, 0.3).cyl(0, -0.3, 0, 0.03, 0.03, 2.56, 5, { caps: 't' });
+        g.col(part ? '#ffffff' : '#f2efe6').rm(0.85, 0); for (let k = part ? 0 : 1; k < n; k += 2) { const a0 = k / n * TAU, a1 = (k + 1) / n * TAU, p0 = [Math.cos(a0) * R0, yr, Math.sin(a0) * R0], p1 = [Math.cos(a1) * R0, yr, Math.sin(a1) * R0], ap = [0, ya, 0]; g.tri(ap, p1, p0).tri(ap, p0, p1); }
+        return keep(g.build()); };
+      const nu = hi ? 80 : lo ? 24 : 44; W.um0 = inst(um(0), nu, 'la-beach-umbrella', hi); W.um1 = inst(um(1), nu, 'la-beach-umbrella', hi);
+      const tg = K.geo(); tg.col('#ffffff').rm(0.92, 0).quad([-0.45, 0, -0.95], [-0.45, 0, 0.95], [0.45, 0, 0.95], [0.45, 0, -0.95]); tg.col('#d8d4cc').quad([-0.45, 0.004, -0.2], [-0.45, 0.004, 0.2], [0.45, 0.004, 0.2], [0.45, 0.004, -0.2]);
+      W.tow = inst(keep(tg.build()), hi ? 130 : lo ? 30 : 70, 'la-beach-towel', false);
+      if (hi) { const g = K.geo(); g.col('#ffffff').rm(0.75, 0);   // someone lying on a towel, head toward +z; the tint is the skin
+        for (const s of [-1, 1]) g.sph(s * 0.095, 0.085, -0.56, 0.075, 0.075, 0.44, 6, 4).sph(s * 0.1, 0.05, -1.0, 0.05, 0.05, 0.09, 5, 3).sph(s * 0.27, 0.07, 0.2, 0.052, 0.052, 0.3, 5, 3);
+        g.sph(0, 0.11, 0.24, 0.2, 0.105, 0.3, 7, 4).sph(0, 0.115, 0.66, 0.1, 0.105, 0.115, 7, 5);
+        g.col('#1c2a44').sph(0, 0.105, -0.1, 0.205, 0.108, 0.17, 7, 4); g.col('#2a1c14').sph(0, 0.125, 0.71, 0.105, 0.1, 0.09, 6, 4, { t1: PI * 0.62 }); W.sun = inst(keep(g.build()), 50, 'la-beach-people', false); }
+      const g = K.geo(); g.col('#d8d2c4').rm(0.8, 0); for (const [a, b] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) g.box(a, -0.7, b, 0.16, 3.0, 0.16);
+      g.col('#c9b79a').box(0, 2.2, 0, 3.4, 0.14, 3.4); g.col('#8fc4d8').box(-0.35, 2.34, 0, 2.2, 2.0, 2.4); g.col('#e8e4da').box(-0.35, 4.34, 0, 2.9, 0.14, 3.1);
+      g.col('#22323c').rm(0.2, 0.3).box(0.76, 3.0, 0, 0.04, 0.8, 1.6); g.col('#d8d2c4').rm(0.8, 0); for (const z of [-1.62, 1.62]) g.box(0.2, 3.1, z, 3.0, 0.07, 0.07); g.box(1.66, 3.1, 0, 0.07, 0.07, 3.3);
+      for (const [a, b] of [[1.66, -1.62], [1.66, 1.62], [1.66, 0]]) g.box(a, 2.34, b, 0.07, 0.8, 0.07);
+      g.push().tr(-2.86, 1.12, 0).rz(0.742).box(0, -0.05, 0, 3.3, 0.1, 1.1).pop(); g.col('#d83a2a').box(0.6, 4.48, 0, 0.6, 0.26, 0.1);
+      W.twr = inst(keep(g.build()), 4, 'la-beach-tower', hi);
+      W.cu = ['#d8402e', '#2e6ad8', '#f0c030', '#2aa878', '#e8762a', '#d84a8a', '#3ab0c8'].map(c => new T.Color(c).convertSRGBToLinear()); W.cs = ['#c99872', '#a8744f', '#e0b890', '#8a5a3c'].map(c => new T.Color(c).convertSRGBToLinear()); W.rs = hi ? 300 : lo ? 140 : 210; }
+  }
+  function wildTick(cam) {
+    const W = NR.wild, cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), M = _N.M, P = _N.P, Q = _N.Q, S = _N.S;
+    // the brush: dealt again every 9 m of travel; a bush grows in over the outer fifth of the ring
+    const q = R.q, Rb = q === 'high' ? 135 : q === 'low' ? 60 : 95, onB = agl < 170 && cz < -1180 + Rb && cz > -3480 - Rb, cards = onB && W.cardsOK && q !== 'low' && agl < 26;
+    if (onB !== W.onB || cards !== W.cards) { W.onB = onB; W.cards = cards; W.bush.visible = onB && !cards; if (W.card) for (const im of W.card) im.visible = cards; W.bx = 1e9; }
+    if (onB && ((cx - W.bx) * (cx - W.bx) + (cz - W.bz) * (cz - W.bz) > 81 || WILD.cv !== WILD.ver)) {
+      if (WILD.cv !== WILD.ver) { WILD.cells.clear(); WILD.cv = WILD.ver; } W.bx = cx; W.bz = cz;
+      const im = W.bush, cap = Math.min(im.instanceMatrix.count, q === 'high' ? 560 : q === 'low' ? 110 : 280), i0 = Math.floor((cx - Rb) / 6.5), i1 = Math.floor((cx + Rb) / 6.5), j0 = Math.floor((cz - Rb) / 6.5), j1 = Math.floor((cz + Rb) / 6.5), cn = [0, 0, 0, 0, 0, 0]; let n = 0, tot = 0;
+      for (let pass = 0, Re = Rb; pass < 2; pass++) { n = 0; tot = 0; cn.fill(0);   // more than the meshes hold: once more with the ring pulled in
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = bushCell(i, j); if (!c) continue; const d = Math.sqrt((c[0] - cx) * (c[0] - cx) + (c[2] - cz) * (c[2] - cz)); if (d >= Re) continue; tot++; if (n >= cap) continue;
+          const g = sstep(Re, Re * 0.8, d);
+          if (cards) { const mix = c[6] === 1 ? KMIX[0] : KMIX[1]; let k = 0; while (k < 5 && c[7] > mix[k]) k++; const kd = KIND[k], cm = W.card[k]; if (cn[k] >= cm.instanceMatrix.count) continue;
+            const s = (0.72 + 0.62 * c[3] / 2) * g, t = 0.42 + 0.2 * c[5]; P.set(c[0], c[1] - 0.04 - c[8] * kd[0] * s * 0.36, c[2]); Q.setFromAxisAngle(_N.UP, c[4] * TAU); S.set(kd[0] * s, kd[1] * s, kd[0] * s); M.compose(P, Q, S); cm.setMatrixAt(cn[k], M);
+            W.C.setRGB(t * (0.94 + 0.12 * c[4]), t, t * (0.86 + 0.14 * c[7])); cm.setColorAt(cn[k], W.C); cn[k]++; n++; continue; }
+          const s = c[3] * g; P.set(c[0], c[1] - 0.1 - 0.55 * c[8], c[2]); Q.setFromAxisAngle(_N.UP, c[4] * TAU); S.set(s, s * (0.75 + 0.5 * c[5]), s); M.compose(P, Q, S); im.setMatrixAt(n, M);
+          W.C.copy(W.cb[(c[5] * 7.99) | 0]).multiplyScalar(0.8 + 0.4 * c[4]); im.setColorAt(n, W.C); n++; }
+        if (tot <= cap) break; Re = Rb * Math.sqrt(cap / tot) * 0.98; }
+      if (cards) W.card.forEach((cm, k) => { cm.count = cn[k]; cm.instanceMatrix.needsUpdate = true; if (cm.instanceColor) cm.instanceColor.needsUpdate = true; });
+      else { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }
+    // the beach
+    const B = L.beach, Rs = W.rs, onS = !!B && agl < 240 && (cx < -2650 || cz > 2900);
+    if (onS !== W.onS) { W.onS = onS; for (const im of [W.um0, W.um1, W.tow, W.sun, W.twr]) if (im) im.visible = onS; W.sx = 1e9; }
+    if (onS && (cx - W.sx) * (cx - W.sx) + (cz - W.sz) * (cz - W.sz) > 400) { W.sx = cx; W.sz = cz;
+      const near = (list, R0, cap) => { const out = []; for (const it of list) { const d2 = (it[0] - cx) * (it[0] - cx) + (it[2] - cz) * (it[2] - cz); if (d2 < R0 * R0) out.push([d2, it]); } out.sort((a, b) => a[0] - b[0]); out.length = Math.min(out.length, cap); return out; };
+      const fill = (im, list, fn) => { list.forEach((e, i) => fn(e[1], i)); im.count = list.length; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; };
+      const E = _N.E || (_N.E = new TH.Euler()), one = (im, it, i, sy) => { P.set(it[0], it[1], it[2]); Q.setFromAxisAngle(_N.UP, it[3]); S.set(1, sy || 1, 1); M.compose(P, Q, S); im.setMatrixAt(i, M); };
+      const um = near(B.umb, Rs, W.um0.instanceMatrix.count); for (const im of [W.um0, W.um1]) fill(im, um, (it, i) => { P.set(it[0], it[1], it[2]); E.set(it[5], it[3], it[6], 'YXZ'); Q.setFromEuler(E); S.set(1, 1, 1); M.compose(P, Q, S); im.setMatrixAt(i, M); if (im === W.um1) im.setColorAt(i, W.cu[it[4]]); });
+      fill(W.tow, near(B.tow, Rs * 0.7, W.tow.instanceMatrix.count), (it, i) => { one(W.tow, it, i); W.tow.setColorAt(i, W.cu[it[4]]); });
+      if (W.sun) fill(W.sun, near(B.sun, Rs * 0.45, W.sun.instanceMatrix.count), (it, i) => { one(W.sun, it, i); W.sun.setColorAt(i, W.cs[it[4]]); });
+      fill(W.twr, near(B.twr, 700, W.twr.instanceMatrix.count), (it, i) => one(W.twr, it, i)); }
+  }
   function buildNear() {
     const K = kit(), T = TH, Q = qs(); if (!K || !K.scatter) return; Object.assign(_N, { M: new T.Matrix4(), P: new T.Vector3(), Q: new T.Quaternion(), S: new T.Vector3(), UP: new T.Vector3(0, 1, 0) });
     const k = R.q === 'high' ? 1 : R.q === 'med' ? 0.6 : 0.35;
     NR.lamp = capScatter('lamp', { h: 8.2, arm: 1.6, pool: false }, Math.round(90 * k)); NR.led = capScatter('lamp', { h: 9.6, arm: 2.2, led: true, pool: false }, Math.round(70 * k));
     NR.palm = capScatter('palm', R.q === 'high' ? { h: 20 } : { h: 20, lod: true }, Math.round(70 * k));
-    NR.tree = capScatter('jacaranda', { lod: true }, Math.round(60 * k));
+    NR.tree = capScatter('jacaranda', { lod: true }, Math.round(26 * k)); NR.treeG = capScatter('jacaranda', { lod: true, green: true }, Math.round(60 * k));   // a tree is a jacaranda when its far shape is purple
     NR.sigA = capScatter('signal', { state: 'green' }, Math.round(24 * k)); NR.sigB = capScatter('signal', { state: 'red' }, Math.round(24 * k));
     NR.bus = capScatter('busStop', {}, Math.round(10 * k) + 1); NR.hyd = capScatter('hydrant', {}, Math.round(30 * k));
     // people on the sidewalks (high): legs, torso, arms, head in one instanced mesh, shirts tinted per instance; they walk the arterials' sidewalks
@@ -2074,20 +2277,34 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       g.col('#8a6248').rm(0.7, 0).box(0, 1.42, 0, 0.2, 0.25, 0.22); g.col('#1e1a18').box(0, 1.6, -0.01, 0.21, 0.08, 0.23);
       const geo = keep(g.build()), im = new T.InstancedMesh(geo, paintI(), 48); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.userData.rlSkip = true; im.name = 'la-near-people'; im.visible = false; icol(im); R.scene.add(im); NR.ped = im;
       for (let i = 0; i < 48; i++) NR.peds.push({ ax: 0, c: 0, off: 0, along: 0, dir: 1, v: 1 + Math.random() * 0.6, col: Math.random(), ph: Math.random() * 7, on: false }); }
-    // parked cars: a 24-triangle body + cabin, tinted per instance
-    { const g = K.geo(); g.col('#ffffff').rm(0.35, 0.4).box(0, 0.25, 0, 1.82, 0.78, 4.5); g.col('#1a1e22').rm(0.1, 0.3).box(0, 1.03, -0.2, 1.62, 0.56, 2.3); const geo = g.build(); keep(geo);
-      const im = new T.InstancedMesh(geo, paintI(), Math.round(260 * k)); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-near-parked'; im.visible = false; R.scene.add(im); NR.park = im;
-      icol(im); }
+    // parked cars: three light shapes (a saloon, a tall hatchback, a pickup), each a side profile pulled across the car's width with a glass cabin,
+    // dark bumpers and four wheels (about 150 triangles), tinted per instance
+    { const car = o => { const g = K.geo(), hw = o.w / 2, zf = o.body[o.body.length - 1][0], zr = o.body[0][0], y0 = o.body[0][1];
+        g.col('#ffffff').rm(0.35, 0.4).extrude(o.body, -hw, hw);
+        g.col('#10141a').rm(0.08, 0.35).extrude(o.cab, -hw + 0.09, hw - 0.09);
+        const c0 = o.cab[1], c1 = o.cab[2], rx = hw - 0.13; g.col('#ffffff').rm(0.35, 0.4).quad([-rx, c0[1] + 0.012, c0[0] + 0.05], [-rx, c1[1] + 0.012, c1[0] - 0.05], [rx, c1[1] + 0.012, c1[0] - 0.05], [rx, c0[1] + 0.012, c0[0] + 0.05]);
+        g.col('#121214').rm(0.6, 0.2).box(0, y0 + 0.02, zf + 0.02, o.w - 0.1, 0.2, 0.1).box(0, y0 + 0.02, zr - 0.02, o.w - 0.1, 0.2, 0.1).box(0, y0 + 0.26, zf + 0.012, o.w * 0.5, 0.13, 0.03);
+        g.col('#8a1410').rm(0.4, 0); for (const s of [-1, 1]) g.box(s * (hw - 0.26), y0 + 0.3, zr - 0.012, 0.32, 0.12, 0.03);
+        if (o.bed) g.col('#1b1c1f').rm(0.8, 0.2).quad([-hw + 0.12, o.bed[2], o.bed[0]], [-hw + 0.12, o.bed[2], o.bed[1]], [hw - 0.12, o.bed[2], o.bed[1]], [hw - 0.12, o.bed[2], o.bed[0]]);
+        g.col('#0b0b0c').rm(0.9, 0); for (const z of o.wz) for (const s of [-1, 1]) g.push().tr(s * (hw - 0.2), o.wr, z).rz(-s * PI / 2).cyl(0, 0, 0, o.wr, o.wr, 0.24, 8, { caps: 't' }).pop();
+        return keep(g.build()); };
+      const KINDS = [{ w: 1.8, wr: 0.33, wz: [-1.4, 1.42], body: [[-2.25, 0.3], [-2.25, 0.8], [-1.5, 0.9], [0.8, 0.9], [2.05, 0.76], [2.25, 0.56], [2.25, 0.3]], cab: [[-1.5, 0.9], [-1.0, 1.4], [0.12, 1.42], [0.8, 0.9]] },
+        { w: 1.86, wr: 0.37, wz: [-1.35, 1.38], body: [[-2.15, 0.34], [-2.15, 1.0], [0.75, 1.0], [1.95, 0.88], [2.15, 0.64], [2.15, 0.34]], cab: [[-2.12, 1.0], [-1.92, 1.64], [0.1, 1.66], [0.75, 1.0]] },
+        { w: 1.9, wr: 0.4, wz: [-1.6, 1.62], bed: [-2.5, -0.55, 1.05], body: [[-2.6, 0.4], [-2.6, 1.04], [1.0, 1.04], [2.38, 0.92], [2.6, 0.68], [2.6, 0.4]], cab: [[-0.45, 1.04], [-0.38, 1.68], [0.42, 1.7], [1.0, 1.04]] }];
+      NR.parkCap = Math.round(260 * k);
+      NR.parks = KINDS.map((o, i) => { const im = new T.InstancedMesh(car(o), paintI(), Math.ceil(NR.parkCap * [0.58, 0.38, 0.28][i])); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-near-parked'; im.visible = false; R.scene.add(im); icol(im); return im; });
+      NR.park = NR.parks[0]; }
     // driving cars: the kit's vehicle LOD, one InstancedMesh per kind
     NR.dk = []; for (const kd of ['sedan', 'suv', 'van']) { const v = K.vehicleLOD(kd), m = new T.InstancedMesh(v.geometry, v.material, Math.round(8 * k) + 1); m.count = 0; m.frustumCulled = false; m.castShadow = R.q === 'high'; m.userData.rlSkip = true; m.name = 'la-near-cars-' + kd; m.visible = false; icol(m); R.scene.add(m); NR.dk.push({ m, cols: v.colors }); }
     const nD = Math.round(22 * k); for (let i = 0; i < nD; i++) NR.drive.push({ ax: 0, along: 0, c: 0, lane: 0, dir: 1, v: 9 + Math.random() * 5, kind: i % 3, col: Math.random(), on: false });
+    if (!HLA.T.noWild) { try { buildWild(); } catch (e) { console.error('HLA wild', e); } }
   }
-  const PALC = ['#e8e8e8', '#1c1c1e', '#7a7f86', '#a01e1e', '#1e3a6a', '#c8c0b0', '#2a4a3a', '#d0a040'];
+  const PALC = ['#e8e8e8', '#1c1c1e', '#7a7f86', '#a01e1e', '#1e3a6a', '#c8c0b0', '#2a4a3a', '#d0a040'], PURP = 5 / 6;   // PURP: from this colour class up a tree's far shape is purple
   function nearRefresh(cx, cz, Rn) {
     const R2 = Rn * Rn, lamps = [], leds = [], palms = [], sa = [], sb = [], lp = L.lampPos;
     for (let i = 0; i < lp.length; i += 4) { const dx = lp[i] - cx, dz = lp[i + 1] - cz; if (dx * dx + dz * dz > R2) continue; (lp[i + 2] > 0.5 ? leds : lamps).push({ x: lp[i], y: ground(lp[i], lp[i + 1]), z: lp[i + 1], h: lp[i + 3] }); }
     for (const p of L.palms) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz > R2) continue; palms.push({ x: p.x, y: p.y, z: p.z, h: p.s * TAU, s: p.h / 20 }); }
-    const trees = [], RT = Math.min(Rn, R.q === 'low' ? 90 : 140); for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; trees.push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9 }); }
+    const trees = [], treesG = [], RT = Math.min(Rn, R.q === 'low' ? 90 : 140); for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; (t.c >= PURP ? trees : treesG).push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9 }); }
     // signals at the arterial crossings
     const i0 = Math.ceil((cx - Rn - GRID.x0) / GRID.s), i1 = Math.floor((cx + Rn - GRID.x0) / GRID.s), j0 = Math.ceil((cz - Rn - GRID.z0) / GRID.s), j1 = Math.floor((cz + Rn - GRID.z0) / GRID.s);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (!(artX(i) || artZ(j))) continue; if (!L.hsAt(i, j) && !L.hsAt(i - 1, j)) continue; if (!L.vsAt(i, j) && !L.vsAt(i, j - 1)) continue;
@@ -2100,18 +2317,20 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       if (artZ(j) && L.hsAt(i, j) && h2(i, j, 44) < 0.34) { const sd = h2(i, j, 45) < 0.5 ? 1 : -1, bz = z + sd * (ROAD(1) / 2 + 1.9), bx = x + GRID.s * 0.5 + (h2(i, j, 46) - 0.5) * 30; if (!reserved(bx, bz)) bus.push({ x: bx, y: ground(bx, bz), z: bz, h: sd > 0 ? PI : 0 }); }
       if ((L.hsAt(i, j) || L.hsAt(i - 1, j)) && (L.vsAt(i, j) || L.vsAt(i, j - 1))) { const q = h2(i, j, 47), sx = q < 0.5 ? 1 : -1, sz = (q * 4 | 0) & 1 ? 1 : -1, hx = x + sx * (ROAD(artX(i)) / 2 + 0.7), hz = z + sz * (ROAD(artZ(j)) / 2 + 3.5); if (!reserved(hx, hz)) hyd.push({ x: hx, y: ground(hx, hz), z: hz, h: q * TAU }); } }
     const byD = (a, b) => ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2);
-    for (const a of [lamps, leds, palms, sa, sb, trees, bus, hyd]) a.sort(byD);
-    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
+    for (const a of [lamps, leds, palms, sa, sb, trees, treesG, bus, hyd]) a.sort(byD);
+    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.treeG, treesG); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
     // the far palm LOD steps aside where the real palms stand
     const T = TH, M = _N.M; restoreLOD();
-    const stepAside = (list, cap, im0, key, src) => { const lim = Math.min(list.length, cap); if (!lim) return; const l2 = (list[lim - 1].x - cx) ** 2 + (list[lim - 1].z - cz) ** 2 + 0.01; M.makeScale(0, 0, 0);
+    const stepAside = (list, cap, im0, key, src, only) => { const lim = Math.min(list.length, cap); if (!lim) return; const l2 = (list[lim - 1].x - cx) ** 2 + (list[lim - 1].z - cz) ** 2 + 0.01; M.makeScale(0, 0, 0);
       for (const tl of R.tiles) { const im = tl[im0], L0 = tl[src]; if (!im || !L0 || Math.abs(tl.x - cx) > TILE / 2 + Rn || Math.abs(tl.z - cz) > TILE / 2 + Rn) continue; let hit = false; const a = im.instanceMatrix.array;
-        L0.forEach((p, i) => { if ((p.x - cx) ** 2 + (p.z - cz) ** 2 <= l2) { M.toArray(a, i * 16); hit = true; } }); if (hit) { im.instanceMatrix.needsUpdate = true; NR.dirty.push([im, tl[key]]); } } };
-    stepAside(palms, NR.palm.userData.cap, 'pm', 'pm0', 'palmL'); stepAside(trees, NR.tree.userData.cap, 'tm', 'tm0', 'treeL');
+        L0.forEach((p, i) => { if ((!only || only(p)) && (p.x - cx) ** 2 + (p.z - cz) ** 2 <= l2) { M.toArray(a, i * 16); hit = true; } }); if (hit) { im.instanceMatrix.needsUpdate = true; NR.dirty.push([im, tl[key]]); } } };
+    stepAside(palms, NR.palm.userData.cap, 'pm', 'pm0', 'palmL'); stepAside(trees, NR.tree.userData.cap, 'tm', 'tm0', 'treeL', p => p.c >= PURP); stepAside(treesG, NR.treeG.userData.cap, 'tm', 'tm0', 'treeL', p => p.c < PURP);
     // parked cars
-    if (NR.park) { const im = NR.park, cap = im.instanceMatrix.count, list = []; for (const c of L.cars) { const dx = c.x - cx, dz = c.z - cz; if (dx * dx + dz * dz < R2) list.push(c); } list.sort(byD); const n = Math.min(cap, list.length), C = new T.Color();
-      for (let i = 0; i < n; i++) { const c = list[i]; _N.P.set(c.x, 0.02, c.z); _N.Q.setFromAxisAngle(_N.UP, c.h + (c.c > 0.5 ? PI : 0)); _N.S.set(1, 1, 1); M.compose(_N.P, _N.Q, _N.S); im.setMatrixAt(i, M); C.set(PALC[(c.c * 97 | 0) % PALC.length]); im.setColorAt(i, C); }
-      im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    if (NR.parks) { const list = []; for (const c of L.cars) { const dx = c.x - cx, dz = c.z - cz; if (dx * dx + dz * dz < R2) list.push(c); } list.sort(byD); const n = Math.min(NR.parkCap, list.length), C = new T.Color(), cnt = NR.parks.map(() => 0);
+      for (let i = 0; i < n; i++) { const c = list[i], q = (c.c * 211) % 1; let kd = q < 0.5 ? 0 : q < 0.8 ? 1 : 2; for (let t = 0; t < 2 && cnt[kd] >= NR.parks[kd].instanceMatrix.count; t++) kd = (kd + 1) % 3;   // the kind is the car's own; a full mesh hands it on
+        const im = NR.parks[kd], j = cnt[kd]; if (j >= im.instanceMatrix.count) continue;
+        _N.P.set(c.x, 0.02, c.z); _N.Q.setFromAxisAngle(_N.UP, c.h + (c.c > 0.5 ? PI : 0)); _N.S.set(1, 1, 1); M.compose(_N.P, _N.Q, _N.S); im.setMatrixAt(j, M); C.set(PALC[(c.c * 97 | 0) % PALC.length]).convertSRGBToLinear(); im.setColorAt(j, C); cnt[kd] = j + 1; }
+      NR.parks.forEach((im, i) => { im.count = cnt[i]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }); }
   }
   // the driving cars: each runs along one grid street, in a window round the camera, and is re-dealt to another street when it leaves it
   function dealCar(d, cx, cz, Rn) {
@@ -2121,7 +2340,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     d.on = false;
   }
   function nearTick(dt, cam) {
-    if (!NR.lamp) return; const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
+    if (!NR.lamp) return; if (NR.wild) wildTick(cam); const Q = qs(), cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), on = agl < (R.q === 'high' ? 110 : 80) && cx > -3300 && cx < 3400 && cz > -2000 && cz < 3300;
     if (NR.bb && (cx - NR.mx) ** 2 + (cz - NR.mz) ** 2 > 120 * 120) { NR.mx = cx; NR.mz = cz; const by = [[], [], [], []], R2 = 1800 * 1800; L.billboards.forEach((b, i) => { const dx = b[0] - cx, dz = b[1] - cz, d2 = dx * dx + dz * dz; if (d2 < R2) by[i & 3].push({ x: b[0], y: ground(b[0], b[1]), z: b[1], h: b[4] || 0, d2 }); });
       by.forEach((list, a) => { list.sort((p, q) => p.d2 - q.d2); fillScatter(NR.bb[a], list); }); }
     if (R.yardSc) { const d2 = (cx - LM.yard.x) ** 2 + (cz - LM.yard.z) ** 2, cs = R.q === 'high' && d2 < 380 * 380; R.yardSc.visible = d2 < (R.q === 'high' ? 1100 : R.q === 'med' ? 650 : 370) ** 2;   // low 370 m: the stacks are ~80k tris (sky4 budget fix; 420 m let the escape's wash leg reach 351k)
@@ -2135,7 +2354,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (R.cont) R.cont.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1300 : R.q === 'med' ? 1800 : 2600) ** 2;
     if (R.stk) R.stk.visible = (cx - LM.port.x) ** 2 + (cz - LM.port.z) ** 2 < (R.q === 'low' ? 1500 : R.q === 'med' ? 2200 : 3000) ** 2;
     if ((R.q === 'low' || R.q === 'med') && R.fwy) { const fr = R.q === 'low' ? 1400 : 1800; for (const m of R.fwy) { const b = m.userData.bs; if (!b) continue; const d = Math.sqrt((cx - b.x) ** 2 + (cz - b.z) ** 2) - b.r; m.visible = d < fr; } }   // low: a freeway chunk's walls / piers / lamps (~5k tris each) past 1.4 km are a pixel wide (sky4 budget fix, the garage view west)
-    if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.park) NR.park.visible = on; if (NR.ped) NR.ped.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
+    if (on !== NR.on) { NR.on = on; for (const g of NR.groups) g.visible = on; if (NR.parks) for (const im of NR.parks) im.visible = on; if (NR.ped) NR.ped.visible = on; for (const k of NR.dk) k.m.visible = on; if (!on) { restoreLOD(); NR.cx = 1e9; } }
     if (!on) return; const Rn = Q.nearR;
     if ((cx - NR.cx) ** 2 + (cz - NR.cz) ** 2 > 35 * 35) { NR.cx = cx; NR.cz = cz; nearRefresh(cx, cz, Rn); }
     const cnt = [0, 0, 0], C = _N.C || (_N.C = new TH.Color()), M = _N.M; dt = Math.min(dt, 0.1);
@@ -2259,7 +2478,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   function* layoutAll() {
     if (L.built) return; newLayout();
     HG.a = new Float32Array(HG.nx * HG.nz); for (let j = 0; j < HG.nz; j++) { const z = HG.z0 + j * HG.s; for (let i = 0; i < HG.nx; i++) HG.a[j * HG.nx + i] = hillFull(HG.x0 + i * HG.s, z); if ((j & 7) === 7) yield 'hills'; }
-    yield* layoutBlocks(); layoutHills(rng(77)); yield 'hills'; layoutLand(); towerCols(); layoutBridges(); layoutLamps(); layoutFwyCols(); yield 'roads'; hashCols(); layoutRoads(); layoutPads(); L.built = true; yield 'roads';
+    yield* layoutBlocks(); layoutHills(rng(77)); yield 'hills'; layoutLand(); towerCols(); layoutBridges(); layoutLamps(); layoutFwyCols(); yield 'roads'; hashCols(); layoutRoads(); layoutPads(); layoutWild(); L.built = true; yield 'roads';
   }
   function* buildAll(H, o) {
     yield* layoutAll();
@@ -2317,7 +2536,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
       Object.assign(R, { kitOwn: [], lotSc: null, washDeb: null, washTags: null, paintI: null, figs: null, skCars: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
-      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
+      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, parks: null, wild: null, treeG: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
     },
     stop() { HLA.dispose(); },
     setTime(preset, seconds) { if (R.look) R.look.set(preset, seconds || 0); R.preset = preset; if (R.world) R.world.preset = preset; TR.density = preset === 'night' ? 0.55 : preset === 'dawn' ? 0.45 : preset === 'golden' || preset === 'dusk' ? 1.5 : 1; },
@@ -2377,7 +2596,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     r.toneMapping = tm; r.outputEncoding = oe; R.scene.remove(cc); if (o.preset && prev && prev !== o.preset) HLA.setTime(prev, 0);
     R.bdRT = rt; R.own.push(rt); if (scene) scene.background = rt.texture; return rt.texture;
   };
-  HLA.minimap = minimap; HLA.atlas = atlas; HLA.update = update; HLA.washX = washX; HLA.fwyNear = fwyNear;
+  HLA.keepOut = keepOut; HLA.minimap = minimap; HLA.atlas = atlas; HLA.update = update; HLA.washX = washX; HLA.fwyNear = fwyNear;
 
   window.HLA = HLA;
 })();

@@ -1297,6 +1297,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
   for (let i = 0; i < 6; i++) AT['cont' + i] = [i * 256, 512, 256, 128];
   for (let i = 0; i < 2; i++) AT['plate' + i] = [1408 + i * 128, 704, 128, 64];
   const FONT = (px, w) => (w || 900) + ' ' + px + 'px "Secular One", "Rubik", "Arial Hebrew", system-ui, sans-serif';
+  const adFile = () => 'm4/ads' + (K.q === 'high' ? '' : '_lo') + '.jpg';   // the billboards' pictures; HLAKit.T.noAds = true keeps the drawn cards
+  const adSheet = () => { if (K.T.noAds) return null; const r = IMG[adFile()]; return r && r.ok ? r.im : null; };
   function drawAtlas(c) {
     const he = lang() === 'he', r = rng(9);
     const cell = (name, f) => { const a = AT[name]; c.save(); c.beginPath(); c.rect(a[0], a[1], a[2], a[3]); c.clip(); c.translate(a[0], a[1]); f(a[2], a[3]); c.restore(); };
@@ -1306,13 +1308,19 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     // ---- eight billboard ads (title, line, brand)
     const ADS = [['#0d5a2a', '#7ee04a', '#e9ffd0', '#ffffff'], ['#102a66', '#1e58c8', '#ffd23f', '#ffffff'], ['#3a1848', '#b86ad8', '#ffe9b0', '#ffffff'], ['#c8401c', '#ff9a3a', '#fff4d8', '#1a0c06'],
       ['#101014', '#2c2c36', '#ff4d6a', '#ffffff'], ['#08080a', '#20142c', '#c9a0ff', '#e8e0f0'], ['#f2c21a', '#ff8a1a', '#3a1a08', '#3a1a08'], ['#0a2a4a', '#ff5a8a', '#ffe14a', '#ffffff']];
+    // Each has a picture under its words (a generated photograph with no writing in it: the sheet m4/ads.jpg, 4 x 2 cells, the
+    // subject on the left); the words sit on the right over a wash of the ad's own colour. Until the sheet is in, the drawn card.
+    const AP = adSheet(), wash = (hex, a) => 'rgba(' + parseInt(hex.slice(1, 3), 16) + ',' + parseInt(hex.slice(3, 5), 16) + ',' + parseInt(hex.slice(5, 7), 16) + ',' + a + ')';
     for (let i = 0; i < 8; i++) cell('ad' + i, (w, h) => {
       const A = ADS[i]; grad(w, h, A[0], A[1], 1);
-      c.globalAlpha = 0.16; c.fillStyle = '#fff'; c.beginPath(); c.arc(he ? 90 : w - 90, h * 0.42, 150, 0, 6.3); c.fill(); c.beginPath(); c.arc(he ? 60 : w - 60, h * 0.5, 80, 0, 6.3); c.fill(); c.globalAlpha = 1;
-      if (i === 0) { c.fillStyle = '#b8f060'; c.beginPath(); c.moveTo(60, 60); c.lineTo(150, 60); c.lineTo(135, 215); c.lineTo(75, 215); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.fillRect(100, 22, 8, 60); }
-      if (i === 7) { c.strokeStyle = '#ffe14a'; c.lineWidth = 7; c.beginPath(); c.arc(92, 128, 70, 0, 6.3); c.stroke(); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; c.beginPath(); c.moveTo(92, 128); c.lineTo(92 + Math.cos(a) * 70, 128 + Math.sin(a) * 70); c.stroke(); } }
-      const x = (i === 0 || i === 7) ? w * 0.62 : w / 2;
-      txt(tr('lk_ad' + i + 'a'), x, h * 0.3, 62, A[2], 'center', 900, w * 0.7); txt(tr('lk_ad' + i + 'b'), x, h * 0.6, 26, A[3], 'center', 700, w * 0.72);
+      if (AP) { const sw = AP.width / 4, sh = AP.height / 2; c.drawImage(AP, (i % 4) * sw, Math.floor(i / 4) * sh, sw, sh, 0, 0, w, h);
+        const g = c.createLinearGradient(w * 0.27, 0, w * 0.6, 0); g.addColorStop(0, wash(A[0], 0)); g.addColorStop(1, wash(A[0], 0.86)); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+      else { c.globalAlpha = 0.16; c.fillStyle = '#fff'; c.beginPath(); c.arc(he ? 90 : w - 90, h * 0.42, 150, 0, 6.3); c.fill(); c.beginPath(); c.arc(he ? 60 : w - 60, h * 0.5, 80, 0, 6.3); c.fill(); c.globalAlpha = 1;
+        if (i === 0) { c.fillStyle = '#b8f060'; c.beginPath(); c.moveTo(60, 60); c.lineTo(150, 60); c.lineTo(135, 215); c.lineTo(75, 215); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.fillRect(100, 22, 8, 60); }
+        if (i === 7) { c.strokeStyle = '#ffe14a'; c.lineWidth = 7; c.beginPath(); c.arc(92, 128, 70, 0, 6.3); c.stroke(); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; c.beginPath(); c.moveTo(92, 128); c.lineTo(92 + Math.cos(a) * 70, 128 + Math.sin(a) * 70); c.stroke(); } } }
+      const x = AP ? w * 0.69 : (i === 0 || i === 7) ? w * 0.62 : w / 2, mw = AP ? 0.58 : 0.7;
+      const lite = hex => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 400, shade = on => { c.shadowColor = on ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0)'; c.shadowBlur = on ? 7 : 0; c.shadowOffsetY = on ? 1 : 0; };
+      shade(AP && lite(A[2])); txt(tr('lk_ad' + i + 'a'), x, h * 0.3, AP ? 54 : 62, A[2], 'center', 900, w * mw); shade(AP && lite(A[3])); txt(tr('lk_ad' + i + 'b'), x, h * 0.6, AP ? 23 : 26, A[3], 'center', 700, w * (mw + 0.02)); shade(false);
       c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, h - 44, w, 44); txt(tr('lk_ad' + i + 'c'), w / 2, h - 21, 22, '#ffffff', 'center', 800, w * 0.9); wear(w, h, 0.6);
     });
     // ---- shipping lines
@@ -1362,6 +1370,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     const k = this.q === 'high' ? 1 : 0.5;
     const tx = this.ctex(AW * k, AH * k, c => { c.fillStyle = '#808080'; c.fillRect(0, 0, AW * k, AH * k); c.save(); c.scale(k, k); drawAtlas(c); c.restore(); }, { clamp: true });
     tx.premultiplyAlpha = true; tx.needsUpdate = true; this._texC.atlas = tx;
+    // the billboards' pictures arrive later: the atlas is drawn again once
+    if (!this.T.noAds && !adSheet()) whenImg(adFile(), im => { if (im && K._texC.atlas === tx) { const c = tx.userData.ctx; c.save(); c.scale(k, k); drawAtlas(c); c.restore(); tx.needsUpdate = true; } });
     // fonts that arrive later redraw it once
     try { if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (K._texC.atlas === tx) { const c = tx.userData.ctx; c.save(); c.scale(k, k); drawAtlas(c); c.restore(); tx.needsUpdate = true; } }); } catch (e) {}
     return tx;
@@ -1605,19 +1615,19 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
   PROPS.palm = (o, r) => palmGeo(o, r, false);
   PROPS.palmDate = (o, r) => palmGeo(o, r, true);
   PROPS.jacaranda = (o, r) => {
-    const tg = new Geo(), g = new Geo(), H = o.h || 7 + r() * 3, lod = o.lod | 0, forks = [];
-    tg.col('#b8b0a8'); const th = H * 0.38; tg.tube([[0, 0, 0], [0.05, th * 0.5, 0.03], [0.1, th, 0]], [0.3, 0.2, 0.17], 7, {});
+    const tg = new Geo(), g = new Geo(), H = o.h || 7 + r() * 3, lod = o.lod | 0, forks = [];   // o.green: the same tree in leaf (a street tree, an oak), no blossom
+    tg.col(o.green ? '#6e5c4a' : '#b8b0a8'); const th = H * 0.38; tg.tube([[0, 0, 0], [0.05, th * 0.5, 0.03], [0.1, th, 0]], [0.3, 0.2, 0.17], 7, {});
     for (let i = 0; i < (lod ? 3 : 5); i++) { const a = i * 1.26 + r() * 0.5, L = H * (0.34 + r() * 0.14), e = [Math.cos(a) * L * 0.75, th + L * 0.72, Math.sin(a) * L * 0.75]; tg.tube([[0.1, th - 0.2, 0], [e[0] * 0.4, th + L * 0.3, e[2] * 0.4], e], [0.13, 0.09, 0.04], 5, {}); forks.push(e); }
     tg.swayBy(0, (x, y) => [0.1 * (y / H) * (y / H), 0, 0]);
     // the crown: an umbrella of many small puffs that share the normals of one big dome, so it shades as a single soft volume
-    const cols = ['#a586c6', '#b79bd6', '#9676b8', '#cbb6e2'], GRN = '#58764a', Cy = th + H * 0.4, Rh = H * 0.5, Rv = H * 0.27, puffs = forks.map(e => [e[0], e[1], e[2]]);
+    const cols = o.green ? ['#4f7a3a', '#5f8a44', '#446c32', '#6c9650'] : ['#a586c6', '#b79bd6', '#9676b8', '#cbb6e2'], GRN = o.green ? '#3c5c2c' : '#58764a', Cy = th + H * 0.4, Rh = H * 0.5, Rv = H * 0.27, puffs = forks.map(e => [e[0], e[1], e[2]]);
     for (let k = 0, n = lod ? 9 : 36; k < n; k++) { const a = k * 2.39996 + r() * 0.6, ct = 1 - (k + 0.5) / n * 1.3, st = Math.sqrt(Math.max(0, 1 - ct * ct)), f = 0.62 + r() * 0.38; puffs.push([Math.cos(a) * st * Rh * f, Cy + ct * Rv * f, Math.sin(a) * st * Rh * f]); }
     puffs.forEach((e, i) => { const grn = !lod && i % 9 === 7, R = H * (lod ? 0.15 + r() * 0.05 : (0.09 + r() * 0.05) * (grn ? 0.5 : 1)), i0 = g.nv(), b = 0.9 + r() * 0.2;
       g.push().tr(e[0], e[1], e[2]).rx((r() - 0.5) * 1.6).rz((r() - 0.5) * 1.6).col(grn ? GRN : cols[i % 4]).rm(0.9, 0).sph(0, 0, 0, R * 1.2, R * 0.85, R * 1.2, lod ? 5 : 7, lod ? 3 : 4).pop(); g.jitter(i0, R * 0.2, i + 2);
       const P = g.p, N = g.n, C = g.c; for (let j = i0 * 3; j < P.length; j += 3) { let x = P[j] / Rh, y = (P[j + 1] - Cy + Rv * 0.5) / Rv, z = P[j + 2] / Rh; const l = Math.hypot(x, y, z) || 1; x = x / l * 0.55 + N[j] * 0.45; y = y / l * 0.55 + N[j + 1] * 0.45; z = z / l * 0.55 + N[j + 2] * 0.45; const m = Math.hypot(x, y, z) || 1; N[j] = x / m; N[j + 1] = y / m; N[j + 2] = z / m;
         const v = b * clamp(0.74 + (P[j + 1] - Cy) / Rv * 0.3, 0.6, 1.05); C[j] *= v; C[j + 1] *= v; C[j + 2] *= v; } });
     g.swayBy(0, (x, y, z) => [0.1 * (y / H) * (y / H) + 0.04, 0.035, x + z]);
-    if (!lod) { g.sway(null).col('#8a6ad8').rm(0.9, 0); for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * H * 0.55, x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.05 + r() * 0.07; g.col(cols[i % 4]).quad([x - s, 0.02, z - s], [x - s, 0.02, z + s], [x + s, 0.02, z + s], [x + s, 0.02, z - s]); } }
+    if (!lod && !o.green) { g.sway(null).col('#8a6ad8').rm(0.9, 0); for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * H * 0.55, x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.05 + r() * 0.07; g.col(cols[i % 4]).quad([x - s, 0.02, z - s], [x - s, 0.02, z + s], [x + s, 0.02, z + s], [x + s, 0.02, z - s]); } }
     return [[tg, 'trunk'], [g, 'leaf']];
   };
   PROPS.hedge = (o, r) => { // bougainvillea: a lumpy green hedge covered in magenta bracts (o.len, o.h, o.color)
@@ -1658,7 +1668,7 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
   };
   PROPS.billboard = (o, r) => { // a monopole bulletin, the ad faces +z and another faces -z; o.ad 0..7, o.lit
     const g = new Geo(), ad = (o.ad === undefined ? (r() * 8) | 0 : o.ad) % 8, W = 11, Hh = 5.5, y0 = o.y || 8, lit = o.lit === false ? 0 : 1.15;
-    g.col('#5c6064').rm(0.5, 0.7).cyl(0, 0, 0, 0.55, 0.42, y0 + 1.5, 12, { caps: '' }).box(0, y0 - 0.3, 0, W + 0.5, 0.3, 1.3).box(0, y0 + Hh, 0, W + 0.3, 0.16, 0.5);
+    g.col('#5c6064').rm(0.5, 0.7).cyl(0, 0, 0, 0.55, 0.42, y0 - 0.15, 12, { caps: '' }).box(0, y0 - 0.3, 0, W + 0.5, 0.3, 1.3).box(0, y0 + Hh, 0, W + 0.3, 0.16, 0.5);
     for (let i = 0; i < 7; i++) g.box(-W / 2 + i * W / 6, y0, 0, 0.1, Hh, 0.4);
     g.col('#3a3d40').rm(0.6, 0.5); for (const z of [0.68, -0.68]) { g.tube([[-W / 2, y0 + 0.75, z], [W / 2, y0 + 0.75, z]], 0.02, 4, {}); for (let i = 0; i <= 6; i++) g.tube([[-W / 2 + i * W / 6, y0, z], [-W / 2 + i * W / 6, y0 + 0.75, z]], 0.02, 4, {}); }
     g.col('#fff').rm(0.55, 0, lit, 1).sign('ad' + ad, [-W / 2, y0 + 0.05, 0.22], [W / 2, y0 + 0.05, 0.22], [W / 2, y0 + Hh, 0.22], [-W / 2, y0 + Hh, 0.22]).sign('ad' + ((ad + 3) % 8), [W / 2, y0 + 0.05, -0.22], [-W / 2, y0 + 0.05, -0.22], [-W / 2, y0 + Hh, -0.22], [W / 2, y0 + Hh, -0.22]);
