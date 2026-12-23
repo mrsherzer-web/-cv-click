@@ -96,7 +96,7 @@ const Heist = {
     if (window.HBoom && HBoom.stop) { try { HBoom.stop(); } catch (e) { console.error(e); } }
     for (const k of ['HCrewStory3', 'HNews', 'HVilla', 'HAir', 'HPool', 'HBeach']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } } // chapter 3, mission 3
     // chapter 3, mission 4 (LOS ANGELES): the story, then every module, then the map, then the kit (each stop() is safe when it never opened); all before disposeAll() frees extraScenes
-    for (const k of ['HCrewStory7', 'HCrewStory6', 'HCrewStory5', 'HCrewStory4', 'HSky4', 'HRide', 'HGarage', 'HYard', 'HTower', 'HOrchid', 'HFly', 'HGun', 'HLA', 'HLAKit']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } }
+    for (const k of ['HCrewStory8', 'HCrewStory7', 'HCrewStory6', 'HCrewStory5', 'HCrewStory4', 'HSky4', 'HRide', 'HGarage', 'HYard', 'HTower', 'HOrchid', 'HFly', 'HGun', 'HIL', 'HLA', 'HLAKit']) { const m = window[k]; if (m && m.stop) { try { m.stop(); } catch (e) { console.error(e); } } }
     this.camPost = null;
     if (window.HReal && HReal.on) { try { HReal.disable(); } catch (e) { console.error(e); } } // chapter 3, mission 3: put back the stock look before the scene goes
     this.postFx = null;

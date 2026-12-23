@@ -40,6 +40,13 @@ def raster(L, x0, z0, cell, nx, nz, centre):
                     if len(h.coords) > 3 and c in ('forest', 'residential', 'crop'): pass
     return np.asarray(im, dtype=np.uint8).copy()
 
+def built_up(b, x0, z0, rx, rz, bx, bz):
+    """Where houses stand close together the ground is a built-up area, whatever the land polygons say (most of Katzir is drawn as
+    'grass' in the source): five buildings or more within 55 m turn open land, fields, scrub, woods and building sites into 'residential'."""
+    i = np.floor((bx - x0) / 10.0).astype(np.int64); j = np.floor((bz - z0) / 10.0).astype(np.int64); ok = (i >= 0) & (i < rx) & (j >= 0) & (j < rz)
+    cnt = np.zeros((rz, rx), np.float32); np.add.at(cnt, (j[ok], i[ok]), 1.0); dens = ndi.uniform_filter(cnt, size=11, mode='constant') * 121.0
+    soft = np.isin(b, [C[k] for k in ('open', 'crop', 'grass', 'scrub', 'forest', 'orchard', 'construction')]); m = soft & (dens >= 4.5); b[m] = C['residential']; return int(m.sum())
+
 def rle(a):
     f = a.ravel(); ch = np.nonzero(np.diff(f))[0] + 1; st = np.concatenate([[0], ch]); ln = np.diff(np.concatenate([st, [len(f)]])); out = bytearray()
     for s, n in zip(st.tolist(), ln.tolist()):
@@ -52,9 +59,12 @@ def run(work, out):
     a = raster(L, dem.EXT[0], dem.EXT[1], dem.CELL, nx, nz, True)
     sea = (H <= 0.02); lab, n = ndi.label(sea); west = set(np.unique(lab[:, 0]).tolist()) - {0}; seam = np.isin(lab, list(west)) & (a != C['sand'])
     a[seam] = C['sea']; print('whole map: sea %.1f%%' % (100.0 * (a == C['sea']).mean()), {CLASSES[i]: round(100.0 * float((a == i).mean()), 1) for i in range(len(CLASSES)) if (a == i).any()})
-    np.save(os.path.join(work, 'land_all.npy'), a); arrays = {'all': ('u8', rle(a))}; meta = {'v': 1, 'classes': CLASSES, 'all': {'x0': dem.EXT[0], 'z0': dem.EXT[1], 'cell': dem.CELL, 'nx': nx, 'nz': nz}, 'regions': {}}
+    np.save(os.path.join(work, 'land_all.npy'), a); arrays = {'all': ('u8', rle(a))}; meta = {'v': 2, 'classes': CLASSES, 'all': {'x0': dem.EXT[0], 'z0': dem.EXT[1], 'cell': dem.CELL, 'nx': nx, 'nz': nz}, 'regions': {}}
+    t = geo.table('building', columns=['bbox']); bb = t.column('bbox').to_pylist()
+    bx, bz = geo.to_game(np.array([(q['xmin'] + q['xmax']) / 2 for q in bb]), np.array([(q['ymin'] + q['ymax']) / 2 for q in bb]))
     for name, r in REGIONS.items():
         x0, z0, x1, z1 = r['box']; rx = int(round((x1 - x0) / 10)); rz = int(round((z1 - z0) / 10)); b = raster(L, x0, z0, 10.0, rx, rz, False)
+        n = built_up(b, x0, z0, rx, rz, bx, bz); print('%s: %d cells (%.2f km2) turned built-up by the density of buildings' % (name, n, n / 1e4))
         np.save(os.path.join(work, 'land_%s.npy' % name), b); arrays[name] = ('u8', rle(b)); meta['regions'][name] = {'x0': x0, 'z0': z0, 'cell': 10.0, 'nx': rx, 'nz': rz}
     size = pack.write(os.path.join(out, 'il_land.ilp'), meta, arrays); print('il_land.ilp %.2f MB' % (size / 1e6))
 

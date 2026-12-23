@@ -953,7 +953,7 @@
     S.route0 = r.map(p => [p[0], 0, p[2]]); const rp = roundPath(S.route0, 14, 2.5); S.cline = mkPath(rp);
     // the drive line: the right lane (the outer lane of a boulevard, the only lane of a street), smoothed round the corners, tapering out into the garage's forecourt
     const C = S.cline, pts = [], tmp = {}, n = Math.floor(C.len / 2.5) + 1, raw = new Float32Array(n), base = new Float32Array(n); // right of travel = (-dz, dx)
-    for (let i = 0; i < n; i++) { C.at(i * 2.5, tmp); const art = Math.abs(tmp.dz) > Math.abs(tmp.dx) ? isArtX(tmp.x) : isArtZ(tmp.z); raw[i] = art ? LANE_R : LANE_L; }
+    for (let i = 0; i < n; i++) { C.at(i * 2.5, tmp); if (W.laneOff) { raw[i] = W.laneOff(tmp.x, tmp.z, tmp.dx, tmp.dz); continue; } const art = Math.abs(tmp.dz) > Math.abs(tmp.dx) ? isArtX(tmp.x) : isArtZ(tmp.z); raw[i] = art ? LANE_R : LANE_L; }
     for (let i = 0; i < n; i++) { let t = 0, k = 0; for (let j = Math.max(0, i - 8); j <= Math.min(n - 1, i + 8); j++) { t += raw[j]; k++; } base[i] = t / k; }
     S.laneBase = base;
     for (let i = 0; i < n; i++) { const s = i * 2.5; C.at(s, tmp); const off = base[i] * sstep(C.len, C.len - 35, s); pts.push([tmp.x - tmp.dz * off, 0, tmp.z + tmp.dx * off]); }
@@ -1462,7 +1462,7 @@
     if (C.show !== show) { C.show = show; HUD.el.style.visibility = show ? '' : 'hidden'; } if (!show) return;
     if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); helpText(); }
     const gunner = S.seat === 'gunner' && !!c.rig.gun, kmh = Math.round(Math.abs(c.vf) * 3.6);
-    setT('spd', $.spd, String(kmh)); if (S.mode === 'cruise') { setT('lim', $.lim, '65'); setC('limc', $.lim, 'lim' + (kmh > 74 ? ' over' : '')); } else setC('limc', $.lim, 'lim off');
+    setT('spd', $.spd, String(kmh)); if (S.mode === 'cruise') { const lim = S.world.speedLimit ? S.world.speedLimit(c.x, c.z, c.y) : 65; setT('lim', $.lim, String(lim)); setC('limc', $.lim, 'lim' + (kmh > lim + 9 ? ' over' : '')); } else setC('limc', $.lim, 'lim off');
     if (S.mode !== 'cruise') setS('limd', $.lim, 'display', 'none');
     setS('hb', $.hbI, 'width', ((S.hp * 100) | 0) + '%'); setC('hbc', $.hb, 'hb' + (S.hp < 0.3 ? ' low' : ''));
     setT('seat', $.seat, tx(gunner ? 'rd_seat_gunner' : 'rd_seat_driver') + ' · ' + nameOf(gunner ? crewId('gunner', 'hadar') : crewId('driver', 'ido')));

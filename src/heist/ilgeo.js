@@ -13,11 +13,12 @@
   'use strict';
   const HIL = window.HIL, D = HIL.D, FL = HIL.FL, hyp = Math.hypot, PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const G = HIL.G = {}, STR = G.STRIDE = 11;
-  function MB() { this.v = new Float32Array(STR * 1024); this.nv = 0; this.i = new Uint32Array(6144); this.ni = 0; }
+  // xn: extra floats a vertex (the far buildings carry their middle, so a whole building can be hidden at once)
+  function MB(xn) { this.xn = xn || 0; this.st = STR + this.xn; this.xv = [0, 0]; this.v = new Float32Array(this.st * 1024); this.nv = 0; this.i = new Uint32Array(6144); this.ni = 0; }
   MB.prototype = {
-    vert(x, y, z, nx, ny, nz, u, v, r, g, b) { if ((this.nv + 1) * STR > this.v.length) { const a = new Float32Array(this.v.length * 2); a.set(this.v); this.v = a; } const o = this.nv * STR, a = this.v; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nx; a[o + 4] = ny; a[o + 5] = nz; a[o + 6] = u; a[o + 7] = v; a[o + 8] = r; a[o + 9] = g; a[o + 10] = b; return this.nv++; },
+    vert(x, y, z, nx, ny, nz, u, v, r, g, b) { const st = this.st; if ((this.nv + 1) * st > this.v.length) { const a = new Float32Array(this.v.length * 2); a.set(this.v); this.v = a; } const o = this.nv * st, a = this.v; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = nx; a[o + 4] = ny; a[o + 5] = nz; a[o + 6] = u; a[o + 7] = v; a[o + 8] = r; a[o + 9] = g; a[o + 10] = b; if (this.xn) { a[o + 11] = this.xv[0]; a[o + 12] = this.xv[1]; } return this.nv++; },
     tri(a, b, c) { if (this.ni + 3 > this.i.length) { const n = new Uint32Array(this.i.length * 2); n.set(this.i); this.i = n; } this.i[this.ni++] = a; this.i[this.ni++] = b; this.i[this.ni++] = c; },
-    done() { return { v: this.v.slice(0, this.nv * STR), i: this.nv > 65535 ? this.i.slice(0, this.ni) : new Uint16Array(this.i.subarray(0, this.ni)), nv: this.nv, ni: this.ni }; }
+    done() { return { v: this.v.slice(0, this.nv * this.st), i: this.nv > 65535 ? this.i.slice(0, this.ni) : new Uint16Array(this.i.subarray(0, this.ni)), nv: this.nv, ni: this.ni }; }
   };
   G.MB = MB;
   const rnd = G.rnd = (i, j, k) => { let h = (Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) + Math.imul(k | 0, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -37,7 +38,7 @@
   G.upQuad = upQuad; G.wallQuad = wallQuad; G.uv = (x, z) => { UX = x; UZ = z; };
 
   /* ---------------------------------------------------------------- terrain */
-  const SPL = [[0.5, 0.4, 0.1, 0], [0, 1, 0, 0], [0.2, 0.8, 0, 0], [0.8, 0, 0.2, 0], [0.7, 0.3, 0, 0], [0.15, 0.6, 0.25, 0], [0.2, 0.5, 0, 0.3], [0, 0, 0.2, 0.8], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0.7, 0.3], [0, 0, 0, 1], [0, 0.5, 0.5, 0], [0, 1, 0, 0]];
+  const SPL = [[0.5, 0.4, 0.1, 0], [0, 1, 0, 0], [0.2, 0.8, 0, 0], [0.8, 0, 0.2, 0], [0.7, 0.3, 0, 0], [0.15, 0.6, 0.25, 0], [0.1, 0.25, 0, 0.65], [0, 0, 0.2, 0.8], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0.7, 0.3], [0, 0, 0, 1], [0, 0.5, 0.5, 0], [0, 1, 0, 0]];
   const TINT = [1, 1, 1, 1, 0.74, 0.95, 1, 1, 0.9, 0.9, 1.25, 0.95, 1.05, 1, 1, 0.95];
   // lod 0: the 128 m tile of il.js (4 m cells, the very numbers the wheels stand on); lod 1: 16 m cells, the same carving, the woods
   // raised to their crowns. One extra ring is worked out for the normals; a skirt hangs from the rim to hide the seams.
@@ -61,7 +62,7 @@
   };
 
   /* ---------------------------------------------------------------- roads */
-  const TONE = [0.6, 0.64, 0.68, 0.72, 0.77, 0.83, 0.9, 0.86], WHITE = [2.5, 2.5, 2.42], YELLOW = [2.7, 1.95, 0.22], KERB = [1.75, 1.74, 1.68], RED = [2.3, 0.32, 0.26], BLUE = [0.3, 0.55, 2.1], PAVE = [1, 0.98, 0.94];
+  const TONE = [0.6, 0.64, 0.68, 0.72, 0.77, 0.83, 0.9, 0.86], WHITE = [2.82, 2.82, 2.78], YELLOW = [2.85, 2.62, 2.08], KERB = [2.6, 2.59, 2.56], RED = [2.72, 2.12, 2.1], BLUE = [2.12, 2.3, 2.78], BLACK = [2.06, 2.06, 2.06], GREEN = [2.2, 2.33, 2.12], PAVE = [1, 0.98, 0.94];
   const preps = new Map(), corners = new Map();
   // the height of edge e at s metres from its start
   function yAt(e, s) { const R = D.R, px = R.px, a = R.p0[e], n = R.pn[e]; let acc = 0; for (let i = 0; i < n - 1; i++) { const o = (a + i) * 3, l = hyp(px[o + 3] - px[o], px[o + 5] - px[o + 2]); if (s <= acc + l || i === n - 2) { const t = l > 1e-6 ? clamp((s - acc) / l, 0, 1) : 0; return px[o + 1] + (px[o + 4] - px[o + 1]) * t; } acc += l; } return px[a * 3 + 1]; }
@@ -140,15 +141,15 @@
       clip(-dx, ax - ox); if (ok) clip(dx, x1 - ax); if (ok) clip(-dz, az - oz); if (ok) clip(dz, z1 - az); if (!ok || t1 - t0 < 1e-6) continue;
       const P = prep(e), i = p - P.a, sl = P.S[i + 1] - P.S[i], s0 = P.S[i] + t0 * sl, s1 = P.S[i] + t1 * sl, hw = P.hw, tt = s => clamp((s - P.S[i]) / (sl || 1), -0.5, 1.5);
       if (i === 0 && t0 === 0) nodes.push(R.ea[e]); if (i === P.n - 2 && t1 === 1) nodes.push(R.eb[e]);
-      if (cls > 8) { if (!lod) band(road, P, i, t0, t1, -hw, hw, 0.03, cls === 9 ? [1.5, 1.42, 1.25] : [1.3, 1.28, 1.2], 1, ox, oz); continue; }
-      const dy = P.dy - (lod ? 0.05 : 0), k = P.tone, tone = (P.fl & FL.unpaved) || cls === 8 ? [1.45, 1.2, 0.86] : [1, 1, 1];
+      if (cls > 8) { if (!lod) { if (P.pc === undefined) { const lc = HIL.landAt(px[(R.p0[e] + (R.pn[e] >> 1)) * 3], px[(R.p0[e] + (R.pn[e] >> 1)) * 3 + 2]); P.pc = (lc === 6 || lc === 7 || lc === 11 || lc === 13 || lc === 14 || lc === 15) && !(P.fl & FL.unpaved) ? [2.47, 2.46, 2.43] : [2.4, 2.34, 2.24]; } band(road, P, i, t0, t1, -hw, hw, 0.03, P.pc, 1, ox, oz); } continue; }
+      const dy = P.dy - (lod ? 0.05 : 0), k = P.tone, tone = (P.fl & FL.unpaved) || cls === 8 ? [2.42, 2.34, 2.22] : [1, 1, 1];
       band(road, P, i, t0, t1, -hw, hw, dy, tone, (P.fl & FL.unpaved) || cls === 8 ? 1 : k, ox, oz);
-      if (P.bridge) { for (const f of [-1, 1]) { side(road, P, i, t0, t1, f * (hw + 0.2), -0.9, 0.95, f, [1.5, 1.5, 1.46], 1, ox, oz, true); }
+      if (P.bridge) { for (const f of [-1, 1]) { side(road, P, i, t0, t1, f * (hw + 0.2), -0.9, 0.95, f, [2.55, 2.55, 2.52], 1, ox, oz, true); }
         lat(P, i, t0, -hw - 0.2, _a, ox, oz); lat(P, i, t0, hw + 0.2, _b, ox, oz); lat(P, i, t1, hw + 0.2, _c, ox, oz); lat(P, i, t1, -hw - 0.2, _d, ox, oz);
-        upQuad(road, _d[0], _d[1] - 0.9, _d[2], _c[0], _c[1] - 0.9, _c[2], _b[0], _b[1] - 0.9, _b[2], _a[0], _a[1] - 0.9, _a[2], 0.9, 0.9, 0.88); const nn = road.nv - 4; for (let u = 0; u < 4; u++) road.v[(nn + u) * STR + 4] *= -1; const ii = road.ni - 6; for (let u = 0; u < 6; u += 3) { const sw = road.i[ii + u + 1]; road.i[ii + u + 1] = road.i[ii + u + 2]; road.i[ii + u + 2] = sw; }
+        upQuad(road, _d[0], _d[1] - 0.9, _d[2], _c[0], _c[1] - 0.9, _c[2], _b[0], _b[1] - 0.9, _b[2], _a[0], _a[1] - 0.9, _a[2], 2.35, 2.35, 2.33); const nn = road.nv - 4; for (let u = 0; u < 4; u++) road.v[(nn + u) * STR + 4] *= -1; const ii = road.ni - 6; for (let u = 0; u < 6; u += 3) { const sw = road.i[ii + u + 1]; road.i[ii + u + 1] = road.i[ii + u + 2]; road.i[ii + u + 2] = sw; }
         // the piers: every 24 m, where the deck is clear of the ground and no road runs under it
         if (!lod) for (let s = Math.ceil(s0 / 24) * 24; s < s1; s += 24) { lat(P, i, tt(s), 0, _a, 0, 0); const gy = HIL.terrainH(_a[0], _a[2]), under = HIL.roadAt(_a[0], _a[2], gy + 1, 3, true); if (_a[1] - gy < 2.6 || under) continue; const r = 0.7;
-            for (const f of [[1, 0], [-1, 0], [0, 1], [0, -1]]) wallQuad(road, _a[0] - ox + (f[0] - f[1]) * r, _a[2] - oz + (f[1] + f[0]) * r, gy - 1, _a[1] - 0.9, _a[0] - ox + (f[0] + f[1]) * r, _a[2] - oz + (f[1] - f[0]) * r, gy - 1, _a[1] - 0.9, f[0], f[1], 0, 1.4, gy, _a[1], 1.35, 1.35, 1.3, false); } }
+            for (const f of [[1, 0], [-1, 0], [0, 1], [0, -1]]) wallQuad(road, _a[0] - ox + (f[0] - f[1]) * r, _a[2] - oz + (f[1] + f[0]) * r, gy - 1, _a[1] - 0.9, _a[0] - ox + (f[0] + f[1]) * r, _a[2] - oz + (f[1] - f[0]) * r, gy - 1, _a[1] - 0.9, f[0], f[1], 0, 1.4, gy, _a[1], 2.5, 2.5, 2.47, false); } }
       if (lod) continue;
       // the paint
       const m0 = Math.max(s0, P.stop0), m1 = Math.min(s1, P.len - P.stop1);
@@ -164,7 +165,7 @@
         band(pave, P, i, tt(a), tt(b), f * (hw + 0.16), f * (hw + sw), 0.15, PAVE, 0.94 + 0.1 * rnd(e, f, 2), ox, oz);
         side(pave, P, i, tt(a), tt(b), f * (hw + sw), -0.3, 0.15, f, PAVE, 0.8, ox, oz, false); }
       // the steel rail on the median side of a motorway carriageway
-      if (P.rail && !P.bridge) side(road, P, i, t0, t1, -(hw + 0.55), 0.42, 0.78, 1, [1.5, 1.52, 1.55], 1, ox, oz, true);
+      if (P.rail && !P.bridge) side(road, P, i, t0, t1, -(hw + 0.55), 0.42, 0.78, 1, [2.58, 2.6, 2.63], 1, ox, oz, true);
     }
     // the junctions: a patch of road over the meeting ends, the paved corners
     const seen = new Set(); for (const n of nodes) { if (seen.has(n)) continue; seen.add(n); const c = corner(n); if (!c.deg || c.top > 8) continue; const nx = R.nx[n * 3], ny = R.nx[n * 3 + 1], nz = R.nx[n * 3 + 2], r = c.maxHW, N = 14, k = TONE[Math.min(7, c.top)], dy = (8 - Math.min(8, c.top)) * 0.004 + 0.002 - (lod ? 0.05 : 0);
@@ -176,10 +177,10 @@
     }
     // the islands of the roundabouts whose centre is here
     if (!lod && HIL._rbg) { const l = HIL._rbg.get((Math.floor((ox + size / 2) / 256) + 2048) * 4096 + Math.floor((oz + size / 2) / 256) + 2048); if (l) for (const i of l) { const cx = R.rb[i * 4], cy = R.rb[i * 4 + 1], cz = R.rb[i * 4 + 2]; if (cx < ox || cx >= x1 || cz < oz || cz >= z1) continue; const rr = HIL.rbIsland(i); if (rr < 1.2) continue; const N = 20;
-          const top = pave.vert(cx - ox, cy + 0.15 + Math.min(1.1, rr * 0.14), cz - oz, 0, 1, 0, 0, 0, 0.5, 0.72, 0.32); let pv = -1, f0 = -1;
-          for (let u = 0; u <= N; u++) { const an = u / N * 2 * PI, ux = Math.cos(an), uz = Math.sin(an), odd = u & 1, kc = odd ? KERB : [2.2, 2.2, 2.1], x = cx + ux * rr - ox, z = cz + uz * rr - oz, x2 = cx + Math.cos(an + 2 * PI / N) * rr - ox, z2 = cz + Math.sin(an + 2 * PI / N) * rr - oz;
-            if (u < N) { wallQuad(road, x, z, cy - 0.05, cy + 0.2, x2, z2, cy - 0.05, cy + 0.2, ux, uz, 0, 1, 0, 1, kc[0] * (odd ? 1 : 0.2), kc[1] * (odd ? 1 : 0.2), kc[2] * (odd ? 1 : 0.2), false); }
-            const v = pave.vert(cx + ux * (rr - 0.1) - ox, cy + 0.2, cz + uz * (rr - 0.1) - oz, ux * 0.3, 0.95, uz * 0.3, ux * rr, uz * rr, 0.55, 0.74, 0.34); if (pv >= 0) pave.tri(top, v, pv); else f0 = v; pv = v; } } }
+          const top = road.vert(cx - ox, cy + 0.15 + Math.min(1.1, rr * 0.14), cz - oz, 0, 1, 0, 0, 0, GREEN[0], GREEN[1], GREEN[2]); let pv = -1, f0 = -1;
+          for (let u = 0; u <= N; u++) { const an = u / N * 2 * PI, ux = Math.cos(an), uz = Math.sin(an), odd = u & 1, kc = odd ? WHITE : BLACK, x = cx + ux * rr - ox, z = cz + uz * rr - oz, x2 = cx + Math.cos(an + 2 * PI / N) * rr - ox, z2 = cz + Math.sin(an + 2 * PI / N) * rr - oz;
+            if (u < N) { wallQuad(road, x, z, cy - 0.05, cy + 0.2, x2, z2, cy - 0.05, cy + 0.2, ux, uz, 0, 1, 0, 1, kc[0], kc[1], kc[2], false); }
+            const v = road.vert(cx + ux * (rr - 0.1) - ox, cy + 0.2, cz + uz * (rr - 0.1) - oz, ux * 0.3, 0.95, uz * 0.3, ux * rr, uz * rr, GREEN[0], GREEN[1], GREEN[2]); if (pv >= 0) road.tri(top, v, pv); else f0 = v; pv = v; } } }
     return { road, pave };
   };
 
@@ -199,12 +200,14 @@
   G.ears = ears;
   const _poly = new Float32Array(96);
   G.buildings = function (ox, oz, size, lod) {
-    const wall = new MB(), packs = HIL.packsAt(ox + size / 2, oz + size / 2, []), x1 = ox + size, z1 = oz + size; let count = 0;
+    const wall = new MB(lod ? 2 : 0), packs = [], x1 = ox + size, z1 = oz + size; let count = 0;
+    for (const p of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]]) { const rn = HIL.region(ox + p[0] * size, oz + p[1] * size), b = rn && D.B[rn]; if (b && b.ok && packs.indexOf(b) < 0) packs.push(b); } if (D.B.road && D.B.road.ok) packs.push(D.B.road);
     const BU = lod ? 0.5 : BLANK_U, BV = lod ? 0.02 : BLANK_V;
     for (const b of packs) { const done = new Set();
       for (let cj = Math.floor(oz / 64); cj <= Math.floor((z1 - 0.01) / 64); cj++) for (let ci = Math.floor(ox / 64); ci <= Math.floor((x1 - 0.01) / 64); ci++) { const l = b.grid.get((ci + 2048) * 4096 + cj + 2048); if (!l) continue;
         for (const i of l) { const mx = (b.bb[i * 4] + b.bb[i * 4 + 2]) / 2, mz = (b.bb[i * 4 + 1] + b.bb[i * 4 + 3]) / 2; if (mx < ox || mx >= x1 || mz < oz || mz >= z1 || done.has(i)) continue; done.add(i); one(b, i, mx, mz); count++; } } }
     function one(b, i, cx, cz) {
+      if (lod) { wall.xv[0] = cx - ox; wall.xv[1] = cz - oz; }
       const n = b.bn[i], k0 = b.v0[i], bx = b.bo[i * 2], bz = b.bo[i * 2 + 1], kind = b.bk[i], form = b.bs ? b.bs[i] : 0, h = Math.max(2.4, b.bh[i] * 0.1), F = Math.max(1, b.bf[i] || Math.round(h / 3)), fh = h / F, base = HIL.baseOf(b, i), P = _poly; let area = 0, per = 0;
       for (let k = 0; k < n; k++) { P[k * 2] = bx + b.bv[(k0 + k) * 2] * 0.05; P[k * 2 + 1] = bz + b.bv[(k0 + k) * 2 + 1] * 0.05; } for (let k = 0; k < n; k++) { const j = (k + 1) % n; area += P[k * 2] * P[j * 2 + 1] - P[j * 2] * P[k * 2 + 1]; }
       const sg = area >= 0 ? 1 : -1, r0 = rnd(Math.round(cx * 2), Math.round(cz * 2), 5), r1 = rnd(Math.round(cx * 2), Math.round(cz * 2), 6); area = Math.abs(area) / 2;
@@ -245,7 +248,7 @@
     }
     function box(x, y, z, sx, sy, sz, c, ang) { const ca = Math.cos(ang || 0), sa = Math.sin(ang || 0), hx = sx / 2, hz = sz / 2, cs = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(p => [x + p[0] * ca - p[1] * sa, z + p[0] * sa + p[1] * ca]);
       for (let k = 0; k < 4; k++) { const a = cs[k], b2 = cs[(k + 1) % 4], dx = b2[0] - a[0], dz = b2[1] - a[1], L = hyp(dx, dz) || 1; wallQuad(wall, a[0], a[1], y, y + sy, b2[0], b2[1], y, y + sy, dz / L, -dx / L, BU, BU, BV, BV, c[0] * 0.9, c[1] * 0.9, c[2] * 0.9, false); }
-      const u = UX, v = UZ; upQuad(wall, cs[0][0], y + sy, cs[0][1], cs[1][0], y + sy, cs[1][1], cs[2][0], y + sy, cs[2][1], cs[3][0], y + sy, cs[3][1], c[0], c[1], c[2]); for (let q = wall.nv - 4; q < wall.nv; q++) { wall.v[q * STR + 6] = BU; wall.v[q * STR + 7] = BV; } }
+      const u = UX, v = UZ; upQuad(wall, cs[0][0], y + sy, cs[0][1], cs[1][0], y + sy, cs[1][1], cs[2][0], y + sy, cs[2][1], cs[3][0], y + sy, cs[3][1], c[0], c[1], c[2]); for (let q = wall.nv - 4; q < wall.nv; q++) { wall.v[q * wall.st + 6] = BU; wall.v[q * wall.st + 7] = BV; } }
     // what stands on a flat roof here: sun boilers (a white tank over a tilted dark collector, facing south), black water tanks, a stair house
     function roofPlant(b, i, cx, cz, top, kind, form, F, area, r0, r1) {
       const cnt = kind === 4 ? Math.min(8, 2 + F) : kind === 5 ? 0 : kind === 8 ? 2 : form === 2 ? 1 + (r1 > 0.5 ? 1 : 0) : 1, R2 = Math.sqrt(area) * 0.32;
@@ -271,18 +274,20 @@
   G.trees = function (ox, oz, size, step) {
     step = step || 6; const out = [], reg = HIL.region(ox + size / 2, oz + size / 2), hills = reg === 'katzir' || reg === 'iron', i0 = Math.floor(ox / step), j0 = Math.floor(oz / step), i1 = Math.ceil((ox + size) / step), j1 = Math.ceil((oz + size) / step);
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const r = rnd(i, j, 11), lc0 = HIL.landAt((i + 0.5) * step, (j + 0.5) * step); let p = 0, grid = false;
-      if (lc0 === 4) p = 0.72; else if (lc0 === 3) p = 0.3; else if (lc0 === 5) { p = 0.92; grid = true; } else if (lc0 === 6) p = 0.085; else if (lc0 === 11) p = 0.2; else if (lc0 === 14) p = 0.16; else if (lc0 === 0 || lc0 === 2) p = 0.035; if (r >= p) continue;
+      if (lc0 === 4) p = 0.72; else if (lc0 === 3) p = 0.3; else if (lc0 === 5) { p = 0.92; grid = true; } else if (lc0 === 6) p = reg === 'katzir' ? 0.17 : 0.1; else if (lc0 === 11) p = 0.2; else if (lc0 === 14) p = 0.16; else if (lc0 === 0 || lc0 === 2) p = 0.035; if (r >= p) continue;
       const x = (i + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 12))) * step, z = (j + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 13))) * step; if (x < ox || x >= ox + size || z < oz || z >= oz + size) continue;
       if (HIL.roadAt(x, z, NaN, 2.2, false) || HIL.roofAt(x, z) === HIL.roofAt(x, z)) continue;
       const lc = HIL.landAt(x, z); if (lc !== lc0 && (lc >= 7 && lc !== 11 && lc !== 14)) continue; const t = rnd(i, j, 14); let kind = 2, sc = 1;
       if (lc0 === 4) { kind = reg === 'hadera' || reg === 'pardes' ? (t < 0.75 ? 5 : 0) : (t < 0.68 ? 0 : t < 0.8 ? 1 : 2); sc = 0.8 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 3) { kind = t < 0.45 ? 7 : t < 0.8 ? 2 : 0; sc = 0.6 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 5) { kind = hills ? 3 : 4; sc = 0.85 + 0.25 * rnd(i, j, 15); }
-      else if (lc0 === 6) { kind = t < 0.24 ? 1 : t < 0.4 ? 4 : t < 0.56 ? 3 : t < 0.7 ? 0 : t < 0.82 ? 6 : 2; sc = 0.75 + 0.4 * rnd(i, j, 15); }
+      else if (lc0 === 6) { kind = hills ? (t < 0.3 ? 0 : t < 0.48 ? 1 : t < 0.64 ? 3 : t < 0.76 ? 4 : t < 0.9 ? 2 : 6) : (t < 0.24 ? 1 : t < 0.4 ? 4 : t < 0.56 ? 3 : t < 0.7 ? 0 : t < 0.82 ? 6 : 2); sc = 0.75 + 0.4 * rnd(i, j, 15); }
       else if (lc0 === 11) { kind = t < 0.3 ? 0 : t < 0.5 ? 6 : t < 0.8 ? 2 : 5; sc = 0.9 + 0.4 * rnd(i, j, 15); }
       else if (lc0 === 14) { kind = 1; sc = 0.9 + 0.3 * rnd(i, j, 15); }
       else { kind = t < 0.5 ? 7 : 2; sc = 0.6 + 0.6 * rnd(i, j, 15); }
       out.push(x, HIL.terrainH(x, z) - 0.08, z, kind, sc, rnd(i, j, 16) * 6.283, 0.82 + 0.3 * rnd(i, j, 17)); }
+    if (HIL._rbg) { const R = D.R, l = HIL._rbg.get((Math.floor((ox + size / 2) / 256) + 2048) * 4096 + Math.floor((oz + size / 2) / 256) + 2048); if (l) for (const i of l) { const cx = R.rb[i * 4], cy = R.rb[i * 4 + 1], cz = R.rb[i * 4 + 2]; if (cx < ox || cx >= ox + size || cz < oz || cz >= oz + size) continue; const rr = HIL.rbIsland(i); if (rr < 2.6) continue;
+        out.push(cx, cy + 0.15 + Math.min(1.1, rr * 0.14), cz, rnd(i, 5, 5) < 0.3 ? 6 : 3, clamp(rr / 3.6, 0.7, 1.5), rnd(i, 6, 6) * 6.283, 1); } }
     return new Float32Array(out);
   };
 })();

@@ -48,6 +48,7 @@
     for (const k in meta.arrays) { const a = meta.arrays[k]; A[k] = new TA[a[0]](buf, base + a[1], a[2]); }
     return { meta, A };
   }
+  HIL.pack = name => get(name + HIL.PK).then(unpack);
   HIL.load = function (prog) {
     if (HIL._load) return HIL._load;
     const P = p => { try { if (prog) prog(p); } catch (e) {} };
