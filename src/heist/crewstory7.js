@@ -49,6 +49,7 @@
       const add = p => { smallN++; jobs.push(Promise.resolve(p).catch(e => { console.error(e); return false; }).then(v => { small++; tick(); return v; })); };
       for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(k === 'HHD' ? M.load(H, ['erez']) : M.load(H)); } catch (e) { console.error(e); } } }
       add(new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(true); im.src = 'assets/m3/art_la.jpg'; }));
+      if (window.HCrewStory6 && HCrewStory6.erezFace) add(HCrewStory6.erezFace());   // Erez's portrait for the fight chips and the subtitle box
       jobs.push((async () => {
         try {
           if (window.HLAKit && HLAKit.load) await HLAKit.load(H);
@@ -126,10 +127,10 @@
     loopsOff() { for (const h of this.loops || []) { try { h.stop(0.4); } catch (e) {} } this.loops = []; },
     ltr(s) { return LANG === 'he' ? '⁦' + s + '⁩' : s; },
     clock(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60), ss = String(Math.floor(s % 60)).padStart(2, '0'); return m + ':' + ss; },
-    // one line: who = a crew id, a HLAKit.CAST key or one of EXTRA (a chapter-7 speaker goes through a neutral voice). Returns its seconds.
+    // one line: who = a crew id, a HLAKit.CAST key or one of EXTRA (a chapter-7 speaker: its own name and colour, no portrait). Returns its seconds.
     say(who, key, o) {
       if (!window.HLAKit || !HLAKit.say) return 0; o = Object.assign({}, o || {});
-      if (EXTRA[who]) { o.name = o.name || t(EXTRA[who][0]); o.color = o.color || EXTRA[who][1]; if (!HLAKit.CAST[who]) who = 'director'; }
+      if (EXTRA[who]) { o.name = o.name || t(EXTRA[who][0]); o.color = o.color || EXTRA[who][1]; }   // an id outside the cast keeps the name and colour given here (it used to borrow the Director's)
       const tx = t(key), ix = tx.indexOf('\u2069\n(');
       if (ix > 0 && !(o.dur > 0)) o.dur = Math.min(7, Math.max(1.7, 1.75 + Math.max(ix - 1, tx.length - ix - 3) * 0.058));   // a line in English with its translation under it: time to read one of the two, not both
       try { return HLAKit.say(who, tx, o) || 0; } catch (e) { console.error(e); return 0; }
@@ -244,6 +245,9 @@
       if (!this.active) return;
       const H = this.H, rdt = H && H.timeScale > 0.05 ? dt / H.timeScale : dt; this._dt = rdt;
       this.clockT += rdt; this.playT += rdt;
+      // a title card over a gunfight's or a drive's HUD sits higher (the weapon panel, the round map and the speed have the lower corners);
+      // looked at every frame while the card is up, because a step may show its title just before it opens the drive
+      { const cd = this.$ && this.$.card; if (cd && cd.classList.contains('on')) cd.classList.toggle('up', !!((window.HGun && HGun.active) || (window.HRide && HRide.active))); }
       if (this.save && this.step !== 'end' && this.step !== 'world' && !this.contOn) this.save.t = (this.baseT || 0) + this.playT;
       if (this.playT - (this.persistT || 0) >= 15) this.persist();
       if (this.jobs.length) {
@@ -396,7 +400,7 @@
       for (const m of [crew.driver].concat(crew.pax)) if (m.rig && m.rig.c7) m.rig.c7 = null;
       let ok = false;
       try {
-        ok = R.open(H, { world: this.nextWorld || W, mode: 'cruise', vehicle: o.vehicle === 'pickup' ? 'pickup' : 'van', color: o.color, quality: H.q, route: o.route, at: o.at, speed: o.speed || 0, rig: o.rig, crew, seat: 'driver', autoDrive: !!o.auto, aiCorner: true, autoReset: false,
+        ok = R.open(H, { world: this.nextWorld || W, mode: 'cruise', vehicle: o.vehicle === 'pickup' ? 'pickup' : 'van', color: o.color, quality: H.q, route: o.route, at: o.at, speed: o.speed || 0, rig: o.rig, crew, seat: 'driver', autoDrive: !!o.auto, aiCorner: true, autoReset: false, help: o.help !== undefined ? o.help : (Input.touchMode ? undefined : false),   // with keys every drive of this stage shows its own tip; the module's 12 s bar sat under the objective's words
           gags: false, script: false, banners: false, objective: false, music: false, offLimit: 1e9, hull: t('c7_car'), driverPose: o.driverPose,
           update: dt => { if (run !== this.run || !this.active) return; try { const RS = R.debug(); RS.o.aiRunReds = !!(this.chase || this.T.autoD || RS.o.gunSeat); if (this.chase) this.chaseTick(dt); if (o.tick) o.tick(dt, RS.car, RS); } catch (e) { console.error(e); } },
           onEvent: e => { if (run === this.run && o.onEvent) { try { o.onEvent(e); } catch (er) { console.error(er); } } } });

@@ -47,7 +47,7 @@
     c7_g_pick: ['לבחור', 'Take it'], c7_g_tune: ['שדרוגים וצבע · מכונית המרוץ', 'Upgrades and paint · the race car'],
     // the city
     c7_c_o: ['לוס אנג׳לס', 'Los Angeles'], c7_c_oa: ['לנסוע לאן שבא לכם · G מחליף יעד · M מפה', 'Drive wherever you like · G changes the destination · M map'], c7_c_oaT: ['לנסוע לאן שבא לכם · הקשה על המפה העגולה: מפת העיר', 'Drive wherever you like · tap the round map for the city map'],
-    c7_c_h: ['WASD נהיגה · רווח בלם יד · G יעד · M מפה · Q נהג · E כניסה', 'WASD drive · Space handbrake · G destination · M map · Q driver · E enter'], c7_c_hT: ['מקל שמאל נהיגה · למטה: יעד, נהג, כניסה', 'Left stick drives · below: destination, driver, enter'],
+    c7_c_h: ['WASD נהיגה · רווח בלם יד · V מצלמה · G יעד · M מפה · Q נהג · E כניסה', 'WASD drive · Space handbrake · V camera · G destination · M map · Q driver · E enter'], c7_c_hT: ['מקל שמאל נהיגה · למטה: יעד, נהג, כניסה', 'Left stick drives · below: destination, driver, enter'],
     c7_c_dest: ['יעד', 'DESTINATION'], c7_d_base: ['הבסיס', 'The base'], c7_d_beach: ['חוף סנטה מוניקה', 'Santa Monica beach'], c7_d_race: ['מרוץ הרחוב בווניס', 'Venice street race'], c7_d_club: ['המועדון שלנו', 'Our club'], c7_d_jobA: ['נקמת הדיאבלוס', 'The Diablos\' revenge'], c7_d_jobB: ['המחסן של הכתר', 'The Crown\'s stash'],
     c7_c_bDest: ['להחליף יעד', 'Next destination'], c7_c_bDrv: ['להחליף נהג', 'Switch driver'], c7_c_bIn: ['להיכנס', 'Enter'], c7_c_bRace: ['להירשם למרוץ · {c}', 'Enter the race · {c}'], c7_c_bJob: ['להתחיל את העבודה', 'Start the job'],
     c7_t_fee: ['דמי כניסה {c}', 'Entry fee {c}'], c7_t_tow: ['הרכב נגרר לבסיס · {c}', 'The car was towed to the base · {c}'], c7_t_amb: ['הדיאבלוס מצאו אתכם!', 'The Diablos found you!'], c7_t_ambOk: ['המארב חוסל · {c}', 'Ambush cleared · {c}'], c7_t_ambOff: ['התנערתם מהם', 'You shook them off'],
@@ -285,9 +285,12 @@
       let n = r.length; if (n > 2 && (r[n - 1][0] - r[n - 2][0]) * (q.x - r[n - 1][0]) + (r[n - 1][1] - r[n - 2][1]) * (q.z - r[n - 1][1]) < 0) { r.pop(); n--; }
       if (hyp(r[n - 1][0] - q.x, r[n - 1][1] - q.z) > 4) r.push([q.x, q.z]); return [[p.x, p.z]].concat(r);
     };
+    // the driving module's own hint bar: only with touch, and only the first time the city opens (it tells you how to look around); it would
+    // come back for 12 s after every new destination or driver. With keys no drive of this stage shows it (see drive())
+    let opened = 0;
     const reopen = (at, speed, hp) => {
       const c = this.car(), p = at || (c ? { x: c.x, z: c.z, h: c.h } : DEST.base.out), R = this.ride7(this.base().ride); bkey = ''; chipK = '';
-      const S = this.drive({ route: way(p, D[dn]), at: { x: p.x, z: p.z, h: p.h }, speed: speed || 0, rig: R.rig, crew: crewOf(drv), spec: R.spec, tick: (dt, car, RS) => tick(dt, car, RS) }); if (!S) return null;
+      const S = this.drive({ route: way(p, D[dn]), at: { x: p.x, z: p.z, h: p.h }, speed: speed || 0, rig: R.rig, crew: crewOf(drv), spec: R.spec, help: Input.touchMode && !opened++ ? undefined : false, tick: (dt, car, RS) => tick(dt, car, RS) }); if (!S) return null;
       if (hp !== undefined && hp < 1) { S.hp = hp; try { S.car.rig.setDamage(clamp((1 - hp) * 0.9, 0, 0.9)); } catch (e) {} } goal(); if (this.T.bot) S.o.autoDrive = true; return S;
     };
     const setBtns = () => {

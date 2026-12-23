@@ -136,6 +136,9 @@
     if (HHD.q === 'low') shrink(m.map, 1024);
     m.envMapIntensity = 0.5; m.roughness = 1.25; m.metalness = 0; m.userData.lin = true;
     const geo = scanGeo(bones), tpl = { id, scene: root, mesh, geo, clips: G.clips };
+    // the two leaf joints of the head keep their rest turn on this scan: the shared clips were made on Gefen's skeleton and leave 'headfront'
+    // unturned, and where his mouth and chin hang on it by a few percent, this mesh's hang on it by a fifth to a third and fold in
+    geo.hold = GJ.map((n) => n === 'headfront' || n === 'head_end');
     if (G.clips.idle && G.clips.walk && HHD._cal) tpl.loco = measureClips(root, mesh, bones, G.clips, geo, HHD._cal);
     HHD['_' + id] = tpl;
   }
@@ -721,7 +724,7 @@ if ( hdCabOn > 0.0 ) {
       for (let i = 0; i < n; i++) {
         const p = geo.par[i];
         if (MAP[GJ[i]]) { if (p < 0) st.outQ[i].copy(W[i]); else st.outQ[i].copy(t.q.copy(W[p]).invert().multiply(W[i])); }
-        else st.outQ[i].copy(st.mode === 'ret' ? geo.RL[i] : st.mixQ[i]);
+        else st.outQ[i].copy(st.mode === 'ret' || (geo.hold && geo.hold[i]) ? geo.RL[i] : st.mixQ[i]);
       }
       lookLayer();
       let e = 1;

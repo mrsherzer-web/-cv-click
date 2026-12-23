@@ -9,6 +9,10 @@
   const CPD = { x: 1581, z: 1640 }, BS = { x: 2181, z: 740 };          // the compound (south of town) and Valen's chop shop
   S6.CPD = CPD;
   try { if (window.HLAKit && HLAKit.CAST && !HLAKit.CAST.erez) HLAKit.CAST.erez = { name: { he: 'ארז', en: 'Erez' }, color: '#e0a15a' }; } catch (e) {}   // Erez's own barks in a fight carry his name
+  // Erez's HUD portrait (assets/crew7_faces.jpg: a head-and-shoulders render of his 3D model). It joins the crew's portrait table only once the
+  // picture has really loaded, so a build without the file keeps his initial in the fight chips and a subtitle box without a face
+  S6.erezFace = () => new Promise(res => { const K = window.HVilla && HVilla.kit; if (!K || !K.FACES || !K.ACC || K.FACES.erez) return res(true);
+    const im = new Image(); im.onerror = () => res(false); im.onload = () => { K.FACES.erez = ['crew7_faces', 0, 1]; K.ACC.erez = '#e0a15a'; res(true); }; im.src = 'assets/crew7_faces.jpg'; });
 
   if (window.C6_TEXT) C6_TEXT({
     gn_n_erez: ['ארז', 'Erez'],

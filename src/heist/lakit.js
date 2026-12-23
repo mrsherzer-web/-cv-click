@@ -1076,7 +1076,7 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
   };
   function sayWho(who, o) { // -> [name, colour, face css | null]
     const VK = window.HVilla && HVilla.kit, c = K.CAST[who];
-    if (c) return [o.name || c.name[lang()] || c.name.en, c.color, K.castFace ? K.castFace(who) : null]; // castFace: crewstory4c.js (null until crew4_faces.jpg has loaded)
+    if (c) return [o.name || c.name[lang()] || c.name.en, c.color, (K.castFace ? K.castFace(who) : null) || (VK && VK.faceCss && VK.FACES && VK.FACES[who] ? VK.faceCss(who) : null)]; // castFace: crewstory4c.js (null until crew4_faces.jpg has loaded); else a portrait in the crew's own table (Erez)
     if (K.IDS.indexOf(who) >= 0) { const ac = (VK && VK.ACC && VK.ACC[who]) || K.ACC[who]; return [o.name || tr('lk_n_' + who), ac, VK && VK.faceCss && VK.FACES && VK.FACES[who] ? VK.faceCss(who) : null]; }
     return [o.name || String(who || ''), o.color || '#ffffff', null];
   }

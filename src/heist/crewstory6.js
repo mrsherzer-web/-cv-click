@@ -46,6 +46,7 @@
       const add = p => { smallN++; jobs.push(Promise.resolve(p).catch(e => { console.error(e); return false; }).then(v => { small++; tick(); return v; })); };
       for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(k === 'HHD' ? M.load(H, ['erez']) : M.load(H)); } catch (e) { console.error(e); } } }
       add(new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(true); im.src = 'assets/m3/art_la.jpg'; }));
+      if (window.HCrewStory6 && HCrewStory6.erezFace) add(HCrewStory6.erezFace());   // Erez's portrait for the fight chips and the subtitle box
       jobs.push((async () => {
         try {
           if (window.HLAKit && HLAKit.load) await HLAKit.load(H);

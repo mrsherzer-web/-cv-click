@@ -46,7 +46,7 @@
     c7_hp: ['בריאות', 'HEALTH'], c7_st: ['כוח', 'STAMINA'], c7_t_ctr: ['מכת נגד!', 'Counter!'], c7_t_ctrS: ['עכשיו!', 'Now!'], c7_t_gb: ['החסימה נשברה', 'Guard broken'],
     c7_f_brawl: ['הפילו אותך', 'They put you down'], c7_f_brawlS: ['אל תקבל את הכול: כשמופיע ! מתחמקים או חוסמים, ואז מחזירים.', 'Do not take it all: on ! dodge or block, then hit back.'],
     // driving and fighting help
-    c7_h_drive: ['WASD נהיגה · רווח בלם יד', 'WASD drive · Space handbrake'], c7_h_driveT: ['מקל שמאל נהיגה', 'Left stick drives'],
+    c7_h_drive: ['WASD נהיגה · רווח בלם יד · V מצלמה', 'WASD drive · Space handbrake · V camera'], c7_h_driveT: ['מקל שמאל נהיגה', 'Left stick drives'],
     c7_h_walk: ['WASD הליכה · חצים או גרירה מסתכלים', 'WASD walk · arrows or a drag look around'], c7_h_walkT: ['מקל שמאל הליכה · גרירה מימין מסתכלת', 'Left stick walks · a drag on the right looks around'],
     c7_car: ['הרכב', 'CAR'], c7_f_car: ['הרכב גמור', 'The car is done'], c7_f_carS: ['פחות קירות, פחות נגיחות. נוסעים חכם ומנסים שוב.', 'Fewer walls, fewer rams. Drive smart and try again.'],
     c7_f_caught: ['עצרו אתכם', 'You got stopped'], c7_f_caughtS: ['אל תעמדו במקום כשמישהו צמוד אליכם.', 'Do not stand still with somebody on your bumper.'],

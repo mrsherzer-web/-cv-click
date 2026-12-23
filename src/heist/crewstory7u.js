@@ -18,6 +18,7 @@
     #c7-ui .c7card { position:absolute; left:6%; bottom:21%; opacity:0; transform:translateY(10px); transition:opacity .6s, transform .6s; text-shadow:0 2px 14px rgba(0,0,0,.85); }
     [dir="rtl"] #c7-ui .c7card { left:auto; right:6%; text-align:right; }
     #c7-ui .c7card.on { opacity:1; transform:none; }
+    #c7-ui:not(.touch) .c7card.up { bottom:37%; }   /* over a gunfight's or a drive's HUD: clear of the weapon panel, the round map and the speed in the corners (set in tick) */
     #c7-ui.touch .c7card { bottom:auto; top:27%; } #c7-ui.touch .c7card b { font-size:28px; } #c7-ui.touch .c7card strong { font-size:44px; }
     #c7-ui .c7card b { display:block; font:400 34px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:5px; color:#ffc94a; }
     #c7-ui .c7card strong { display:block; font:400 54px/1.1 'Secular One','Bebas Neue',sans-serif; margin-top:2px; }

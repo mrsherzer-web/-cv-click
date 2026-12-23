@@ -1498,7 +1498,7 @@
     if (HRide.mapExtra) { try { HRide.mapExtra(g, { x: c.x, z: c.z, ct, st, k, sz, blip }); } catch (e) {} }   // (stage 7) a caller's own line and dot: the map screen's mark
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(sz / 2, sz / 2 - 8); g.lineTo(sz / 2 + 5.5, sz / 2 + 6); g.lineTo(sz / 2, sz / 2 + 3); g.lineTo(sz / 2 - 5.5, sz / 2 + 6); g.closePath(); g.fill();
   }
-  const NAMES = { yoav: ['יואב', 'Yoav'], hadar: ['הדר', 'Hadar'], ido: ['עידו', 'Ido'], gefen: ['גפן', 'Gefen'], nehorai: ['נהוראי', 'Nehorai'], dolev: ['דולב', 'Dolev'], sunny: ['סאני', 'Sunny'] };
+  const NAMES = { yoav: ['יואב', 'Yoav'], hadar: ['הדר', 'Hadar'], ido: ['עידו', 'Ido'], gefen: ['גפן', 'Gefen'], nehorai: ['נהוראי', 'Nehorai'], dolev: ['דולב', 'Dolev'], sunny: ['סאני', 'Sunny'], erez: ['ארז', 'Erez'] };
   function nameOf(id) { const n = NAMES[id]; if (!n) return id || ''; return EN() ? n[1] : n[0]; }
 
   /* ================================================================ sound: our engine and tyres, the radio / the score, the bed */
