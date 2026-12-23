@@ -161,14 +161,15 @@ diffuseColor.rgb *= ilS * uGain;
     ch => { ch.terr = meshTerr(G.terrain(ch.ox, ch.oz, 4, 33, 0), terrMatFor(0, ch.ox + 64, ch.oz + 64), ch.ox, ch.oz, TS); },
     ch => { const r = G.roads(ch.ox, ch.oz, TS, 0); ch.road = meshMB(r.road, V.mats.road0, ch.ox, ch.oz, TS); ch.pave = meshMB(r.pave, V.mats.pave, ch.ox, ch.oz, TS); },
     ch => { drop(ch.bld); const b = G.buildings(ch.ox, ch.oz, TS, 0); ch.bld = meshMB(b.wall, V.mats.wall0, ch.ox, ch.oz, TS); if (ch.bld) { ch.bld.castShadow = Q().cast; ch.bld.visible = ch.on; } ch.pv = V.packV; },
-    ch => { ch.trees = G.trees(ch.ox, ch.oz, TS, Q().tstep); V.treeDirty = true; }];
+    ch => { ch.trees = G.trees(ch.ox, ch.oz, TS, Q().tstep); V.treeDirty = true;
+      if (HIL.kitChunk) { try { HIL.kitDrop(ch.sign); ch.sign = null; const k = HIL.kitChunk(ch.ox, ch.oz); ch.props = k.props; if (k.mesh) { k.mesh.visible = ch.on; V.scene.add(k.mesh); ch.sign = k.mesh; } } catch (e) { if (!V.kitErr) { V.kitErr = true; console.error('HIL kit chunk', e); } } } }];
   const STEP1 = [
     ch => { ch.terr = meshTerr(G.terrain(ch.ox, ch.oz, 16, 33, 1), terrMatFor(1, ch.ox + 256, ch.oz + 256), ch.ox, ch.oz, MS); },
     ch => { const r = G.roads(ch.ox, ch.oz, MS, 1); ch.road = meshMB(r.road, V.mats.road1, ch.ox, ch.oz, MS); },
     ch => { drop(ch.bld); const b = G.buildings(ch.ox, ch.oz, MS, 1); ch.bld = meshMB(b.wall, V.mats.wall1, ch.ox, ch.oz, MS, 2); if (ch.bld) ch.bld.visible = ch.on; ch.pv = V.packV; }];
-  function newChunk(lv, ci, cj) { const s = lv ? MS : TS; return { lv, ci, cj, ox: ci * s, oz: cj * s, s: 0, n: lv ? 3 : 4, ok: false, on: false, dead: false, terr: null, road: null, pave: null, bld: null, trees: null, pv: -1 }; }
-  function dropChunk(ch) { ch.dead = true; drop(ch.terr); drop(ch.road); drop(ch.pave); drop(ch.bld); ch.terr = ch.road = ch.pave = ch.bld = null; if (ch.trees && ch.trees.length) V.treeDirty = true; ch.trees = null; }
-  function show(ch, on) { if (ch.on === on) return; ch.on = on; if (ch.terr) ch.terr.visible = on; if (ch.road) ch.road.visible = on; if (ch.pave) ch.pave.visible = on; if (ch.bld) ch.bld.visible = on; }
+  function newChunk(lv, ci, cj) { const s = lv ? MS : TS; return { lv, ci, cj, ox: ci * s, oz: cj * s, s: 0, n: lv ? 3 : 4, ok: false, on: false, dead: false, terr: null, road: null, pave: null, bld: null, trees: null, props: null, sign: null, pv: -1 }; }
+  function dropChunk(ch) { ch.dead = true; drop(ch.terr); drop(ch.road); drop(ch.pave); drop(ch.bld); ch.terr = ch.road = ch.pave = ch.bld = null; if ((ch.trees && ch.trees.length) || (ch.props && ch.props.length)) V.treeDirty = true; ch.trees = ch.props = null; if (ch.sign) { HIL.kitDrop(ch.sign); ch.sign = null; } }
+  function show(ch, on) { if (ch.on === on) return; ch.on = on; if (ch.terr) ch.terr.visible = on; if (ch.road) ch.road.visible = on; if (ch.pave) ch.pave.visible = on; if (ch.bld) ch.bld.visible = on; if (ch.sign) ch.sign.visible = on; }
   function plan(lv, ci, cj) {
     const M = lv ? V.c1 : V.c0, r = (lv ? Q().r1 : Q().r0) + 1;
     for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const k = key(ci + di, cj + dj); if (!M.has(k)) M.set(k, newChunk(lv, ci + di, cj + dj)); }
@@ -241,16 +242,29 @@ diffuseColor.rgb *= ilS * uGain;
     else { blob(0, 0.55, 0, 1.1, 0.8, 1.0, '#5d6b3c', 5, 3, 0.05); blob(0.6, 0.4, 0.3, 0.7, 0.55, 0.7, '#77804c', 5, 2, 0.05); }
     return g.build();
   }
-  function buildTrees() { const cap = Q().trees, mat = K.mat.leaf, grp = new T.Group(); grp.name = 'il-trees'; V.scene.add(grp); V.pools = { grp, im: [], n: new Int32Array(8) };
-    for (let k = 0; k < 8; k++) { const im = new T.InstancedMesh(treeGeo(k), mat, k === 0 || k === 7 ? cap : Math.ceil(cap * 0.6)); im.instanceColor = new T.BufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3); im.count = 0; im.frustumCulled = false; im.castShadow = V.q === 'high'; im.receiveShadow = false; im.userData.rlSkip = true; if (mat.userData.lkDepth) im.customDepthMaterial = mat.userData.lkDepth; grp.add(im); V.pools.im.push(im); } }
-  const _M = { m: null, q: null, s: null, p: null, c: null, up: null };
+  function buildTrees() { const cap = Q().trees, mat = K.mat.leaf, grp = new T.Group(); grp.name = 'il-trees'; V.scene.add(grp); const kk = HIL.kitKinds || []; V.pools = { grp, im: [], n: new Int32Array(8 + kk.length), lamp: -1, glow: null, gn: 0 };
+    const mk = (geo, m, count, cast) => { const im = new T.InstancedMesh(geo, m, count); im.instanceColor = new T.BufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = false; im.userData.rlSkip = true; if (m.userData.lkDepth) im.customDepthMaterial = m.userData.lkDepth; grp.add(im); return im; };
+    for (let k = 0; k < 8; k++) V.pools.im.push(mk(treeGeo(k), mat, k === 0 || k === 7 ? cap : Math.ceil(cap * 0.6), V.q === 'high'));
+    kk.forEach((kd, i) => { V.pools.im.push(mk(kd.geo(K), K.mat.paint, kd.cap[V.q] || kd.cap.med, V.q === 'high' && kd.name !== 'lamp' && kd.name !== 'signal')); if (kd.name === 'lamp') V.pools.lamp = 8 + i; });
+    // the light a street lamp throws on the road (not on the low setting: it is a lot of blended area)
+    if (V.pools.lamp >= 0 && V.q !== 'low' && K.mat.pool) { const g = new T.BufferGeometry(), Rr = 9.5, c = new T.Color('#ffd9a0').convertSRGBToLinear().multiplyScalar(0.55);
+      g.setAttribute('position', new T.Float32BufferAttribute([-Rr, 0, -Rr, -Rr, 0, Rr, Rr, 0, Rr, Rr, 0, -Rr], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2)); g.setAttribute('color', new T.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      const im = new T.InstancedMesh(g, K.mat.pool, V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } }
+  const _M = { m: null, q: null, s: null, p: null, c: null, up: null, q2: null, e: null };
   function fillTrees() {
-    const P = V.pools; if (!P) return; if (!_M.m) { _M.m = new T.Matrix4(); _M.q = new T.Quaternion(); _M.s = new T.Vector3(); _M.p = new T.Vector3(); _M.c = new T.Color(); _M.up = new T.Vector3(0, 1, 0); }
-    const ax = V.c0i * TS, az = V.c0j * TS; P.grp.position.set(ax, 0, az); P.grp.updateMatrixWorld(true); P.n.fill(0); let total = 0;
+    const P = V.pools; if (!P) return; if (!_M.m) { _M.m = new T.Matrix4(); _M.q = new T.Quaternion(); _M.s = new T.Vector3(); _M.p = new T.Vector3(); _M.c = new T.Color(); _M.up = new T.Vector3(0, 1, 0); _M.q2 = new T.Quaternion(); _M.e = new T.Euler(0, 0, 0, 'YXZ'); }
+    const ax = V.c0i * TS, az = V.c0j * TS; P.grp.position.set(ax, 0, az); P.grp.updateMatrixWorld(true); P.n.fill(0); P.gn = 0; let total = 0;
     for (const ch of V.c0.values()) if (ch.on && ch.trees) total += ch.trees.length / 7; const thin = total > Q().trees ? Q().trees / total : 1;
-    for (const ch of V.c0.values()) { if (!ch.on || !ch.trees) continue; const t = ch.trees; for (let i = 0; i < t.length; i += 7) { if (thin < 1 && G.rnd(Math.round(t[i] * 3), Math.round(t[i + 2] * 3), 21) > thin) continue; const k = t[i + 3] | 0, im = P.im[k], n = P.n[k]; if (n >= im.instanceMatrix.count) continue;
-        const sc = t[i + 4], tint = t[i + 6]; _M.p.set(t[i] - ax, t[i + 1], t[i + 2] - az); _M.q.setFromAxisAngle(_M.up, t[i + 5]); _M.s.set(sc, sc * (0.9 + 0.2 * tint), sc); _M.m.compose(_M.p, _M.q, _M.s); im.setMatrixAt(n, _M.m); _M.c.setRGB(tint, tint * (0.96 + 0.08 * ((k * 7 + n) % 5) / 5), tint * 0.94); im.setColorAt(n, _M.c); P.n[k] = n + 1; } }
-    for (let k = 0; k < 8; k++) { const im = P.im[k]; im.count = P.n[k]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.visible = P.n[k] > 0; }
+    for (const ch of V.c0.values()) { if (!ch.on) continue;
+      for (let pass = 0; pass < 2; pass++) { const t = pass ? ch.props : ch.trees; if (!t) continue; for (let i = 0; i < t.length; i += 7) { const k = t[i + 3] | 0; if (k < 8 && thin < 1 && G.rnd(Math.round(t[i] * 3), Math.round(t[i + 2] * 3), 21) > thin) continue; const im = P.im[k], n = P.n[k]; if (!im || n >= im.instanceMatrix.count) continue;
+          const sc = t[i + 4], tint = t[i + 6]; _M.p.set(t[i] - ax, t[i + 1], t[i + 2] - az); _M.q.setFromAxisAngle(_M.up, t[i + 5]);
+          if (k < 8) { _M.s.set(sc, sc * (0.9 + 0.2 * tint), sc); _M.m.compose(_M.p, _M.q, _M.s); im.setMatrixAt(n, _M.m); _M.c.setRGB(tint, tint * (0.96 + 0.08 * ((k * 7 + n) % 5) / 5), tint * 0.94); im.setColorAt(n, _M.c); }
+          else { _M.s.set(sc, sc, sc); _M.m.compose(_M.p, _M.q, _M.s); im.setMatrixAt(n, _M.m);
+            // a lamp's pool of light lies on the road beside it, tilted to the street's slope (kept in the record's last number)
+            if (k === P.lamp && P.glow && P.gn < P.glow.instanceMatrix.count) { const th = t[i + 5], sl = tint - 1; _M.e.set(0, th, Math.atan(sl)); _M.q2.setFromEuler(_M.e); _M.p.set(t[i] - ax + Math.sin(th) * 1.5, t[i + 1] - 0.07, t[i + 2] - az + Math.cos(th) * 1.5); _M.s.set(1, 1, 1); _M.m.compose(_M.p, _M.q2, _M.s); P.glow.setMatrixAt(P.gn++, _M.m); } }
+          P.n[k] = n + 1; } } }
+    for (let k = 0; k < P.im.length; k++) { const im = P.im[k]; im.count = P.n[k]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.visible = P.n[k] > 0; }
+    if (P.glow) { P.glow.count = P.gn; P.glow.instanceMatrix.needsUpdate = true; }
     V.treeDirty = false; V.treeT = V.t;
   }
 
@@ -270,6 +284,8 @@ diffuseColor.rgb *= ilS * uGain;
     stream(fx, fz, V.rv0 < 1 ? 14 : Q().budget);
     V.regT -= dt; if (V.regT <= 0) { V.regT = 0.5; regionsNear(fx, fz, 2600); }
     if (V.treeDirty && V.t - V.treeT > 0.3) fillTrees();
+    if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
+    if (HIL.plates && V.t < 40 && V.t - (V.plT || 0) > 4) { V.plT = V.t; HIL.plates(true); }      // (the kit draws its sign sheet again when its pictures arrive)
     if (V.tex.sea) { V.tex.sea.offset.x = (V.t * 0.004) % 1; V.tex.sea.offset.y = (V.t * 0.0017) % 1; }
     if (V.meanT >= 0) { V.meanT -= dt; if (V.meanT <= 0) { V.meanT = 1; try { const cv = V.mats.road0.map && V.mats.road0.map.userData && V.mats.road0.map.userData.cv; if (cv) { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 765, 2.2); s /= 64; if (s > 0.02) { V.U.uMean.value = s; V.meanT = -1; } } else V.meanT = -1; } catch (e) { V.meanT = -1; } } }
   }
@@ -277,7 +293,7 @@ diffuseColor.rgb *= ilS * uGain;
   function warm(x, z) { return regionsNear(x, z, 2600).then(() => new Promise(res => { const t0 = performance.now(), step = () => { if (!V.scene) { res(false); return; } stream(x, z, 24); if (complete() || performance.now() - t0 > 20000) { if (V.treeDirty) fillTrees(); res(complete()); } else setTimeout(step, 0); }; step(); })); }
   function makeWorld(look) {
     const E = D.idx.ext;
-    return V.world = { scene: V.scene, view: { near: 1, far: FAR }, il: true, look, lm: {}, bounds: { minX: E[0], minZ: E[1], maxX: E[2], maxZ: E[3] }, H: V.H, q: V.q,
+    return V.world = { scene: V.scene, view: { near: 1, far: FAR }, il: true, look, lm: {}, mapS: [720 / 68000, 1.4], bounds: { minX: E[0], minZ: E[1], maxX: E[2], maxZ: E[3] }, H: V.H, q: V.q,
       roads: { nodes: [], edges: [], route(ax, az, bx, bz, o) { const r = HIL.route(ax, az, bx, bz, o); return r ? r.pts : null; }, nearest(x, z, o) { return HIL.nearest(x, z, o); } },
       ground(x, z, y) { return HIL.ground(x, z, y); }, solids(x, z, r, out) { return HIL.solids(x, z, r, out); }, ray(o, d, max) { return HIL.ray(o, d, max); },
       minimap(ctx, m) { if (HIL.minimap) HIL.minimap(ctx, m); }, atlas(ctx, m) { return HIL.atlas ? HIL.atlas(ctx, m) : false; },

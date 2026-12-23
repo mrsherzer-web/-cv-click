@@ -50,7 +50,7 @@
 
   Object.assign(S7, {
     /* ---- can a map open right now? */
-    mapWorld() { const R = window.HRide; if (R && R.active) { const W = R.debug().world; return W && W.la && W.minimap && W.roads ? W : null; } return this.step === 'world' ? this.world() : null; },
+    mapWorld() { const R = window.HRide; if (R && R.active) { const W = R.debug().world; return W && (W.la || W.il) && W.minimap && W.roads ? W : null; } return this.step === 'world' || this.mapFoot ? this.world() : null; },
     mapCan() {
       const H = this.H; if (!this.active || !H || H.paused || this.failing || this.contOn || this.chO) return false;
       if (H.state !== 'interior' || (window.HHud && HHud.cutActive && HHud.cutActive()) || (window.HHack && HHack.active)) return false;
@@ -60,7 +60,7 @@
       const R = window.HRide; if (R && R.active) { const RS = R.debug(); if (RS.mode !== 'cruise' || RS.finished || RS.dead || (RS.frozen && !api)) return false; } else if (!api) return false;
       return true;
     },
-    mapMe() { const c = this.car(); if (c) return { x: c.x, z: c.z, h: c.h }; const b = this.BASE; return { x: b.x, z: b.z, h: null }; },
+    mapMe() { const c = this.car(); if (c) return { x: c.x, z: c.z, h: c.h }; if (this.mapFoot) { const f = this.mapFoot(); if (f) return f; } const b = this.BASE; return { x: b.x, z: b.z, h: null }; },
     mapDist(d) { return d >= 950 ? t('c7_m_km', { n: (d / 1000).toFixed(1) }) : t('c7_m_m', { n: Math.max(10, Math.round(d / 10) * 10) }); },
     // the streets' own way from a to b: [[x, z], ...] with both ends on it
     mapRoute(W, a, b) {
@@ -72,6 +72,7 @@
     mapLen(L) { let d = 0; for (let i = 1; i < L.length; i++) d += hyp(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); return d; },
     // the nearest point of a street or a boulevard
     mapSnap(W, x, z) {
+      if (W.il) { const n = HIL.nearest(x, z, { drive: true }); return n ? { x: n.x, z: n.z, d: n.d } : { x, z, d: 1e9 }; }
       let bd = 1e18, bx = x, bz = z; const N = W.roads.nodes;
       for (const e of W.roads.edges) { if (e.kind !== 'street' && e.kind !== 'boulevard') continue; const a = N[e.a], b = N[e.b], dx = b.x - a.x, dz = b.z - a.z, u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = a.x + dx * u, pz = a.z + dz * u, d = (px - x) * (px - x) + (pz - z) * (pz - z); if (d < bd) { bd = d; bx = px; bz = pz; } }
       return { x: bx, z: bz, d: Math.sqrt(bd) };
@@ -107,8 +108,8 @@
       M.loop = () => { if (!M.on) return; M.raf = requestAnimationFrame(M.loop); const Hh = this.H; if (!this.active || !Hh || !Hh.paused) { this.mapClose(true); return; } M.f++; if (M.dirty || M.f % 3 === 0) { M.dirty = false; try { this.mapDraw(); } catch (e) { console.error(e); } } };
       return M;
     },
-    mapClamp() { const M = this.map, B = M.W.bounds; M.s = clamp(M.s, SMIN, SMAX); M.x = clamp(M.x, B.minX, B.maxX); M.z = clamp(M.z, B.minZ, B.maxZ); },
-    mapZoom(px, py, f) { const M = this.map; if (!M || !M.on) return; const wx = M.x + (px - 640) / M.s, wz = M.z + (py - 360) / M.s; M.s = clamp(M.s * f, SMIN, SMAX); M.x = wx - (px - 640) / M.s; M.z = wz - (py - 360) / M.s; this.mapClamp(); M.dirty = true; },
+    mapClamp() { const M = this.map, B = M.W.bounds; M.s = clamp(M.s, M.W.mapS ? M.W.mapS[0] : SMIN, M.W.mapS ? M.W.mapS[1] : SMAX); M.x = clamp(M.x, B.minX, B.maxX); M.z = clamp(M.z, B.minZ, B.maxZ); },
+    mapZoom(px, py, f) { const M = this.map; if (!M || !M.on) return; const wx = M.x + (px - 640) / M.s, wz = M.z + (py - 360) / M.s; M.s = clamp(M.s * f, M.W.mapS ? M.W.mapS[0] : SMIN, M.W.mapS ? M.W.mapS[1] : SMAX); M.x = wx - (px - 640) / M.s; M.z = wz - (py - 360) / M.s; this.mapClamp(); M.dirty = true; },
     mapSay(text, bad) { const M = this.map; if (!M) return; M.info.textContent = text || ''; M.info.classList.toggle('bad', !!bad); },
 
     mapOpen() {
@@ -120,9 +121,9 @@
       // the mission's own goal and line, as the ride has them
       M.goal = null; M.path = null; const R = window.HRide; if (!api && R && R.active) { const RS = R.debug(); if (!RS.noGoal && RS.goalMk) M.goal = { x: RS.goalMk.x, z: RS.goalMk.z, n: RS.goalLabel || t('c7_m_goal') }; const Pp = RS.cline; if (!RS.noGoal && Pp && Pp.n > 1) { const L = [[me.x, me.z]]; for (let i = 0; i < Pp.n; i++) if (Pp.s[i] > (RS.pathS || 0) + 4) L.push([Pp.x[i], Pp.z[i]]); M.path = L; } }
       // frame the way when there is one
-      const far = M.cur.id ? this.mapSpot(M.cur) : M.goal; if (far) { const dx = Math.abs(far.x - me.x), dz = Math.abs(far.z - me.z); M.s = clamp(Math.min(900 / (dx + 300), 480 / (dz + 300)), 0.16, 0.42); M.x = (far.x + me.x) / 2; M.z = (far.z + me.z) / 2; }
+      const far = M.cur.id ? this.mapSpot(M.cur) : M.goal; if (far) { const dx = Math.abs(far.x - me.x), dz = Math.abs(far.z - me.z); M.s = clamp(Math.min(900 / (dx + 300), 480 / (dz + 300)), W.mapS ? W.mapS[0] : 0.16, 0.42); M.x = (far.x + me.x) / 2; M.z = (far.z + me.z) / 2; }
       this.mapClamp();
-      M.tt.textContent = t('c7_m_t'); M.th.textContent = t(Input.touchMode ? 'c7_m_hT' : 'c7_m_h'); for (const id in M.btn) { const b = M.btn[id]; b.lastChild.textContent = b._lab ? t(b._lab) : ''; }
+      M.tt.textContent = t(W.il && I18N.he.c8_m_t ? 'c8_m_t' : 'c7_m_t'); M.th.textContent = t(Input.touchMode ? 'c7_m_hT' : 'c7_m_h'); for (const id in M.btn) { const b = M.btn[id]; b.lastChild.textContent = b._lab ? t(b._lab) : ''; }
       M.paused = true; H.paused = true; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} try { if (window.HAudio) HAudio.duck(true); } catch (e) {}
       M.render0 = H.render; H.render = function () {};
       M.t0 = performance.now(); clearTimeout(M.outT); M.el.classList.remove('out'); M.el.classList.add('on'); this.mapSize(); this.mapSel(); M.dirty = true; M.raf = requestAnimationFrame(M.loop); this.sfx('ui'); return true;
@@ -183,7 +184,7 @@
       { const cr = M.cv.getBoundingClientRect(), kk = cr.width ? w / cr.width : 1, rtl = RTL(); for (const sel of ['.top b', '.top span', '.side', '.info']) { const e = M.el.querySelector(sel), r = e ? e.getBoundingClientRect() : null; if (r && r.width > 1 && r.height > 1) boxes.push([(r.left - cr.left) * kk - 8, (r.top - cr.top) * kk - 5, (r.right - cr.left) * kk + 8, (r.bottom - cr.top) * kk + 5]); }
         boxes.push(rtl ? [w - 204 * u, h - 46 * u, w, h] : [0, h - 46 * u, 204 * u, h], rtl ? [w - 46 * u, h - 98 * u, w, h - 46 * u] : [0, h - 98 * u, 46 * u, h - 46 * u]); }
       // the districts: the faintest words, and the first to go when something else needs the room
-      for (const a of AREAS) lab(9, t(a[0]), X(a[1]), Z(a[2]), 0, 17 * u, '#e9eef2', { drop: true, fix: true, alpha: clamp(1.25 - s * 1.6, 0.3, 0.8), sp: RTL() ? 0 : 3 * u });
+      for (const a of (W.il ? [] : AREAS)) lab(9, t(a[0]), X(a[1]), Z(a[2]), 0, 17 * u, '#e9eef2', { drop: true, fix: true, alpha: clamp(1.25 - s * 1.6, 0.3, 0.8), sp: RTL() ? 0 : 3 * u });
       const api = this.mapApi, me = this.mapMe(), cur = M.cur, pulse = 0.5 + 0.5 * Math.sin(tm * 4.2);
       // the lines: the mission's own in yellow and the mark's in pink; in the open city the chosen place's in yellow
       if (!api) line(M.path, GOLD, 4.5 * u); line(M.line, api ? GOLD : PINK, 4.5 * u);
