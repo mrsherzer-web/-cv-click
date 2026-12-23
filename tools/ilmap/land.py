@@ -1,0 +1,62 @@
+"""What covers the ground: one class per cell, for the whole map (30 m, the grid of the heights) and for every region (10 m).
+
+Usage: python land.py <work folder> <assets/il folder>     -> il_land.bin (run-length coded) and work/land_<name>.npy
+"""
+import sys, os, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np, scipy.ndimage as ndi
+from PIL import Image, ImageDraw
+import geo, dem, pack
+from regions import REGIONS
+
+CLASSES = ['open', 'crop', 'grass', 'scrub', 'forest', 'orchard', 'residential', 'industrial', 'water', 'sea', 'sand', 'park', 'construction', 'paved', 'cemetery', 'pitch']
+C = {k: i for i, k in enumerate(CLASSES)}
+COVER = {'crop': 'crop', 'grass': 'grass', 'shrub': 'scrub', 'forest': 'forest', 'urban': 'residential', 'barren': 'open', 'wetland': 'grass'}
+USE = {'farmland': 'crop', 'meadow': 'grass', 'orchard': 'orchard', 'vineyard': 'orchard', 'plant_nursery': 'orchard', 'residential': 'residential', 'industrial': 'industrial', 'commercial': 'industrial', 'retail': 'industrial', 'farmyard': 'industrial',
+       'park': 'park', 'garden': 'park', 'village_green': 'park', 'dog_park': 'park', 'construction': 'construction', 'brownfield': 'construction', 'cemetery': 'cemetery', 'pitch': 'pitch', 'track': 'pitch', 'playground': 'park',
+       'greenhouse_horticulture': 'crop', 'school': 'residential', 'kindergarten': 'residential', 'grass': 'grass', 'pedestrian': 'paved', 'plaza': 'paved', 'flowerbed': 'park'}
+LAND = {'forest': 'forest', 'wood': 'forest', 'scrub': 'scrub', 'heath': 'scrub', 'shrubbery': 'scrub', 'sand': 'sand', 'beach': 'sand', 'grassland': 'grass', 'grass': 'grass', 'meadow': 'grass', 'bare_rock': 'open', 'scree': 'open'}
+
+def layers():
+    out = []
+    t = geo.table('land_cover', columns=['subtype', 'geometry', 'bbox']); out.append((geo.project(geo.geoms(t)), [COVER.get(s) for s in t.column('subtype').to_pylist()]))
+    t = geo.table('land_use', columns=['class', 'geometry', 'bbox']); g = geo.project(geo.geoms(t)); c = [USE.get(s) for s in t.column('class').to_pylist()]
+    order = np.argsort([-x.area for x in g]); out.append(([g[i] for i in order], [c[i] for i in order]))            # big first, so a park inside a residential area stays
+    t = geo.table('land', columns=['class', 'geometry', 'bbox']); out.append((geo.project(geo.geoms(t)), [LAND.get(s) for s in t.column('class').to_pylist()]))
+    t = geo.table('water', columns=['class', 'subtype', 'geometry', 'bbox']); out.append((geo.project(geo.geoms(t)), ['sea' if s in ('sea', 'ocean') else 'water' for s in t.column('class').to_pylist()]))
+    return out
+
+def raster(L, x0, z0, cell, nx, nz, centre):
+    """centre = True: the cells are centred on x0 + i * cell (the grid of the heights)"""
+    im = Image.new('L', (nx, nz), 0); d = ImageDraw.Draw(im); off = 0.5 if centre else 0.0
+    for gs, cs in L:
+        for g, c in zip(gs, cs):
+            if c is None or g.geom_type not in ('Polygon', 'MultiPolygon'): continue
+            b = g.bounds
+            if b[2] < x0 or b[0] > x0 + nx * cell or b[3] < z0 or b[1] > z0 + nz * cell: continue
+            for p in (g.geoms if g.geom_type == 'MultiPolygon' else [g]):
+                d.polygon([((x - x0) / cell + off, (z - z0) / cell + off) for x, z in p.exterior.coords], fill=C[c])
+                for h in p.interiors:
+                    if len(h.coords) > 3 and c in ('forest', 'residential', 'crop'): pass
+    return np.asarray(im, dtype=np.uint8).copy()
+
+def rle(a):
+    f = a.ravel(); ch = np.nonzero(np.diff(f))[0] + 1; st = np.concatenate([[0], ch]); ln = np.diff(np.concatenate([st, [len(f)]])); out = bytearray()
+    for s, n in zip(st.tolist(), ln.tolist()):
+        v = int(f[s])
+        while n > 0: k = min(n, 255); out.append(k); out.append(v); n -= k
+    return np.frombuffer(bytes(out), np.uint8)
+
+def run(work, out):
+    L = layers(); H = np.load(os.path.join(work, 'dem.npy')); nz, nx = H.shape
+    a = raster(L, dem.EXT[0], dem.EXT[1], dem.CELL, nx, nz, True)
+    sea = (H <= 0.02); lab, n = ndi.label(sea); west = set(np.unique(lab[:, 0]).tolist()) - {0}; seam = np.isin(lab, list(west)) & (a != C['sand'])
+    a[seam] = C['sea']; print('whole map: sea %.1f%%' % (100.0 * (a == C['sea']).mean()), {CLASSES[i]: round(100.0 * float((a == i).mean()), 1) for i in range(len(CLASSES)) if (a == i).any()})
+    np.save(os.path.join(work, 'land_all.npy'), a); arrays = {'all': ('u8', rle(a))}; meta = {'v': 1, 'classes': CLASSES, 'all': {'x0': dem.EXT[0], 'z0': dem.EXT[1], 'cell': dem.CELL, 'nx': nx, 'nz': nz}, 'regions': {}}
+    for name, r in REGIONS.items():
+        x0, z0, x1, z1 = r['box']; rx = int(round((x1 - x0) / 10)); rz = int(round((z1 - z0) / 10)); b = raster(L, x0, z0, 10.0, rx, rz, False)
+        np.save(os.path.join(work, 'land_%s.npy' % name), b); arrays[name] = ('u8', rle(b)); meta['regions'][name] = {'x0': x0, 'z0': z0, 'cell': 10.0, 'nx': rx, 'nz': rz}
+    size = pack.write(os.path.join(out, 'il_land.bin'), meta, arrays); print('il_land.bin %.2f MB' % (size / 1e6))
+
+if __name__ == '__main__':
+    run(sys.argv[1], sys.argv[2])

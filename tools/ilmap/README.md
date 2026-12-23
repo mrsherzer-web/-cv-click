@@ -10,4 +10,15 @@ Nothing in this folder is loaded by the game. These are the tools that turn publ
 | `graph.py` | the drivable road graph: every segment cut at its connectors, with class, names, one-way, bridge / tunnel / link, level, surface, speed limit |
 | `view.py` | draws the raw vector data of a box as a plain map (the vector half of the comparison sheets) |
 
+| `regions.py` | the regions kept at 1:1 with every street and building (Katzir, Hadera, ...) and their boxes |
+| `dem.py` | the Copernicus height tiles -> one 30 m grid in the game frame (`il_dem.bin`) |
+| `sat.py` | the Sentinel-2 picture -> the game frame (the reference pictures and the far ground texture) |
+| `roads.py` | road selection, widths, roundabouts, heights smoothed along each road, decks lifted clear of what they cross -> `il_roads.bin` |
+| `bld.py` | building footprints with an ESTIMATED form and height (the data has almost no heights) -> `il_b_<region>.bin` |
+| `land.py` | what covers the ground (forest, crops, built-up, sea ...) -> `il_land.bin` |
+| `poi.py` | localities, named junctions, viewpoints, bus stops, signals, mapped trees -> `il.json`, `il_poi.bin` |
+| `pack.py` | the binary container all the `.bin` files share |
+
+Order: `ovt.py` (download) -> `dem.py` -> `sat.py` -> `roads.py` -> `bld.py` -> `land.py` -> `poi.py`.
+
 Sources, licences and the attribution the game shows are listed in `SOURCES.md`.

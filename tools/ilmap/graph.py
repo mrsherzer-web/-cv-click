@@ -10,6 +10,7 @@ import shapely
 import geo
 
 DRIVE = {'motorway': 0, 'trunk': 1, 'primary': 2, 'secondary': 3, 'tertiary': 4, 'unclassified': 5, 'residential': 5, 'living_street': 6, 'service': 7, 'track': 8, 'unknown': 7}
+FOOT = {'footway': 9, 'path': 9, 'pedestrian': 9, 'cycleway': 9, 'steps': 10}
 SPEED = {'motorway': 110, 'trunk': 90, 'primary': 80, 'secondary': 70, 'tertiary': 50, 'unclassified': 50, 'residential': 40, 'living_street': 20, 'service': 20, 'track': 25, 'unknown': 30}
 
 def flag_ranges(rules, key):
@@ -26,7 +27,8 @@ def rule_at(rules, t, default=None):
         if not b or (b[0] - 1e-9 <= t <= b[1] + 1e-9): return f.get('value')
     return default
 
-def build(box=None, classes=DRIVE, cache=None):
+def build(box=None, classes=DRIVE, cache=None, foot=False):
+    if foot: classes = dict(classes, **FOOT)
     if cache and os.path.exists(cache):
         return pickle.load(open(cache, 'rb'))
     t = geo.table('segment', columns=['id', 'names', 'class', 'subtype', 'subclass', 'road_flags', 'level_rules', 'access_restrictions', 'speed_limits', 'road_surface', 'width_rules', 'destinations', 'connectors', 'geometry', 'bbox'], box=box)
@@ -63,7 +65,7 @@ def build(box=None, classes=DRIVE, cache=None):
             e = {'a': node(a['connector_id'], pa.x, pa.y), 'b': node(b['connector_id'], pb.x, pb.y), 'pts': np.asarray(pts, dtype=np.float64), 'len': s1 - s0, 'cls': r['class'], 'sub': r['subclass'], 'name': nm, 'oneway': oneway, 'closed': closed,
                  'bridge': any(x0 <= tm <= x1 for x0, x1 in flag_ranges(r['road_flags'], 'is_bridge')), 'tunnel': any(x0 <= tm <= x1 for x0, x1 in flag_ranges(r['road_flags'], 'is_tunnel')),
                  'link': any(x0 <= tm <= x1 for x0, x1 in flag_ranges(r['road_flags'], 'is_link')) or r['subclass'] == 'link', 'build': any(x0 <= tm <= x1 for x0, x1 in flag_ranges(r['road_flags'], 'is_under_construction')),
-                 'level': rule_at(r['level_rules'], tm, 0) or 0, 'surface': rule_at(r['road_surface'], tm), 'width': rule_at(r['width_rules'], tm), 'sid': r['id'], 't0': a['at'], 't1': b['at'], 'dest': r['destinations']}
+                 'level': rule_at(r['level_rules'], tm, 0) or 0, 'surface': rule_at(r['road_surface'], tm), 'width': rule_at(r['width_rules'], tm), 'sid': r['id'], 't0': a['at'], 't1': b['at'], 'dest': r['destinations'], 'foot': r['class'] in FOOT}
             sp = None
             for q in r['speed_limits'] or []:
                 bt = q.get('between')
@@ -79,7 +81,7 @@ def adjacency(G, ok=None):
     adj = [[] for _ in range(len(G['nodes']))]
     for i, e in enumerate(G['edges']):
         if ok and not ok(e): continue
-        if e['closed'] or e['build']: continue
+        if e['closed'] or e['build'] or e.get('foot'): continue
         if e['oneway'] >= 0: adj[e['a']].append((e['b'], i, 1))
         if e['oneway'] <= 0: adj[e['b']].append((e['a'], i, -1))
     return adj
