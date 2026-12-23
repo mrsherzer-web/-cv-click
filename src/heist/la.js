@@ -1054,7 +1054,12 @@ else if ( uGnd > 0.5 ) {
   col = mix( col, col * vec3( 0.5, 0.47, 0.43 ), kDt );
   vec3 lawn = mix( vec3( 0.07, 0.125, 0.04 ), vec3( 0.19, 0.17, 0.085 ), smoothstep( 0.42, 0.72, n1.g ) * 0.85 ) * ( 0.8 + 0.4 * n0.r );   // green with dry patches
   col = mix( col, mix( col * vec3( 0.62, 0.72, 0.6 ), lawn, kD ), kLw );
-  col *= 1.0 - 0.18 * kGr;
+  // the park grass (the golf course with it): the bake's green toned down to a mown lawn's, in broad lighter and darker patches, with
+  // drier ground worn into it in places. At every distance, so no ring shows where the photo detail ends. pq: the noise once more, turned
+  // and at 85 m, so that the 34 m patches do not line up into a pattern across a big lawn
+  float pq = texture2D( tNoise, vec2( vW.x * 0.0094 - vW.z * 0.0071, vW.x * 0.0071 + vW.z * 0.0094 ) ).g;
+  vec3 pk = col * vec3( 0.62, 0.62, 0.57 ) * mix( 0.78, 1.15, smoothstep( 0.3, 0.7, n1.r * 0.4 + pq * 0.6 ) ) * ( 0.9 + 0.2 * n2.g );
+  col = mix( col, mix( pk, vec3( 0.17, 0.175, 0.075 ) * ( 0.8 + 0.4 * n0.r ), smoothstep( 0.64, 0.88, n1.g ) * smoothstep( 0.4, 0.6, n0.g ) * 0.3 ), kGr );
   col = mix( col, col * vec3( 0.74, 0.69, 0.6 ) * ( 0.86 + 0.28 * n1.r ), kSd );   // the sand: a warm bright beach, not a white one
   if ( kWd > 0.003 ) col = mix( col, laWild( vW, s0 + vec3( 0.03, 0.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ), n1.rgb, n0.g, ( 1.0 - smoothstep( 12.0, 55.0, dist ) ) * uGnd ) * ( 0.78 + 0.44 * n0.r ), kWd * smoothstep( 1500.0, 300.0, dist ) );
   if ( kD > 0.0 ) {
