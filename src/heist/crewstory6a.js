@@ -71,7 +71,7 @@
       };
       // a floor slab people walk on (its top at y), drawn 0.3 thick
       A.slab = (x0, z0, x1, z1, y, color, o) => { o = o || {}; sp.floor(x0, z0, x1, z1, y, y, undefined, { mat: o.smat || 'concrete', tag: o.tag }); if (color !== null) this.box(Math.abs(x1 - x0), 0.3, Math.abs(z1 - z0), 0, (x0 + x1) / 2, y - 0.3, (z0 + z1) / 2, { mat: mat(color === undefined ? 0xc9c5bb : color, o) }); };
-      // a ramp (stairs): from y0 at the low end to y1 along axis 'x' | 'z'
+      // a ramp (stairs) along axis 'x' | 'z': y0 at its (x0, z0) end, y1 at its (x1, z1) end. Its top end has to touch the floor it leads to
       A.ramp = (x0, z0, x1, z1, y0, y1, ax, color) => {
         sp.floor(x0, z0, x1, z1, y0, y1, ax, { mat: 'wood' });
         const n = 12, T2 = this.H.T; for (let i = 0; i < n; i++) { const k0 = i / n, k1 = (i + 1) / n, yy = lerp(y0, y1, k1); if (ax === 'x') this.box(Math.abs(x1 - x0) / n, 0.16, Math.abs(z1 - z0), 0, lerp(x0, x1, (k0 + k1) / 2), yy - 0.16, (z0 + z1) / 2, { mat: mat(color || 0x8a6a48) }); else this.box(Math.abs(x1 - x0), 0.16, Math.abs(z1 - z0) / n, 0, (x0 + x1) / 2, yy - 0.16, lerp(z0, z1, (k0 + k1) / 2), { mat: mat(color || 0x8a6a48) }); }
