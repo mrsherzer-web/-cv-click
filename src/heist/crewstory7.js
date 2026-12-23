@@ -35,11 +35,16 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 
+  // the tables of one chapter. Stage 7 is the first; a later chapter (crewstory8*.js) adds its own with S7.chapterAdd and is chosen
+  // in begin() by the story the game was started with. FREE: steps where nothing is in progress (no checkpoint is written there).
+  const CH7 = { n: 7, KEY_CP, KEY_DONE, CP_STEP, CPS, SCENE, EXTRA, FIRST: 'open', HOME: 'world', FREE: { world: 1 }, PRE: 'c7_', choice: true };
   const S7 = {
     active: false, H: null, step: null, cp: null, run: 0, jobs: [], save: null, playT: 0, clockT: 0, mod: null, $: null,
-    T: { fast: false, bot: false, god: false }, CPS, CP_STEP, IDS, SCENE, STEPS: {}, clamp, lerp, ease,
+    T: { fast: false, bot: false, god: false }, CPS, CP_STEP, IDS, SCENE, STEPS: {}, clamp, lerp, ease, CH: CH7, CHS: { 7: CH7 },
     def(name, fn) { this.STEPS[name] = fn; },
-    tip() { const k = 'c7_tip' + (1 + Math.floor(Math.random() * 3)); return t(Input.touchMode && I18N.he[k + 'T'] ? k + 'T' : k); },
+    chapterAdd(C) { C.CPS = Object.keys(C.CP_STEP); this.CHS[C.n] = C; return C; },
+    chapterSet(n) { const C = this.CHS[n] || CH7; this.CH = C; this.CPS = C.CPS; this.CP_STEP = C.CP_STEP; this.SCENE = C.SCENE; return C; },
+    tip(n) { const pre = (this.CHS[n] || CH7).PRE, k = pre + 'tip' + (1 + Math.floor(Math.random() * 3)); return t(Input.touchMode && I18N.he[k + 'T'] ? k + 'T' : I18N.he[k] ? k : 'c7_tip1'); },
 
     /* ======================================================================= lifecycle */
     preload(H, prog) {
@@ -61,6 +66,7 @@
     },
     begin(H, free) {
       this.stop();
+      this.chapterSet(H.opts && H.opts.story === 'crew8' && this.CHS[8] ? 8 : 7);
       this.txSwap = {}; for (const l of ['he', 'en']) if (I18N[l] && I18N[l].c7_abd_ido) { this.txSwap[l] = I18N[l].gn_abd_ido; I18N[l].gn_abd_ido = I18N[l].c7_abd_ido; }   // worded for this stage only; stop() puts the fight's own wording back
       this.H = H; this.active = true; this.run++;
       this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.failing = false; this.skipFn = null; this.ended = false;
@@ -82,14 +88,15 @@
       this.black(); HHud.fade(1, 0);
       this.syncT();
       const want = H.opts && H.opts.cp, saved = this.load();
+      const CPS = this.CPS, CP_STEP = this.CP_STEP, CH = this.CH;
       if (want && (CPS.indexOf(want) >= 0 || this.STEPS[want])) {
         this.setSave(saved || this.fresh()); if (H.opts.choice === 'A' || H.opts.choice === 'B') this.save.choice = H.opts.choice; if (H.opts.flags) Object.assign(this.save.flags, H.opts.flags);
         this.go(CP_STEP[want] || want); return;
       }
       // the story was finished and nothing is in progress: the base, as the couch scene left it
-      if (free || (this.isDone() && !(saved && saved.cp && CPS.indexOf(saved.cp) > 0))) { this.setSave(saved || this.fresh()); this.go('world'); return; }
+      if (free || (this.isDone() && !(saved && saved.cp && CPS.indexOf(saved.cp) > 0))) { this.setSave(saved || this.fresh()); this.go(CH.HOME); return; }
       if (saved && saved.cp && CPS.indexOf(saved.cp) > 0) { this.setSave(saved); this.contCard(); return; }
-      this.setSave(this.fresh()); this.go('open');
+      this.setSave(this.fresh()); this.go(CH.FIRST);
     },
     stop() {
       const H = this.H;
@@ -130,7 +137,7 @@
     // one line: who = a crew id, a HLAKit.CAST key or one of EXTRA (a chapter-7 speaker: its own name and colour, no portrait). Returns its seconds.
     say(who, key, o) {
       if (!window.HLAKit || !HLAKit.say) return 0; o = Object.assign({}, o || {});
-      if (EXTRA[who]) { o.name = o.name || t(EXTRA[who][0]); o.color = o.color || EXTRA[who][1]; }   // an id outside the cast keeps the name and colour given here (it used to borrow the Director's)
+      { const X = this.CH.EXTRA[who] || EXTRA[who]; if (X) { o.name = o.name || t(X[0]); o.color = o.color || X[1]; } }   // an id outside the cast keeps the name and colour given here (it used to borrow the Director's)
       const tx = t(key), ix = tx.indexOf('\u2069\n(');
       if (ix > 0 && !(o.dur > 0)) o.dur = Math.min(7, Math.max(1.7, 1.75 + Math.max(ix - 1, tx.length - ix - 3) * 0.058));   // a line in English with its translation under it: time to read one of the two, not both
       try { return HLAKit.say(who, tx, o) || 0; } catch (e) { console.error(e); return 0; }
@@ -160,22 +167,23 @@
 
     /* ======================================================================= saves */
     fresh() { return { v: 1, cp: 'open', choice: null, flags: {}, retries: 0, t: 0 }; },
-    load() {
-      const s = ls.get(KEY_CP); if (!s) return null;
+    load(n) {
+      const C = n ? this.CHS[n] : this.CH; if (!C) return null; const s = ls.get(C.KEY_CP); if (!s) return null;
       let o = null; try { o = JSON.parse(s); } catch (e) { return null; }
-      if (!o || typeof o !== 'object' || o.v !== 1 || CPS.indexOf(o.cp) < 0) return null;
+      if (!o || typeof o !== 'object' || o.v !== 1 || C.CPS.indexOf(o.cp) < 0) return null;
       if (o.choice !== 'A' && o.choice !== 'B') o.choice = null;
       if (!o.flags || typeof o.flags !== 'object') o.flags = {};
       o.retries = +o.retries || 0; o.t = +o.t || 0;
       return o;
     },
     setSave(s) { this.save = s; this.baseT = s.t || 0; this.playT = 0; },
-    persist() { if (!this.save || this.step === 'world' || this.ended) return; this.persistT = this.playT; ls.set(KEY_CP, JSON.stringify(this.save)); },
-    done() { let d = null; try { d = JSON.parse(ls.get(KEY_DONE) || 'null'); } catch (e) { d = null; } return d && typeof d === 'object' ? d : {}; },
+    persist() { if (!this.save || this.CH.FREE[this.step] || this.ended) return; this.persistT = this.playT; ls.set(this.CH.KEY_CP, JSON.stringify(this.save)); },
+    done(n) { const C = n ? this.CHS[n] : this.CH; let d = null; try { d = C ? JSON.parse(ls.get(C.KEY_DONE) || 'null') : null; } catch (e) { d = null; } return d && typeof d === 'object' ? d : {}; },
     cpName(s) { return s ? s.cp : ''; },
-    resumeStep(s) { return CP_STEP[s.cp]; },
-    isDone() { const d = this.done(); return !!d.done; },
-    savedLabel() { const s = this.load(); return s && CPS.indexOf(s.cp) > 0 ? t('c7_cp_' + this.cpName(s)) : ''; },
+    resumeStep(s) { return this.CP_STEP[s.cp]; },
+    isDone(n) { const d = this.done(n); return !!d.done; },
+    // the menu asks with a chapter number (7 when none is given): what the card says about a story in progress
+    savedLabel(n) { const C = this.CHS[n || 7]; if (!C) return ''; const s = this.load(C.n); return s && C.CPS.indexOf(s.cp) > 0 ? t(C.PRE + 'cp_' + this.cpName(s)) : ''; },
 
     /* ======================================================================= the step machine */
     onLeave(fn) { this.cleanups.push(fn); },
@@ -198,7 +206,7 @@
       if (!this.active) return;
       this.leave(); this.run++; this.jobs = []; this.failing = false; if (this.$) this.$.fail.classList.remove('on');
       this.step = step;
-      for (const c of CPS) if (CP_STEP[c] === step) { this.cp = c; this.save.cp = c; this.persist(); }
+      for (const c of this.CPS) if (this.CP_STEP[c] === step) { this.cp = c; this.save.cp = c; this.persist(); }
       if (!this.cp) this.cp = this.save.cp;
       const fn = this.STEPS[step]; if (!fn) { console.error('HCrewStory7: no step ' + step); return; }
       try { fn.call(this); } catch (e) { console.error(e); }
@@ -220,12 +228,12 @@
     contCard() {
       const $ = this.$, s = this.save; if (!$) { this.go(this.resumeStep(s)); return; }
       this.black(); this.clearHud(); HHud.fade(0, 0);
-      $.contS.textContent = t('c7_cp_' + this.cpName(s)); $.cont.classList.add('on'); this.contOn = true;
+      $.contS.textContent = t(this.CH.PRE + 'cp_' + this.cpName(s)); if ($.contK) $.contK.textContent = t(this.CH.PRE + 'title'); $.cont.classList.add('on'); this.contOn = true;
       setTimeout(() => { try { if (this.$ && this.contOn) this.$.contY.focus(); } catch (e) {} }, 60);
     },
     cont(yes) {
       if (!this.contOn || !this.$) return; this.contOn = false; this.$.cont.classList.remove('on'); HHud.fade(1, 0);
-      if (yes) this.go(this.resumeStep(this.save)); else { ls.del(KEY_CP); this.setSave(this.fresh()); this.go('open'); }
+      if (yes) this.go(this.resumeStep(this.save)); else { ls.del(this.CH.KEY_CP); this.setSave(this.fresh()); this.go(this.CH.FIRST); }
     },
 
     /* ======================================================================= per frame */
@@ -528,7 +536,7 @@
     },
 
     /* ======================================================================= test hooks */
-    goto(step) { if (!this.active) return; const s = CP_STEP[step] || step; if (!this.STEPS[s]) return; this.contOn = false; if (this.$) this.$.cont.classList.remove('on'); HHud.fade(1, 0); this.go(s); },
+    goto(step) { if (!this.active) return; const s = this.CP_STEP[step] || step; if (!this.STEPS[s]) return; this.contOn = false; if (this.$) this.$.cont.classList.remove('on'); HHud.fade(1, 0); this.go(s); },
     win() { if (this.contOn) { this.cont(true); return; } if (this.failing && this.failGo) { this.failGo(); return; } if (this.winFn) { const f = this.winFn; this.winFn = null; try { f(); } catch (e) { console.error(e); } return; } if (this.skipFn) { const f = this.skipFn; this.skipFn = null; if (this.lateClear) this.lateClear(); f(); } },
     pick(c) { if (this.chO && this.chO.byId[c]) this.choicePick(this.chO.byId[c]); },
     debug() { const R = window.HRide, c = this.car(); return { active: this.active, step: this.step, cp: this.cp, failing: !!this.failing, cont: !!this.contOn, skip: !!this.skipFn, choice: !!this.chO, btns: this.btnList.filter(b => !b.off).map(b => b.id), playT: Math.round(this.playT * 10) / 10, jobs: this.jobs.length, save: this.save, ride: !!(R && R.active), car: c ? { x: Math.round(c.x), y: Math.round(c.y * 10) / 10, z: Math.round(c.z), v: Math.round(c.vf * 10) / 10 } : null, heat: this.chase ? Math.round(this.chase.heat * 100) / 100 : null, state: this.H && this.H.state, interior: this.H && this.H.interior === this.hold ? 'hold' : this.H && this.H.interior === this.mapI ? 'map' : this.H && this.H.interior === this.roomI ? 'room' : this.H && this.H.interior ? 'ride' : null, gun: window.HGun && HGun.active ? { phase: HGun.phase, foes: HGun.count ? HGun.count() : 0, cur: HGun.current ? (HGun.current.id || null) : null } : null, info: this.info || null }; },
@@ -537,11 +545,12 @@
     update() {}, blips() { return []; }, safeZone() { return true; }, onEnterCar() {}, onExitCar() {},
     fail() { const H = this.H; if (H && H.player) H.player.hp = 100; },
     pauseStats() {
-      const s = this.save || this.fresh(), n = SCENE[this.step] || 0;
-      const rows = [[t('c7_p_scene'), t('c7_n' + n)], [t('c7_p_cp'), t('c7_cp_' + (this.cp || 'open'))], [t('c7_p_choice'), s.choice ? t('c7_ch' + s.choice) : t('c7_p_none')],
-        [t('s_time'), this.ltr(this.clock(s.t || this.playT))], [t('c7_p_retries'), this.ltr(String(s.retries || 0))]];
+      const s = this.save || this.fresh(), n = this.SCENE[this.step] || 0, PRE = this.CH.PRE;
+      const rows = [[t('c7_p_scene'), t(PRE + 'n' + n)], [t('c7_p_cp'), t(PRE + 'cp_' + (this.cp || 'open'))]].concat(this.CH.choice ? [[t('c7_p_choice'), s.choice ? t('c7_ch' + s.choice) : t('c7_p_none')]] : [],
+        [[t('s_time'), this.ltr(this.clock(s.t || this.playT))], [t('c7_p_retries'), this.ltr(String(s.retries || 0))]]);
       return rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
     },
   };
   window.HCrewStory7 = S7;
+  window.HCrewStory8 = S7;          // chapter 8 runs on the same object: more steps, its own tables and saves (crewstory8*.js)
 })();

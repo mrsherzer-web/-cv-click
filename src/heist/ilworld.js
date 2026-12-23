@@ -247,7 +247,7 @@ diffuseColor.rgb *= ilS * uGain;
     for (let k = 0; k < 8; k++) V.pools.im.push(mk(treeGeo(k), mat, k === 0 || k === 7 ? cap : Math.ceil(cap * 0.6), V.q === 'high'));
     kk.forEach((kd, i) => { V.pools.im.push(mk(kd.geo(K), K.mat.paint, kd.cap[V.q] || kd.cap.med, V.q === 'high' && kd.name !== 'lamp' && kd.name !== 'signal')); if (kd.name === 'lamp') V.pools.lamp = 8 + i; });
     // the light a street lamp throws on the road (not on the low setting: it is a lot of blended area)
-    if (V.pools.lamp >= 0 && V.q !== 'low' && K.mat.pool) { const g = new T.BufferGeometry(), Rr = 9.5, c = new T.Color('#ffd9a0').convertSRGBToLinear().multiplyScalar(0.55);
+    if (V.pools.lamp >= 0 && V.q !== 'low' && K.mat.pool) { const g = new T.BufferGeometry(), Rr = 7.5, c = new T.Color('#ffd9a0').convertSRGBToLinear().multiplyScalar(0.55);
       g.setAttribute('position', new T.Float32BufferAttribute([-Rr, 0, -Rr, -Rr, 0, Rr, Rr, 0, Rr, Rr, 0, -Rr], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2)); g.setAttribute('color', new T.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
       const im = new T.InstancedMesh(g, K.mat.pool, V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } }
   const _M = { m: null, q: null, s: null, p: null, c: null, up: null, q2: null, e: null };
@@ -261,7 +261,7 @@ diffuseColor.rgb *= ilS * uGain;
           if (k < 8) { _M.s.set(sc, sc * (0.9 + 0.2 * tint), sc); _M.m.compose(_M.p, _M.q, _M.s); im.setMatrixAt(n, _M.m); _M.c.setRGB(tint, tint * (0.96 + 0.08 * ((k * 7 + n) % 5) / 5), tint * 0.94); im.setColorAt(n, _M.c); }
           else { _M.s.set(sc, sc, sc); _M.m.compose(_M.p, _M.q, _M.s); im.setMatrixAt(n, _M.m);
             // a lamp's pool of light lies on the road beside it, tilted to the street's slope (kept in the record's last number)
-            if (k === P.lamp && P.glow && P.gn < P.glow.instanceMatrix.count) { const th = t[i + 5], sl = tint - 1; _M.e.set(0, th, Math.atan(sl)); _M.q2.setFromEuler(_M.e); _M.p.set(t[i] - ax + Math.sin(th) * 1.5, t[i + 1] - 0.07, t[i + 2] - az + Math.cos(th) * 1.5); _M.s.set(1, 1, 1); _M.m.compose(_M.p, _M.q2, _M.s); P.glow.setMatrixAt(P.gn++, _M.m); } }
+            if (k === P.lamp && P.glow && P.gn < P.glow.instanceMatrix.count) { const th = t[i + 5], sl = tint - 1; _M.e.set(0, th, Math.atan(sl)); _M.q2.setFromEuler(_M.e); _M.p.set(t[i] - ax + Math.sin(th) * 2.6, t[i + 1] - 0.07, t[i + 2] - az + Math.cos(th) * 2.6); _M.s.set(1, 1, 1); _M.m.compose(_M.p, _M.q2, _M.s); P.glow.setMatrixAt(P.gn++, _M.m); } }
           P.n[k] = n + 1; } } }
     for (let k = 0; k < P.im.length; k++) { const im = P.im[k]; im.count = P.n[k]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.visible = P.n[k] > 0; }
     if (P.glow) { P.glow.count = P.gn; P.glow.instanceMatrix.needsUpdate = true; }
