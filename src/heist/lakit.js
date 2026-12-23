@@ -64,7 +64,8 @@
 
    PROPS   HLAKit.prop(name, opts) -> Group (origin on the ground, +z = its front; userData.tris); HLAKit.PROPS lists
        the names; opts.seed picks a variant:
-       palm (fan, 16-26 m: h, lod), palmDate (h, lod), jacaranda (h, lod), hedge (len, h, color), lamp (h, arm, led,
+       palm (fan, 16-26 m: h, lod), palmDate (h, lod), jacaranda (h, lod, green; cards: n + kind 0..3 = its crown as n
+       photographed leaf clumps, once leafSheet has the pictures), hedge (len, h, color), lamp (h, arm, led,
        pool: false = no light pool, kerb: height of the kerb it stands on, so the pool lies on the road), signal (state
        'red' | 'amber' | 'green' | 'off'), pole (wires: [dx, dz] to the next pole), billboard (ad 0..7, lit), busStop,
        hydrant, dumpster (color 0..3), pallet, pallets (n), crate (s), crateMil (len), drum (color 0..4), drumX (the red
@@ -1419,6 +1420,33 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
       dm.customProgramCacheKey = () => 'lkSwayD'; m.userData.lkDepth = dm; K._mats.push(dm); }
     m.userData.lkOwn = true; K._mats.push(m); return m;
   }
+  /* THE CROWNS' LEAF CLUMPS: photographs on cards that turn to the camera. A card's four corners share one point (the clump's middle);
+     aRM carries the corner (x, y = -1 | 1) and the half size in metres, and the corner is pushed out in view space, so a card is always
+     seen whole. Its normal is the crown's own dome, one for the whole card (a normal that turned across a card drew the sun's edge on it as a
+     straight line at dusk): the crown shades as one soft volume, clump by clump. The world that wants them hands over the sheet and its matte (leafSheet). The cards cast no shadow: the tree's puffs do, unseen
+     ('leafShade': drawn into the shadow map only). A card asks for its shadow a little outside the crown, one answer for the whole card, so the
+     sunny side's clumps stand in the light and the far side's in the crown's own shade. */
+  const LEAF_V = `
+  float lkS = 1.0;
+  #ifdef USE_INSTANCING
+    lkS = length( instanceMatrix[0].xyz );
+  #endif
+  mvPosition.xy += aRM.xy * aRM.z * lkS; gl_Position = projectionMatrix * mvPosition;
+`, LEAF_W = `
+  #if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP )
+    worldPosition.xyz += inverseTransformDirection( transformedNormal, viewMatrix ) * aRM.z * lkS;
+  #endif
+`;
+  function leafCardMat() {
+    const T = TH, L = K._leaf || EMPTY, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, map: L.map || null, alphaMap: L.alpha || null, alphaTest: 0.42, side: T.DoubleSide });
+    m.defines = { LK_AP: '' }; m.envMapIntensity = 1.3;   // leaves pass light on: the sky's share is a little more than a wall's
+    m.onBeforeCompile = sh => { sh.uniforms.lkTime = U.time; sh.uniforms.lkWind = U.wind;
+      sh.vertexShader = 'attribute vec4 aRM;\n' + SWAY_PARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY_V)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n' + LEAF_V).replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n' + LEAF_W);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize( vNormal );'); };
+    m.customProgramCacheKey = () => 'lkLeafCard'; m.userData.lkOwn = true; K._mats.push(m); return m;
+  }
+  K.leafSheet = function (map, alpha) { this._leaf = { map, alpha }; const m = this._matC.leafCard; if (m) { m.map = map; m.alphaMap = alpha; m.needsUpdate = true; } };
   // height canvas -> a tangent-space normal map
   function nrmTex(size, drawH, strength, tile) {
     return K.ctex(size, size, (c, w, h) => { drawH(c, w, h); const src = c.getImageData(0, 0, w, h), d = src.data, out = c.createImageData(w, h), o = out.data, H = (x, y) => d[(((y + h) % h) * w + ((x + w) % w)) * 4];
@@ -1469,7 +1497,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     lanePaint: K_ => { const T = TH, tx = K.ctex(128, 128, (c, w, h) => { const r = rng(33); c.fillStyle = '#e8e6de'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 220; i++) { c.fillStyle = 'rgba(0,0,0,' + (0.2 + r() * 0.7) + ')'; c.fillRect(r() * w, r() * h, 1 + r() * 9, 1 + r() * 3); } c.globalCompositeOperation = 'source-over'; }, { tile: 1.5 });
       const m = new T.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.15, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.defines = { LK_AP: '' }; K._mats.push(m); return m; },
     decal: K_ => { const T = TH, m = new T.MeshStandardMaterial({ map: K.atlas(), transparent: true, premultipliedAlpha: true, depthWrite: false, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); m.defines = { LK_AP: '' }; K._mats.push(m); return m; },
-    paint: K_ => paintMat(TH.FrontSide, false), paint2: K_ => paintMat(TH.DoubleSide, false), leaf: K_ => paintMat(TH.DoubleSide, true),
+    paint: K_ => paintMat(TH.FrontSide, false), paint2: K_ => paintMat(TH.DoubleSide, false), leaf: K_ => paintMat(TH.DoubleSide, true), leafCard: K_ => leafCardMat(),
+    leafShade: K_ => { const m = new TH.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); m.userData.lkDepth = K.mat.leaf.userData.lkDepth; K._mats.push(m); return m; },
   };
   function stdMat(o) {
     const T = TH, S = K.q === 'high' ? 512 : 256, p = { roughness: o.rough === undefined ? 0.8 : o.rough, metalness: o.metal || 0 };
@@ -1622,13 +1651,28 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
     // the crown: an umbrella of many small puffs that share the normals of one big dome, so it shades as a single soft volume
     const cols = o.green ? ['#4f7a3a', '#5f8a44', '#446c32', '#6c9650'] : ['#a586c6', '#b79bd6', '#9676b8', '#cbb6e2'], GRN = o.green ? '#3c5c2c' : '#58764a', Cy = th + H * 0.4, Rh = H * 0.5, Rv = H * 0.27, puffs = forks.map(e => [e[0], e[1], e[2]]);
     for (let k = 0, n = lod ? 9 : 36; k < n; k++) { const a = k * 2.39996 + r() * 0.6, ct = 1 - (k + 0.5) / n * 1.3, st = Math.sqrt(Math.max(0, 1 - ct * ct)), f = 0.62 + r() * 0.38; puffs.push([Math.cos(a) * st * Rh * f, Cy + ct * Rv * f, Math.sin(a) * st * Rh * f]); }
-    puffs.forEach((e, i) => { const grn = !lod && i % 9 === 7, R = H * (lod ? 0.15 + r() * 0.05 : (0.09 + r() * 0.05) * (grn ? 0.5 : 1)), i0 = g.nv(), b = 0.9 + r() * 0.2;
+    const NC = o.cards | 0, core = NC ? 0.8 : 1;   // under the photographed clumps the puffs are only the crown's shadow
+    puffs.forEach((e, i) => { const grn = !lod && i % 9 === 7, R = H * core * (lod ? 0.15 + r() * 0.05 : (0.09 + r() * 0.05) * (grn ? 0.5 : 1)), i0 = g.nv(), b = 0.9 + r() * 0.2;
       g.push().tr(e[0], e[1], e[2]).rx((r() - 0.5) * 1.6).rz((r() - 0.5) * 1.6).col(grn ? GRN : cols[i % 4]).rm(0.9, 0).sph(0, 0, 0, R * 1.2, R * 0.85, R * 1.2, lod ? 5 : 7, lod ? 3 : 4).pop(); g.jitter(i0, R * 0.2, i + 2);
       const P = g.p, N = g.n, C = g.c; for (let j = i0 * 3; j < P.length; j += 3) { let x = P[j] / Rh, y = (P[j + 1] - Cy + Rv * 0.5) / Rv, z = P[j + 2] / Rh; const l = Math.hypot(x, y, z) || 1; x = x / l * 0.55 + N[j] * 0.45; y = y / l * 0.55 + N[j + 1] * 0.45; z = z / l * 0.55 + N[j + 2] * 0.45; const m = Math.hypot(x, y, z) || 1; N[j] = x / m; N[j + 1] = y / m; N[j + 2] = z / m;
         const v = b * clamp(0.74 + (P[j + 1] - Cy) / Rv * 0.3, 0.6, 1.05); C[j] *= v; C[j + 1] *= v; C[j + 2] *= v; } });
     g.swayBy(0, (x, y, z) => [0.1 * (y / H) * (y / H) + 0.04, 0.035, x + z]);
     if (!lod && !o.green) { g.sway(null).col('#8a6ad8').rm(0.9, 0); for (let i = 0; i < 40; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * H * 0.55, x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.05 + r() * 0.07; g.col(cols[i % 4]).quad([x - s, 0.02, z - s], [x - s, 0.02, z + s], [x + s, 0.02, z + s], [x + s, 0.02, z - s]); } }
-    return [[tg, 'trunk'], [g, 'leaf']];
+    if (!NC) return [[tg, 'trunk'], [g, 'leaf']];
+    // the crown as photographs: NC clumps round the dome and a few darker ones inside it (leafCardMat). The sheet's cells: 0 1 ficus and laurel
+    // fig, 2 3 camphor and plane, 4 5 6 the jacaranda in bloom, 7 live oak; o.kind picks the tree, the tint brings its picture to the far
+    // trees' colour (with the world's per-tree tint on top, as an instance colour: la.js, treeTint and FARB; the two street trees are brought
+    // to one mean colour here). o.shade === false leaves the unseen puffs out (a tier whose trees cast no shadow)
+    const cg = new Geo(), kind = o.kind | 0, CELLS = [[0, 1], [2, 3], [7, 7, 0, 7], [4, 5, 4, 5, 6]][kind] || [0, 1], TINT = [[0.67, 0.74, 0.58], [0.41, 0.531, 0.46], [0.7, 0.96, 0.52], [0.856, 0.688, 0.977]][kind] || WHITE;
+    const card = (x, y, z, hs, k, dark) => { let nx = x / Rh, ny = (y - Cy + Rv * 0.5) / Rv + 0.3, nz = z / Rh; const l = Math.hypot(nx, ny, nz) || 1, cell = CELLS[k % CELLS.length], fl = r() < 0.5; nx /= l; ny /= l; nz /= l;
+      const u0 = (cell % 4) / 4 + 0.004, u1 = (cell % 4 + 1) / 4 - 0.004, v0 = 1 - (Math.floor(cell / 4) + 1) / 2 + 0.004, v1 = v0 + 0.492, b = (0.9 + r() * 0.2) * clamp(0.74 + (y - Cy) / Rv * 0.32, 0.62, 1.08) * dark, i0 = cg.nv();
+      cg._c = [TINT[0] * b, TINT[1] * b, TINT[2] * b]; cg.sway(0.1 * (y / H) * (y / H) + 0.04, 0.035, x + z);
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { cg.rm(sx, sy, hs, 0); cg.v(x, y, z, nx, ny, nz, (sx < 0) !== fl ? u0 : u1, sy < 0 ? v0 : v1); }
+      cg.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); };
+    for (let k = 0; k < 4; k++) { const a = k * 1.571 + r() * 0.8, d = Rh * (0.22 + r() * 0.2); card(Math.cos(a) * d, Cy + Rv * (0.05 + r() * 0.3), Math.sin(a) * d, H * 0.24, k, 0.5); }
+    for (let k = 0; k < NC; k++) { const a = k * 2.39996 + r() * 0.5, ct = 1 - (k + 0.5) / NC * 1.4, st = Math.sqrt(Math.max(0, 1 - ct * ct)), f = 0.74 + r() * 0.22;
+      card(Math.cos(a) * st * Rh * f, Cy + ct * Rv * f, Math.sin(a) * st * Rh * f, H * (0.18 + r() * 0.045), k, 1); }
+    return o.shade === false ? [[tg, 'trunk'], [cg, 'leafCard']] : [[tg, 'trunk'], [g, 'leafShade'], [cg, 'leafCard']];
   };
   PROPS.hedge = (o, r) => { // bougainvillea: a lumpy green hedge covered in magenta bracts (o.len, o.h, o.color)
     const g = new Geo(), len = o.len || 6, h = o.h || 1.5, n = Math.max(2, Math.round(len / 1.0)), fl = lin(o.color || ['#d81e7a', '#e8408a', '#c81e9a', '#ff6a3a'][(o.seed | 0) % 4]);
@@ -1877,7 +1921,7 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
     const key = name + '|' + JSON.stringify(o); let ent = this._geoC[key];
     if (!ent) { const res = def(o, rng(((o.seed | 0) + 11) * 2654435761)), parts = res instanceof Geo ? [[res, 'paint']] : res; ent = this._geoC[key] = parts.filter(p => p[0].i.length).map(p => [p[0].build(), p[1], p[0].tris]); }
     let tris = 0;
-    for (const p of ent) { const m = this.mesh(p[0], p[1]); if (p[1] === 'pool') { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 3; m.userData.rlSkip = true; } grp.add(m); tris += p[2]; }
+    for (const p of ent) { const m = this.mesh(p[0], p[1]); if (p[1] === 'leafCard') m.castShadow = false; if (p[1] === 'pool') { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 3; m.userData.rlSkip = true; } grp.add(m); tris += p[2]; }
     grp.userData.tris = tris; return grp;
   };
   // many props as InstancedMeshes: list = [{ name, x, y, z, h, s, opts }] -> a Group with one InstancedMesh per part of each distinct prop + opts

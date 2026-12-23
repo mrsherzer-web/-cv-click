@@ -1189,7 +1189,7 @@ diffuseColor.rgb = col * ( 1.0 - 0.55 * smoothstep( 0.86, 1.0, lkLamp ) * smooth
   // the buildings: aC = wall colour + lit fraction, aR = roof colour + style, aB = (base y, floor height, seed): window grids by style, lit windows at night
   // THE WIDE FRONTS (tFB fac_base, 4096 x 2048: twelve slots, 4 x 3): 0 a lobby with its doors, 1 lobby glass (13.3 m x 6.6 m),
   //   2 a corrugated warehouse front (16.5 x 8.9), 3 a brick one with its dock (11.3 x 5.7), 4 a repair garage (10 x 5.07),
-  //   5 a parking entrance (7.7 x 3.9), 6..9 four murals (16:9), 10 and 11 spare. Generated photographs, no brands and no lettering.
+  //   5 a parking entrance (7.7 x 3.9), 6..9 four murals (16:9), 10 and 11 the towers' cells (laTower). Generated photographs, no brands and no lettering.
   const B_WIDE = `
 #ifdef LA_FAC
 uniform sampler2D tFB;
@@ -1263,6 +1263,75 @@ bool laWide( float st, float u, float v, float fh, float seed, float lit, vec3 w
   else if ( kind > 3.5 && !mur && v < 3.2 ) emi = sp * 0.6;
   return true;
 }
+// THE TOWERS (styles 3 and 4 above the lobby): the office blocks' and towers' fronts from photographs. The right half of tFB's bottom row
+// holds 32 cells of one bay x one storey (127 x 320, two rows of sixteen from (2064, 1388) and (2064, 1728): four families x eight), cut on
+// the mullions' centre lines with the spandrel at the foot: 0 an aluminium curtain wall, 1 flush blue glazing (the glass towers);
+// 2 ribbon windows in precast bands, 3 punched windows (the offices). The last two of each family have their blind drawn.
+// At night a lit room is a box behind the glass (tFW's spare corner from (1536, 1536): eight rooms of 256 x 128, each photographed down its
+// middle with the far wall s of the frame): the ray through the pane is followed to the box's floor, ceiling or walls, so a room keeps
+// its depth as the camera moves. A floor is open-plan (nine bays to a room), mid (five) or cellular (four).
+float laBox( vec2 p, vec4 q, float e ) { return smoothstep( q.x - e, q.x + e, p.x ) * ( 1.0 - smoothstep( q.y - e, q.y + e, p.x ) ) * smoothstep( q.z - e, q.z + e, p.y ) * ( 1.0 - smoothstep( q.w - e, q.w + e, p.y ) ); }
+void laTower( float st, float u, float v, float fh, float seed, float lit, vec3 wallC, vec3 bfn, vec2 dWx, vec2 dWy, out vec3 alb, out float rr, out float mm, out vec3 emi, out vec3 nrm ) {
+  float wl = 1e4, ul = -u, top = 1e4, fidx = 0.0;
+  if ( vX.z > vX.x ) { top = vB.w - vB.x;
+    if ( abs( bfn.z ) > 0.5 ) { wl = vX.z - vX.x; if ( bfn.z > 0.0 ) { ul = vW.x - vX.x; } else { ul = vX.z - vW.x; fidx = 1.0; } }
+    else { wl = vX.w - vX.y; if ( bfn.x > 0.0 ) { ul = vX.w - vW.z; fidx = 2.0; } else { ul = vW.z - vX.y; fidx = 3.0; } } }
+  bool boxed = wl < 9000.0, gl = st > 3.5; float hb = laH( vec3( seed, 4.0, 9.0 ) );
+  float fam = gl ? ( hb < 0.5 ? 0.0 : 1.0 ) : ( hb < 0.55 ? 2.0 : 3.0 );
+  // per family: the pane inside its cell (x0, x1, y0, y1, up from the cell's foot), the room's floor and ceiling there, the photos' mean,
+  // the brightness where a drawn blind starts and where it is whole
+  vec4 gq = fam < 0.5 ? vec4( 0.07, 0.95, 0.235, 0.99 ) : fam < 1.5 ? vec4( 0.03, 0.97, 0.31, 0.985 ) : fam < 2.5 ? vec4( 0.03, 0.97, 0.47, 0.985 ) : vec4( 0.31, 0.74, 0.26, 0.725 );
+  vec2 rv = fam < 0.5 ? vec2( 0.21, 1.0 ) : fam < 1.5 ? vec2( 0.29, 1.0 ) : fam < 2.5 ? vec2( 0.235, 1.0 ) : vec2( 0.02, 0.785 );
+  vec3 favg = fam < 0.5 ? vec3( 0.311, 0.349, 0.36 ) : fam < 1.5 ? vec3( 0.262, 0.37, 0.432 ) : fam < 2.5 ? vec3( 0.32, 0.31, 0.286 ) : vec3( 0.394, 0.377, 0.35 );
+  vec2 bt = fam < 0.5 ? vec2( 0.36, 0.5 ) : fam < 1.5 ? vec2( 0.42, 0.55 ) : fam < 2.5 ? vec2( 0.2, 0.32 ) : vec2( 0.3, 0.42 );
+  float cw0 = fh * 0.375, nC = max( 1.0, floor( wl / cw0 + 0.5 ) ), cwF = boxed ? wl / nC : cw0;
+  float cu = ul / cwF, ci = floor( cu ), cx = cu - ci, fi = floor( v / fh ), cv = v / fh - fi;
+  float aa = clamp( max( ( dWx.x + dWy.x ) / cwF, ( abs( dWx.y ) + abs( dWy.y ) ) / fh ) * 2.0 - 0.9, 0.0, 1.0 );
+  float hv = laH( vec3( ci, fi, seed + 21.0 + fidx ) ), k = fam * 8.0 + min( floor( hv * 8.0 ), 7.0 ), hp = laH( vec3( ci, fi, seed + 41.0 ) );
+  float sx = fract( hv * 8.0 ) > 0.5 ? 1.0 - cx : cx;   // half the cells mirrored
+  vec2 gs = vec2( 0.0310059 / cwF, 0.15625 / fh );
+  vec3 ph = laTG( tFB, vec2( 0.503906 + ( mod( k, 16.0 ) + clamp( sx, 0.012, 0.988 ) ) * 0.0310059, 0.322266 - floor( k * 0.0625 ) * 0.166016 - ( 1.0 - clamp( cv, 0.006, 0.994 ) ) * 0.15625 ), dWx * gs, dWy * gs ).rgb; ph *= ph;
+  float gls = laBox( vec2( sx, cv ), gq, 0.012 ), lum = dot( ph, vec3( 0.3, 0.5, 0.2 ) ), ga = ( gq.y - gq.x ) * ( gq.w - gq.z );
+  // a glass tower takes its own tint over the whole front; an office's concrete takes the wall colour, its windows and their frames stay as photographed
+  vec3 tint = gl ? clamp( wallC / vec3( 0.24, 0.3, 0.33 ), 0.5, 1.7 ) * 0.8 : clamp( wallC / ( fam < 2.5 ? vec3( 0.518, 0.495, 0.451 ) : vec3( 0.453, 0.432, 0.398 ) ), 0.5, 2.0 );
+  float own = gl ? 0.0 : fam < 2.5 ? smoothstep( 0.45, 0.47, cv ) : laBox( vec2( sx, cv ), vec4( 0.2, 0.81, 0.225, 0.815 ), 0.012 );
+  float grime = 1.0 + ( texture2D( tDW, vec2( u, v ) * 0.25 ).r * 2.0 - 1.0 ) * ( gl ? 0.5 : 1.2 );
+  emi = vec3( 0.0 ); nrm = vec3( 0.0 );
+  if ( boxed && top - fi * fh < fh * 0.8 ) {   // what is left over under the roof line: a plain parapet
+    alb = ( gl ? vec3( 0.2, 0.21, 0.22 ) * tint : wallC * 0.9 ) * grime; rr = gl ? 0.5 : 0.88; mm = gl ? 0.25 : 0.0; return;
+  }
+  alb = ph * mix( tint * grime, vec3( 1.0 ), own );
+  // the glass mirrors the sky; each pane sits a little out of true, so the reflections break from pane to pane
+  float gloss = fam < 0.5 ? max( gls, 0.45 ) : fam < 1.5 ? 1.0 : gls, glossF = fam < 0.5 ? 0.8 : fam < 1.5 ? 1.0 : ga, met = gl ? 0.5 : 0.3;
+  rr = mix( 0.88, 0.07 + 0.1 * hp, gloss ); mm = met * gloss;
+  nrm = ( vec3( bfn.z, 0.0, -bfn.x ) * ( hp - 0.5 ) + vec3( 0.0, laH( vec3( ci, fi, seed + 43.0 ) ) - 0.5, 0.0 ) ) * 0.05 * gls * ( 1.0 - aa );
+  // far away the cells blur to their mean
+  vec3 far = gl ? favg * tint : mix( wallC * 0.95, fam < 2.5 ? vec3( 0.111, 0.115, 0.111 ) : vec3( 0.15, 0.155, 0.158 ), fam < 2.5 ? 0.5 : 0.27 );
+  alb = mix( alb, far, aa ); rr = mix( rr, mix( 0.88, 0.12, glossF ), aa ); mm = mix( mm, met * glossF, aa );
+  if ( lkLamp > 0.004 ) {
+    float hc = laH( vec3( seed, fi, 31.0 ) ), nb = hc < 0.4 ? 9.0 : hc < 0.66 ? 5.0 : 4.0;
+    float rc = ( cu + floor( laH( vec3( seed, fi, 33.0 ) ) * nb ) ) / nb, ri = floor( rc ), hr = laH( vec3( ri, fi, seed + 13.0 + fidx ) );
+    float on = step( laH( vec3( ri, fi, seed + 7.0 + fidx * 3.0 ) ), lit );
+    vec3 wcol = mix( vec3( 1.0, 0.9, 0.76 ), vec3( 0.84, 0.92, 1.0 ), step( 0.6, hr ) ), near = vec3( 0.0 );
+    if ( on > 0.5 && aa < 0.99 && gls > 0.003 ) {
+      float hk = fract( hr * 17.0 );
+      float kr = nb > 8.5 ? ( hk < 0.5 ? 0.0 : 6.0 ) : nb > 4.5 ? ( hk < 0.62 ? 1.0 : 4.0 ) : ( hk < 0.3 ? 2.0 : hk < 0.55 ? 3.0 : hk < 0.82 ? 5.0 : 7.0 );
+      // per room: the far wall's share of its picture, its depth (m)
+      vec2 rq = kr < 0.5 ? vec2( 0.5, 9.0 ) : kr < 1.5 ? vec2( 0.5, 6.0 ) : kr < 2.5 ? vec2( 0.5, 6.5 ) : kr < 3.5 ? vec2( 0.518, 5.0 ) : kr < 4.5 ? vec2( 0.5, 8.0 ) : kr < 5.5 ? vec2( 0.5, 5.0 ) : kr < 6.5 ? vec2( 0.574, 8.0 ) : vec2( 0.5, 4.5 );
+      float Wr = nb * cwF, Hr = ( rv.y - rv.x ) * fh, flip = fract( hr * 5.0 ) < 0.5 ? -1.0 : 1.0;
+      vec3 rd = vW - cameraPosition;
+      vec3 d = vec3( ( rd.x * bfn.z - rd.z * bfn.x ) * flip / ( Wr * 0.5 ), rd.y / ( Hr * 0.5 ), max( -( rd.x * bfn.x + rd.z * bfn.z ) / rq.y, 1e-4 ) );
+      d.xy += ( 1.0 - step( 1e-5, abs( d.xy ) ) ) * 1e-5;
+      vec3 p = vec3( ( ( rc - ri ) * 2.0 - 1.0 ) * flip, clamp( ( cv - rv.x ) / ( rv.y - rv.x ) * 2.0 - 1.0, -1.0, 1.0 ), 0.0 );
+      vec2 tw = ( sign( d.xy ) - p.xy ) / d.xy; vec3 h = p + d * max( min( min( tw.x, tw.y ), 1.0 / d.z ), 0.0 );
+      vec2 ruv = clamp( 0.5 + 0.5 * h.xy * rq.x / ( rq.x + h.z * ( 1.0 - rq.x ) ), 0.012, 0.988 ), rg = vec2( 0.125 / Wr, 0.0625 / Hr );
+      vec3 rm = laTG( tFW, vec2( 0.75 + ( mod( kr, 2.0 ) + ruv.x ) * 0.125, 0.25 - ( floor( kr * 0.5 ) + 1.0 - ruv.y ) * 0.0625 ), dWx * rg, dWy * rg ).rgb; rm *= rm;
+      // the lamps and white ceilings are held back, the dim rooms brought up; a drawn blind glows as one sheet
+      near = mix( rm * wcol * 2.1 / ( 1.0 + 1.9 * dot( rm, vec3( 0.3, 0.5, 0.2 ) ) ), wcol * ( 0.2 + 0.6 * lum ), smoothstep( bt.x, bt.y, lum ) ) * gls;
+    }
+    emi = mix( near, vec3( 0.329, 0.264, 0.218 ) * 1.39 * lit * ga, aa );
+  }
+}
 #endif
 `;
   const B_PARS = `
@@ -1296,6 +1365,7 @@ vec4 nz = texture2D( tNoise, vW.xz * 0.043 + vW.y * 0.021 );
 vec3 alb = wallC; float bR = 0.86, bM = 0.0; vec3 bE = vec3( 0.0 );
 #ifdef LA_FAC
 vec2 dWx = vec2( length( dFdx( vW.xz ) ), dFdx( vW.y ) ), dWy = vec2( length( dFdy( vW.xz ) ), dFdy( vW.y ) );   // metres along the wall / up it, per pixel
+vec3 bN = vec3( 0.0 );   // a pane's lean (world), added to the normal after it is made
 #endif
 if ( st > 8.5 ) {
   if ( st < 9.5 ) { alb = roofC * ( 0.78 + 0.34 * nz.g ) * ( 1.0 - 0.2 * step( fract( vW.y * 3.4 ), 0.16 ) ); bR = 0.82;
@@ -1402,6 +1472,8 @@ if ( st > 8.5 ) {
     bR = rr; bM = 0.0; bE += emi * lkLamp;
   } else if ( uFac > 0.5 && st > 2.5 && laWide( st, u, v, fh, seed, lit, wallC, bfn, dWx, dWy, alb, bR, bE ) ) {
     bM = 0.0; bE *= lkLamp; alb *= 0.9 + 0.2 * nz.b;
+  } else if ( uFac > 0.5 && st > 2.5 && st < 4.5 ) {
+    vec3 tE; laTower( st, u, v, fh, seed, lit, wallC, bfn, dWx, dWy, alb, bR, bM, tE, bN ); bE = tE * lkLamp; alb *= 0.92 + 0.16 * nz.b;
   } else {
 #endif
   float cw = st < 0.5 ? 3.6 : st < 1.5 ? 5.0 : st < 2.5 ? 3.2 : st < 3.5 ? 1.6 : st < 4.5 ? 1.5 : st < 5.5 ? 4.0 : 8.0;
@@ -1447,7 +1519,7 @@ diffuseColor.rgb = alb;
     if (fac) { m.defines.LA_FAC = ''; m.extensions = { shaderTextureLOD: true }; let n = 0; const done = () => { if (++n === 5) flagOn(U.uFac); }; U.tFR = photoU('fac_roof' + lo + '.jpg', null, { clamp: true, done }); U.tFB = photoU('fac_base' + lo + '.jpg', null, { clamp: true, done }); U.uFac = flagU(); U.tFW = photoU('fac_win' + lo + '.jpg', null, { clamp: true, done }); U.tFS = photoU('fac_shop' + lo + '.jpg', null, { clamp: true, done }); U.tFM = photoU('fac_mat' + lo + '.jpg', null, { done }); }
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
       sh.vertexShader = 'attribute vec4 aC; attribute vec4 aR; attribute vec4 aB; varying vec3 vW; varying vec4 vC; varying vec4 vR; varying vec4 vB;\n#ifdef LA_FAC\nattribute vec4 aX; varying vec4 vX;\n#endif\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vC = aC; vR = aR; vB = aB;\n#ifdef LA_FAC\nvX = aX * 8191.875 - 4096.0;\n#endif');
-      sh.fragmentShader = B_PARS + sh.fragmentShader.replace('#include <map_fragment>', B_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;'); };
+      sh.fragmentShader = B_PARS + sh.fragmentShader.replace('#include <map_fragment>', B_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bM;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bE;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef LA_FAC\nnormal = normalize( normal + ( viewMatrix * vec4( bN, 0.0 ) ).xyz );\n#endif'); };
     m.customProgramCacheKey = () => fac ? 'laBuildF' : 'laBuild'; m.userData.rlSkip = true; m.userData.laU = U; return keep(m);
   }
   // the freeway deck: pale concrete, tyre tracks, the lane lines (uv.x = metres across from the median, uv.y = metres along)
@@ -1727,12 +1799,14 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     for (const t of L.towers) { towerInto(tall[quad(t.x, t.z)], t); if ((++n & 15) === 0) yield 'towers'; }
     yield 'tiles';
     const tg = R.geo.tree || (R.geo.tree = keep(treeGeo())), pg = R.geo.palm || (R.geo.palm = keep(palmGeo())), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
-    const TC = ['#4c7a34', '#5a8a3a', '#6a9244', '#527a44', '#788a44', '#a280c6'].map(c => new T.Color(c).convertSRGBToLinear()), PC = [new T.Color('#e4ecd8'), new T.Color('#d8e4c8'), new T.Color('#f0f0dc')];
+    const FARB_ON = !(R.q === 'low' || HLA.T.noPhoto || HLA.T.noLeaf);   // where the near crowns are photographs, a far shape takes its kind's colour and the tree's own tint (FARB, treeTint)
+    const TC = TREE_HEX.map(c => new T.Color(c).convertSRGBToLinear()), PC = [new T.Color('#e4ecd8'), new T.Color('#d8e4c8'), new T.Color('#f0f0dc')];
     for (const tl of tiles) {
       if (tl.bb.nv) { tl.mesh = addM(tl.bb.build(), mb, { cast: true, name: 'la-tile' }); tl.mesh.frustumCulled = true; }
       tl.bb = null;
       if (tl.trees.length && K) { const im = new T.InstancedMesh(tg, paintI(), tl.trees.length); tl.trees.forEach((t, i) => { P.set(t.x, t.y, t.z); Q.setFromAxisAngle(UP, h2(t.x | 0, t.z | 0, 2) * TAU); S.set(t.r * 2, t.h, t.r * 2); M.compose(P, Q, S); im.setMatrixAt(i, M);
-          const c = TC[((t.c || 0) * (TC.length - 0.001)) | 0]; C.copy(c).multiplyScalar(0.85 + h2(t.x | 0, t.z | 0, 3) * 0.3); im.setColorAt(i, C); });
+          if (FARB_ON) { const tt = treeTint(t), fb = FARB[TKIND(t)]; C.setRGB(fb[0] * tt[0], fb[1] * tt[1], fb[2] * tt[2]); } else C.copy(TC[((t.c || 0) * (TC.length - 0.001)) | 0]).multiplyScalar(0.85 + h2(t.x | 0, t.z | 0, 3) * 0.3);
+          im.setColorAt(i, C); });
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-trees'; R.scene.add(im); tl.tm = im; tl.tm0 = im.instanceMatrix.array.slice(); tl.treeL = tl.trees; }
       if (tl.palms.length && K) { const im = new T.InstancedMesh(pg, paintI(), tl.palms.length); tl.palms.forEach((p, i) => { const s = p.h / 20; P.set(p.x, p.y, p.z); Q.setFromAxisAngle(UP, p.s * TAU); S.set(s, s, s); M.compose(P, Q, S); im.setMatrixAt(i, M); im.setColorAt(i, PC[(p.s * 3) | 0] || PC[0]); });
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-palms'; R.scene.add(im); tl.pm = im; tl.pm0 = im.instanceMatrix.array.slice(); tl.palmL = tl.palms; }
@@ -2115,7 +2189,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   /* ======================================================================= near detail (street level): within Q.nearR of the camera, while it is
      under 160 m above the ground, the kit's real lamps, signals and palms (the far palm LOD steps aside), parked cars in the lots and a few
      cars driving the grid streets. Fixed-capacity instanced meshes, rewritten when the camera has moved 35 m. */
-  const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] };
+  const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, treeC: null, leafOK: false, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] };
   // instanced meshes with instance colours get their own copy of the kit's paint: in three.js r128 a material's program does not follow
   // instanceColor, so sharing one material between coloured and plain instanced meshes (the kit's scatters) breaks the plain ones
   // what a kit call makes for this one object (a neon sign, the POD): freed by dispose() (the kit's shared caches are left alone)
@@ -2152,7 +2226,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   const _N = { M: null, P: null, Q: null, S: null, UP: null };
   function restoreLOD() { for (const d of NR.dirty) { d[0].instanceMatrix.array.set(d[1]); d[0].instanceMatrix.needsUpdate = true; } NR.dirty.length = 0; }
   function fillScatter(g, items) { const M = _N.M, P = _N.P, Q = _N.Q, S = _N.S, n = Math.min(items.length, g.userData.cap);
-    for (const im of g.children) { for (let i = 0; i < n; i++) { const it = items[i], sc = it.s || 1; P.set(it.x, it.y, it.z); Q.setFromAxisAngle(_N.UP, it.h || 0); S.set(sc, sc, sc); M.compose(P, Q, S); im.setMatrixAt(i, M); } im.count = n; im.instanceMatrix.needsUpdate = true; } }
+    for (const im of g.children) { const ic = im.instanceColor;   // a mesh with a colour buffer (the photographed crowns) takes each item's tint c
+      for (let i = 0; i < n; i++) { const it = items[i], sc = it.s || 1; P.set(it.x, it.y, it.z); Q.setFromAxisAngle(_N.UP, it.h || 0); S.set(sc, sc, sc); M.compose(P, Q, S); im.setMatrixAt(i, M); if (ic) { const c = it.c; if (c) ic.setXYZ(i, c[0], c[1], c[2]); else ic.setXYZ(i, 1, 1, 1); } }
+      im.count = n; im.instanceMatrix.needsUpdate = true; if (ic) ic.needsUpdate = true; } }
   /* THE WILD LAND: brush on the hills and on the open strip at their foot, the hills' oaks, what stands on the beach. Its own
      number stream and hashes: nothing else in the layout moves. The brush is dealt cell by cell round the camera (6.5 m cells, a
      hash decides, the noise bunches it) and stands on the triangles the tier draws; nothing of it has a collider. */
@@ -2298,6 +2374,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     NR.lamp = capScatter('lamp', { h: 8.2, arm: 1.6, pool: false }, Math.round(90 * k)); NR.led = capScatter('lamp', { h: 9.6, arm: 2.2, led: true, pool: false }, Math.round(70 * k));
     NR.palm = capScatter('palm', R.q === 'high' ? { h: 20 } : { h: 20, lod: true }, Math.round(70 * k));
     NR.tree = capScatter('jacaranda', { lod: true }, Math.round(26 * k)); NR.treeG = capScatter('jacaranda', { lod: true, green: true }, Math.round(60 * k));   // a tree is a jacaranda when its far shape is purple
+    // the same trees with photographed crowns (leaves.jpg + its matte; never on the low tier): four kinds, each its own scatter (TKIND deals
+    // them). They take the puffed trees' place when both pictures have loaded; until then, and if they never do, the puffs stand
+    if (R.q !== 'low' && !HLA.T.noPhoto && !HLA.T.noLeaf && K.leafSheet) { const q = R.q === 'high' ? '' : '_lo', LD = new T.TextureLoader(); let n = 0; const ok = () => { if (++n === 2) { NR.leafOK = true; NR.cx = 1e9; } };
+      const tc = keep(LD.load('assets/m4/leaves' + q + '.jpg', ok)), ta = keep(LD.load('assets/m4/leaves_a' + q + '.png', ok)); tc.encoding = T.sRGBEncoding; tc.anisotropy = ta.anisotropy = 4; K.leafSheet(tc, ta);
+      NR.treeC = [70, 70, 60, 44].map((cap, kind) => capScatter('jacaranda', { lod: true, green: kind < 3, cards: R.q === 'high' ? 18 : 12, kind, shade: R.q === 'high' }, Math.round(cap * k)));
+      for (const g of NR.treeC) for (const im of g.children) if (im.material === K.mat.leafCard) icol(im); }
     NR.sigA = capScatter('signal', { state: 'green' }, Math.round(24 * k)); NR.sigB = capScatter('signal', { state: 'red' }, Math.round(24 * k));
     NR.bus = capScatter('busStop', {}, Math.round(10 * k) + 1); NR.hyd = capScatter('hydrant', {}, Math.round(30 * k));
     // people on the sidewalks (high): legs, torso, arms, head in one instanced mesh, shirts tinted per instance; they walk the arterials' sidewalks
@@ -2328,11 +2410,23 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (!HLA.T.noWild) { try { buildWild(); } catch (e) { console.error('HLA wild', e); } }
   }
   const PALC = ['#e8e8e8', '#1c1c1e', '#7a7f86', '#a01e1e', '#1e3a6a', '#c8c0b0', '#2a4a3a', '#d0a040'], PURP = 5 / 6;   // PURP: from this colour class up a tree's far shape is purple
+  const TKIND = t => (t.c >= PURP ? 3 : t.w ? 2 : h2(t.x | 0, t.z | 0, 9) < 0.5 ? 0 : 1);   // a tree's kind of crown: two street trees, the hills' oak, the jacaranda
+  /* A TREE'S OWN COLOUR. Far off a tree is a painted shape, near by a crown of photographs (never on the low tier), and it has to be the
+     same tree in both. Its kind gives the far shape a base colour (FARB, linear: measured against the photographs from the air at noon,
+     crown tops, and met half way; the photographs' own tints are lakit's TINT), and the tree's own lightness and, for a green one, its own
+     green (TREE_HEX by its c, squeezed half way to the greens' mean) tint the shape and the photographs alike (treeTint). */
+  const TREE_HEX = ['#4c7a34', '#5a8a3a', '#6a9244', '#527a44', '#788a44', '#a280c6'], FARB = [[0.214, 0.344, 0.094], [0.214, 0.344, 0.094], [0.16, 0.282, 0.081], [0.529, 0.333, 0.797]];
+  let TREE_L = null;
+  function treeTint(t) {
+    if (!TREE_L) { const c = TREE_HEX.map(h => { const k = new TH.Color(h).convertSRGBToLinear(); return [k.r, k.g, k.b]; }); TREE_L = { c, m: [0, 1, 2].map(i => (c[0][i] + c[1][i] + c[2][i] + c[3][i] + c[4][i]) / 5) }; }
+    const ci = ((t.c || 0) * (TREE_HEX.length - 0.001)) | 0, j = 0.85 + h2(t.x | 0, t.z | 0, 3) * 0.3, c = TREE_L.c[ci], m = TREE_L.m;
+    return ci === 5 ? [j, j, j] : [j * (0.5 + 0.5 * c[0] / m[0]), j * (0.5 + 0.5 * c[1] / m[1]), j * (0.5 + 0.5 * c[2] / m[2])]; }
   function nearRefresh(cx, cz, Rn) {
     const R2 = Rn * Rn, lamps = [], leds = [], palms = [], sa = [], sb = [], lp = L.lampPos;
     for (let i = 0; i < lp.length; i += 4) { const dx = lp[i] - cx, dz = lp[i + 1] - cz; if (dx * dx + dz * dz > R2) continue; (lp[i + 2] > 0.5 ? leds : lamps).push({ x: lp[i], y: ground(lp[i], lp[i + 1]), z: lp[i + 1], h: lp[i + 3] }); }
     for (const p of L.palms) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz > R2) continue; palms.push({ x: p.x, y: p.y, z: p.z, h: p.s * TAU, s: p.h / 20 }); }
-    const trees = [], treesG = [], RT = Math.min(Rn, R.q === 'low' ? 90 : 140); for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; (t.c >= PURP ? trees : treesG).push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9 }); }
+    const trees = [], treesG = [], tk = [[], [], [], []], cards = !!(NR.treeC && NR.leafOK), RT = Math.min(Rn, R.q === 'low' ? 90 : 140);
+    for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; (cards ? tk[TKIND(t)] : t.c >= PURP ? trees : treesG).push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9, c: cards ? treeTint(t) : null }); }
     // signals at the arterial crossings
     const i0 = Math.ceil((cx - Rn - GRID.x0) / GRID.s), i1 = Math.floor((cx + Rn - GRID.x0) / GRID.s), j0 = Math.ceil((cz - Rn - GRID.z0) / GRID.s), j1 = Math.floor((cz + Rn - GRID.z0) / GRID.s);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (!(artX(i) || artZ(j))) continue; if (!L.hsAt(i, j) && !L.hsAt(i - 1, j)) continue; if (!L.vsAt(i, j) && !L.vsAt(i, j - 1)) continue;
@@ -2345,14 +2439,15 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       if (artZ(j) && L.hsAt(i, j) && h2(i, j, 44) < 0.34) { const sd = h2(i, j, 45) < 0.5 ? 1 : -1, bz = z + sd * (ROAD(1) / 2 + 1.9), bx = x + GRID.s * 0.5 + (h2(i, j, 46) - 0.5) * 30; if (!reserved(bx, bz)) bus.push({ x: bx, y: ground(bx, bz), z: bz, h: sd > 0 ? PI : 0 }); }
       if ((L.hsAt(i, j) || L.hsAt(i - 1, j)) && (L.vsAt(i, j) || L.vsAt(i, j - 1))) { const q = h2(i, j, 47), sx = q < 0.5 ? 1 : -1, sz = (q * 4 | 0) & 1 ? 1 : -1, hx = x + sx * (ROAD(artX(i)) / 2 + 0.7), hz = z + sz * (ROAD(artZ(j)) / 2 + 3.5); if (!reserved(hx, hz)) hyd.push({ x: hx, y: ground(hx, hz), z: hz, h: q * TAU }); } }
     const byD = (a, b) => ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2);
-    for (const a of [lamps, leds, palms, sa, sb, trees, treesG, bus, hyd]) a.sort(byD);
-    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.treeG, treesG); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
+    for (const a of [lamps, leds, palms, sa, sb, trees, treesG, bus, hyd].concat(tk)) a.sort(byD);
+    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.treeG, treesG); if (NR.treeC) NR.treeC.forEach((g, i) => fillScatter(g, tk[i])); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
     // the far palm LOD steps aside where the real palms stand
     const T = TH, M = _N.M; restoreLOD();
     const stepAside = (list, cap, im0, key, src, only) => { const lim = Math.min(list.length, cap); if (!lim) return; const l2 = (list[lim - 1].x - cx) ** 2 + (list[lim - 1].z - cz) ** 2 + 0.01; M.makeScale(0, 0, 0);
       for (const tl of R.tiles) { const im = tl[im0], L0 = tl[src]; if (!im || !L0 || Math.abs(tl.x - cx) > TILE / 2 + Rn || Math.abs(tl.z - cz) > TILE / 2 + Rn) continue; let hit = false; const a = im.instanceMatrix.array;
         L0.forEach((p, i) => { if ((!only || only(p)) && (p.x - cx) ** 2 + (p.z - cz) ** 2 <= l2) { M.toArray(a, i * 16); hit = true; } }); if (hit) { im.instanceMatrix.needsUpdate = true; NR.dirty.push([im, tl[key]]); } } };
     stepAside(palms, NR.palm.userData.cap, 'pm', 'pm0', 'palmL'); stepAside(trees, NR.tree.userData.cap, 'tm', 'tm0', 'treeL', p => p.c >= PURP); stepAside(treesG, NR.treeG.userData.cap, 'tm', 'tm0', 'treeL', p => p.c < PURP);
+    if (cards) NR.treeC.forEach((g, i) => stepAside(tk[i], g.userData.cap, 'tm', 'tm0', 'treeL', p => TKIND(p) === i));
     // parked cars
     if (NR.parks) { const list = []; for (const c of L.cars) { const dx = c.x - cx, dz = c.z - cz; if (dx * dx + dz * dz < R2) list.push(c); } list.sort(byD); const n = Math.min(NR.parkCap, list.length), C = new T.Color(), cnt = NR.parks.map(() => 0);
       for (let i = 0; i < n; i++) { const c = list[i], q = (c.c * 211) % 1; let kd = q < 0.5 ? 0 : q < 0.8 ? 1 : 2; for (let t = 0; t < 2 && cnt[kd] >= NR.parks[kd].instanceMatrix.count; t++) kd = (kd + 1) % 3;   // the kind is the car's own; a full mesh hands it on
@@ -2564,7 +2659,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
       Object.assign(R, { kitOwn: [], lotSc: null, washDeb: null, washTags: null, paintI: null, figs: null, skCars: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
-      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, parks: null, wild: null, treeG: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
+      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, treeC: null, leafOK: false, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, parks: null, wild: null, treeG: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
     },
     stop() { HLA.dispose(); },
     setTime(preset, seconds) { if (R.look) R.look.set(preset, seconds || 0); R.preset = preset; if (R.world) R.world.preset = preset; TR.density = preset === 'night' ? 0.55 : preset === 'dawn' ? 0.45 : preset === 'golden' || preset === 'dusk' ? 1.5 : 1; },
