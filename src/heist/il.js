@@ -123,18 +123,20 @@
 
   /* ---------------------------------------------------------------- the road under a point */
   const _ra = { e: -1, p: 0, t: 0, d: 0, hw: 0, y: 0 };
-  // yRef: the height of whoever asks (a car on a deck gets the deck, one under it the road below); NaN / undefined = at ground level
+  // yRef: the height of whoever asks (a car on a deck gets the deck, one under it the road below; a surface above the asker is
+  // not ground at all); NaN / undefined = at ground level. side: true = the pavements count, a number = pavements + that many metres.
   function roadAt(x, z, yRef, side, drive) {
     const R = D.R, G = R.G, ci = Math.floor((x - G.x0) / G.s), cj = Math.floor((z - G.z0) / G.s); if (ci < 0 || cj < 0 || ci >= G.nx || cj >= G.nz) return null;
     const c = cj * G.nx + ci, px = R.px, pe = R.pe, it = G.it, has = yRef === yRef; let be = -1, bp = 0, bt = 0, bd = 0, by = 0, bh = 0, bq = -1;
     for (let k = G.st[c], k1 = G.st[c + 1]; k < k1; k++) {
       const p = it[k], e = pe[p]; if (drive && R.cls[e] > 8) continue;
       const o = p * 3, ax = px[o], az = px[o + 2], dx = px[o + 3] - ax, dz = px[o + 5] - az, L2 = dx * dx + dz * dz; let t = L2 > 1e-6 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const qx = ax + dx * t - x, qz = az + dz * t - z, d2 = qx * qx + qz * qz, hw = R.w[e] * 0.125, lim = hw + (side ? R.sw[e] * 0.1 : 0); if (d2 > lim * lim) continue;
+      const qx = ax + dx * t - x, qz = az + dz * t - z, d2 = qx * qx + qz * qz, hw = R.w[e] * 0.125, lim = hw + (side ? R.sw[e] * 0.1 : 0) + (side > 1 ? side : 0); if (d2 > lim * lim) continue;
       const y = px[o + 1] + (px[o + 4] - px[o + 1]) * t, deck = (R.fl[e] & FL.bridge) ? 1 : 0;
-      // rank: 2 = a surface at or under the asker's level (the highest wins), 1 = at ground level when nobody says a height, 0 = anything
-      const q = has ? (y <= yRef + 1.6 ? 2 : 0) : (deck ? 0 : 2);
-      if (q > bq || (q === bq && (q === 2 ? y > by : y < by))) { bq = q; be = e; bp = p; bt = t; bd = Math.sqrt(d2); by = y; bh = hw; }
+      if (has && y > yRef + 1.6) continue;
+      // rank: a carriageway before a pavement; with a height the highest surface under the asker, without one the ground before a deck
+      const q = (has || !deck ? 2 : 0) + (d2 <= hw * hw ? 1 : 0);
+      if (q > bq || (q === bq && (has ? y > by : y < by))) { bq = q; be = e; bp = p; bt = t; bd = Math.sqrt(d2); by = y; bh = hw; }
     }
     if (be < 0) return null; _ra.e = be; _ra.p = bp; _ra.t = bt; _ra.d = bd; _ra.hw = bh; _ra.y = by; return _ra;
   }
@@ -144,13 +146,14 @@
   const tiles = new Map(); let tileTick = 0; const _tw = new Float32Array((TN + 1) * (TN + 1)), _tt = new Float32Array((TN + 1) * (TN + 1));
   const tkey = (i, j) => (i + 2048) * 4096 + (j + 2048);
   // heights of a grid of n x n points from (x0, z0) every `cell` metres, carved to every road of class <= maxCls near it
-  function carve(x0, z0, cell, n, h, maxCls) {
-    const R = D.R, G = R.G, px = R.px, pe = R.pe, W = n * n <= _tw.length ? _tw : new Float32Array(n * n), T = n * n <= _tt.length ? _tt : new Float32Array(n * n), span = (n - 1) * cell;
+  // wOut (optional, n * n): how much each point was pulled to a road (0 = untouched ground)
+  function carve(x0, z0, cell, n, h, maxCls, wOut) {
+    const R = D.R, G = R.G, px = R.px, pe = R.pe, W = wOut || (n * n <= _tw.length ? _tw : new Float32Array(n * n)), T = n * n <= _tt.length ? _tt : new Float32Array(n * n), span = (n - 1) * cell;
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (y < 0.6 && landFar(x, z) === SEA) y = Math.min(y, 0) - 2.5; h[k] = y; W[k] = 0; }
     const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * G.nx + ci;
       for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls || (R.fl[e] & FL.bridge)) continue;
-        const hw = R.w[e] * 0.125 + R.sw[e] * 0.1, road = cl <= 8, bench = hw + (road ? Math.max(5, cell * 1.25) : 0.6), blend = bench + (road ? 8 + hw * 1.5 + cell : 2.5), drop = road ? 0.14 : 0.04;
+        const hw = R.w[e] * 0.125 + R.sw[e] * 0.1, road = cl <= 8, bench = hw + (road ? Math.max(5, cell * 1.25) : 0.6), blend = bench + (road ? 8 + hw * 1.5 + cell : 2.5), drop = road ? 0.14 + (cell > 4 ? cell * 0.04 : 0) : 0.04;
         const o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L2 = dx * dx + dz * dz;
         const a0 = Math.max(0, Math.ceil((Math.min(ax, ax + dx) - blend - x0) / cell)), a1 = Math.min(n - 1, Math.floor((Math.max(ax, ax + dx) + blend - x0) / cell)), b0 = Math.max(0, Math.ceil((Math.min(az, az + dz) - blend - z0) / cell)), b1 = Math.min(n - 1, Math.floor((Math.max(az, az + dz) + blend - z0) / cell));
         for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const x = x0 + i * cell, z = z0 + j * cell; let t = L2 > 1e-6 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -163,7 +166,7 @@
   function tile(ti, tj) {
     const k = tkey(ti, tj); let t = tiles.get(k); if (t) { t.q = ++tileTick; return t; }
     t = { h: carve(ti * TS, tj * TS, TC, TN + 1, new Float32Array((TN + 1) * (TN + 1)), 10), q: ++tileTick, i: ti, j: tj }; tiles.set(k, t);
-    if (tiles.size > 520) { const a = Array.from(tiles.entries()).sort((p, q) => p[1].q - q[1].q); for (let i = 0; i < 160; i++) if (!a[i][1].keep) tiles.delete(a[i][0]); }
+    if (tiles.size > 1500) { const a = Array.from(tiles.entries()).sort((p, q) => p[1].q - q[1].q); for (let i = 0; i < 400; i++) tiles.delete(a[i][0]); }
     return t;
   }
   HIL.tile = tile;
@@ -189,7 +192,7 @@
       for (let i = 0; i < n; i++) { const ox = A.bo[i * 2], oz = A.bo[i * 2 + 1]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = v0[i]; k < v0[i + 1]; k++) { const x = ox + A.bv[k * 2] * 0.05, z = oz + A.bv[k * 2 + 1] * 0.05; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
         bb[i * 4] = x0; bb[i * 4 + 1] = z0; bb[i * 4 + 2] = x1; bb[i * 4 + 3] = z1;
         for (let cj = Math.floor(z0 / 64); cj <= Math.floor(z1 / 64); cj++) for (let ci = Math.floor(x0 / 64); ci <= Math.floor(x1 / 64); ci++) { const key = tkey(ci, cj); let l = grid.get(key); if (!l) grid.set(key, l = []); l.push(i); } }
-      Object.assign(b, { ok: true, n, kinds: pk.meta.kinds, bo: A.bo, bn: A.bn, bh: A.bh, bk: A.bk, bf: A.bf, bv: A.bv, v0, bb, grid, base: new Float32Array(n).fill(NaN), est: pk.meta.estimated }); return b; })
+      Object.assign(b, { ok: true, n, kinds: pk.meta.kinds, forms: pk.meta.forms || null, bo: A.bo, bn: A.bn, bh: A.bh, bk: A.bk, bf: A.bf, bs: A.bs || null, bv: A.bv, v0, bb, grid, base: new Float32Array(n).fill(NaN), est: pk.meta.estimated }); return b; })
       .catch(e => { console.error(e); b.failed = true; return b; });
     return b.ready;
   };
@@ -214,7 +217,13 @@
             // the stretch of this wall within reach, as boxes of 0.9 m
             const half = Math.sqrt(R2 * R2 - d * d) + 0.5, s0 = Math.max(0, s - half), s1 = Math.min(L, s + half), m = Math.max(1, Math.ceil((s1 - s0) / 0.9));
             for (let u = 0; u <= m; u++) { const ss = s0 + (s1 - s0) * u / m, cx = ax + dx / L * ss, cz = az + dz / L * ss; let c = _pool[n]; if (!c) c = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' };
-              c.minX = cx - 0.5; c.maxX = cx + 0.5; c.minZ = cz - 0.5; c.maxZ = cz + 0.5; c.y0 = y0; c.y1 = y1; out.push(c); n++; if (n > 400) return n; } } } } }
+              c.minX = cx - 0.5; c.maxX = cx + 0.5; c.minZ = cz - 0.5; c.maxZ = cz + 0.5; c.y0 = y0; c.y1 = y1; c.kind = 'building'; out.push(c); n++; if (n > 400) return n; } } } } }
+    // the parapets of a bridge: a row of small boxes along both edges of a deck near the asker's own height
+    { const R = D.R, G = R.G, px = R.px, ci = Math.floor((x - G.x0) / G.s), cj = Math.floor((z - G.z0) / G.s); if (ci >= 0 && cj >= 0 && ci < G.nx && cj < G.nz) { const c = cj * G.nx + ci;
+        for (let k = G.st[c]; k < G.st[c + 1] && n < 380; k++) { const p = G.it[k], e = R.pe[p]; if (!(R.fl[e] & FL.bridge) || R.cls[e] > 8) continue; const o = p * 3, ax = px[o], az = px[o + 2], dx = px[o + 3] - ax, dz = px[o + 5] - az, L = hyp(dx, dz); if (L < 0.1) continue;
+          const hw = R.w[e] * 0.125 + 0.35, s = clamp(((x - ax) * dx + (z - az) * dz) / L, 0, L), d = hyp(ax + dx / L * s - x, az + dz / L * s - z); if (d > hw + R2 + 0.6) continue; const yy = px[o + 1] + (px[o + 4] - px[o + 1]) * s / L, nx = -dz / L, nz = dx / L;
+          for (const f of [-1, 1]) for (let u = Math.max(0, s - R2 - 1); u <= Math.min(L, s + R2 + 1); u += 0.9) { let c2 = _pool[n]; if (!c2) c2 = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' }; const cx = ax + dx / L * u + nx * hw * f, cz = az + dz / L * u + nz * hw * f;
+            c2.minX = cx - 0.5; c2.maxX = cx + 0.5; c2.minZ = cz - 0.5; c2.maxZ = cz + 0.5; c2.y0 = yy - 0.6; c2.y1 = yy + 1.1; c2.kind = 'parapet'; out.push(c2); n++; } } } }
     // the middle of a roundabout
     const RB = D.R.rb; if (RB.length && HIL._rbg) { const l = HIL._rbg.get(tkey(Math.floor(x / 256), Math.floor(z / 256))); if (l) for (const i of l) { const cx = RB[i * 4], cy = RB[i * 4 + 1], cz = RB[i * 4 + 2], rr = HIL.rbIsland(i); if (rr < 1.2 || hyp(cx - x, cz - z) > rr + R2) continue;
         for (let u = 0; u < 3; u++) { let c = _pool[n]; if (!c) c = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' }; const hx = u === 0 ? rr * 0.71 : u === 1 ? rr * 0.96 : rr * 0.3, hz = u === 0 ? rr * 0.71 : u === 1 ? rr * 0.3 : rr * 0.96;

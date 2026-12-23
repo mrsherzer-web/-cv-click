@@ -25,6 +25,8 @@ def form_of_place(names):
 
 def hsh(i): return zlib.crc32(('b%d' % i).encode()) & 0xffff
 
+FORMS = ['city', 'tile', 'arab', 'tower']      # the kind of place a building stands in (bs): it picks the look of its walls
+
 def classify(i, area, cls, sub, floors, height, lu, form, roof):
     """-> (kind, floors, height in metres); everything not read from the data is an estimate"""
     r = hsh(i) / 65535.0
@@ -84,7 +86,7 @@ def run(work, out):
         c = lcls[lsel[b]]
         if a not in luof or c != 'residential': luof[a] = c
     ni = ntree.query_nearest(cen, max_distance=70.0, all_matches=False); nearh = {a: bool(isheb[b]) for a, b in zip(ni[0].tolist(), ni[1].tolist())}
-    packs = collections.defaultdict(lambda: {'bo': [], 'bn': [], 'bh': [], 'bk': [], 'bf': [], 'bv': [], 'n': 0, 'est': 0}); stats = collections.Counter()
+    packs = collections.defaultdict(lambda: {'bo': [], 'bn': [], 'bh': [], 'bk': [], 'bf': [], 'bs': [], 'bv': [], 'n': 0, 'est': 0}); stats = collections.Counter()
     for a, (g, r) in enumerate(zip(gs, rows)):
         if g.geom_type == 'MultiPolygon': g = max(g.geoms, key=lambda q: q.area)
         if g.geom_type != 'Polygon' or g.area < 9: continue
@@ -97,14 +99,14 @@ def run(work, out):
         s = shapely.geometry.polygon.orient(s, 1.0); c = np.asarray(s.exterior.coords)[:-1]
         if len(c) < 3: continue
         kind, f, h = classify(int(sel[a]), g.area, r['class'], r['subtype'], r['num_floors'], r['height'], luof.get(a), form, r['roof_shape'])
-        P = packs[rg]; P['bo'].append((c[0, 0], c[0, 1])); P['bn'].append(len(c)); P['bh'].append(int(round(h * 10))); P['bk'].append(kind); P['bf'].append(f); P['bv'].append(np.round((c - c[0]) * 20).astype(np.int32)); P['n'] += 1
+        P = packs[rg]; P['bo'].append((c[0, 0], c[0, 1])); P['bn'].append(len(c)); P['bh'].append(int(round(h * 10))); P['bk'].append(kind); P['bf'].append(f); P['bs'].append(FORMS.index(form)); P['bv'].append(np.round((c - c[0]) * 20).astype(np.int32)); P['n'] += 1
         if not (r['num_floors'] or r['height']): P['est'] += 1
         stats[(rg, KINDS[kind])] += 1
     total = 0
     for rg, P in packs.items():
         v = np.concatenate(P['bv']); assert np.abs(v).max() < 32767
-        size = pack.write(os.path.join(out, 'il_b_%s.ilp' % rg), {'v': 1, 'kinds': KINDS, 'count': P['n'], 'unit': 0.05, 'estimated': P['est']},
-                          {'bo': ('f32', np.asarray(P['bo']).ravel()), 'bn': ('u8', P['bn']), 'bh': ('u16', P['bh']), 'bk': ('u8', P['bk']), 'bf': ('u8', P['bf']), 'bv': ('i16', v.ravel())}); total += size
+        size = pack.write(os.path.join(out, 'il_b_%s.ilp' % rg), {'v': 2, 'kinds': KINDS, 'forms': FORMS, 'count': P['n'], 'unit': 0.05, 'estimated': P['est']},
+                          {'bo': ('f32', np.asarray(P['bo']).ravel()), 'bn': ('u8', P['bn']), 'bh': ('u16', P['bh']), 'bk': ('u8', P['bk']), 'bf': ('u8', P['bf']), 'bs': ('u8', P['bs']), 'bv': ('i16', v.ravel())}); total += size
         print('   il_b_%-8s %6d buildings (%d with an estimated height), %.2f MB  %s' % (rg + '.ilp', P['n'], P['est'], size / 1e6, ' '.join('%s %d' % (k, stats[(rg, k)]) for k in KINDS if stats[(rg, k)])))
     print('buildings total %.2f MB' % (total / 1e6))
 
