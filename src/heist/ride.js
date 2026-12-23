@@ -1562,6 +1562,12 @@
   const _noBtn = [];
   // (chapter 5) HRide.goal(x, z, label): move the goal and its minimap marker during a drive; goal(null): no goal, no yellow line (the open city)
   HRide.goal = function (x, z, label) { if (!S) return; if (x == null) { S.noGoal = true; return; } S.noGoal = false; S.goal = { x, z }; S.goalMk = { x, z }; if (label !== undefined) S.goalLabel = label || null; };
+  // (chapter 8) HRide.reroute(route): a new way for the drive that is running - the yellow line and the autopilot follow it from here (the open map of Israel: a new destination, a wrong turn)
+  HRide.reroute = function (route) {
+    if (!S || S.mode !== 'cruise' || !route || route.length < 2) return false; const keep = S.o.route, st = S.start; S.o.route = route;
+    try { cruiseRoute(); } catch (e) { console.error(e); S.o.route = keep; return false; }
+    S.start = st; S.pathS = 0; if (S.cline) S.cline.hint = 0; if (S.path) S.path.hint = 0; if (S.script) { S.script.markS = undefined; S.script.arrived = false; } return true;
+  };
   // E: in the van, the radio's knob (WASH FM -> KOYOTE 88.3 -> off -> ...); in the pickup, "Yoav, take him" (a called shot, 6 s between)
   const RADIO = ['la_day', 'la_fight', null];
   function useAction() {

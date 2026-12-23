@@ -1,0 +1,295 @@
+/* HCrewStory8 (src/heist/crewstory8.js) - chapter 8 "BACK HOME" (חוזרים הביתה): the chapter's tables, the two countries, and what its
+   missions share. It runs on stage 7's story object (HCrewStory7 === HCrewStory8): more steps, its own checkpoints and saves.
+
+   A fictional Israeli businessman in Beverly Hills, VICTOR BEN-DAVID, hires the seven friends to bring back a suitcase from Israel. The
+   chapter starts in Los Angeles (the LA map, HLA) and flies home: from the flight on it stands on the map of Israel (HIL), which is the
+   real geography at 1:1 inside Katzir and Hadera. Private houses and the criminal businesses are invented and stand on plots that carry
+   no building in the map data; every street, junction and place name is the map's own.
+
+   FILES   crewstory8t.js (the lines, he + en) -> this file -> crewstory8a.js (the offer, missions 1-2: Beverly Hills, the flight) ->
+           crewstory8b.js (missions 3-4: Ben Gurion, the drive home, Katzir, Mitzpe Dor) -> crewstory8c.js (missions 5-6: Hadera, Tel Aviv,
+           the ending) -> crewstory8w.js (the open world of Israel after the chapter)
+   SAVES   kotc_crew8_cp   JSON { v, cp, flags, retries, t }     kotc_crew8_done  JSON { done, t }
+           kotc_il         JSON { car, cars[], x, z, h, tm ... }   Israel only: the car in use, where it stands, the hour
+           kotc_base       the one wallet of both countries (chapter 6's base): a flight never touches it
+   LANDS   S.land = 'la' | 'il'. Only one of the two maps is built at a time (a phone could not hold both): land8() takes the other
+           down behind a card and builds the one asked for. def8(name, land, at, fn) = a step that needs a country.
+*/
+(function () {
+  'use strict';
+  const S = window.HCrewStory7; if (!S || typeof I18N === 'undefined' || !S.chapterAdd) return;
+  const PI = Math.PI, TAU = PI * 2, hyp = Math.hypot, clamp = S.clamp, lerp = S.lerp, wrap = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const KEY_IL = 'kotc_il', SEVEN = ['gefen', 'erez', 'ido', 'yoav', 'hadar', 'nehorai', 'dolev'];
+
+  /* ============================================================================================ the places (the map's own points)
+     at = a point on a mapped road (where a drive ends); lot = ground beside it with no building in the data (an invented house or
+     business stands there); spot = the place itself. Mitzpe Dor is a mapped viewpoint; the Couch Spot is a provisional point. */
+  const PL = {
+    home: { n: 'c8_p_home', at: [10179.9, -10600.0], lot: [10182, -10620] },            // Gefen's (invented) house, off HaMorag street
+    dor: { n: 'c8_p_dor', at: [10556.2, -10461.2], spot: [10474.5, -10394.7] },           // Mitzpe Dor: park on HaAsif, the path leads up
+    sapa: { n: 'c8_p_sapa', at: [10218.9, -10724.8], spot: [10241.6, -10682.1] },         // the Couch Spot (provisional)
+    gate: { n: 'c8_p_katzir', at: [10740, -10345] },                                      // Katzir's roundabout
+    ara: { n: 'c8_p_ara', at: [6760, -11790] },                                           // the Katzir turn off Wadi Ara
+    air: { n: 'c8_p_air', at: [-11909.1, 43531.0], lot: [-11888, 43520] },                // Ben Gurion: the service road by the terminal
+    ind: { n: 'c8_p_ind', at: [-7778.2, -5910.7], lot: [-7808, -5900] },                  // Hadera, the southern industrial zone, HaMasger street
+    hadera: { n: 'c8_p_hadera', at: [-7310, -4813] },
+    club: { n: 'c8_p_club', at: [-21856, 34900], lot: [-21894, 34893] },                  // Tel Aviv: Herbert Samuel, the sea side
+    tlv: { n: 'c8_p_tlv', at: [-20459, 34406] },
+    pardes: { n: 'c8_p_pardes', at: [-3000, -9000] }, magal: { n: 'c8_p_magal', at: [3550, 1000] }
+  };
+  // the cars of home. Names as the script gives them; the shapes are the kit's own (no badges).
+  const CARS = {
+    corolla: { n: 'c8_v_corolla', kind: 'sedan', color: '#b9bdc2', seed: 3, spec: { vmax: 40, acc: 7.4, grip: 8.2, steer: 0.6, mass: 1300, hp: 1, h: 1.45, brake: 13 } },
+    niro: { n: 'c8_v_niro', kind: 'suv', color: '#e4e7ea', seed: 2, spec: { vmax: 41, acc: 8, grip: 8.1, steer: 0.6, mass: 1550, hp: 1, h: 1.6, brake: 13 } },
+    ford: { n: 'c8_v_ford', kind: 'pickup', color: '#1f3a5c', seed: 5, spec: { vmax: 39, acc: 7.6, grip: 7.9, steer: 0.56, mass: 2200, hp: 1, h: 1.85, brake: 12 } },
+    mazda: { n: 'c8_v_mazda', kind: 'sedan', color: '#8e1420', seed: 7, spec: { vmax: 43, acc: 8.6, grip: 8.6, steer: 0.62, mass: 1320, hp: 1, h: 1.44, brake: 13.5 } },
+    bike: { n: 'c8_v_bike', kind: 'bike', color: '#16181c', seed: 1, pose: 'rider', solo: true, spec: { vmax: 50, acc: 11.5, grip: 11, steer: 0.62, mass: 320, hp: 1, h: 1.3, brake: 15 } },
+    jeep: { n: 'c8_v_jeep', kind: 'suv', color: '#5b6b3a', seed: 6, spec: { vmax: 37, acc: 7.8, grip: 8.6, steer: 0.58, mass: 2100, hp: 1, h: 1.86, brake: 12.5 } }
+  };
+  const CAR_IDS = Object.keys(CARS), TIMES = ['morning', 'noon', 'golden', 'dusk', 'night', 'dawn'];
+
+  /* ============================================================================================ the chapter's tables */
+  const CP_STEP = { open: 'h_open', m1: 'h_gather', estate: 'h_estate', night: 'h_night', m2: 'h_lax', m3: 'h_land', road: 'h_road', north: 'h_north', m4: 'h_katzir', dor: 'h_dor',
+    m5: 'h_tohadera', deal: 'h_deal', garage: 'h_garage', run: 'h_run', m6: 'h_totlv', club: 'h_club', prom: 'h_prom', spot: 'h_spot' };
+  const SCENE = { h_open: 0, h_gather: 1, h_estate: 1, h_night: 1, h_lax: 2, h_flight: 2, h_land: 3, h_road: 3, h_north: 3, h_katzir: 4, h_kroam: 4, h_dorwalk: 4, h_dor: 4,
+    h_tohadera: 5, h_deal: 5, h_garage: 5, h_run: 5, h_case: 5, h_totlv: 6, h_club: 6, h_prom: 6, h_spot: 7, h_end: 7, h_free: 8, h_roam: 8, h_sit: 8, h_job: 8, h_fly: 8 };
+  const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], thug: ['c8_n_thug', '#ff8a8a'], guard: ['c8_n_guard', '#b8c4d8'], pilot: ['c8_n_pilot', '#d8d8d8'], radio: ['c8_n_radio', '#9fd0ff'] };
+  const LANDS = {};
+  // a step that stands in a country: the map is switched (or the place warmed up) before the step's own code runs
+  const def8 = (name, land, at, fn) => {
+    LANDS[name] = { land, at };
+    S.def(name, function () { const run = this.run, a = typeof at === 'function' ? at.call(this) : at; this.land8(land, a, () => { if (run !== this.run || !this.active) return; try { fn.call(this); } catch (e) { console.error(e); } try { this.hudSync(); } catch (e) {} }); });
+  };
+  // which country the chapter opens in (asked by the loader, before anything is built)
+  function landAt(opts) {
+    const C = this.CHS[8], s = this.load(8), inProg = !!(s && s.cp && C.CPS.indexOf(s.cp) > 0); let step = C.FIRST; opts = opts || {};
+    if (opts.cp && (C.CP_STEP[opts.cp] || this.STEPS[opts.cp])) step = C.CP_STEP[opts.cp] || opts.cp; else if (opts.free || (this.isDone(8) && !inProg)) step = C.HOME; else if (inProg) step = C.CP_STEP[s.cp];
+    const L = LANDS[step]; if (!L || L.land !== 'il') return null; const a = (typeof L.at === 'function' ? L.at.call(this) : L.at) || {}; return { at: a.at || PL.home.at, preset: a.preset || 'noon' };
+  }
+  S.chapterAdd({ n: 8, KEY_CP: 'kotc_crew8_cp', KEY_DONE: 'kotc_crew8_done', CP_STEP, SCENE, EXTRA, FIRST: 'h_open', HOME: 'h_free', FREE: { h_free: 1, h_roam: 1, h_sit: 1, h_job: 1, h_fly: 1 }, PRE: 'c8_', choice: false, landAt });
+  S.def8 = def8; S.PL8 = PL; S.CARS8 = CARS; S.SEVEN8 = SEVEN; S.TIMES8 = TIMES;
+
+  /* ============================================================================================ people of this chapter */
+  // repaint one colour of a rig's (vertex-coloured) skin on a copy of its geometry: Victor's grey hair
+  const recolor = (H, rig, from, to) => {
+    try {
+      const T = H.T; let mesh = null; rig.group.traverse(o => { if (!mesh && o.isSkinnedMesh && o.geometry && o.geometry.attributes.color) mesh = o; }); if (!mesh) return;
+      const g = mesh.geometry = mesh.geometry.clone(), a = g.attributes.color, f = new T.Color(from), q = new T.Color(to), ff = f.r * f.r + f.g * f.g + f.b * f.b || 1e-6;
+      for (let i = 0; i < a.count; i++) { const r = a.getX(i), gg = a.getY(i), b = a.getZ(i), k = (r * f.r + gg * f.g + b * f.b) / ff; if (k < 0.35 || k > 1.6) continue; if (hyp(r - f.r * k, gg - f.g * k, b - f.b * k) > 0.022) continue; a.setXYZ(i, q.r * k, q.g * k, q.b * k); }
+      a.needsUpdate = true; rig._own8 = g;
+    } catch (e) { console.error(e); }
+  };
+  const rig0 = S.rig;
+  S.rig = function (id) {
+    const R = this.rigs || (this.rigs = {});
+    if (!R[id]) {
+      try {
+        if (id === 'victor') { R[id] = HModels.person('guest', { seed: 0 }); recolor(this.H, R[id], 0x24170f, 0xb9b6b0); }
+        else if (id === 'castel') R[id] = HModels.person('guest', { seed: 8 });
+        else if (/^suit\d*$/.test(id)) R[id] = HModels.person('gardener', { seed: +id.slice(4) || 0 });
+      } catch (e) { console.error(e); }
+    }
+    return rig0.call(this, id);
+  };
+
+  Object.assign(S, {
+    /* ========================================================================================== the two countries */
+    land8(land, a, cb) {
+      const H = this.H, il = land === 'il', run = this.run; a = a || {};
+      const okLA = () => !!(window.HLA && HLA.phase === 'ready' && HLA.world), okIL = () => !!(window.HIL && HIL.phase === 'ready' && HIL.world);
+      if (!il && this.land !== 'il' && okLA()) { this.land = 'la'; cb(); return; }
+      const far = !il || this.land !== 'il' || !okIL() || !a.at || !this.ilAt || hyp(this.ilAt[0] - a.at[0], this.ilAt[1] - a.at[1]) > 1500;
+      this.black(); try { HHud.fade(1, 0); } catch (e) {} if (far) this.landCard(land, 0.02);
+      const fin = () => { this.landCard(null); if (run !== this.run || !this.active) return; if (il && a.at) this.ilAt = [a.at[0], a.at[1]]; cb(); };
+      (async () => {
+        try {
+          if (il) {
+            if (this.land !== 'il') { try { if (window.HLA && HLA.world) HLA.dispose(); } catch (e) { console.error(e); } }
+            this.land = 'il'; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, onProgress: k => { if (far && run === this.run) this.landCard(land, k); } });
+          } else {
+            try { if (window.HIL) { if (HIL.plates) HIL.plates(false); if (HIL.world) HIL.stop(); } } catch (e) { console.error(e); }
+            this.land = 'la'; await HLA.build(H, { preset: 'night', q: H.q, onProgress: k => { if (run === this.run) this.landCard(land, k); } });
+          }
+        } catch (e) { console.error(e); }
+        fin();
+      })();
+    },
+    landCard(land, k) {
+      const $ = this.$; let el = this._lc; if (!land || !$) { if (el) el.remove(); this._lc = null; return; } this.css8();
+      if (!el || !el.isConnected || el.dataset.l !== land) { if (el) el.remove(); el = this._lc = document.createElement('div'); el.className = 'c8-land'; el.dataset.l = land; el.dir = LANG === 'he' ? 'rtl' : 'ltr';
+        el.innerHTML = '<div class="in"><b></b><span></span><div class="bar"><i></i></div><small></small></div>'; $.root.appendChild(el);
+        el.querySelector('b').textContent = t(land === 'il' ? 'c8_l_il' : 'c8_l_la'); el.querySelector('span').textContent = t(land === 'il' ? 'c8_l_ilS' : 'c8_l_laS'); el.querySelector('small').textContent = t('c8_l_keep'); }
+      el.querySelector('i').style.width = Math.round(clamp(k || 0, 0, 1) * 100) + '%';
+    },
+    css8() {
+      if (document.getElementById('c8-css') || !this.$) return; const st = document.createElement('style'); st.id = 'c8-css'; const R = '#' + this.$.root.id + ' ', RT = '#' + this.$.root.id + '.touch ';
+      st.textContent = `
+      ${R}.c8-land { position:absolute; inset:0; z-index:8; display:flex; align-items:flex-end; justify-content:center; background:radial-gradient(ellipse at 50% 30%, #16324a 0%, #070b12 70%); pointer-events:auto; }
+      ${R}.c8-land[data-l=il] { background:radial-gradient(ellipse at 50% 30%, #2a4a66 0%, #0a1018 72%); } ${R}.c8-land .in { width:720px; max-width:90%; margin-bottom:90px; text-align:center; color:#fff; }
+      ${R}.c8-land b { display:block; font:400 74px/1 'Secular One','Bebas Neue',sans-serif; letter-spacing:2px; color:#ffd23a; text-shadow:0 4px 24px rgba(0,0,0,.7); } ${R}.c8-land span { display:block; margin:8px 0 18px; font:500 22px/1.2 var(--body, system-ui); opacity:.9; }
+      ${R}.c8-land .bar { height:8px; border-radius:4px; background:rgba(255,255,255,.16); overflow:hidden; } ${R}.c8-land .bar i { display:block; height:100%; width:0; background:#ffd23a; transition:width .2s; } ${R}.c8-land small { display:block; margin-top:14px; font:500 15px/1.3 var(--body, system-ui); opacity:.72; }
+      ${R}.c8-s { position:absolute; z-index:3; width:46px; height:46px; margin:-56px 0 0 -23px; border-radius:50%; background:#ffd23a; color:#15120a; border:3px solid #15120a; box-shadow:0 0 0 3px rgba(255,210,58,.35), 0 6px 18px rgba(0,0,0,.6); font:900 30px/40px 'Rubik','Arial Black',sans-serif; text-align:center; pointer-events:none; animation:c8s 1.5s ease-in-out infinite; }
+      ${R}.c8-s.hot { box-shadow:0 0 0 6px rgba(125,255,176,.55), 0 6px 18px rgba(0,0,0,.6); } ${R}.c8-s::after { content:''; position:absolute; left:50%; bottom:-13px; margin-left:-7px; border:7px solid transparent; border-top:10px solid #15120a; border-bottom:0; }
+      @keyframes c8s { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
+      ${R}.c7-pan.c8-ask .bp { width:640px; text-align:center; padding:22px 26px; border-color:rgba(255,210,58,.6); } ${R}.c7-pan.c8-ask h3 { font-size:34px; margin-bottom:8px; } ${R}.c7-pan.c8-ask p { margin:6px 0 4px; font-size:17px; opacity:.92; } ${R}.c7-pan.c8-ask .foot { margin-top:18px; position:static; flex-wrap:wrap; } ${R}.c7-pan.c8-ask .foot button { flex:1 1 240px; min-height:54px; font-size:18px; }
+      ${R}.c7-pan.c8-ask .sm { font-size:14px; opacity:.7; } ${R}.c7-pan.c8-ask .car { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } ${R}.c7-pan.c8-ask .car button { min-height:52px; text-align:start; display:flex; justify-content:space-between; align-items:center; } ${R}.c7-pan.c8-ask .car button.cur { border-color:#7dffb0; background:rgba(125,255,176,.16); }
+      ${RT}.c7-pan.c8-ask .foot button { min-height:72px; font-size:21px; } ${RT}.c7-pan.c8-ask .car button { min-height:64px; font-size:17px; }
+      ${R}.c8-ttl { position:absolute; left:0; right:0; top:22%; z-index:4; text-align:center; pointer-events:none; opacity:0; transition:opacity 1.2s; } ${R}.c8-ttl.on { opacity:1; } ${R}.c8-ttl b { display:block; font:400 112px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:10px; color:#fff; text-shadow:0 6px 40px rgba(0,0,0,.75); } ${R}.c8-ttl span { display:block; margin-top:6px; font:400 44px/1.1 'Secular One',sans-serif; color:#ffd23a; text-shadow:0 4px 24px rgba(0,0,0,.8); }
+      ${R}.c8-pass { position:absolute; left:0; right:0; top:30%; z-index:4; text-align:center; pointer-events:none; opacity:0; transform:scale(1.25); transition:opacity .5s, transform .5s; } ${R}.c8-pass.on { opacity:1; transform:scale(1); } ${R}.c8-pass b { display:block; font:400 84px/1 'Bebas Neue',sans-serif; letter-spacing:6px; color:#ffd23a; text-shadow:0 6px 30px rgba(0,0,0,.8); } ${R}.c8-pass span { display:block; font:400 36px/1.2 'Secular One','Bebas Neue',sans-serif; color:#fff; text-shadow:0 4px 20px rgba(0,0,0,.8); }`;
+      document.head.appendChild(st);
+    },
+    // the yellow S over Sunny: p = stage pixels or null
+    sMark8(p, hot) { const $ = this.$; if (!$) return; let el = this._sm; if (!p) { if (el) el.style.display = 'none'; return; } this.css8(); if (!el || !el.isConnected) { el = this._sm = document.createElement('div'); el.className = 'c8-s'; el.textContent = 'S'; $.root.appendChild(el); } el.style.display = 'block'; el.style.left = clamp(p[0], 40, 1240) + 'px'; el.style.top = clamp(p[1], 80, 700) + 'px'; el.classList.toggle('hot', !!hot); },
+    // a question with two answers. o: { title, text, small, yes, no, onYes(), onNo() }; nothing happens until one is pressed
+    ask8(o) {
+      this.css8(); let done = false; const end = f => { if (done) return false; done = true; this.at(0, () => { if (f) f(); }); return false; };
+      return this.panel7({ cls: 'c8-ask', closeKey: 'KeyE', html: B => `<h3>${o.title}</h3>${o.text ? `<p>${o.text}</p>` : ''}${o.small ? `<p class="sm">${o.small}</p>` : ''}<div class="foot">${B('yes', o.yes, { cls: 'go' })}${B('no', o.no)}</div>`, act: id => (id === 'yes' ? end(o.onYes) : end(o.onNo)) });
+    },
+    // Sunny, at the base: the way into chapter 8 (and, once it is finished, the flight). Nothing starts by itself
+    sunnyPanel8(o) {
+      const done = this.isDone(8), part = this.savedLabel(8);
+      if (done) return this.ask8({ title: t('c8_s_flyQ'), text: t('c8_s_flyT'), small: t('c8_l_keep'), yes: t('c8_s_fly'), no: t('c8_s_stay'), onYes: () => o.go(true), onNo: o.close });
+      return this.ask8({ title: t('c8_s_q'), text: part ? t('c8_s_part', { s: part }) : t('c8_s_t'), yes: t(part ? 'c8_s_cont' : 'c8_s_go'), no: t('c8_s_free'), onYes: () => o.go(false), onNo: o.close });
+    },
+    card8(n, sec) { const $ = this.$; if (!$) return; const run = this.run; $.cardC.textContent = '0' + n; $.cardN.textContent = t('c8_n' + n); $.cardL.textContent = t('c8_p' + n); $.card.classList.add('on'); this.at(this.k(sec || 4.5), () => { if (this.$ && run === this.run) this.$.card.classList.remove('on'); }); },
+
+    /* ========================================================================================== Israel's own state, cars, patrol cars */
+    il8() { let o = null; try { o = JSON.parse(ls.get(KEY_IL) || 'null'); } catch (e) { o = null; } if (!o || typeof o !== 'object') o = {}; if (!CARS[o.car]) o.car = 'corolla'; if (!Array.isArray(o.cars)) o.cars = []; if (o.cars.indexOf(o.car) < 0) o.cars.push(o.car); o.tm = clamp(o.tm | 0, 0, 5); return o; },
+    il8Set(patch) { const o = Object.assign(this.il8(), patch || {}); ls.set(KEY_IL, JSON.stringify(o)); return o; },
+    car8(id, noRig) {
+      const C = CARS[id] || CARS.corolla; let rig = null; if (!noRig) { try { rig = HLAKit.vehicle(C.kind, { color: C.color, seed: C.seed, lights: true }); rig._own = true; } catch (e) { console.error(e); rig = null; } }
+      return { id: CARS[id] ? id : 'corolla', rig, spec: Object.assign({}, C.spec), name: t(C.n), kind: C.kind, pose: C.pose, solo: !!C.solo };
+    },
+    // a patrol car in the Israeli manner: white, a blue band with the word, blue lights. No emblem of any real force
+    ilPolice(o) {
+      const T = this.H.T, r = HLAKit.vehicle('sedan', { color: '#f3f5f7', seed: 11, lights: true }); r._own = true; const b = r.body || r.group;
+      if (!this._polTx || this._polTx.run !== this.run) { const tx = this.tex(256, 44, (c, w, h) => { c.fillStyle = '#1b4fb0'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '700 27px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('משטרה  POLICE', w / 2, h / 2 + 1, 244); }); this._polTx = { tx, run: this.run }; }
+      for (const s of [-1, 1]) this.pic(2.5, 0.27, this._polTx.tx, s * 0.925, 0.74, -0.25, { ry: s * PI / 2, parent: b });
+      this.box(1.1, 0.07, 0.3, 0x20242a, 0, 1.47, -0.25, { parent: b, shadow: false });
+      const L = [], mk = (x, c) => { const m = new T.Mesh(new T.BoxGeometry(0.42, 0.13, 0.26), new T.MeshStandardMaterial({ color: 0x0a1020, emissive: c, emissiveIntensity: 0.3, roughness: 0.4 })); m.userData.c7 = true; m.position.set(x, 1.6, -0.25); b.add(m); L.push(m); };
+      mk(-0.3, 0x2a6cff); mk(0.3, 0x2a6cff);
+      r.setSiren = tt => { if (tt < 0) { for (const m of L) m.material.emissiveIntensity = 0.1; return; } const k = Math.floor(tt * 7) % 2; L[0].material.emissiveIntensity = k ? 3 : 0.25; L[1].material.emissiveIntensity = k ? 0.25 : 3; };
+      return r;
+    },
+    // sit one of the people in a kit car (a convoy car, a parked car with someone inside)
+    seat8(car, id, seat, pose) { const r = this.rig(id); if (!r || !car) return null; const b = car.body || car.group, sp = (car.seats && (car.seats[seat] || car.seats.driver)) || [0.4, 0.5, 0], g = r.group; if (g.parent) g.parent.remove(g); b.add(g); g.visible = true; g.scale.set(1, 1, 1); g.position.set(sp[0], sp[1] - (r.seatHeight || 0.43), sp[2]); g.rotation.set(0, 0, 0); r.c7 = { pose: pose || (seat === 'driver' ? 'drive' : 'sit'), k: 1, t0: Math.random() * 9 }; try { r.setPose(r.c7.pose, 0, 1); } catch (e) { try { r.setPose('sit', 0, 1); r.c7.pose = 'sit'; } catch (e2) {} } return r; },
+
+    /* ========================================================================================== roads, routes, drives */
+    snap8(x, z, o) { let q = null; try { q = HIL.nearest(x, z, Object.assign({ maxCls: 7, r: 600 }, o || {})); } catch (e) { q = null; } return q ? { x: q.x, y: q.y, z: q.z, e: q.e } : { x, y: HIL.ground(x, z), z, e: -1 }; },
+    route8(ax, az, bx, bz) { let r = null; try { r = HIL.route(ax, az, bx, bz); } catch (e) { r = null; } return r && r.pts && r.pts.length > 1 ? r : null; },
+    // the line a drive follows from where the car is (p: { x, z, h }) to q ({ x, z }): the map's own roads
+    way8(p, q) {
+      const r = hyp(q.x - p.x, q.z - p.z) > 70 ? this.route8(p.x, p.z, q.x, q.z) : null, L = r ? r.pts.map(v => [v[0], v[2]]) : null;
+      if (!L || L.length < 2) return [[p.x, p.z], hyp(q.x - p.x, q.z - p.z) > 8 ? [q.x, q.z] : [p.x + Math.sin(p.h || 0) * 40, p.z + Math.cos(p.h || 0) * 40]];
+      if (L.length > 2 && ((L[0][0] - p.x) * (L[1][0] - L[0][0]) + (L[0][1] - p.z) * (L[1][1] - L[0][1]) < 0 || hyp(L[0][0] - p.x, L[0][1] - p.z) < 4)) L.shift();
+      let n = L.length; if (n > 2 && (L[n - 1][0] - L[n - 2][0]) * (q.x - L[n - 1][0]) + (L[n - 1][1] - L[n - 2][1]) * (q.z - L[n - 1][1]) < 0) { L.pop(); n--; }
+      if (hyp(L[n - 1][0] - q.x, L[n - 1][1] - q.z) > 4) L.push([q.x, q.z]); return [[p.x, p.z]].concat(L);
+    },
+    // where a drive starts on a road: the point, and the heading along the road towards `to`
+    start8(x, z, to) { const a = this.snap8(x, z), r = to ? this.route8(a.x, a.z, to.x, to.z) : null; let h = 0; if (r && r.pts.length > 1) { let i = 1; while (i < r.pts.length - 1 && hyp(r.pts[i][0] - r.pts[0][0], r.pts[i][2] - r.pts[0][2]) < 6) i++; h = Math.atan2(r.pts[i][0] - r.pts[0][0], r.pts[i][2] - r.pts[0][2]); return { x: r.pts[0][0], z: r.pts[0][2], h, r }; } return { x: a.x, z: a.z, h, r: null }; },
+    // o: { car (id) | rig + spec, at { x, z, h }, to { x, z, n }, route, crew, auto, speed, tick(dt, car, RS), free (re-routes when the car leaves the line) }
+    drive8(o) {
+      const W = this.world(); if (!W) return null; const C = o.rig ? { rig: o.rig, spec: o.spec, kind: o.kind || 'sedan', pose: o.pose } : this.car8(o.car || this.il8().car); let to = o.to || null, rT = 1.2, lastTo = to;
+      const crew = o.crew || ['gefen', 'erez', 'ido', 'nehorai'];
+      const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: C.kind === 'pickup' ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help, onEvent: o.onEvent,
+        tick: (dt, car, RS) => {
+          this.ilAt = [car.x, car.z];
+          if (o.free || this.to8 !== lastTo) { rT -= dt; const tg = this.to8 || to; if (tg && (rT <= 0 || this.to8 !== lastTo)) { rT = 1.6; let off = 0; try { off = RS.cline.near(car.x, car.z, {}, 0).dist; } catch (e) { off = 0; } if (off > 38 || this.to8 !== lastTo) { lastTo = this.to8; try { if (HRide.reroute(this.way8({ x: car.x, z: car.z, h: car.h }, tg))) HRide.goal(tg.x, tg.z, tg.n ? t(tg.n) : (tg.name || '')); } catch (e) { console.error(e); } } } }
+          if (o.tick) o.tick(dt, car, RS);
+        } });
+      if (!St) return null; this.to8 = to; lastTo = to; if (to) { try { HRide.goal(to.x, to.z, to.n ? t(to.n) : (to.name || '')); } catch (e) {} } else { try { HRide.goal(null); } catch (e) {} }
+      if (o.hp !== undefined && o.hp < 1) { St.hp = o.hp; try { St.car.rig.setDamage(clamp((1 - o.hp) * 0.9, 0, 0.9)); } catch (e) {} }
+      if (this.T.bot || this.T.autoD) St.o.autoDrive = true; return St;
+    },
+    // a new destination for the drive that is running
+    goal8(to) { this.to8 = to; },
+
+    /* ========================================================================================== light traffic on the map's own roads
+       Cars enter on a road some way off, follow the lanes, take the straighter exits, wait behind what stands in front of them and
+       leave when they are far. They carry yellow plates (the kit's plate cells are repainted for this country). */
+    traffic8(o) {
+      o = o || {}; const W = this.world(), R = HIL.D.R, FL = HIL.FL, me = this, max = o.n !== undefined ? o.n : ({ high: 9, med: 6, low: 3 }[this.H.q] || 6), cars = [], pool = [], _a = [0, 0, 0], _b = [0, 0, 0];
+      const KIND = ['sedan', 'sedan', 'suv', 'sedan', 'van', 'pickup', 'sedan', 'truck'], COL = ['#e8eaec', '#b9bdc2', '#1d1f24', '#6a7078', '#8e1420', '#2a4a7a', '#d8d2c0', '#3a3d42', '#f4f4f0'];
+      const canGo = ed => { const e = ed >> 1, f = R.fl[e]; if ((f & FL.closed) || R.cls[e] > 5) return false; return !((ed & 1) ? (f & FL.fwd) : (f & FL.back)); };
+      const pt = (ed, i, out) => { const e = ed >> 1, p0 = R.p0[e], pn = R.pn[e], k = (ed & 1) ? p0 + pn - 1 - i : p0 + i; out[0] = R.px[k * 3]; out[1] = R.px[k * 3 + 1]; out[2] = R.px[k * 3 + 2]; return out; };
+      const seg = c => { pt(c.ed, c.i, _a); pt(c.ed, c.i + 1, _b); c.ax = _a[0]; c.ay = _a[1]; c.az = _a[2]; c.dx = _b[0] - _a[0]; c.dy = _b[1] - _a[1]; c.dz = _b[2] - _a[2]; c.sl = hyp(c.dx, c.dz) || 0.01; const e = c.ed >> 1, two = !(R.fl[e] & (FL.fwd | FL.back)), w = R.w[e] * 0.25; c.off = two ? clamp(w * 0.25, 1.3, 3.6) : clamp((R.ln[e] > 1 ? w * 0.25 : 0), 0, 3.6); c.lim = Math.max(6, R.sp[e] / 3.6 * 0.82); c.last = c.i >= R.pn[e] - 2; };
+      const next = c => {
+        const e = c.ed >> 1, node = (c.ed & 1) ? R.ea[e] : R.eb[e], hx = c.dx / c.sl, hz = c.dz / c.sl; let best = -1, bs = -9;
+        for (let q = R.as[node]; q < R.as[node + 1]; q++) { const e2 = R.ae[q]; if ((e2 >> 1) === e || !canGo(e2) || R.pn[e2 >> 1] < 2) continue; pt(e2, 0, _a); pt(e2, 1, _b); const dx = _b[0] - _a[0], dz = _b[2] - _a[2], dl = hyp(dx, dz) || 1, sc = (dx * hx + dz * hz) / dl + Math.random() * 0.7 - Math.max(0, R.cls[e2 >> 1] - R.cls[e]) * 0.25; if (sc > bs) { bs = sc; best = e2; } }
+        if (best < 0) return false; c.turn = bs < 0.6 ? 1 : 0; c.ed = best; c.i = 0; c.k = 0; seg(c); return true;
+      };
+      const park = c => { c.on = false; c.rig.group.visible = false; pool.push(c); };
+      const spawn = car => {
+        const fwd = Math.random() < 0.72, a = car.h + (fwd ? (Math.random() - 0.5) * 1.5 : PI + (Math.random() - 0.5) * 2.4), d = 150 + Math.random() * 110, x = car.x + Math.sin(a) * d, z = car.z + Math.cos(a) * d; let q = null; try { q = HIL.nearest(x, z, { maxCls: 5, r: 90 }); } catch (e) { q = null; } if (!q || q.e < 0) return;
+        const e = q.e; if ((R.fl[e] & (FL.closed | FL.tunnel)) || R.pn[e] < 2) return; for (const c of cars) if (c.on && hyp(c.x - q.x, c.z - q.z) < 45) return; if (hyp(q.x - car.x, q.z - car.z) < 110) return;
+        let rev = Math.random() < 0.5 ? 1 : 0; if (!canGo(e * 2 + rev)) rev ^= 1; if (!canGo(e * 2 + rev)) return;
+        let c = pool.pop(); if (!c) { if (cars.length >= max) return; let rig = null; try { rig = HLAKit.vehicle(KIND[cars.length % KIND.length], { color: COL[(cars.length * 5 + 2) % COL.length], seed: 3 + cars.length, lights: true }); } catch (er) { return; } rig._own = true; W.scene.add(rig.group); me.props.push(rig); c = { rig, pp: { on: true, mass: 1500, W: 1.9, L: 4.6, dir: 1, latV: 0, lat: 0, s: 0, rig } }; c.pp.pa = { at: () => ({ h: c.h }) }; cars.push(c); }
+        const li = q.p - R.p0[e]; c.ed = e * 2 + rev; c.i = clamp(rev ? R.pn[e] - 2 - li : li, 0, R.pn[e] - 2); c.k = clamp(rev ? 1 - q.t : q.t, 0, 1); seg(c); c.v = c.lim * 0.8; c.on = true; c.stun = 0; c.hits = 0; c.rig.group.visible = true; c.x = q.x; c.z = q.z; c.y = q.y; c.h = Math.atan2(c.dx, c.dz); try { c.rig.setDamage(0); } catch (er) {}
+      };
+      let sT = 0.5; const Tr = { cars, on: true, hits: 0,
+        tick(dt, car) {
+          if (!Tr.on || !car) return; sT -= dt; if (sT <= 0) { sT = 0.45; let n = 0; for (const c of cars) if (c.on) n++; if (n < max) spawn(car); }
+          for (const c of cars) {
+            if (!c.on) continue; const dC = hyp(c.x - car.x, c.z - car.z); if (dC > 360) { park(c); continue; }
+            // what is in front of it: the player's car, another car
+            let block = 1e9; const hx = c.dx / c.sl, hz = c.dz / c.sl; const ahead = (x, z) => { const ex = x - c.x, ez = z - c.z, f = ex * hx + ez * hz, l = Math.abs(ex * hz - ez * hx); if (f > 0 && l < 2.3) block = Math.min(block, f); };
+            if (dC < 40) ahead(car.x, car.z); for (const q of cars) if (q !== c && q.on && Math.abs(q.x - c.x) < 30 && Math.abs(q.z - c.z) < 30) ahead(q.x, q.z);
+            let vT = c.lim; if (c.last) vT = Math.min(vT, 7 + (1 - c.k) * c.sl * 0.5); if (block < 7 + c.v * 1.1) vT = block < 7.5 ? 0 : Math.min(vT, (block - 7) * 0.8); if (c.stun > 0) { c.stun -= dt; vT = 0; }
+            c.v += clamp(vT - c.v, -11 * dt, 3.2 * dt); if (c.v < 0) c.v = 0;
+            let mv = c.v * dt, guard = 0; while (mv > 0 && guard++ < 8) { const left = (1 - c.k) * c.sl; if (mv < left) { c.k += mv / c.sl; mv = 0; } else { mv -= left; if (c.i < R.pn[c.ed >> 1] - 2) { c.i++; c.k = 0; seg(c); } else if (!next(c)) { park(c); break; } } }
+            if (!c.on) continue;
+            const nx = c.dx / c.sl, nz = c.dz / c.sl, th = Math.atan2(nx, nz); c.h += clamp(wrap(th - c.h), -3 * dt, 3 * dt);
+            const tx = c.ax + c.dx * c.k - nz * c.off, tz = c.az + c.dz * c.k + nx * c.off; c.x = lerp(c.x, tx, 1 - Math.exp(-dt * 6)); c.z = lerp(c.z, tz, 1 - Math.exp(-dt * 6)); c.y = c.ay + c.dy * c.k;
+            if (dC < 9) { const p = c.pp; p.x = c.x; p.z = c.z; p.y = c.y; p.h = c.h; p.v = c.v; const im = me.bump(car, p, dt); if (im > 0) { c.v = Math.min(c.v, p.v); c.x = lerp(c.x, c.x - (car.x - c.x) * 0.04, 1); if (im > 3) { c.stun = 2.5; c.hits++; Tr.hits++; if (o.onHit) o.onHit(im, c); me.hurtCar((im - 2) * 0.004); } } }
+            const g = c.rig.group; g.position.set(c.x, c.y, c.z); g.rotation.set(-Math.atan2(c.dy, c.sl), c.h, 0, 'YXZ'); try { if (c.rig.wheels) for (const w of c.rig.wheels) if (w.spin) w.spin.rotation.x += c.v * dt / 0.33; if (c.rig.setBrake) c.rig.setBrake(vT < c.v - 1); } catch (e) {}
+          }
+        },
+        off() { Tr.on = false; for (const c of cars) { c.on = false; c.rig.group.visible = false; } } };
+      this.onLeave(() => { Tr.on = false; });
+      return Tr;
+    },
+    // the friends' other cars behind the player: they keep to the line the player drove. list: [{ car, crew: [ids] }]
+    convoy8(list) {
+      const W = this.world(), car = this.car(); if (!car || !W) return null; const tr = [], cs = [], fx = Math.sin(car.h), fz = Math.cos(car.h);
+      for (let d = 70; d >= 0; d -= 4) tr.push([car.x - fx * d, car.z - fz * d]);
+      list.forEach((q, i) => { const C = this.car8(q.car), rig = C.rig; if (!rig) return; const back = 15 + i * 14, x = car.x - fx * back, z = car.z - fz * back, y = W.ground(x, z, car.y + 2); rig.group.position.set(x, y, z); rig.group.rotation.y = car.h; W.scene.add(rig.group); this.props.push(rig);
+        (q.crew || []).forEach((id, k) => this.seat8(rig, id, ['driver', 'passenger', 'rearL', 'rearR'][k], C.pose && k === 0 ? C.pose : undefined)); cs.push({ rig, x, z, y, h: car.h, v: 0, gap: back, ti: Math.max(0, tr.length - 1 - Math.round(back / 4)), crew: q.crew || [] }); });
+      let lx = car.x, lz = car.z;
+      return { list: cs, tick: (dt, car) => {
+        if (hyp(car.x - lx, car.z - lz) > 4) { tr.push([car.x, car.z]); lx = car.x; lz = car.z; if (tr.length > 700) { tr.splice(0, 200); for (const c of cs) c.ti = Math.max(0, c.ti - 200); } }
+        for (const c of cs) {
+          const want = Math.max(0, tr.length - 1 - Math.round(c.gap / 4)); while (c.ti < want && hyp(tr[c.ti][0] - c.x, tr[c.ti][1] - c.z) < 5.5) c.ti++;
+          const tg = tr[Math.min(c.ti, tr.length - 1)], dx = tg[0] - c.x, dz = tg[1] - c.z, dT = hyp(dx, dz), lag = (want - c.ti) * 4;
+          if (dT > 220) { c.x = tg[0]; c.z = tg[1]; c.v = Math.abs(car.vf); }   // left far behind (a cut, a reset): it catches up out of sight
+          if (dT > 0.5) c.h += clamp(wrap(Math.atan2(dx, dz) - c.h), -2.4 * dt, 2.4 * dt);
+          const vT = c.ti >= want ? 0 : clamp(Math.abs(car.vf) + (lag - 4) * 0.45, 0, 46); c.v += clamp(vT - c.v, -13 * dt, 6.5 * dt); if (c.v < 0) c.v = 0; if (hyp(car.x - c.x, car.z - c.z) < 7.5) c.v = Math.min(c.v, Math.max(0, Math.abs(car.vf) - 1));
+          const ox = c.x, oz = c.z; c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt; const gy = W.ground(c.x, c.z, c.y + 1.5), py = c.y; if (isFinite(gy)) c.y = gy;
+          const g = c.rig.group, st = hyp(c.x - ox, c.z - oz); g.position.set(c.x, c.y, c.z); g.rotation.set(st > 0.01 ? lerp(g.rotation.x, -Math.atan2(c.y - py, st), 0.2) : g.rotation.x, c.h, 0, 'YXZ'); try { if (c.rig.wheels) for (const w of c.rig.wheels) if (w.spin) w.spin.rotation.x += c.v * dt / 0.34; } catch (e) {}
+        } } };
+    },
+
+    /* ========================================================================================== on foot on the land */
+    walk8(o) {
+      const w = this.walker(Object.assign({ speed: 3, eye: 1.55, dist: 4.6, fov: 60, blocks: [] }, o)); w.y = HIL.ground(w.x, w.z, o.y === undefined ? undefined : o.y + 1);
+      w.gnd = (x, z, y) => HIL.ground(x, z, y + 0.7); w.can = (x, z) => { let r = NaN; try { r = HIL.roofAt(x, z); } catch (e) { r = NaN; } return !(r === r) && !(w.wall && w.wall(x, z)); };
+      let cd = w.dist; this.camFn = (dt, c) => { const cp = Math.cos(w.pitch), dx = Math.sin(w.yaw) * cp, dy = Math.sin(w.pitch), dz = Math.cos(w.yaw) * cp; let d = w.dist; for (; d > 1.2; d -= 0.4) { const r = HIL.roofAt(w.x - dx * d, w.z - dz * d); if (!(r === r)) break; } cd = d < cd ? d : Math.min(d, cd + dt * 4);
+        const ex = w.x - dx * cd, ez = w.z - dz * cd; let ey = w.y + w.eye + 0.9 - dy * cd; const gy = HIL.ground(ex, ez, ey + 4); if (isFinite(gy)) ey = Math.max(ey, gy + 0.55); this.putCam(c, [ex, ey, ez], [w.x, w.y + w.eye - 0.2, w.z], w.fov); };
+      return w;
+    },
+    // every frame of an on-foot scene on the map: the map follows the walker, a run on Shift / a full stick
+    foot8(w) { this.focus.x = w.x; this.focus.y = w.y; this.focus.z = w.z; this.ilAt = [w.x, w.z]; if (!w.off) { w.speed = Input.keys.has('ShiftLeft') || Input.keys.has('ShiftRight') || (Input.touchMode && w.moving > 0.92) ? 5.6 : 3; if (w.rig && w.rig.c7 && w.moving > 0.3 && w.speed > 4) w.rig.c7.pose = 'run'; } },
+    // a place by its id, snapped to the map (the two towns without a fixed point take the map's own place record)
+    place8(id) {
+      const p = PL[id]; if (!p) return null; if (!p.ok) { p.ok = true; try { if (id === 'pardes' || id === 'magal' || id === 'hadera') { const key = id === 'pardes' ? 'פרדס חנה' : id === 'magal' ? 'מגל' : 'חדרה'; const q = (HIL.D.idx.places || []).find(v => v[0] === key || (id === 'pardes' && v[0].indexOf(key) === 0)); if (q) p.at = [q[2], q[3]]; } const s = this.snap8(p.at[0], p.at[1], { maxCls: 5, r: 900 }); p.x = s.x; p.z = s.z; } catch (e) { p.x = p.at[0]; p.z = p.at[1]; } }
+      return p;
+    },
+    // where Sunny waits (the base, on the map of Los Angeles)
+    sunnyAt8() { const D = this.DEST7; return this.CHS[8] && D && D.base ? { x: D.base.x, z: D.base.z } : null; },
+    // the hour of Israel's open world
+    hour8() { return TIMES[this.il8().tm] || 'noon'; }
+  });
+
+  // the round map while driving: Sunny's yellow S at the base (Los Angeles)
+  if (window.HRide) { const prev = HRide.mapExtra; HRide.mapExtra = (g, v) => { if (prev) { try { prev(g, v); } catch (e) {} } const q = S.active && S.land !== 'il' && S.sunnyAt8 ? S.sunnyAt8() : null; if (!q) return; const dx = q.x - v.x, dz = q.z - v.z, R = v.sz / 2, k = v.k; let bx = (dx * v.ct - dz * v.st) * k, by = (dx * v.st + dz * v.ct) * k; const l = hyp(bx, by), m = R - 13; if (l > m) { bx *= m / l; by *= m / l; } bx += R; by += R; g.fillStyle = '#ffd23a'; g.strokeStyle = '#15120a'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 9, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#15120a'; g.font = '900 13px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('S', bx, by + 0.5); }; }
+})();

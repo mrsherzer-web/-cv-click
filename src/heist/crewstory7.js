@@ -55,10 +55,13 @@
       for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(k === 'HHD' ? M.load(H, ['erez']) : M.load(H)); } catch (e) { console.error(e); } } }
       add(new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(true); im.src = 'assets/m3/art_la.jpg'; }));
       if (window.HCrewStory6 && HCrewStory6.erezFace) add(HCrewStory6.erezFace());   // Erez's portrait for the fight chips and the subtitle box
+      const C8 = H.opts && H.opts.story === 'crew8' ? this.CHS[8] : null; let il = null; this.land = 'la';
+      if (C8 && C8.landAt) { try { il = C8.landAt.call(this, H.opts); } catch (e) { console.error(e); il = null; } }
       jobs.push((async () => {
         try {
           if (window.HLAKit && HLAKit.load) await HLAKit.load(H);
-          if (window.HLA && HLA.build && H.renderer) await HLA.build(H, { preset: 'night', q: H.q, onProgress: k => { laK = clamp(k, 0, 1); tick(); } });
+          if (il && window.HIL && HIL.build && H.renderer) { await HIL.build(H, { preset: il.preset || 'noon', at: il.at, q: H.q, onProgress: k => { laK = clamp(k, 0, 1); tick(); } }); this.land = 'il'; }
+          else if (window.HLA && HLA.build && H.renderer) await HLA.build(H, { preset: 'night', q: H.q, onProgress: k => { laK = clamp(k, 0, 1); tick(); } });
         } catch (e) { console.error(e); }
         laK = 1; tick(); return true;
       })());
@@ -87,16 +90,27 @@
       if (HHud.el) HHud.el.classList.add('c7-on');
       this.black(); HHud.fade(1, 0);
       this.syncT();
-      const want = H.opts && H.opts.cp, saved = this.load();
-      const CPS = this.CPS, CP_STEP = this.CP_STEP, CH = this.CH;
+      this.enter(free, H.opts && H.opts.cp, H.opts);
+    },
+    // where the active chapter starts: a point asked for, its open world, the "continue?" card, or its first scene
+    enter(free, want, o) {
+      const saved = this.load(), CPS = this.CPS, CP_STEP = this.CP_STEP, CH = this.CH; o = o || {};
       if (want && (CPS.indexOf(want) >= 0 || this.STEPS[want])) {
-        this.setSave(saved || this.fresh()); if (H.opts.choice === 'A' || H.opts.choice === 'B') this.save.choice = H.opts.choice; if (H.opts.flags) Object.assign(this.save.flags, H.opts.flags);
+        this.setSave(saved || this.fresh()); if (o.choice === 'A' || o.choice === 'B') this.save.choice = o.choice; if (o.flags) Object.assign(this.save.flags, o.flags);
         this.go(CP_STEP[want] || want); return;
       }
       // the story was finished and nothing is in progress: the base, as the couch scene left it
       if (free || (this.isDone() && !(saved && saved.cp && CPS.indexOf(saved.cp) > 0))) { this.setSave(saved || this.fresh()); this.go(CH.HOME); return; }
       if (saved && saved.cp && CPS.indexOf(saved.cp) > 0) { this.setSave(saved); this.contCard(); return; }
       this.setSave(this.fresh()); this.go(CH.FIRST);
+    },
+    // (chapter 8) another chapter of this object, entered in place: no reload, the same engine. o: { free, cp, flags }
+    chapterGo(n, o) {
+      if (!this.active || !this.CHS[n]) return false; o = o || {};
+      try { this.persist(); } catch (e) { console.error(e); }
+      this.leave(); this.run++; this.jobs = []; this.skipFn = null; this.winFn = null; this.failing = false; try { this.black(); } catch (e) {} this.chapterSet(n); const H = this.H; if (H && H.opts) { H.opts.story = 'crew' + n; H.opts.free = !!o.free; H.opts.cp = null; }
+      try { HMission.story = 'crew' + n; } catch (e) {}
+      this.ended = false; this.cp = null; this.step = null; this.save = null; this.enter(!!o.free, o.cp, o); return true;
     },
     stop() {
       const H = this.H;
@@ -157,8 +171,9 @@
     },
     // a skip: stop the lines that are running and the beats they queued, WITHOUT ending the step (a drive's own tick must go on)
     cutLines() { this.cutN = (this.cutN || 0) + 1; this.jobs = []; try { HLAKit.sayClear(); } catch (e) {} },
-    world() { return window.HLA && HLA.phase === 'ready' && HLA.world ? HLA.world : null; },
-    time(preset, sec) { try { HLA.setTime(preset, sec ? this.k(sec) : 0); } catch (e) { console.error(e); } },
+    // (chapter 8) land: 'la' | 'il' - which map the story stands on; only one of the two is built at a time
+    world() { if (this.land === 'il') return window.HIL && HIL.phase === 'ready' && HIL.world ? HIL.world : null; return window.HLA && HLA.phase === 'ready' && HLA.world ? HLA.world : null; },
+    time(preset, sec) { try { (this.land === 'il' ? HIL : HLA).setTime(preset, sec ? this.k(sec) : 0); } catch (e) { console.error(e); } },
     syncT() {
       const T = this.T;
       try { if (window.HLAKit && HLAKit.T) HLAKit.T.fast = !!T.fast; } catch (e) {}
@@ -427,7 +442,7 @@
     // a kit vehicle of ours on the map (a pursuer, an escort, a parked truck)
     veh(kind, color, x, z, h, o) {
       const W = this.world(); let r = null; o = o || {};
-      try { r = kind === 'police' ? HModels.car('police', {}) : HLAKit.vehicle(kind, { color, seed: o.seed || 5, lights: o.lights !== false }); } catch (e) { console.error(e); return null; }
+      try { r = kind === 'police' ? (this.land === 'il' && this.ilPolice ? this.ilPolice(o) : HModels.car('police', {})) : HLAKit.vehicle(kind, { color, seed: o.seed || 5, lights: o.lights !== false }); } catch (e) { console.error(e); return null; }
       r._own = true; const g = r.group; g.position.set(x, o.y === undefined ? W.ground(x, z) : o.y, z); g.rotation.y = h || 0; W.scene.add(g); this.props.push(r);
       try { if (r.setLights) r.setLights(o.lights !== false); } catch (e) {}
       return r;
@@ -505,8 +520,9 @@
       const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
       const fx = Math.sin(w.yaw), fz = Math.cos(w.yaw), rx = -fz, rz = fx, sp = w.speed * (this.T.fast ? 3 : 1);
       const dx = (fx * mz + rx * mx) * sp * dt, dz = (fz * mz + rz * mx) * sp * dt;
-      const free = (x, z) => { if (w.bounds && (x < w.bounds.x0 || x > w.bounds.x1 || z < w.bounds.z0 || z > w.bounds.z1)) return false; for (const b of w.blocks) if (x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3) return false; return true; };
+      const free = (x, z) => { if (w.bounds && (x < w.bounds.x0 || x > w.bounds.x1 || z < w.bounds.z0 || z > w.bounds.z1)) return false; for (const b of w.blocks) if (x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3) return false; if (w.can && !w.can(x, z, w)) return false; return true; };
       if (free(w.x + dx, w.z)) w.x += dx; if (free(w.x, w.z + dz)) w.z += dz;
+      if (w.gnd) { const gy = w.gnd(w.x, w.z, w.y); if (isFinite(gy)) w.y = gy; }   // (chapter 8) open ground: the walker stands on the land
       w.moving = Math.min(1, l);
       if (w.rig) { const g = w.rig.group; g.position.set(w.x, w.y, w.z); if (l > 0.05) g.rotation.y = Math.atan2(dx, dz); if (w.rig.c7) { w.rig.c7.pose = l > 0.05 ? 'walk' : (w.idle || 'idle'); } }
       if (l > 0.3) { w.stepT = (w.stepT || 0) + dt; if (w.stepT > 0.48) { w.stepT = 0; if (window.HAudio && HAudio.step) { try { HAudio.step(); } catch (e) {} } } }

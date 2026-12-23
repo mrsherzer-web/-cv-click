@@ -16,7 +16,7 @@
     // the menu, the results
     ch7w: ['עולם פתוח · הבסיס, העסקים והעיר', 'Free roam · the base, the businesses and the city'],
     c7_e_pass: ['🏆 MISSION PASSED', '🏆 MISSION PASSED'], c7_e_t: ['STREET RULES — חוקי הרחוב', 'STREET RULES'], c7_e_s: ['שבעה חברים מהבית. עיר אחת. ספה אחת.', 'Seven friends from home. One city. One couch.'],
-    c7_e_end: ['שלב 8 בדרך: עבודה אחת, עשרים וחמישה מיליון דולר.', 'Stage 8 is coming: one job, twenty-five million dollars.'],
+    c7_e_end: ['סאני מחכה בבסיס, ליד ה־S הצהוב: עבודה אחת, עשרים וחמישה מיליון דולר.', 'Sunny is waiting at the base, by the yellow S: one job, twenty-five million dollars.'],
     c7_e_r1: ['כסף מהשוד', 'Heist money'], c7_e_r2: ['זכייה במרוץ', 'Race winnings'], c7_e_r3: ['נדל״ן', 'Real estate'], c7_e_r3v: ['מועדון הלילה של ריקו', 'Rico\'s night club'], c7_e_r4: ['טריטוריות', 'Territory'], c7_e_r4v: ['אזור נוסף בדרום העיר', 'One more area in the south of the city'],
     c7_e_r5: ['רכבים', 'Vehicles'], c7_e_r5v: ['מכוניות ספורט ורכבים משופרים', 'Sports cars and tuned rides'], c7_e_r6: ['לבוש', 'Outfits'], c7_e_r6v: ['סקינים חדשים לחבורה', 'New skins for the crew'], c7_e_r7: ['עסקים', 'Business'], c7_e_r7v: ['הכנסה מנכסים · {c} לדקה', 'Income from property · {c} a minute'],
     c7_e_r8: ['עולם פתוח', 'Open world'], c7_e_r8v: ['מרוצים, ביליארד, כדורסל ואופנועי ים', 'Races, pool, basketball and jet skis'], c7_e_r9: ['בסיס', 'Base'], c7_e_r9v: ['המחסן שודרג · הספה החדשה', 'The warehouse upgraded · the new couch'],
@@ -184,13 +184,14 @@
   /* ============================================================================================ the base from the inside */
   S7.def('world', function () {
     const run = this.run, ch = this.roam7(), pre = this.wTime(), night = pre === 'night' || pre === 'dusk', HM = this.home7({ night, pre }), HS = HM.HS, ST = HM.ST;
-    this.cine(false); this.music('st_drive', 0.45); this.amb(0.22, { la: 0.5 }); this.fadeIn(0.6); this.obj('c7_w_o', ['c7_w_oa']); this.tip7('c7_w_h', 10);
+    this.cine(false); this.music('st_drive', 0.45); this.amb(0.22, { la: 0.5 }); this.fadeIn(0.6); this.obj('c7_w_o', this.CHS[8] && this.sunnyPanel8 && !this.isDone(8) ? [{ t: 'c7_w_oa', cur: true }, { t: 'c8_w_ob', cur: true }] : ['c7_w_oa']); this.tip7('c7_w_h', 10);
     const SPOT = { gefen: [0.6, -8.7, 0, 'idle'], erez: [-6.2, -6.45, PI, 'idle'], yoav: [8.4, -6.3, PI, 'idle'], hadar: [-6.8, 4.2, PI, 'phone'], ido: [-7.55, -2.45, -2.14, 'box'], nehorai: [ST.nehorai[0], ST.nehorai[1], ST.nehorai[2], 'sit'], dolev: [ST.dolev[0], ST.dolev[1], ST.dolev[2], 'sit'] };
     const IN = { shop: [-9.3, 0.9, -PI / 2], gym: [-7.3, -3.9, -1.2], tune: [4.7, -2.6, PI / 2], gate: [5.5, 5.2, PI] }, upOf = id => { const q = ST[id]; return q[2] ? [-1.8, q[1], PI / 2] : [clamp(q[0] * 0.8, -1.9, 1.9), -9.2, 0]; };
     const from = this.actAt, sitNow = !!this.seat7; this.actAt = null; this.seat7 = 0;
     let who = SEVEN.indexOf(this.wWho) >= 0 ? this.wWho : 'gefen', seated = false, busy = false, pan = false, key = '', near = null, camD = 3.4, tk = 12, bi = (this.wN | 0), car = null, sc = null, newsOn = false, gate = 0, bt = 0; const beers = {};
     for (const id of SEVEN) { const p = sitNow ? [ST[id][0], ST[id][1], ST[id][2], 'sit'] : SPOT[id]; this.place(id, p[0], 0, p[1], p[2], p[3]); if (sitNow) { this.bottle7(id); beers[id] = 1; } } this.bandage();
     if (sitNow) this.place('sunny', 2.5, 0, -8.9, -2.5, 'idle'); else this.place('sunny', 3.3, 0, 2.6, -2.2, 'phone');
+    const SUN = sitNow ? [2.5, -8.9] : [3.3, 2.6], has8 = !!(this.CHS[8] && this.sunnyPanel8); let sHint = false;   // (chapter 8) she is the way into "Back Home": the yellow S
     const st0 = IN[from] || (who === 'nehorai' || who === 'dolev' ? upOf(who) : SPOT[who]);
     const blocks = [{ x0: -11.5, x1: -4.0, z0: -13.5, z1: -7.9 }, { x0: 4.0, x1: 11.5, z0: -13.5, z1: -7.9 }, { x0: -3.8, x1: -2.55, z0: -11.6, z1: -8.8 }, { x0: -3.8, x1: 3.08, z0: -12.9, z1: -11.45 }, { x0: 2.75, x1: 3.8, z0: -12.9, z1: -12.15 }, { x0: -0.95, x1: 0.95, z0: -10.55, z1: -9.85 }, { x0: 3.5, x1: 4.2, z0: -11.5, z1: -8.9 },
       { x0: -9.25, x1: -4.4, z0: -8, z1: -7.05 }, { x0: 6.9, x1: 10.3, z0: -8, z1: -6.9 }, { x0: 6.1, x1: 6.7, z0: -7.7, z1: -7.1 }, { x0: 9.75, x1: 10.85, z0: -5.65, z1: -5.15 }, { x0: 9.85, x1: 10.55, z0: -4.15, z1: -3.45 }, { x0: 5.9, x1: 8.1, z0: -4.9, z1: -0.3 }, { x0: -7.65, x1: -5.95, z0: 2.75, z1: 3.65 }, { x0: 3.4, x1: 5.4, z0: 3.2, z1: 4.0 }, { x0: -8.6, x1: -8.2, z0: -3.2, z1: -2.8 }, { x0: -11, x1: -10.2, z0: -0.8, z1: 5.2 }];
@@ -208,24 +209,30 @@
     const shut = () => { this.at(0.2, () => { if (run !== this.run) return; pan = false; w.off = seated; key = ''; }); };
     const openBiz = () => { if (pan || busy) return; pan = true; w.off = true; key = ''; this.bizPanel7({ close: shut, job: c => leave(c === 'B' ? 'w_stash' : 'w_hit') }); };
     const openGar = () => { if (pan || busy) return; pan = true; w.off = true; key = ''; this.garPanel7({ close: shut, pick: lift, tune: () => leave('w_tune') }); };
+    // (chapter 8) Sunny's window: "start the mission" or "continue in the open world". Nothing starts without the first of the two
+    const talk = () => { if (pan || busy || seated || who !== 'gefen') return; pan = true; w.off = true; key = ''; this.sfx('ui'); const sr = this.rig('sunny'); if (sr && sr.group) { sr.group.rotation.y = Math.atan2(w.x - SUN[0], w.z - SUN[1]); if (sr.c7) sr.c7.pose = 'idle'; }
+      this.sunnyPanel8({ close: shut, go: fly => { busy = true; key = ''; this.wWho = who; this.cut(() => { if (run !== this.run) return; const C8 = this.CHS[8], s8 = this.load(8); this.chapterGo(8, fly ? { free: true } : (s8 && s8.cp && C8.CPS.indexOf(s8.cp) > 0 ? { cp: s8.cp } : {})); }, 0.45); } }); };
     const beer = () => { if (busy || pan) return; this.sfx('glassClink', { vol: 0.6 }); if (!beers[who]) { beers[who] = 1; this.bottle7(who); } w.idle = 'sip'; this.say(who, 'c7_w_beer', { bark: true }); this.at(2.6, () => { if (run === this.run) w.idle = null; }); };
     const news = () => { if (newsOn || busy) return; newsOn = true; this.sfx('beep'); const o = { name: t('c7_n_news'), radio: true }; this.lines([['off', 'c7_w_n' + ch + '1', o], ['off', 'c7_w_n' + ch + '2', o], 0.4, ['off', 'c7_w_n3', o], ['dolev', 'c7_w_n4'], ['all', 'c7_7_all'], () => { newsOn = false; }]); };
     const out = () => { if (busy || pan) return; busy = true; w.off = true; key = ''; this.wWho = who; this.sfx('winch', { vol: 0.6 }); gate = 0.0001; this.at(this.k(1.3), () => { if (run === this.run) this.cut(() => { this.wN = (this.wN | 0) + 1; this.cityAt = null; this.go('city'); }, 0.4); }); };
     const STN = [{ id: 'couch', x: 0, z: -9.3, r: 1.5, l: [0, 1.5, -11.6], lab: 'c7_w_sCouch', btn: 'c7_w_bSit', fn: sit }, { id: 'biz', x: -6.8, z: 4.4, r: 1.5, l: [-6.8, 1.5, 3.2], lab: 'c7_w_sBiz', btn: 'c7_w_bBiz', fn: openBiz }, { id: 'gar', x: 4.9, z: -2.6, r: 1.7, l: [7, 2.2, -2.6], lab: 'c7_w_sGar', btn: 'c7_w_bGar', fn: openGar },
       { id: 'closet', x: -9.6, z: 1.3, r: 1.6, l: [-10.5, 2.3, 1.3], lab: 'c7_w_sCloset', btn: 'c7_w_bCloset', fn: () => leave('act_shop') }, { id: 'gym', x: -7.4, z: -3.7, r: 1.3, l: [-8.4, 2.5, -3], lab: 'c7_w_sGym', btn: 'c7_w_bGym', fn: () => leave('act_gym') },
       { id: 'fridge', x: 2.7, z: -11.0, r: 0.8, l: [3.2, 2.2, -12.4], lab: 'c7_w_sFridge', btn: 'c7_w_bBeer', fn: beer }, { id: 'gate', x: 5.5, z: 6.4, r: 2.3, l: [5.5, 2.8, 7.8], lab: 'c7_w_sGate', btn: 'c7_w_bGate', fn: out }];
+    if (has8) STN.push({ id: 'sunny', x: SUN[0], z: SUN[1], r: 1.9, l: [SUN[0], 2.0, SUN[1]], lab: 'c8_s_mark', fn: talk, who: 'gefen', s: true });
     const setBtns = () => {
       const k = (seated ? 'S' : near ? near.id : '-') + who + (pan ? 'P' : '') + (busy ? 'B' : ''); if (k === key) return; key = k; if (pan || busy) { this.btns(null); return; } const L = [];
-      if (seated) { L.push({ id: 'up', label: 'c7_w_bUp', keys: ['KeyE'], fn: stand }); L.push({ id: 'news', label: 'c7_w_bNews', keys: ['KeyR'], alt: true, fn: news }); } else { if (near) L.push({ id: 'use', label: near.btn, keys: ['KeyE'], fn: near.fn }); L.push({ id: 'who', label: 'c7_b_who', keys: ['KeyQ'], alt: true, fn: swap }); }
+      if (seated) { L.push({ id: 'up', label: 'c7_w_bUp', keys: ['KeyE'], fn: stand }); L.push({ id: 'news', label: 'c7_w_bNews', keys: ['KeyR'], alt: true, fn: news }); } else { if (near) L.push(near.s ? { id: 'use', text: t(Input.touchMode ? 'c8_b_sunnyT' : 'c8_b_sunny'), keys: ['KeyE'], noKbd: true, fn: near.fn } : { id: 'use', label: near.btn, keys: ['KeyE'], fn: near.fn }); L.push({ id: 'who', label: 'c7_b_who', keys: ['KeyQ'], alt: true, fn: swap }); }
       if (this.world()) L.push({ id: 'map', label: 'c7_m_btn', keys: ['KeyM'], alt: true, above: true, fn: () => this.mapOpen() });
       this.btns(L, true);
     };
-    if (sitNow) { seated = true; w.off = true; const q = ST[who]; this.put(who, q[0], 0, q[1], q[2], 'sit'); this.bottle7(who); sc = seatCam(who); this.camFn = null; this.cam(sc.p, sc.l, 58); this.lines([2.4, ['sunny', 'c7_w_sun1'], ['gefen', 'c7_w_g1']]); }
+    if (sitNow) { seated = true; w.off = true; const q = ST[who]; this.put(who, q[0], 0, q[1], q[2], 'sit'); this.bottle7(who); sc = seatCam(who); this.camFn = null; this.cam(sc.p, sc.l, 58); }   // (chapter 8) the two lines that stood here are now the end of the couch scene (Gefen: "I'll come when I'm ready")
     const BARK = [['erez', 'c7_w_k3'], ['yoav', 'c7_w_k4'], ['dolev', 'c7_w_k1'], ['hadar', 'c7_w_k5'], ['ido', 'c7_w_k6'], ['nehorai', 'c7_w_k7']];
     this.sceneTick = dt => {
       if (!seated && !pan && !busy) { w.speed = Input.keys.has('ShiftLeft') || (Input.touchMode && w.moving > 0.92) ? 5.4 : 3; if (w.rig && w.rig.c7 && w.moving > 0.3 && w.speed > 4) w.rig.c7.pose = 'run'; }
       this.rigsTick(dt); if (gate > 0 && gate < 1) { gate = Math.min(1, gate + dt / this.k(1.3)); HS.gate.position.y = ease(gate) * 4.3; }
-      near = null; let bd = 1e9; STN.forEach((q, i) => { const d = hyp(w.x - q.x, w.z - q.z), on = !seated && d < q.r; this.label(i, seated || pan || busy || d > 11 ? null : this.toScreen(q.l[0], q.l[1], q.l[2]), t(q.lab), on ? '#7dffb0' : '#ffffff'); if (on && d < bd) { bd = d; near = q; } });
+      near = null; let bd = 1e9; STN.forEach((q, i) => { const d = hyp(w.x - q.x, w.z - q.z), on = !seated && d < q.r && (!q.who || q.who === who);
+        if (q.s) { this.sMark8(pan || busy ? null : this.toScreen(q.l[0], q.l[1], q.l[2]), on); const off = !seated && !pan && !busy && d < q.r && q.who !== who; if (off && !sHint) this.tip7('c8_s_only', 5); sHint = off; }   // the yellow S shows from anywhere in the base
+        else this.label(i, seated || pan || busy || d > 11 ? null : this.toScreen(q.l[0], q.l[1], q.l[2]), t(q.lab), on ? '#7dffb0' : '#ffffff'); if (on && d < bd) { bd = d; near = q; } });
       setBtns(); if (busy) return;
       tk -= dt; if (tk <= 0 && !pan && !newsOn) { tk = 26; const q = BARK[bi++ % BARK.length]; if (q[0] !== who) { this.say(q[0], q[1], { bark: true }); if (q[0] === 'dolev') this.at(3.4, () => { if (run === this.run) this.say('all', 'c7_7_all', { bark: true }); }); } }
       if (this.T.bot) { bt += dt; if (seated && bt > 1.5) stand(); else if (!seated && bt > 4) out(); }
@@ -234,8 +241,9 @@
     const isPlace = id => ORDER.indexOf(id) >= 0;
     this.mapApi = { places: () => ORDER.map(id => { const q = DEST[id === 'job' ? 'job' + ch : id]; return { id, n: q.n, x: q.x, z: q.z }; }), cur: () => (this.wDest === 'pin' && this.pin7 ? 'pin' : isPlace(this.wDest) ? this.wDest : 'beach'), back: () => (isPlace(this.wDest) ? this.wDest : 'beach'), can: () => !busy && !pan,
       set: (id, pin) => { if (id === 'pin') { if (!pin) return false; this.pin7 = { x: pin.x, z: pin.z }; } else { if (!isPlace(id)) return false; this.pin7 = null; } this.wDest = id; this.toast('c7_m_gate', '#ffc94a'); return true; } };
-    this.winFn = out; this.test = { sit, stand, swap, openBiz, openGar, out, leave, news, beer, w, STN, lift };
-    this.info = () => ({ who, seated, near: near && near.id, p: [Math.round(w.x * 10) / 10, Math.round(w.z * 10) / 10], pre, ch, cash: this.base().cash, ride: this.base().ride, pan });
+    this.onLeave(() => { if (this.sMark8) this.sMark8(null); });
+    this.winFn = out; this.test = { sit, stand, swap, openBiz, openGar, out, leave, news, beer, w, STN, lift, talk, SUN };
+    this.info = () => ({ who, seated, near: near && near.id, p: [Math.round(w.x * 10) / 10, Math.round(w.z * 10) / 10], pre, ch, cash: this.base().cash, ride: this.base().ride, pan, busy, sunny: has8 });
   });
 
   /* ============================================================================================ Yoav's garage, on the crew's money */
