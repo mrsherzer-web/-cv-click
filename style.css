@@ -72,6 +72,38 @@ body {
 /* five chapter cards on the title */
 .chapters.five { gap: 11px; } .chapters.five .chapter { width: 234px; } .chapters.five .chapter b { font-size: 27px; } .chapters.five .chapter small { font-size: 13px; padding: 0 8px; } .chapters.five .chapter .ch-img { height: 108px; }
 #stage.compact .chapter { width: 300px; } #stage.compact .chapter b { font-size: 34px; } #stage.compact .chapter small { font-size: 17px; }
+/* The title's chapter row is a strip that scrolls sideways (main.js Strip): there are more cards than the stage is wide. It rests with whole
+   cards in view and the next one showing at the edge, under a fade and (with a mouse) an arrow button. A row that fits stays centred.
+   The strip's own top and bottom padding (taken back by its margins) is room for a card's hover lift and glow, which a scroller would cut. */
+#title .title-inner { width: 100%; }
+#title .menu > .btn, #title .menu > .row { position: relative; z-index: 1; }   /* over the strip's unseen padding, so their top edge still takes the click */
+.ch-wrap { position: relative; flex: 0 0 100%; min-width: 0; max-width: 100%; }
+#chStrip {
+  --fl: 0px; --fr: 0px;                /* the fade at the left / right edge: only on a side that has more cards */
+  justify-content: flex-start; margin: -26px 0 -24px; padding: 30px 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: contain; touch-action: none; cursor: grab;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+}
+#chStrip::-webkit-scrollbar { display: none; }
+#chStrip::before, #chStrip::after { content: ''; flex: 0 0 25px; }                 /* the row's side margins, inside the scrolled width */
+#chStrip::before { margin-inline-start: auto; } #chStrip::after { margin-inline-end: auto; }   /* (auto: a row that fits is centred) */
+#chStrip .chapter { flex: 0 0 auto; width: 226px; }
+#chStrip.dragging { cursor: grabbing; } #chStrip.dragging .chapter { pointer-events: none; }
+.ch-arrow {
+  position: absolute; top: 50%; z-index: 2; width: 46px; height: 46px; margin-top: -23px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 2px solid rgba(224, 77, 255, .75); background: rgba(22, 7, 34, .9); box-shadow: 0 6px 18px rgba(0,0,0,.55), 0 0 18px rgba(224,77,255,.35);
+  transition: transform .12s ease, border-color .12s, background .12s;
+}
+.ch-arrow::before { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; border: solid #fff; border-width: 0 0 3px 3px; }
+.ch-arrow.left { left: 7px; } .ch-arrow.left::before { transform: translate(-30%, -50%) rotate(45deg); }
+.ch-arrow.right { right: 7px; } .ch-arrow.right::before { transform: translate(-70%, -50%) rotate(-135deg); }
+.ch-arrow:hover, .ch-arrow:focus-visible { transform: scale(1.1); border-color: var(--shirt); background: rgba(40, 12, 58, .96); outline: none; }
+.ch-arrow:active { transform: scale(.96); }
+/* phones: a finger drags the strip, so no arrow buttons (they could not be 48 screen px in that margin); narrower side margins and cards keep five in view */
+#stage.compact .ch-arrow { display: none; }
+#stage.compact #chStrip::before, #stage.compact #chStrip::after { flex-basis: 8px; }
+#stage.compact #chStrip .chapter { width: 222px; }
 
 .logo {
   font-family: var(--display);

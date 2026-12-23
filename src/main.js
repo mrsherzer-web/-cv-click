@@ -24,10 +24,11 @@
     G.ctx.setTransform(k, 0, 0, k, 0, 0);
     if (h > w && w <= 600 && window.matchMedia && matchMedia('(pointer: coarse)').matches) pause(); // phone turned to portrait
     if (window.Heist && Heist.active) Heist.resize();
+    Strip.relayout();
   }
   let drewFrozen = false;
 
-  function show(name) { screens.forEach(s => { $(s).hidden = s !== name; }); }
+  function show(name) { screens.forEach(s => { $(s).hidden = s !== name; }); if (name === 'title') Strip.restore(); }
   function overlay(name, on) { $(name).hidden = !on; }
 
   /* ---------- splash → intro → title ---------- */
@@ -72,7 +73,7 @@
     show('title'); $('hud').hidden = true; try { ch5State(); } catch (e) {} try { ch6State(); } catch (e) {} try { ch7State(); } catch (e) {}
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
     AudioSys.setIntensity(0, false); AudioSys.startMusic(); AudioSys.setMusicVolume(0.42);
-    setTimeout(() => $('btnStart').focus(), 50);
+    Strip.home(); setTimeout(() => Strip.focus(), 50);
   }
 
   /* ---------- title menu ---------- */
@@ -99,7 +100,7 @@
     const m4s = $('btnCrewM4') && $('btnCrewM4').querySelector('small'); // a mission left half-way: where "continue" picks it up
     if (m4s) { if (c4) { delete m4s.dataset.i18n; m4s.textContent = t('cp_m4c', { s: c4 }); } else { m4s.dataset.i18n = 'cp_m4s'; m4s.textContent = t('cp_m4s'); } }
   }
-  function closeCrewPick() { AudioSys.sfx('click'); show('title'); $('btnCrew').focus(); }
+  function closeCrewPick() { AudioSys.sfx('click'); show('title'); Strip.focus($('btnCrew')); }
   $('btnCrewBack').addEventListener('click', closeCrewPick);
   $('btnCrewM1').addEventListener('click', () => startHeist('crew'));
   $('btnCrewM2').addEventListener('click', () => startHeist('crew2'));
@@ -159,7 +160,7 @@
   function closeHow() { AudioSys.sfx('click'); show('title'); $('btnHow').focus(); }
   $('btnHowBack').addEventListener('click', closeHow);
   document.querySelectorAll('.lang-toggle').forEach(b => b.addEventListener('click', () => {
-    AudioSys.sfx('click'); setLang(LANG === 'he' ? 'en' : 'he');
+    const sp = Strip.pos(); AudioSys.sfx('click'); setLang(LANG === 'he' ? 'en' : 'he'); Strip.relayout(sp);
     $('bestLine').textContent = best ? t('best', { n: best.toLocaleString() }) : '';
     crewPickState(); try { ch5State(); } catch (e) {} try { ch6State(); } catch (e) {} try { ch7State(); } catch (e) {}
   }));
@@ -173,6 +174,167 @@
     const cur = document.fullscreenElement || document.webkitFullscreenElement;
     try { const r = cur ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : fsReq.call(fsEl); if (r && r.catch) r.catch(() => {}); } catch (e) {}
   });
+
+  /* ---------- title: the chapter strip ----------
+     There are more chapter cards than the stage is wide, so the row scrolls sideways. The mouse wheel anywhere on the title, a drag (mouse or
+     finger), the two arrow buttons, Tab and the arrow keys all move it. It rests on stops that show whole cards, centred, and opens on the newest
+     chapter (back from a chapter: on the one just played). p is how far it is scrolled from chapter 1, in stage px: the same number in Hebrew,
+     where the row runs right to left, and in English. */
+  const Strip = (function () {
+    const el = $('chStrip'), tEl = $('title'), bL = $('chLeft'), bR = $('chRight');
+    const none = { restore() {}, home() {}, relayout() {}, pos() { return 0; }, focus(b) { const c = b || $('btnStart'); if (c) c.focus(); } };
+    if (!el || !tEl) return none;
+    let stops = [0], leads = [], max = 0, W = 0, inset = 0, cw = 0, mem = 0, at = null, anim = null, tgt = 0, drag = null, eat = false, wAcc = 0, wT = 0, wHold = 0, setT = -1e9, idle = 0, eL = null, eR = null;
+    const rtl = () => getComputedStyle(el).direction === 'rtl';
+    const cards = () => Array.from(el.querySelectorAll('.chapter')).filter(c => !c.hidden);
+    const kpx = () => (el.offsetWidth && el.getBoundingClientRect().width / el.offsetWidth) || 1;   // screen px per stage px (the stage is scaled to the window)
+    const still = () => { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+    // A right-to-left scroller counts scrollLeft in one of three ways, by browser age: 0 at the start and negative from there (today's rule),
+    // 0 at the start and positive, or 0 at the far left. Asked once of a throwaway box, so p means the same everywhere.
+    let kind = '';
+    function rtlKind() {
+      if (kind) return kind;
+      kind = 'neg';
+      try {
+        const d = document.createElement('div'), c = document.createElement('div');
+        d.dir = 'rtl'; d.style.cssText = 'position:absolute;top:-9999px;left:0;width:10px;height:1px;overflow:scroll;visibility:hidden';
+        c.style.cssText = 'width:30px;height:1px'; d.appendChild(c); document.body.appendChild(d);
+        if (d.scrollLeft > 0) kind = 'left'; else { d.scrollLeft = 1; kind = d.scrollLeft === 0 ? 'neg' : 'pos'; }
+        document.body.removeChild(d);
+      } catch (e) {}
+      return kind;
+    }
+    const full = () => Math.max(0, el.scrollWidth - el.clientWidth);
+    const getP = () => { const v = el.scrollLeft; if (!rtl()) return v; const k = rtlKind(); return k === 'left' ? full() - v : Math.abs(v); };
+    const putP = p => { if (!rtl()) { el.scrollLeft = p; return; } const k = rtlKind(); el.scrollLeft = k === 'left' ? full() - p : k === 'pos' ? p : -p; };
+    // the arrows and the edge fades: only on a side that has more cards
+    function edges() {
+      const p = getP(), back = p > 3, fwd = p < max - 3, r = rtl(), L = r ? fwd : back, R = r ? back : fwd;
+      if (L !== eL) { eL = L; if (bL) bL.hidden = !L; el.style.setProperty('--fl', L ? '56px' : '0px'); }
+      if (R !== eR) { eR = R; if (bR) bR.hidden = !R; el.style.setProperty('--fr', R ? '56px' : '0px'); }
+    }
+    function setP(p) { p = Math.max(0, Math.min(max, p)); mem = p; setT = performance.now(); putP(p); edges(); }
+    // the row's measures, and the stops: at each one a whole number of cards sits centred in the stage (at the two ends: against the side margin)
+    function measure() {
+      const cs = cards(); W = el.clientWidth; max = Math.max(0, el.scrollWidth - W); stops = [0]; leads = []; inset = 0; cw = 0;
+      if (!W || !cs.length) { max = 0; return false; }
+      const r = rtl(), R = el.getBoundingClientRect(), s = kpx(), p = getP();
+      // from the row's first edge to the card's. (Taken at the card's middle: a card under the mouse or with the keys is drawn larger about its middle.)
+      const lead = c => { const q = c.getBoundingClientRect(), m = (q.left + q.right) / 2; return (r ? R.right - m : m - R.left) / s + p - c.offsetWidth / 2; };
+      leads = cs.map(lead); cw = cs[0].offsetWidth; inset = leads[0];
+      if (max <= 8) { max = max < 1 ? 0 : max; return true; }
+      const pitch = cs.length > 1 ? leads[1] - leads[0] : cw, gap = pitch - cw;
+      const n = Math.max(1, Math.floor((W - 2 * inset + gap + 0.5) / pitch)), c0 = (W - (n * pitch - gap)) / 2;
+      for (let i = 1; i < cs.length; i++) { const v = Math.min(max, Math.max(0, leads[i] - c0)); if (v - stops[stops.length - 1] > 8) stops.push(v); }
+      if (max - stops[stops.length - 1] > 8) stops.push(max); else if (stops.length > 1) stops[stops.length - 1] = max;
+      return true;
+    }
+    const nearest = p => { let b = 0; for (let i = 1; i < stops.length; i++) if (Math.abs(stops[i] - p) < Math.abs(stops[b] - p)) b = i; return b; };
+    function go(p, instant) {
+      p = Math.max(0, Math.min(max, p)); tgt = p;
+      if (anim) { cancelAnimationFrame(anim.id); anim = null; }
+      const from = getP(), d = p - from;
+      if (instant || Math.abs(d) < 1 || still()) { setP(p); return; }
+      const t0 = performance.now(), dur = Math.min(420, 170 + Math.abs(d) * 0.55), a = { id: 0 };
+      const tick = now => { if (anim !== a) return; const u = Math.min(1, Math.max(0, (now - t0) / dur)); setP(from + d * (1 - Math.pow(1 - u, 3))); if (u < 1) a.id = requestAnimationFrame(tick); else anim = null; };
+      anim = a; a.id = requestAnimationFrame(tick);
+    }
+    // one stop on: dir 1 toward the newest chapter, -1 toward chapter 1
+    function step(dir) {
+      const p = anim ? tgt : getP(); let v = p;
+      if (dir > 0) { v = max; for (const sp of stops) if (sp > p + 4) { v = sp; break; } } else { v = 0; for (const sp of stops) if (sp < p - 4) v = sp; }
+      go(v);
+    }
+    // bring a card whole into view: the stop that shows it and is nearest to where the strip is
+    function reveal(card, instant) {
+      const i = cards().indexOf(card); if (i < 0 || !W || leads.length <= i) return;
+      const l = leads[i], cur = anim ? tgt : getP(); let best = -1, bd = 1e9;
+      for (const sp of stops) if (l - sp >= inset - 2 && l + cw - sp <= W - inset + 2) { const d = Math.abs(sp - cur); if (d < bd) { bd = d; best = sp; } }
+      go(best >= 0 ? best : l - (W - cw) / 2, instant);
+    }
+    const newest = () => { const cs = cards(); return cs[cs.length - 1] || null; };
+    const homeCard = () => (at && cards().indexOf(at) >= 0 ? at : newest());
+    function labels() { try { if (bL) bL.setAttribute('aria-label', t('ch_l')); if (bR) bR.setAttribute('aria-label', t('ch_r')); } catch (e) {} }
+
+    // the wheel, anywhere on the title: down (or a sideways push toward the later chapters) goes on, up goes back; one notch is one stop
+    tEl.addEventListener('wheel', e => {
+      if (max <= 8 || e.ctrlKey) return;                 // (Ctrl + wheel is the browser's zoom)
+      e.preventDefault();
+      const now = performance.now(), unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? W : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
+      const d = Math.abs(dx) > Math.abs(dy) ? dx * (rtl() ? -1 : 1) : dy;
+      if (now - wT > 260) wAcc = 0; wT = now;
+      if (now < wHold) return;                           // (a trackpad sends a long stream for one push: a stop for each 40 px of it, and a pause after each)
+      wAcc += d;
+      if (Math.abs(wAcc) >= 40) { step(wAcc > 0 ? 1 : -1); wHold = now + (Math.abs(d) >= 80 ? 60 : 170); wAcc = 0; }
+    }, { passive: false });
+
+    // a drag with the mouse or a finger: the strip follows, and on release goes to the stop nearest to where the throw would carry it
+    el.addEventListener('pointerdown', e => {
+      if (max <= 8 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      drag = { id: e.pointerId, x0: e.clientX, p0: anim ? tgt : getP(), on: false, vx: 0, lx: e.clientX, lt: performance.now() }; eat = false;
+    });
+    window.addEventListener('pointermove', e => {
+      const d = drag; if (!d || e.pointerId !== d.id) return;
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) { drop(e); return; }   // (the button's release was lost outside the window)
+      const dx = e.clientX - d.x0;
+      if (!d.on) {
+        if (Math.abs(dx) < 8) return;
+        d.on = true; d.x0 = e.clientX; d.p0 = getP(); if (anim) { cancelAnimationFrame(anim.id); anim = null; }
+        el.classList.add('dragging'); try { el.setPointerCapture(d.id); } catch (err) {}
+        return;
+      }
+      const now = performance.now(), dt = Math.max(1, now - d.lt); d.vx = 0.6 * d.vx + 0.4 * (e.clientX - d.lx) / dt; d.lx = e.clientX; d.lt = now;
+      setP(d.p0 + (rtl() ? 1 : -1) * dx / kpx());
+    });
+    const drop = e => {
+      const d = drag; if (!d || (e && e.pointerId !== d.id)) return;
+      drag = null; el.classList.remove('dragging'); try { el.releasePointerCapture(d.id); } catch (err) {}
+      if (!d.on) return;
+      eat = true; setTimeout(() => { eat = false; }, 80);                  // the release of a drag is not a press on the card under it
+      const v = performance.now() - d.lt > 90 ? 0 : d.vx, p = getP() + (rtl() ? 1 : -1) * v * 170 / kpx();
+      go(stops[nearest(p)]);
+    };
+    window.addEventListener('pointerup', drop); window.addEventListener('pointercancel', drop);
+    el.addEventListener('click', e => {
+      if (eat) { e.preventDefault(); e.stopPropagation(); eat = false; return; }
+      const c = e.target && e.target.closest ? e.target.closest('.chapter') : null; if (c) at = c;       // the chapter that is being opened: the strip comes back to it
+    }, true);
+    el.addEventListener('dragstart', e => e.preventDefault());
+    // the arrow buttons (mouse helpers: they never take the keys away from a card)
+    const arrow = (b, physLeft) => { if (!b) return;
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.addEventListener('click', () => { AudioSys.sfx('click'); step(physLeft === rtl() ? 1 : -1); }); };
+    arrow(bL, true); arrow(bR, false);
+    // Tab onto a card that is out of view brings it in; so does anything else that scrolls the strip from outside (it then settles on a stop)
+    el.addEventListener('focusin', e => { const c = e.target && e.target.closest ? e.target.closest('.chapter') : null; if (c && !drag && W) reveal(c); });
+    el.addEventListener('scroll', () => {
+      edges(); if (drag || anim || performance.now() - setT < 120) return;
+      mem = getP(); clearTimeout(idle); idle = setTimeout(() => { if (!drag && !anim && !tEl.hidden && W) go(stops[nearest(getP())]); }, 160);
+    }, { passive: true });
+    // the arrow keys walk the cards (left is the next chapter in Hebrew, the previous one in English)
+    window.addEventListener('keydown', e => {
+      if (tEl.hidden || (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
+      const cs = cards(), a = document.activeElement; if (!cs.length) return;
+      let i = cs.indexOf(a && a.closest ? a.closest('.chapter') : null);
+      if (i < 0 && a && a !== document.body && a !== document.documentElement && tEl.contains(a)) return;   // on another button of the title: not ours
+      const dir = (e.code === 'ArrowLeft') === rtl() ? 1 : -1;
+      const c = i < 0 ? homeCard() : cs[Math.max(0, Math.min(cs.length - 1, i + dir))];
+      if (c) { try { c.focus({ preventScroll: true }); } catch (err) { c.focus(); } reveal(c); }
+    });
+    labels();
+    return {
+      // the title is shown again: the strip is where it was left
+      restore() { if (!measure()) return; go(stops[nearest(Math.min(mem, max))], true); edges(); },
+      // back at the title from a chapter (or the first time): on the chapter just played, else the newest
+      home() { if (!measure()) return; const c = homeCard(); if (c) reveal(c, true); edges(); },
+      // a new window size or language: the same cards stay in view
+      relayout(p) { labels(); if (tEl.hidden) { if (p !== undefined) mem = p; return; } const f = p !== undefined ? p : (anim ? tgt : mem); if (anim) { cancelAnimationFrame(anim.id); anim = null; } eL = eR = null; if (!measure()) return; go(stops[nearest(Math.min(f, max))], true); edges(); },
+      pos() { return anim ? tgt : mem; },
+      // give a card the keys (the home card by default) and bring it into view
+      focus(b) { const c = b || homeCard(); if (!c) return; if (b) at = b; try { c.focus({ preventScroll: true }); } catch (e) { c.focus(); } if (measure()) reveal(c, true); },
+      debug() { return { stops: stops.slice(), max, W, inset, cw, p: getP(), mem, tgt, anim: !!anim, at: at && at.id, rtl: rtl(), kind: rtl() ? rtlKind() : 'ltr' }; },
+    };
+  })();
 
   function startGame() {
     AudioSys.init(); AudioSys.resume(); AudioSys.sfx('select');
@@ -351,5 +513,5 @@
   requestAnimationFrame(t0 => { prev = t0; requestAnimationFrame(frame); });
 
   // debug hook for automated playtests
-  window.__KOTC = { G, Input, AudioSys, FX, startGame, goTitle };
+  window.__KOTC = { G, Input, AudioSys, FX, startGame, goTitle, Strip };
 })();
