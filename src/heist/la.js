@@ -1031,7 +1031,8 @@ if ( vW.y > 0.8 && gfn.y > 0.2 ) { // the hills: brush clumps, rock on the steep
 #ifndef LA_GND
     col *= mix( vec3( 1.0 ), texture2D( tDS, vW.xz / 26.0 ).rgb * 2.0, 0.75 * smoothstep( 3000.0, 400.0, dist ) );   // the photo scrub (x 1 on average)
 #endif
-    col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, gfn.y ) * 0.8 );
+    // rock by the slope: mostly the smooth normal's, so that on a coarse grid (the low tier's 50 m) a face's own normal does not paint whole triangles
+    col = mix( col, vec3( 0.25, 0.21, 0.165 ) * ( 0.75 + 0.5 * n2.b ), smoothstep( 0.84, 0.62, mix( gfn.y, normalize( ( vec4( normalize( vNormal ), 0.0 ) * viewMatrix ).xyz ).y, 0.85 ) ) * 0.8 );
   }
   gR = 1.0;
 }
@@ -1065,6 +1066,16 @@ else if ( uGnd > 0.5 ) {
   }
 }
 #endif
+// the open land at the hills' foot is a marker colour in the bake (the photographs take its place). Where they do not - the low tier,
+// a photo tier stepped down or still loading - it becomes dry grass with olive patches, in the tones of the hills behind it
+#ifdef LA_GND
+if ( uHill < 0.5 && vW.y <= 0.8 ) { vec3 sM = s0;
+#else
+if ( vW.y <= 0.8 ) { vec3 sM = texture2D( tCity, cuv ).rgb;
+#endif
+  float kY = smoothstep( 0.2, 0.235, sM.r - sM.b ) * ( 1.0 - smoothstep( 0.03, 0.045, sM.r - sM.g ) ) * ( 1.0 - smoothstep( 0.03, 0.06, sM.g - max( sM.r, sM.b ) ) );
+  if ( kY > 0.003 ) col = mix( col, mix( vec3( 0.25, 0.2, 0.078 ), vec3( 0.118, 0.142, 0.05 ), smoothstep( 0.4, 0.64, 0.6 * n0.g + 0.4 * n1.g ) ) * ( 0.74 + 0.4 * n0.r ) * ( 0.86 + 0.28 * n1.b ), kY );
+}
 float kN = 1.0 - smoothstep( uNear * 0.6, uNear, dist );
 if ( vW.y > -0.4 && vW.y < 0.9 ) {
   vec2 g = vW.xz - vec2( 81.0, 40.0 ), cell = floor( g / 100.0 ), f = g - cell * 100.0;
@@ -1673,11 +1684,26 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   const tileOf = (x, z) => clamp(Math.floor((x + 3500) / TILE), 0, TN - 1) + clamp(Math.floor((z + 3500) / TILE), 0, TN - 1) * TN;
   // the far tree (a unit: the instance scales it to its crown's width and its height). One ball on a stick read as a lollipop:
   // off the low tier the crown is a few lobes, lighter above and darker below (the shades multiply the tree's own colour)
-  function treeGeo() { const K = kit(), g = K.geo(), hi = R.q === 'high'; g.col('#5a4a3a').rm(0.95, 0).cyl(0, 0, 0, 0.07, 0.05, 0.5, 3, { caps: '' }); const i0 = g.nv();
-    if (R.q === 'low') g.col('#ffffff').rm(0.9, 0).sph(0, 0.66, 0, 0.5, 0.4, 0.5, 5, 3);
-    else { g.col('#d2d2d2').rm(0.9, 0).sph(0, 0.63, 0, 0.44, 0.31, 0.44, 6, 3); g.col('#ffffff').sph(0.05, 0.83, -0.04, 0.3, 0.19, 0.3, 5, 3);
-      g.col('#bcbcbc').sph(0.27, 0.58, 0.12, 0.27, 0.22, 0.27, 5, 3).sph(-0.22, 0.6, -0.2, 0.29, 0.23, 0.27, 5, 3); if (hi) g.col('#e4e4e4').sph(-0.13, 0.67, 0.27, 0.26, 0.22, 0.25, 5, 3); }
-    g.jitter(i0, 0.05, 3); return g.build(); }
+  // a far tree, scaled per instance (2r wide, h tall): a short trunk and its crown. On the low tier the crown is a plain ball; elsewhere it is
+  // one lumpy surface, eight points round and three rings high (26 points - about what the ball costs), paler on its bulges and darker in its creases
+  function treeGeo() { const K = kit(), g = K.geo(); g.col('#5a4a3a').rm(0.95, 0).cyl(0, 0, 0, 0.07, 0.05, 0.5, 3, { caps: '' });
+    if (R.q === 'low') { const i0 = g.nv(); g.col('#ffffff').rm(0.9, 0).sph(0, 0.66, 0, 0.5, 0.4, 0.5, 5, 3); g.jitter(i0, 0.05, 3); return g.build(); }
+    const SEG = 8, CY = 0.66, F = [[1.16, 0.84, 1.08, 0.8, 1.2, 0.9, 1.02, 0.78], [0.86, 1.2, 0.82, 1.14, 0.88, 1.24, 0.8, 1.1], [1.08, 0.86, 1.14, 0.9, 1.0, 0.82, 1.18, 0.88]], TT = [0.74, 1.42, 2.14], LUM = [0.98, 0.86, 0.72];
+    const P = [[0.05, CY + 0.41, -0.04]], C = [1], U = [[0, 0]], I = [];
+    for (let r = 0; r < 3; r++) for (let j = 0; j < SEG; j++) { const a = (j + r * 0.5) / SEG * TAU, f = F[r][j], st = Math.sin(TT[r]), ct = Math.cos(TT[r]);
+      P.push([Math.cos(a) * st * 0.5 * f, CY + ct * 0.4 * (0.9 + 0.25 * (f - 0.8)), Math.sin(a) * st * 0.5 * f]); C.push(LUM[r] * (0.8 + 0.5 * (f - 0.78))); U.push([a * 0.5, TT[r] * 0.4]); }
+    P.push([0, CY - 0.31, 0]); C.push(0.55); U.push([0, 1.26]); const last = P.length - 1;
+    for (let j = 0; j < SEG; j++) { const k = (j + 1) % SEG; I.push([0, 1 + j, 1 + k], [last, 1 + 2 * SEG + j, 1 + 2 * SEG + k]);
+      for (let r = 0; r < 2; r++) { const a = 1 + r * SEG + j, b = 1 + r * SEG + k, c = 1 + (r + 1) * SEG + j, d = 1 + (r + 1) * SEG + k; I.push([a, b, c], [b, d, c]); } }
+    const N = P.map(() => [0, 0, 0]);   // each point's normal: its faces' normals, weighted by their area; a face that winds inward is turned round first
+    for (const t of I) { const A = P[t[0]], B = P[t[1]], D = P[t[2]], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * (A[0] + B[0] + D[0]) + ny * (A[1] + B[1] + D[1] - 3 * CY) + nz * (A[2] + B[2] + D[2]) < 0) { const q = t[1]; t[1] = t[2]; t[2] = q; nx = -nx; ny = -ny; nz = -nz; }
+      for (const q of t) { N[q][0] += nx; N[q][1] += ny; N[q][2] += nz; } }
+    const hx = v => ('0' + Math.round(clamp(v, 0, 1) * 255).toString(16)).slice(-2), b0 = g.nv(); g.rm(0.9, 0);
+    P.forEach((p, q) => { g.col('#' + hx(C[q]).repeat(3)); g.v(p[0], p[1], p[2], N[q][0], N[q][1], N[q][2], U[q][0], U[q][1]); });
+    for (const t of I) g.i.push(b0 + t[0], b0 + t[1], b0 + t[2]);
+    return g.build(); }
   function palmGeo() { // a 20 m palm in a few triangles (far LOD); scaled per instance
     const K = kit(), g = K.geo(); g.col('#9a8f80').rm(0.9, 0).cyl(0, 0, 0, 0.3, 0.2, 19.2, 4, { caps: '' });
     g.col('#e8f0e0').rm(0.7, 0); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, c = Math.cos(a), s = Math.sin(a), L = 4.4, y = 19.2;
@@ -2208,7 +2234,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
         const tc = keep(LD.load('assets/m4/shrubs' + q + '.jpg', ok)), ta = keep(LD.load('assets/m4/shrubs_a' + q + '.png', ok)); tc.encoding = T.sRGBEncoding; tc.anisotropy = ta.anisotropy = 4;
         const cm = keep(new T.MeshStandardMaterial({ map: tc, alphaMap: ta, alphaTest: 0.36, side: T.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }));
         cm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = lkUp;')
-          .replace('#include <alphatest_fragment>', 'vec3 lkUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), lkV = normalize( vViewPosition );\n  diffuseColor.a *= smoothstep( 0.1, 0.36, abs( dot( normalize( vNormal ), lkV ) ) / max( length( lkV - lkUp * dot( lkV, lkUp ) ), 0.05 ) );\n#include <alphatest_fragment>'); }; cm.customProgramCacheKey = () => 'laCard2';
+          .replace('#include <alphatest_fragment>', 'vec3 lkUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ), lkV = normalize( vViewPosition );\n  diffuseColor.a *= smoothstep( 0.1, 0.36, abs( dot( normalize( vNormal ), lkV ) ) / max( length( lkV - lkUp * dot( lkV, lkUp ) ), 0.05 ) );\n#include <alphatest_fragment>'); }; cm.customProgramCacheKey = () => 'laCard2'; W.cardM = cm;
         W.card = KIND.map((kd, i) => { const P = [], U = [], N = [], I = [], u0 = (i % 3) / 3 + 0.002, u1 = (i % 3 + 1) / 3 - 0.002, v0 = 1 - (Math.floor(i / 3) + 1) / 2 + 0.002, v1 = v0 + kd[2] / 2 - 0.004;
           for (let k = 0; k < 3; k++) { const a = k * PI / 3 + 0.26, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5, b = k * 4; P.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz); U.push(u0, v0, u1, v0, u1, v1, u0, v1); for (let v = 0; v < 4; v++) N.push(-cz * 2, 0, cx * 2); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
           const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N), 3)); g.setIndex(I); keep(g);
@@ -2235,6 +2261,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   }
   function wildTick(cam) {
     const W = NR.wild, cx = cam.position.x, cz = cam.position.z, agl = cam.position.y - ground(cx, cz), M = _N.M, P = _N.P, Q = _N.Q, S = _N.S;
+    // the photographed shrubs are pale, and the film curve spreads the dark end: a step down with the light, or they glow at dusk and by night
+    if (W.cardM) { const p = R.preset, k = p === 'night' ? 0.6 : p === 'dusk' || p === 'dawn' ? 0.74 : p === 'golden' ? 0.92 : 1; W.dk = W.dk === undefined ? k : W.dk + (k - W.dk) * 0.04; W.cardM.color.setScalar(W.dk); }
     // the brush: dealt again every 9 m of travel; a bush grows in over the outer fifth of the ring
     const q = R.q, Rb = q === 'high' ? 135 : q === 'low' ? 60 : 95, onB = agl < 170 && cz < -1180 + Rb && cz > -3480 - Rb, cards = onB && W.cardsOK && q !== 'low' && agl < 26;
     if (onB !== W.onB || cards !== W.cards) { W.onB = onB; W.cards = cards; W.bush.visible = onB && !cards; if (W.card) for (const im of W.card) im.visible = cards; W.bx = 1e9; }
