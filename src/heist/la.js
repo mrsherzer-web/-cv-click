@@ -2007,6 +2007,19 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     ctx.save(); ctx.translate(m.size / 2, m.size / 2); if (m.heading !== null && m.heading !== undefined) ctx.rotate(m.heading + PI); ctx.scale(k * mk, k * mk); ctx.drawImage(mc, -(m.x - B.minX) / mk, -(m.z - B.minZ) / mk); ctx.restore();
   }
 
+  // the big map (a stage's map screen): the city bake itself, the picture from above, for a view centred on (m.x, m.z) at m.s pixels per
+  // metre in an m.w x m.h viewport, north up; then the wash and the freeways over it. false = there is no picture to draw
+  function atlas(ctx, m) {
+    const cv = R.cityCanvas; if (!cv) return false; const B = BOUNDS, kx = cv.width / CITY.w, kz = cv.height / CITY.h, hw = m.w / 2 / m.s, hh = m.h / 2 / m.s;
+    const x0 = Math.max(B.minX, m.x - hw), x1 = Math.min(B.maxX, m.x + hw), z0 = Math.max(B.minZ, m.z - hh), z1 = Math.min(B.maxZ, m.z + hh), X = x => m.w / 2 + (x - m.x) * m.s, Z = z => m.h / 2 + (z - m.z) * m.s;
+    if (x1 > x0 && z1 > z0) ctx.drawImage(cv, (x0 - CITY.x0) * kx, (z0 - CITY.z0) * kz, (x1 - x0) * kx, (z1 - z0) * kz, X(x0), Z(z0), (x1 - x0) * m.s, (z1 - z0) * m.s);
+    ctx.save(); ctx.beginPath(); ctx.rect(X(B.minX), Z(B.minZ), (B.maxX - B.minX) * m.s, (B.maxZ - B.minZ) * m.s); ctx.clip(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(110,190,215,0.6)'; ctx.lineWidth = Math.max(2, 40 * m.s); ctx.beginPath(); for (let z = WASH.z0; z < HB.z; z += 40) { const x = washX(z); if (z === WASH.z0) ctx.moveTo(X(x), Z(z)); else ctx.lineTo(X(x), Z(z)); } ctx.stroke();
+    for (let pass = 0; pass < 2; pass++) { ctx.strokeStyle = pass ? 'rgba(255,190,80,0.95)' : 'rgba(20,14,6,0.8)'; ctx.lineWidth = Math.max(2.5, 30 * m.s) + (pass ? 0 : 3);
+      for (const f of FWY) { ctx.beginPath(); let on = false; for (let i = 0; i < f.n; i += 2) { if (f.y[i] < -50) { on = false; continue; } if (on) ctx.lineTo(X(f.sp.x[i]), Z(f.sp.z[i])); else { ctx.moveTo(X(f.sp.x[i]), Z(f.sp.z[i])); on = true; } } ctx.stroke(); } }
+    ctx.restore(); return true;
+  }
+
   /* ======================================================================= near detail (street level): within Q.nearR of the camera, while it is
      under 160 m above the ground, the kit's real lamps, signals and palms (the far palm LOD steps aside), parked cars in the lots and a few
      cars driving the grid streets. Fixed-capacity instanced meshes, rewritten when the camera has moved 35 m. */
@@ -2230,7 +2243,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   }
   function makeWorld(look) {
     const W = {
-      scene: R.scene, view: { near: 1, far: 16000 }, ground, solids, ray, bounds: BOUNDS, pads: L.pads, roads: L.roads, lm: LM, look, minimap, update, H: R.H, q: R.q, la: true,
+      scene: R.scene, view: { near: 1, far: 16000 }, ground, solids, ray, bounds: BOUNDS, pads: L.pads, roads: L.roads, lm: LM, look, minimap, atlas, update, H: R.H, q: R.q, la: true,
       jet: { group: R.jet, x: L.set.air.jet.x, y: 0, z: L.set.air.jet.z, h: L.set.air.jet.h,
         move(x, y, z, h, pitch, roll) { const g = R.jet; if (!g) return; g.position.set(x, y, z); g.rotation.set(-(pitch || 0), h, roll || 0, 'YXZ'); this.x = x; this.y = y; this.z = z; this.h = h;
           const j = L.set.air.jet, home = Math.abs(x - j.x) < 0.5 && Math.abs(z - j.z) < 0.5 && Math.abs(y) < 0.3 && Math.abs(h - j.h) < 0.01; for (const c of L.set.air.jetCols) c.off = !home; },
@@ -2364,7 +2377,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     r.toneMapping = tm; r.outputEncoding = oe; R.scene.remove(cc); if (o.preset && prev && prev !== o.preset) HLA.setTime(prev, 0);
     R.bdRT = rt; R.own.push(rt); if (scene) scene.background = rt.texture; return rt.texture;
   };
-  HLA.minimap = minimap; HLA.update = update; HLA.washX = washX; HLA.fwyNear = fwyNear;
+  HLA.minimap = minimap; HLA.atlas = atlas; HLA.update = update; HLA.washX = washX; HLA.fwyNear = fwyNear;
 
   window.HLA = HLA;
 })();

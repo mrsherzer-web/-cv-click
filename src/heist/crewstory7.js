@@ -236,7 +236,7 @@
       if (this.failing) { if (this.failGo && (P.has('Enter') || P.has('Space'))) { P.delete('Enter'); P.delete('Space'); this.failGo(); } return; }
       if (this.chO) { this.choiceKeys(P); return; }
       for (const b of this.btnList) { if (b.off) continue; for (const k of b.keys) if (P.has(k)) { for (const q of b.keys) P.delete(q); this.fire(b); return; } }
-      if (this.skipFn && (P.has('Enter') || this._skipReq)) { this._skipReq = false; P.delete('Enter'); P.delete('Space'); const f = this.skipFn; this.skipFn = null; f(); }
+      if (this.skipFn && (P.has('Enter') || this._skipReq)) { this._skipReq = false; P.delete('Enter'); P.delete('Space'); const f = this.skipFn; this.skipFn = null; if (this.lateClear) this.lateClear(); f(); }
       this._skipReq = false;
       if (this.$) this.$.skip.hidden = !this.skipFn;
     },
@@ -525,7 +525,7 @@
 
     /* ======================================================================= test hooks */
     goto(step) { if (!this.active) return; const s = CP_STEP[step] || step; if (!this.STEPS[s]) return; this.contOn = false; if (this.$) this.$.cont.classList.remove('on'); HHud.fade(1, 0); this.go(s); },
-    win() { if (this.contOn) { this.cont(true); return; } if (this.failing && this.failGo) { this.failGo(); return; } if (this.winFn) { const f = this.winFn; this.winFn = null; try { f(); } catch (e) { console.error(e); } return; } if (this.skipFn) { const f = this.skipFn; this.skipFn = null; f(); } },
+    win() { if (this.contOn) { this.cont(true); return; } if (this.failing && this.failGo) { this.failGo(); return; } if (this.winFn) { const f = this.winFn; this.winFn = null; try { f(); } catch (e) { console.error(e); } return; } if (this.skipFn) { const f = this.skipFn; this.skipFn = null; if (this.lateClear) this.lateClear(); f(); } },
     pick(c) { if (this.chO && this.chO.byId[c]) this.choicePick(this.chO.byId[c]); },
     debug() { const R = window.HRide, c = this.car(); return { active: this.active, step: this.step, cp: this.cp, failing: !!this.failing, cont: !!this.contOn, skip: !!this.skipFn, choice: !!this.chO, btns: this.btnList.filter(b => !b.off).map(b => b.id), playT: Math.round(this.playT * 10) / 10, jobs: this.jobs.length, save: this.save, ride: !!(R && R.active), car: c ? { x: Math.round(c.x), y: Math.round(c.y * 10) / 10, z: Math.round(c.z), v: Math.round(c.vf * 10) / 10 } : null, heat: this.chase ? Math.round(this.chase.heat * 100) / 100 : null, state: this.H && this.H.state, interior: this.H && this.H.interior === this.hold ? 'hold' : this.H && this.H.interior === this.mapI ? 'map' : this.H && this.H.interior === this.roomI ? 'room' : this.H && this.H.interior ? 'ride' : null, gun: window.HGun && HGun.active ? { phase: HGun.phase, foes: HGun.count ? HGun.count() : 0, cur: HGun.current ? (HGun.current.id || null) : null } : null, info: this.info || null }; },
 

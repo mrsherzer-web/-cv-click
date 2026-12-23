@@ -50,6 +50,8 @@
     #c7-ui .acts button kbd { font:700 12px/1 ui-monospace,monospace; opacity:.6; margin-inline-start:10px; border:1px solid currentColor; border-radius:5px; padding:2px 5px; }
     #c7-ui.touch .acts button { min-height:92px; min-width:180px; font-size:23px; } #c7-ui.touch .acts button kbd { display:none; }
     #c7-ui .acts.row { flex-direction:row; flex-wrap:nowrap; justify-content:flex-end; max-width:620px; direction:ltr; } #c7-ui .acts.row button { min-width:96px; } #c7-ui:not(.touch) .acts.row { max-width:700px; } #c7-ui:not(.touch) .acts.row button { min-width:min-content; } [dir="rtl"] #c7-ui.ride:not(.touch) .acts { bottom:calc(28px + 180px * var(--u, 1)); }
+    /* on a phone a button marked "above" sits on a line of its own over the row, so the row stays as short as it was and clear of the subtitles */
+    #c7-ui.touch .acts.row.wrap { flex-wrap:wrap-reverse; } #c7-ui.touch .acts.row.wrap::after { content:''; flex-basis:100%; height:0; order:1; } #c7-ui.touch .acts.row.wrap button.up1 { order:2; }
     #c7-ui.dark .chips, #c7-ui.dark .tip, #c7-ui.dark .acts { opacity:0 !important; } #c7-ui.dark .acts button { pointer-events:none; } #c7-ui .chips, #c7-ui .acts { transition:opacity .2s; }   /* a cut to black takes the meters, the hint and the action row with it */
     #c7-ui .chips { position:absolute; top:18px; right:22px; display:flex; flex-direction:column; gap:8px; align-items:stretch; } [dir="rtl"] #c7-ui .chips { right:auto; left:22px; }
     #c7-ui.touch .chips { right:104px; } [dir="rtl"] #c7-ui.touch .chips { right:auto; left:104px; } #c7-ui.touch.gun .chips, [dir="rtl"] #c7-ui.touch.gun .chips { top:284px; right:auto; left:22px; } #c7-ui.touch.ride .chips { top:52px; right:calc(92px + 150px * var(--u, 1)); } [dir="rtl"] #c7-ui.touch.ride .chips { right:auto; left:calc(92px + 150px * var(--u, 1)); }
@@ -140,9 +142,9 @@
     btns(list, row) {
       if (this.hudSync) this.hudSync();   // a ride or a gunfight that opened this very frame already has its layout
       const $ = this.$; this.btnList = [];
-      if (!$) return; $.acts.textContent = ''; $.acts.classList.toggle('row', !!row);
+      if (!$) return; $.acts.textContent = ''; $.acts.classList.toggle('row', !!row); $.acts.classList.toggle('wrap', !!row && (list || []).some(b => b.above));
       for (const b of list || []) {
-        const el = document.createElement('button'); el.type = 'button'; el.dataset.a = b.id; if (b.alt) el.className = 'alt';
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.a = b.id; if (b.alt) el.className = 'alt'; if (b.above) el.classList.add('up1');
         el.textContent = b.text || t(b.label); if (b.keys && b.keys.length && !b.noKbd) { const k = document.createElement('kbd'); k.textContent = b.keys[0].replace('Key', '').replace('Digit', '').replace('Space', '␣').replace('Arrow', ''); el.appendChild(k); }
         const o = { id: b.id, keys: b.keys || [], fn: b.fn, el, off: !!b.off, hold: !!b.hold, down: false }; if (o.off) el.classList.add('off');
         el.addEventListener('pointerdown', e => { stop(e); o.down = true; this.fire(o); });

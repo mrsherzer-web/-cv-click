@@ -1495,6 +1495,7 @@
     const blip = (x, z, col, r) => { const dx = x - c.x, dz = z - c.z; let bx = (dx * ct - dz * st) * k, by = (dx * st + dz * ct) * k; const l = hyp(bx, by), mx = sz / 2 - 6; if (l > mx) { bx *= mx / l; by *= mx / l; } g.fillStyle = col; g.beginPath(); g.arc(sz / 2 + bx, sz / 2 + by, r, 0, TAU); g.fill(); };
     if (S.mode === 'wash') { for (const e of S.foes) if (e.alive) blip(e.car.x, e.car.z, e.kind === 'tech' ? '#ff2a1a' : '#ff7a5a', e.kind === 'tech' ? 5 : 3.5); blip(wX(WZ.tun0), WZ.tun0, '#ffd23a', 4); }
     else if (!S.noGoal) blip(S.goalMk.x, S.goalMk.z, '#ffd23a', 5);
+    if (HRide.mapExtra) { try { HRide.mapExtra(g, { x: c.x, z: c.z, ct, st, k, sz, blip }); } catch (e) {} }   // (stage 7) a caller's own line and dot: the map screen's mark
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(sz / 2, sz / 2 - 8); g.lineTo(sz / 2 + 5.5, sz / 2 + 6); g.lineTo(sz / 2, sz / 2 + 3); g.lineTo(sz / 2 - 5.5, sz / 2 + 6); g.closePath(); g.fill();
   }
   const NAMES = { yoav: ['יואב', 'Yoav'], hadar: ['הדר', 'Hadar'], ido: ['עידו', 'Ido'], gefen: ['גפן', 'Gefen'], nehorai: ['נהוראי', 'Nehorai'], dolev: ['דולב', 'Dolev'], sunny: ['סאני', 'Sunny'] };

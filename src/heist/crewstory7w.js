@@ -23,7 +23,7 @@
     c7_e_r10: ['ריקו וגה', 'Rico Vega'], c7_e_r11: ['קופת החבורה', 'Crew cash'], c7_e_r12: ['זמן משחק', 'Play time'], c7_e_go: ['להמשיך בתור גפן', 'Continue as Gefen'], c7_e_menu: ['לתפריט', 'Main menu'],
     // the base
     c7_w_o: ['הבסיס', 'The base'], c7_w_oa: ['להסתובב חופשי · השער הגדול מוביל לעיר', 'Walk around freely · the big gate leads to the city'],
-    c7_w_h: ['WASD הליכה · Shift ריצה · E שימוש · Q להחליף דמות', 'WASD walk · Shift run · E use · Q switch character'], c7_w_hT: ['מקל שמאל הליכה · גרירה מימין מסתכלת · הכפתורים למטה', 'Left stick walks · drag on the right to look · buttons below'],
+    c7_w_h: ['WASD הליכה · Shift ריצה · E שימוש · Q להחליף דמות · M מפה', 'WASD walk · Shift run · E use · Q switch character · M map'], c7_w_hT: ['מקל שמאל הליכה · גרירה מימין מסתכלת · הכפתורים למטה', 'Left stick walks · drag on the right to look · buttons below'],
     c7_w_sCouch: ['הספה', 'THE COUCH'], c7_w_sBiz: ['העסקים', 'BUSINESS'], c7_w_sGar: ['המוסך', 'GARAGE'], c7_w_sCloset: ['ארון הבגדים', 'WARDROBE'], c7_w_sGym: ['אימון', 'TRAINING'], c7_w_sFridge: ['המקרר', 'FRIDGE'], c7_w_sGate: ['לעיר', 'TO THE CITY'],
     c7_w_bSit: ['לשבת', 'Sit down'], c7_w_bUp: ['לקום', 'Get up'], c7_w_bBiz: ['לפתוח את הספרים', 'Open the books'], c7_w_bGar: ['לבחור רכב', 'Pick a ride'], c7_w_bCloset: ['להחליף בגדים', 'Change clothes'], c7_w_bGym: ['לנסוע להתאמן בחוף', 'Go train at the beach'], c7_w_bBeer: ['בירה', 'A beer'], c7_w_bGate: ['לצאת לעיר', 'Drive out'], c7_w_bNews: ['חדשות', 'The news'],
     c7_w_k1: ['מי מזמין פיצה? אני משלם. סתם, גפן משלם.', 'Who is ordering pizza? I am paying. Kidding, Gefen is.'], c7_w_k3: ['מי שנוגע לי בסירים, אוכל בחוץ.', 'Whoever touches my pots eats outside.'], c7_w_k4: ['עוד בורג אחד והיא טסה.', 'One more bolt and she flies.'], c7_w_k5: ['הספרים מאוזנים. לשם שינוי.', 'The books balance. For a change.'],
@@ -46,8 +46,8 @@
     c7_g_t: ['המוסך', 'THE GARAGE'], c7_g_h: ['הרכב שנבחר יוצא איתכם לעיר', 'The ride you pick is the one you drive out in'], c7_g_race: ['מכונית המרוץ של יואב', 'Yoav\'s race car'], c7_g_prize: ['מכונית הפרס', 'The prize car'], c7_g_rico: ['המכונית של ריקו', 'Rico\'s car'], c7_g_suv: ['הג׳יפ', 'The SUV'], c7_g_lowrider: ['הלואו־ריידר', 'The lowrider'],
     c7_g_pick: ['לבחור', 'Take it'], c7_g_tune: ['שדרוגים וצבע · מכונית המרוץ', 'Upgrades and paint · the race car'],
     // the city
-    c7_c_o: ['לוס אנג׳לס', 'Los Angeles'], c7_c_oa: ['לנסוע לאן שבא לכם · G מחליף יעד', 'Drive wherever you like · G changes the destination'], c7_c_oaT: ['לנסוע לאן שבא לכם · הכפתורים מחליפים יעד ונהג', 'Drive wherever you like · the buttons change destination and driver'],
-    c7_c_h: ['WASD נהיגה · רווח בלם יד · G יעד · Q נהג · E כניסה', 'WASD drive · Space handbrake · G destination · Q driver · E enter'], c7_c_hT: ['מקל שמאל נהיגה · למטה: יעד, נהג, כניסה', 'Left stick drives · below: destination, driver, enter'],
+    c7_c_o: ['לוס אנג׳לס', 'Los Angeles'], c7_c_oa: ['לנסוע לאן שבא לכם · G מחליף יעד · M מפה', 'Drive wherever you like · G changes the destination · M map'], c7_c_oaT: ['לנסוע לאן שבא לכם · הקשה על המפה העגולה: מפת העיר', 'Drive wherever you like · tap the round map for the city map'],
+    c7_c_h: ['WASD נהיגה · רווח בלם יד · G יעד · M מפה · Q נהג · E כניסה', 'WASD drive · Space handbrake · G destination · M map · Q driver · E enter'], c7_c_hT: ['מקל שמאל נהיגה · למטה: יעד, נהג, כניסה', 'Left stick drives · below: destination, driver, enter'],
     c7_c_dest: ['יעד', 'DESTINATION'], c7_d_base: ['הבסיס', 'The base'], c7_d_beach: ['חוף סנטה מוניקה', 'Santa Monica beach'], c7_d_race: ['מרוץ הרחוב בווניס', 'Venice street race'], c7_d_club: ['המועדון שלנו', 'Our club'], c7_d_jobA: ['נקמת הדיאבלוס', 'The Diablos\' revenge'], c7_d_jobB: ['המחסן של הכתר', 'The Crown\'s stash'],
     c7_c_bDest: ['להחליף יעד', 'Next destination'], c7_c_bDrv: ['להחליף נהג', 'Switch driver'], c7_c_bIn: ['להיכנס', 'Enter'], c7_c_bRace: ['להירשם למרוץ · {c}', 'Enter the race · {c}'], c7_c_bJob: ['להתחיל את העבודה', 'Start the job'],
     c7_t_fee: ['דמי כניסה {c}', 'Entry fee {c}'], c7_t_tow: ['הרכב נגרר לבסיס · {c}', 'The car was towed to the base · {c}'], c7_t_amb: ['הדיאבלוס מצאו אתכם!', 'The Diablos found you!'], c7_t_ambOk: ['המארב חוסל · {c}', 'Ambush cleared · {c}'], c7_t_ambOff: ['התנערתם מהם', 'You shook them off'],
@@ -217,6 +217,7 @@
     const setBtns = () => {
       const k = (seated ? 'S' : near ? near.id : '-') + who + (pan ? 'P' : '') + (busy ? 'B' : ''); if (k === key) return; key = k; if (pan || busy) { this.btns(null); return; } const L = [];
       if (seated) { L.push({ id: 'up', label: 'c7_w_bUp', keys: ['KeyE'], fn: stand }); L.push({ id: 'news', label: 'c7_w_bNews', keys: ['KeyR'], alt: true, fn: news }); } else { if (near) L.push({ id: 'use', label: near.btn, keys: ['KeyE'], fn: near.fn }); L.push({ id: 'who', label: 'c7_b_who', keys: ['KeyQ'], alt: true, fn: swap }); }
+      if (this.world()) L.push({ id: 'map', label: 'c7_m_btn', keys: ['KeyM'], alt: true, above: true, fn: () => this.mapOpen() });
       this.btns(L, true);
     };
     if (sitNow) { seated = true; w.off = true; const q = ST[who]; this.put(who, q[0], 0, q[1], q[2], 'sit'); this.bottle7(who); sc = seatCam(who); this.camFn = null; this.cam(sc.p, sc.l, 58); this.lines([2.4, ['sunny', 'c7_w_sun1'], ['gefen', 'c7_w_g1']]); }
@@ -229,6 +230,10 @@
       tk -= dt; if (tk <= 0 && !pan && !newsOn) { tk = 26; const q = BARK[bi++ % BARK.length]; if (q[0] !== who) { this.say(q[0], q[1], { bark: true }); if (q[0] === 'dolev') this.at(3.4, () => { if (run === this.run) this.say('all', 'c7_7_all', { bark: true }); }); } }
       if (this.T.bot) { bt += dt; if (seated && bt > 1.5) stand(); else if (!seated && bt > 4) out(); }
     };
+    // the city map from the base: a place or a mark picked here is where the gate leads
+    const isPlace = id => ORDER.indexOf(id) >= 0;
+    this.mapApi = { places: () => ORDER.map(id => { const q = DEST[id === 'job' ? 'job' + ch : id]; return { id, n: q.n, x: q.x, z: q.z }; }), cur: () => (this.wDest === 'pin' && this.pin7 ? 'pin' : isPlace(this.wDest) ? this.wDest : 'beach'), back: () => (isPlace(this.wDest) ? this.wDest : 'beach'), can: () => !busy && !pan,
+      set: (id, pin) => { if (id === 'pin') { if (!pin) return false; this.pin7 = { x: pin.x, z: pin.z }; } else { if (!isPlace(id)) return false; this.pin7 = null; } this.wDest = id; this.toast('c7_m_gate', '#ffc94a'); return true; } };
     this.winFn = out; this.test = { sit, stand, swap, openBiz, openGar, out, leave, news, beer, w, STN, lift };
     this.info = () => ({ who, seated, near: near && near.id, p: [Math.round(w.x * 10) / 10, Math.round(w.z * 10) / 10], pre, ch, cash: this.base().cash, ride: this.base().ride, pan });
   });
@@ -267,6 +272,11 @@
     this.cine(false); this.music('st_drive', 0.9); this.amb(0.45, { la: 1, night: dark ? 1 : 0 }); if (wet) this.rain(0.7, { amb: 0.5 }); this.fadeIn(0.6); this.obj('c7_c_o', ['c7_c_oa']); this.tip7('c7_c_h', 10);
     let drv = SEVEN.indexOf(this.wWho) >= 0 ? this.wWho : 'gefen', dn = D[this.wDest] ? this.wDest : 'beach', bkey = '', busy = false, near = null, P = null, G = null, amb = null, ambN = 0, ambT = ch === 'A' ? 50 + Math.random() * 25 : 1e9, barkT = 20, bi = (this.wN | 0), chipK = '';
     const crewOf = d => [d].concat(SEVEN.filter(x => x !== d).slice(0, 3)), goal = () => { const q = D[dn]; try { HRide.goal(q.x, q.z, t(q.n)); } catch (e) {} };
+    // a mark from the map screen: a destination like the others, gone once the car is there (or another place is picked)
+    const pinQ = p => ({ n: 'c7_m_pin', x: p.x, z: p.z, r: 24, pin: true }); let pinM = null, back = 'beach';
+    const pinShow = () => { const q = D.pin; if (!q) { if (pinM) pinM.visible = false; return; } if (!pinM) { pinM = this.cyl(2.4, 16, 0xffc94a, q.x, 0, q.z, { alpha: 0.2, emissive: 0xffc94a, glow: 0.7, seg: 18 }); pinM.castShadow = false; } pinM.position.set(q.x, W.ground(q.x, q.z) + 8, q.z); pinM.visible = true; };
+    const dropPin = () => { delete D.pin; this.pin7 = null; if (pinM) pinM.visible = false; };
+    if (this.pin7 && this.wDest === 'pin') { D.pin = pinQ(this.pin7); dn = 'pin'; } else { this.pin7 = null; back = dn; }
     // the yellow line: the streets' own way from where the car is to the destination
     const way = (p, q) => {
       let r = null; if (hyp(q.x - p.x, q.z - p.z) > 140) { try { r = W.roads.route(p.x, p.z, q.x, q.z).map(v => [v[0], v[2]]); } catch (e) { r = null; } }
@@ -283,7 +293,7 @@
     const setBtns = () => {
       if (amb && G) return; const k = (near || '-') + dn + drv + (busy ? 'B' : ''); if (k === bkey) return; bkey = k; if (busy) { this.btns(null); return; } const L = [];
       if (near) L.push({ id: 'in', text: near === 'race' ? t('c7_c_bRace', { c: this.ltr(money(FEE)) }) : t(near === 'job' ? 'c7_c_bJob' : 'c7_c_bIn'), keys: ['KeyE'], fn: () => enter(near) });
-      L.push({ id: 'dest', label: 'c7_c_bDest', keys: ['KeyG'], alt: !!near, fn: next }, { id: 'skip', label: 'c7_c_bSkip', keys: ['KeyT'], alt: true, fn: skip }, { id: 'drv', label: 'c7_c_bDrv', keys: ['KeyQ'], alt: true, fn: swap }); this.btns(L, true);
+      L.push({ id: 'dest', label: 'c7_c_bDest', keys: ['KeyG'], alt: !!near, fn: next }); if (dn !== 'pin') L.push({ id: 'skip', label: 'c7_c_bSkip', keys: ['KeyT'], alt: true, fn: skip }); L.push({ id: 'drv', label: 'c7_c_bDrv', keys: ['KeyQ'], alt: true, fn: swap }); this.btns(L, true);
     };
     const enter = id => {
       if (busy || amb || !D[id]) return; const b = this.base();
@@ -291,8 +301,8 @@
       busy = true; setBtns(); this.park(true); this.wWho = drv; this.wDest = dn; this.sfx('carDoorThunk'); this.chipDel('dest'); this.labelsOff();
       this.cut(() => { if (id === 'base') { this.actAt = 'gate'; this.go('world'); } else if (id === 'beach') { while (['dusk', 'night', 'dawn'].indexOf(this.wTime()) >= 0) this.wN = (this.wN | 0) + 1; this.actAt = 'eat'; this.go('dayoff'); } else if (id === 'race') { while (this.wTime() !== 'night') this.wN = (this.wN | 0) + 1; this.raceRes = null; this.go('race'); } else if (id === 'club') this.go('w_club'); else this.go(ch === 'B' ? 'w_stash' : 'w_hit'); }, 0.4);
     };
-    const next = () => { if (busy || amb) return; dn = ORDER[(ORDER.indexOf(dn) + 1) % ORDER.length]; this.wDest = dn; this.sfx('ui'); this.toast2('c7_t_dest', { n: t(D[dn].n) }, '#ffc94a'); const c = this.car(), RS = this.rideS; reopen(null, c ? c.vf : 0, RS ? RS.hp : 1); };
-    const skip = () => { if (busy || amb) return; const c = this.car(), q = D[dn]; if (c && hyp(c.x - q.x, c.z - q.z) < 170) return; busy = true; setBtns(); const hp = this.rideS ? this.rideS.hp : 1; this.sfx('whoosh'); this.cut(() => { busy = false; const h = q.at.h; reopen(lane(q.x - Math.sin(h) * 24, q.z - Math.cos(h) * 24, h), 5, hp); this.fadeIn(0.4); }, 0.35); };
+    const next = () => { if (busy || amb) return; if (dn === 'pin') { dropPin(); dn = back; } else dn = ORDER[(ORDER.indexOf(dn) + 1) % ORDER.length]; back = dn; this.wDest = dn; this.sfx('ui'); this.toast2('c7_t_dest', { n: t(D[dn].n) }, '#ffc94a'); const c = this.car(), RS = this.rideS; reopen(null, c ? c.vf : 0, RS ? RS.hp : 1); };
+    const skip = () => { if (busy || amb || dn === 'pin') return; const c = this.car(), q = D[dn]; if (c && hyp(c.x - q.x, c.z - q.z) < 170) return; busy = true; setBtns(); const hp = this.rideS ? this.rideS.hp : 1; this.sfx('whoosh'); this.cut(() => { busy = false; const h = q.at.h; reopen(lane(q.x - Math.sin(h) * 24, q.z - Math.cos(h) * 24, h), 5, hp); this.fadeIn(0.4); }, 0.35); };
     const swap = () => { if (busy || amb) return; drv = SEVEN[(SEVEN.indexOf(drv) + 1) % 7]; this.wWho = drv; this.toast2('c7_t_ctl', { n: this.nameOf(drv) }, '#7dffb0'); const RS = this.rideS, c = this.car(); reopen(null, c ? c.vf : 0, RS ? RS.hp : 1); };
     const tow = car => {
       if (busy) return; if (amb) ambEnd(null); busy = true; setBtns(); this.park(true); try { HLAKit.fx(this.scene).explosion(car.x, car.y + 1, car.z, { r: 3 }); } catch (e) {} this.sfx('explSmall');
@@ -320,6 +330,7 @@
       near = null; ORDER.forEach((id, i) => { const q = D[id], d = hyp(q.x - car.x, q.z - car.z); this.label(i, id !== dn && d < 420 && !amb ? this.toScreen(q.x, W.ground(q.x, q.z) + 7, q.z) : null, t(q.n), '#ffffff'); if (d < q.r && v < 7 && !amb) near = id; });
       const q = D[dn], d = hyp(q.x - car.x, q.z - car.z), a = wrap(ang(q.x - car.x, q.z - car.z) - car.h), txt = ARROW[((Math.round(a / (PI / 4)) % 8) + 8) % 8] + ' ' + (d >= 995 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m') + (near === dn ? ' ✓' : '');
       if (txt !== chipK) { chipK = txt; this.chip('dest', t(q.n), this.ltr(txt), near === dn ? '#7dffb0' : '#ffc94a'); }
+      if (dn === 'pin' && d < q.r && !amb) { busy = true; this.toast('c7_m_here', '#ffc94a'); this.sfx('uiPop'); this.at(0.03, () => { if (run !== this.run) return; busy = false; dropPin(); dn = back; this.wDest = dn; chipK = ''; bkey = ''; const c = this.car(), R2 = this.rideS; reopen(null, c ? c.vf : 0, R2 ? R2.hp : 1); }); return; }
       if (amb) ambTick(dt, car, RS); else {
         if (v > 8 && !near) ambT -= dt; if (ambT <= 0) ambOn();
         barkT -= dt; if (barkT <= 0) { barkT = 36 + Math.random() * 18; const pax = crewOf(drv).slice(1), k = 'c7_c_k' + (1 + bi++ % 4), who = k === 'c7_c_k4' ? (pax.indexOf('erez') >= 0 ? 'erez' : null) : pax[bi % pax.length]; if (who && (k !== 'c7_c_k3' || v > 22)) this.say(who, k, { bark: true }); }
@@ -328,8 +339,12 @@
     };
     if (!reopen(from, 0)) return;
     for (const id of ORDER) { const q = D[id], m = this.cyl(2.4, 16, 0xffc94a, q.x, W.ground(q.x, q.z), q.z, { alpha: 0.2, emissive: 0xffc94a, glow: 0.7, seg: 18 }); m.castShadow = false; }
+    pinShow();
+    this.mapApi = { places: () => ORDER.map(id => ({ id, n: D[id].n, x: D[id].x, z: D[id].z })), cur: () => dn, back: () => back, can: () => !busy,
+      set: (id, pin) => { if (busy || amb) return false; if (id === 'pin') { if (!pin) return false; this.pin7 = { x: pin.x, z: pin.z }; D.pin = pinQ(this.pin7); } else { if (ORDER.indexOf(id) < 0) return false; dropPin(); back = id; }
+        dn = id; this.wDest = dn; pinShow(); chipK = ''; bkey = ''; this.sfx('ui'); this.toast2('c7_t_dest', { n: t(D[dn].n) }, '#ffc94a'); const c = this.car(), R2 = this.rideS; reopen(null, c ? c.vf : 0, R2 ? R2.hp : 1); return true; } };
     this.winFn = () => skip(); this.test = { enter, next, skip, swap, reopen, D, amb: () => { ambT = 0; }, guns: () => G, pack: () => P };
-    this.info = () => { const c = this.car(); return { drv, dn, near, amb: amb ? [amb.sp, amb.kills, P ? P.list().length : 0] : null, d: c ? Math.round(hyp(D[dn].x - c.x, D[dn].z - c.z)) : -1, v: c ? Math.round(c.vf) : 0, hp: this.rideS ? Math.round(this.rideS.hp * 100) : 0, cash: this.base().cash, pre, ride: this.base().ride, ch }; };
+    this.info = () => { const c = this.car(); return { drv, dn, near, pin: D.pin ? [Math.round(D.pin.x), Math.round(D.pin.z)] : null, amb: amb ? [amb.sp, amb.kills, P ? P.list().length : 0] : null, d: c ? Math.round(hyp(D[dn].x - c.x, D[dn].z - c.z)) : -1, v: c ? Math.round(c.vf) : 0, hp: this.rideS ? Math.round(this.rideS.hp * 100) : 0, cash: this.base().cash, pre, ride: this.base().ride, ch }; };
   });
 
   /* ============================================================================================ the club that was Rico's */
