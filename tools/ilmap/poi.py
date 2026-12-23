@@ -1,6 +1,6 @@
 """Points of the game map: localities, named junctions, viewpoints, bus stops, traffic signals, mapped trees, fuel stations.
 
-Usage: python poi.py <work folder> <assets/il folder>     -> il.json (the index of the map) and il_poi.bin
+Usage: python poi.py <work folder> <assets/il folder>     -> il.json (the index of the map) and il_poi.ilp
 Names of real businesses are not kept: only what kind of place stands where.
 """
 import sys, os, json, collections
@@ -54,8 +54,8 @@ def run(work, out):
     for k, nm in ((0, 'signals'), (1, 'bus'), (2, 'view'), (3, 'art'), (4, 'lamps'), (5, 'pylons'), (6, 'cross'), (7, 'bench')):
         a = np.asarray(kinds[k], dtype=np.float64).reshape(-1, 3); arrays[nm] = ('f32', a[:, :2].ravel()); arrays[nm + '_n'] = ('u16', a[:, 2])
     arrays['trees'] = ('f32', np.asarray(trees, dtype=np.float64).ravel()); sh = np.asarray(shops, dtype=np.float64).reshape(-1, 3); arrays['shops'] = ('f32', sh[:, :2].ravel()); arrays['shops_k'] = ('u8', sh[:, 2])
-    size = pack.write(os.path.join(out, 'il_poi.bin'), {'v': 1, 'names': names, 'shop_kinds': ['fuel', 'food', 'cafe', 'grocery', 'garage', 'bar', 'hotel', 'pharmacy', 'school']}, arrays)
-    print('il_poi.bin %.2f MB:' % (size / 1e6), {k: v[1].__len__() // (2 if v[0] == 'f32' else 1) for k, v in arrays.items() if not k.endswith('_n') and not k.endswith('_k')})
+    size = pack.write(os.path.join(out, 'il_poi.ilp'), {'v': 1, 'names': names, 'shop_kinds': ['fuel', 'food', 'cafe', 'grocery', 'garage', 'bar', 'hotel', 'pharmacy', 'school']}, arrays)
+    print('il_poi.ilp %.2f MB:' % (size / 1e6), {k: v[1].__len__() // (2 if v[0] == 'f32' else 1) for k, v in arrays.items() if not k.endswith('_n') and not k.endswith('_k')})
     spots = {}
     for k, s in SPOTS.items(): x, z = geo.to_game(s['lon'], s['lat']); spots[k] = dict(s, x=round(float(x), 1), z=round(float(z), 1))
     dm = json.load(open(os.path.join(work, 'dem.json')))

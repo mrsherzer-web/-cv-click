@@ -1,7 +1,7 @@
 """Heights: the four Copernicus GLO-30 tiles -> one grid in the game frame (30 m cells), saved for the pipeline and packed for the game.
 
 Usage: python dem.py <dem folder> <work folder> <assets/il folder>
-The game file il_dem.bin holds unsigned 16-bit heights (decimetres above -50 m) coded row by row as signed 8-bit steps;
+The game file il_dem.ilp holds unsigned 16-bit heights (decimetres above -50 m) coded row by row as signed 8-bit steps;
 the byte -128 says "the next two bytes are the value itself" (a row's first cell, a cliff).
 """
 import sys, os, json
@@ -53,7 +53,7 @@ if __name__ == '__main__':
     src, work, dst = sys.argv[1:4]
     h, nx, nz = grid(load_tiles(src)); os.makedirs(work, exist_ok=True); os.makedirs(dst, exist_ok=True)
     np.save(os.path.join(work, 'dem.npy'), h)
-    b = pack(h); open(os.path.join(dst, 'il_dem.bin'), 'wb').write(b)
+    b = pack(h); open(os.path.join(dst, 'il_dem.ilp'), 'wb').write(b)
     meta = {'x0': EXT[0], 'z0': EXT[1], 'cell': CELL, 'nx': nx, 'nz': nz, 'scale': 0.1, 'off': -50.0, 'bytes': len(b)}
     json.dump(meta, open(os.path.join(work, 'dem.json'), 'w'))
     print('grid %d x %d, min %.1f max %.1f, packed %.2f MB' % (nx, nz, float(h.min()), float(h.max()), len(b) / 1e6))

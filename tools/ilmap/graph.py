@@ -42,9 +42,12 @@ def build(box=None, classes=DRIVE, cache=None, foot=False):
         if r['subtype'] != 'road' or r['class'] not in classes or g.geom_type != 'LineString': continue
         acc = r['access_restrictions'] or []
         # closed to everybody / to motor vehicles along the whole way: not a road to drive
-        if any(a['access_type'] == 'denied' and not (a.get('when') or {}).get('heading') and not (a.get('when') or {}).get('during') and (not (a.get('when') or {}).get('mode') or 'motor_vehicle' in (a.get('when') or {}).get('mode') or 'car' in (a.get('when') or {}).get('mode')) and not a.get('between') for a in acc):
-            closed = True
-        else: closed = False
+        # (a rule that names a vehicle size or weight, a purpose or a kind of user closes the road to some, not to a car)
+        def shut(a):
+            w = a.get('when') or {}
+            if a['access_type'] != 'denied' or a.get('between') or w.get('heading') or w.get('during') or w.get('vehicle') or w.get('using') or w.get('recognized'): return False
+            return not w.get('mode') or 'motor_vehicle' in w['mode'] or 'car' in w['mode']
+        closed = any(shut(a) for a in acc)
         oneway = 0
         for a in acc:
             w = a.get('when') or {}

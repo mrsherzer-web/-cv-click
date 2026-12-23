@@ -1,6 +1,6 @@
 """What covers the ground: one class per cell, for the whole map (30 m, the grid of the heights) and for every region (10 m).
 
-Usage: python land.py <work folder> <assets/il folder>     -> il_land.bin (run-length coded) and work/land_<name>.npy
+Usage: python land.py <work folder> <assets/il folder>     -> il_land.ilp (run-length coded) and work/land_<name>.npy
 """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -56,7 +56,7 @@ def run(work, out):
     for name, r in REGIONS.items():
         x0, z0, x1, z1 = r['box']; rx = int(round((x1 - x0) / 10)); rz = int(round((z1 - z0) / 10)); b = raster(L, x0, z0, 10.0, rx, rz, False)
         np.save(os.path.join(work, 'land_%s.npy' % name), b); arrays[name] = ('u8', rle(b)); meta['regions'][name] = {'x0': x0, 'z0': z0, 'cell': 10.0, 'nx': rx, 'nz': rz}
-    size = pack.write(os.path.join(out, 'il_land.bin'), meta, arrays); print('il_land.bin %.2f MB' % (size / 1e6))
+    size = pack.write(os.path.join(out, 'il_land.ilp'), meta, arrays); print('il_land.ilp %.2f MB' % (size / 1e6))
 
 if __name__ == '__main__':
     run(sys.argv[1], sys.argv[2])

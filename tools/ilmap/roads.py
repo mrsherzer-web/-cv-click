@@ -1,5 +1,5 @@
 """Roads of the game map: selection by region, widths, roundabouts, heights (smoothed along the road, bridges kept clear of
-what they cross), simplification, and the pack il_roads.bin.
+what they cross), simplification, and the pack il_roads.ilp.
 
 Usage: python roads.py <work folder> <assets/il folder>
 """
@@ -214,8 +214,8 @@ def run(work, out):
             'flags': {'fwd': 1, 'back': 2, 'bridge': 4, 'tunnel': 8, 'link': 16, 'roundabout': 32, 'closed': 64, 'unpaved': 128}, 'nodes': int(nN), 'edges': len(E), 'points': int(npt)}
     arrays = {'nx': ('f32', np.column_stack([N[:, 0], ny, N[:, 1]]).ravel()), 'ea': ('u32', ea), 'eb': ('u32', eb), 'ecls': ('u8', ecls), 'efl': ('u8', efl), 'enm': ('u16', enm), 'ew': ('u8', ew), 'esp': ('u8', esp), 'elv': ('i8', elv),
               'ep0': ('u32', ep0), 'epn': ('u16', epn), 'erb': ('u16', erb), 'erg': ('u8', erg), 'eln': ('u8', eln), 'px': ('f32', px.ravel()), 'rb': ('f32', np.asarray([[cx, Hs(np.float64(cx), np.float64(cz)), cz, r] for es, cx, cz, r in rbs], dtype=np.float32).ravel())}
-    size = pack.write(os.path.join(out, 'il_roads.bin'), meta, arrays)
-    print('il_roads.bin %.2f MB: %d edges, %d points (%.1f a road), %d names' % (size / 1e6, len(E), npt, npt / len(E), len(names)))
+    size = pack.write(os.path.join(out, 'il_roads.ilp'), meta, arrays)
+    print('il_roads.ilp %.2f MB: %d edges, %d points (%.1f a road), %d names' % (size / 1e6, len(E), npt, npt / len(E), len(names)))
     for c in sorted(grades): g = np.asarray(grades[c]); print('   %-11s steepest piece: median %4.1f%%  95%% of roads under %4.1f%%  max %4.1f%%' % (meta['classes'][c], 100 * np.median(g), 100 * np.percentile(g, 95), 100 * g.max()))
     worst = []
     for k, e in enumerate(E):

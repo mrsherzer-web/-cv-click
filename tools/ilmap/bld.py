@@ -1,5 +1,5 @@
 """Buildings of the game map: the real footprints, with a form and a height ESTIMATED from what the data gives (floors
-where mapped, the use of the land, the size of the footprint, the kind of place). Writes il_b_<region>.bin and il_b_road.bin.
+where mapped, the use of the land, the size of the footprint, the kind of place). Writes il_b_<region>.ilp and il_b_road.ilp.
 
 Usage: python bld.py <work folder> <assets/il folder>
 """
@@ -60,7 +60,7 @@ def run(work, out):
     cx, cz = geo.to_game(np.array([(b['xmin'] + b['xmax']) / 2 for b in bb]), np.array([(b['ymin'] + b['ymax']) / 2 for b in bb]))
     reg = np.array([region_of(x, z) or '' for x, z in zip(cx, cz)])
     # along the main roads between the regions: what stands within 90 m
-    meta, R = pack.read(os.path.join(out, 'il_roads.bin')); px = R['px'].reshape(-1, 3); lines = []; named = []; isheb = []
+    meta, R = pack.read(os.path.join(out, 'il_roads.ilp')); px = R['px'].reshape(-1, 3); lines = []; named = []; isheb = []
     for k in range(meta['edges']):
         p = px[R['ep0'][k]:R['ep0'][k] + R['epn'][k]][:, [0, 2]].astype(np.float64)
         if R['ecls'][k] <= 2 and R['erg'][k] == 0: lines.append(shapely.LineString(p))
@@ -103,9 +103,9 @@ def run(work, out):
     total = 0
     for rg, P in packs.items():
         v = np.concatenate(P['bv']); assert np.abs(v).max() < 32767
-        size = pack.write(os.path.join(out, 'il_b_%s.bin' % rg), {'v': 1, 'kinds': KINDS, 'count': P['n'], 'unit': 0.05, 'estimated': P['est']},
+        size = pack.write(os.path.join(out, 'il_b_%s.ilp' % rg), {'v': 1, 'kinds': KINDS, 'count': P['n'], 'unit': 0.05, 'estimated': P['est']},
                           {'bo': ('f32', np.asarray(P['bo']).ravel()), 'bn': ('u8', P['bn']), 'bh': ('u16', P['bh']), 'bk': ('u8', P['bk']), 'bf': ('u8', P['bf']), 'bv': ('i16', v.ravel())}); total += size
-        print('   il_b_%-8s %6d buildings (%d with an estimated height), %.2f MB  %s' % (rg + '.bin', P['n'], P['est'], size / 1e6, ' '.join('%s %d' % (k, stats[(rg, k)]) for k in KINDS if stats[(rg, k)])))
+        print('   il_b_%-8s %6d buildings (%d with an estimated height), %.2f MB  %s' % (rg + '.ilp', P['n'], P['est'], size / 1e6, ' '.join('%s %d' % (k, stats[(rg, k)]) for k in KINDS if stats[(rg, k)])))
     print('buildings total %.2f MB' % (total / 1e6))
 
 if __name__ == '__main__':

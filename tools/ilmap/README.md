@@ -11,13 +11,13 @@ Nothing in this folder is loaded by the game. These are the tools that turn publ
 | `view.py` | draws the raw vector data of a box as a plain map (the vector half of the comparison sheets) |
 
 | `regions.py` | the regions kept at 1:1 with every street and building (Katzir, Hadera, ...) and their boxes |
-| `dem.py` | the Copernicus height tiles -> one 30 m grid in the game frame (`il_dem.bin`) |
+| `dem.py` | the Copernicus height tiles -> one 30 m grid in the game frame (`il_dem.ilp`) |
 | `sat.py` | the Sentinel-2 picture -> the game frame (the reference pictures and the far ground texture) |
-| `roads.py` | road selection, widths, roundabouts, heights smoothed along each road, decks lifted clear of what they cross -> `il_roads.bin` |
-| `bld.py` | building footprints with an ESTIMATED form and height (the data has almost no heights) -> `il_b_<region>.bin` |
-| `land.py` | what covers the ground (forest, crops, built-up, sea ...) -> `il_land.bin` |
-| `poi.py` | localities, named junctions, viewpoints, bus stops, signals, mapped trees -> `il.json`, `il_poi.bin` |
-| `pack.py` | the binary container all the `.bin` files share |
+| `roads.py` | road selection, widths, roundabouts, heights smoothed along each road, decks lifted clear of what they cross -> `il_roads.ilp` |
+| `bld.py` | building footprints with an ESTIMATED form and height (the data has almost no heights) -> `il_b_<region>.ilp` |
+| `land.py` | what covers the ground (forest, crops, built-up, sea ...) -> `il_land.ilp` |
+| `poi.py` | localities, named junctions, viewpoints, bus stops, signals, mapped trees -> `il.json`, `il_poi.ilp` |
+| `pack.py` | the binary container all the `.ilp` files share |
 
 Order: `ovt.py` (download) -> `dem.py` -> `sat.py` -> `roads.py` -> `bld.py` -> `land.py` -> `poi.py`.
 
