@@ -64,7 +64,7 @@
 
    PROPS   HLAKit.prop(name, opts) -> Group (origin on the ground, +z = its front; userData.tris); HLAKit.PROPS lists
        the names; opts.seed picks a variant:
-       palm (fan, 16-26 m: h, lod), palmDate (h, lod), jacaranda (h, lod, green; cards: n + kind 0..3 = its crown as n
+       palm (fan, 16-26 m: h, lod; cards: 1 = its crown as photographs, see palmSheet), palmDate (h, lod, cards), jacaranda (h, lod, green; cards: n + kind 0..3 = its crown as n
        photographed leaf clumps, once leafSheet has the pictures), hedge (len, h, color), lamp (h, arm, led,
        pool: false = no light pool, kerb: height of the kerb it stands on, so the pool lies on the road), signal (state
        'red' | 'amber' | 'green' | 'off'), pole (wires: [dx, dz] to the next pole), billboard (ad 0..7, lit), busStop,
@@ -1437,8 +1437,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     worldPosition.xyz += inverseTransformDirection( transformedNormal, viewMatrix ) * aRM.z * lkS;
   #endif
 `;
-  function leafCardMat() {
-    const T = TH, L = K._leaf || EMPTY, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, map: L.map || null, alphaMap: L.alpha || null, alphaTest: 0.42, side: T.DoubleSide });
+  function leafCardMat(sheet) {
+    const T = TH, L = sheet || EMPTY, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, map: L.map || null, alphaMap: L.alpha || null, alphaTest: 0.42, side: T.DoubleSide });
     m.defines = { LK_AP: '' }; m.envMapIntensity = 1.3;   // leaves pass light on: the sky's share is a little more than a wall's
     m.onBeforeCompile = sh => { sh.uniforms.lkTime = U.time; sh.uniforms.lkWind = U.wind;
       sh.vertexShader = 'attribute vec4 aRM;\n' + SWAY_PARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY_V)
@@ -1447,6 +1447,9 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     m.customProgramCacheKey = () => 'lkLeafCard'; m.userData.lkOwn = true; K._mats.push(m); return m;
   }
   K.leafSheet = function (map, alpha) { this._leaf = { map, alpha }; const m = this._matC.leafCard; if (m) { m.map = map; m.alphaMap = alpha; m.needsUpdate = true; } };
+  // the palms' sheet (palms.jpg + its matte): 4 x 2 cells, the top row two fan crowns and two feather crowns from the side, the bottom row
+  // the same four from above. Same material as the leaf clumps; a palm's pictures stand still (aRM = 0: nothing turns to the camera)
+  K.palmSheet = function (map, alpha) { this._palm = { map, alpha }; const m = this._matC.palmCard; if (m) { m.map = map; m.alphaMap = alpha; m.needsUpdate = true; } };
   // height canvas -> a tangent-space normal map
   function nrmTex(size, drawH, strength, tile) {
     return K.ctex(size, size, (c, w, h) => { drawH(c, w, h); const src = c.getImageData(0, 0, w, h), d = src.data, out = c.createImageData(w, h), o = out.data, H = (x, y) => d[(((y + h) % h) * w + ((x + w) % w)) * 4];
@@ -1497,7 +1500,7 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
     lanePaint: K_ => { const T = TH, tx = K.ctex(128, 128, (c, w, h) => { const r = rng(33); c.fillStyle = '#e8e6de'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 220; i++) { c.fillStyle = 'rgba(0,0,0,' + (0.2 + r() * 0.7) + ')'; c.fillRect(r() * w, r() * h, 1 + r() * 9, 1 + r() * 3); } c.globalCompositeOperation = 'source-over'; }, { tile: 1.5 });
       const m = new T.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.15, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.defines = { LK_AP: '' }; K._mats.push(m); return m; },
     decal: K_ => { const T = TH, m = new T.MeshStandardMaterial({ map: K.atlas(), transparent: true, premultipliedAlpha: true, depthWrite: false, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); m.defines = { LK_AP: '' }; K._mats.push(m); return m; },
-    paint: K_ => paintMat(TH.FrontSide, false), paint2: K_ => paintMat(TH.DoubleSide, false), leaf: K_ => paintMat(TH.DoubleSide, true), leafCard: K_ => leafCardMat(),
+    paint: K_ => paintMat(TH.FrontSide, false), paint2: K_ => paintMat(TH.DoubleSide, false), leaf: K_ => paintMat(TH.DoubleSide, true), leafCard: K_ => leafCardMat(K._leaf), palmCard: K_ => leafCardMat(K._palm),
     leafShade: K_ => { const m = new TH.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); m.userData.lkDepth = K.mat.leaf.userData.lkDepth; K._mats.push(m); return m; },
   };
   function stdMat(o) {
@@ -1597,21 +1600,56 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
   });
   const PROPS = {};
   const LEAF_G = ['#4f6e2c', '#5a7a30', '#46642a', '#62803a'], LEAF_Y = '#8a8440', LEAF_DEAD = ['#8a6c3e', '#775a34', '#9a7a48'];
+  // the palm sheet's cells as measured when it was packed (tools: palms.py): ay = where the trunk was cut, cw = the crown's width, both in cells;
+  // PALM_TINT brings the fan and the feather crowns to the far palms' colour (la.js: PALM_FAR, and each palm's own tint on top)
+  const PALM_CELLS = [{ ay: 0.086, cw: 0.802 }, { ay: 0.097, cw: 0.831 }, { ay: 0.265, cw: 0.93 }, { ay: 0.199, cw: 0.93 }], PALM_TINT = [[0.37, 0.44, 0.3], [0.44, 0.52, 0.36]];
   // the tall skinny LA fan palm (Washingtonia) and the stout date palm: [trunk on mat.trunk, crown on mat.leaf]
   function palmGeo(o, r, date) {
     const tg = new Geo(), g = new Geo(), lod = o.lod | 0, H = o.h || (date ? 8.5 + r() * 3.5 : 15 + r() * 10);
     const lean = o.lean === undefined ? (date ? 0.2 + r() * 0.6 : 0.4 + r() * 1.7) : o.lean, la = r() * 6.283, cv = (r() - 0.35) * (date ? 0.4 : 1.5), N = lod ? 4 : date ? 8 : 12, pts = [], rad = [];
-    const R0 = date ? 0.36 : 0.25, R1 = date ? 0.31 : 0.14;
-    for (let i = 0; i <= N; i++) { const k = i / N, off = lean * k * k + cv * Math.sin(k * 3.14159) * 0.3; pts.push([Math.cos(la) * off, k * H, Math.sin(la) * off]); rad.push(lerp(R0, R1, Math.pow(k, 0.6)) * (i === 0 ? 1.55 : 1)); }
+    const R0 = date ? 0.36 : 0.25, R1 = date ? 0.31 : 0.14, at = k => { const off = lean * k * k + cv * Math.sin(k * 3.14159) * 0.3; return [Math.cos(la) * off, k * H, Math.sin(la) * off]; };
+    for (let i = 0; i <= N; i++) { const k = i / N; pts.push(at(k)); rad.push(lerp(R0, R1, Math.pow(k, 0.6)) * (i === 0 ? 1.55 : 1)); }
     if (!lod) { pts.splice(1, 0, [pts[0][0] * 0.5 + pts[1][0] * 0.5, 0.55, pts[0][2] * 0.5 + pts[1][2] * 0.5]); rad.splice(1, 0, R0 * 1.08); }
     const swT = H * 0.018, swAt = y => swT * (y / H) * (y / H);
-    tg.col('#ffffff').tube(pts, k => rad[Math.min(rad.length - 1, Math.round(k * (rad.length - 1)))], lod ? 5 : 8, {});
-    tg.tint(0, (x, y) => { const k = y / H, v = lerp(0.72, 1.08, Math.pow(k, 0.5)) * (date ? 0.82 : 1); return [v, v * 0.97, v * 0.93]; }).swayBy(0, (x, y) => [swAt(y), 0, 0]);
-    const top = pts[pts.length - 1], sw = swT;
+    // o.cards: the crown is photographs (below). They start at YJ, where the photographed palm's own trunk was cut away, so the trunk stops
+    // there (a little inside the skirt / the stub ball) and is as thick as the pictures' was
+    const NC = o.cards ? 1 : 0, un = H / 20, YJ = H - (date ? 1.7 : 2.5) * un; let tp = pts, tr = rad;
+    if (NC) { const ke = (YJ + 0.15 * un) / H, Rb = date ? 0.46 : 0.25, Rt = date ? 0.43 : 0.17; tp = []; tr = [];
+      for (let i = 0; i <= N; i++) { tp.push(at(i / N * ke)); tr.push(lerp(Rb, Rt, Math.pow(i / N, 0.6)) * (i === 0 ? 1.55 : 1)); }
+      if (!lod) { tp.splice(1, 0, [tp[0][0] * 0.5 + tp[1][0] * 0.5, 0.55, tp[0][2] * 0.5 + tp[1][2] * 0.5]); tr.splice(1, 0, Rb * 1.08); } }
+    tg.col('#ffffff').tube(tp, k => tr[Math.min(tr.length - 1, Math.round(k * (tr.length - 1)))], lod ? 5 : 8, NC ? { cap1: true } : {});
+    const tb = NC ? (date ? 1.9 : 2.3) : 1;   // under a photographed crown the bark is the photographs' own: a lighter grey-brown
+    tg.tint(0, (x, y) => { const k = y / H, v = lerp(0.72, 1.08, Math.pow(k, 0.5)) * (date ? 0.82 : 1) * tb; return [v, v * 0.97, v * 0.93]; }).swayBy(0, (x, y) => [swAt(y), 0, 0]);
+    const top = pts[pts.length - 1], sw = swT, fl = NC ? 1 : lod;   // under the photographs the fronds below are only the crown's shadow: the light shape will do
+    // THE CROWN AS PHOTOGRAPHS (palmSheet; palmCard = the leaf clumps' material, standing still). Three pictures of the whole crown from the
+    // side stand through the trunk's line, a sixth of a turn apart (each cell's cut, PALM_CELLS.ay, on YJ), and the crown from above lies over
+    // the heart as a shallow dome: it reads from the street, from under it and from the air. The normals are one soft ball's, so the crown
+    // shades as a volume and no picture is the bright or the dark one. The fronds built below stay as the unseen caster of its shadow
+    // (o.shade === false leaves them out: a tier whose trees cast none). o.seed picks which of the kind's two pictures leads
+    const photo = () => {
+      const cg = new Geo(), Sz = (date ? 9.9 : 6.6) * un, c0 = date ? 2 : 0, vr = (o.seed | 0) & 1, kj = YJ / H, jp = at(kj), sl = (2 * lean * kj + 0.94248 * cv * Math.cos(kj * 3.14159)) / H;
+      const ax = y => [jp[0] + Math.cos(la) * sl * (y - YJ), jp[2] + Math.sin(la) * sl * (y - YJ)], TINT = PALM_TINT[date ? 1 : 0], a0 = r() * 3.14159, swJ = swAt(YJ) + 0.04;
+      for (let i = 0; i < 3; i++) { const cell = c0 + ((i + vr) & 1), M = PALM_CELLS[cell], a = a0 + i * 1.0472 + (r() - 0.5) * 0.25, dx = Math.cos(a), dz = Math.sin(a), mir = r() < 0.5, y0 = YJ - M.ay * Sz, i0 = cg.nv();
+        const u0 = cell / 4 + 0.001, u1 = (cell + 1) / 4 - 0.001; cg.rm(0, 0, 0, 0);
+        for (const [sx, sy] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const y = y0 + sy * Sz, c = ax(y), b = sy ? 1 : 0.84; cg._c = [TINT[0] * b, TINT[1] * b, TINT[2] * b]; cg.sway(sy ? sw + 0.1 : swJ, 0.03, i * 1.3);
+          cg.v(c[0] + dx * sx * Sz / 2, y, c[1] + dz * sx * Sz / 2, dx * sx * 0.9, sy ? 0.8 : -0.1, dz * sx * 0.9, (sx < 0) !== mir ? u0 : u1, sy ? 0.999 : 0.501); }
+        cg.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); }
+      // from above: a dome of two rings over the heart (the star's reach is the crown's half width), and the same dome again a hand below
+      // it at about half the light (same normals, so it follows the sun as the top does): what you see from under the palm is the crown's
+      // shaded side, not its sunlit top
+      { const cell = c0 + vr, M = PALM_CELLS[cell], Rt = M.cw * Sz / 2, Yh = YJ + (date ? 1.75 : 2.5) * un, uc = (cell + 0.5) / 4, ru = 0.4727 / 4, rv = 0.4727 / 2, tw = r() * 6.283, NS = 8;
+        const hs = date ? [0.3, 0.2, -0.24] : [0.46, 0.36, -0.04]; cg.sway(sw + 0.08, 0.03, 4.1);
+        for (let dn = 0; dn < 2; dn++) { const i0 = cg.nv(), b = dn ? 0.55 : 1, yo = dn ? -0.14 * un : 0, ny = 0.8; cg._c = [TINT[0] * b, TINT[1] * b, TINT[2] * b];
+          const c = ax(Yh + hs[0] * Rt); cg.v(c[0], Yh + hs[0] * Rt + yo, c[1], 0, 1, 0, uc, 0.25);
+          for (let k = 1; k <= 2; k++) for (let j = 0; j < NS; j++) { const an = j / NS * 6.283, q = k / 2, y = Yh + hs[k] * Rt, cc = ax(y), x = Math.cos(an) * q, z = Math.sin(an) * q;
+            cg.v(cc[0] + x * Rt, y + yo, cc[1] + z * Rt, x * 0.8, ny, z * 0.8, uc + Math.cos(an + tw) * q * ru, 0.25 + Math.sin(an + tw) * q * rv); }
+          for (let j = 0; j < NS; j++) { const j1 = (j + 1) % NS, a1 = i0 + 1 + j, b1 = i0 + 1 + j1, a2 = a1 + NS, b2 = b1 + NS; cg.i.push(i0, b1, a1, a1, b1, b2, a1, b2, a2); } } }
+      return o.shade === false ? [[tg, 'trunk'], [cg, 'palmCard']] : [[tg, 'trunk'], [g, 'leafShade'], [cg, 'palmCard']];
+    };
     if (date) {
       // the pineapple of cut frond bases, then arching feather fronds
-      g.col('#6a5236').rm(0.95, 0).sway(sw, 0, 0); const j0 = g.nv(); g.sph(top[0], top[1] - 0.25, top[2], 0.52, 0.75, 0.52, lod ? 6 : 9, lod ? 3 : 5); if (!lod) g.jitter(j0, 0.06, 3);
-      const NF = lod ? 12 : 28, M = lod ? 5 : 12;
+      g.col('#6a5236').rm(0.95, 0).sway(sw, 0, 0); const j0 = g.nv(); g.sph(top[0], top[1] - 0.25, top[2], 0.52, 0.75, 0.52, fl ? 6 : 9, fl ? 3 : 5); if (!fl) g.jitter(j0, 0.06, 3);
+      const NF = fl ? 12 : 28, M = fl ? 5 : 12;
       for (let i = 0; i < NF; i++) {
         const az = i * 2.39996 + r() * 0.4, q = i / (NF - 1), el0 = lerp(1.32, -0.12, Math.pow(q, 0.85)) + (r() - 0.5) * 0.12, L = lerp(2.6, 4.3, Math.min(1, q * 1.6)) * (0.9 + r() * 0.2), dh = [Math.cos(az), 0, Math.sin(az)], sd = [-Math.sin(az), 0, Math.cos(az)];
         const colr = mix3(lin(LEAF_G[i % 4]), lin(LEAF_Y), q > 0.8 ? (q - 0.8) * 3 : 0), W = 0.46 * (0.85 + r() * 0.3), droop = 1.15 + q * 0.7;
@@ -1622,13 +1660,13 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
           if (j) { g.col(mul3(colr, 0.86 + 0.28 * tt)).rm(0.6, 0); g.tri3(pc, pl, l, ps, ps, s).tri3(pc, l, c, ps, s, s).tri3(pc, c, rr, ps, s, s).tri3(pc, rr, pr, ps, s, ps); }
           pc = c; pl = l; pr = rr; ps = s; }
       }
-      return [[tg, 'trunk'], [g, 'leaf']];
+      return NC ? photo() : [[tg, 'trunk'], [g, 'leaf']];
     }
     // the thatch under the crown and a few hanging dead fans
-    g.col('#7a6038').rm(0.95, 0).sway(sw, 0, 0); const j0 = g.nv(); g.cyl(top[0], top[1] - 1.7, top[2], R1 * 1.2, 0.46, 1.65, lod ? 5 : 8, { caps: '' }); if (!lod) g.jitter(j0, 0.07, 5);
-    const NL = lod ? 13 : 30, n = lod ? 3 : 5;
+    g.col('#7a6038').rm(0.95, 0).sway(sw, 0, 0); const j0 = g.nv(); g.cyl(top[0], top[1] - 1.7, top[2], R1 * 1.2, 0.46, 1.65, fl ? 5 : 8, { caps: '' }); if (!fl) g.jitter(j0, 0.07, 5);
+    const NL = fl ? 13 : 30, n = fl ? 3 : 5;
     for (let i = 0; i < NL; i++) {
-      const dead = i >= NL - (lod ? 3 : 8), q = i / (NL - 1), az = i * 2.39996 + r() * 0.5, el = dead ? -0.95 - r() * 0.45 : lerp(1.25, -0.5, Math.pow(i / (NL - (lod ? 3 : 8)), 0.8)) + (r() - 0.5) * 0.2;
+      const dead = i >= NL - (fl ? 3 : 8), q = i / (NL - 1), az = i * 2.39996 + r() * 0.5, el = dead ? -0.95 - r() * 0.45 : lerp(1.25, -0.5, Math.pow(i / (NL - (fl ? 3 : 8)), 0.8)) + (r() - 0.5) * 0.2;
       const len = dead ? 0.5 + r() * 0.3 : lerp(0.7, 1.45, Math.min(1, q * 1.8)) * (0.85 + r() * 0.3), R = (dead ? 0.7 : 0.95) * (0.85 + r() * 0.3), ce = Math.cos(el), se = Math.sin(el);
       const d = [Math.cos(az) * ce, se, Math.sin(az) * ce], s = [-Math.sin(az), 0, Math.cos(az)], u = [-Math.cos(az) * se, ce, -Math.sin(az) * se];
       const colr = dead ? lin(LEAF_DEAD[i % 3]) : mix3(lin(LEAF_G[i % 4]), lin(LEAF_Y), el < 0 ? Math.min(1, -el * 1.4) : 0), droop = dead ? 0.1 : 0.16 + (1.25 - el) * 0.14;
@@ -1639,7 +1677,7 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
         const pt = [P[0] + (d[0] * ca + s[0] * sa) * rr + u[0] * fold, P[1] + d[1] * ca * rr + u[1] * fold - drop, P[2] + (d[2] * ca + s[2] * sa) * rr + u[2] * fold];
         if (prev) { g.col(mul3(colr, 0.82 + 0.3 * hash3(i, k, 0, 7))); g.tri3(P, prev, pt, s1, s2, s2); } prev = pt; }
     }
-    return [[tg, 'trunk'], [g, 'leaf']];
+    return NC ? photo() : [[tg, 'trunk'], [g, 'leaf']];
   }
   PROPS.palm = (o, r) => palmGeo(o, r, false);
   PROPS.palmDate = (o, r) => palmGeo(o, r, true);
@@ -1921,7 +1959,7 @@ void main() { float r = length( vU ); float a = pow( max( 0.0, 1.0 - r ), 1.7 );
     const key = name + '|' + JSON.stringify(o); let ent = this._geoC[key];
     if (!ent) { const res = def(o, rng(((o.seed | 0) + 11) * 2654435761)), parts = res instanceof Geo ? [[res, 'paint']] : res; ent = this._geoC[key] = parts.filter(p => p[0].i.length).map(p => [p[0].build(), p[1], p[0].tris]); }
     let tris = 0;
-    for (const p of ent) { const m = this.mesh(p[0], p[1]); if (p[1] === 'leafCard') m.castShadow = false; if (p[1] === 'pool') { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 3; m.userData.rlSkip = true; } grp.add(m); tris += p[2]; }
+    for (const p of ent) { const m = this.mesh(p[0], p[1]); if (p[1] === 'leafCard' || p[1] === 'palmCard') m.castShadow = false; if (p[1] === 'pool') { m.castShadow = false; m.receiveShadow = false; m.renderOrder = 3; m.userData.rlSkip = true; } grp.add(m); tris += p[2]; }
     grp.userData.tris = tris; return grp;
   };
   // many props as InstancedMeshes: list = [{ name, x, y, z, h, s, opts }] -> a Group with one InstancedMesh per part of each distinct prop + opts

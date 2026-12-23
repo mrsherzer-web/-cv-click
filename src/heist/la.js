@@ -1776,9 +1776,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     P.forEach((p, q) => { g.col('#' + hx(C[q]).repeat(3)); g.v(p[0], p[1], p[2], N[q][0], N[q][1], N[q][2], U[q][0], U[q][1]); });
     for (const t of I) g.i.push(b0 + t[0], b0 + t[1], b0 + t[2]);
     return g.build(); }
-  function palmGeo() { // a 20 m palm in a few triangles (far LOD); scaled per instance
+  function palmGeo(green) { // a 20 m palm in a few triangles (far LOD); scaled per instance. green: its fronds' colour (linear) where the near palms are photographs
     const K = kit(), g = K.geo(); g.col('#9a8f80').rm(0.9, 0).cyl(0, 0, 0, 0.3, 0.2, 19.2, 4, { caps: '' });
-    g.col('#e8f0e0').rm(0.7, 0); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, c = Math.cos(a), s = Math.sin(a), L = 4.4, y = 19.2;
+    g.col('#e8f0e0').rm(0.7, 0); if (green) g._c = green.slice(); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, c = Math.cos(a), s = Math.sin(a), L = 4.4, y = 19.2;
       g.tri([0, y + 0.3, 0], [c * L * 0.55 - s * 0.7, y + 0.5, s * L * 0.55 + c * 0.7], [c * L, y - 1.9, s * L]).tri([0, y + 0.3, 0], [c * L, y - 1.9, s * L], [c * L * 0.55 + s * 0.7, y + 0.5, s * L * 0.55 - c * 0.7]); }
     const geo = g.build(); return geo;
   }
@@ -1798,7 +1798,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     // the towers (downtown, Century City, the landmarks) into the quadrant meshes
     for (const t of L.towers) { towerInto(tall[quad(t.x, t.z)], t); if ((++n & 15) === 0) yield 'towers'; }
     yield 'tiles';
-    const tg = R.geo.tree || (R.geo.tree = keep(treeGeo())), pg = R.geo.palm || (R.geo.palm = keep(palmGeo())), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
+    const FARP_ON = !(R.q === 'low' || HLA.T.noPhoto || HLA.T.noPalm);   // where the near palms' crowns are photographs: green fronds, a fan palm slim, a feather palm shorter and broad, the palm's own tint
+    const tg = R.geo.tree || (R.geo.tree = keep(treeGeo())), pg = R.geo.palm || (R.geo.palm = keep(palmGeo(FARP_ON ? PALM_FAR : null))), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), C = new T.Color();
     const FARB_ON = !(R.q === 'low' || HLA.T.noPhoto || HLA.T.noLeaf);   // where the near crowns are photographs, a far shape takes its kind's colour and the tree's own tint (FARB, treeTint)
     const TC = TREE_HEX.map(c => new T.Color(c).convertSRGBToLinear()), PC = [new T.Color('#e4ecd8'), new T.Color('#d8e4c8'), new T.Color('#f0f0dc')];
     for (const tl of tiles) {
@@ -1808,7 +1809,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
           if (FARB_ON) { const tt = treeTint(t), fb = FARB[TKIND(t)]; C.setRGB(fb[0] * tt[0], fb[1] * tt[1], fb[2] * tt[2]); } else C.copy(TC[((t.c || 0) * (TC.length - 0.001)) | 0]).multiplyScalar(0.85 + h2(t.x | 0, t.z | 0, 3) * 0.3);
           im.setColorAt(i, C); });
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-trees'; R.scene.add(im); tl.tm = im; tl.tm0 = im.instanceMatrix.array.slice(); tl.treeL = tl.trees; }
-      if (tl.palms.length && K) { const im = new T.InstancedMesh(pg, paintI(), tl.palms.length); tl.palms.forEach((p, i) => { const s = p.h / 20; P.set(p.x, p.y, p.z); Q.setFromAxisAngle(UP, p.s * TAU); S.set(s, s, s); M.compose(P, Q, S); im.setMatrixAt(i, M); im.setColorAt(i, PC[(p.s * 3) | 0] || PC[0]); });
+      if (tl.palms.length && K) { const im = new T.InstancedMesh(pg, paintI(), tl.palms.length); tl.palms.forEach((p, i) => { const s = p.h / 20; P.set(p.x, p.y, p.z); Q.setFromAxisAngle(UP, p.s * TAU); if (FARP_ON) { const w = s * (p.k ? 0.88 : 0.62); S.set(w, s * (p.k ? PDATE : 1), w); } else S.set(s, s, s); M.compose(P, Q, S); im.setMatrixAt(i, M);
+          if (FARP_ON) { const t = palmTint(p) * (p.k ? PDATE_C : 1); C.setRGB(t, t, t); im.setColorAt(i, C); } else im.setColorAt(i, PC[(p.s * 3) | 0] || PC[0]); });
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.userData.rlSkip = true; im.name = 'la-palms'; R.scene.add(im); tl.pm = im; tl.pm0 = im.instanceMatrix.array.slice(); tl.palmL = tl.palms; }
       tl.trees = tl.palms = null; yield 'tiles';
     }
@@ -2189,7 +2191,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   /* ======================================================================= near detail (street level): within Q.nearR of the camera, while it is
      under 160 m above the ground, the kit's real lamps, signals and palms (the far palm LOD steps aside), parked cars in the lots and a few
      cars driving the grid streets. Fixed-capacity instanced meshes, rewritten when the camera has moved 35 m. */
-  const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, treeC: null, leafOK: false, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] };
+  const NR = { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, treeC: null, leafOK: false, on: false, groups: [], lamp: null, led: null, palm: null, palmC: null, palmOK: false, sigA: null, sigB: null, park: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] };
   // instanced meshes with instance colours get their own copy of the kit's paint: in three.js r128 a material's program does not follow
   // instanceColor, so sharing one material between coloured and plain instanced meshes (the kit's scatters) breaks the plain ones
   // what a kit call makes for this one object (a neon sign, the POD): freed by dispose() (the kit's shared caches are left alone)
@@ -2380,6 +2382,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       const tc = keep(LD.load('assets/m4/leaves' + q + '.jpg', ok)), ta = keep(LD.load('assets/m4/leaves_a' + q + '.png', ok)); tc.encoding = T.sRGBEncoding; tc.anisotropy = ta.anisotropy = 4; K.leafSheet(tc, ta);
       NR.treeC = [70, 70, 60, 44].map((cap, kind) => capScatter('jacaranda', { lod: true, green: kind < 3, cards: R.q === 'high' ? 18 : 12, kind, shade: R.q === 'high' }, Math.round(cap * k)));
       for (const g of NR.treeC) for (const im of g.children) if (im.material === K.mat.leafCard) icol(im); }
+    // the palms likewise (palms.jpg + its matte): two fan palms and two feather palms (PKIND deals them), crowns of photographs on the kit's
+    // trunks. Until both pictures have loaded, and if they never do, the kit's own palm stands for all of them
+    if (R.q !== 'low' && !HLA.T.noPhoto && !HLA.T.noPalm && K.palmSheet) { const q = R.q === 'high' ? '' : '_lo', LD = new T.TextureLoader(); let n = 0; const ok = () => { if (++n === 2) { NR.palmOK = true; NR.cx = 1e9; } };
+      const tc = keep(LD.load('assets/m4/palms' + q + '.jpg', ok)), ta = keep(LD.load('assets/m4/palms_a' + q + '.png', ok)); tc.encoding = T.sRGBEncoding; tc.anisotropy = ta.anisotropy = 4; K.palmSheet(tc, ta);
+      NR.palmC = [[40, 0, 0], [40, 0, 1], [22, 1, 0], [22, 1, 1]].map(([cap, date, seed]) => capScatter(date ? 'palmDate' : 'palm', { h: 20, lod: R.q !== 'high', cards: 1, seed, shade: R.q === 'high' }, Math.round(cap * k)));
+      for (const g of NR.palmC) for (const im of g.children) if (im.material === K.mat.palmCard) icol(im); }
     NR.sigA = capScatter('signal', { state: 'green' }, Math.round(24 * k)); NR.sigB = capScatter('signal', { state: 'red' }, Math.round(24 * k));
     NR.bus = capScatter('busStop', {}, Math.round(10 * k) + 1); NR.hyd = capScatter('hydrant', {}, Math.round(30 * k));
     // people on the sidewalks (high): legs, torso, arms, head in one instanced mesh, shirts tinted per instance; they walk the arterials' sidewalks
@@ -2410,6 +2418,11 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
     if (!HLA.T.noWild) { try { buildWild(); } catch (e) { console.error('HLA wild', e); } }
   }
   const PALC = ['#e8e8e8', '#1c1c1e', '#7a7f86', '#a01e1e', '#1e3a6a', '#c8c0b0', '#2a4a3a', '#d0a040'], PURP = 5 / 6;   // PURP: from this colour class up a tree's far shape is purple
+  // a palm's kind: the fan palm (its k = 0) or the feather palm, and which of that kind's two; its own lightness, on the far shape and on the
+  // photographs alike. PALM_FAR: the far fronds' colour (linear), measured against the photographed fan crowns at noon from the side; a
+  // feather palm's far shape is PDATE_C of that (its fronds lie flatter and catch more sun, and its trunk is the darker one), and it stands
+  // PDATE of its listed height (it is the broad one, not the tall one)
+  const PKIND = p => (p.k ? 2 : 0) + (h2(p.x | 0, p.z | 0, 9) < 0.5 ? 0 : 1), palmTint = p => 0.86 + h2(p.x | 0, p.z | 0, 3) * 0.28, PALM_FAR = [0.551, 0.591, 0.269], PDATE = 0.8, PDATE_C = 0.48;
   const TKIND = t => (t.c >= PURP ? 3 : t.w ? 2 : h2(t.x | 0, t.z | 0, 9) < 0.5 ? 0 : 1);   // a tree's kind of crown: two street trees, the hills' oak, the jacaranda
   /* A TREE'S OWN COLOUR. Far off a tree is a painted shape, near by a crown of photographs (never on the low tier), and it has to be the
      same tree in both. Its kind gives the far shape a base colour (FARB, linear: measured against the photographs from the air at noon,
@@ -2424,7 +2437,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
   function nearRefresh(cx, cz, Rn) {
     const R2 = Rn * Rn, lamps = [], leds = [], palms = [], sa = [], sb = [], lp = L.lampPos;
     for (let i = 0; i < lp.length; i += 4) { const dx = lp[i] - cx, dz = lp[i + 1] - cz; if (dx * dx + dz * dz > R2) continue; (lp[i + 2] > 0.5 ? leds : lamps).push({ x: lp[i], y: ground(lp[i], lp[i + 1]), z: lp[i + 1], h: lp[i + 3] }); }
-    for (const p of L.palms) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz > R2) continue; palms.push({ x: p.x, y: p.y, z: p.z, h: p.s * TAU, s: p.h / 20 }); }
+    const pk = [[], [], [], []], pcards = !!(NR.palmC && NR.palmOK), pdate = NR.palmC ? PDATE : 1;
+    for (const p of L.palms) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz > R2 || HLA.T.farPalm) continue; let c = null; if (pcards) { const t = palmTint(p); c = [t, t, t]; }
+      (pcards ? pk[PKIND(p)] : palms).push({ x: p.x, y: p.y, z: p.z, h: p.s * TAU, s: (p.k ? pdate : 1) * p.h / 20, c }); }
     const trees = [], treesG = [], tk = [[], [], [], []], cards = !!(NR.treeC && NR.leafOK), RT = Math.min(Rn, R.q === 'low' ? 90 : 140);
     for (const t of L.trees) { const dx = t.x - cx, dz = t.z - cz; if (dx * dx + dz * dz > RT * RT) continue; (cards ? tk[TKIND(t)] : t.c >= PURP ? trees : treesG).push({ x: t.x, y: t.y, z: t.z, h: h2(t.x | 0, t.z | 0, 2) * TAU, s: t.h / 9, c: cards ? treeTint(t) : null }); }
     // signals at the arterial crossings
@@ -2439,14 +2454,14 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       if (artZ(j) && L.hsAt(i, j) && h2(i, j, 44) < 0.34) { const sd = h2(i, j, 45) < 0.5 ? 1 : -1, bz = z + sd * (ROAD(1) / 2 + 1.9), bx = x + GRID.s * 0.5 + (h2(i, j, 46) - 0.5) * 30; if (!reserved(bx, bz)) bus.push({ x: bx, y: ground(bx, bz), z: bz, h: sd > 0 ? PI : 0 }); }
       if ((L.hsAt(i, j) || L.hsAt(i - 1, j)) && (L.vsAt(i, j) || L.vsAt(i, j - 1))) { const q = h2(i, j, 47), sx = q < 0.5 ? 1 : -1, sz = (q * 4 | 0) & 1 ? 1 : -1, hx = x + sx * (ROAD(artX(i)) / 2 + 0.7), hz = z + sz * (ROAD(artZ(j)) / 2 + 3.5); if (!reserved(hx, hz)) hyd.push({ x: hx, y: ground(hx, hz), z: hz, h: q * TAU }); } }
     const byD = (a, b) => ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2);
-    for (const a of [lamps, leds, palms, sa, sb, trees, treesG, bus, hyd].concat(tk)) a.sort(byD);
-    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.treeG, treesG); if (NR.treeC) NR.treeC.forEach((g, i) => fillScatter(g, tk[i])); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
+    for (const a of [lamps, leds, palms, sa, sb, trees, treesG, bus, hyd].concat(tk, pk)) a.sort(byD);
+    fillScatter(NR.lamp, lamps); fillScatter(NR.led, leds); fillScatter(NR.palm, palms); if (NR.palmC) NR.palmC.forEach((g, i) => fillScatter(g, pk[i])); fillScatter(NR.sigA, sa); fillScatter(NR.sigB, sb); fillScatter(NR.tree, trees); fillScatter(NR.treeG, treesG); if (NR.treeC) NR.treeC.forEach((g, i) => fillScatter(g, tk[i])); fillScatter(NR.bus, bus); fillScatter(NR.hyd, hyd);
     // the far palm LOD steps aside where the real palms stand
     const T = TH, M = _N.M; restoreLOD();
     const stepAside = (list, cap, im0, key, src, only) => { const lim = Math.min(list.length, cap); if (!lim) return; const l2 = (list[lim - 1].x - cx) ** 2 + (list[lim - 1].z - cz) ** 2 + 0.01; M.makeScale(0, 0, 0);
       for (const tl of R.tiles) { const im = tl[im0], L0 = tl[src]; if (!im || !L0 || Math.abs(tl.x - cx) > TILE / 2 + Rn || Math.abs(tl.z - cz) > TILE / 2 + Rn) continue; let hit = false; const a = im.instanceMatrix.array;
         L0.forEach((p, i) => { if ((!only || only(p)) && (p.x - cx) ** 2 + (p.z - cz) ** 2 <= l2) { M.toArray(a, i * 16); hit = true; } }); if (hit) { im.instanceMatrix.needsUpdate = true; NR.dirty.push([im, tl[key]]); } } };
-    stepAside(palms, NR.palm.userData.cap, 'pm', 'pm0', 'palmL'); stepAside(trees, NR.tree.userData.cap, 'tm', 'tm0', 'treeL', p => p.c >= PURP); stepAside(treesG, NR.treeG.userData.cap, 'tm', 'tm0', 'treeL', p => p.c < PURP);
+    stepAside(palms, NR.palm.userData.cap, 'pm', 'pm0', 'palmL'); if (pcards) NR.palmC.forEach((g, i) => stepAside(pk[i], g.userData.cap, 'pm', 'pm0', 'palmL', p => PKIND(p) === i)); stepAside(trees, NR.tree.userData.cap, 'tm', 'tm0', 'treeL', p => p.c >= PURP); stepAside(treesG, NR.treeG.userData.cap, 'tm', 'tm0', 'treeL', p => p.c < PURP);
     if (cards) NR.treeC.forEach((g, i) => stepAside(tk[i], g.userData.cap, 'tm', 'tm0', 'treeL', p => TKIND(p) === i));
     // parked cars
     if (NR.parks) { const list = []; for (const c of L.cars) { const dx = c.x - cx, dz = c.z - cz; if (dx * dx + dz * dz < R2) list.push(c); } list.sort(byD); const n = Math.min(NR.parkCap, list.length), C = new T.Color(), cnt = NR.parks.map(() => 0);
@@ -2659,7 +2674,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r = length( q ) * 2.0; float a
       for (const x of R.own) { if (K) for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } if (K) for (const x of R.kitOwn || []) { for (const l of [K._geos, K._mats, K._texs]) { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); } try { x.dispose(); } catch (e) {} } for (const m of Object.values(R.mats)) { if (!m || !K || !K._mats) continue; const i = K._mats.indexOf(m); if (i >= 0) { K._mats.splice(i, 1); try { m.dispose(); } catch (e) {} } }
       if (TR.pts) TR.pts = null;
       Object.assign(R, { kitOwn: [], lotSc: null, washDeb: null, washTags: null, paintI: null, figs: null, skCars: null, wrecks: null, own: [], scene: null, tiles: [], mats: {}, tex: {}, world: null, look: null, building: null, renderer: null, tall: null, land: null, wheel: null, jet: null, planes: null, scatters: null, cont: null, stk: null, points: null, cityCanvas: null, minimap: null, ghRoof: null, ghDebris: null, pod: null, podG: null, podLift: null, terrain: [], fwy: [] });
-      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, treeC: null, leafOK: false, on: false, groups: [], lamp: null, led: null, palm: null, sigA: null, sigB: null, park: null, parks: null, wild: null, treeG: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
+      HLA.world = null; HLA.active = false; HLA.phase = 'off'; _fr.f = null; _M.m = null; Object.assign(NR, { cx: 1e9, cz: 1e9, mx: 1e9, mz: 1e9, bb: null, tree: null, treeC: null, leafOK: false, on: false, groups: [], lamp: null, led: null, palm: null, palmC: null, palmOK: false, sigA: null, sigB: null, park: null, parks: null, wild: null, treeG: null, dirty: [], drive: [], dk: null, bus: null, hyd: null, ped: null, peds: [] });
     },
     stop() { HLA.dispose(); },
     setTime(preset, seconds) { if (R.look) R.look.set(preset, seconds || 0); R.preset = preset; if (R.world) R.world.preset = preset; TR.density = preset === 'night' ? 0.55 : preset === 'dawn' ? 0.45 : preset === 'golden' || preset === 'dusk' ? 1.5 : 1; },
