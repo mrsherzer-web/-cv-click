@@ -126,7 +126,7 @@
     win8(R, o) { if (this.p7 || R.busy || R.pan) return null; R.hold(true); this.tipLine(''); for (let i = 0; i < 5; i++) this.label(i, null); let shut = false; const end = f => { if (shut) return false; shut = true; this.at(0, () => { this.panel7Off(); R.hold(false); if (f) f(); }); return false; }; return this.panel7({ side: o.side !== false, cls: o.cls, closeKey: o.closeKey || 'KeyE', html: B => o.html(B) + `<div class="foot">${B('close', t('c7_b_back'), { cls: 'go', key: o.closeKey || 'KeyE' })}</div>`, act: id => { if (id === 'close') { if (o.back && o.back()) return true; return end(); } return o.act(id, end); } }); },
     // the door when a friend is the one at it: save, rest, cars - the wardrobe is Gefen's
     home9(R, nx) {
-      return this.win8(R, { closeKey: 'KeyE', html: B => `<h3>${t('c8_p_home')}</h3><div class="row">${B('save', t('c8_h_save'))}</div><div class="row">${B('rest', t('c8_z_rest', { n: nx() }))}</div><div class="row">${B('cars', t('c8_z_cars'))}</div>`, act: (id, end) => { if (id === 'save') { this.saveHome8(R); return; } return end(() => { if (id === 'rest') this.rest8(R); else this.cars8(R, S.HOME8.drive); }); } });
+      return this.win8(R, { closeKey: 'KeyE', html: B => `<h3>${t('c8_p_home')}</h3><div class="row">${B('save', t('c8_hm_save'))}</div><div class="row">${B('rest', t('c8_z_rest', { n: nx() }))}</div><div class="row">${B('cars', t('c8_z_cars'))}</div>`, act: (id, end) => { if (id === 'save') { this.saveHome8(R); return; } return end(() => { if (id === 'rest') this.rest8(R); else this.cars8(R, S.HOME8.drive); }); } });
     },
     cars8(R, near) {
       const bar = k => `<div class="bar"><i style="width:${Math.round(clamp(k, 0.05, 1) * 100)}%"></i></div>`;
@@ -291,8 +291,11 @@
       if (this.T.bot && this.rideS && Q.mode === 'car') this.rideS.o.autoDrive = true;
     };
     this.onLeave(() => { if (lot) for (const e of lot) { const i = HIL.extra.indexOf(e); if (i >= 0) HIL.extra.splice(i, 1); } unseat(SEVEN); this.R = null; });
-    if (this.radioNow8) R.tune(); else this.music('il_drive', 1.0); this.amb(0.3, AMB[this.hour8()]); this.fadeIn(E.kind === 'same' ? 0.35 : 0.7); this.obj('c8_z_o', [{ t: 'c8_z_oa', cur: true }, { t: 'c8_z_ob', cur: true }]); this.tip7('c8_z_h', 11);
-    if (E.kind === 'spot' || E.kind === 'air' || E.kind === 'load' || E.kind === 'home') this.card8(8, 3.4); if (E.kind === 'air') this.toast('c8_z_air', '#7dffb0'); if (E.kind === 'bust') { if (E.fine > 0) this.toast2('c8_z_bustS', { c: this.ltr(money(E.fine)) }, '#ff8a7a'); else this.toast('c8_z_bust0', '#ffc94a'); } if (E.kind === 'same') this.toast2('c7_t_ctl', { n: this.nameOf(who) }, '#7dffb0'); this.keep8(R);
+    if (this.radioNow8) R.tune(); else this.music('il_drive', 1.0); this.amb(0.3, AMB[this.hour8()]); this.fadeIn(E.kind === 'same' ? 0.35 : 0.7);
+    // with a title card the list and the line of help wait for it (on a phone they share its place)
+    const card = E.kind === 'spot' || E.kind === 'air' || E.kind === 'load' || E.kind === 'home', list = () => { this.obj('c8_z_o', [{ t: 'c8_z_oa', cur: true }, { t: 'c8_z_ob', cur: true }]); objT = 18; }, help = () => this.tip7('c8_z_h', 11);
+    if (card) { this.obj(null); if (Input.touchMode) this.at(4.1, list); else list(); this.at(4.3, help); } else { list(); help(); }
+    if (card) this.card8(8, 3.4); if (E.kind === 'air') this.toast('c8_z_air', '#7dffb0'); if (E.kind === 'bust') { if (E.fine > 0) this.toast2('c8_z_bustS', { c: this.ltr(money(E.fine)) }, '#ff8a7a'); else this.toast('c8_z_bust0', '#ffc94a'); } if (E.kind === 'same') this.toast2('c7_t_ctl', { n: this.nameOf(who) }, '#7dffb0'); this.keep8(R);
     const i0 = this.info; this.info = () => Object.assign(i0(), { who, tm: this.il8().tm, cash: this.base().cash, car: this.il8().car, w: WT.info(), kind: E.kind }); this.winFn = null; this.test = { R, WT, PLC, FK, opt };
   });
 
