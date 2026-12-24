@@ -71,25 +71,11 @@
   S.def8 = def8; S.PL8 = PL; S.CARS8 = CARS; S.SEVEN8 = SEVEN; S.TIMES8 = TIMES;
 
   /* ============================================================================================ people of this chapter */
-  // repaint one colour of a rig's (vertex-coloured) skin on a copy of its geometry: Victor's grey hair
-  const recolor = (H, rig, from, to) => {
-    try {
-      const T = H.T; let mesh = null; rig.group.traverse(o => { if (!mesh && o.isSkinnedMesh && o.geometry && o.geometry.attributes.color) mesh = o; }); if (!mesh) return;
-      const g = mesh.geometry = mesh.geometry.clone(), a = g.attributes.color, f = new T.Color(from), q = new T.Color(to), ff = f.r * f.r + f.g * f.g + f.b * f.b || 1e-6;
-      for (let i = 0; i < a.count; i++) { const r = a.getX(i), gg = a.getY(i), b = a.getZ(i), k = (r * f.r + gg * f.g + b * f.b) / ff; if (k < 0.35 || k > 1.6) continue; if (hyp(r - f.r * k, gg - f.g * k, b - f.b * k) > 0.022) continue; a.setXYZ(i, q.r * k, q.g * k, q.b * k); }
-      a.needsUpdate = true; rig._own8 = g;
-    } catch (e) { console.error(e); }
-  };
+  // 'victor' and 'castel' are person kinds of their own (models.js); Victor's guards are the kit's black suits
   const rig0 = S.rig;
   S.rig = function (id) {
     const R = this.rigs || (this.rigs = {});
-    if (!R[id]) {
-      try {
-        if (id === 'victor') { R[id] = HModels.person('guest', { seed: 0 }); recolor(this.H, R[id], 0x24170f, 0xb9b6b0); }
-        else if (id === 'castel') R[id] = HModels.person('guest', { seed: 8 });
-        else if (/^suit\d*$/.test(id)) R[id] = HModels.person('gardener', { seed: +id.slice(4) || 0 });
-      } catch (e) { console.error(e); }
-    }
+    if (!R[id] && /^suit\d*$/.test(id)) { try { R[id] = HModels.person('gardener', { seed: +id.slice(4) || 0 }); } catch (e) { console.error(e); } }
     return rig0.call(this, id);
   };
 
@@ -284,8 +270,8 @@
       const p = PL[id]; if (!p) return null; if (!p.ok) { p.ok = true; try { if (id === 'pardes' || id === 'magal' || id === 'hadera') { const key = id === 'pardes' ? 'פרדס חנה' : id === 'magal' ? 'מגל' : 'חדרה'; const q = (HIL.D.idx.places || []).find(v => v[0] === key || (id === 'pardes' && v[0].indexOf(key) === 0)); if (q) p.at = [q[2], q[3]]; } const s = this.snap8(p.at[0], p.at[1], { maxCls: 5, r: 900 }); p.x = s.x; p.z = s.z; } catch (e) { p.x = p.at[0]; p.z = p.at[1]; } }
       return p;
     },
-    // where Sunny waits (the base, on the map of Los Angeles)
-    sunnyAt8() { const D = this.DEST7; return this.CHS[8] && D && D.base ? { x: D.base.x, z: D.base.z } : null; },
+    // where Sunny waits (the base, on the map of Los Angeles): in the open city, not in the middle of a mission
+    sunnyAt8() { const D = this.DEST7; return this.CHS[8] && this.CH && this.CH.n === 7 && this.ended && D && D.base ? { x: D.base.x, z: D.base.z } : null; },
     // the hour of Israel's open world
     hour8() { return TIMES[this.il8().tm] || 'noon'; }
   });

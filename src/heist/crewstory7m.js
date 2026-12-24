@@ -46,7 +46,7 @@
   const SMIN = 720 / 7500, SMAX = 1.1, PINK = '#ff7ad1', GOLD = '#ffd23a';
   // the places a map names by itself (the world's own invented names), and the four districts the story talks about
   const MARKS = [['la_obs', 'observatory'], ['la_wheel', 'sunwheel'], ['la_port', 'port'], ['la_air', 'airport'], ['la_stadium', 'stadium']];
-  const AREAS = [['la_downtown', 140, -430], ['c7_m_hills', -1900, -2650], ['c7_m_sm', -2380, -620], ['c7_m_ven', -2380, 1250], ['c7_m_south', 1560, 2230]];
+  const AREAS = [['la_downtown', 140, -430], ['c8_m_bh', -1500, -1350], ['c7_m_hills', -1900, -2650], ['c7_m_sm', -2380, -620], ['c7_m_ven', -2380, 1250], ['c7_m_south', 1560, 2230]];
 
   Object.assign(S7, {
     /* ---- can a map open right now? */

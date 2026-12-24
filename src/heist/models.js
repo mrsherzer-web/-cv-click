@@ -4108,10 +4108,10 @@
   // chapter-4 smooth-body tools (suitBody, tsPlate, overlay) and ONE shared material (laMat): MAT.person's settings plus
   // the per-vertex `look` attribute, so gold, visors, satin and neon seams live in the same mesh as cloth and skin.
   // Geometry is cached per (kind, variant, flags); the variant is the seed folded into 0..N-1, so the cache stays small.
-  const LA_KINDS = ['sunny', 'jackal', 'tooth', 'cobra', 'queen', 'gardener', 'headGardener', 'guest', 'staff', 'pilotC', 'diablo', 'rico'];   // diablo, rico: chapter 7
-  const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club', diablo: 'diablo', rico: 'diablo' };
-  const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea, diablo: 0xe02432, rico: 0xe02432 };
-  const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2, diablo: 8, rico: 1 };
+  const LA_KINDS = ['sunny', 'jackal', 'tooth', 'cobra', 'queen', 'gardener', 'headGardener', 'guest', 'staff', 'pilotC', 'diablo', 'rico', 'victor', 'castel'];   // diablo, rico: chapter 7
+  const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club', diablo: 'diablo', rico: 'diablo', victor: 'club', castel: 'club' };
+  const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea, diablo: 0xe02432, rico: 0xe02432, victor: 0xd8b45a, castel: 0xc8b8ff };
+  const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2, diablo: 8, rico: 1, victor: 1, castel: 1 };
   const LA_CREW = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'erez'];
   const PI_ = Math.PI;
   // looks: [metalness, gloss (roughness = 0.72 - gloss), glow, 0]
@@ -4495,6 +4495,28 @@
     return K.done({ build: 1.03, height: 1.02, accent: LA_ACCENT.rico });
   }
 
+  // ---- chapter 8 (both invented): VICTOR BEN-DAVID, an older man: silver hair combed back, a black suit, a white shirt, a dark tie, a heavy
+  // gold watch on the left wrist. AVI CASTEL: cropped dark hair, stubble, a sand linen jacket over an open black shirt, a thin gold chain.
+  function laVictor() {
+    const K = laKit('avg'), skin = 0xe0ad88, BK = 0x121216, W = 0xf3f1ec, GO = 0xe2b64a;
+    laHead({ skin: skin, hair: 0xbdbab4, style: 'slick', brows: 0x8d8982, stubble: 0xa9a59d }, K.out);
+    K.body({ top: BK, sleeve: BK, fore: BK, hand: skin, pants: BK, shin: BK, shoe: 0x0b0b0c, sole: 0x050505 }, { shoe: LL.patent });
+    gJacket(K, { shirt: W, lapel: 0x0a0a0c, lapelL: LL.satin, tie: 'tie', tieCol: 0x23232a, tieL: LL.satin, jacket: BK, btn: 0x0a0a0b, cuffs: W, square: W });
+    K.limb(1, 'fp', 0.85, 0.94, 0.01, GO, LL.gold); { const m = K.seg(1, 'fp'); K.box([m[1][0], BIND.wristY + 0.024, 0.036], 0.034, 0.032, 0.012, 0x10131a, m[2], LL.visor); }   // the watch and its dark face
+    gBelt(K, 0x0c0c0d, GO, LL.leather, LL.gold);
+    return K.done({ build: 1.02, height: 0.985, accent: 0xd8b45a });
+  }
+  function laCastel() {
+    const K = laKit('broad'), S = BN.spine, skin = 0xc99468, J = 0xb9a888, SH = 0x0f0f12, GO = 0xe2b64a;
+    laHead({ skin: skin, hair: 0x1c1714, style: 'buzz', brows: 0x15110e, stubble: 0x2a2420 }, K.out);
+    K.body({ top: J, sleeve: J, fore: J, hand: skin, pants: 0x1a1c22, shin: 0x1a1c22, shoe: 0x2a1c12, sole: 0x0a0806 }, { shoe: LL.leather });
+    gJacket(K, { shirt: SH, lapel: 0xa59676, tie: 'none', jacket: J, btn: 0x6a5a40, cuffs: SH });
+    K.poly([[0, 1.25], [0.046, 1.46], [-0.046, 1.46]], false, 0.012, skin);                                              // the open collar
+    K.chain(1.47, 1.35, 0.8, 16, 0.011, GO, LL.gold);
+    K.limb(1, 'fp', 0.87, 0.93, 0.007, 0xc8ccd2, LL.steel); gBelt(K, 0x2a1c12, 0xc8ccd2, LL.leather, LL.steel);
+    return K.done({ build: 1.03, height: 1.0, accent: 0xc8b8ff });
+  }
+
   const O_TRIM = 0xd9722c;
   // ---- TOOTH, the Jackals' lieutenant: a head taller, a rust mohawk, a gold grill and chain, a leather cut over bare inked skin
   function laTooth() {
@@ -4740,7 +4762,7 @@
   }
 
   // ---- rigs
-  const LA_BUILD = { sunny: () => laSunny(), jackal: laJackal, tooth: () => laTooth(), cobra: laCobra, queen: () => laQueen(), gardener: laGardener, headGardener: () => laHeadGardener(), guest: laGuest, staff: laStaff, pilotC: laPilotC, diablo: laDiablo, rico: () => laRico() };
+  const LA_BUILD = { sunny: () => laSunny(), jackal: laJackal, tooth: () => laTooth(), cobra: laCobra, queen: () => laQueen(), gardener: laGardener, headGardener: () => laHeadGardener(), guest: laGuest, staff: laStaff, pilotC: laPilotC, diablo: laDiablo, rico: () => laRico(), victor: () => laVictor(), castel: () => laCastel() };
   const LA_FLAGS = { diablo: ['heavy', 'shield'], jackal: ['heavy', 'shield'], cobra: ['heavy', 'shield'], gardener: ['tac', 'heavy', 'shield'] };
   let laSeed = 0;
   function laRig(kind, def, mat, crew) {

@@ -5729,6 +5729,56 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     }
   };
 
+  /* ---- chapter 8 "Back Home": the scores of Israel, original and synthesised here (no recordings, no voices) ------------------- */
+  // 'il_home': coming home - 96, D minor with the lowered second of the Hijaz on its dominant: Dm - Bb - Gm - A7b9 - Dm - Bb - C - A7.
+  // A plucked string that walks the chord, a darbuka's maqsum (dum - tek - - tek - dum - - tek), and a bowed lead that slides and
+  // trembles between its notes.
+  // 0: the strings and the pluck, far away (a memory); 1: + the drum, the bass, the tune on every second pass;
+  // 2: the tune on every pass, the drum's fills; 3: + a second voice an octave under it, cymbals (the coast comes into sight)
+  TRACKS.il_home = {
+    bpm: 96, swing: 0.06,
+    ch: [{ b: 38, x: 7, p: [57, 62, 65, 69] }, { b: 46, x: 7, p: [58, 62, 65, 70] }, { b: 43, x: 7, p: [58, 62, 67, 70] }, { b: 45, x: 7, p: [57, 61, 64, 70] },
+      { b: 38, x: 7, p: [57, 62, 65, 69] }, { b: 46, x: 7, p: [58, 62, 65, 70] }, { b: 48, x: 7, p: [55, 60, 64, 67] }, { b: 45, x: 4, p: [57, 61, 64, 67] }],
+    pl: [[0, 0], [3, 2], [4, 3], [6, 4], [8, 1], [10, 3], [11, 2], [12, 4], [14, 3]],
+    lead: [[[0, 81, 6], [6, 82, 2], [8, 81, 2], [10, 79, 2], [12, 77, 4]], [[0, 77, 4], [4, 79, 2], [6, 77, 2], [8, 74, 8]],
+      [[0, 74, 3], [3, 75, 1], [4, 74, 2], [6, 72, 2], [8, 70, 4], [12, 72, 2], [14, 74, 2]], [[0, 73, 6], [6, 76, 2], [8, 79, 2], [10, 82, 2], [12, 81, 4]],
+      [[0, 86, 6], [6, 84, 2], [8, 82, 2], [10, 81, 2], [12, 79, 2], [14, 81, 2]], [[0, 82, 4], [4, 81, 2], [6, 79, 2], [8, 77, 6], [14, 79, 2]],
+      [[0, 79, 4], [4, 76, 4], [8, 72, 4], [12, 76, 2], [14, 79, 2]], [[0, 81, 3], [3, 82, 1], [4, 81, 2], [6, 79, 2], [8, 76, 2], [10, 73, 2], [12, 73, 4]]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, cut: 1500, q: 0.7, lvl: 0.055, spread: 0.9, dest: [[tr.cho, 1], [tr.verb, 0.55]] });
+      tr.oud = Mono(tr, { osc: [['triangle', 0, 0, 1], ['sawtooth', 0, 3, 0.34], ['square', 12, 0, 0.07]], cut: 2300, q: 2.2, lvl: 0.11, dest: [[tr.out, 0.8], [tr.dly, 0.24], [tr.verb, 0.3]] });
+      tr.bass = Mono(tr, { osc: [['sine', 0, 0, 1], ['sawtooth', 0, 0, 0.32]], cut: 480, q: 2.4, lvl: 0.25, dest: [[tr.out, 1]] });
+      tr.lead = Mono(tr, { osc: [['sawtooth', 0, 0, 0.5], ['square', 0, 4, 0.3], ['sine', 0, 0, 0.6]], cut: 3000, q: 1.1, vib: 22, lvl: 0.058, dest: [[tr.out, 0.8], [tr.dly, 0.34], [tr.verb, 0.6]] });
+      tr.low = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 0, -5, 0.5]], cut: 1800, q: 1, vib: 10, lvl: 0.04, dest: [[tr.cho, 1], [tr.verb, 0.4]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar], beat = sp * 4, pass = s >> 7, i, q, m;
+      if (st === 0) { tr.pad.chord(ch.p, t); tr.pad.cutoff(1100 + I * 320, t, 1.2); if (I >= 3 && (bar & 3) === 0) crash(tr, t, 0.5); }
+      if ((st & 3) === 0) tr.pad.pump(t, beat, I >= 1 ? 0.45 : 0.2);
+      // the pluck: 0 the root, 1 the root an octave up, 2-4 the chord's upper notes
+      for (i = 0; i < this.pl.length; i++) if ((q = this.pl[i])[0] === st && (I >= 1 || !(i & 1))) {
+        m = q[1] === 0 ? ch.b + 12 : q[1] === 1 ? ch.b + 24 : ch.p[q[1] - 1];
+        tr.oud.note(m, t, sp * 0.95, st === 0 ? 1 : 0.72, { fenv: 3.2, fdec: 0.08, sus: 0.12, dec: 0.14, rel: 0.09, cut: 1700 + I * 260 });
+        if (I >= 2 && st === 14) tr.oud.note(m, t + sp * 0.5, sp * 0.4, 0.5, { fenv: 2.6, fdec: 0.06, sus: 0.1, dec: 0.1, rel: 0.06 });
+      }
+      if (I >= 1) {
+        if (st === 0 || st === 8) tr.bass.note(ch.b, t, sp * (st ? 3.2 : 5.5), st ? 0.8 : 1, { fenv: 1.8, fdec: 0.2, sus: 0.7, rel: 0.08 });
+        if (st === 6 || st === 14) tr.bass.note(ch.b + ch.x, t, sp * 1.6, 0.66, { glide: 0.03, fenv: 1.6, fdec: 0.14, sus: 0.6, rel: 0.05 });
+      } else if (st === 0) tr.bass.note(ch.b, t, sp * 10, 0.6, { fenv: 1.2, fdec: 0.3, sus: 0.7, rel: 0.2 });
+      if (tr.late) return;
+      if (I >= 1) {   // the maqsum on a hand drum: the low dum (a soft kick with a tom under it), the dry tek at its rim
+        if (st === 0 || st === 8) { kick(tr, t, st ? 0.62 : 0.8); tom(tr, t, 92, 0.5); }
+        if (st === 2 || st === 6 || st === 12) rim(tr, t, st === 6 ? 0.34 : 0.26, st === 12);
+        if (I >= 2 && (st === 4 || st === 10 || st === 14 || st === 15)) rim(tr, t, 0.12);
+        if ((st & 1) === 0) shaker(tr, t, (st & 3) === 2 ? 0.07 : 0.045);
+        if (I >= 2 && bar === 7 && st >= 12) tom(tr, t, [130, 110, 98, 82][st - 12], 0.6);
+      }
+      if (I >= 2 || (I === 1 && (pass & 1))) phrase(tr.lead, this.lead[bar], st, t, sp, 1, { glide: 0.06, atk: 0.035, dec: 0.3, sus: 0.86, rel: 0.2, vib: true });
+      if (I >= 3) { if (!this.lo) this.lo = low8(this.lead); phrase(tr.low, this.lo[bar], st, t, sp, 1, { glide: 0.05, atk: 0.04, dec: 0.3, sus: 0.8, rel: 0.2, vib: true }); }
+    }
+  };
+
   function Track(name, t0) {
     var def = TRACKS[name], f = musFX(), c = S.ctx;
     f.idleAt = 0;
@@ -6126,7 +6176,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     loopNames: LOOPN,
     tracks: ['drive', 'stealth', 'free', 'village', 'rift', 'battle', 'triumph', 'lounge', 'creep', 'golden', 'party', 'villa', 'flight',
       'la_day', 'la_deal', 'la_fight', 'la_chase', 'la_air', 'la_war', 'la_orchid', 'la_heist', 'la_dawn',
-      'st_drive', 'st_chase', 'st_fight', 'st_club', 'st_race', 'st_tense'],
+      'st_drive', 'st_chase', 'st_fight', 'st_club', 'st_race', 'st_tense', 'il_home'],
     sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop', 'alarmHouse', 'underwater', 'heliLoop', 'heliStop']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
     // test hooks: drive housekeeping by hand (OfflineAudioContext renders)
     _test: { manual: function (on) { manual = !!on; if (manual) stopTimer(); }, tick: tick, reset: hardReset,
