@@ -208,6 +208,12 @@ diffuseColor.rgb *= ilS * uGain;
   const complete = () => V.rv0 >= Q().r0 && V.rv1 >= Q().r1;
 
   /* ---------------------------------------------------------------- the far ground, the country beyond, the sea */
+  // the sea's sheet is a net with small meshes round the player: as one huge rectangle its depth came out wrong by metres near the camera, and the water lay over the beach
+  const SEA = [-95000, -40000, -18000, -8000, -4000, -2000, -1000, -500, -250, -120, 0, 120, 250, 500, 1000, 2000, 4000, 8000, 18000, 40000, 95000];
+  function seaAt(x, z) {
+    const m = V.sea; if (!m) return; const at = m.userData.at; if (at && Math.abs(at[0] - x) < 90 && Math.abs(at[1] - z) < 90) return; const n = SEA.length, sx = Math.round(x / 140) * 140, sz = Math.round(z / 140) * 140; m.userData.at = [sx, sz];
+    const P = m.geometry.attributes.position, U = m.geometry.attributes.uv; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const lx = Math.min(sx + SEA[i], 3000) - sx, lz = SEA[j]; P.setXYZ(k, lx, 0, lz); U.setXY(k, lx / 140, -lz / 140); } P.needsUpdate = true; U.needsUpdate = true; m.position.set(sx, -0.4, sz); m.updateMatrix(); m.matrixWorldNeedsUpdate = true;
+  }
   function* buildFar() {
     const E = D.idx.ext, q = Q(), cell = q.cell2, nx = Math.ceil((E[2] - E[0]) / cell) + 1, nz = Math.ceil((E[3] - E[1]) / cell) + 1, hh = new Float32Array(nx * nz), PN = 32, mat = V.mats.terr2 = terrMat(2, null);
     for (let j = 0; j < nz; j++) { const z = Math.min(E[3], E[1] + j * cell); for (let i = 0; i < nx; i++) { const x = Math.min(E[2], E[0] + i * cell); let h = HIL.demH(x, z); if (h < 0.6 && HIL.landFar(x, z) === 9) h = -2.5; hh[j * nx + i] = h; } if ((j & 31) === 31) yield 0.2 * j / nz; }
@@ -229,8 +235,10 @@ diffuseColor.rgb *= ilS * uGain;
       const mat3 = new T.MeshLambertMaterial({ vertexColors: true }); mat3.defines = { LK_AP: '' }; V.matl.push(mat3); const m = new T.Mesh(g, mat3); m.matrixAutoUpdate = false; m.frustumCulled = false; m.userData.rlSkip = true; V.scene.add(m); V.far.push(m); }
     yield 0.9;
     // the sea: one sheet a little under the shore line, west of the land
-    { const w = 150000, d = 190000, g = new T.PlaneGeometry(w, d, 1, 1); g.rotateX(-PI / 2); const tx = V.tex.sea, mat = new T.MeshStandardMaterial({ map: tx || null, color: new T.Color(0.5, 0.78, 0.95), roughness: 0.22, metalness: 0, envMapIntensity: 1.5 }); mat.defines = { LK_AP: '' }; if (tx) tx.repeat.set(w / 140, d / 140);
-      V.matl.push(mat); const m = new T.Mesh(g, mat); m.position.set(3000 - w / 2, -0.4, 16000); m.matrixAutoUpdate = false; m.updateMatrix(); m.frustumCulled = false; m.receiveShadow = false; m.userData.rlSkip = true; m.renderOrder = -5; V.scene.add(m); V.far.push(m); V.sea = m; }
+    { const n = SEA.length, g = new T.BufferGeometry(), ix = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * n * 3).map((v, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * n * 2), 2));
+      for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } g.setIndex(ix);
+      const tx = V.tex.sea, mat = new T.MeshStandardMaterial({ map: tx || null, color: new T.Color(0.5, 0.78, 0.95), roughness: 0.22, metalness: 0, envMapIntensity: 1.5 }); mat.defines = { LK_AP: '' };
+      V.matl.push(mat); const m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = false; m.userData.rlSkip = true; m.renderOrder = -5; V.scene.add(m); V.far.push(m); V.sea = m; m.userData.at = null; seaAt(V.fx, V.fz); }
     yield 1;
   }
 
@@ -341,6 +349,7 @@ diffuseColor.rgb *= ilS * uGain;
     { const nd = V.near && cam ? hyp(cam.position.x - V.near.x, cam.position.z - V.near.z) : 0; if ((V.t - V.treeT > 0.3 && (V.treeDirty || (V.near && nd > V.near.r * 0.14))) || (V.near && nd > V.near.r)) fillTrees(); }
     if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
     if (HIL.plates && K.atlas) { const tx = K.atlas(); if (tx && tx.version !== V.plV) { HIL.plates(true); V.plV = tx.version; } }      // (the kit draws its sign sheet again when its pictures arrive)
+    seaAt(fx, fz);
     if (V.tex.sea) { V.tex.sea.offset.x = (V.t * 0.004) % 1; V.tex.sea.offset.y = (V.t * 0.0017) % 1; }
     if (V.meanT >= 0) { V.meanT -= dt; if (V.meanT <= 0) { V.meanT = 1; try { const cv = V.mats.road0.map && V.mats.road0.map.userData && V.mats.road0.map.userData.cv; if (cv) { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 765, 2.2); s /= 64; if (s > 0.02) { V.U.uMean.value = s; V.meanT = -1; } } else V.meanT = -1; } catch (e) { V.meanT = -1; } } }
   }

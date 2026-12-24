@@ -5779,6 +5779,108 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     }
   };
 
+  // 'il_club': Castel's floor, "Levana" - 126, the Hijaz scale on E (E F G# A B C D): E - E - F - E - E - Am - Dm - F. Four on the
+  // floor with a darbuka's malfuf (three-three-two) over it, a plucked hook that runs up the scale and falls back, a reed that answers.
+  // 0: heard through a wall (kick, sub, a dim pad); 1: + claps, open hats, the drum, the hook; 2: + the reed, a riser into the top;
+  // 3: + the hook doubled an octave up, sixteenth tek rolls, crashes
+  TRACKS.il_club = {
+    bpm: 126,
+    ch: [{ b: 40, p: [56, 59, 64, 68] }, { b: 40, p: [56, 59, 64, 68] }, { b: 41, p: [57, 60, 65, 69] }, { b: 40, p: [56, 59, 64, 68] },
+      { b: 40, p: [56, 59, 64, 68] }, { b: 45, p: [57, 60, 64, 69] }, { b: 38, p: [57, 62, 65, 69] }, { b: 41, p: [57, 60, 65, 69] }],
+    hook: [[[0, 76, 1], [2, 76, 1], [3, 77, 1], [5, 80, 1], [6, 81, 1], [8, 80, 1], [10, 77, 1], [11, 80, 1], [13, 77, 1], [14, 76, 2]], [[0, 76, 1], [2, 76, 1], [3, 77, 1], [5, 80, 1], [6, 83, 1], [8, 81, 1], [10, 80, 1], [11, 81, 1], [13, 80, 1], [14, 77, 2]],
+      [[0, 81, 1], [2, 81, 1], [3, 80, 1], [5, 77, 1], [6, 81, 1], [8, 84, 1], [10, 83, 1], [11, 81, 1], [13, 80, 1], [14, 77, 2]], [[0, 76, 1], [2, 77, 1], [3, 76, 1], [5, 74, 1], [6, 76, 4], [11, 76, 1], [12, 77, 1], [13, 80, 1], [14, 83, 2]],
+      [[0, 88, 1], [2, 88, 1], [3, 86, 1], [5, 84, 1], [6, 83, 1], [8, 84, 1], [10, 83, 1], [11, 81, 1], [13, 80, 1], [14, 81, 2]], [[0, 84, 1], [2, 84, 1], [3, 83, 1], [5, 81, 1], [6, 80, 1], [8, 81, 1], [10, 80, 1], [11, 77, 1], [13, 76, 1], [14, 77, 2]],
+      [[0, 81, 1], [2, 81, 1], [3, 77, 1], [5, 77, 1], [6, 74, 1], [8, 77, 1], [10, 76, 1], [11, 74, 1], [13, 76, 1], [14, 77, 2]], [[0, 77, 1], [2, 81, 1], [3, 84, 1], [5, 83, 1], [6, 81, 1], [8, 80, 2], [11, 77, 1], [12, 80, 1], [13, 77, 1], [14, 76, 2]]],
+    reed: [[], [[8, 83, 3], [11, 84, 1], [12, 83, 4]], [], [[8, 88, 2], [10, 89, 1], [11, 88, 1], [12, 86, 2], [14, 84, 2]], [], [[8, 88, 3], [11, 86, 1], [12, 84, 4]], [[0, 86, 6], [6, 84, 2], [8, 81, 8]], [[0, 84, 4], [4, 83, 2], [6, 81, 2], [8, 80, 8]]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, cut: 1200, q: 1, lvl: 0.06, spread: 1, dest: [[tr.cho, 1], [tr.verb, 0.45]] });
+      tr.bass = Mono(tr, { osc: [['sawtooth', 0, 0, 0.7], ['sine', 0, 0, 1], ['square', 0, 5, 0.2]], cut: 420, q: 3.4, lvl: 0.215, dest: [[tr.out, 1]] });
+      tr.hook = Mono(tr, { osc: [['sawtooth', 0, 0, 0.8], ['triangle', 0, 4, 0.8], ['square', 12, 0, 0.16]], cut: 2500, q: 2.6, lvl: 0.1, dest: [[tr.out, 0.9], [tr.dly, 0.3], [tr.verb, 0.24]] });
+      tr.hi = Mono(tr, { osc: [['triangle', 12, 0, 1], ['sawtooth', 12, -6, 0.3]], cut: 4200, q: 1.6, lvl: 0.032, dest: [[tr.cho, 0.8], [tr.dly, 0.3]] });
+      tr.reed = Mono(tr, { osc: [['sawtooth', 0, 0, 0.7], ['square', 0, -5, 0.6]], cut: 1900, q: 4.5, vib: 26, lvl: 0.05, dest: [[tr.out, 0.7], [tr.dly, 0.36], [tr.verb, 0.5]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar], beat = sp * 4, q = st & 3;
+      if (st === 0) { tr.pad.chord(ch.p, t); tr.pad.cutoff(700 + I * 480, t, 0.6); if (I >= 3 && (bar & 3) === 0) crash(tr, t, 0.7); }
+      if (q === 0) tr.pad.pump(t, beat, 0.85);
+      if (I === 0) { if (st === 0 || st === 10) tr.bass.note(ch.b, t, sp * 3, 0.8, { fenv: 1.4, fdec: 0.16, sus: 0.6, rel: 0.08, cut: 260 }); }
+      else if (q === 2) tr.bass.note(ch.b, t, sp * 1.5, 1, { fenv: 3, fdec: 0.1, sus: 0.55, rel: 0.04, cut: 380 + I * 80 });
+      else if (st === 15 || st === 7) tr.bass.note(ch.b + (st === 15 ? 12 : 7), t, sp * 0.8, 0.72, { fenv: 2.4, fdec: 0.08, sus: 0.4, rel: 0.03 });
+      if (tr.late) return;
+      if (q === 0) kick(tr, t, I === 0 ? 0.62 : 0.98); if (I === 0) return;
+      if (st === 4 || st === 12) snare(tr, t, 0.6, 'clap');
+      if (q === 2) hat(tr, t, 0.24, true); else if (st & 1) hat(tr, t, 0.07);
+      // the hand drum: dum, tek, tek in three-three-two, the bar's end filled in
+      if (st === 0 || st === 8) tom(tr, t, 104, 0.4); if (st === 3 || st === 6 || st === 11 || st === 14) rim(tr, t, st === 6 || st === 14 ? 0.34 : 0.26, st === 14); if (I >= 2 && (bar & 1) && st >= 12) rim(tr, t, 0.2);
+      if (I >= 3 && (st & 1)) rim(tr, t, 0.1); if (I >= 2 && bar === 7 && st >= 12) tom(tr, t, [164, 138, 116, 98][st - 12], 0.62);
+      phrase(tr.hook, this.hook[bar], st, t, sp, 1, { atk: 0.003, dec: 0.12, sus: 0.32, rel: 0.06, fenv: 3, fdec: 0.09 });
+      if (I >= 3) phrase(tr.hi, this.hook[bar], st, t, sp, 1, { atk: 0.003, dec: 0.1, sus: 0.3, rel: 0.05 });
+      if (I >= 2) phrase(tr.reed, this.reed[bar], st, t, sp, 1, { glide: 0.05, atk: 0.02, dec: 0.2, sus: 0.85, rel: 0.12, fenv: 1.6, fdec: 0.2, vib: true });
+      if (I >= 2 && bar === 7 && st === 0) riserTr(tr, t, beat * 4);
+    }
+  };
+  // 'il_chase': the promenade - 150, the Hijaz scale on D: Dm(b2) - D - Eb - D - Gm - Gm - Cm - Eb/A. A bass that gallops on one string, a
+  // hand drum in sixteenths against a hard two-and-four, a tremolo pluck that climbs, low brass on the turns.
+  // 0: the gallop and the hats (hidden, listening); 1: + the drums and the pluck; 2: + the brass, risers; 3: + the pluck doubled, toms, crashes
+  TRACKS.il_chase = {
+    bpm: 150,
+    ch: [{ b: 38, p: [57, 62, 66, 69] }, { b: 38, p: [57, 62, 66, 69] }, { b: 39, p: [58, 63, 67, 70] }, { b: 38, p: [57, 62, 66, 69] },
+      { b: 43, p: [58, 62, 67, 70] }, { b: 43, p: [58, 62, 67, 70] }, { b: 36, p: [55, 60, 63, 67] }, { b: 39, p: [58, 61, 63, 67] }],
+    lead: [[[0, 74, 3], [3, 75, 3], [6, 78, 4], [10, 79, 2], [12, 78, 2], [14, 75, 2]], [[0, 74, 6], [6, 78, 2], [8, 81, 8]], [[0, 82, 3], [3, 81, 3], [6, 79, 4], [10, 78, 2], [12, 79, 2], [14, 81, 2]], [[0, 81, 4], [4, 78, 4], [8, 75, 4], [12, 74, 4]],
+      [[0, 86, 6], [6, 84, 2], [8, 82, 4], [12, 81, 4]], [[0, 82, 3], [3, 81, 3], [6, 79, 6], [12, 78, 2], [14, 79, 2]], [[0, 84, 6], [6, 82, 2], [8, 79, 4], [12, 75, 4]], [[0, 79, 3], [3, 82, 3], [6, 85, 2], [8, 87, 4], [12, 85, 2], [14, 81, 2]]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, cut: 1200, q: 1.4, lvl: 0.05, dest: [[tr.cho, 1], [tr.verb, 0.4]] });
+      tr.bass = Mono(tr, { osc: [['sawtooth', 0, -4, 1], ['square', 0, 4, 0.4], ['sine', -12, 0, 0.45]], cut: 420, q: 4, lvl: 0.2, dest: [[tr.out, 1]] });
+      tr.oud = Mono(tr, { osc: [['sawtooth', 0, 0, 0.7], ['triangle', 0, 5, 0.9], ['square', 12, 0, 0.12]], cut: 2700, q: 2, lvl: 0.085, dest: [[tr.out, 0.85], [tr.dly, 0.3], [tr.verb, 0.3]] });
+      tr.brass = Mono(tr, { osc: [['sawtooth', -12, -7, 1], ['sawtooth', -12, 7, 1], ['square', -24, 0, 0.3]], cut: 900, q: 1.6, lvl: 0.075, dest: [[tr.out, 0.8], [tr.verb, 0.45]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar], beat = sp * 4, pass = s >> 7, q = st & 3, i, L, n;
+      if (st === 0) { tr.pad.chord(ch.p, t); tr.pad.cutoff(900 + I * 380, t, 0.4); if ((I >= 3 && (bar & 3) === 0) || (I >= 1 && bar === 0)) crash(tr, t, I >= 3 ? 0.8 : 0.5); }
+      if (q === 0) tr.pad.pump(t, beat, I >= 1 ? 0.65 : 0.3);
+      // the gallop: one long, two short
+      if (q !== 1) tr.bass.note(ch.b + (st === 14 ? 1 : st === 15 ? 0 : 0) + (I >= 2 && st === 10 ? 12 : 0), t, sp * (q === 0 ? 1.6 : 0.8), q === 0 ? 1 : 0.74, { fenv: 3, fdec: 0.08, sus: 0.45, rel: 0.025, cut: 340 + I * 90 });
+      if (tr.late) return;
+      hat(tr, t, q === 2 ? 0.24 : (st & 1) ? 0.06 : 0.12, I >= 2 && st === 14); if (I === 0) { if (st === 0) kick(tr, t, 0.45); return; }
+      if (st === 0 || st === 6 || st === 8 || (st === 14 && (bar & 1))) kick(tr, t, st === 0 ? 1 : 0.84); if (st === 4 || st === 12) snare(tr, t, 0.74, 'both');
+      if (inSt([2, 3, 7, 10, 11, 15], st)) rim(tr, t, st === 3 || st === 11 ? 0.3 : 0.18, st === 11); if (st === 0 || st === 8) tom(tr, t, 96, 0.36);
+      if (I >= 2 || (pass & 1)) for (i = 0, L = this.lead[bar]; i < L.length; i++) { n = L[i]; if (st >= n[0] && st < n[0] + n[2]) tr.oud.note(n[1], t, sp * 0.8, st === n[0] ? 1 : 0.55, { fenv: 2.8, fdec: 0.06, sus: 0.22, dec: 0.08, rel: 0.04 }); }
+      if (I >= 3 && (st & 1) === 0) { L = this.lead[bar]; for (i = 0; i < L.length; i++) if (L[i][0] === st) tr.oud.note(L[i][1] + 12, t + sp * 0.5, sp * 0.4, 0.5, { fenv: 2.4, fdec: 0.05, sus: 0.2, dec: 0.06, rel: 0.03 }); }
+      if (I >= 2 && (st === 0 || (st === 6 && (bar & 1)))) tr.brass.note(ch.b + 12, t, sp * (st ? 2 : 4.5), st ? 0.8 : 1, { fenv: 2.2, fdec: 0.25, atk: 0.02, sus: 0.6, dec: 0.3, rel: 0.1 });
+      if (I >= 2 && (bar & 3) === 3 && st === 8) riserTr(tr, t, beat * 2); if (I >= 3 && bar === 7 && st >= 12) tom(tr, t, [190, 160, 134, 108][st - 12], 0.8);
+    }
+  };
+  // 'il_drive': windows down along the sea - 104, G minor: Gm - Eb - Bb - F - Gm - Eb - Cm - D7. A muted pluck in eighths, a soft
+  // clap-and-darbuka groove, a warm bass that slides, a flute-like tune that takes its time.
+  // 0: the pluck and the pad; 1: + the groove, the bass, the tune on every second pass; 2: the tune on every pass; 3: + a high echo of it, a cymbal
+  TRACKS.il_drive = {
+    bpm: 104, swing: 0.08,
+    ch: [{ b: 43, x: 7, p: [58, 62, 67, 70] }, { b: 39, x: 7, p: [58, 63, 67, 70] }, { b: 46, x: 7, p: [58, 62, 65, 70] }, { b: 41, x: 7, p: [57, 60, 65, 69] },
+      { b: 43, x: 7, p: [58, 62, 67, 70] }, { b: 39, x: 7, p: [58, 63, 67, 72] }, { b: 48, x: 7, p: [60, 63, 67, 72] }, { b: 38, x: 7, p: [57, 60, 66, 69] }],
+    lead: [[[0, 79, 4], [4, 82, 2], [6, 81, 2], [8, 79, 6]], [[2, 77, 2], [4, 79, 4], [8, 75, 8]], [[0, 74, 3], [3, 77, 3], [6, 82, 6], [12, 81, 2], [14, 79, 2]], [[0, 77, 8], [10, 79, 2], [12, 81, 4]],
+      [[0, 82, 4], [4, 86, 2], [6, 84, 2], [8, 82, 6]], [[2, 81, 2], [4, 82, 4], [8, 79, 8]], [[0, 75, 3], [3, 79, 3], [6, 84, 6], [12, 82, 2], [14, 79, 2]], [[0, 78, 4], [4, 81, 4], [8, 84, 2], [10, 81, 2], [12, 78, 4]]],
+    build: function (tr) {
+      tr.pad = Pad(tr, { n: 4, cut: 1300, q: 0.7, lvl: 0.055, spread: 0.9, dest: [[tr.cho, 1], [tr.verb, 0.5]] });
+      tr.pl = Mono(tr, { osc: [['triangle', 0, 0, 1], ['sawtooth', 0, 3, 0.3]], cut: 1700, q: 1.8, lvl: 0.1, dest: [[tr.out, 0.8], [tr.dly, 0.26], [tr.verb, 0.24]] });
+      tr.bass = Mono(tr, { osc: [['sine', 0, 0, 1], ['sawtooth', 0, 0, 0.3], ['triangle', 12, 0, 0.25]], cut: 460, q: 2, lvl: 0.24, dest: [[tr.out, 1]] });
+      tr.lead = Mono(tr, { osc: [['sine', 0, 0, 1], ['triangle', 0, 5, 0.6], ['sawtooth', 0, -4, 0.12]], cut: 3200, q: 0.9, vib: 18, lvl: 0.07, dest: [[tr.out, 0.8], [tr.dly, 0.34], [tr.verb, 0.55]] });
+    },
+    step: function (tr, s, t, sp) { zg = true; this.st(tr, s, t, sp); zg = false; },
+    st: function (tr, s, t, sp) {
+      var bar = (s >> 4) & 7, st = s & 15, I = tr.I, ch = this.ch[bar], beat = sp * 4, pass = s >> 7;
+      if (st === 0) { tr.pad.chord(ch.p, t); tr.pad.cutoff(1000 + I * 300, t, 1); if (I >= 3 && (bar & 3) === 0) crash(tr, t, 0.4); }
+      if ((st & 3) === 0) tr.pad.pump(t, beat, I >= 1 ? 0.5 : 0.2);
+      if ((st & 1) === 0 || (I >= 2 && st === 11)) tr.pl.note(ch.p[[0, 2, 1, 3, 2, 1, 3, 2][(st >> 1) & 7]] + (st === 6 || st === 14 ? 12 : 0), t, sp * 0.9, (st & 3) === 0 ? 0.9 : 0.6, { fenv: 2.4, fdec: 0.07, sus: 0.14, dec: 0.12, rel: 0.07, cut: 1300 + I * 220 });
+      if (I >= 1) { if (st === 0) tr.bass.note(ch.b, t, sp * 4.6, 1, { fenv: 1.7, fdec: 0.2, sus: 0.72, rel: 0.08 }); if (st === 6 || st === 11) tr.bass.note(ch.b + (st === 11 ? ch.x : 0), t, sp * 1.8, 0.75, { glide: 0.04, fenv: 1.6, fdec: 0.14, sus: 0.6, rel: 0.06 }); if (st === 14 && (bar & 1)) tr.bass.note(ch.b + 12, t, sp * 1.6, 0.7, { glide: 0.06, fenv: 1.5, fdec: 0.12, sus: 0.6, rel: 0.05 }); }
+      else if (st === 0) tr.bass.note(ch.b, t, sp * 9, 0.5, { fenv: 1.2, fdec: 0.3, sus: 0.7, rel: 0.2 });
+      if (tr.late) return;
+      if (I >= 1) { if (st === 0 || st === 7 || st === 10) kick(tr, t, st === 0 ? 0.82 : 0.56); if (st === 4 || st === 12) { snare(tr, t, 0.36, 'clap'); rim(tr, t, 0.2); } if (st === 3 || st === 6 || st === 14) rim(tr, t, 0.16, st === 14); if ((st & 1) === 0) shaker(tr, t, (st & 3) === 2 ? 0.08 : 0.05); if (I >= 2 && bar === 7 && st >= 13) rim(tr, t, 0.26); }
+      if (I >= 2 || (I === 1 && (pass & 1))) phrase(tr.lead, this.lead[bar], st, t, sp, 1, { glide: 0.05, atk: 0.04, dec: 0.3, sus: 0.85, rel: 0.2, vib: true });
+    }
+  };
+
   function Track(name, t0) {
     var def = TRACKS[name], f = musFX(), c = S.ctx;
     f.idleAt = 0;
@@ -6176,7 +6278,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     loopNames: LOOPN,
     tracks: ['drive', 'stealth', 'free', 'village', 'rift', 'battle', 'triumph', 'lounge', 'creep', 'golden', 'party', 'villa', 'flight',
       'la_day', 'la_deal', 'la_fight', 'la_chase', 'la_air', 'la_war', 'la_orchid', 'la_heist', 'la_dawn',
-      'st_drive', 'st_chase', 'st_fight', 'st_club', 'st_race', 'st_tense', 'il_home'],
+      'st_drive', 'st_chase', 'st_fight', 'st_club', 'st_race', 'st_tense', 'il_home', 'il_club', 'il_chase', 'il_drive'],
     sfxNames: Object.keys(GAP).concat(['alarm', 'alarmStop', 'alarmHouse', 'underwater', 'heliLoop', 'heliStop']).filter(function (n, i, arr) { return arr.indexOf(n) === i; }),
     // test hooks: drive housekeeping by hand (OfflineAudioContext renders)
     _test: { manual: function (on) { manual = !!on; if (manual) stopTimer(); }, tick: tick, reset: hardReset,
