@@ -1,14 +1,14 @@
 /* HCrewStory8 - mission 6, the second half (src/heist/crewstory8x.js):
-   h_prom  from the club's car park south along the promenade (the Black Crown), the U-turn on Nahum Goldmann, the lanes of Neve Tzedek,
-           Yehuda HaLevi and HaRakevet with every patrol car in the city behind, then Ayalon North, where Dolev waits with a lorry whose
-           back is open. The car drives up its ramp for real; the cut takes over once the wheels are on it.
+   h_prom  from the club's car park south along the promenade (the Black Crown), left into the city past the Carmel market, Ahad Ha'am,
+           Rothschild Boulevard, HaRakevet and La Guardia with every patrol car in the city behind, then Ayalon North, where Dolev waits
+           with a lorry whose back is open. The car drives up its ramp for real; the cut takes over once the wheels are on it.
    The line of the chase lies on the map's real streets (S.promWay8). Three places to come back to after a failure: the start, the
-   U-turn, the slip road to Ayalon. */
+   turn into the city, the slip road to Ayalon. */
 (function () {
   'use strict';
   const S = window.HCrewStory8; if (!S || !S.def8 || !S.CLUB8) return;
   const { clamp, lerp } = S, PI = Math.PI, hyp = Math.hypot, def8 = S.def8, wrap = a => { while (a > PI) a -= PI * 2; while (a < -PI) a += PI * 2; return a; };
-  const VIA6 = [[-21846, 34850], [-22450.8, 36849.7], [-22110, 36660], [-19336, 35501], [-18533, 32256]], UT = 2478, LANES = [3000, 4225], AYA = 7340, LAST = 10060, STAGE = [3, 2560, 6980];   // (the third point keeps to the wider lanes: Ahva, not Hevrat Shas)
+  const VIA6 = [[-21846, 34850], [-22212, 35991], [-21130.5, 36516.3], [-19336, 35501], [-18533, 32256]], TURN = 1473, LANES = [1440, 2600], ROTH = 2620, AYA = 5180, LAST = 9000, STAGE = [3, 1640, 4560];   // metres along the line: the turn off the sea road, the narrow streets, Rothschild Boulevard, Ayalon North
   // how far to the right of the road the walk along the sea lies, every 50 m from s = 200 (measured on the map)
   const WALK = [13.6, 13, 12, 12.7, 15.3, 16.3, 13.6, 14.9, 16.2, 15.7, 15.2, 15.2, 16, 16.7, 15.6, 14.5, 13.2, 12.3, 11.5, 10.4, 9.5, 8], walkLat = s => { const k = clamp((s - 200) / 50, 0, WALK.length - 1.001), i = Math.floor(k); return lerp(WALK[i], WALK[i + 1], k - i); };
   C7_TEXT({
@@ -16,8 +16,8 @@
     c8_h_prom: ['הנוסעים יורים על הרכבים השחורים · Q מחליף לנשק', 'Your passengers shoot at the black cars · Q takes the gun'], c8_h_promT: ['הנוסעים יורים על הרכבים השחורים · הכפתור מחליף לנשק', 'Your passengers shoot at the black cars · the button takes the gun'],
     c8_h_ramp: ['להצטמד מאחור ולעלות על הרמפה · דולב מיישר את המשאית', 'Close in from behind and drive up the ramp · Dolev lines the lorry up'], c8_h_far: ['להתרחק מהניידות', 'Get away from the patrol cars'],
     c8_m_lorry: ['המשאית של דולב', "Dolev's lorry"], c8_f_lorry: ['המשאית המשיכה בלי הרכב', 'The lorry drove on without you'], c8_f_lorryS: ['לנסות שוב מהעלייה לאיילון', 'Try again from the slip road to Ayalon'],
-    c8_7_x1: ['שני רכבים מאחור. הכתר השחור.', 'Two cars behind. Black Crown.'], c8_7_x2: ['ויקטור שלח אותם. ויקטור!', 'Victor sent them. Victor!'], c8_7_x3: ['אחר כך נדבר על ויקטור.', "We'll talk about Victor later."], c8_7_x4: ['פרסה! עכשיו!', 'U-turn! Now!'],
-    c8_7_x5: ['כל הניידות, רכב חשוד במרדף לכיוון נווה צדק.', 'All units, suspect vehicle in a chase towards Neve Tzedek.'], c8_7_x6: ['כל תל אביב מחפשת אותנו.', 'All of Tel Aviv is looking for us.'], c8_7_x7: ['אני על איילון צפון. משאית לבנה, הדלת האחורית פתוחה. תיכנסו.', "I'm on Ayalon North. White lorry, back door open. Drive in."],
+    c8_7_x1: ['שני רכבים מאחור. הכתר השחור.', 'Two cars behind. Black Crown.'], c8_7_x2: ['ויקטור שלח אותם. ויקטור!', 'Victor sent them. Victor!'], c8_7_x3: ['אחר כך נדבר על ויקטור.', "We'll talk about Victor later."], c8_7_x4: ['שמאלה! עכשיו!', 'Left! Now!'],
+    c8_7_x5: ['כל הניידות, רכב חשוד במרדף לכיוון רוטשילד.', 'All units, suspect vehicle in a chase towards Rothschild.'], c8_7_x6: ['כל תל אביב מחפשת אותנו.', 'All of Tel Aviv is looking for us.'], c8_7_x7: ['אני על איילון צפון. משאית לבנה, הדלת האחורית פתוחה. תיכנסו.', "I'm on Ayalon North. White lorry, back door open. Drive in."],
     c8_7_x8: ['אמרת להיכנס?', 'Did you say drive in?'], c8_7_x9: ['ראיתי את זה בסרט.', 'I saw it in a film.'], c8_7_xa: ['דולב. מאיפה המשאית?', "Dolev. Where's the lorry from?"], c8_7_xb: ['אל תשאל. יש בה גם בורקס.', "Don't ask. There are burekas in it, too."],
     c8_7_xc: ['וקסטל? אתה מאמין לו?', 'And Castel? Do you believe him?'], c8_7_xd: ['עוד לא יודע.', "I don't know yet."], c8_7_xe: ['יש אחד על הטיילת!', "There's one on the promenade!"], c8_7_xf: ['הם חסמו את הכביש!', "They've blocked the road!"], c8_7_xg: ['אז יש מדרכה.', "Then there's a pavement."],
     c8_7_xh: ['מחסום מלפנים! משמאל, משמאל!', 'Roadblock ahead! Left, left!'], c8_7_xi: ['עברתם אותי! אני מגביר.', "You passed me! I'm speeding up."]
@@ -57,11 +57,11 @@
     const run = this.run, N = this.night8(), F = this.save.flags, H = this.H, q3 = { high: 0, med: 1, low: 2 }[H.q]; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap('night', 0); if (!W) return; const pa = this.promWay8(); if (!pa) { console.error('HCrewStory8: no way out of Tel Aviv'); return; }
     const st0 = clamp(F.prom8 | 0, 0, 2), S0 = STAGE[st0], route = this.line8(pa, S0, LAST + 160, LANES);
     const q0 = pa.at(S0, {}), qE = pa.at(LAST, {}); this.dk = { gy: (x, z, y) => HIL.ground(x, z, y), y: HIL.ground(q0.x, q0.z) }; this.onLeave(() => { this.dk = null; });
-    const back = () => this.go('h_prom'); let ps = S0, lost = 0, over = false, nF = st0 ? 9 : 0, spF = 3, spP = 0, zone = [0, 3, 5][st0], gunOff = false, blk = null, blk2 = null, heli = null, HL = null, RP = null, ent = null, warn = 0, tt = 0; const said = {}, men = [], junk = [];
+    const back = () => this.go('h_prom'); let ps = S0, lost = 0, over = false, nF = st0 ? 9 : 0, spF = 3, spP = 0, zone = [0, 3, 5][st0], gunOff = false, blk = null, blk2 = null, blk3 = null, heli = null, HL = null, RP = null, ent = null, warn = 0, tt = 0; const said = {}, men = [], junk = [];
     const St = this.drive8({ car: N.run, at: { x: q0.x, z: q0.z, h: q0.h }, speed: st0 ? 15 : 9, to: { x: qE.x, z: qE.z, n: 'c8_m_lorry' }, route, crew: N.four, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return; try { HRide.goal(null); } catch (e) {}
-    let tr = this.traffic8({ n: [4, 3, 1][q3] }), trOn = true; const P = this.pack({ label: t('c8_l_heat'), vmax: 33, tough: 0.72, fire: 0.62, retry: back }); P.stars = [2, 4, 5][st0];
+    let tr = this.traffic8({ n: [4, 3, 1][q3] }), trOn = true; const P = this.pack({ label: t('c8_l_heat'), vmax: 33, tough: 0.5, fire: 0.62, retry: back }); P.stars = [2, 4, 5][st0];
     this.fadeIn(0.5); this.music('il_chase', st0 ? 2.4 : 1.6); this.amb(0.35, { night: 1, sea: st0 ? 0 : 0.5 }); this.obj('c8_o6', st0 ? ['c8_o6h', 'c8_o6i'] : ['c8_o6h']); if (!st0) this.tip7('c8_h_prom', 8);
-    const foes = () => P.list().filter(p => p.foe).concat(J && !J.dead && J.on ? [J] : [], men.filter(m => !m.dead)), cops = () => P.list().filter(p => p.police), L = (who, key, o) => [who, key, o || {}], talk = (id, list) => { if (said[id]) return; said[id] = 1; this.lines(list); };
+    const foes = () => P.list().filter(p => p.foe).concat(J && !J.dead && J.on ? [J] : [], men.filter(m => !m.dead && ps < TURN + 40)), cops = () => P.list().filter(p => p.police), L = (who, key, o) => [who, key, o || {}], talk = (id, list) => { if (said[id]) return; said[id] = 1; this.lines(list); };
     let J = null, boxL = null;                                                             // the one that drives along the sea; the lamp inside the lorry (made now: a new lamp later would stall the picture)
     if (q3 < 2) { boxL = new H.T.PointLight(0xffe6c0, 0, 9, 1.6); W.scene.add(boxL); this.props.push(boxL); }
     const kill = (b, by) => { if (b.man) { b.dead = true; this.fall8(b.id); if (b.gun) b.gun.visible = false; } else { P.kill(b); if (b === J) { J.on = false; } } if (by) this.say(by, 'c7_1_k1', { bark: true }); };
@@ -74,8 +74,8 @@
     // the Black Crown's block: two of their cars and the men beside them
     const crownBlock = s => { const B = this.block8(pa, s, [[0, 3.7, 1.25, 'il_jeep', '#0b0b0d'], [8, -5.4, 0.16, 'il_cross', '#0c0c0e']]); for (const [i, ds, lat] of [[1, 2.2, 5.4], [2, 3.0, 2.4], [3, 10.5, -6.8]].slice(0, [3, 3, 2][q3])) { const q = pa.at(s + ds, {}), x = q.x - Math.cos(q.h) * lat, z = q.z + Math.sin(q.h) * lat, y = HIL.ground(x, z, HIL.ground(q.x, q.z) + 1.5), id = 'crown' + (60 + i); try { this.put(id, x, y, z, q.h + PI, 'aim', 1); } catch (e) { continue; } const K = this.geo({ metal: 0.5, rough: 0.5 }); K.box(0.05, 0.1, 0.72, 0x0a0a0b, 0, 0, 0).box(0.045, 0.16, 0.06, 0x0a0a0b, 0, -0.14, 0.06); const g = new H.T.Group(); K.done(g); g.position.set(x - Math.sin(q.h) * 0.52, y + 1.36, z - Math.cos(q.h) * 0.52); g.rotation.y = q.h; this.own(g, W.scene); men.push({ man: true, id, x, y, z, h: q.h + PI, hp: 34, r: 0.75, gun: g, ft: i * 0.3 }); } return B; };
     const menTick = (dt, c) => { for (const m of men) { if (m.dead) continue; const d = hyp(m.x - c.x, m.z - c.z); if (d > 95 || d < 3) continue; const a = Math.atan2(c.x - m.x, c.z - m.z), r = this.rigs[m.id]; m.h = a; if (r) r.group.rotation.y = a; if (m.gun) { m.gun.position.set(m.x + Math.sin(a) * 0.52, m.y + 1.36, m.z + Math.cos(a) * 0.52); m.gun.rotation.y = a; } m.ft -= dt; if (m.ft <= 0) { m.ft = 0.16 + Math.random() * 0.5; const hx = c.x + (Math.random() - 0.5) * 2.4, hy = c.y + 0.7 + Math.random() * 0.6, hz = c.z + (Math.random() - 0.5) * 3.4; try { const f = HLAKit.fx(this.scene); f.tracer(m.x + Math.sin(a) * 0.9, m.y + 1.4, m.z + Math.cos(a) * 0.9, hx, hy, hz, { color: 0xffc07a }); f.burst('spark', hx, hy, hz, { n: 2, speed: 3 }); } catch (e) {} this.sfx('gunRifle', { x: m.x, y: m.y + 1.3, z: m.z, intensity: 0.4 }); this.hurtCar(0.0035); } } };
-    // nobody of theirs gets past the U-turn
-    const dropFoes = () => { for (const p of P.list().filter(p => p.foe)) { p.rig.group.visible = false; P.ch.list = P.ch.list.filter(z => z !== p); } };
+    // once in the city nobody of theirs joins any more; whoever fell back is let go, the rest is still a matter for the passengers
+    const dropFoes = (c, all) => { for (const p of P.list().filter(p => p.foe)) if (all || hyp(p.x - c.x, p.z - c.z) > 70) { p.rig.group.visible = false; P.ch.list = P.ch.list.filter(z => z !== p); } };
     const heliUp = c => { if (heli || H.q === 'low' && this.PHONE) return; heli = this.heliOn(c); };
     const lorry = () => { if (HL) return; HL = this.racer(pa, { kind: 'il_hauler', color: '#e8eaec', s: ps + 330, lat: 0, v: 18, mass: 14000, seed: 2, D: this.dk, grip: 6 }); if (!HL) return; try { this.seat8(HL.rig, 'dolev', 'driver'); } catch (e) {} RP = this.ramp8(HL.rig); if (boxL) { HL.rig.group.add(boxL); boxL.position.set(0, 3.05, -0.9); boxL.intensity = 1.1; } try { HL.rig.setLights(true); } catch (e) {} P.ch.o.vmax = 20; this.obj('c8_o6', [{ t: 'c8_o6h', done: true }, 'c8_o6i', 'c8_o6j']); };
     // the car in the lorry's own frame
@@ -101,26 +101,28 @@
     this.winFn = () => { const c = this.car(); if (ps < AYA) { nF = 9; for (const p of foes().slice()) kill(p); gunsOff(); if (J) { J.on = false; J.dead = true; } zone = 5; ps = AYA + 40; P.stars = 5; this.putOn(c, pa, ps, 0, 24, HIL.ground(pa.at(ps, {}).x, pa.at(ps, {}).z)); lorry(); } else { lorry(); if (HL) { this.putOn(c, pa, HL.s - 14, HL.lat, HL.v + 5, HL.y); } } };
     if (this.T.bot || this.T.botGun) this.at(4, () => { if (run === this.run && !over && !gunOff && this.T.botGun) G.seat('erez'); });
     const tick = (dt, c, RS) => {
-      if (this.failing || over) return; tt += dt; flyTick(dt); if (ent) { inside(dt, c, RS); return; } const q = pa.near(c.x, c.z, ps); if (q.d < 60) ps = Math.max(ps - 60, q.s); lost = q.d > 40 ? lost + dt : 0; if (RS.o.autoDrive && !G.who) RS.limit = this.paceAt(pa, ps, zone >= 5 ? 31 : ps > LANES[0] && ps < LANES[1] ? 14 : 22, 5.2);
+      if (this.failing || over) return; tt += dt; flyTick(dt); if (ent) { inside(dt, c, RS); return; } const q = pa.near(c.x, c.z, ps); if (q.d < 60) ps = Math.max(ps - 60, q.s); lost = q.d > 40 ? lost + dt : 0; if (RS.o.autoDrive && !G.who) RS.limit = this.paceAt(pa, ps, zone >= 5 ? 31 : ps > LANES[0] && ps < LANES[1] ? 15 : 22, 5.2);
       if (lost > 1.2) { lost = -2.5; const a = Math.min(LAST - 5, ps + 160), m = pa.at(a, {}), Lr = this.way8({ x: c.x, z: c.z, h: c.h }, { x: m.x, z: m.z }); Lr.push(...this.line8(pa, a + 12, LAST + 160, LANES)); try { HRide.reroute(Lr); } catch (e) { console.error(e); } }
-      const lanes = ps > LANES[0] - 120 && ps < LANES[1]; if (trOn && (lanes || ps > AYA - 300)) { tr.off(); trOn = false; } else if (!trOn && !lanes && ps >= LANES[1] && ps < AYA - 400) { tr = this.traffic8({ n: [4, 3, 1][q3] }); trOn = true; } if (trOn) tr.tick(dt, c); if (blk) blk.tick(dt, c); if (blk2) blk2.tick(dt, c); menTick(dt, c);
+      const lanes = ps > LANES[0] - 140 && ps < LANES[1]; if (trOn && (lanes || ps > AYA - 300)) { tr.off(); trOn = false; } else if (!trOn && !lanes && ps >= LANES[1] && ps < AYA - 700) { tr = this.traffic8({ n: [4, 3, 1][q3] }); trOn = true; } if (trOn) tr.tick(dt, c); if (blk) blk.tick(dt, c); if (blk2) blk2.tick(dt, c); if (blk3) blk3.tick(dt, c); menTick(dt, c);
       // one: the Black Crown along the sea
       spF -= dt; if (zone < 2 && nF < 5 && spF <= 0 && P.list().filter(p => p.foe).length < 2) { spF = 8; P.add(['il_cross', 'il_sedan', 'il_sport', 'il_cross', 'il_sedan'][nF], nF ? 76 : 38); nF++; if (nF === 1) spF = 1.6; }
       if (!st0) talk('a', [0.8, L('erez', 'c8_7_x1'), L('nehorai', 'c8_7_x2'), L('gefen', 'c8_7_x3')]);
       if (!J && !st0 && ps > 150 && ps < 600) { J = this.racer(pa, { kind: 'il_jeep', color: '#0b0b0d', seed: 4, s: Math.max(130, ps - 42), lat: walkLat(210), v: Math.max(16, c.vf + 6), mass: 2100, D: this.dk, grip: 7 }); if (J) { J.hp = 150; J.r = 2.1; J.foe = true; J.ft = 1; } }
       if (J && J.on) { const gap = J.s - ps; J.latT = walkLat(J.s); J.latMax = 7; this.racerTick(J, dt, clamp(c.vf + (7 - gap) * 0.5, 8, 30), 9); smash(J.x, J.z, J.h, J.v); if (gap > -20) talk('j', [L('ido', 'c8_7_xe')]); J.ft -= dt; if (J.ft <= 0 && Math.abs(gap) < 45) { J.ft = 0.2 + Math.random() * 0.55; const hx = c.x + (Math.random() - 0.5) * 2, hy = c.y + 0.9, hz = c.z + (Math.random() - 0.5) * 3; try { const f = HLAKit.fx(this.scene); f.tracer(J.x, J.y + 1.2, J.z, hx, hy, hz, { color: 0xffb07a }); f.burst('spark', hx, hy, hz, { n: 2, speed: 3 }); } catch (e) {} this.sfx('gunRifle', { x: J.x, y: J.y + 1, z: J.z, intensity: 0.4 }); this.hurtCar(0.004); } if (J.s > 1180 || gap < -90) { J.on = false; kill(J); } }
       smash(c.x, c.z, c.h, c.vf);
-      if (zone < 1 && ps > 1000) { zone = 1; P.stars = 3; blk = crownBlock(1560); } if (zone === 1 && ps > 1400) talk('b', [L('nehorai', 'c8_7_xf'), L('gefen', 'c8_7_xg')]);
-      // two: the police come from the south; round and back into the city
-      if (zone < 2 && ps > 1900) { zone = 2; P.stars = 4; nF = 9; this.obj('c8_o6', [{ t: 'c8_o6h', cur: true }, 'c8_o6i']); talk('c', [['off', 'c8_7_x5', { name: t('c7_n_pol'), radio: true }]]); this.siren8(0.8); this.music('il_chase', 2.2); }
-      if (zone === 2 && ps > 2300) talk('u', [L('ido', 'c8_7_x4')]);
-      if (zone < 3 && ps > UT + 30) { zone = 3; F.prom8 = 1; this.persist(); this.sfx('checkpoint'); dropFoes(); gunsOff(); this.obj('c8_o6', [{ t: 'c8_o6h', done: true }, 'c8_o6i']); }
+      if (zone < 1 && ps > 800) { zone = 1; P.stars = 3; blk = crownBlock(1330); } if (zone === 1 && ps > 1170) talk('b', [L('nehorai', 'c8_7_xf'), L('gefen', 'c8_7_xg')]);
+      // two: the turn into the city, and the police join in
+      if (zone < 2 && ps > TURN + 40) { zone = 2; P.stars = 4; nF = 9; this.obj('c8_o6', [{ t: 'c8_o6h', cur: true }, 'c8_o6i']); talk('c', [['off', 'c8_7_x5', { name: t('c7_n_pol'), radio: true }]]); this.siren8(0.8); this.music('il_chase', 2.2); }
+      if (zone === 1 && ps > TURN - 112) talk('u', [L('ido', 'c8_7_x4')]);
+      if (zone < 3 && ps > STAGE[1] - 20) { zone = 3; F.prom8 = 1; this.persist(); this.sfx('checkpoint'); }
+      if (zone === 3 && !gunOff) { dropFoes(c, ps > ROTH - 60); if (!foes().length) { gunsOff(); this.obj('c8_o6', [{ t: 'c8_o6h', done: true }, 'c8_o6i']); } }
       spP -= dt; if (zone >= 2 && zone < 5 && spP <= 0 && cops().length < (zone > 3 ? 3 : 2) && P.list().length < 4) { spP = 5; const p = P.add('police', zone === 2 ? 60 : 78); if (p) p.hp = 1e9; }
-      if (zone < 4 && ps > LANES[1] - 60) { zone = 4; P.stars = 5; this.music('il_chase', 3); talk('d', [L('nehorai', 'c8_7_x6')]); heliUp(c); }
-      if (heli) heli.tick(dt, c, 34); if (zone === 4 && !blk2 && ps > 5220) blk2 = this.block8(pa, 6000, [[0, 3.5, 1.35, 'police'], [7, -6.4, 0.1, 'police']], { cones: [[-16, 1.9], [-12, 2.4], [-8, 2.9], [-16, 4.6]] }); if (zone === 4 && ps > 5800 && ps < 5990) talk('k', [L('ido', 'c8_7_xh')]);
-      if (ps > 6580) talk('l', [['dolev', 'c8_7_x7', { radio: true }], L('gefen', 'c8_7_x8'), ['dolev', 'c8_7_x9', { radio: true }]]);
+      if (zone < 4 && ps > ROTH) { dropFoes(c, true); gunsOff(); zone = 4; P.stars = 5; this.music('il_chase', 3); talk('d', [L('nehorai', 'c8_7_x6')]); heliUp(c); }
+      if (heli) heli.tick(dt, c, 34); if (zone === 4 && !blk3 && ps > 3600) blk3 = this.block8(pa, 4060, [[0, 4.1, 1.2, 'police'], [0.6, -4.3, -1.2, 'police']], { cones: [[-14, 2.7], [-14, -2.9], [-9, 2.4], [-9, -2.6]] });
+      if (zone === 4 && !blk2 && ps > 3030) blk2 = this.block8(pa, 3560, [[0, 3.5, 1.35, 'police'], [7, -6.4, 0.1, 'police']], { cones: [[-16, 1.9], [-12, 2.4], [-8, 2.9], [-16, 4.6]] }); if (zone === 4 && ps > 3390 && ps < 3550) talk('k', [L('ido', 'c8_7_xh')]);
+      if (ps > 4200) talk('l', [['dolev', 'c8_7_x7', { radio: true }], L('gefen', 'c8_7_x8'), ['dolev', 'c8_7_x9', { radio: true }]]);
       // three: Ayalon
-      if (zone < 5 && ps > STAGE[2] - 20) { zone = 5; P.stars = 5; F.prom8 = 2; this.persist(); this.sfx('checkpoint'); this.music('il_chase', 3); if (!heli) heliUp(c); } if (zone >= 5 && ps > AYA - 40) lorry();
+      if (zone < 5 && ps > STAGE[2] - 20) { zone = 5; gunsOff(); P.stars = 5; F.prom8 = 2; this.persist(); this.sfx('checkpoint'); this.music('il_chase', 3); } if (zone >= 5 && !heli) heliUp(c); if (zone >= 5 && ps > AYA - 40) lorry();
       if (HL) {
         const gap = HL.s - ps, r = rel(c); if (gap < 90) HL.latT = clamp(q.lat, -3.6, 3.6); this.racerTick(HL, dt, HL.s > LAST - 20 ? 12 : gap < -4 ? 34 : gap > 130 ? 15 : 18, 4); if (gap < -12) talk('v', [['dolev', 'c8_7_xi', { radio: true }]]);
         if (HL.v > 5 && Math.random() < dt * 14) { const s = atL((Math.random() - 0.5) * 1.8, 0.06, -9.4); try { HLAKit.fx(this.scene).burst('spark', s[0], s[1], s[2], { n: 2, speed: 4 }); } catch (e) {} }

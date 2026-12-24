@@ -142,6 +142,17 @@
     if (be < 0) return null; _ra.e = be; _ra.p = bp; _ra.t = bt; _ra.d = bd; _ra.hw = bh; _ra.y = by; return _ra;
   }
   HIL.roadAt = roadAt;
+  // where the wall along side f (+1 right of the drawn direction) of road piece p stands: it leaves the mouth open wherever another road of the same height runs into it -> [[m0, m1] ...] metres along the piece (kept)
+  const _walls = new Map();
+  const wallAlong = HIL.wallAlong = (p, f) => {
+    const key = p * 2 + (f > 0 ? 1 : 0); let w = _walls.get(key); if (w) return w; w = []; _walls.set(key, w);
+    const R = D.R, G = R.G, px = R.px, e = R.pe[p], o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L = hyp(dx, dz); if (L < 0.1) return w;
+    const hw = R.w[e] * 0.125 + 0.3, nx = -dz / L * f * hw, nz = dx / L * f * hw, n = Math.max(1, Math.ceil(L)); let from = -1;
+    for (let i = 0; i <= n; i++) { const u = L * i / n, x = ax + dx / L * u + nx, z = az + dz / L * u + nz, y = ay + dy * u / L, ci = Math.floor((x - G.x0) / G.s), cj = Math.floor((z - G.z0) / G.s); let open = false, yy = 0;
+      if (ci >= 0 && cj >= 0 && ci < G.nx && cj < G.nz) { const c = cj * G.nx + ci; for (let k = G.st[c]; k < G.st[c + 1] && !open; k++) { const p2 = G.it[k], e2 = R.pe[p2]; if (p2 === p || R.cls[e2] > 8) continue; const q = p2 * 3, bx = px[q], bz = px[q + 2], ex = px[q + 3] - bx, ez = px[q + 5] - bz, l2 = ex * ex + ez * ez, t = l2 > 1e-6 ? clamp(((x - bx) * ex + (z - bz) * ez) / l2, 0, 1) : 0; if (hyp(bx + ex * t - x, bz + ez * t - z) < R.w[e2] * 0.125 + 0.15 && (yy = px[q + 1] + (px[q + 4] - px[q + 1]) * t - y) < 1.4 && yy > -2.4) open = true; } }
+      if (!open && from < 0) from = i === 0 ? 0 : u; if ((open || i === n) && from >= 0) { const to = open ? L * (i - 1) / n : L; if (to - from > 0.3) w.push([from, to]); from = -1; } }
+    return w;
+  };
 
   /* ---------------------------------------------------------------- terrain tiles: the height model carved to the roads */
   const tiles = new Map(); let tileTick = 0; const _tw = new Float32Array((TN + 1) * (TN + 1)), _tt = new Float32Array((TN + 1) * (TN + 1));
@@ -252,7 +263,7 @@
     { const R = D.R, G = R.G, px = R.px, ci = Math.floor((x - G.x0) / G.s), cj = Math.floor((z - G.z0) / G.s); if (ci >= 0 && cj >= 0 && ci < G.nx && cj < G.nz) { const c = cj * G.nx + ci;
         for (let k = G.st[c]; k < G.st[c + 1] && n < 380; k++) { const p = G.it[k], e = R.pe[p]; if (!(R.fl[e] & FL.bridge) || R.cls[e] > 8) continue; const o = p * 3, ax = px[o], az = px[o + 2], dx = px[o + 3] - ax, dz = px[o + 5] - az, L = hyp(dx, dz); if (L < 0.1) continue;
           const hw = R.w[e] * 0.125 + 0.35, s = clamp(((x - ax) * dx + (z - az) * dz) / L, 0, L), d = hyp(ax + dx / L * s - x, az + dz / L * s - z); if (d > hw + R2 + 0.6) continue; const yy = px[o + 1] + (px[o + 4] - px[o + 1]) * s / L, nx = -dz / L, nz = dx / L;
-          for (const f of [-1, 1]) for (let u = Math.max(0, s - R2 - 1); u <= Math.min(L, s + R2 + 1); u += 0.9) { let c2 = _pool[n]; if (!c2) c2 = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' }; const cx = ax + dx / L * u + nx * hw * f, cz = az + dz / L * u + nz * hw * f;
+          for (const f of [-1, 1]) for (const wl of wallAlong(p, f)) for (let u = Math.max(wl[0], s - R2 - 1); u <= Math.min(wl[1], s + R2 + 1); u += 0.9) { let c2 = _pool[n]; if (!c2) c2 = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' }; const cx = ax + dx / L * u + nx * hw * f, cz = az + dz / L * u + nz * hw * f;
             c2.minX = cx - 0.5; c2.maxX = cx + 0.5; c2.minZ = cz - 0.5; c2.maxZ = cz + 0.5; c2.y0 = yy - 0.6; c2.y1 = yy + 1.1; c2.kind = 'parapet'; out.push(c2); n++; } } } }
     // the middle of a roundabout
     const RB = D.R.rb; if (RB.length && HIL._rbg) { const l = HIL._rbg.get(tkey(Math.floor(x / 256), Math.floor(z / 256))); if (l) for (const i of l) { const cx = RB[i * 4], cy = RB[i * 4 + 1], cz = RB[i * 4 + 2], rr = HIL.rbIsland(i); if (rr < 1.2 || hyp(cx - x, cz - z) > rr + R2) continue;

@@ -144,7 +144,8 @@
       if (cls > 8) { if (!lod) { if (P.pc === undefined) { const lc = HIL.landAt(px[(R.p0[e] + (R.pn[e] >> 1)) * 3], px[(R.p0[e] + (R.pn[e] >> 1)) * 3 + 2]); P.pc = (lc === 6 || lc === 7 || lc === 11 || lc === 13 || lc === 14 || lc === 15) && !(P.fl & FL.unpaved) ? [2.47, 2.46, 2.43] : [2.4, 2.34, 2.24]; } band(road, P, i, t0, t1, -hw, hw, 0.03, P.pc, 1, ox, oz); } continue; }
       const dy = P.dy - (lod ? 0.05 : 0), k = P.tone, tone = (P.fl & FL.unpaved) || cls === 8 ? [2.42, 2.34, 2.22] : [1, 1, 1];
       band(road, P, i, t0, t1, -hw, hw, dy, tone, (P.fl & FL.unpaved) || cls === 8 ? 1 : k, ox, oz);
-      if (P.bridge) { for (const f of [-1, 1]) { side(road, P, i, t0, t1, f * (hw + 0.2), -0.9, 0.95, f, [2.55, 2.55, 2.52], 1, ox, oz, true); }
+      const walls = (f, fn, gap) => { const l = sl || 1; let u = t0; for (const w of HIL.wallAlong(p, f)) { const a = Math.max(t0, w[0] / l), b = Math.min(t1, w[1] / l > 0.999 ? 1 : w[1] / l); if (b - a < 1e-4) continue; if (gap && a > u + 1e-4) gap(u, a); fn(a, b); u = b; } if (gap && t1 > u + 1e-4) gap(u, t1); };
+      if (P.bridge) { for (const f of [-1, 1]) walls(f, (a, b) => side(road, P, i, a, b, f * (hw + 0.2), -0.9, 0.95, f, [2.55, 2.55, 2.52], 1, ox, oz, true), (a, b) => side(road, P, i, a, b, f * (hw + 0.2), -0.9, -0.03, f, [2.55, 2.55, 2.52], 1, ox, oz, true));
         lat(P, i, t0, -hw - 0.2, _a, ox, oz); lat(P, i, t0, hw + 0.2, _b, ox, oz); lat(P, i, t1, hw + 0.2, _c, ox, oz); lat(P, i, t1, -hw - 0.2, _d, ox, oz);
         upQuad(road, _d[0], _d[1] - 0.9, _d[2], _c[0], _c[1] - 0.9, _c[2], _b[0], _b[1] - 0.9, _b[2], _a[0], _a[1] - 0.9, _a[2], 2.35, 2.35, 2.33); const nn = road.nv - 4; for (let u = 0; u < 4; u++) road.v[(nn + u) * STR + 4] *= -1; const ii = road.ni - 6; for (let u = 0; u < 6; u += 3) { const sw = road.i[ii + u + 1]; road.i[ii + u + 1] = road.i[ii + u + 2]; road.i[ii + u + 2] = sw; }
         // the piers: every 24 m, where the deck is clear of the ground and no road runs under it
@@ -165,7 +166,7 @@
         band(pave, P, i, tt(a), tt(b), f * (hw + 0.16), f * (hw + sw), 0.15, PAVE, 0.94 + 0.1 * rnd(e, f, 2), ox, oz);
         side(pave, P, i, tt(a), tt(b), f * (hw + sw), -0.3, 0.15, f, PAVE, 0.8, ox, oz, false); }
       // the steel rail on the median side of a motorway carriageway
-      if (P.rail && !P.bridge) side(road, P, i, t0, t1, -(hw + 0.55), 0.42, 0.78, 1, [2.58, 2.6, 2.63], 1, ox, oz, true);
+      if (P.rail && !P.bridge) walls(-1, (a, b) => side(road, P, i, a, b, -(hw + 0.55), 0.42, 0.78, 1, [2.58, 2.6, 2.63], 1, ox, oz, true));
     }
     // the junctions: a patch of road over the meeting ends, the paved corners
     const seen = new Set(); for (const n of nodes) { if (seen.has(n)) continue; seen.add(n); const c = corner(n); if (!c.deg || c.top > 8) continue; const nx = R.nx[n * 3], ny = R.nx[n * 3 + 1], nz = R.nx[n * 3 + 2], r = c.maxHW, N = 14, k = TONE[Math.min(7, c.top)], dy = (8 - Math.min(8, c.top)) * 0.004 + 0.002 - (lod ? 0.05 : 0);

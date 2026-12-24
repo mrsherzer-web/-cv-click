@@ -126,11 +126,37 @@ ilPv = smoothstep( 0.68, 0.96, vSpl.w / ( vSpl.x + vSpl.y + vSpl.z + vSpl.w + 0.
 #endif
 diffuseColor.rgb *= ilS * uGain;
 `;
+  // the night: the nearest street lamps and the player's headlights light the ground and the walls inside the material itself (their places are uniforms: no light is ever added to the scene)
+  const lampN = () => ({ high: 10, med: 6, low: 3 })[V.q] || 6;
+  function night(m, key) {
+    const n = lampN(), b0 = m.onBeforeCompile; key = key || m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => { if (b0) b0.call(m, sh, r); sh.uniforms.ilLp = V.U.ilLp; sh.uniforms.ilHp = V.U.ilHp; sh.uniforms.ilHd = V.U.ilHd;
+      sh.vertexShader = 'varying vec3 vIlP;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vIlP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#include <project_vertex>');
+      sh.fragmentShader = 'varying vec3 vIlP; uniform vec4 ilLp[ ' + n + ' ]; uniform vec4 ilHp; uniform vec4 ilHd;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{ vec3 ilNw = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), ilLt = vec3( 0.0 );
+  for ( int i = 0; i < ` + n + `; i ++ ) { vec3 d = ilLp[ i ].xyz - vIlP; float r2 = dot( d, d ); if ( ilLp[ i ].w > 0.001 && r2 < 480.0 ) { float k = 1.0 - r2 / 480.0; ilLt += vec3( 1.0, 0.7, 0.4 ) * ( ilLp[ i ].w * k * k * ( 0.3 + 0.7 * max( dot( ilNw, d ) * inversesqrt( r2 + 0.01 ), 0.0 ) ) * 92.0 / ( r2 + 82.0 ) ); } }
+  if ( ilHp.w > 0.001 ) { vec3 d = vIlP - ilHp.xyz; float r = length( d ) + 0.01, c = dot( d, ilHd.xyz ) / r; ilLt += vec3( 1.0, 0.92, 0.78 ) * ( ilHp.w * smoothstep( 0.86, 0.985, c ) * ( 1.0 - smoothstep( 14.0, 62.0, r ) ) / ( 1.0 + r * r / 420.0 ) * ( 0.45 + 0.55 * max( - dot( ilNw, d ) / r, 0.0 ) ) ); }
+  reflectedLight.directDiffuse += diffuseColor.rgb * ilLt; }`); };
+    m.customProgramCacheKey = () => key + 'n' + n; return m;
+  }
+  const _lm = { t: 0, l: [], k: [] };
+  function nightTick(dt, cam) {
+    const U = V.U.ilLp.value, on = K.U.lamp.value, H0 = V.U.ilHp.value, H1 = V.U.ilHd.value;
+    // the headlights of the car being driven
+    let c = null; if (on > 0.02 && window.HRide && HRide.active && HIL.headOn !== false) { try { c = HRide.debug().car; } catch (e) { c = null; } } if (c && c.x === c.x) { const fx = Math.sin(c.h), fz = Math.cos(c.h), f = (c.L || 4.5) / 2 - 0.2; H0.set(c.x + fx * f, c.y + 0.75, c.z + fz * f, 1.9 * on); const l = hyp(1, 0.075); H1.set(fx / l, -0.075 / l, fz / l, 0); } else H0.w = 0;
+    if (on < 0.02 || !cam) { for (const v of U) v.w = 0; _lm.k.length = 0; return; }
+    _lm.t -= dt; if (_lm.t <= 0) { _lm.t = 0.16; const e = cam.matrixWorld.elements, fl = hyp(e[8], e[10]) || 1, x = cam.position.x - e[8] / fl * 26, z = cam.position.z - e[10] / fl * 26, L = _lm.l; L.length = 0; const kind = V.pools ? V.pools.lamp : -1;
+      for (const ch of V.c0.values()) { if (!ch.on || !ch.props || ch.ox > x + 115 || ch.ox + TS < x - 115 || ch.oz > z + 115 || ch.oz + TS < z - 115) continue; const p = ch.props; for (let i = 0; i < p.length; i += 7) if (p[i + 3] === kind) { const dx = p[i] - x, dz = p[i + 2] - z, d = dx * dx + dz * dz; if (d < 13225) L.push([d, p[i] + Math.sin(p[i + 5]) * 1.5, p[i + 1] + 7.4, p[i + 2] + Math.cos(p[i + 5]) * 1.5]); } }
+      L.sort((a, b) => a[0] - b[0]); if (L.length > U.length) L.length = U.length; const id = q => Math.round(q[1] * 4) + ':' + Math.round(q[3] * 4), want = new Map(L.map(q => [id(q), q]));
+      for (let i = 0; i < U.length; i++) { const k = _lm.k[i]; if (k && want.has(k.id)) { k.to = 1; want.delete(k.id); } else if (k) k.to = 0; }
+      for (let i = 0; i < U.length && want.size; i++) { if (_lm.k[i] && U[i].w > 0.02) continue; const [d, q] = want.entries().next().value; want.delete(d); _lm.k[i] = { id: d, to: 1 }; U[i].set(q[1], q[2], q[3], 0.001); } }
+    for (let i = 0; i < U.length; i++) { const k = _lm.k[i]; if (!k) { U[i].w = 0; continue; } const w = 1.35 * on * k.to; U[i].w += (w - U[i].w) * Math.min(1, dt * 7); if (!k.to && U[i].w < 0.02) { U[i].w = 0; _lm.k[i] = null; } }
+  }
   function terrMat(lod, s2) {
     const m = new T.MeshStandardMaterial({ vertexColors: lod < 2, roughness: 1, metalness: 0 }); m.defines = { LK_AP: '' }; m.defines['IL_L' + lod] = ''; if (s2) m.defines.IL_SAT2 = ''; if (V.q === 'low') m.defines.IL_LOW = ''; m.envMapIntensity = 0.55;
     m.onBeforeCompile = sh => { const u = sh.uniforms, U = V.U; for (const k of ['tSat', 'uExt', 'uL0', 'uL1', 'uDet', 'uGain', 'tChap', 'tGrass', 'tRock', 'tPav']) u[k] = U[k]; if (s2) { u.tSat2 = { value: s2.tex }; u.uSat2 = { value: s2.rect }; }
       sh.vertexShader = VS_PARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VS_MAIN); sh.fragmentShader = FS_PARS + sh.fragmentShader.replace('#include <map_fragment>', FS_MAIN); };
-    m.customProgramCacheKey = () => 'ilT' + lod + (s2 ? 's' : '') + V.q; V.matl.push(m); return m;
+    m.customProgramCacheKey = () => 'ilT' + lod + (s2 ? 's' : '') + V.q; if (lod < 2) night(m); V.matl.push(m); return m;
   }
   function terrMatFor(lod, x, z) { const rn = HIL.region(x, z), s2 = rn && V.sat2[rn] ? V.sat2[rn] : null, k = lod + (s2 ? rn : ''); return V.mats['t' + k] || (V.mats['t' + k] = terrMat(lod, s2)); }
   // roads: the kit's asphalt under vertex tones; a vertex colour past 2 is paint or concrete (its own colour, the asphalt's grain over it)
@@ -141,12 +167,12 @@ diffuseColor.rgb *= ilS * uGain;
       sh.vertexShader = 'varying vec3 vWp; uniform vec4 uL0;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 ilW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#ifdef IL_L1\n' + DROP1 + '#endif\nvWp = ilW;\n');
       sh.fragmentShader = 'varying vec3 vWp; uniform vec4 uL0; uniform float uMean;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#ifdef IL_L1\n' + CUT0 + '#endif\n#include <map_fragment>')
         .replace('#include <color_fragment>', '#ifdef USE_COLOR\nif ( vColor.r > 1.9 ) { float ilG = dot( diffuseColor.rgb, vec3( 0.3333 ) ) / uMean; diffuseColor.rgb = ( vColor.rgb - 2.0 ) * ( 0.72 + 0.28 * clamp( ilG, 0.0, 2.0 ) ); } else diffuseColor.rgb *= vColor;\n#endif'); };
-    m.customProgramCacheKey = () => 'ilR' + lod; V.matl.push(m); return m;
+    m.customProgramCacheKey = () => 'ilR' + lod; night(m); V.matl.push(m); return m;
   }
-  function paveMat() { const tx = canvasTex(256, 256); drawPave(tx.userData.ctx, 256); tx.repeat.set(0.5, 0.5); tx.needsUpdate = true; const m = new T.MeshStandardMaterial({ map: tx, roughness: 0.9, metalness: 0, vertexColors: true }); m.defines = { LK_AP: '' }; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -3; V.matl.push(m); return m; }
+  function paveMat() { const tx = canvasTex(256, 256); drawPave(tx.userData.ctx, 256); tx.repeat.set(0.5, 0.5); tx.needsUpdate = true; const m = new T.MeshStandardMaterial({ map: tx, roughness: 0.9, metalness: 0, vertexColors: true }); m.defines = { LK_AP: '' }; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -3; m.onBeforeCompile = null; night(m, 'ilP'); V.matl.push(m); return m; }
   const LAMP = sh => { sh.uniforms.lkLamp = K.U.lamp; sh.fragmentShader = 'uniform float lkLamp;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= lkLamp;'); };
   function wallMat() { const S = Q().atlas, LS = 512, a = canvasTex(S, S), l = canvasTex(LS, LS); drawWalls(a.userData.ctx, S, l.userData.ctx, LS); a.needsUpdate = l.needsUpdate = true;
-    const m = new T.MeshStandardMaterial({ map: a, emissiveMap: l, emissive: new T.Color(1.6, 1.5, 1.3), roughness: 0.9, metalness: 0, vertexColors: true }); m.defines = { LK_AP: '' }; m.onBeforeCompile = LAMP; m.customProgramCacheKey = () => 'ilW0'; V.matl.push(m); return m; }
+    const m = new T.MeshStandardMaterial({ map: a, emissiveMap: l, emissive: new T.Color(1.6, 1.5, 1.3), roughness: 0.9, metalness: 0, vertexColors: true }); m.defines = { LK_AP: '' }; m.onBeforeCompile = LAMP; m.customProgramCacheKey = () => 'ilW0'; night(m); V.matl.push(m); return m; }
   function farWallMat() { const a = canvasTex(256, 256), l = canvasTex(256, 256); drawFarWalls(a.userData.ctx, 256, l.userData.ctx); a.repeat.set(0.25, 0.25); l.repeat.set(0.25, 0.25); a.needsUpdate = l.needsUpdate = true;
     const m = new T.MeshStandardMaterial({ map: a, emissiveMap: l, emissive: new T.Color(1.6, 1.5, 1.3), roughness: 0.92, metalness: 0, vertexColors: true }); m.defines = { LK_AP: '' };
     m.onBeforeCompile = sh => { LAMP(sh); sh.uniforms.uL0 = V.U.uL0; sh.vertexShader = 'attribute vec2 aCen; uniform vec4 uL0;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec2 ilC = ( modelMatrix * vec4( aCen.x, 0.0, aCen.y, 1.0 ) ).xz; if ( ilC.x > uL0.x && ilC.x < uL0.z && ilC.y > uL0.y && ilC.y < uL0.w ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); }'); };
@@ -307,7 +333,8 @@ diffuseColor.rgb *= ilS * uGain;
     // the light a street lamp throws on the road (not on the low setting: it is a lot of blended area)
     if (V.pools.lamp >= 0 && V.q !== 'low' && K.mat.pool) { const g = new T.BufferGeometry(), Rr = 7.5, c = new T.Color('#ffd9a0').convertSRGBToLinear().multiplyScalar(0.55);
       g.setAttribute('position', new T.Float32BufferAttribute([-Rr, 0, -Rr, -Rr, 0, Rr, Rr, 0, Rr, Rr, 0, -Rr], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2)); g.setAttribute('color', new T.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-      const im = new T.InstancedMesh(g, ownMat(K.mat.pool), V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } V.near = null; buildNear(); }
+      const pm = K.mat.pool.clone(); pm.uniforms = Object.assign({}, K.mat.pool.uniforms); pm.polygonOffset = true; pm.polygonOffsetFactor = -5; pm.polygonOffsetUnits = -18; pm.vertexShader = pm.vertexShader.replace('p = instanceMatrix * p;', 'p = instanceMatrix * p; vC *= smoothstep( 62.0, 100.0, length( ( modelViewMatrix * vec4( instanceMatrix[ 3 ].xyz, 1.0 ) ).xyz ) );'); V.matl.push(pm);
+      const im = new T.InstancedMesh(g, pm, V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } V.near = null; buildNear(); }
   const _M = { m: null, q: null, s: null, p: null, c: null, up: null, q2: null, e: null };
   function fillTrees() {
     const P = V.pools; if (!P) return; if (!_M.m) { _M.m = new T.Matrix4(); _M.q = new T.Quaternion(); _M.s = new T.Vector3(); _M.p = new T.Vector3(); _M.c = new T.Color(); _M.up = new T.Vector3(0, 1, 0); _M.q2 = new T.Quaternion(); _M.e = new T.Euler(0, 0, 0, 'YXZ'); }
@@ -349,7 +376,7 @@ diffuseColor.rgb *= ilS * uGain;
     { const nd = V.near && cam ? hyp(cam.position.x - V.near.x, cam.position.z - V.near.z) : 0; if ((V.t - V.treeT > 0.3 && (V.treeDirty || (V.near && nd > V.near.r * 0.14))) || (V.near && nd > V.near.r)) fillTrees(); }
     if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
     if (HIL.plates && K.atlas) { const tx = K.atlas(); if (tx && tx.version !== V.plV) { HIL.plates(true); V.plV = tx.version; } }      // (the kit draws its sign sheet again when its pictures arrive)
-    seaAt(fx, fz);
+    seaAt(fx, fz); nightTick(dt, cam);
     if (V.tex.sea) { V.tex.sea.offset.x = (V.t * 0.004) % 1; V.tex.sea.offset.y = (V.t * 0.0017) % 1; }
     if (V.meanT >= 0) { V.meanT -= dt; if (V.meanT <= 0) { V.meanT = 1; try { const cv = V.mats.road0.map && V.mats.road0.map.userData && V.mats.road0.map.userData.cv; if (cv) { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 765, 2.2); s /= 64; if (s > 0.02) { V.U.uMean.value = s; V.meanT = -1; } } else V.meanT = -1; } catch (e) { V.meanT = -1; } } }
   }
@@ -382,7 +409,8 @@ diffuseColor.rgb *= ilS * uGain;
         HIL.pack ? HIL.pack('il_far').catch(() => null) : Promise.resolve(null), HIL.needRegion('road')]);
       P(0.4); V.tex = { sat, chap, grass, rock, pav, sea }; V.farPack = far; const E = D.idx.ext;
       V.U = { tSat: { value: sat }, uExt: { value: new T.Vector4(E[0], E[1], 1 / (E[2] - E[0]), 1 / (E[3] - E[1])) }, uL0: { value: new T.Vector4(1e9, 1e9, -1e9, -1e9) }, uL1: { value: new T.Vector4(1e9, 1e9, -1e9, -1e9) }, uDet: { value: new T.Vector3(30, 230, 1) }, uGain: { value: 1.5 },
-        tChap: { value: chap }, tGrass: { value: grass }, tRock: { value: rock }, tPav: { value: pav }, uMean: { value: 0.11 } };
+        tChap: { value: chap }, tGrass: { value: grass }, tRock: { value: rock }, tPav: { value: pav }, uMean: { value: 0.11 },
+        ilLp: { value: Array.from({ length: lampN() }, () => new T.Vector4(0, -999, 0, 0)) }, ilHp: { value: new T.Vector4(0, -999, 0, 0) }, ilHd: { value: new T.Vector4(0, 0, 1, 0) } };
       V.scene = new T.Scene(); V.scene.name = 'il-map'; V.mats = {}; V.mats.road0 = roadMat(0); V.mats.road1 = roadMat(1); V.mats.pave = paveMat(); V.mats.wall0 = wallMat(); V.mats.wall1 = farWallMat(); V.meanT = 0.5;
       await runGen(buildFar(), 9, p => P(0.4 + 0.25 * p)); buildTrees(); if (HIL.kitBuild) { try { HIL.kitBuild(V); } catch (e) { console.error('HIL kit', e); } }
       looks(); const look = V.look = K.look(V.scene, lookName(o.preset || 'golden'), { shadow: { size: 150, depth: 1800, height: 500 }, far: FAR }); V.preset = o.preset || 'golden';
