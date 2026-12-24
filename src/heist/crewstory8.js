@@ -355,6 +355,13 @@
     hour8() { return TIMES[this.il8().tm] || 'noon'; }
   });
 
+  // a finger that opens a window is still on the glass when the window appears: only a press that began inside the window counts
+  const panel0 = S.panel7; S.panel7 = function (o) {
+    const P = panel0.call(this, o); if (!P || !P.el || !((this.CH && this.CH.n === 8) || /c8-/.test(o.cls || ''))) return P;
+    let own = false; P.el.addEventListener('pointerdown', () => { own = true; }, true);
+    P.el.addEventListener('click', e => { if (e.detail && !own) { e.preventDefault(); e.stopPropagation(); } }, true); return P;
+  };
+
   // the round map while driving: Sunny's yellow S at the base (Los Angeles)
   if (window.HRide) { const prev = HRide.mapExtra; HRide.mapExtra = (g, v) => { if (prev) { try { prev(g, v); } catch (e) {} } const q = S.active && S.land !== 'il' && S.sunnyAt8 ? S.sunnyAt8() : null; if (!q) return; const dx = q.x - v.x, dz = q.z - v.z, R = v.sz / 2, k = v.k; let bx = (dx * v.ct - dz * v.st) * k, by = (dx * v.st + dz * v.ct) * k; const l = hyp(bx, by), m = R - 13; if (l > m) { bx *= m / l; by *= m / l; } bx += R; by += R; g.fillStyle = '#ffd23a'; g.strokeStyle = '#15120a'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 9, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#15120a'; g.font = '900 13px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('S', bx, by + 0.5); }; }
 })();
