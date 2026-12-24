@@ -2,7 +2,7 @@
    a lower body lofted through stations, a greenhouse of ruled surfaces with real pillars and glass, and lamps, grilles, plates, door
    lines and trims draped on the skin. They are registered with the kit (HLAKit.addVehicle), so paint, damage, lamps, wheels, seats
    and shadows work as on every kit car.
-   Kinds: il_sedan  il_cross  il_hatch  il_pickup  il_jeep  il_van  il_truck  il_bike
+   Kinds: il_sedan  il_cross  il_hatch  il_sport  il_pickup  il_jeep  il_van  il_truck  il_hauler (a box lorry open at the back)  il_bike
    HLAKit.ilStrip(THREE, kind, z0, z1, y0, y1, e, sx) -> BufferGeometry   a decal lying on a flank (u along it, v up)
    HLAKit.ilShape(kind) -> { xAt(z, y), yTop(z, x) }               the skin, for whoever wants to put something on it              */
 (function () {
@@ -224,8 +224,23 @@
     rear: [[[[0, 0.4], [0.95, 0.42], [0.95, 0.54], [0, 0.52]], 'mat', { n: 6, m: 1, e: 0.012 }], [[[0.86, 0.72], [0.96, 0.72], [0.96, 1.1], [0.86, 1.1]], 'red', { m: 3, e: 0.01 }], [[[0, 0.56], [0.004, 0.56], [0.004, 1.12], [0, 1.12]], 'line', { n: 1, m: 3, fine: true }]],
     side: [], plates: [[1, 0.49, 0.024], [-1, 0.6, 0.03]], hl: [[0.68, 0.76, 2.38, 0.2, 0.12]], tl: [[0.88, 0.9, -2.52, 0.1, 0.3]] });
 
+  // a low sports coupe
+  add('il_sport', { build: body, pl: 1, L: 4.44, W: 1.93, H: 1.2, wb: 2.62, wr: 0.335, ww: 0.26, tr: 1.66, cols: ['#c8a020', '#8e1420', '#e8eaec', '#101114', '#1a4a9a', '#c85a10', '#3f4a58'], pr: [0.1, 0.6], grime: 0.02, whl: { spokes: 10, rim: '#2b2e33' }, crease: 0.6,
+    st: [[-2.2, 0.68, 0.44, 0.83, 0.88], [-2.14, 0.82, 0.33, 0.915, 0.945], [-2.0, 0.9, 0.24, 0.94, 0.965], [-1.6, 0.955, 0.17, 0.935, 0.965], [-1.1, 0.96, 0.14, 0.895], [-0.4, 0.925, 0.13, 0.835], [0.3, 0.92, 0.13, 0.795], [0.95, 0.94, 0.13, 0.785, 0.83], [1.45, 0.945, 0.14, 0.75, 0.795], [1.85, 0.91, 0.16, 0.655, 0.705], [2.06, 0.84, 0.19, 0.57, 0.62], [2.18, 0.735, 0.225, 0.505, 0.55], [2.24, 0.58, 0.28, 0.44, 0.485]],
+    arch: [[-1.31, 0.388], [1.31, 0.388]],
+    gh: { fb: [0.84, 1.02], ft: [0.0, 0.11], rt: [-0.74, -0.82], rb: [-1.64, -1.78], y: [1.125, 1.155, 1.1], zp: -0.3, wt: 0.52, crown: 0.04, spoiler: 0.0, side: [[0.84, 0.0, 'p'], [0.72, -0.07, 'g'], [-0.52, -0.46, 'b'], [-0.62, -0.53, 'g'], [-0.98, -0.7, 'p'], [-1.64, -0.74]] },
+    seats: { driver: [0.37, 0.2, -0.28], passenger: [-0.37, 0.2, -0.28] }, dash: [1.4, 0.8, 0.72], floor: [0.16, -0.9, 0.8, 1.5], engine: [0, 0.55, -1.3, 1.2, 0.4, 0.8],
+    lines: [[[0.8, 0.3], [0.74, 0.78]], [[-0.62, 0.62], [-0.56, 0.835]], [[-0.62, 0.62], [-0.5, 0.26]], [[-0.5, 0.2], [0.8, 0.2]], [[0.62, 0.86], [0.5, 1.9], 1]],
+    handles: [[-0.36, 0.72]], mirror: [0.9, 0.86, 0.6],
+    front: [[[[0, 0.235], [0.36, 0.24], [0.4, 0.34], [0, 0.34]], 'black', { m: 2 }], [[[0.46, 0.25], [1.02, 0.285], [0.96, 0.41], [0.54, 0.375]], 'black', { n: 5, m: 2 }], [[[0.52, 0.5], [1.1, 0.565], [1.26, 0.635], [0.56, 0.548]], 'house', { n: 8, m: 2, e: 0.006 }], [[[0.62, 0.516], [0.78, 0.534], [0.79, 0.563], [0.63, 0.546]], 'dark', { fine: true, e: 0.009 }], [[[0.52, 0.494], [1.08, 0.556], [1.09, 0.566], [0.52, 0.504]], 'drl', { e: 0.009 }], [[[0, 0.2], [1.0, 0.22], [1.0, 0.236], [0, 0.216]], 'mat', dk]],
+    rear: [[[[0, 0.27], [0.86, 0.29], [0.8, 0.44], [0, 0.44]], 'black', { m: 2 }], [[[0.24, 0.745], [1.02, 0.735], [1.1, 0.79], [0.22, 0.795]], 'red', { n: 8, m: 2, e: 0.006 }], [[[0, 0.7], [1.02, 0.69], [1.02, 0.7], [0, 0.71]], 'line', { n: 7, fine: true }], [[[0.44, 0.31], [0.62, 0.31], [0.62, 0.39], [0.44, 0.39]], 'silver', { fine: true, e: 0.012 }], [[[0.66, 0.31], [0.78, 0.315], [0.78, 0.385], [0.66, 0.38]], 'dark', { fine: true, e: 0.01 }]],
+    side: [[[[-0.92, 0.165], [0.92, 0.165], [0.92, 0.215], [-0.92, 0.215]], 'mat', { n: 5, fine: true, e: 0.004 }]],
+    plates: [[1, 0.355, 0.024], [-1, 0.555, 0.022]], hl: [[0.74, 0.56, 2.05, 0.24, 0.05]], tl: [[0.68, 0.765, -2.13, 0.36, 0.05]] });
+
   // a box lorry
   add('il_truck', { build: lorry, L: 7.2, W: 2.36, H: 3.24, wb: 4.05, wr: 0.44, ww: 0.28, wwR: 0.5, tr: 1.94, cols: ['#e8eaec', '#dfe2e4', '#2a4a7a', '#8e1420'], pr: [0.4, 0.2], grime: 0.5, whl: { spokes: 8, rim: '#8b9095' }, arch: [], seats: { driver: [0.55, 1.18, 2.2], passenger: [-0.55, 1.18, 2.2] }, dash: [1.9, 1.62, 2.98], floor: [0.95, 1.6, 2.98, 2.0], engine: [0, 0.8, 2.6, 1.6, 0.6, 0.9] });
+  // the same lorry with a longer box, open at the back: a car goes in (the floor is 1 m up; the ramp is the scene's)
+  add('il_hauler', { build: lorry, open: 5.35, L: 9.0, W: 2.5, H: 3.5, wb: 5.2, wr: 0.44, ww: 0.28, wwR: 0.5, tr: 1.94, cols: ['#e8eaec'], pr: [0.4, 0.2], grime: 0.5, whl: { spokes: 8, rim: '#8b9095' }, arch: [], seats: { driver: [0.55, 1.18, 2.2], passenger: [-0.55, 1.18, 2.2] }, dash: [1.9, 1.62, 2.98], floor: [0.95, 1.6, 2.98, 2.0], engine: [0, 0.8, 2.6, 1.6, 0.6, 0.9] });
   function lorry(B) {
     const { d, g, gl, L, flat, PAINT, GLASS } = B, GLS = flat ? cls('#05070a', [0.05, 0.6, 0, 0]) : GLASS, zf = 3.42, zb = 1.72, w = 1.08; const paint = () => use(B, 'paint');
     // the cab: a box with a raked face
@@ -238,6 +253,9 @@
       g.col(BLK).rm(0.6, 0.2).box(sx * (w + 0.17), 1.62, zf - 0.16, 0.16, 0.46, 0.09).tube([[sx * w, 1.75, zf - 0.2], [sx * (w + 0.17), 1.8, zf - 0.16]], 0.018, 4, {}); g.col(HOUS).rm(0.07, 0.75, flat ? 2 : 0.05, 1).box(sx * 0.82, 0.78, zf - 0.02, 0.36, 0.17, 0.04); if (L) lens(L, 0, HEADC, sx * 0.82, 0.865, zf + 0.02, 0.3, 0.14, 1); });
     g.col(PLAS).rm(0.75, 0.1).box(0, 0.42, zf - 0.06, 2.2, 0.3, 0.22).col('#0c0d0e').box(0, 1.12, zf + 0.0, 1.5, 0.24, 0.02); if (L) pool(L, mul3(HEADC, 0.5), zf + 0.4, 15, 1.6);
     g.sign('plate1', [-0.262, 0.5, zf + 0.054], [0.262, 0.5, zf + 0.054], [0.262, 0.612, zf + 0.054], [-0.262, 0.612, zf + 0.054]);
+    // an open box: floor, walls, roof, a light on its ceiling (d.open: how far back it reaches)
+    if (d.open) { const zr = -d.open, zc = (1.5 + zr) / 2, Lb = 1.5 - zr; g.col('#141517').rm(0.7, 0.4); both(sx => { g.box(sx * 0.42, 0.62, zc, 0.12, 0.24, Lb); g.box(sx * 1.0, 0.5, 0.2, 0.08, 0.42, 2.4); }); g.col('#4a4d50').rm(0.8, 0.2).box(0, 0.9, zc, 2.46, 0.1, Lb); g.col('#e9ebec').rm(0.5, 0.1); both(sx => g.box(sx * 1.215, 1.0, zc, 0.05, 2.42, Lb)); g.box(0, 3.4, zc, 2.48, 0.06, Lb).box(0, 1.0, 1.47, 2.4, 2.4, 0.05); g.col('#b9bdc1').rm(0.4, 0.6); both(sx => { g.box(sx * 1.24, 0.9, zr + 0.03, 0.05, 2.56, 0.08); g.box(sx * 1.24, 0.92, zc, 0.03, 0.09, Lb).box(sx * 1.24, 3.38, zc, 0.03, 0.05, Lb); }); g.box(0, 3.4, zr + 0.03, 2.5, 0.08, 0.08);
+      g.col('#fff2d8').rm(0.3, 0, 2); for (const z of [0.2, -2.0, -4.2]) g.box(0, 3.33, z, 0.9, 0.03, 0.14); g.col('#1b1c1e').rm(0.6, 0.4).box(0, 0.5, zr + 0.1, 2.2, 0.12, 0.1); both(sx => { g.col(RED).rm(0.14, 0.25, flat ? 2 : 0, 1).box(sx * 1.0, 0.66, zr - 0.01, 0.34, 0.12, 0.05); if (L) lens(L, 1, TAILC, sx * 1.0, 0.72, zr - 0.04, 0.3, 0.1, -1); }); if (!flat) seatsGeo(g, d.seats, { dash: d.dash, floor: d.floor }); return; }
     // the frame and the box behind it
     g.col('#141517').rm(0.7, 0.4); both(sx => { g.box(sx * 0.42, 0.62, -0.6, 0.12, 0.24, 5.4); g.box(sx * 0.98, 0.5, 0.35, 0.08, 0.42, 2.2); g.box(sx * 0.9, 0.95, -2.02, 0.5, 0.03, 1.15); g.box(sx * 0.9, 0.36, -2.62, 0.5, 0.5, 0.02); });
     g.col('#e9ebec').rm(0.5, 0.1).box(0, 0.98, -1.08, 2.34, 2.24, 5.1); g.col('#b9bdc1').rm(0.4, 0.6); both(sx => { for (const z of [-3.63, 1.47]) g.box(sx * 1.17, 0.96, z, 0.04, 2.28, 0.05); g.box(sx * 1.17, 0.94, -1.08, 0.03, 0.09, 5.12).box(sx * 1.17, 3.18, -1.08, 0.03, 0.05, 5.12); });

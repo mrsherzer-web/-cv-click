@@ -122,7 +122,7 @@
     const three = () => { if (ph === 2 && B) return; ph = 2; this.cutLines(); this.skipFn = null; doorT = 1.9; doorA = 1.9; pairs[0].done = pairs[1].done = true; carry = null; cs.position.set(3.9, 0.02, 3.2); cs.rotation.set(0, 0.7, 0); this.toast2('c7_t_ctl', { n: this.nameOf('dolev') }, '#ffc94a'); this.obj('c8_o5', [{ t: 'c8_g_o1', done: true }, { t: 'c8_g_o2', done: true }, { t: 'c8_g_o3', cur: true }]); next({ hero: 'dolev', x: 5.6, z: 4.6, h: -2.4, hp: 100, foes: [{ id: 'kasman5', x: 3.6, z: 3.0, kind: 'thug' }, { id: 'kasman3', x: 1.0, z: 0.6, kind: 'quick', delay: 3.5 }] }, () => end()); };
     const end = () => {
       if (over) return; over = true; if (B) { B.end(); B = null; } this.winFn = out; this.cine(true); this.skipFn = out; this.put('dolev', 3.9, 0, 2.6, 0.2, 'carryBag'); carry = 'dolev'; this.put('gefen', 2.4, 0, 0.6, 0.7, 'idle'); this.put('nehorai', 1.2, 0, 1.4, 1.0, 'crossed'); this.put('erez', 0.6, 0, -0.6, 0.9, 'idle'); this.put('ido', 5.2, 0, 1.4, -0.9, 'idle'); pairs.length = 0; rest(['kasman1', 'kasman6']);
-      this.cam([2.3, 1.6, 4.9], [3.8, 1.3, 2.4], 44); this.camTo([2.1, 1.6, 4.7], [3.6, 1.3, 2.2], 40, 4); this.lines([0.5, ['dolev', 'c8_g_d2'], () => { this.cam([3.6, 1.65, -1.2], [1.4, 1.45, 0.6], 44); this.sfx('siren', { vol: 0.3 }); }, ['gefen', 'c8_g_g1'], ['erez', 'c8_g_e1'], out]);
+      this.cam([2.3, 1.6, 4.9], [3.8, 1.3, 2.4], 44); this.camTo([2.1, 1.6, 4.7], [3.6, 1.3, 2.2], 40, 4); this.lines([0.5, ['dolev', 'c8_g_d2'], () => { this.cam([3.6, 1.65, -1.2], [1.4, 1.45, 0.6], 44); this.siren8(0.12); }, ['gefen', 'c8_g_g1'], ['erez', 'c8_g_e1'], out]);
     };
     const out = () => { if (run !== this.run || this._gOut === run) return; this._gOut = run; this.skipFn = null; this.winFn = null; this.cutLines(); F.gar = 0; this.persist(); this.cut(() => this.go('h_run'), 0.5); };
     this.test = { one, two2, three, end, out, R, get B() { return B; } }; this.info = () => ({ ph }); this.fadeIn(0.6); if (ph === 1) { two2(); return; } if (ph >= 2) { three(); return; }
@@ -134,6 +134,8 @@
 
   /* ============================================================================================ out of Hadera: Castel's cars, then the police, then the fields */
   try { HIL.clear.push({ x: -3563, z: -7234, r: 24 }); } catch (e) {}
+  // a siren somewhere in the town, until the step ends
+  S.siren8 = function (v) { const q = x => { try { HAudio.siren(x); } catch (e) {} }; q(v); this.onLeave(() => q(0)); };
   // the map's camera starts at one metre: closer shots need a nearer near plane (useMap puts the map's own back)
   S.close8 = function (on) { const c = this.H.camera, W = this.world(), v = (W && W.view) || { near: 1, far: 72000 }; c.near = on ? 0.06 : v.near; c.far = on ? 24000 : v.far; c.updateProjectionMatrix(); };
   const DEND = 2350;                                       // how far along the tracks the chase ends (metres)
@@ -164,7 +166,7 @@
       tr.tick(dt, c); if (blk) blk.tick(dt, c); if (fr) { const gap = fr.s - ps; this.racerTick(fr, dt, fr.s > END + 24 ? 0 : gap > 6 ? clamp(Math.max(0, c.vf) + (52 - gap) * 0.4, 9, ps > DIRT ? 17 : 33) : clamp(c.vf - 2, 6, 22), 7); this.bump(c, fr, dt); }
       // who is behind: his cars first (four in all), then patrol cars, never more than three together
       spF -= dt; if (nF < 4 && spF <= 0 && foes().length < 2 && P.list().length < 3 && zone < 3) { spF = 7; P.add(nF % 2 ? 'il_sedan' : 'il_cross', nF ? 78 : 40); nF++; }
-      if (ps > 1150 && zone < 1) { zone = 1; P.stars = 2; this.sfx('siren', { vol: 0.5 }); talk('p', [['nehorai', 'c8_r_n1'], 0.4, ['gefen', 'c8_r_g1']]); } if (ps > 2700 && zone < 2) { zone = 2; P.stars = 3; } if (ps > 5600 && zone < 3) { zone = 3; P.stars = 4; nF = Math.max(nF, 4); }
+      if (ps > 1150 && zone < 1) { zone = 1; P.stars = 2; talk('p', [['nehorai', 'c8_r_n1'], 0.4, ['gefen', 'c8_r_g1']]); } if (ps > 2700 && zone < 2) { zone = 2; P.stars = 3; } if (ps > 5600 && zone < 3) { zone = 3; P.stars = 4; nF = Math.max(nF, 4); }
       spP -= dt; if (zone >= 1 && zone < 4 && !clean && spP <= 0 && cops().length < (zone > 1 ? 2 : 1) && P.list().length < 3) { spP = 6; const p = P.add('police', 84); if (p) { p.hp = 1e9; nP++; } }
       if (!said.a) talk('a', [0.8, ['erez', 'c8_r_e1']]);
       if (!blk && ps > 6100 && ps < 6900) { blk = block(7050); talk('b', [['ido', 'c8_r_i1']]); }

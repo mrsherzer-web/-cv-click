@@ -208,7 +208,7 @@
         for (const i of l) { const mx = (b.bb[i * 4] + b.bb[i * 4 + 2]) / 2, mz = (b.bb[i * 4 + 1] + b.bb[i * 4 + 3]) / 2; if (mx < ox || mx >= x1 || mz < oz || mz >= z1 || done.has(i)) continue; done.add(i); one(b, i, mx, mz); count++; } } }
     function one(b, i, cx, cz) {
       if (lod) { wall.xv[0] = cx - ox; wall.xv[1] = cz - oz; }
-      const n = b.bn[i], k0 = b.v0[i], bx = b.bo[i * 2], bz = b.bo[i * 2 + 1], kind = b.bk[i], form = b.bs ? b.bs[i] : 0, h = Math.max(2.4, b.bh[i] * 0.1), F = Math.max(1, b.bf[i] || Math.round(h / 3)), fh = h / F, base = HIL.baseOf(b, i), P = _poly; let area = 0, per = 0;
+      const n = b.bn[i], k0 = b.v0[i], bx = b.bo[i * 2], bz = b.bo[i * 2 + 1], kind = b.bk[i], form = b.bs ? b.bs[i] : 0, h = Math.max(2.4, b.bh[i] * 0.1), F = Math.max(1, b.bf[i] || Math.round(h / 3)), fh = h / F, base = HIL.baseOf(b, i), P = _poly, lf = HIL.liftOf(b, i); let area = 0, per = 0; if (lf && lf.gone) return;
       for (let k = 0; k < n; k++) { P[k * 2] = bx + b.bv[(k0 + k) * 2] * 0.05; P[k * 2 + 1] = bz + b.bv[(k0 + k) * 2 + 1] * 0.05; } for (let k = 0; k < n; k++) { const j = (k + 1) % n; area += P[k * 2] * P[j * 2 + 1] - P[j * 2] * P[k * 2 + 1]; }
       const sg = area >= 0 ? 1 : -1, r0 = rnd(Math.round(cx * 2), Math.round(cz * 2), 5), r1 = rnd(Math.round(cx * 2), Math.round(cz * 2), 6); area = Math.abs(area) / 2;
       // which rows of the picture, what colour
@@ -219,10 +219,12 @@
       // the walls
       let s = r1 * 8;
       for (let k = 0; k < n; k++) { const j = (k + 1) % n, ax = P[k * 2], az = P[k * 2 + 1], dx = P[j * 2] - ax, dz = P[j * 2 + 1] - az, L = hyp(dx, dz); if (L < 0.25) continue; const nx = dz / L * sg, nz = -dx / L * sg, lx0 = ax - ox, lz0 = az - oz, lx1 = lx0 + dx, lz1 = lz0 + dz;
-        wallQuad(wall, lx0, lz0, base - 3.2, base, lx1, lz1, base - 3.2, base, nx, nz, BLANK_U, BLANK_U, BLANK_V, BLANK_V, wc[0] * 0.62, wc[1] * 0.62, wc[2] * 0.62, false);
+        // over a covered road the building starts above it: a plain edge up to its next whole floor
+        if (lf) { const f0 = Math.ceil((lf.y - base) / fh - 0.05), yF = Math.min(base + h, Math.max(lf.y, base + f0 * fh)); wallQuad(wall, lx0, lz0, lf.y, yF, lx1, lz1, lf.y, yF, nx, nz, lod ? 0.5 : BLANK_U, lod ? 0.5 : BLANK_U, lod ? 0.02 : BLANK_V, lod ? 0.02 : BLANK_V, wc[0] * 0.8, wc[1] * 0.8, wc[2] * 0.8, false); if (yF >= base + h - 0.1) { s += L; per += L; continue; } if (lod) { wallQuad(wall, lx0, lz0, yF, base + h, lx1, lz1, yF, base + h, nx, nz, 0.5, 0.5, 0.02, 0.02, wc[0], wc[1], wc[2], false); s += L; continue; } }
+        else wallQuad(wall, lx0, lz0, base - 3.2, base, lx1, lz1, base - 3.2, base, nx, nz, BLANK_U, BLANK_U, BLANK_V, BLANK_V, wc[0] * 0.62, wc[1] * 0.62, wc[2] * 0.62, false);
         if (lod) { const u0 = Math.round(s / 4), nb = Math.max(1, Math.round(L / 4)); if (bare || L < 2.6) wallQuad(wall, lx0, lz0, base, base + h, lx1, lz1, base, base + h, nx, nz, 0.5, 0.5, 0.02, 0.02, wc[0], wc[1], wc[2], false); else wallQuad(wall, lx0, lz0, base, base + h, lx1, lz1, base, base + h, nx, nz, u0, u0 + nb, shed ? 0.05 : 0, shed ? 0.05 : F, wc[0], wc[1], wc[2], false); s += L; continue; }
         const nb = Math.max(1, Math.round(L / (shed ? 6 : 4))), blank = bare || L < 2.6, k1 = Math.floor(rnd(k, Math.round(cx), Math.round(cz)) * 7), u0 = blank ? 7.1 / 8 : (nb > 7 ? 0 : Math.min(k1, 7 - nb) / 8), u1 = blank ? 7.9 / 8 : u0 + nb / 8;
-        for (let f = 0; f < F; f++) { const row = f === 0 ? rG : rU, shedRow = row === ROW.SH, v0 = 1 - (row + 1) / 8 + (shedRow ? 0.0635 : 0.003), v1 = 1 - row / 8 - 0.003; wallQuad(wall, lx0, lz0, base + f * fh, base + (f + 1) * fh, lx1, lz1, base + f * fh, base + (f + 1) * fh, nx, nz, u0, u1, v0, v1, wc[0], wc[1], wc[2], false); }
+        for (let f = lf ? Math.max(0, Math.ceil((lf.y - base) / fh - 0.05)) : 0; f < F; f++) { const row = f === 0 ? rG : rU, shedRow = row === ROW.SH, v0 = 1 - (row + 1) / 8 + (shedRow ? 0.0635 : 0.003), v1 = 1 - row / 8 - 0.003; wallQuad(wall, lx0, lz0, base + f * fh, base + (f + 1) * fh, lx1, lz1, base + f * fh, base + (f + 1) * fh, nx, nz, u0, u1, v0, v1, wc[0], wc[1], wc[2], false); }
         s += L; per += L; }
       // the roof
       const top = base + h; let hip = null;
@@ -245,6 +247,10 @@
         for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b2 = tri[t + 1], c = tri[t + 2], up = (P[b2 * 2 + 1] - P[a * 2 + 1]) * (P[c * 2] - P[a * 2]) - (P[b2 * 2] - P[a * 2]) * (P[c * 2 + 1] - P[a * 2 + 1]) > 0; if (up) wall.tri(base0 + a, base0 + b2, base0 + c); else wall.tri(base0 + a, base0 + c, base0 + b2); }
         if (!lod && kind !== 0 && kind !== 6 && kind !== 9 && kind !== 10) roofPlant(b, i, cx, cz, top, kind, form, F, area, r0, r1); }
       if (kind === 11) mosque(cx - ox, cz - oz, top, base, h, Math.sqrt(area), r0);
+      // the underside and the pillars of a building over a covered road
+      if (lf && !lod) { const tri = ears(P, n), b0 = wall.nv; for (let k = 0; k < n; k++) wall.vert(P[k * 2] - ox, lf.y, P[k * 2 + 1] - oz, 0, -1, 0, BLANK_U, BLANK_V, 0.42, 0.42, 0.44);
+        for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b2 = tri[t + 1], c = tri[t + 2], up = (P[b2 * 2 + 1] - P[a * 2 + 1]) * (P[c * 2] - P[a * 2]) - (P[b2 * 2] - P[a * 2]) * (P[c * 2 + 1] - P[a * 2 + 1]) > 0; if (up) wall.tri(b0 + a, b0 + c, b0 + b2); else wall.tri(b0 + a, b0 + b2, b0 + c); }
+        for (const p of lf.cols) { const x = p[0] - ox, z = p[1] - oz, lo = HIL.ground(p[0], p[1]) - 0.6, q = 0.36, c = 0.62; wallQuad(wall, x - q, z - q, lo, lf.y, x + q, z - q, lo, lf.y, 0, -1, BLANK_U, BLANK_U, BLANK_V, BLANK_V, c, c, c, false); wallQuad(wall, x + q, z - q, lo, lf.y, x + q, z + q, lo, lf.y, 1, 0, BLANK_U, BLANK_U, BLANK_V, BLANK_V, c, c, c, false); wallQuad(wall, x + q, z + q, lo, lf.y, x - q, z + q, lo, lf.y, 0, 1, BLANK_U, BLANK_U, BLANK_V, BLANK_V, c, c, c, false); wallQuad(wall, x - q, z + q, lo, lf.y, x - q, z - q, lo, lf.y, -1, 0, BLANK_U, BLANK_U, BLANK_V, BLANK_V, c, c, c, false); } }
     }
     function box(x, y, z, sx, sy, sz, c, ang) { const ca = Math.cos(ang || 0), sa = Math.sin(ang || 0), hx = sx / 2, hz = sz / 2, cs = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(p => [x + p[0] * ca - p[1] * sa, z + p[0] * sa + p[1] * ca]);
       for (let k = 0; k < 4; k++) { const a = cs[k], b2 = cs[(k + 1) % 4], dx = b2[0] - a[0], dz = b2[1] - a[1], L = hyp(dx, dz) || 1; wallQuad(wall, a[0], a[1], y, y + sy, b2[0], b2[1], y, y + sy, dz / L, -dx / L, BU, BU, BV, BV, c[0] * 0.9, c[1] * 0.9, c[2] * 0.9, false); }

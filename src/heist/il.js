@@ -198,7 +198,7 @@
       for (let i = 0; i < n; i++) { const ox = A.bo[i * 2], oz = A.bo[i * 2 + 1]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = v0[i]; k < v0[i + 1]; k++) { const x = ox + A.bv[k * 2] * 0.05, z = oz + A.bv[k * 2 + 1] * 0.05; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
         bb[i * 4] = x0; bb[i * 4 + 1] = z0; bb[i * 4 + 2] = x1; bb[i * 4 + 3] = z1;
         for (let cj = Math.floor(z0 / 64); cj <= Math.floor(z1 / 64); cj++) for (let ci = Math.floor(x0 / 64); ci <= Math.floor(x1 / 64); ci++) { const key = tkey(ci, cj); let l = grid.get(key); if (!l) grid.set(key, l = []); l.push(i); } }
-      Object.assign(b, { ok: true, n, kinds: pk.meta.kinds, forms: pk.meta.forms || null, bo: A.bo, bn: A.bn, bh: A.bh, bk: A.bk, bf: A.bf, bs: A.bs || null, bv: A.bv, v0, bb, grid, base: new Float32Array(n).fill(NaN), est: pk.meta.estimated }); return b; })
+      Object.assign(b, { ok: true, n, kinds: pk.meta.kinds, forms: pk.meta.forms || null, bo: A.bo, bn: A.bn, bh: A.bh, bk: A.bk, bf: A.bf, bs: A.bs || null, bv: A.bv, v0, bb, grid, base: new Float32Array(n).fill(NaN), est: pk.meta.estimated }); b.lift = liftsOf(b); return b; })
       .catch(e => { console.error(e); b.failed = true; return b; });
     return b.ready;
   };
@@ -211,13 +211,36 @@
     y = b.base[i] = Math.min(hi, lo + 2.4) + 0.15; return y;
   }
   HIL.baseOf = baseOf;
+  // point in the footprint of building i
+  function inFoot(b, i, x, z) {
+    if (x < b.bb[i * 4] || x > b.bb[i * 4 + 2] || z < b.bb[i * 4 + 1] || z > b.bb[i * 4 + 3]) return false; const ox = b.bo[i * 2], oz = b.bo[i * 2 + 1], k0 = b.v0[i], k1 = b.v0[i + 1]; let inside = false;
+    for (let k = k0, j = k1 - 1; k < k1; j = k++) { const xi = ox + b.bv[k * 2] * 0.05, zi = oz + b.bv[k * 2 + 1] * 0.05, xj = ox + b.bv[j * 2] * 0.05, zj = oz + b.bv[j * 2 + 1] * 0.05; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside;
+  }
+  // buildings over a covered road (a square on pillars, a passage under a tower): they begin above the road, on pillars -> Map(i -> { y the underside, ux, uz the road's direction })
+  function liftsOf(b) {
+    const R = D.R, out = new Map(); if (!R || !R.fl) return out;
+    for (let e = 0; e < R.nE; e++) { if (!(R.fl[e] & FL.tunnel) || R.cls[e] > 7) continue; const hw = R.w[e] * 0.125 + 0.4;
+      for (let k = R.p0[e]; k < R.p0[e] + R.pn[e] - 1; k++) { const px = R.px, ax = px[k * 3], ay = px[k * 3 + 1], az = px[k * 3 + 2], dx = px[k * 3 + 3] - ax, dy = px[k * 3 + 4] - ay, dz = px[k * 3 + 5] - az, L = hyp(dx, dz); if (L < 0.2) continue;
+        for (let s = 0; s <= L; s += 3) for (const f of [-1, 0, 1]) { const x = ax + dx * s / L - dz / L * hw * f, z = az + dz * s / L + dx / L * hw * f, l = b.grid.get(tkey(Math.floor(x / 64), Math.floor(z / 64))); if (!l) continue;
+          for (const i of l) { if (!inFoot(b, i, x, z)) continue; const y = ay + dy * s / L + 5.1, q = out.get(i); if (!q) out.set(i, { y, ux: dx / L, uz: dz / L, cols: null, gone: undefined }); else if (y > q.y) q.y = y; } } } }
+    return out;
+  }
+  // -> null, or the lift of building i ({ y, gone: nothing of it is left above the road, cols: [[x, z] ...] its pillars })
+  const liftOf = HIL.liftOf = (b, i) => {
+    const q = b.lift && b.lift.size ? b.lift.get(i) : null; if (!q) return null; if (q.gone !== undefined) return q;
+    q.gone = baseOf(b, i) + b.bh[i] * 0.1 < q.y + 1.2; q.cols = []; if (q.gone) return q;
+    const x0 = b.bb[i * 4], z0 = b.bb[i * 4 + 1], x1 = b.bb[i * 4 + 2], z1 = b.bb[i * 4 + 3], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = hyp(x1 - x0, z1 - z0) / 2, n = Math.ceil(r / 8.5);
+    for (let a = -n; a <= n; a++) for (let c = -n; c <= n; c++) { const x = cx + (q.ux * a - q.uz * c) * 8.5, z = cz + (q.uz * a + q.ux * c) * 8.5; let ok = !roadAt(x, z, NaN, 1.1, false); for (let u = 0; u < 4 && ok; u++) ok = inFoot(b, i, x + [0.9, -0.9, 0, 0][u], z + [0, 0, 0.9, -0.9][u]); if (ok && q.cols.length < 60) q.cols.push([x, z]); }
+    return q;
+  };
   const _pk = [], _pool = []; let _bq = 0;
   function solids(x, z, r, out) {
     out.length = 0; let n = 0; const R2 = r + 0.7;
     for (const b of packsAt(x, z, _pk)) { if (!b.seen) b.seen = new Uint32Array(b.n); const q = ++_bq;
       for (let cj = Math.floor((z - R2) / 64); cj <= Math.floor((z + R2) / 64); cj++) for (let ci = Math.floor((x - R2) / 64); ci <= Math.floor((x + R2) / 64); ci++) { const l = b.grid.get(tkey(ci, cj)); if (!l) continue;
         for (let a = 0; a < l.length; a++) { const i = l[a]; if (b.seen[i] === q) continue; b.seen[i] = q; if (x + R2 < b.bb[i * 4] || x - R2 > b.bb[i * 4 + 2] || z + R2 < b.bb[i * 4 + 1] || z - R2 > b.bb[i * 4 + 3]) continue;
-          const ox = b.bo[i * 2], oz = b.bo[i * 2 + 1], k0 = b.v0[i], k1 = b.v0[i + 1], y0 = baseOf(b, i) - 3, y1 = baseOf(b, i) + b.bh[i] * 0.1;
+          const lf = liftOf(b, i); if (lf) { if (lf.gone) continue; for (const p of lf.cols) { if (Math.abs(p[0] - x) > R2 + 0.5 || Math.abs(p[1] - z) > R2 + 0.5 || n > 390) continue; let c = _pool[n]; if (!c) c = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' }; c.minX = p[0] - 0.4; c.maxX = p[0] + 0.4; c.minZ = p[1] - 0.4; c.maxZ = p[1] + 0.4; c.y0 = lf.y - 14; c.y1 = lf.y; c.kind = 'building'; out.push(c); n++; } }
+          const ox = b.bo[i * 2], oz = b.bo[i * 2 + 1], k0 = b.v0[i], k1 = b.v0[i + 1], y0 = lf ? lf.y - 0.2 : baseOf(b, i) - 3, y1 = baseOf(b, i) + b.bh[i] * 0.1;
           for (let k = k0; k < k1; k++) { const k2 = k + 1 < k1 ? k + 1 : k0, ax = ox + b.bv[k * 2] * 0.05, az = oz + b.bv[k * 2 + 1] * 0.05, dx = ox + b.bv[k2 * 2] * 0.05 - ax, dz = oz + b.bv[k2 * 2 + 1] * 0.05 - az, L = hyp(dx, dz); if (L < 0.05) continue;
             const s = clamp(((x - ax) * dx + (z - az) * dz) / L, 0, L), d = hyp(ax + dx / L * s - x, az + dz / L * s - z); if (d > R2) continue;
             // the stretch of this wall within reach, as boxes of 0.9 m
@@ -239,8 +262,12 @@
   }
   HIL.solids = solids;
   // the island in the middle of roundabout i: its radius (the ring's centre line radius less half the ring and a gutter)
-  HIL.rbIsland = i => { const R = D.R; if (!R.rbw) { R.rbw = new Float32Array(R.rb.length / 4).fill(7); for (let e = 0; e < R.nE; e++) if (R.rbi[e]) R.rbw[R.rbi[e] - 1] = R.w[e] * 0.25; }
-    return R.rb[i * 4 + 3] - R.rbw[i] / 2 - 0.3; };
+  // the island's radius: inside the nearest stretch of the ring. A one-way loop round a block is marked as a roundabout in some places: no circle, so no island (0)
+  HIL.rbIsland = i => { const R = D.R; if (!R.rbw) { const n = R.rb.length / 4, px = R.px; R.rbw = new Float32Array(n).fill(7); R.rbd = new Float32Array(n).fill(1e9);
+      for (let e = 0; e < R.nE; e++) { const k = R.rbi[e] - 1; if (k < 0) continue; R.rbw[k] = R.w[e] * 0.25; const cx = R.rb[k * 4], cz = R.rb[k * 4 + 2]; for (let q = R.p0[e]; q < R.p0[e] + R.pn[e] - 1; q++) { const ax = px[q * 3] - cx, az = px[q * 3 + 2] - cz, dx = px[q * 3 + 3] - cx - ax, dz = px[q * 3 + 5] - cz - az, L2 = dx * dx + dz * dz, u = L2 > 0 ? clamp(-(ax * dx + az * dz) / L2, 0, 1) : 0, d = hyp(ax + dx * u, az + dz * u); if (d < R.rbd[k]) R.rbd[k] = d; } } }
+    const rr = R.rb[i * 4 + 3], d = R.rbd[i]; if (d < 1e8 && rr > 10 && d < rr * 0.8) {   // out of round: an oval roundabout, or a loop round a block? houses inside tell
+      if (!R.rbh) R.rbh = new Int8Array(R.rb.length / 4); if (!R.rbh[i]) { const cx = R.rb[i * 4], cz = R.rb[i * 4 + 2], pk = packsAt(cx, cz, []); if (!pk.length || (regionOf(cx, cz) && !D.B[regionOf(cx, cz)].ok)) return 0; let h = rr > 28 ? 1 : 0; for (let u = 0; u < 17 && !h; u++) { const q = u ? d * (u > 8 ? 0.8 : 0.45) : 0, an = u * 0.785, y = roofAt(cx + Math.cos(an) * q, cz + Math.sin(an) * q); if (y === y) h = 1; } R.rbh[i] = h ? 2 : 1; } if (R.rbh[i] === 2) return 0; }
+    return Math.min(rr, d * 1.03) - R.rbw[i] / 2 - 0.3; };
   function rbGrid() { const RB = D.R.rb, g = HIL._rbg = new Map(); for (let i = 0; i < RB.length / 4; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = tkey(Math.floor(RB[i * 4] / 256) + a, Math.floor(RB[i * 4 + 2] / 256) + b); let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); } }
   // is a point inside a building? -> the height of its roof, or NaN
   /* what the story itself puts on the map - a fictional house on an open plot, the opening of a lookout. extra: boxes that stop cars and walkers
@@ -255,7 +282,7 @@
       for (let a = 0; a < l.length; a++) { const i = l[a]; if (x < b.bb[i * 4] || x > b.bb[i * 4 + 2] || z < b.bb[i * 4 + 1] || z > b.bb[i * 4 + 3]) continue;
         const ox = b.bo[i * 2], oz = b.bo[i * 2 + 1], k0 = b.v0[i], k1 = b.v0[i + 1]; let inside = false;
         for (let k = k0, j = k1 - 1; k < k1; j = k++) { const xi = ox + b.bv[k * 2] * 0.05, zi = oz + b.bv[k * 2 + 1] * 0.05, xj = ox + b.bv[j * 2] * 0.05, zj = oz + b.bv[j * 2 + 1] * 0.05; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; }
-        if (inside) return baseOf(b, i) + b.bh[i] * 0.1; } }
+        if (inside && !(b.lift.size && b.lift.has(i))) return baseOf(b, i) + b.bh[i] * 0.1; } }
     return NaN;
   }
   HIL.roofAt = roofAt;
