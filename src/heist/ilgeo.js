@@ -63,7 +63,7 @@
   };
 
   /* ---------------------------------------------------------------- roads */
-  const TONE = [0.6, 0.64, 0.68, 0.72, 0.77, 0.83, 0.9, 0.86], WHITE = [2.82, 2.82, 2.78], YELLOW = [2.85, 2.62, 2.08], KERB = [2.6, 2.59, 2.56], RED = [2.72, 2.12, 2.1], BLUE = [2.12, 2.3, 2.78], BLACK = [2.06, 2.06, 2.06], GREEN = [2.2, 2.33, 2.12], PAVE = [1, 0.98, 0.94];
+  const TONE = [0.6, 0.64, 0.68, 0.72, 0.77, 0.83, 0.9, 0.86], WHITE = [2.82, 2.82, 2.78], YELLOW = [2.85, 2.62, 2.08], KERB = [2.6, 2.59, 2.56], RED = [2.72, 2.12, 2.1], BLUE = [2.12, 2.3, 2.78], BLACK = [2.06, 2.06, 2.06], GREEN = [2.078, 2.112, 2.036], PAVE = [1, 0.98, 0.94];
   const preps = new Map(), corners = new Map();
   // the height of edge e at s metres from its start
   function yAt(e, s) { const R = D.R, px = R.px, a = R.p0[e], n = R.pn[e]; let acc = 0; for (let i = 0; i < n - 1; i++) { const o = (a + i) * 3, l = hyp(px[o + 3] - px[o], px[o + 5] - px[o + 2]); if (s <= acc + l || i === n - 2) { const t = l > 1e-6 ? clamp((s - acc) / l, 0, 1) : 0; return px[o + 1] + (px[o + 4] - px[o + 1]) * t; } acc += l; } return px[a * 3 + 1]; }
@@ -184,7 +184,7 @@
           const top = road.vert(cx - ox, cy + 0.15 + Math.min(1.1, rr * 0.14), cz - oz, 0, 1, 0, 0, 0, GREEN[0], GREEN[1], GREEN[2]); let pv = -1, f0 = -1;
           for (let u = 0; u <= N; u++) { const an = u / N * 2 * PI, ux = Math.cos(an), uz = Math.sin(an), odd = u & 1, kc = odd ? WHITE : BLACK, x = cx + ux * rr - ox, z = cz + uz * rr - oz, x2 = cx + Math.cos(an + 2 * PI / N) * rr - ox, z2 = cz + Math.sin(an + 2 * PI / N) * rr - oz;
             if (u < N) { wallQuad(road, x, z, yr[u] - 0.05, yr[u] + 0.2, x2, z2, yr[u + 1] - 0.05, yr[u + 1] + 0.2, ux, uz, 0, 1, 0, 1, kc[0], kc[1], kc[2], false); }
-            const v = road.vert(cx + ux * (rr - 0.1) - ox, yr[u] + 0.2, cz + uz * (rr - 0.1) - oz, ux * 0.3, 0.95, uz * 0.3, ux * rr, uz * rr, GREEN[0], GREEN[1], GREEN[2]); if (pv >= 0) road.tri(top, v, pv); else f0 = v; pv = v; } } }
+            const v = road.vert(cx + ux * (rr - 0.1) - ox, yr[u] + 0.2, cz + uz * (rr - 0.1) - oz, ux * 0.3, 0.95, uz * 0.3, ux * rr, uz * rr, 2 + 0.1 * (0.7 + 0.5 * rnd(u, Math.round(cx), 5)), 2 + 0.122 * (0.75 + 0.4 * rnd(u, Math.round(cz), 6)), 2.045); if (pv >= 0) road.tri(top, v, pv); else f0 = v; pv = v; } } }
     return { road, pave };
   };
 
