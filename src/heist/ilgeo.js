@@ -51,7 +51,8 @@
       if (lod && (lc === 4 || lc === 5) && wt[o] < 0.02) { y += (lc === 4 ? 5.5 : 2.2) * (0.6 + 0.8 * rnd(Math.round(x / cell), Math.round(z / cell), 7)); tint *= lc === 4 ? 0.8 : 0.9; }
       pos[k * 3] = i * cell; pos[k * 3 + 1] = y; pos[k * 3 + 2] = j * cell;
       const gx = hh[o + 1] - hh[o - 1], gz = hh[o + m] - hh[o - m], l = 1 / hyp(gx, 2 * cell, gz); nrm[k * 3] = -gx * l; nrm[k * 3 + 1] = 2 * cell * l; nrm[k * 3 + 2] = -gz * l;
-      const s = SPL[lc]; spl[k * 4] = s[0] * 255; spl[k * 4 + 1] = s[1] * 255; spl[k * 4 + 2] = s[2] * 255; spl[k * 4 + 3] = s[3] * 255;
+      const s = SPL[lc], dry = 255 * (1 - HIL.wetK(x, z)); spl[k * 4] = s[0] * dry; spl[k * 4 + 1] = s[1] * dry; spl[k * 4 + 2] = s[2] * dry; spl[k * 4 + 3] = s[3] * dry;   // no weight at all = water
+     
       const c = Math.min(255, 200 * tint * (0.94 + 0.12 * rnd(Math.round(x / 4), Math.round(z / 4), 3))); col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = c; }
     let q = 0; for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const o = j * n + i; idx[q++] = o; idx[q++] = o + n; idx[q++] = o + 1; idx[q++] = o + n + 1; idx[q++] = o + 1; idx[q++] = o + n; }
     // the skirt: a copy of each rim vertex, lower

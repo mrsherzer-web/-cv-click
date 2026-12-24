@@ -163,7 +163,7 @@
   const _br = [];
   function carve(x0, z0, cell, n, h, maxCls, wOut) {
     const R = D.R, G = R.G, px = R.px, pe = R.pe, W = wOut || (n * n <= _tw.length ? _tw : new Float32Array(n * n)), T = n * n <= _tt.length ? _tt : new Float32Array(n * n), span = (n - 1) * cell;
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (y < 0.6 && landFar(x, z) === SEA) y = Math.min(y, 0) - 2.5; h[k] = y; W[k] = 0; }
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (y < 0.6 && landFar(x, z) === SEA) y = Math.min(y, 0) - 2.5; h[k] = wetH(x, z, y); W[k] = 0; }
     let nb = _br.length = 0; const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * G.nx + ci;
       for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls) continue; if (R.fl[e] & FL.bridge) { nb = _br.push(p); continue; }
@@ -200,6 +200,17 @@
     return terrainH(x, z);
   }
   HIL.ground = ground;
+  // how much of the ground here is a pond or a river (0..1, from the 10 m class cells, smoothed): the drawn bank is where it passes one half
+  HIL.wetK = (x, z) => { for (const r of D.regs) { const b = r.box; if (x < b[0] || x >= b[2] || z < b[1] || z >= b[3]) continue; const L = D.land.reg[r.name], u = (x - L.x0) / L.cell - 0.5, v = (z - L.z0) / L.cell - 0.5, i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, w = (a, c) => a >= 0 && c >= 0 && a < L.nx && c < L.nz && L.g[c * L.nx + a] === 8 ? 1 : 0;
+      const a = w(i, j), b1 = w(i + 1, j), c = w(i, j + 1), d = w(i + 1, j + 1); return a + b1 + c + d === 0 ? 0 : (a * (1 - fx) + b1 * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz; } return landAt(x, z) === 8 ? 1 : 0; };
+  // the level a pond or a river lies at: the lowest ground of its own cells within 40 m, smoothed (the height model has the trees of the banks in it)
+  function wetLev(L) { const g = L.g, nx = L.nx, nz = L.nz, W = L.wl = new Map(), raw = new Map(), pick = (M, i, j, r, f) => { for (let b = Math.max(0, j - r); b <= Math.min(nz - 1, j + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(nx - 1, i + r); a++) { const v = M.get(b * nx + a); if (v !== undefined) f(v); } };
+    for (let k = 0; k < g.length; k++) if (g[k] === 8) raw.set(k, demH(L.x0 + (k % nx + 0.5) * L.cell, L.z0 + (Math.floor(k / nx) + 0.5) * L.cell));
+    const low = new Map(); for (const k of raw.keys()) { let m = 1e9; pick(raw, k % nx, Math.floor(k / nx), 4, v => { if (v < m) m = v; }); low.set(k, m); }
+    for (const k of low.keys()) { let s = 0, n = 0; pick(low, k % nx, Math.floor(k / nx), 3, v => { s += v; n++; }); W.set(k, Math.max(-0.3, s / n - 0.35)); } return W; }
+  function wetH(x, z, y) { const w = HIL.wetK(x, z); if (w <= 0.02) return y; for (const r of D.regs) { const b = r.box; if (x < b[0] || x >= b[2] || z < b[1] || z >= b[3]) continue; const L = D.land.reg[r.name], W = L.wl || wetLev(L), i = Math.floor((x - L.x0) / L.cell - 0.5), j = Math.floor((z - L.z0) / L.cell - 0.5); let s = 0, n = 0; for (let b2 = 0; b2 < 2; b2++) for (let a = 0; a < 2; a++) { const v = W.get((j + b2) * L.nx + i + a); if (v !== undefined) { s += v; n++; } } if (n) return y + (s / n - y) * sstep(0.06, 0.52, w); } return y; }
+  // is this too deep to walk or drive: the sea past the knees, a pond, a river. A road or a bridge over it (y = the height of whoever asks) is dry
+  HIL.wet = (x, z, y) => { const lc = landAt(x, z); if (lc !== 8 && lc !== 9 && lc !== 10 && HIL.wetK(x, z) < 0.5) return false; if (roadAt(x, z, y === undefined ? NaN : y, 2.5)) return false; return (lc >= 8 && lc <= 10 && terrainH(x, z) < -0.95) || HIL.wetK(x, z) >= 0.5; };
 
   /* ---------------------------------------------------------------- buildings: fetched by region, indexed in 64 m cells */
   HIL.needRegion = function (name) {
@@ -278,7 +289,7 @@
   HIL.rbIsland = i => { const R = D.R; if (!R.rbw) { const n = R.rb.length / 4, px = R.px; R.rbw = new Float32Array(n).fill(7); R.rbd = new Float32Array(n).fill(1e9);
       for (let e = 0; e < R.nE; e++) { const k = R.rbi[e] - 1; if (k < 0) continue; R.rbw[k] = R.w[e] * 0.25; const cx = R.rb[k * 4], cz = R.rb[k * 4 + 2]; for (let q = R.p0[e]; q < R.p0[e] + R.pn[e] - 1; q++) { const ax = px[q * 3] - cx, az = px[q * 3 + 2] - cz, dx = px[q * 3 + 3] - cx - ax, dz = px[q * 3 + 5] - cz - az, L2 = dx * dx + dz * dz, u = L2 > 0 ? clamp(-(ax * dx + az * dz) / L2, 0, 1) : 0, d = hyp(ax + dx * u, az + dz * u); if (d < R.rbd[k]) R.rbd[k] = d; } } }
     const rr = R.rb[i * 4 + 3], d = R.rbd[i]; if (d < 1e8 && rr > 10 && d < rr * 0.8) {   // out of round: an oval roundabout, or a loop round a block? houses inside tell
-      if (!R.rbh) R.rbh = new Int8Array(R.rb.length / 4); if (!R.rbh[i]) { const cx = R.rb[i * 4], cz = R.rb[i * 4 + 2], pk = packsAt(cx, cz, []); if (!pk.length || (regionOf(cx, cz) && !D.B[regionOf(cx, cz)].ok)) return 0; let h = rr > 28 ? 1 : 0; for (let u = 0; u < 17 && !h; u++) { const q = u ? d * (u > 8 ? 0.8 : 0.45) : 0, an = u * 0.785, y = roofAt(cx + Math.cos(an) * q, cz + Math.sin(an) * q); if (y === y) h = 1; } R.rbh[i] = h ? 2 : 1; } if (R.rbh[i] === 2) return 0; }
+      if (!R.rbh) R.rbh = new Int8Array(R.rb.length / 4); if (!R.rbh[i]) { const cx = R.rb[i * 4], cz = R.rb[i * 4 + 2], pk = packsAt(cx, cz, []); const rn = regionOf(cx, cz); if (!pk.length || (rn && !(D.B[rn] && D.B[rn].ok))) return 0; let h = rr > 28 ? 1 : 0; for (let u = 0; u < 17 && !h; u++) { const q = u ? d * (u > 8 ? 0.8 : 0.45) : 0, an = u * 0.785, y = roofAt(cx + Math.cos(an) * q, cz + Math.sin(an) * q); if (y === y) h = 1; } R.rbh[i] = h ? 2 : 1; } if (R.rbh[i] === 2) return 0; }
     return Math.min(rr, d * 1.03) - R.rbw[i] / 2 - 0.3; };
   function rbGrid() { const RB = D.R.rb, g = HIL._rbg = new Map(); for (let i = 0; i < RB.length / 4; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = tkey(Math.floor(RB[i * 4] / 256) + a, Math.floor(RB[i * 4 + 2] / 256) + b); let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); } }
   // is a point inside a building? -> the height of its roof, or NaN

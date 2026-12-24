@@ -105,8 +105,9 @@ vec3 ilS = sRGBToLinear( texture2D( tSat, vec2( ( vWp.x - uExt.x ) * uExt.z, 1.0
 { vec2 ilQ = vec2( ( vWp.x - uSat2.x ) * uSat2.z, 1.0 - ( vWp.z - uSat2.y ) * uSat2.w ); vec2 ilE = min( ilQ, 1.0 - ilQ ); vec3 ilT = sRGBToLinear( texture2D( tSat2, clamp( ilQ, 0.0, 1.0 ) ) ).rgb; ilS = mix( ilS, ilT, smoothstep( 0.0, 0.03, min( ilE.x, ilE.y ) ) ); }
 #endif
 { float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilX = max( ilB - 0.2, 0.0 ); ilS *= ( min( ilB, 0.2 ) + ilX / ( 1.0 + ilX / 0.12 ) ) / max( ilB, 0.001 ); }   // a 10 m picture mixes white roofs into the ground of a town: bright ground is held back
-float ilPv = 0.0;
+float ilPv = 0.0, ilWt = 0.0;
 #ifndef IL_L2
+ilWt = 1.0 - ( vSpl.x + vSpl.y + vSpl.z + vSpl.w );
 ilPv = smoothstep( 0.68, 0.96, vSpl.w / ( vSpl.x + vSpl.y + vSpl.z + vSpl.w + 0.004 ) );
 #endif
 { float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilM = max( ilS.r, max( ilS.g, ilS.b ) ), ilQs = ( ilM - min( ilS.r, min( ilS.g, ilS.b ) ) ) / max( ilM, 0.001 ), ilWs = smoothstep( 0.2, 0.42, ilQs ) * step( ilS.b, ilS.r ); ilS = mix( ilS, ilB * vec3( 0.88, 1.12, 0.5 ), 0.62 * ilWs * ( 1.0 - ilPv ) ); ilS = mix( ilS, ilB * vec3( 1.03, 1.0, 0.95 ), 0.86 * ilPv ); }   // the picture was taken in the dry season: straw and bare soil lean to the green of the rest of the year
@@ -124,7 +125,12 @@ ilPv = smoothstep( 0.68, 0.96, vSpl.w / ( vSpl.x + vSpl.y + vSpl.z + vSpl.w + 0.
   vec3 ilNat = mix( ilS * ( ilDt / ilDm ), ilDt * ( ilLs / ilLd ), 0.4 * uDet.z );
   ilS = mix( ilS, mix( ilS * ilA, ilNat, ilN / ( ilN + vSpl.w ) ), ilK ); }
 #endif
+#ifndef IL_L2
+ilS *= 1.0 - 0.5 * smoothstep( 0.12, 0.46, ilWt ); ilWt = smoothstep( 0.46, 0.54, ilWt ); ilS = mix( ilS, vec3( 0.012, 0.024, 0.023 ), ilWt );   // ponds and rivers: a wet bank, then dark water
+#endif
 diffuseColor.rgb *= ilS * uGain;
+`;
+  const FS_POND = `if ( ilWt > 0.01 ) { vec2 q = vWp.xz; vec3 w = vec3( sin( q.x * 1.7 + q.y * 0.6 ) + sin( q.x * 0.53 - q.y * 1.1 ) + 0.6 * sin( q.x * 3.9 + q.y * 2.3 ), 0.0, sin( q.y * 1.9 - q.x * 0.4 ) + sin( q.y * 0.47 + q.x * 0.9 ) + 0.6 * sin( q.y * 4.3 - q.x * 1.7 ) ) * 0.011 * ( 1.0 - 0.88 * smoothstep( 0.08, 0.7, length( fwidth( q ) ) ) ); normal = normalize( mix( normal, ( viewMatrix * vec4( normalize( vec3( w.x, 1.0, w.z ) ), 0.0 ) ).xyz, ilWt ) ); }
 `;
   // the night: the nearest street lamps and the player's headlights light the ground and the walls inside the material itself (their places are uniforms: no light is ever added to the scene)
   const lampN = () => ({ high: 10, med: 6, low: 3 })[V.q] || 6;
@@ -155,7 +161,7 @@ diffuseColor.rgb *= ilS * uGain;
   function terrMat(lod, s2) {
     const m = new T.MeshStandardMaterial({ vertexColors: lod < 2, roughness: 1, metalness: 0 }); m.defines = { LK_AP: '' }; m.defines['IL_L' + lod] = ''; if (s2) m.defines.IL_SAT2 = ''; if (V.q === 'low') m.defines.IL_LOW = ''; m.envMapIntensity = 0.55;
     m.onBeforeCompile = sh => { const u = sh.uniforms, U = V.U; for (const k of ['tSat', 'uExt', 'uL0', 'uL1', 'uDet', 'uGain', 'tChap', 'tGrass', 'tRock', 'tPav']) u[k] = U[k]; if (s2) { u.tSat2 = { value: s2.tex }; u.uSat2 = { value: s2.rect }; }
-      sh.vertexShader = VS_PARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VS_MAIN); sh.fragmentShader = FS_PARS + sh.fragmentShader.replace('#include <map_fragment>', FS_MAIN); };
+      sh.vertexShader = VS_PARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VS_MAIN); sh.fragmentShader = FS_PARS + sh.fragmentShader.replace('#include <map_fragment>', FS_MAIN); if (lod < 2) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.1, ilWt );').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FS_POND); };
     m.customProgramCacheKey = () => 'ilT' + lod + (s2 ? 's' : '') + V.q; if (lod < 2) night(m); V.matl.push(m); return m;
   }
   function terrMatFor(lod, x, z) { const rn = HIL.region(x, z), s2 = rn && V.sat2[rn] ? V.sat2[rn] : null, k = lod + (s2 ? rn : ''); return V.mats['t' + k] || (V.mats['t' + k] = terrMat(lod, s2)); }
@@ -236,6 +242,7 @@ diffuseColor.rgb *= ilS * uGain;
 
   /* ---------------------------------------------------------------- the far ground, the country beyond, the sea */
   // the sea's sheet is a net with small meshes round the player: as one huge rectangle its depth came out wrong by metres near the camera, and the water lay over the beach
+  const SEA_MEAN = '0.0465, 0.149, 0.1635';   // the photo's mean colour (linear)
   const SEA = [-95000, -40000, -18000, -8000, -4000, -2000, -1000, -500, -250, -120, 0, 120, 250, 500, 1000, 2000, 4000, 8000, 18000, 40000, 95000];
   function seaAt(x, z) {
     const m = V.sea; if (!m) return; const at = m.userData.at; if (at && Math.abs(at[0] - x) < 90 && Math.abs(at[1] - z) < 90) return; const n = SEA.length, sx = Math.round(x / 140) * 140, sz = Math.round(z / 140) * 140; m.userData.at = [sx, sz];
@@ -265,6 +272,13 @@ diffuseColor.rgb *= ilS * uGain;
     { const n = SEA.length, g = new T.BufferGeometry(), ix = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * n * 3).map((v, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * n * 2), 2));
       for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } g.setIndex(ix);
       const tx = V.tex.sea, mat = new T.MeshStandardMaterial({ map: tx || null, color: new T.Color(0.5, 0.78, 0.95), roughness: 0.22, metalness: 0, envMapIntensity: 1.5 }); mat.defines = { LK_AP: '' };
+      // from the air one repeated photo reads as tiles: three turned copies in different sizes, and the ripples calm down with the distance
+      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+	vec2 sB = vec2( vUv.x * 0.309 - vUv.y * 0.951, vUv.x * 0.951 + vUv.y * 0.309 ) * 0.71 + 0.31, sC = vec2( vUv.y * 0.93 + vUv.x * 0.36, vUv.y * 0.36 - vUv.x * 0.93 ) * 0.117 + 0.57;
+	float sF = length( fwidth( vUv ) ), s1 = smoothstep( 0.006, 0.07, sF ), s2 = smoothstep( 0.05, 0.6, sF );
+	vec3 sM = vec3( SEA_M ), sa = mapTexelToLinear( texture2D( map, vUv ) ).rgb - sM, sb = mapTexelToLinear( texture2D( map, sB ) ).rgb - sM, sc = mapTexelToLinear( texture2D( map, sC ) ).rgb - sM;
+	diffuseColor.rgb *= max( vec3( 0.0 ), sM + mix( sa * 0.78 + sb * 0.5, sb * 0.42 + sc * 0.4, s1 ) * ( 1.0 - 0.72 * s2 ) );
+#endif`.replace('SEA_M', SEA_MEAN)); }; mat.customProgramCacheKey = () => 'ilSea';
       V.matl.push(mat); const m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = false; m.userData.rlSkip = true; m.renderOrder = -5; V.scene.add(m); V.far.push(m); V.sea = m; m.userData.at = null; seaAt(V.fx, V.fz); }
     yield 1;
   }

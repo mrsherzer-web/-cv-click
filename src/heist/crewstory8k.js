@@ -31,7 +31,7 @@
     c8_4_yes: ['לשקיעה', 'To the sunset'], c8_4_no: ['עוד קצת זמן', 'A little longer'],
     c8_hm_t: ['הבית של גפן', "Gefen's house"], c8_hm_save: ['לשמור את המשחק', 'Save the game'], c8_hm_wear: ['להחליף בגדים', 'Change clothes'], c8_hm_eve: ['לצאת למצפה דור: הערב מתחיל', 'Leave for Mitzpe Dor: the evening starts'],
     c8_hm_day: ['הבגדים המקוריים', 'The original clothes'], c8_hm_navy: ['חליפת טרנינג כחולה', 'Navy tracksuit'], c8_hm_olive: ['חליפת טרנינג ירוקה', 'Olive tracksuit'], c8_hm_robe: ['חלוק. בבית מותר', 'Bathrobe. At home you may'], c8_hm_sh: ['משקפי שמש', 'Sunglasses'], c8_hm_note: ['החלוק נשאר לזמן החופשי. למשימות גפן יוצא לבוש.', 'The bathrobe is for free time. Gefen gets dressed for a mission.'],
-    c8_hm_on: ['להוריד', 'Take off'], c8_t_saved: ['המשחק נשמר', 'Game saved'], c8_t_home: ['קציר · זמן חופשי, בלי מגבלה', 'Katzir · free time, no limit'],
+    c8_hm_on: ['להוריד', 'Take off'], c8_t_saved: ['המשחק נשמר', 'Game saved'], c8_t_wet: ['המים עמוקים מדי. צריך לעקוף', 'The water is too deep. Go around'], c8_t_home: ['קציר · זמן חופשי, בלי מגבלה', 'Katzir · free time, no limit'],
     c8_r_a: ['רדיו הרכס 98.4', 'Ridge Radio 98.4'], c8_r_b: ['קול הוואדי 101', 'Voice of the Wadi 101'], c8_r_c: ['גלי לילה 88', 'Night Waves 88'], c8_r_d: ['כביש פתוח 105', 'Open Road 105'], c8_r_off: ['הרדיו כבוי', 'Radio off'],
     // bridge lines (between the scenes of the script, while the player drives or walks)
     c8_4_a1: ['קציר. לפה תמיד חוזרים.', 'Katzir. You always come back here.'], c8_4_a2: ['תריחו את זה. אורנים ואבק.', 'Smell that. Pines and dust.'], c8_4_a3: ['הידיים זוכרות לבד איפה לפנות.', 'My hands remember the turns on their own.'],

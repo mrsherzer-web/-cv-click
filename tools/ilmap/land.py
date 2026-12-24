@@ -23,7 +23,9 @@ def layers():
     t = geo.table('land_use', columns=['class', 'geometry', 'bbox']); g = geo.project(geo.geoms(t)); c = [USE.get(s) for s in t.column('class').to_pylist()]
     order = np.argsort([-x.area for x in g]); out.append(([g[i] for i in order], [c[i] for i in order]))            # big first, so a park inside a residential area stays
     t = geo.table('land', columns=['class', 'geometry', 'bbox']); out.append((geo.project(geo.geoms(t)), [LAND.get(s) for s in t.column('class').to_pylist()]))
-    t = geo.table('water', columns=['class', 'subtype', 'geometry', 'bbox']); out.append((geo.project(geo.geoms(t)), ['sea' if s in ('sea', 'ocean') else 'water' for s in t.column('class').to_pylist()]))
+    # what is dry most of the year is not drawn as water: the concrete bed of the Ayalon (a drain) and the seepage reservoir in the Caesarea dunes
+    t = geo.table('water', columns=['class', 'subtype', 'is_intermittent', 'geometry', 'bbox']); dry = t.column('is_intermittent').to_pylist()
+    out.append((geo.project(geo.geoms(t)), ['sea' if s in ('sea', 'ocean') else ('paved' if s in ('drain', 'canal', 'ditch') else 'open') if d else 'water' for s, d in zip(t.column('class').to_pylist(), dry)]))
     return out
 
 def raster(L, x0, z0, cell, nx, nz, centre):

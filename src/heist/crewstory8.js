@@ -192,7 +192,7 @@
       const crew = o.crew || ['gefen', 'erez', 'ido', 'nehorai'];
       const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: /pickup/.test(C.kind) ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help, onEvent: o.onEvent,
         tick: (dt, car, RS) => {
-          this.ilAt = [car.x, car.z];
+          this.ilAt = [car.x, car.z]; this.wet8(car, dt);
           if (o.free || this.to8 !== lastTo) { rT -= dt; const tg = this.to8 || to; if (tg && (rT <= 0 || this.to8 !== lastTo)) { rT = 1.6; let off = 0; try { off = RS.cline.near(car.x, car.z, {}, 0).dist; } catch (e) { off = 0; } if (off > 38 || this.to8 !== lastTo) { lastTo = this.to8; try { if (HRide.reroute(this.way8({ x: car.x, z: car.z, h: car.h }, tg))) HRide.goal(tg.x, tg.z, tg.n ? t(tg.n) : (tg.name || '')); } catch (e) { console.error(e); } } } }
           if (o.tick) o.tick(dt, car, RS);
         } });
@@ -200,6 +200,15 @@
       if (o.hp !== undefined && o.hp < 1) { St.hp = o.hp; try { St.car.rig.setDamage(clamp((1 - o.hp) * 0.9, 0, 0.9)); } catch (e) {} }
       if (this.radio8) St.o.onUse = () => { if (!(this.R8 && this.R8.near)) this.radio8(); };
       if (this.T.bot || this.T.autoD) St.o.autoDrive = true; return St;
+    },
+    // the water's edge stops a car: the sea, a pond, a river. It keeps the last dry place under its wheels and can always back out
+    wet8(car, dt) {
+      const sp = hyp(car.vx, car.vz); if (sp < 0.12) return; const nx = car.vx / sp, nz = car.vz / sp, L = (car.L || 4.5) * 0.42, y = car.y + 0.4; let wet = false; try { wet = HIL.wet(car.x + nx * L, car.z + nz * L, y); } catch (e) { return; }
+      if (!wet) { if (!HIL.wet(car.x, car.z, y)) { const d = car.dry8 || (car.dry8 = [0, 0]); d[0] = car.x; d[1] = car.z; } return; }
+      if (HIL.wet(car.x, car.z, y) && car.dry8) { car.x = car.dry8[0]; car.z = car.dry8[1]; } else { car.x -= nx * sp * dt; car.z -= nz * sp * dt; }
+      car.vx *= -0.12; car.vz *= -0.12; car.vf = car.vx * Math.sin(car.h) + car.vz * Math.cos(car.h); const now = this.clockT || 0;
+      if (sp > 2.5 && now - (this._wetT || -9) > 0.5) { this._wetT = now; try { HLAKit.fx(this.scene).burst('water', car.x + nx * L * 1.2, car.y + 0.4, car.z + nz * L * 1.2, { n: 16, spread: 0.9, speed: 3 + sp * 0.2, size: 0.5, life: 0.8 }); } catch (e) {} this.sfx('splash', { vol: clamp(sp / 14, 0.25, 0.9) }); }
+      if (now - (this._wetN || -99) > 9) { this._wetN = now; this.toast('c8_t_wet', '#9fd0ff'); }
     },
     // a new destination for the drive that is running
     goal8(to) { this.to8 = to; },
@@ -275,7 +284,7 @@
     /* ========================================================================================== on foot on the land */
     walk8(o) {
       const w = this.walker(Object.assign({ speed: 3, eye: 1.55, dist: 4.6, fov: 60, blocks: [] }, o)); w.y = HIL.ground(w.x, w.z, o.y === undefined ? undefined : o.y + 1);
-      w.gnd = (x, z, y) => HIL.ground(x, z, y + 0.7); w.can = (x, z) => { let r = NaN; try { r = HIL.roofAt(x, z); } catch (e) { r = NaN; } return !(r === r) && !HIL.blockAt(x, z, 0.3) && !(w.wall && w.wall(x, z)); };
+      w.gnd = (x, z, y) => HIL.ground(x, z, y + 0.7); w.can = (x, z) => { let r = NaN; try { r = HIL.roofAt(x, z); } catch (e) { r = NaN; } return !(r === r) && !HIL.blockAt(x, z, 0.3) && !(w.wall && w.wall(x, z)) && !(HIL.wet(x, z, w.y + 0.7) && !HIL.wet(w.x, w.z, w.y + 0.7)); };
       // the sets' own pillars and walls (HIL.extra) keep the camera on his side of them, as houses do
       const boxed = (x, z, y) => { for (const e of HIL.extra || []) if (e.y1 < 800 && x > e.x0 - 0.28 && x < e.x1 + 0.28 && z > e.z0 - 0.28 && z < e.z1 + 0.28 && y < e.y1 + 0.25 && y > e.y0 - 0.2) return true; return false; };
       let cd = w.dist, pt = 0, posts = []; this.camFn = (dt, c) => { pt -= dt; if (pt <= 0) { pt = 0.4; posts = HIL.posts ? HIL.posts(w.x, w.z, 9) : []; } const cp = Math.cos(w.pitch), dx = Math.sin(w.yaw) * cp, dy = Math.sin(w.pitch), dz = Math.cos(w.yaw) * cp; let d = w.dist; for (; d > 1.2; d -= 0.4) { const r = HIL.roofAt(w.x - dx * d, w.z - dz * d); if (!(r === r)) break; } for (let s = 0.9; s < d; s += 0.3) if (boxed(w.x - dx * s, w.z - dz * s, w.y + w.eye + 0.9 - dy * s)) { d = Math.max(0.9, s - 0.3); break; } for (const q of posts) { const ax = w.x - q[0], az = w.z - q[1], a = ax * dx + az * dz, b = Math.abs(ax * dz - az * dx), cl = Math.max(cp, 0.3), al = a / (cl * cl), dp = d - al; if (al > 0.9 && dp > -0.15 && b < Math.max(0.42, dp < 1.7 ? dp * 1.05 + 0.2 : 0) * cl) d = Math.min(d, Math.max(1.3, al - 0.3)); } cd = d < cd ? d : Math.min(d, cd + dt * 4);
