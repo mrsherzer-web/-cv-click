@@ -201,7 +201,7 @@
     const fight = () => {
       if (run !== this.run || ph) return; ph = 1; bT = 0; cine = false; F.deal = 1; this.persist(); this.skipFn = null; this.cutLines(); this.arenaCine(false); this.sceneTick = dt => { this.rigsTick(dt); if (this.heldTick8) this.heldTick8(); };
       for (const m of men) if (m.r && m !== bag) m.r.group.visible = false; if (bag.r) { bag.r.group.position.set(35.4, A.g(35.4, -3.4), -3.4); bag.r.group.rotation.y = 0; bag.r.c7.pose = 'cower'; bag.r.c7.k = 1; }
-      G.peace(false); G.alert(null); this.music('st_fight', 1); this.amb(0.45, { battle: 1, night: 1 }); this.fightHelp(); this.tip7('c8_h_deal', 10); ob(['c8_o5b']);
+      G.peace(false); G.alert(null); this.music('st_fight', 1); this.amb8(0.3, { night: 1 }); this.fightHelp(); this.tip7('c8_h_deal', 10); ob(['c8_o5b']);
       wave([['cover', 25.9, -12.4], ['cover', 26.6, -6.6], ['cover', 29.4, -17], ['rush', 34.4, -11.6], ['cover', 33.8, -20.6]], 'w1', { delay: 0.1, gap: 0.02 }); this.lines([6, ['nehorai', 'c8_5_n1', { bark: true }]]);
     };
     // Yoav and Hadar come in from the street with the Kia
@@ -228,7 +228,7 @@
     };
     this.winFn = () => { try { for (const e of G.actors()) if (e.team !== 0) e.kill(null); } catch (e) {} if (ph === 0) fight(); out(); };
     this.test = { G, A, fight, arrive, runner, toGarage, out, men, get ph() { return ph; } }; this.info = () => ({ ph, bT: +bT.toFixed(1), foes: left(), joined, run2, n: G.members().length, c: A.cur() ? [Math.round(A.cur().x), Math.round(A.cur().z)] : null });
-    this.amb(0.3, { night: 1 }); this.fadeIn(0.7); if (again) { this.music('st_tense', 1); fight(); return; }
+    this.amb8(0.3, { night: 1 }); this.fadeIn(0.7); if (again) { this.music('st_tense', 1); fight(); return; }
     const stand = { gefen: 'idle', erez: 'crossed', ido: 'idle', nehorai: 'guard' }; let pt = 0; cine = true; this.arenaCine(true, dt => { pt += dt; for (const m of G.members()) { const r = m.actor && m.actor.rig; if (r && stand[m.id]) { try { r.setPose(stand[m.id], pt, 1); } catch (e) {} } } }); this.music('st_tense', 0.8); this.skipFn = () => { this.cutLines(); fight(); };
     this.cam(C3(A, 2, 5.4, -25), C3(A, 24, 1.2, -10), 46); this.camTo(C3(A, 9, 3.4, -20), C3(A, 25, 1.2, -9), 40, 5.5);
     this.lines([3.2, () => { if (men[0].r) men[0].r.c7.pose = 'talk'; this.cam(C3(A, 21.6, 1.75, -8.2), C3(A, 24.3, 1.5, -9.3), 34); this.camTo(C3(A, 21.9, 1.75, -8.5), C3(A, 24.3, 1.52, -9.3), 30, 5); }, ['thug', 'c8_5_t1'],

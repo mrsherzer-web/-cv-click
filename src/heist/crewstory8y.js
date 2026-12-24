@@ -156,7 +156,7 @@
       if (ph === 4 || ph === 5) { live += dt; if (Math.floor(live) !== lastS) { lastS = Math.floor(live); this.vicPhone8('live', live); } }
     };
     // the first shot: the embers, the couch, the edge of the sky
-    this.cine(true); this.amb(0.35, { wind: 0.35, birds: 0.55, crickets: 0.15 }); this.music('il_home', 0.5); V(-3.4, -4.2, 1.5, 0.6, 7, 1.0, 48); VT(-2.2, -4.6, 1.75, 0.5, 8, 1.15, 48, 6.5); this.fadeIn(1.2); this.card8(7, 4.6); this.skipFn = () => this.cut(play, 0.3); this.at(this.k(5.6), () => { if (!ph) this.cut(play, 0.35); });
+    this.cine(true); this.amb8(0.35, { wind: 0.35, birds: 0.55, crickets: 0.15 }); this.music('il_home', 0.5); V(-3.4, -4.2, 1.5, 0.6, 7, 1.0, 48); VT(-2.2, -4.6, 1.75, 0.5, 8, 1.15, 48, 6.5); this.fadeIn(1.2); this.card8(7, 4.6); this.skipFn = () => this.cut(play, 0.3); this.at(this.k(5.6), () => { if (!ph) this.cut(play, 0.35); });
     this.winFn = () => { if (ph === 0) play(); else if (ph === 1) sit(); else if (ph === 2) ring(); else if (ph === 3) answer(); else if (ph < 6) hang(); else passed(); }; this.test = { play, sit, ring, answer, hang, passed, V, VT, C, get ph() { return ph; }, get w() { return w; } }; this.info = () => ({ ph, x: w ? +w.x.toFixed(1) : 0, z: w ? +w.z.toFixed(1) : 0, live: +live.toFixed(1), done: this.isDone(8) });
   });
 

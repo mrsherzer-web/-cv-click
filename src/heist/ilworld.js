@@ -410,6 +410,7 @@ diffuseColor.rgb *= ilS * uGain;
       speedLimit(x, z, y) { const r = HIL.roadAt(x, z, y, 3, true); if (r) V.lim = D.R.sp[r.e] || 50; return V.lim || 50; },
       // how far right of a road's middle line its right-hand lane runs (the engine's route follows the middle line)
       noStreets: true,   // no cars of the ride's own street grid here: the traffic follows the real roads (traffic8)
+      ownAmb: true,      // ...and no Los Angeles in the air: the ride leaves the ambience to the step (amb8)
       laneOff(x, z) { const r = HIL.roadAt(x, z, NaN, 2, true); if (!r) return 1.6; const R = D.R, e = r.e, hw = R.w[e] * 0.125, n = Math.max(1, R.ln[e] || ((R.fl[e] & 3) ? 1 : 2)); return clamp(hw - hw / n, 0, 9); },
       update, warm, setTime: HIL.setTime, complete, dispose() {} };
   }

@@ -655,6 +655,17 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     glide(v.rG.gain, 0.03 + v.rain * 0.2, t, 0.5);
     glide(v.wG.gain, 0.02 + wind * 0.09, t, 0.5);
   }
+  // (chapter 8) let one bed go and leave the others as they are: 'city' (the home city / open country), 'scene' (crowd, suburb),
+  // 'coast' (beach, apartment, sea, airfield), 'la'. ambience() lets a bed go only as a side effect of starting another one, and not
+  // every pair is covered (the airfield does not let Los Angeles go, a plain ambience(0) leaves the airfield and the crowd on)
+  function bedOff(name) {
+    if (!ready()) return;
+    var t = now(), v;
+    if (name === 'scene') sceneOff(t);
+    else if (name === 'la') bedLACity(t);
+    else if (name === 'coast') { v = S.voices.bed3; if (v && !v.dead && !v.killAt) { vrelease(v, t, 0.6, 3); v.lv = {}; } }
+    else if (name === 'city') { v = S.voices.amb; if (v && !v.dead && !v.killAt) { vrelease(v, t, 0.6, 3); v.level = 0; } }
+  }
   // sparse life in the distance: horns, a far siren, a car hissing past, thunder; rain ticking on metal; a party bassline
   function ambEvents(t) {
     var v = S.voices.amb; if (!v || v.dead || v.level < 0.01 || !enabled()) return;
@@ -6257,6 +6268,7 @@ var HAudio = (typeof HAudio === 'object' && HAudio && HAudio.__isHAudio) ? HAudi
     skid: skid,
     siren: siren,
     ambience: ambience,
+    bedOff: bedOff,
     footsteps: footsteps,
     step: step,
     sfx: sfx,

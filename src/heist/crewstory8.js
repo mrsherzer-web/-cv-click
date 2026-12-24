@@ -70,6 +70,30 @@
   S.chapterAdd({ n: 8, KEY_CP: 'kotc_crew8_cp', KEY_DONE: 'kotc_crew8_done', CP_STEP, SCENE, EXTRA, FIRST: 'h_open', HOME: 'h_free', FREE: { h_free: 1, h_roam: 1, h_sit: 1, h_job: 1, h_fly: 1 }, PRE: 'c8_', choice: false, landAt });
   S.def8 = def8; S.PL8 = PL; S.CARS8 = CARS; S.SEVEN8 = SEVEN; S.TIMES8 = TIMES;
 
+  /* ---- the chapter's ambience. The sound module keeps four beds (Los Angeles; the home city / open country; a scene: a crowd; the
+     coast: the sea, an airfield) and a call for one lets the others go only in some pairs: the city of Los Angeles stayed on under the
+     airfield, the airfield under the cabin of the jet, and Los Angeles again under a club in Tel Aviv. The home city's bed also rains by
+     default, with wet cars hissing by, thunder and a siren wailing far off, which is chapter 1's night and not a dry evening in Katzir.
+     amb8 says what a place sounds like and lets every other bed go:
+       { la, yard, sky, port, night }  Los Angeles, as before
+       { sea, airfield, beach }        the coast bed      { crowd }  people (a club, a promenade)
+       { wind, birds, crickets }       open country, dry: no rain, no traffic, no sirens. night: 1 stands for crickets
+       { indoor: 1 }                   a closed room: no open-air bed at all */
+  S.amb8 = function (level, o) {
+    const H = window.HAudio; if (!H || !H.ambience) return;
+    o = o || {}; const L = Math.max(0, Math.min(1, +level || 0)), on = k => L >= 0.01 && o[k] > 0.001, pick = ks => { const r = {}; ks.forEach(k => { if (o[k] != null) r[k] = o[k]; }); return r; };
+    const off = n => { if (H.bedOff) H.bedOff(n); };
+    try {
+      if (['la', 'yard', 'sky', 'port'].some(on)) { H.ambience(L, o); return; }       // its bed lets the three others go by itself
+      off('la');
+      const COAST = ['sea', 'airfield', 'beach', 'apartment'], CROWD = ['crowd', 'suburb'], coast = COAST.some(on), crowd = CROWD.some(on);
+      if (coast || crowd || o.indoor || L < 0.01) off('city');
+      else H.ambience(L, { rain: o.rain || 0, wind: o.wind != null ? o.wind : 0.3, village: true, birds: o.birds || 0, crickets: o.crickets != null ? o.crickets : 0.4 * (o.night || 0), booms: 0 });
+      if (coast) H.ambience(L, pick(COAST)); else off('coast');        // (the coast bed starts by letting a crowd go: the crowd comes after it)
+      if (crowd) H.ambience(L, pick(CROWD)); else off('scene');
+    } catch (e) { console.error(e); }
+  };
+
   /* ============================================================================================ people of this chapter */
   // 'victor' and 'castel' are person kinds of their own (models.js); Victor's guards are the kit's black suits
   const rig0 = S.rig;

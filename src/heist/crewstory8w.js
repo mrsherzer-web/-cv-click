@@ -112,7 +112,7 @@
     const run = this.run, N = this.night8(), F = this.save.flags; F.club8 = 0; F.lot8 = 0; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap('night', 0); if (!W) return; const A = this.front8(W);
     let over = false, crowd = false, rem = 1e9, len0 = 0, tt = 0; const said = {}, to = { x: GO6.x, z: GO6.z, n: 'c8_m_lev' };
     const St = this.drive8({ car: N.car, at: IN6, speed: 16, to, crew: N.me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return; const cv = N.cv.length ? this.convoy8(N.cv) : null, tr = this.traffic8({ n: { high: 7, med: 5, low: 3 }[this.H.q] }); if (cv) for (const c of cv.list) c.v = 16;
-    this.fadeIn(0.9); this.card8(6, 4.4); this.obj('c8_o6', ['c8_o6a']); this.tip7('c8_h_way', 7); this.music('il_drive', 1.4); this.amb(0.35, { night: 1, sea: 0.3 });
+    this.fadeIn(0.9); this.card8(6, 4.4); this.obj('c8_o6', ['c8_o6a']); this.tip7('c8_h_way', 7); this.music('il_drive', 1.4); this.amb8(0.35, { night: 1, sea: 0.3 });
     const L = (who, key) => [who, key, N.me.indexOf(who) >= 0 ? {} : { radio: true }], talk = (id, list) => { if (said[id]) return; said[id] = 1; this.lines(list); };
     const arrive = () => { if (over) return; over = true; this.btns(null); this.tipLine(''); this.cutLines(); this.cut(() => this.go('h_levana'), 0.7); };
     const tick = (dt, c, RS) => {
@@ -143,7 +143,7 @@
       this.label(0, k === 'd' ? null : this.toScreen(D[0], HIL.ground(D[0], D[1]) + 2.6, D[1]), t('c8_m_lev').split(' · ')[0] + (d > 12 ? ' · ' + Math.round(d) + (LANG === 'he' ? ' מ׳' : ' m') : ''), '#ffd23f');
       if (this.T.bot) { const dx = D[0] + 1.6 - w.x, dz = D[1] - w.z, q = hyp(dx, dz); if (q > 0.5) { const v = Math.min(q, (this.T.fast ? 9 : 3) * dt); w.x += dx / q * v; w.z += dz / q * v; w.yaw = ang(dx, dz); w.y = HIL.ground(w.x, w.z); w.rig.group.position.set(w.x, w.y, w.z); w.rig.group.rotation.y = w.yaw; w.rig.c7.pose = 'walk'; } else if (door) enter(); }
     };
-    this.cine(true); this.music('il_club', 0.3); this.amb(0.45, { night: 1, sea: 0.7, crowd: 0.4 }); { const a = CW(39, -73), b = CW(-3, -46), c = CW(33.4, -48.6), e = CW(0, -45); this.cam([a[0], 15, a[1]], [b[0], 8.6, b[1]], 50); this.camTo([c[0], 5.4, c[1]], [e[0], 6.0, e[1]], 52, 4.6); }
+    this.cine(true); this.music('il_club', 0.3); this.amb8(0.45, { night: 1, sea: 0.7, crowd: 0.4 }); { const a = CW(39, -73), b = CW(-3, -46), c = CW(33.4, -48.6), e = CW(0, -45); this.cam([a[0], 15, a[1]], [b[0], 8.6, b[1]], 50); this.camTo([c[0], 5.4, c[1]], [e[0], 6.0, e[1]], 52, 4.6); }
     this.fadeIn(0.7); this.skipFn = start; this.at(this.k(4.8), start); this.winFn = enter; this.test = { A, enter, get w() { return w; } }; this.info = () => ({ ctl: !!w, x: w ? +(w.x - CLUB.at[0]).toFixed(1) : 0, z: w ? +(w.z - CLUB.at[1]).toFixed(1) : 0, door, over });
   });
   /* ============================================================================================ the club from inside
@@ -228,7 +228,7 @@
     const attack = () => {
       if (run !== this.run || ph >= 2) return; ph = 2; bT = 0; cine = false; F.club8 = 1; this.persist(); this.skipFn = null; this.cutLines(); if (this.focusCine) this.focusCine = 0; this.arenaCine(false); this.labelsOff(); if (talk) { try { talk.remove(); } catch (e) {} }
       if (!A.broke) { A.broke = true; shatter(again); } A.sp.set('men', false); for (const id of ['erez', 'ido', 'nehorai']) { try { G.hold(id, null); } catch (e) {} } G.peace(false); G.alert(null); if (drive) { drive.visible = true; drive.position.set(DR[0], H1 + 0.02, DR[1]); drive.rotation.set(0, 1.1, 0); }
-      this.music('il_chase', 1.6); this.amb(0.45, { battle: 1, crowd: again ? 0 : 0.5 }); if (!again) { this.sfx('crowdPanic'); party.run(); } else party.clear();
+      this.music('il_chase', 1.6); this.amb8(0.45, { crowd: again ? 0 : 0.5, indoor: 1 }); if (!again) { this.sfx('crowdPanic'); party.run(); } else party.clear();
       if (cr) { cr.base = undefined; this.place('castel', -17.6, H1, -2.4, PI, 'run'); this.walkTo('castel', -14, -14.1, this.T.fast ? 0.6 : 2.5, 'run', () => { cr.group.visible = false; this.sfx('door'); }); A.falls = [[0.1, 'kasman1'], [1.1, 'kasman4'], [1.6, 'kasman2'], [2.0, 'kasman6']]; }
       for (const id of ['hadar', 'yoav', 'dolev']) { const r = this.rig(id), p = FR[id].at; if (r) { r.base = undefined; this.place(id, id === 'yoav' ? -4.7 : p[0], p[1], id === 'dolev' ? 12.0 : p[2], p[3], 'cower'); } }
       this.fightHelp(); ob(['c8_o6d'], [DR[0], H1 + 0.3, DR[1]], 1.6); uses.drive = G.use({ x: DR[0], y: H1, z: DR[1], r: 1.7, label: t('c8_u_drive'), hold: this.T.fast ? 0.1 : 0.5, once: true, bot: true, onUse: () => take() });
@@ -273,7 +273,7 @@
     };
     this.winFn = () => { if (ph < 2) attack(); if (ph === 2) take(); for (const id in FR) if (freed.indexOf(id) < 0) free(id); out(); };
     this.test = { G, A, attack, take, free, toDoor, out, sitDown, party, get ph() { return ph; } }; this.info = () => ({ ph, bT: +bT.toFixed(1), foes: left(), freed: freed.length, asked, up: onUp, n: G.members().length, dark: +dark.toFixed(1), c: A.cur() ? [+A.cur().x.toFixed(1), +A.cur().y.toFixed(1), +A.cur().z.toFixed(1)] : null });
-    this.fadeIn(0.6); if (again) { this.music('il_chase', 1.4); attack(); return; } this.music('il_club', 2.2); this.amb(0.35, { crowd: 1 }); ob(['c8_o6c'], foot(1), 2.4); this.tip7('c8_h_vip', 9); this.lines([2.2, ['yoav', 'c8_6_i1', { radio: true }]]);
+    this.fadeIn(0.6); if (again) { this.music('il_chase', 1.4); attack(); return; } this.music('il_club', 2.2); this.amb8(0.35, { crowd: 1 }); ob(['c8_o6c'], foot(1), 2.4); this.tip7('c8_h_vip', 9); this.lines([2.2, ['yoav', 'c8_6_i1', { radio: true }]]);
   });
   /* ============================================================================================ the car park under the club */
   const CARSL = [['il_sport', '#8e1420', -10.8, 10.2, PI, 3], ['il_cross', '#d8dade', 2.7, 10.2, PI, 7], ['il_sedan', '#23282e', -18.9, -10.2, 0, 2], ['il_hatch', '#6a1a1a', -13.5, -10.2, 0, 4], ['il_van', '#e6e6e2', 10.8, -10.2, 0, 5], ['il_sport', '#c8a020', 5.4, -10.2, 0, 6], ['il_sedan', '#8a9096', 8.1, 10.2, PI, 9],
@@ -317,7 +317,7 @@
       this.label(0, ph === 2 ? this.toScreen(17.2, 2.1, 3.0) : null, t('c8_u_car6'), '#7dffb0');
     };
     this.winFn = () => { try { for (const e of G.actors()) if (e.team !== 0) e.kill(null); } catch (e) {} out(); }; this.test = { G, A, second, toCar, out, get ph() { return ph; } }; this.info = () => ({ ph, bT: +bT.toFixed(1), foes: left(), n: G.members().length, mv: +mv.toFixed(2), c: A.cur() ? [+A.cur().x.toFixed(1), +A.cur().z.toFixed(1)] : null });
-    F.lot8 = 1; this.persist(); this.fadeIn(0.6); this.fightHelp(); this.music('il_chase', 1.5); this.amb(0.3, { battle: 1 }); ob(['c8_o6f', 'c8_o6g'], [14.0, 0.5, 3.0], 2.2); wave([['cover', 3.4, 4.6], ['cover', 11.6, -4.4], ['cover', 6.6, -3.6]], 'w1', { delay: 0.1, gap: 0.02 }); wave(['rush', 'cover', 'rush'], 'w1', { from: RAMP, delay: 2.5, gap: 1.1 });
+    F.lot8 = 1; this.persist(); this.fadeIn(0.6); this.fightHelp(); this.music('il_chase', 1.5); this.amb8(0.3, { indoor: 1 }); ob(['c8_o6f', 'c8_o6g'], [14.0, 0.5, 3.0], 2.2); wave([['cover', 3.4, 4.6], ['cover', 11.6, -4.4], ['cover', 6.6, -3.6]], 'w1', { delay: 0.1, gap: 0.02 }); wave(['rush', 'cover', 'rush'], 'w1', { from: RAMP, delay: 2.5, gap: 1.1 });
     if (!again) this.lines([1.0, ['dolev', 'c8_6_l1', { radio: true }], ['gefen', 'c8_6_l2'], ['dolev', 'c8_6_l3', { radio: true }]]);
   });
   S.LEV9 = { moonTex, wood, halo };

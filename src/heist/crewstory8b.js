@@ -150,7 +150,7 @@
   def8('h_land', 'il', { at: AIR.A, preset: 'noon' }, function () {
     const run = this.run, W = this.useMap('noon', 0), B = this.T.bot; if (!W) return; this.rollOff8(); this.dropRigs(); this.clearProps();
     const he = LANG === 'he', set = lot8.call(this, W), P = ap(-25, 0); this.focus.x = AIR.A[0]; this.focus.z = AIR.A[1]; this.focus.y = set.y;
-    this.cine(true); this.music('il_home', 1); this.amb(0.35, { airfield: 0.6 }); this.fadeIn(0.9); this.card8(3, 4.4); this.onLeave(() => this.rollOff8());
+    this.cine(true); this.music('il_home', 1); this.amb8(0.35, { airfield: 0.6 }); this.fadeIn(0.9); this.card8(3, 4.4); this.onLeave(() => this.rollOff8());
     // the six vehicles, noses out
     const lot = [], stand = (id, k, e, rig, twin) => { const p = bay(k, 1, e), y = W.ground(p[0], p[1]); if (rig) { rig.group.position.set(p[0], y, p[1]); rig.group.rotation.y = HN; W.scene.add(rig.group); this.props.push(rig); try { rig.setLights(false); } catch (e2) {} } lot.push({ id, name: t(CARS[id].n), x: p[0], z: p[1], y, hl: id === 'bike' ? 1.15 : id === 'ford' ? 2.75 : 2.35, hw: id === 'bike' ? 0.45 : 1.0, twin: !!twin }); };
     LOT.forEach((id, i) => stand(id, 6 + i, id === 'bike' ? -0.75 : 0, this.car8(id).rig)); { let r2 = null; try { r2 = HLAKit.vehicle('il_bike', { color: '#8a1c1c', seed: 4, lights: true }); r2._own = true; } catch (e) { console.error(e); } if (r2) stand('bike', 10, 0.75, r2, true); }   // two motorcycles share a bay
@@ -204,7 +204,7 @@
     const St = this.drive8({ car: il.car, at: { x: at.x, z: at.z, h: at.h }, speed: north ? 24 : 0, to: G, crew: me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return;
     const cv = this.convoy8(Q.cv), tr = this.traffic8({}); if (north) for (const c of cv.list) c.v = 24;
     if (!north) lot8.call(this, W, true);
-    this.fadeIn(0.6); this.obj('c8_o3', [north ? 'c8_o3d' : 'c8_o3c']); this.tip7('c8_h_road', 9); this.music('il_home', north ? 1.6 : 1.2); this.amb(0.3, { wind: 0.4 });
+    this.fadeIn(0.6); this.obj('c8_o3', [north ? 'c8_o3d' : 'c8_o3c']); this.tip7('c8_h_road', 9); this.music('il_home', north ? 1.6 : 1.2); this.amb8(0.3, { wind: 0.4, birds: 0.2 });
     // a line of the road: in the car when its speaker sits in it, over the radio otherwise; need = who must be in one of the cars behind
     const L = (who, key, need) => (need && need.some(id => me.indexOf(id) >= 0) ? null : [who, key, me.indexOf(who) >= 0 ? {} : { radio: true }]);
     const talk = (id, list) => { if (said[id]) return; said[id] = 1; list = list.filter(Boolean); if (list.length) this.lines(list); };

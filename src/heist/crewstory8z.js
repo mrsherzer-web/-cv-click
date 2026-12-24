@@ -115,7 +115,7 @@
     folk8(L) {
       let tt = 0; const F = { L, tick: (dt, x, z) => { tt -= dt; const quick = tt <= 0; if (quick) tt = 0.4; for (const f of L) { const d = hyp(f.x - x, f.z - z); if (quick) { const on = d < (f.r || 75) && !(f.hide && f.hide()); if (on && !f.on) { f.on = 1; const r = this.rig(f.id), sc = this.world().scene; if (r && r.group.parent && r.group.parent !== sc) r.group.parent.remove(r.group); this.place(f.id, f.x, f.y ? f.y() : HIL.ground(f.x, f.z), f.z, f.h, f.pose || 'idle'); if (r) r.group.visible = true; } else if (f.on && !on && (d > (f.r || 75) * 1.25 || (f.hide && f.hide()))) { f.on = 0; const r = this.rigs && this.rigs[f.id]; if (r && r.group.parent === this.world().scene) r.group.visible = false; } } if (f.on && f.turn !== false) { const r = this.rigs && this.rigs[f.id]; if (r) { const w = d < 7 ? ang(x - f.x, z - f.z) : f.h; r.group.rotation.y += clamp(wrap(w - r.group.rotation.y), -4 * dt, 4 * dt); } } } } }; return F;
     },
-    hourOn8(sec) { const n = (this.il8().tm + 1) % TIMES.length; this.il8Set({ tm: n }); this.time(TIMES[n], sec || 0); this.amb(0.3, AMB[TIMES[n]]); return n; },
+    hourOn8(sec) { const n = (this.il8().tm + 1) % TIMES.length; this.il8Set({ tm: n }); this.time(TIMES[n], sec || 0); this.amb8(0.3, AMB[TIMES[n]]); return n; },
     // where the car stands and what is left of it (the wallet writes itself)
     keep8(R) { if (!R || !isFinite(R.car.x)) return; this.il8Set({ sx: r1(R.car.x), sz: r1(R.car.z), sh: r2(R.car.h), shp: r2(clamp(R.car.hp, 0.24, 1)) }); },
     riders8(car, who) { const il = this.il8(), C = CARS[car] || CARS.corolla; if (C.solo || il.solo) return [who]; const L = (S.RIDE8[car] || S.RIDE8.corolla).me.slice(), n = Math.max(1, L.length); return [who].concat(['gefen'].concat(L).filter((q, i, a) => q !== who && a.indexOf(q) === i)).slice(0, n); },
@@ -291,7 +291,7 @@
       if (this.T.bot && this.rideS && Q.mode === 'car') this.rideS.o.autoDrive = true;
     };
     this.onLeave(() => { if (lot) for (const e of lot) { const i = HIL.extra.indexOf(e); if (i >= 0) HIL.extra.splice(i, 1); } unseat(SEVEN); this.R = null; });
-    if (this.radioNow8) R.tune(); else this.music('il_drive', 1.0); this.amb(0.3, AMB[this.hour8()]); this.fadeIn(E.kind === 'same' ? 0.35 : 0.7);
+    if (this.radioNow8) R.tune(); else this.music('il_drive', 1.0); this.amb8(0.3, AMB[this.hour8()]); this.fadeIn(E.kind === 'same' ? 0.35 : 0.7);
     // with a title card the list and the line of help wait for it (on a phone they share its place)
     const card = E.kind === 'spot' || E.kind === 'air' || E.kind === 'load' || E.kind === 'home', list = () => { this.obj('c8_z_o', [{ t: 'c8_z_oa', cur: true }, { t: 'c8_z_ob', cur: true }]); objT = 18; }, help = () => this.tip7('c8_z_h', 11);
     if (card) { this.obj(null); if (Input.touchMode) this.at(4.1, list); else list(); this.at(4.3, help); } else { list(); help(); }
@@ -333,6 +333,6 @@
     const a = { yaw: me.h, pitch: -0.03, y0: D.h - 1.3, y1: D.h + 1.3, p0: -0.4, p1: 0.45, rate: 0.9 }; this.camFn = (dt, c) => { const cp2 = Math.cos(a.pitch), dx = Math.sin(a.yaw) * cp2, dy = Math.sin(a.pitch), dz = Math.cos(a.yaw) * cp2, y = gy(me.x, me.z), ex = me.x - dx * 3.1 - Math.cos(a.yaw) * 0.55, ez = me.z - dz * 3.1 + Math.sin(a.yaw) * 0.55; this.putCam(c, [ex, Math.max(y + 1.74 - dy * 3.1, gy(ex, ez) + 0.5), ez], [me.x + dx * 9, y + 1.28 + dy * 9, me.z + dz * 9], 54); };
     this.lookOn(true); this.sticks = true; this.sceneTick = dt => { tt += dt; sipT -= dt; hourOff -= dt; this.rigsTick(dt); this.movesTick(dt); this.heldTick8(); C2.tick(dt); this.aimTick(dt, a); if (!talk) round(dt); };
     this.btns([{ id: 'sip', label: 'c8_b_sip', keys: ['KeyE'], fn: sip }, { id: 'talk', label: 'c8_z_bTalk', keys: ['KeyR'], alt: true, fn: say }, { id: 'hour', label: 'c8_z_bHour', keys: ['KeyT'], alt: true, fn: hour }, { id: 'up', label: 'c8_z_bUp', keys: ['KeyF'], alt: true, fn: rise }], true);
-    this.obj('c8_p_' + k, ['c8_z_sitO']); this.tip7('c8_z_sitH', 9); this.music('il_home', 1.0); this.amb(0.35, AMB[this.hour8()]); this.fadeIn(0.6); this.winFn = rise; this.test = { sip, say, hour, rise, a, C: C2 }; this.info = () => ({ k, who, up, talk, tm: this.il8().tm, chat }); if (this.T.bot) { this.at(3, say); this.at(9, rise); }
+    this.obj('c8_p_' + k, ['c8_z_sitO']); this.tip7('c8_z_sitH', 9); this.music('il_home', 1.0); this.amb8(0.35, AMB[this.hour8()]); this.fadeIn(0.6); this.winFn = rise; this.test = { sip, say, hour, rise, a, C: C2 }; this.info = () => ({ k, who, up, talk, tm: this.il8().tm, chat }); if (this.T.bot) { this.at(3, say); this.at(9, rise); }
   });
 })();

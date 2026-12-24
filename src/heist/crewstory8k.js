@@ -184,7 +184,7 @@
       this.winFn = () => { if (over) return; over = true; this.k8Arr = { hp: 1 }; this.go('h_kroam'); }; this.info = () => { const c = this.car(); return { rem: Math.round(rem), v: c ? +c.vf.toFixed(1) : 0, x: c ? Math.round(c.x) : 0, z: c ? Math.round(c.z) : 0, hp: this.rideS ? Math.round(this.rideS.hp * 100) : 0, tr: tr.cars.filter(q => q.on).length }; };
     };
     // the settlement from the air, the low sun on it
-    this.cine(true); this.fadeIn(0.8); this.music('il_home', 1.8); this.amb(0.35, { wind: 0.5 }); this.card8(4, 4.4); const y0 = HIL.ground(10440, -10480); this.cam([9930, y0 + 128, -9960], [10400, y0 + 4, -10450], 46); this.camTo([10110, y0 + 88, -10060], [10425, y0 + 4, -10470], 44, 5.6);
+    this.cine(true); this.fadeIn(0.8); this.music('il_home', 1.8); this.amb8(0.35, { wind: 0.5, birds: 0.4 }); this.card8(4, 4.4); const y0 = HIL.ground(10440, -10480); this.cam([9930, y0 + 128, -9960], [10400, y0 + 4, -10450], 46); this.camTo([10110, y0 + 88, -10060], [10425, y0 + 4, -10470], 44, 5.6);
     this.skipFn = drive; this.lines([2.4, ['gefen', 'c8_4_a1'], 0.7, () => this.cut(drive, 0.35)]);
   });
 
@@ -195,7 +195,7 @@
     const eve = () => { if (R.busy) return; R.hold(true); this.ask8({ title: t('c8_4_q'), text: t('c8_4_qs'), yes: t('c8_4_yes'), no: t('c8_4_no'), onYes: () => { R.busy = true; this.k8Car = { id: il.car, x: R.car.x, z: R.car.z, h: R.car.h }; this.cut(() => this.go('h_dor'), 0.5); }, onNo: () => R.hold(false) }); };
     const places = () => this.katzir8(eve); let nb = 0, met = false, walkers = [];
     const R = this.roam8({ at, on: 'foot', foot, car: il.car, crew: ['gefen'], hp: arr ? arr.hp : il.shp || 1, traffic: this.H.q === 'low' ? 2 : 4, places, goal: 'home', scene: dt => scene(dt), extra: () => [] }); if (!R) return;
-    this.mark8('home', null); this.fadeIn(0.6); this.obj('c8_o4', [{ t: 'c8_o4a', done: true }, { t: 'c8_o4b', cur: true }, { t: 'c8_o4c' }]); this.tip7('c8_h_kroam', 11); this.music('il_home', 1.2); this.amb(0.3, { wind: 0.4 }); if (arr) this.toast('c8_t_home', '#7dffb0');
+    this.mark8('home', null); this.fadeIn(0.6); this.obj('c8_o4', [{ t: 'c8_o4a', done: true }, { t: 'c8_o4b', cur: true }, { t: 'c8_o4c' }]); this.tip7('c8_h_kroam', 11); this.music('il_home', 1.2); this.amb8(0.3, { wind: 0.4, birds: 0.5 }); if (arr) this.toast('c8_t_home', '#7dffb0');
     // the friends who came along walk off to their own homes; a neighbour by the wall
     if (arr) { me.filter(q => q !== 'gefen').forEach((id, i) => { const x = DRV.x - 3.4 + i * 1.5, z = HZ + 18.6 + (i % 2) * 0.7; this.place(id, x, HIL.ground(x, z), z, PI, 'idle'); this.at(this.k(3.2 + i * 1.1), () => { if (run !== this.run) return; this.walkTo(id, x - 46 + i * 2, z - 4.2, 30, 'walk', () => { const r = this.rigs && this.rigs[id]; if (r) r.group.visible = false; }); walkers.push(id); }); }); this.lines([1.0, ['erez', me.indexOf('erez') >= 0 ? 'c8_4_a7' : 'c8_4_a7', me.indexOf('erez') >= 0 ? {} : { radio: true }], 0.5, ['ido', 'c8_4_a6', me.indexOf('ido') >= 0 ? {} : { radio: true }]]); }
     const NB = [HX - 8.4, HZ + 18.0]; { const r = this.place('civ3', NB[0], HIL.ground(NB[0], NB[1]), NB[1], 0.6, 'crossed'); if (r) nb = 1; }
@@ -248,7 +248,7 @@
     /* ---- everyone sits: the four lines of the script, the laughter */
     const yS = gy(OD[0], OD[1]), V = (a, b, h, la, lb, lh, f) => { const p = qd(a, b), l = qd(la, lb); this.cam([p[0], Math.max(yS + h, gy(p[0], p[1]) + 0.5), p[1]], [l[0], yS + lh, l[1]], f); }, VT = (a, b, h, la, lb, lh, f, d) => { const p = qd(a, b), l = qd(la, lb); this.camTo([p[0], Math.max(yS + h, gy(p[0], p[1]) + 0.5), p[1]], [l[0], yS + lh, l[1]], f, d); };
     const talk = () => {
-      ph = 5; this.walk = null; this.sticks = false; this.camFn = null; this.lookOn(false); this.moves = []; this.lateClear(); this.cutLines(); for (const id of Object.keys(chairs)) if (chairs[id].st !== 'set') put(id); for (const id of ['gefen', 'ido', 'erez', 'yoav', 'hadar', 'nehorai', 'dolev']) sit(id); this.tipLine(''); this.label(0, null); this.cine(true); this.fadeIn(0.5); this.obj(null); this.music('il_home', 2.2); this.amb(0.35, { wind: 0.6 });
+      ph = 5; this.walk = null; this.sticks = false; this.camFn = null; this.lookOn(false); this.moves = []; this.lateClear(); this.cutLines(); for (const id of Object.keys(chairs)) if (chairs[id].st !== 'set') put(id); for (const id of ['gefen', 'ido', 'erez', 'yoav', 'hadar', 'nehorai', 'dolev']) sit(id); this.tipLine(''); this.label(0, null); this.cine(true); this.fadeIn(0.5); this.obj(null); this.music('il_home', 2.2); this.amb8(0.35, { wind: 0.6, birds: 0.2, crickets: 0.25 });
       for (const id of ['yoav', 'hadar', 'erez']) this.pose(id, 'sitLow', 0.25); this.skipFn = relax; const R0 = ['gefen', 'ido', 'erez', 'yoav', 'hadar', 'nehorai', 'dolev'];
       this.lines([() => { V(-2.7, -4.6, 1.95, 0.5, 6, 0.9, 50); VT(-2.1, -4.0, 1.85, 0.6, 6, 0.95, 47, 6.5); }, 2.4, () => { V(0.7, 4.1, 1.2, 0, 0, 0.95, 40); VT(0.4, 3.5, 1.2, 0, 0, 0.98, 38, 6); this.pose('gefen', 'talk', 0.4); }, ['gefen', 'c8_4_g1'],
         () => { this.pose('gefen', 'sitLow', 0.35); V(0.3, 3.0, 1.25, 1.25, 0.1, 0.95, 38); this.pose('ido', 'talk', 0.6); }, ['ido', 'c8_4_i1'], () => { this.pose('ido', 'sitLow', 0.4); V(-0.9, 4.3, 1.35, -2.9, 1.5, 0.85, 42); this.reach8('dolev', -0.34, 0.74, 0.62); }, ['dolev', 'c8_4_d1'],
@@ -291,7 +291,7 @@
       if (this.T.bot && ph === 6 && step === 2) read(); else if (this.T.bot && ph === 6 && step === 3 && !this._pk8) { this._pk8 = 1; this.at(this.k(2), () => { this._pk8 = 0; if (run === this.run) pocket(); }); }
     };
     // the track from above the spot: the Niro climbs up, Yoav parks it; Dolev already has the kit out; and what they came for
-    this.cine(true); this.fadeIn(0.8); this.music('il_home', 1.6); this.amb(0.35, { wind: 0.6 }); const VO = (x, z, h, lx, lz, lh, f) => this.cam([OD[0] + x, gy(OD[0] + x, OD[1] + z) + h, OD[1] + z], [OD[0] + lx, gy(OD[0] + lx, OD[1] + lz) + lh, OD[1] + lz], f);
+    this.cine(true); this.fadeIn(0.8); this.music('il_home', 1.6); this.amb8(0.35, { wind: 0.6, birds: 0.2, crickets: 0.25 }); const VO = (x, z, h, lx, lz, lh, f) => this.cam([OD[0] + x, gy(OD[0] + x, OD[1] + z) + h, OD[1] + z], [OD[0] + lx, gy(OD[0] + lx, OD[1] + lz) + lh, OD[1] + lz], f);
     VO(14.6, -11.4, 1.5, 34, -8, 0.7, 50); this.camTo([OD[0] + 13.4, gy(OD[0] + 13.4, OD[1] - 12.2) + 1.6, OD[1] - 12.2], [OD[0] + 20, gy(OD[0] + 20, OD[1] - 19.6) + 0.75, OD[1] - 19.6], 46, 6); this.skipFn = play;
     this.lines([4.6, ['nehorai', 'c8_4_b6'], () => { const p = qd(1.2, 4.6); V(1.0, 4.7, 1.2, -0.7, 2.0, 0.5, 40); }, ['dolev', 'c8_4_b1'], () => { V(-3.4, -3.2, 2.1, 0.6, 8, 0.7, 52); VT(-2.6, -2.8, 2.0, 0.9, 8, 0.8, 50, 3.4); }, 2.6, () => this.cut(play, 0.3)]);
     this.winFn = () => { if (ph < 5) { busy = true; talk(); } else if (ph === 5) relax(); else pocket(); }; this.test = { act, at3, target, relax, talk, read, pocket, get ph() { return ph; }, get step() { return step; }, get left() { return left; } };

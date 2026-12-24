@@ -54,7 +54,7 @@
     const run = this.run, N = this.night8(), F = this.save.flags; F.deal = 0; F.gar = 0; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap('night', 0); if (!W) return; this.yardSet8(W);
     let over = false; const said = {}, to = { x: GATE[0], z: GATE[1], n: 'c8_m_yard' };
     const St = this.drive8({ car: N.car, at: IN, speed: 20, to, crew: N.me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return; const cv = N.cv.length ? this.convoy8(N.cv) : null, tr = this.traffic8({ n: { high: 6, med: 4, low: 2 }[this.H.q] }); if (cv) for (const c of cv.list) c.v = 20;
-    this.fadeIn(0.9); this.card8(5, 4.4); this.obj('c8_o5', ['c8_o5a']); this.tip7('c8_h_way', 7); this.music('st_tense', 0.8); this.amb(0.3, { night: 1 });
+    this.fadeIn(0.9); this.card8(5, 4.4); this.obj('c8_o5', ['c8_o5a']); this.tip7('c8_h_way', 7); this.music('st_tense', 0.8); this.amb8(0.3, { night: 1 });
     const L = (who, key) => [who, key, N.me.indexOf(who) >= 0 ? {} : { radio: true }], talk = (id, list) => { if (said[id]) return; said[id] = 1; this.lines(list); };
     const arrive = () => { if (over) return; over = true; this.btns(null); this.tipLine(''); this.cutLines(); this.cut(() => this.go('h_deal'), 0.7); }; let len0 = 0, rem = 1e9;
     const tick = (dt, c, RS) => {
@@ -102,7 +102,7 @@
   // where nobody can walk: the lift, the car, the bench, the hoist, the piles along the walls
   const GB = { bounds: { x0: -8.0, x1: 7.7, z0: -6.2, z1: 6.1 }, blocks: [{ x0: -6.6, x1: -2.7, z0: 0.1, z1: 4.3 }, { x0: 5.1, x1: 7.1, z0: -4.6, z1: 0.2 }, { x0: 0.5, x1: 2.4, z0: 4.9, z1: 6.2 }, { x0: 2.3, x1: 3.8, z0: 5.4, z1: 6.4 }], camB: { x0: -8.4, x1: 8.4, z0: -6.6, z1: 6.6 } };
   def8('h_garage', 'il', { at: YARD.at, preset: 'night' }, function () {
-    const run = this.run, F = this.save.flags, R = garageRoom.call(this), H = this.H; let ph = F.gar | 0, B = null, doorA = 0, doorT = 0, tt = 0, carry = null, over = false; this.sticks = false; this.walk = null; this.music('st_fight', 1); this.amb(0.2, { night: 1 });
+    const run = this.run, F = this.save.flags, R = garageRoom.call(this), H = this.H; let ph = F.gar | 0, B = null, doorA = 0, doorT = 0, tt = 0, carry = null, over = false; this.sticks = false; this.walk = null; this.music('st_fight', 1); this.amb8(0.2, { night: 1 });
     const T3 = H.T, held = new T3.Vector3(), cs = this.case8(0, 0, 0, 0, 0, { parent: null }); R.sc.add(cs); this.props.push(cs);
     const inHand = dt => { void dt; const r = carry && this.rigs && this.rigs[carry]; if (!r || !r.handR || !r.group.parent) return; r.handR.updateWorldMatrix(true, false); held.setFromMatrixPosition(r.handR.matrixWorld); cs.position.set(held.x, held.y - 0.3, held.z); cs.rotation.set(0, r.group.rotation.y + PI / 2, 0); };
     // the others fight as well: pairs that trade blows by themselves
@@ -147,7 +147,7 @@
     const q0 = pa.at(3, {}), qE = pa.at(END, {}); this.dk = { gy: (x, z, y) => HIL.ground(x, z, y), y: 0 }; HIL.headOn = true; this.onLeave(() => { this.dk = null; HIL.headOn = true; });
     const back = () => this.go('h_run'); let ps = 3, lost = 0, over = false, nF = 0, nP = 0, spF = 4, spP = 0, dark = false, darkT = 0, clean = false, offT = 0, zone = 0, gunOff = false, blk = null; const said = {}, stop = [];
     const St = this.drive8({ car: N.run, at: { x: q0.x, z: q0.z, h: q0.h }, speed: 9, to: { x: qE.x, z: qE.z, n: 'c8_m_field' }, route, crew: N.four, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return;
-    const tr = this.traffic8({ n: { high: 5, med: 4, low: 2 }[H.q] }), P = this.pack({ label: t('c8_l_heat'), vmax: 32, tough: 1.0, fire: 0.8, retry: back }); P.stars = 1; this.fadeIn(0.5); this.music('st_chase', 1.2); this.amb(0.35, { night: 1 }); this.obj('c8_o5', ['c8_o5e']); this.tip7('c8_r_h', 8);
+    const tr = this.traffic8({ n: { high: 5, med: 4, low: 2 }[H.q] }), P = this.pack({ label: t('c8_l_heat'), vmax: 32, tough: 1.0, fire: 0.8, retry: back }); P.stars = 1; this.fadeIn(0.5); this.music('st_chase', 1.2); this.amb8(0.35, { night: 1 }); this.obj('c8_o5', ['c8_o5e']); this.tip7('c8_r_h', 8);
     const foes = () => P.list().filter(p => p.foe), cops = () => P.list().filter(p => p.police);
     const G = this.guns({ driver: 'gefen', seats: [{ id: 'erez', dmg: 10, rate: 0.12, sfx: 'gunRifle' }, { id: 'ido', dmg: 30, rate: 0.62, sfx: 'shotSlam', pellets: 5, wide: 0.05 }], limit: 25, targets: foes, onKill: (b, by) => { P.kill(b); if (by) this.say(by, 'c7_1_k1', { bark: true }); } });
     const C2 = this.CARS8[N.other], fr = this.racer(pa, { kind: C2.kind, color: C2.color, s: 48, lat: 1.2, v: 10, mass: 1700, seed: C2.seed, D: this.dk }); if (fr) ['yoav', 'hadar', 'dolev'].forEach((id, k) => { try { this.seat8(fr.rig, id, ['driver', 'passenger', 'rearL'][k]); } catch (e) {} });
@@ -210,7 +210,7 @@
     };
     this.sceneTick = dt => { this.rigsTick(dt); if (Math.abs(lidT - lid) > 0.002) { lidT += clamp(lid - lidT, -2.6 * dt, 2.6 * dt); cs.lid.rotation.x = -lidT; } if (w && !open) { this.foot8(w); const n = near(); if (n !== w.near9) { w.near9 = n; this.btns(n ? [{ id: 'open', label: 'c8_b_open', keys: ['KeyE'], fn: doOpen }] : null, true); } const p = n ? null : this.toScreen(LK[0], yO + hy + 0.7, LK[1]); this.label(1, p, '◆', '#ffc94a'); } };
     const start = () => { if (run !== this.run || w) return; this.skipFn = null; this.cine(false); this.obj('c8_o5', ['c8_o5g']); w = this.walk8({ x: S0[0], z: S0[1], yaw: HD + PI, rig: r0 }); w.pitch = -0.1; w.wall = solid; this.lines([3.5, ['dolev', 'c8_c_d1', { bark: true }]]); if (this.T.bot) this.at(1.2, doOpen); };
-    this.amb(0.4, { night: 1 }); this.music('st_tense', 0.35); this.cine(true); { const a = P(-7.0, 12.4), b = P(0.2, 3.4); this.cam([a[0], yO + 2.6, a[1]], [b[0], yO + 1.0, b[1]], 46); const a2 = P(-5.8, 11.6); this.camTo([a2[0], yO + 2.3, a2[1]], [b[0], yO + 1.0, b[1]], 46, 3.2); }
+    this.amb8(0.4, { night: 1 }); this.music('st_tense', 0.35); this.cine(true); { const a = P(-7.0, 12.4), b = P(0.2, 3.4); this.cam([a[0], yO + 2.6, a[1]], [b[0], yO + 1.0, b[1]], 46); const a2 = P(-5.8, 11.6); this.camTo([a2[0], yO + 2.3, a2[1]], [b[0], yO + 1.0, b[1]], 46, 3.2); }
     this.fadeIn(0.6); this.skipFn = start; this.at(2.8, start); this.winFn = doOpen; this.test = { cs, ca, cb, pap, P, open: doOpen, get w() { return w; } }; this.info = () => ({ ctl: !!w, open, near: near(), hy: +hy.toFixed(2) });
   });
 })();

@@ -1509,7 +1509,7 @@
     loopSet('eng', 'carEngine', { kind: S.vkind === 'pickup' ? 'pickup' : 'van', rate: S.dead ? 0.1 : rpm, load: S.dead ? 0 : c.ctl.thr, cabin: S.cam.vis === 'hood' ? 1 : 0, level: 1 });
     const sk = (!c.air && (c.slip > 0.1 || (c.ctl.hb > 0.1 && Math.abs(c.vf) > 4))) ? clamp(c.slip + (c.ctl.hb > 0.1 ? 0.35 : 0), 0, 1) : 0;
     if (sk > 0.05 || S.loops.tyre) loopSet('tyre', 'tyreScreech', { level: sk * (c.onWater ? 0.3 : 1), rate: clamp(Math.abs(c.vf) / 30, 0.2, 1), x: c.x, y: c.y, z: c.z });
-    S.ambT -= dt; if (S.ambT <= 0) { S.ambT = 1; try { HAudio.ambience(S.mode === 'cruise' ? 0.85 : 0.6, S.mode === 'cruise' ? { la: 1 } : { la: 0.55, yard: 0.15 }); } catch (e) {} }
+    S.ambT -= dt; if (S.ambT <= 0 && !(S.world && S.world.ownAmb)) { S.ambT = 1; try { HAudio.ambience(S.mode === 'cruise' ? 0.85 : 0.6, S.mode === 'cruise' ? { la: 1 } : { la: 0.55, yard: 0.15 }); } catch (e) {} }
     void H;
   }
 

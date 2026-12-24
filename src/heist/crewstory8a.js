@@ -117,7 +117,7 @@
   /* ============================================================================================ THE OFFER */
   def8('h_open', 'la', null, function () {
     const run = this.run, T3 = this.H.T, pre = this.wTime(), night = pre === 'night' || pre === 'dusk', HM = this.home7({ night, pre }), ST = HM.ST, X = 64;
-    this.cine(true); this.music('st_drive', 0.35); this.amb(0.2, { la: 0.5 }); this.fadeIn(0.8); this.card8(0, 3.4);
+    this.cine(true); this.music('st_drive', 0.35); this.amb8(0.2, { la: 0.5 }); this.fadeIn(0.8); this.card8(0, 3.4);
     for (const [id, x, z, h, p] of [['erez', -6.2, -6.45, PI, 'idle'], ['yoav', 8.4, -6.3, PI, 'idle'], ['hadar', -6.8, 4.2, PI, 'phone'], ['ido', -7.55, -2.45, -2.14, 'box'], ['nehorai', ST.nehorai[0], ST.nehorai[1], ST.nehorai[2], 'sit'], ['dolev', ST.dolev[0], ST.dolev[1], ST.dolev[2], 'sit']]) this.place(id, x, 0, z, h, p);
     this.place('sunny', 5.25, 0, 3.6, -PI / 2, 'sit'); const gr = this.place('gefen', 1.6, 0, 1.4, 0.7, 'walk'); this.bandage();
     // the phone on the crate: its small screen shows the call
@@ -168,7 +168,7 @@
       if (run !== this.run) return; this.skipFn = null; this.cine(false); this.dropRigs(); const W = this.useMap('night', 0); if (!W) { this.go('h_estate'); return; } this.clearProps();
       const grid = this.routeTo(-1819, -360, CANYON[0][0], CANYON[0][1], [[-1819, -360], [-1819, -960], [-1719, -1060], [-1719, -1660]]), route = grid.concat(CANYON.slice(1)), pa = this.path(route, 9), s0 = pa.at(6, {}), R7 = this.ride7(this.base().ride);
       const St = this.drive({ route, at: { x: s0.x, z: s0.z, h: s0.h }, speed: 8, rig: R7.rig, crew: ['gefen', 'erez', 'ido', 'nehorai'], spec: R7.spec, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return;
-      HLA.traffic(0.4); this.onLeave(() => HLA.traffic(1)); this.fadeIn(0.5); this.obj('c8_o1', ['c8_o1a']); this.tip7('c7_h_drive', 6); this.music('st_drive', 1.1); this.amb(0.4, { la: 1, night: 1 }); try { HRide.goal(EST.x, EST.z, t('c8_m_estate')); } catch (e) {}
+      HLA.traffic(0.4); this.onLeave(() => HLA.traffic(1)); this.fadeIn(0.5); this.obj('c8_o1', ['c8_o1a']); this.tip7('c7_h_drive', 6); this.music('st_drive', 1.1); this.amb8(0.4, { la: 1, night: 1 }); try { HRide.goal(EST.x, EST.z, t('c8_m_estate')); } catch (e) {}
       this.gate8(W);
       const fr = this.racer(pa, { kind: 'suv', color: '#15181d', s: 58, lat: 2, v: 14, mass: 2100, seed: 4 }); let ps = 6, over = false;   // Yoav, Hadar and Dolev lead the way
       this.lines([1.2, ['yoav', 'c8_1_y0', { radio: true }]]); this.late([0.6, ['nehorai', 'c8_1_n2'], 1.2, ['ido', 'c8_1_i2'], ['erez', 'c8_1_e3']]);
@@ -183,7 +183,7 @@
     };
     if (direct) { road(); return; }
     const HM = this.home7({ night: true, pre: 'night' }), ST = HM.ST;
-    this.cine(true); this.music('st_drive', 0.6); this.amb(0.2, { la: 0.5, night: 1 }); this.fadeIn(0.7); this.card8(1, 4.2);
+    this.cine(true); this.music('st_drive', 0.6); this.amb8(0.2, { la: 0.5, night: 1 }); this.fadeIn(0.7); this.card8(1, 4.2);
     for (const id of SEVEN) if (id !== 'gefen') this.place(id, ST[id][0], 0, ST[id][1], ST[id][2], 'sit'); this.place('gefen', 0.95, 0, -8.85, PI + 0.3, 'crossed'); this.place('sunny', 3.3, 0, 2.6, -2.2, 'phone'); this.bandage();
     this.sceneTick = dt => { this.rigsTick(dt); this.movesTick(dt); };
     const next = () => { if (run === this.run) this.cut(road, 0.45); }; this.skipFn = () => { this.cutLines(); next(); };
@@ -275,7 +275,7 @@
       if (!ram || !ram.group.visible) breach(); else { fallG(gd[2]); fallG(gd[3]); }
       if (vr) { vr.group.position.set(WAY[0][0], 0.6, WAY[0][1]); vr.group.rotation.y = 0; } vpose('cower');
       for (const [i, x] of [[0, -6.4], [1, 10.8]]) { const g = gd[i]; if (g.r) { g.r.group.position.set(x, 0.6, -4.1); g.r.group.rotation.y = 0; g.r.c7.pose = 'aim'; g.x = x; g.z = -4.1; } }
-      this.music('st_fight', 1.2); this.amb(0.45, { battle: 1, night: 1 }); this.fightHelp(); ob(['c8_o1b'], [WAY[0][0], 1.1, WAY[0][1]], 2.4); this.tip7('c8_h_estate', 9);
+      this.music('st_fight', 1.2); this.amb8(0.3, { la: 0.4, night: 1 }); this.fightHelp(); ob(['c8_o1b'], [WAY[0][0], 1.1, WAY[0][1]], 2.4); this.tip7('c8_h_estate', 9);
       this.guard({ label: t('c8_g_victor'), get: () => (vdead ? null : vp()), onDead: () => { vdead = true; vpose('dieBack', 1); this.failCard('c8_f_victor', 'c8_f_victorS'); } });
       wave(['cover', 'rush', 'cover', 'flank', 'cover'], 'w1', { from: GATE, delay: 0.8, gap: 1.0 }); w2T = 20;
       this.lines([1.4, ['gefen', 'c8_1_g2'], 7, ['yoav', 'c8_1_y2', { radio: true }]]);
@@ -307,7 +307,7 @@
     };
     this.winFn = () => { try { for (const e of G.actors()) if (e.team !== 0) e.kill(null); } catch (e) {} if (ph === 0) fight(); out(); };
     this.test = { G, A, fight, escort, atCar, out, vp, get ph() { return ph; } }; this.info = () => ({ ph, wi, foes: (() => { try { return G.count(); } catch (e) { return -1; } })(), hp: this.guarded ? Math.round(this.guarded.hp) : null, v: vp().map(v => +v.toFixed(1)), c: A.cur() ? [Math.round(A.cur().x), Math.round(A.cur().z)] : null });
-    this.amb(0.3, { la: 0.4, night: 1 }); this.fadeIn(0.7);
+    this.amb8(0.3, { la: 0.4, night: 1 }); this.fadeIn(0.7);
     if (again) { this.music('st_tense', 1); fight(); return; }
     // the meeting (short, and it can be skipped): what was stolen, who holds it; then the gate
     cine = true; this.arenaCine(true); this.music('st_tense', 0.8); this.skipFn = () => { this.cutLines(); fight(); };
@@ -325,7 +325,7 @@
   def8('h_night', 'la', null, function () {
     const run = this.run, W = this.useMap('night', 0); if (!W) return; const END = [-1119, -660];
     const grid = this.routeTo(CANYON[0][0], CANYON[0][1], END[0], END[1], [[-1719, -1660], [-1519, -1660], [-1419, -1560], [-1419, -760], [-1319, -660], [END[0], END[1]]]), route = CANYON.slice().reverse().concat(grid.slice(1)), pa = this.path(route, 9), q0 = pa.at(10, {}), R7 = this.ride7(this.base().ride);
-    this.music('st_chase', 1.2); this.amb(0.4, { la: 1, night: 1 }); this.fadeIn(0.5); this.gate8(W, true);
+    this.music('st_chase', 1.2); this.amb8(0.4, { la: 1, night: 1 }); this.fadeIn(0.5); this.gate8(W, true);
     const St = this.drive({ route, at: { x: q0.x, z: q0.z, h: q0.h }, speed: 12, rig: R7.rig, crew: ['gefen', 'victor', 'erez', 'ido'], spec: R7.spec, tick: (dt, car, RS) => tick(dt, car, RS) }); if (!St) return;
     HLA.traffic(0.25); this.onLeave(() => HLA.traffic(1)); this.obj('c8_o1', ['c8_o1e']); this.tip7('c8_h_chase', 7); try { HRide.goal(END[0], END[1], t('c8_m_meet')); } catch (e) {}
     const back = () => this.go('h_night'), P = this.pack({ label: t('c8_heat'), vmax: 34, tough: 1.3, retry: back }); P.stars = 0; let sp = 0, spT = 2.5, ps = 10, clean = false, over = false; const NS = 8;
@@ -424,7 +424,7 @@
   /* ---- the apron, 06:45 */
   def8('h_lax', 'la', null, function () {
     const run = this.run, W = this.useMap('dawn', 0); if (!W) return; const B = this.T.bot;
-    this.cine(false); this.music('st_drive', 0.3); this.amb(0.5, { airfield: 1 }); this.fadeIn(1.0); this.card8(2, 4.2); try { W.jet.park(); } catch (e) {}
+    this.cine(false); this.music('st_drive', 0.3); this.amb8(0.5, { airfield: 1 }); this.fadeIn(1.0); this.card8(2, 4.2); try { W.jet.park(); } catch (e) {}
     const stairs = this.airstair8(), SUN = [FOOT.x - 3.1, FOOT.z + 9.8], G0 = [FOOT.x - 15, FOOT.z + 26];   // he starts 30 m out; the straight line to the steps is kept clear
     // who waits where: the six by the steps with their bags, Victor's man at the foot, Sunny by her car on the way
     const CREW = [['erez', FOOT.x - 2.85, FOOT.z + 0.9, -2.3, 'talk', 0.5], ['ido', FOOT.x - 3.95, FOOT.z + 1.65, 0.9, 'idle', 1], ['yoav', FOOT.x + 0.35, FOOT.z + 4.25, 2.9, 'phone', 1], ['hadar', FOOT.x + 1.8, FOOT.z + 3.35, -2.6, 'crossed', 0.2], ['nehorai', FOOT.x - 4.9, FOOT.z + 4.1, -1.1, 'talk', 1.1], ['dolev', FOOT.x - 6.25, FOOT.z + 4.45, 2.0, 'talk', 0.7]];
@@ -482,7 +482,7 @@
     try { const W0 = this.world(), jm = W0 && W0.jet && W0.jet.group && W0.jet.group.children[0]; if (jm && jm.geometry && !this._jetGeo8) this._jetGeo8 = jm.geometry.clone(); } catch (e) { this._jetGeo8 = null; }
     const sc = this.useRoom({ bg: 0x9cc4ec, fog: [0xc6dcee, 1600, 9500], sky: 0xe8edf4, gnd: 0x5a4a3a, amb: 0.33, sunC: 0xfff0d8, sun: 0.4, exposure: 0.95, grade: 0.08, bloomTh: 1.06 });   // no bloom here: the bright windows would wash the whole cabin
     { const c = this.H.camera; c.far = 9800; c.updateProjectionMatrix(); try { this.roomL.sun.position.set(-6, 5, -3); } catch (e) {} }   // the room mode ends at 400 m; the sky outside these windows does not
-    this.cine(true); this.music('st_drive', 0.2); this.amb(0); this.fadeIn(1.0);
+    this.cine(true); this.music('st_drive', 0.2); this.amb8(0); this.fadeIn(1.0);
     const WALL = 0xe4ddd0, LOWW = 0xc4b9a6, LEATHER = 0x8a5226, LEATH2 = 0x6e3f1c, WOOD = 0x40271a, DARK = 0x1e1b19, GOLD = 0xc9a24a, HX = 1.3, HY = 2.02, HZ = 6.4, WY = 1.18, WP = 1.3;
     // outside: the sky, the sea far below with the shore ahead, a broken deck of cloud over it, puffs that drift past the windows
     const basic = (map, o) => new T3.MeshBasicMaterial(Object.assign({ map, toneMapped: false }, o || {}));
@@ -580,7 +580,7 @@
   def8('h_coast', 'il', { at: APP.foc, preset: 'noon', r1: 4 }, function () {
     const run = this.run, W = this.useMap('noon', 0); if (!W) return; const T3 = this.H.T; this.onLeave(() => { try { if (HIL.wide) HIL.wide(0); } catch (e) {} });
     const fixed = this.laCheck8(this._keep8); this._keep8 = null; this.il8Set({ open: 1 });
-    this.cine(true); this.music('il_home', 3); this.amb(0); this.fadeIn(1.4); try { if (HIL.plates) HIL.plates(true); } catch (e) {}
+    this.cine(true); this.music('il_home', 3); this.amb8(0); this.fadeIn(1.4); try { if (HIL.plates) HIL.plates(true); } catch (e) {}
     const jet = this.jet8(this._jetGeo8), geo = this._jetGeo8; this._jetGeo8 = null; this.onLeave(() => { try { if (geo) geo.dispose(); } catch (e) {} try { if (window.HAudio && HAudio.jet) HAudio.jet({ on: false }); } catch (e) {} });
     const h = Math.atan2(APP.dx, APP.dz), S0 = [APP.end[0] - APP.dx * APP.len, APP.end[1] - APP.dz * APP.len], V = 98, lx = APP.dz, lz = -APP.dx;   // (lx, lz): to the left of the heading
     let tt = 0; const ttl = document.createElement('div'); ttl.className = 'c8-ttl'; ttl.dir = 'ltr'; ttl.innerHTML = '<b></b><span></span><i></i>'; const kept = ttl.querySelector('i'); kept.dir = LANG === 'he' ? 'rtl' : 'ltr'; ttl.querySelector('b').textContent = t('c8_2_ttl1'); { const sp = ttl.querySelector('span'); sp.textContent = t('c8_2_ttl2'); sp.dir = LANG === 'he' ? 'rtl' : 'ltr'; }

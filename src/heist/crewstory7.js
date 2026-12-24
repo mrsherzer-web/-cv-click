@@ -236,7 +236,7 @@
     failCard(key, sub, retry) {
       const $ = this.$, run = this.run; if (this.failing) return;
       if (this.save) { this.save.retries++; this.persist(); }
-      this.failing = true; this.btns(null); this.barHide();
+      this.failing = true; this.btns(null); this.barHide(); this.alarmOff7();
       if (!$) { this.go(this.step); return; }
       $.failT.textContent = t(key); $.failS.textContent = sub ? t(sub) : t('c7_f_sub'); $.fail.classList.add('on');
       $.failBar.style.transition = 'none'; $.failBar.style.transform = 'scaleX(0)'; void $.failBar.offsetWidth; $.failBar.style.transition = 'transform ' + this.k(3.2) + 's linear'; $.failBar.style.transform = 'scaleX(1)';
