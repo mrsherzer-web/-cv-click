@@ -9,7 +9,7 @@ import numpy as np, shapely
 import geo, pack
 from regions import REGIONS, region_of
 
-KINDS = ['small', 'house_tile', 'house_flat', 'villa', 'apt', 'tower', 'shed', 'shop', 'public', 'agri', 'temple', 'mosque']
+KINDS = ['small', 'house_tile', 'house_flat', 'villa', 'apt', 'tower', 'shed', 'shop', 'public', 'agri', 'temple', 'mosque', 'row_tile']      # house_tile, villa and row_tile have roofs of clay tiles
 K = {k: i for i, k in enumerate(KINDS)}
 ARAB_HE = {'עארה', 'ימה', 'איבתאן', "מרג'ה", 'ביר א-סיכה', 'כפר קרע', 'Dar El Hanun', 'זמר'}
 TILE_HE = {'קציר', 'מצפה אילן', 'ברקאי', 'עין שמר', 'מענית', 'מצר', 'מגל', 'להבות חביבה', 'גן שמואל', 'משמרות', 'עין עירון', 'אליכין', 'ריחן', 'חוות אביה'}
@@ -27,7 +27,22 @@ def hsh(i): return zlib.crc32(('b%d' % i).encode()) & 0xffff
 
 FORMS = ['city', 'tile', 'arab', 'tower']      # the kind of place a building stands in (bs): it picks the look of its walls
 
-def classify(i, area, cls, sub, floors, height, lu, form, roof):
+# Floors READ FROM PHOTOGRAPHS (x, z of the footprint's middle, floors): two aerial photographs of Hadera's coast of 2013 under a free
+# licence (WikiAir IL-13-02 133 and 134 by Oyoyoy, CC BY-SA 3.0, Wikimedia Commons). The camera's place was worked out from map points
+# seen in them, boxes of a trial height were drawn over each building; good to about one floor in ten. Everything else is estimated.
+MEASURED = [(-10865, -5141, 8), (-10932, -5042, 9), (-10872, -5543, 11), (-10626, -5640, 12), (-10597, -5639, 12), (-10864, -5637, 7), (-10833, -5640, 8),
+            (-11074, -5764, 9), (-11023, -5735, 9), (-11026, -5680, 8), (-11131, -5526, 9), (-11055, -5552, 14), (-11225, -5417, 4), (-11212, -5446, 4), (-11205, -5485, 4),
+            (-10179, -5125, 10), (-10184, -5092, 10), (-10192, -5059, 10), (-9536, -6477, 8)]
+
+def measured(g):
+    c = g.centroid
+    for x, z, f in MEASURED:
+        if abs(c.x - x) < 5 and abs(c.y - z) < 5: return f
+    return None
+
+RED = {'city': 0.22, 'tile': 0.22, 'tower': 0.22, 'arab': 0.32}      # sat.redness from which a roof counts as tiled
+
+def classify(i, area, cls, sub, floors, height, lu, form, roof, red=None):
     """-> (kind, floors, height in metres); everything not read from the data is an estimate"""
     r = hsh(i) / 65535.0
     if cls == 'mosque' or (sub == 'religious' and form == 'arab'): k = 'mosque'
@@ -47,17 +62,22 @@ def classify(i, area, cls, sub, floors, height, lu, form, roof):
         elif area < 300: k = ('house_tile' if r < 0.45 else 'villa') if r < 0.72 else 'apt'
         elif area < 1300: k = 'apt'
         else: k = 'apt' if lu == 'residential' else 'shed'
+    # what the satellite sees of the roof decides between tiles and a flat roof (houses and blocks of flats only)
+    if red is not None and roof not in ('hipped', 'gabled', 'pyramidal', 'flat') and k in ('house_tile', 'villa', 'house_flat', 'apt'):
+        if red < RED[form]: k = 'house_flat' if k in ('house_tile', 'villa') else k
+        elif k == 'house_flat': k = 'house_tile' if area < 460 else k
+        elif k == 'apt' and form == 'city' and (floors or 0) < 5: k = ('house_tile' if r < 0.5 else 'villa') if area < 300 and not floors else 'row_tile'
     if floors: f = int(floors)
     elif height: f = max(1, int(round(height / 3.1)))
     else:
-        f = {'small': 1, 'house_tile': 1 if area < 125 else 2, 'house_flat': 2 + (1 if r > 0.45 else 0) + (1 if r > 0.82 else 0), 'villa': 1 if area < 110 else 2, 'apt': 3 + int(r * 3.99) + (2 if form == 'tower' else 0),
+        f = {'small': 1, 'house_tile': 1 if area < 125 else 2, 'row_tile': 2 if area < 700 else 3, 'house_flat': 2 + (1 if r > 0.45 else 0) + (1 if r > 0.82 else 0) if form == 'arab' else (1 if area < 125 else 2), 'villa': 1 if area < 110 else 2, 'apt': 3 + int(r * 3.99) + (2 if form == 'tower' else 0),
              'tower': 8 + int(r * 8.99) if form != 'tower' else 7 + int(r * 5.99), 'shed': 1, 'shop': 1 + (1 if r > 0.6 else 0), 'public': 2 + (1 if area > 1500 and r > 0.5 else 0), 'agri': 1, 'temple': 2, 'mosque': 2}[k]
         if k == 'house_flat' and area < 90: f = min(f, 2)
     if height: h = float(height)
     else: h = {'small': 2.6, 'shed': 5.5 + min(6.5, (area ** 0.5) / 9.0), 'agri': 3.6 + min(3.0, (area ** 0.5) / 22.0), 'shop': 4.4 * f, 'public': 3.7 * f + 0.6, 'temple': 8.5, 'mosque': 9.0}.get(k, 3.05 * f + (0.5 if k != 'house_tile' else 0.2))
     return K[k], min(60, f), min(250.0, h)
 
-def run(work, out):
+def run(work, out, s2=None):
     t = geo.table('building', columns=['subtype', 'class', 'height', 'num_floors', 'roof_shape', 'geometry', 'bbox']); bb = t.column('bbox').to_pylist()
     cx, cz = geo.to_game(np.array([(b['xmin'] + b['xmax']) / 2 for b in bb]), np.array([(b['ymin'] + b['ymax']) / 2 for b in bb]))
     reg = np.array([region_of(x, z) or '' for x, z in zip(cx, cz)])
@@ -72,6 +92,8 @@ def run(work, out):
     hit = tree.query(shapely.points(cx[out_i], cz[out_i]), predicate='dwithin', distance=90.0); reg[out_i[np.unique(hit[0])]] = 'road'
     sel = np.nonzero(reg != '')[0]; print('buildings kept %d of %d' % (len(sel), len(reg)), dict(collections.Counter(reg[sel].tolist())))
     gs = geo.project(geo.geoms(t.take(sel))); rows = t.take(sel).select(['subtype', 'class', 'height', 'num_floors', 'roof_shape']).to_pylist()
+    red = None
+    if s2: import sat; red = sat.redness(sat.load(s2), gs)
     # the kind of place each one stands in: the nearest named street says it best, then the nearest locality
     dv = geo.table('division', columns=['names', 'subtype', 'class', 'geometry', 'bbox']); dg = geo.project(geo.geoms(dv)); locs = []
     for r, g in zip(dv.to_pylist(), dg):
@@ -86,10 +108,18 @@ def run(work, out):
         c = lcls[lsel[b]]
         if a not in luof or c != 'residential': luof[a] = c
     ni = ntree.query_nearest(cen, max_distance=70.0, all_matches=False); nearh = {a: bool(isheb[b]) for a, b in zip(ni[0].tolist(), ni[1].tolist())}
+    # a footprint without a class that lies on a mapped swimming pool is the pool itself, taken for a roof by the footprint detector
+    wt = geo.table('water', columns=['class', 'geometry', 'bbox']); pools = [q for q, c in zip(geo.project(geo.geoms(wt)), wt.column('class').to_pylist()) if c == 'swimming_pool' and q.geom_type == 'Polygon' and q.area >= 60]; ptree = shapely.STRtree(np.array(pools, dtype=object)); npool = 0; nmeas = 0
     packs = collections.defaultdict(lambda: {'bo': [], 'bn': [], 'bh': [], 'bk': [], 'bf': [], 'bs': [], 'bv': [], 'n': 0, 'est': 0}); stats = collections.Counter()
     for a, (g, r) in enumerate(zip(gs, rows)):
         if g.geom_type == 'MultiPolygon': g = max(g.geoms, key=lambda q: q.area)
         if g.geom_type != 'Polygon' or g.area < 9: continue
+        if r['class'] is None and not (r['num_floors'] or r['height']):
+            q = g if g.is_valid else g.buffer(0); on = sum(q.intersection(pools[int(k)] if pools[int(k)].is_valid else pools[int(k)].buffer(0)).area for k in ptree.query(q, predicate='intersects'))
+            if on > 0.35 * q.area: npool += 1; continue
+            mf = measured(g)
+        else: mf = measured(g) if not r['num_floors'] else None
+        if mf: r = dict(r, num_floors=mf); nmeas += 1
         x, z = cx[sel[a]], cz[sel[a]]; rg = reg[sel[a]]; d2 = (lx - x) ** 2 + (lz - z) ** 2 + np.where(lham, 1500.0 ** 2, 0.0); form = lf[int(np.argmin(d2))]
         if rg in ('tlv', 'airport', 'road'): form = 'city' if rg != 'road' else form
         if a in nearh and rg in ('katzir', 'iron', 'magal'): form = ('tile' if form != 'tower' else form) if nearh[a] else 'arab'
@@ -98,7 +128,7 @@ def run(work, out):
         if s.geom_type != 'Polygon' or s.is_empty or s.area < 8: continue
         s = shapely.geometry.polygon.orient(s, 1.0); c = np.asarray(s.exterior.coords)[:-1]
         if len(c) < 3: continue
-        kind, f, h = classify(int(sel[a]), g.area, r['class'], r['subtype'], r['num_floors'], r['height'], luof.get(a), form, r['roof_shape'])
+        kind, f, h = classify(int(sel[a]), g.area, r['class'], r['subtype'], r['num_floors'], r['height'], luof.get(a), form, r['roof_shape'], None if red is None else float(red[a]))
         P = packs[rg]; P['bo'].append((c[0, 0], c[0, 1])); P['bn'].append(len(c)); P['bh'].append(int(round(h * 10))); P['bk'].append(kind); P['bf'].append(f); P['bs'].append(FORMS.index(form)); P['bv'].append(np.round((c - c[0]) * 20).astype(np.int32)); P['n'] += 1
         if not (r['num_floors'] or r['height']): P['est'] += 1
         stats[(rg, KINDS[kind])] += 1
@@ -108,7 +138,7 @@ def run(work, out):
         size = pack.write(os.path.join(out, 'il_b_%s.ilp' % rg), {'v': 2, 'kinds': KINDS, 'forms': FORMS, 'count': P['n'], 'unit': 0.05, 'estimated': P['est']},
                           {'bo': ('f32', np.asarray(P['bo']).ravel()), 'bn': ('u8', P['bn']), 'bh': ('u16', P['bh']), 'bk': ('u8', P['bk']), 'bf': ('u8', P['bf']), 'bs': ('u8', P['bs']), 'bv': ('i16', v.ravel())}); total += size
         print('   il_b_%-8s %6d buildings (%d with an estimated height), %.2f MB  %s' % (rg + '.ilp', P['n'], P['est'], size / 1e6, ' '.join('%s %d' % (k, stats[(rg, k)]) for k in KINDS if stats[(rg, k)])))
-    print('buildings total %.2f MB' % (total / 1e6))
+    print('buildings total %.2f MB; %d with floors read from photographs, %d footprints on swimming pools left out' % (total / 1e6, nmeas, npool))
 
 if __name__ == '__main__':
-    run(sys.argv[1], sys.argv[2])
+    run(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)      # the third: the folder of the satellite pictures, for the roofs

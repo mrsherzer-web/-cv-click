@@ -222,7 +222,7 @@
       if (form === 2 && (kind === 2 || kind === 1 || kind === 3 || kind === 4)) { rU = rG = ROW.AR; pal = WALLC.arab; } else if (form === 1 && kind <= 3) pal = WALLC.tile;
       // a round footprint is a tank: smooth pale walls, a low cone on top
       let tank = 0, tx0 = 0, tz0 = 0; if (n >= 10 && kind !== 11 && kind !== 5 && kind !== 4 && h < 32) { for (let k = 0; k < n; k++) { tx0 += P[k * 2] / n; tz0 += P[k * 2 + 1] / n; } let lo = 1e9, hi = 0; for (let k = 0; k < n; k++) { const d = hyp(P[k * 2] - tx0, P[k * 2 + 1] - tz0); if (d < lo) lo = d; if (d > hi) hi = d; } if (lo > 3.4 && lo > hi * 0.93) { tank = hi; bare = true; } }
-      const wc = tank ? [0.95, 0.95, 0.92] : mk && mk.wall ? mk.wall : pal[Math.floor(r0 * pal.length) % pal.length], shed = rU === ROW.SH && !tank, tileRoof = !tank && !(mk && mk.flat) && ((mk && mk.tile) || (kind === 1 || (kind === 3 && form !== 2)) && area < 420);
+      const wc = tank ? [0.95, 0.95, 0.92] : mk && mk.wall ? mk.wall : pal[Math.floor(r0 * pal.length) % pal.length], shed = rU === ROW.SH && !tank, tileRoof = !tank && !(mk && mk.flat) && ((mk && mk.tile) || kind === 12 || (kind === 1 || (kind === 3 && form !== 2)) && area < 470);
       // the walls
       let s = r1 * 8;
       for (let k = 0; k < n; k++) { const j = (k + 1) % n, ax = P[k * 2], az = P[k * 2 + 1], dx = P[j * 2] - ax, dz = P[j * 2 + 1] - az, L = hyp(dx, dz); if (L < 0.25) continue; const nx = dz / L * sg, nz = -dx / L * sg, lx0 = ax - ox, lz0 = az - oz, lx1 = lx0 + dx, lz1 = lz0 + dz;
@@ -291,7 +291,8 @@
       if (lc0 === 4) p = 0.72; else if (lc0 === 3) p = 0.3; else if (lc0 === 5) { p = 0.92; grid = true; } else if (lc0 === 6) p = reg === 'katzir' ? 0.17 : 0.1; else if (lc0 === 11) p = 0.2; else if (lc0 === 14) p = 0.16; else if (lc0 === 0 || lc0 === 2) p = 0.035; if (r >= p) continue;
       const x = (i + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 12))) * step, z = (j + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 13))) * step; if (x < ox || x >= ox + size || z < oz || z >= oz + size) continue;
       if (HIL.roadAt(x, z, NaN, 2.2, false) || HIL.roofAt(x, z) === HIL.roofAt(x, z) || (HIL.clear.length && HIL.keepOut(x, z))) continue;
-      const lc = HIL.landAt(x, z); if (lc !== lc0 && (lc >= 7 && lc !== 11 && lc !== 14)) continue; const t = rnd(i, j, 14); let kind = 2, sc = 1;
+      const lc = HIL.landAt(x, z); if (lc !== lc0 && (lc >= 7 && lc !== 11 && lc !== 14)) continue; if (HIL.landAt(x - 20, z) === 9 || HIL.landAt(x + 20, z) === 9 || HIL.landAt(x, z - 20) === 9 || HIL.landAt(x, z + 20) === 9) continue;   // nothing grows on the water's edge
+      const t = rnd(i, j, 14); let kind = 2, sc = 1;
       if (lc0 === 4) { kind = reg === 'hadera' || reg === 'olga' || reg === 'pardes' ? (t < 0.75 ? 5 : 0) : (t < 0.68 ? 0 : t < 0.8 ? 1 : 2); sc = 0.8 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 3) { kind = t < 0.45 ? 7 : t < 0.8 ? 2 : 0; sc = 0.6 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 5) { kind = hills ? 3 : 4; sc = 0.85 + 0.25 * rnd(i, j, 15); }

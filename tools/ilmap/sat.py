@@ -1,6 +1,7 @@
 """The Sentinel-2 true-colour picture -> the game frame.
 
-Usage: python sat.py <s2 folder> <work folder>
+Usage: python sat.py <s2 folder> <work folder> [<assets/il folder>]      run it after land.py (it needs the coast)
+With the third argument the pictures the game loads are written too (il_sat_<region>.jpg, il_sat.jpg).
 Writes work/sat10_<region>.png (10 m a pixel, the native resolution) for every region of regions.py and work/sat30.png
 (the whole map at 30 m a pixel, the grid of the heights). North is up in all of them, like the game's map.
 """
@@ -42,8 +43,40 @@ def raster(img, box, mpp, blur=1):
     X, Z = np.meshgrid(x0 + (np.arange(nx) + 0.5) * mpp, z0 + (np.arange(nz) + 0.5) * mpp)
     c, got = sample(img, X, Z, blur); return np.clip(c, 0, 255).astype(np.uint8), got
 
+def redness(img, polys):
+    """How red the roofs are: (red - green) / (red + green) of the light over each footprint, mixed 60:40 with the middle value of the
+    dozen footprints round it (a pixel is 10 m, one house is not much more). Over 0.22 it is clay tiles: checked against an aerial
+    photograph of Giv'at Olga (WikiAir IL-13-02 133), where the rows of tiled houses and the flat roofs come out apart."""
+    from scipy.spatial import cKDTree
+    cen = np.array([(g.centroid.x, g.centroid.y) for g in polys]); ar = np.array([g.area for g in polys]); acc = np.zeros((len(polys), 3))
+    ring = [np.asarray((max(g.geoms, key=lambda q: q.area) if g.geom_type == 'MultiPolygon' else g).exterior.coords)[:-1] if g.geom_type in ('Polygon', 'MultiPolygon') else np.array([[g.centroid.x, g.centroid.y]]) for g in polys]
+    for k in range(5):
+        p = np.array([c + (q[(k * len(q)) // 5] - c) * 0.55 if k else c for q, c in zip(ring, cen)]); v, _ = sample(img, p[:, 0], p[:, 1]); acc += (np.clip(v, 0, 255) / 255.0) ** 2.2
+    s = (acc[:, 0] - acc[:, 1]) / (acc[:, 0] + acc[:, 1] + 1e-3); big = ar > 45; t = cKDTree(cen[big]); _, i = t.query(cen, k=13, distance_upper_bound=75.0); sb = np.append(s[big], np.nan)
+    with np.errstate(all='ignore'): import warnings; warnings.simplefilter('ignore'); nb = np.nanmedian(sb[i], axis=1)
+    return 0.6 * s + 0.4 * np.where(np.isnan(nb), s, nb)
+
+def shore(c, sea, sand, mpp):
+    """In a 10 m picture the water tints the first two or three pixels of the land. That strip gets the colour of the clean ground
+    behind it (sand beside sand); land too narrow to hold a clean pixel is a breakwater or a pier: stone. Only for the pictures the
+    game lays on its ground; the comparison sheets use the untouched satellite picture."""
+    from scipy import ndimage as nd
+    if not sea.any(): return c
+    k = 3 if mpp < 20 else 1; keep = 3.0 if mpp < 20 else 2.5; land = ~sea; d = nd.distance_transform_edt(land); good = land & (d >= keep); a = c.astype(np.float32); out = a.copy()
+    yy, xx = np.mgrid[-k:k + 1, -k:k + 1]; body = nd.binary_opening(np.pad(land, k + 1, mode='edge'), structure=yy * yy + xx * xx <= k * k + 0.5)[k + 1:-k - 1, k + 1:-k - 1]
+    out_d, w = nd.distance_transform_edt(sea, return_indices=True); beach = sand | (sea & sand[w[0], w[1]]); spit = (land & ~body); spit = spit | (sea & spit[w[0], w[1]])
+    i = nd.distance_transform_edt(~good, return_distances=False, return_indices=True); fill = a[i[0], i[1]]; gs = good & sand
+    if gs.any(): far, j = nd.distance_transform_edt(~gs, return_indices=True); near = beach & (far * mpp < 160); fill[near] = a[j[0], j[1]][near]
+    fill[spit] = (134, 128, 118); strip = d < keep; out[strip] = fill[strip]; soft = nd.gaussian_filter(out, (1.2, 1.2, 0)); out[strip] = soft[strip]
+    deep = sea & (out_d > 8); out[deep] = a[deep]; return np.clip(out, 0, 255).astype(np.uint8)
+
 if __name__ == '__main__':
-    src, work = sys.argv[1:3]; img = load(src); os.makedirs(work, exist_ok=True)
+    src, work = sys.argv[1:3]; game = sys.argv[3] if len(sys.argv) > 3 else None; img = load(src); os.makedirs(work, exist_ok=True)
     for name, r in REGIONS.items():
-        c, got = raster(img, r['box'], 10.0); Image.fromarray(c).save(os.path.join(work, 'sat10_%s.png' % name)); print('%-8s %s  covered %.1f%%' % (name, c.shape[:2], 100.0 * got.mean()))
-    c, got = raster(img, dem.EXT, 30.0, blur=3); Image.fromarray(c).save(os.path.join(work, 'sat30.png')); print('whole map', c.shape[:2], 'covered %.1f%%' % (100.0 * got.mean()))
+        c, got = raster(img, r['box'], 10.0); L = np.load(os.path.join(work, 'land_%s.npy' % name)); c = shore(c, L == 9, L == 10, 10.0); Image.fromarray(c).save(os.path.join(work, 'sat10_%s.png' % name))
+        if game: Image.fromarray(c).save(os.path.join(game, 'il_sat_%s.jpg' % name), quality=86, optimize=True)
+        print('%-8s %s  covered %.1f%%' % (name, c.shape[:2], 100.0 * got.mean()))
+    c, got = raster(img, dem.EXT, 30.0, blur=3); L = np.load(os.path.join(work, 'land_all.npy')); q = lambda k: ((L[:-1, :-1] == k).astype(int) + (L[1:, :-1] == k) + (L[:-1, 1:] == k) + (L[1:, 1:] == k)) >= 2
+    c = shore(c, q(9), q(10), 30.0); Image.fromarray(c).save(os.path.join(work, 'sat30.png'))
+    if game: Image.fromarray(c).save(os.path.join(game, 'il_sat.jpg'), quality=84, optimize=True)
+    print('whole map', c.shape[:2], 'covered %.1f%%' % (100.0 * got.mean()))

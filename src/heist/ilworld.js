@@ -104,13 +104,14 @@ vec3 ilS = sRGBToLinear( texture2D( tSat, vec2( ( vWp.x - uExt.x ) * uExt.z, 1.0
 #ifdef IL_SAT2
 { vec2 ilQ = vec2( ( vWp.x - uSat2.x ) * uSat2.z, 1.0 - ( vWp.z - uSat2.y ) * uSat2.w ); vec2 ilE = min( ilQ, 1.0 - ilQ ); vec3 ilT = sRGBToLinear( texture2D( tSat2, clamp( ilQ, 0.0, 1.0 ) ) ).rgb; ilS = mix( ilS, ilT, smoothstep( 0.0, 0.03, min( ilE.x, ilE.y ) ) ); }
 #endif
-{ float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilX = max( ilB - 0.2, 0.0 ); ilS *= ( min( ilB, 0.2 ) + ilX / ( 1.0 + ilX / 0.12 ) ) / max( ilB, 0.001 ); }   // a 10 m picture mixes white roofs into the ground of a town: bright ground is held back
-float ilPv = 0.0, ilWt = 0.0;
+float ilPv = 0.0, ilWt = 0.0, ilSd = 0.0;
 #ifndef IL_L2
 ilWt = 1.0 - ( vSpl.x + vSpl.y + vSpl.z + vSpl.w );
 ilPv = smoothstep( 0.68, 0.96, vSpl.w / ( vSpl.x + vSpl.y + vSpl.z + vSpl.w + 0.004 ) );
+ilSd = smoothstep( 0.72, 0.98, vSpl.z );   // bare stone alone: the class of sand (beach, dunes, breakwaters)
 #endif
-{ float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilM = max( ilS.r, max( ilS.g, ilS.b ) ), ilQs = ( ilM - min( ilS.r, min( ilS.g, ilS.b ) ) ) / max( ilM, 0.001 ), ilWs = smoothstep( 0.2, 0.42, ilQs ) * step( ilS.b, ilS.r ); ilS = mix( ilS, ilB * vec3( 0.88, 1.12, 0.5 ), 0.62 * ilWs * ( 1.0 - ilPv ) ); ilS = mix( ilS, ilB * vec3( 1.03, 1.0, 0.95 ), 0.86 * ilPv ); }   // the picture was taken in the dry season: straw and bare soil lean to the green of the rest of the year
+{ float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilX = max( ilB - 0.2, 0.0 ); ilS *= ( min( ilB, 0.2 ) + ilX / ( 1.0 + ilX / mix( 0.12, 0.22, ilSd ) ) ) / max( ilB, 0.001 ); }   // a 10 m picture mixes white roofs into the ground of a town: bright ground is held back
+{ float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilM = max( ilS.r, max( ilS.g, ilS.b ) ), ilQs = ( ilM - min( ilS.r, min( ilS.g, ilS.b ) ) ) / max( ilM, 0.001 ), ilWs = smoothstep( 0.2, 0.42, ilQs ) * step( ilS.b, ilS.r ); ilS = mix( ilS, ilB * vec3( 0.88, 1.12, 0.5 ), 0.62 * ilWs * ( 1.0 - ilPv ) * ( 1.0 - ilSd ) ); ilS = mix( ilS, ilB * vec3( 1.03, 1.0, 0.95 ), 0.86 * ilPv ); }   // the picture was taken in the dry season: straw and bare soil lean to the green of the rest of the year
 #ifdef IL_L0
 { float ilK = 1.0 - smoothstep( uDet.x, uDet.y, length( vWp - cameraPosition ) ); vec2 ilP = vWp.xz;
   vec3 ilG = sRGBToLinear( texture2D( tGrass, ilP * 0.137 ) ).rgb; float ilA = texture2D( tPav, ilP * 0.19 ).g * 2.0;
