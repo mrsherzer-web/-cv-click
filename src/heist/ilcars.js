@@ -16,7 +16,11 @@
      d.st = [[z, half width, underside, belt, middle of the deck]] from the tail to the nose */
   function shape(d) {
     if (d._sh) return d._sh; const st = d.st, n = st.length, z0 = st[0][0], z1 = st[n - 1][0], CR = d.crease || 0.62, S = { z0, z1 };
-    S.at = z => { z = clamp(z, z0, z1); let i = 0; while (i < n - 2 && z > st[i + 1][0]) i++; const a = st[i], b = st[i + 1], k = (z - a[0]) / (b[0] - a[0]), dk = q => q[4] === undefined ? q[3] + 0.03 : q[4]; return [lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k), lerp(dk(a), dk(b), k)]; };
+    // smooth monotone curves through the stations, so that the corners are round and never overshoot
+    const zz = st.map(q => q[0]), CH = [1, 2, 3, 4].map(c => { const v = st.map(q => c === 4 ? (q[4] === undefined ? q[3] + 0.03 : q[4]) : q[c]), D = [], M = []; for (let i = 0; i < n - 1; i++) D.push((v[i + 1] - v[i]) / (zz[i + 1] - zz[i]));
+      for (let i = 1; i < n - 1; i++) { const h0 = zz[i] - zz[i - 1], h1 = zz[i + 1] - zz[i], a = 2 * h1 + h0, b = h1 + 2 * h0; M[i] = D[i - 1] * D[i] <= 0 ? 0 : (a + b) / (a / D[i - 1] + b / D[i]); }
+      const end = (h0, h1, d0, d1) => { const m = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1); return m * d0 <= 0 ? 0 : Math.abs(m) > 3 * Math.abs(d0) ? 3 * d0 : m; }; M[0] = end(zz[1] - zz[0], zz[2] - zz[1], D[0], D[1]); M[n - 1] = end(zz[n - 1] - zz[n - 2], zz[n - 2] - zz[n - 3], D[n - 2], D[n - 3]); return [v, M]; });
+    S.at = z => { z = clamp(z, z0, z1); let i = 0; while (i < n - 2 && z > zz[i + 1]) i++; const h = zz[i + 1] - zz[i], k = (z - zz[i]) / h, k2 = k * k, k3 = k2 * k, a = 2 * k3 - 3 * k2 + 1, b = (k3 - 2 * k2 + k) * h, c = 3 * k2 - 2 * k3, e = (k3 - k2) * h; return CH.map(([v, M]) => a * v[i] + b * M[i] + c * v[i + 1] + e * M[i + 1]); };
     // half a section, from the middle of the underside round the flank to the middle of the deck
     S.half = z => { const [w, yb, ys, yd] = S.at(z), h = ys - yb; return [[0, yb], [w - 0.15, yb], [w - 0.04, yb + 0.04], [w - 0.008, yb + h * 0.26], [w, yb + h * CR], [w - 0.012, ys - h * 0.14], [w - 0.042, ys - 0.008], [w - 0.085, ys + (yd - ys) * 0.35 + 0.004], [w * 0.52, yd - 0.014], [0, yd]]; };
     S.xAt = (z, y) => { const h = S.half(z); if (y <= h[2][1]) return h[2][0]; for (let j = 2; j < 9; j++) { const a = h[j], b = h[j + 1]; if (y <= b[1]) return lerp(a[0], b[0], (y - a[1]) / ((b[1] - a[1]) || 1e-6)); } return 0; };
@@ -24,9 +28,11 @@
     // the outline seen from above at a height, from the middle of the nose (dir 1) or of the tail (-1) round the corner and along the flank
     const paths = {};
     S.path = (dir, y) => { const key = dir * Math.round(y * 200 + 10); if (paths[key]) return paths[key]; const p = [], e = dir > 0 ? z1 : z0; let len = 0, px = 0, pz = 0;
-      for (let i = 0; i <= 130; i++) { const z = e - dir * (i < 30 ? i * 0.01 : 0.3 + (i - 30) * 0.03), q = S.at(z); if (y > q[3] - 0.001) continue; const x = S.xAt(z, y); if (!p.length) { p.push([0, 0, z]); px = 0; pz = z; } len += hyp(x - px, z - pz); if (len > p[p.length - 1][0] + 1e-5) p.push([len, x, z]); px = x; pz = z; }
+      for (let i = 0; i <= 130; i++) { const z = e - dir * (i < 30 ? i * 0.01 : 0.3 + (i - 30) * 0.03), q = S.at(z); if (y > q[3] - 0.0005) continue; const x = S.xAt(z, y); if (!p.length) { p.push([0, 0, z]); px = 0; pz = z; } len += hyp(x - px, z - pz); if (len > p[p.length - 1][0] + 1e-5) p.push([len, x, z]); px = x; pz = z; }
       if (p.length < 2) p.push([0, 0, e], [0.01, 0.01, e]); return (paths[key] = p); };
+    S.edge = (dir, y) => S.path(dir, y)[1][0];   // where the flat of the nose (tail) ends and the corner begins
     S.end = dir => (s, y) => { const p = S.path(dir, y), L = p[p.length - 1][0]; s = clamp(s, 0, L); let i = 0; while (i < p.length - 2 && s > p[i + 1][0]) i++; const a = p[i], b = p[i + 1], k = (s - a[0]) / ((b[0] - a[0]) || 1e-6); return [lerp(a[1], b[1], k), y, lerp(a[2], b[2], k)]; };
+    for (const d2 of [1, -1]) { const f = S.end(d2), m = y => S.edge(d2, y); f.end = m; S[d2 > 0 ? 'nose' : 'tail'] = f; }
     S.flank = (z, y) => [S.xAt(z, y), y, z]; S.deck = (x, z) => [x, S.yTop(z, x), z];
     // the greenhouse: roof edge height and half width along it
     const G = d.gh; if (G) { const zf = G.ft[0], zr = G.rt[0], zp = G.zp === undefined ? lerp(zr, zf, 0.62) : G.zp; S.yE = z => z > zp ? G.y[1] - (G.y[1] - G.y[0]) * Math.pow((z - zp) / (zf - zp), 2) : G.y[1] - (G.y[1] - G.y[2]) * Math.pow((z - zp) / (zr - zp), 2); const zm = (zf + zr) / 2; S.xt = z => G.wt * (1 - (G.taper === undefined ? 0.05 : G.taper) * Math.pow((z - zm) / (zf - zm), 2)); }
@@ -34,10 +40,12 @@
   }
 
   // a patch lying on a surface F(a, b): four corners in its two parameters, na x nb cells, e metres off the skin; sx = -1: the other side
-  function drape(g, F, c, na, nb, e, sx, up) {
+  function drape(g, F, c, na, nb, e, sx, up, edge) {
     const id = [], P = [], N = [];
     for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) {
-      const a = i / na, b = j / nb, s = (1 - b) * lerp(c[0][0], c[1][0], a) + b * lerp(c[3][0], c[2][0], a), y = (1 - b) * lerp(c[0][1], c[1][1], a) + b * lerp(c[3][1], c[2][1], a), p = F(s, y), q = F(s + 0.012, y), q0 = F(s - 0.012, y), r = F(s, y + 0.012), r0 = F(s, y - 0.012);
+      const a = i / na, b = j / nb, y = (1 - b) * lerp(c[0][1], c[1][1], a) + b * lerp(c[3][1], c[2][1], a), sa = lerp(c[0][0], c[3][0], b), sb = lerp(c[1][0], c[2][0], b); let s = lerp(sa, sb, a);
+      if (edge && i > 0 && i < na) { const q = edge(y); if (q > sa && q < sb && clamp(Math.round((q - sa) / (sb - sa) * na), 1, na - 1) === i) s = q; }
+      const p = F(s, y), q = F(s + 0.012, y), q0 = F(s - 0.012, y), r = F(s, y + 0.012), r0 = F(s, y - 0.012);
       const ux = q[0] - q0[0], uy = q[1] - q0[1], uz = q[2] - q0[2], vx = r[0] - r0[0], vy = r[1] - r0[1], vz = r[2] - r0[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; let l = hyp(nx, ny, nz); if (l < 1e-9) { nx = p[0]; ny = 0; nz = p[2]; l = hyp(nx, nz) || 1; } nx /= l; ny /= l; nz /= l;
       if (up ? ny < 0 : nx * p[0] + ny * (p[1] - 0.6) + nz * p[2] * 0.6 < 0) { nx = -nx; ny = -ny; nz = -nz; }
       const v = [(p[0] + nx * e) * sx, p[1] + ny * e, p[2] + nz * e]; P.push(v); N.push([nx * sx, ny, nz]); id.push(g.v(v[0], v[1], v[2], nx * sx, ny, nz, i / na, j / nb)); }
@@ -56,6 +64,7 @@
     // stations: the row's own, the ends of the cabin, round the wheel arches
     const zs = d.st.map(s => s[0]), add = z => { if (z > S.z0 + 0.008 && z < S.z1 - 0.008 && !zs.some(q => Math.abs(q - z) < 0.011)) zs.push(z); }; if (G) { add(zc); add(zr); }
     for (const a of d.arch) for (const f of (flat ? [-1.03, -1, -0.62, 0, 0.62, 1, 1.03] : [-1.03, -1, -0.9, -0.66, -0.34, 0, 0.34, 0.66, 0.9, 1, 1.03])) add(a[0] + a[1] * f);
+    if (!flat) for (const e of [S.z0, S.z1]) { const dir = e === S.z0 ? 1 : -1; for (let i = 0; i < 9; i++) add(e + dir * (0.02 + i * 0.022 + i * i * 0.0028)); }
     zs.sort((p, q) => p - q); const R = [], YC = [];
     for (const z of zs) { const h = S.half(z); let ya = 0; for (const a of d.arch) { const dz = z - a[0]; if (Math.abs(dz) <= a[1] + 1e-4) ya = Math.max(ya, wr + Math.sqrt(Math.max(0, a[1] * a[1] - dz * dz))); }
       if (ya > h[0][1]) { const w = h[4][0]; h[0][1] = h[1][1] = ya; h[1][0] = Math.min(h[1][0], w - 0.24); for (let j = 2; j < 6; j++) if (h[j][1] < ya + (j - 2) * 0.006) { h[j][1] = Math.min(ya + (j - 2) * 0.006, h[6][1] - 0.02); if (j === 2) h[2][0] = S.xAt(z, ya); } }
@@ -69,17 +78,18 @@
     if (G) house(B, S, G, { GLS, DARK, CLAD });
     if (d.lines && !flat) { // the cuts of the doors, the bonnet and the lids: thin dark lines on the skin
       use(B, 'line'); for (const q of d.lines) both(sx => { const [a, b] = q, dx = b[0] - a[0], dy = b[1] - a[1], l = hyp(dx, dy) || 1, w = 0.0045, ox = -dy / l * w, oy = dx / l * w; drape(g, q[2] ? S.deck : S.flank, [[a[0] - ox, a[1] - oy], [b[0] - ox, b[1] - oy], [b[0] + ox, b[1] + oy], [a[0] + ox, a[1] + oy]], Math.max(1, Math.round(l / 0.16)), 1, 0.0025, sx, !!q[2]); }); }
-    for (const q of d.front || []) patch(B, S.end(1), q); for (const q of d.rear || []) patch(B, S.end(-1), q); for (const q of d.side || []) patch(B, S.flank, q); for (const q of d.top || []) patch(B, S.deck, q, true);
+    for (const q of d.front || []) patch(B, S.nose, q); for (const q of d.rear || []) patch(B, S.tail, q); for (const q of d.side || []) patch(B, S.flank, q); for (const q of d.top || []) patch(B, S.deck, q, true);
     // plates on the nose and the tail
-    if (d.plates) for (const [dir, y, off] of d.plates) { const z = S.path(dir, y + 0.055)[0][2] + dir * (off || 0.018), c = d.L > 5 ? 1 : 0; g.col('#1a1b1d').rm(0.6, 0.2).box(0, y - 0.008, z - dir * 0.008, 0.55, 0.128, 0.012); const e = z + dir * 0.002; if (dir > 0) g.sign('plate' + c, [-0.262, y, e], [0.262, y, e], [0.262, y + 0.112, e], [-0.262, y + 0.112, e]); else g.sign('plate' + (1 - c), [0.262, y, e], [-0.262, y, e], [-0.262, y + 0.112, e], [0.262, y + 0.112, e]); }
-    if (B.L) { for (const [x, y, z, w, h] of d.hl || []) both(sx => lens(B.L, 0, HEADC, sx * x, y, z, w, h, 1)); for (const [x, y, z, w, h] of d.tl || []) both(sx => lens(B.L, 1, TAILC, sx * x, y, z, w, h, -1)); pool(B.L, mul3(HEADC, 0.5), S.z1 + 0.35, 15, 1.5); }
+    if (d.plates) for (const [dir, y, off] of d.plates) { const z = S.path(dir, y + 0.055)[0][2] + dir * (off || 0.018), c = d.L > 5 || d.pl ? 1 : 0; g.col('#1a1b1d').rm(0.6, 0.2).box(0, y - 0.008, z - dir * 0.008, 0.55, 0.128, 0.012); const e = z + dir * 0.002; if (dir > 0) g.sign('plate' + c, [-0.262, y, e], [0.262, y, e], [0.262, y + 0.112, e], [-0.262, y + 0.112, e]); else g.sign('plate' + c, [0.262, y, e], [-0.262, y, e], [-0.262, y + 0.112, e], [0.262, y + 0.112, e]); }
+    if (B.L) { const on = (list, m) => (list || []).some(q => q[1] === m), lamp = (ch, col, F, dir, x, y, z, w, h, sx) => { if (!F || flat) return lens(B.L, ch, col, sx * x, y, z, w, h, dir); const L = B.L; L.col(col).rm(ch, 0); drape(L, F, [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], 5, 2, 0.013, sx, false, F.end); L.rm(ch, 1); const c = F(x, y), s = Math.max(w, h) * 2.6, z2 = c[2] + dir * 0.035; L.quad([sx * c[0] - s, y - s, z2], [sx * c[0] + s, y - s, z2], [sx * c[0] + s, y + s, z2], [sx * c[0] - s, y + s, z2], [-1, -1, 1, 1]); };
+      for (const q of d.hl || []) both(sx => lamp(0, HEADC, on(d.front, 'house') && S.nose, 1, ...q, sx)); for (const q of d.tl || []) both(sx => lamp(1, TAILC, on(d.rear, 'red') && S.tail, -1, ...q, sx)); pool(B.L, mul3(HEADC, 0.5), S.z1 + 0.35, 15, 1.5); }
     if (!flat) { // mirrors, handles, a steering wheel with its seats
       if (d.mirror) both(sx => { const [x, y, z] = d.mirror; g.col(BLK).rm(0.5, 0.2).box(sx * (x - 0.04), y - 0.035, z + 0.02, 0.14, 0.03, 0.05); use(B, d.mirrorC || 'paint'); g.sph(sx * (x + 0.075), y + 0.045, z + 0.01, 0.095, 0.066, 0.06, 8, 5); g._g = 0; g.col('#30363c').rm(0.05, 0.9).box(sx * (x + 0.075), y + 0.0, z - 0.052, 0.15, 0.09, 0.006); });
       for (const [z, y] of d.handles || []) both(sx => { const x = S.xAt(z, y); g.col('#08080a').rm(0.7, 0).box(sx * (x + 0.001), y - 0.012, z, 0.008, 0.036, 0.15); use(B, d.handleC || 'paint'); g.box(sx * (x + 0.02), y + 0.002, z, 0.02, 0.022, 0.17); g._g = 0; });
       seatsGeo(g, d.seats, { dash: d.dash, floor: d.floor, seatC: d.seatC }); for (const k in d.seats) { const s = d.seats[k]; if (d.bike) break; g.col(d.seatC || '#1b1c20').rm(0.85, 0).box(s[0], s[1] + 0.635, s[2] - 0.3, 0.24, 0.17, 0.09); } }
     g._g = 0;
   }
-  function patch(B, F, q, up) { const [c, m, o] = q, p = o || {}; if (B.flat && p.fine) return; use(B, m); const na = p.n || 4, nb = p.m || 1; for (const sx of p.one ? [1] : [1, -1]) drape(B.g, F, c, B.flat ? Math.max(1, na >> 1) : na, B.flat ? 1 : nb, p.e === undefined ? 0.004 : p.e, sx, up); B.g._g = 0; }
+  function patch(B, F, q, up) { const [c, m, o] = q, p = o || {}; if (B.flat && p.fine) return; use(B, m); const E = F.end, na = E && !B.flat ? clamp(Math.ceil(Math.max(c[1][0] - c[0][0], c[2][0] - c[3][0]) / 0.05), 1, 22) : p.n || 4, nb = E && !B.flat ? Math.max(p.m || 1, Math.ceil(Math.max(c[3][1] - c[0][1], c[2][1] - c[1][1]) / 0.055)) : p.m || 1; for (const sx of p.one ? [1] : [1, -1]) drape(B.g, F, c, B.flat ? Math.max(1, na >> 1) : na, B.flat ? 1 : nb, p.e === undefined ? (E ? 0.006 : 0.004) : p.e, sx, up, B.flat ? null : E); B.g._g = 0; }
   // plastic lips round the wheel arches
   function flares(B, S) {
     const { d, g } = B, [w, e, m] = d.flare, c = m === 'paint' ? B.PAINT : cls(PLAS, [0.8, 0.05, 0, 0]);
@@ -123,7 +133,7 @@
     plates: [[1, 0.45, 0.02], [-1, 0.715, 0.02]], hl: [[0.63, 0.665, 2.2, 0.2, 0.09]], tl: [[0.68, 0.86, -2.26, 0.24, 0.12]] });
 
   // a tall compact crossover with black sills and arches
-  add('il_cross', { build: body, L: 4.36, W: 1.81, H: 1.56, wb: 2.7, wr: 0.336, ww: 0.215, tr: 1.57, cols: ['#e4e7ea', '#23262b', '#5d6a72', '#9aa0a6', '#7a2a24', '#31506e'], pr: [0.22, 0.45], grime: 0.12, whl: { spokes: 5, rim: '#8d9298' }, clad: true, flare: [0.058, 0.012],
+  add('il_cross', { build: body, pl: 1, L: 4.36, W: 1.81, H: 1.56, wb: 2.7, wr: 0.336, ww: 0.215, tr: 1.57, cols: ['#e4e7ea', '#23262b', '#5d6a72', '#9aa0a6', '#7a2a24', '#31506e'], pr: [0.22, 0.45], grime: 0.12, whl: { spokes: 5, rim: '#8d9298' }, clad: true, flare: [0.058, 0.012],
     st: [[-2.14, 0.64, 0.5, 0.95, 1.06], [-2.1, 0.775, 0.38, 1.03, 1.095], [-2.0, 0.858, 0.3, 1.045, 1.11], [-1.7, 0.892, 0.245, 1.045], [-1, 0.9025, 0.225, 1.03], [0, 0.9025, 0.22, 1.0], [0.98, 0.9, 0.22, 0.975, 1.035], [1.5, 0.892, 0.23, 0.945, 1.01], [1.84, 0.872, 0.25, 0.9, 0.965], [2.04, 0.825, 0.285, 0.84, 0.905], [2.15, 0.745, 0.335, 0.765, 0.83], [2.22, 0.6, 0.41, 0.67, 0.735]],
     arch: [[-1.35, 0.392], [1.35, 0.392]],
     gh: { fb: [0.97, 1.2], ft: [0.27, 0.39], rt: [-1.58, -1.67], rb: [-1.92, -2.04], y: [1.455, 1.485, 1.425], zp: -0.3, wt: 0.6, crown: 0.048, fin: true, rails: '#1c1e21', spoiler: 0.13, side: [[0.97, 0.27, 'p'], [0.86, 0.2, 'g'], [0.07, 0.07, 'b'], [-0.03, -0.02, 'g'], [-0.93, -0.88, 'b'], [-1.0, -0.94, 'g'], [-1.42, -1.24, 'p'], [-1.92, -1.58]] },
@@ -137,7 +147,7 @@
     plates: [[1, 0.51, 0.02], [-1, 0.735, 0.022]], hl: [[0.68, 0.755, 2.17, 0.2, 0.08]], tl: [[0.7, 0.92, -2.11, 0.24, 0.12]] });
 
   // a low hatchback with a fast tail
-  add('il_hatch', { build: body, L: 4.46, W: 1.795, H: 1.45, wb: 2.72, wr: 0.33, ww: 0.22, tr: 1.57, cols: ['#8e1420', '#1d1f24', '#e8eaec', '#3f4a58', '#2b5f93'], pr: [0.17, 0.55], grime: 0.08, whl: { spokes: 9, rim: '#4a4e54' }, crease: 0.56,
+  add('il_hatch', { build: body, pl: 1, L: 4.46, W: 1.795, H: 1.45, wb: 2.72, wr: 0.33, ww: 0.22, tr: 1.57, cols: ['#8e1420', '#1d1f24', '#e8eaec', '#3f4a58', '#2b5f93'], pr: [0.17, 0.55], grime: 0.08, whl: { spokes: 9, rim: '#4a4e54' }, crease: 0.56,
     st: [[-2.22, 0.6, 0.46, 0.92, 1.03], [-2.17, 0.755, 0.355, 1.0, 1.062], [-2.05, 0.845, 0.275, 1.01, 1.075], [-1.7, 0.885, 0.21, 1.0], [-0.9, 0.896, 0.185, 0.975], [0, 0.896, 0.18, 0.94], [0.9, 0.892, 0.18, 0.905, 0.965], [1.5, 0.88, 0.19, 0.86, 0.925], [1.88, 0.855, 0.21, 0.8, 0.868], [2.07, 0.8, 0.25, 0.73, 0.8], [2.18, 0.715, 0.3, 0.66, 0.73], [2.24, 0.56, 0.37, 0.57, 0.64]],
     arch: [[-1.36, 0.38], [1.36, 0.38]],
     gh: { fb: [0.9, 1.13], ft: [0.13, 0.25], rt: [-1.46, -1.56], rb: [-1.93, -2.08], y: [1.36, 1.39, 1.315], zp: -0.36, wt: 0.57, crown: 0.045, fin: true, spoiler: 0.15, side: [[0.9, 0.13, 'p'], [0.79, 0.06, 'g'], [0.02, 0.0, 'b'], [-0.08, -0.08, 'g'], [-0.88, -0.76, 'b'], [-0.94, -0.8, 'g'], [-1.2, -0.95, 'p'], [-1.93, -1.46]] },
@@ -194,7 +204,7 @@
     // the back: the spare wheel on its carrier, small square lamps, the bumper
     g.col('#1b1c1e').rm(0.55, 0.5).box(0, 0.5, zb - 0.09, 1.66, 0.16, 0.17); both(sx => { g.col(RED).rm(0.14, 0.25, flat ? 2 : 0, 1).box(sx * 0.7, 0.83, zb - 0.012, 0.12, 0.19, 0.045); });
     g.push().tr(-0.1, 1.06, zb - 0.16).ry(PI / 2); g.add(V.wheelGeo(d.wr * 0.93, 0.25, { spokes: 8, rim: '#2a2c30', lod: flat }).userData.src).pop();
-    g.sign('plate1', [0.72, 0.52, zb - 0.178], [0.2, 0.52, zb - 0.178], [0.2, 0.632, zb - 0.178], [0.72, 0.632, zb - 0.178]);
+    g.sign('plate0', [0.72, 0.52, zb - 0.178], [0.2, 0.52, zb - 0.178], [0.2, 0.632, zb - 0.178], [0.72, 0.632, zb - 0.178]);
     if (flat) return;
     // roof rack with a bag and two jerrycans, lamps on its front, an air pipe up the pillar, side steps
     g.col('#17181a').rm(0.55, 0.5); both(sx => { g.tube([[sx * 0.66, 1.9, -1.75], [sx * 0.66, 1.9, 0.42]], 0.02, 5, { cap0: true, cap1: true }); for (const z of [-1.6, -0.65, 0.3]) g.box(sx * 0.68, 1.79, z, 0.035, 0.12, 0.04); g.tube([[sx * 0.86, 0.5, 0.72], [sx * 0.98, 0.42, 0.62], [sx * 0.98, 0.42, -0.62], [sx * 0.86, 0.5, -0.72]], 0.032, 6, {}); });
@@ -233,7 +243,7 @@
     g.col('#e9ebec').rm(0.5, 0.1).box(0, 0.98, -1.08, 2.34, 2.24, 5.1); g.col('#b9bdc1').rm(0.4, 0.6); both(sx => { for (const z of [-3.63, 1.47]) g.box(sx * 1.17, 0.96, z, 0.04, 2.28, 0.05); g.box(sx * 1.17, 0.94, -1.08, 0.03, 0.09, 5.12).box(sx * 1.17, 3.18, -1.08, 0.03, 0.05, 5.12); });
     if (!flat) { g.col('#6d7276').rm(0.5, 0.6); for (const x of [-0.55, -0.08, 0.08, 0.55]) g.tube([[x, 1.05, -3.65], [x, 3.12, -3.65]], 0.014, 4, {}); g.col('#101112').rm(0.8, 0).box(0, 0.99, -3.637, 0.012, 2.2, 0.01); }
     g.col('#1b1c1e').rm(0.6, 0.4).box(0, 0.46, -3.6, 2.2, 0.12, 0.1); both(sx => { g.col(RED).rm(0.14, 0.25, flat ? 2 : 0, 1).box(sx * 0.92, 0.66, -3.66, 0.34, 0.12, 0.05); if (L) lens(L, 1, TAILC, sx * 0.92, 0.72, -3.69, 0.3, 0.1, -1); });
-    g.sign('plate0', [0.262, 0.6, -3.67], [-0.262, 0.6, -3.67], [-0.262, 0.712, -3.67], [0.262, 0.712, -3.67]); if (!flat) seatsGeo(g, d.seats, { dash: d.dash, floor: d.floor });
+    g.sign('plate1', [0.262, 0.6, -3.67], [-0.262, 0.6, -3.67], [-0.262, 0.712, -3.67], [0.262, 0.712, -3.67]); if (!flat) seatsGeo(g, d.seats, { dash: d.dash, floor: d.floor });
   }
 
   // a road motorcycle: slick wheels, a half fairing, clip-on bars (the seat and the bars where the rider's hands and hips already are)
