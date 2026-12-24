@@ -129,7 +129,8 @@
       document.head.appendChild(st);
     },
     // the yellow S over Sunny: p = stage pixels or null
-    sMark8(p, hot) { const $ = this.$; if (!$) return; let el = this._sm; if (!p) { if (el) el.style.display = 'none'; return; } this.css8(); if (!el || !el.isConnected) { el = this._sm = document.createElement('div'); el.className = 'c8-s'; el.textContent = 'S'; $.root.appendChild(el); } el.style.display = 'block'; el.style.left = clamp(p[0], 40, 1240) + 'px'; el.style.top = clamp(p[1], 80, 700) + 'px'; el.classList.toggle('hot', !!hot); },
+    sMark8(p, hot) { const $ = this.$; if (!$) return; let el = this._sm; if (!p) { if (el) el.style.display = 'none'; return; } this.css8(); if (!el || !el.isConnected) { el = this._sm = document.createElement('div'); el.className = 'c8-s'; el.textContent = 'S'; $.root.appendChild(el); } el.style.display = 'block'; const x = clamp(p[0], 40, 1240), B = this.tipBox; let y = clamp(p[1], 80, 700); if (B && x > B.x0 - 26 && x < B.x1 + 26 && y > B.y0 - 28 && y < B.y1 + 28) y = B.y0 > 96 ? B.y0 - 30 : B.y1 + 30;   // never on the help line
+      el.style.left = x + 'px'; el.style.top = y + 'px'; el.classList.toggle('hot', !!hot); },
     // a question with two answers. o: { title, text, small, yes, no, onYes(), onNo() }; nothing happens until one is pressed
     ask8(o) {
       this.css8(); let done = false; const end = f => { if (done) return false; done = true; this.at(0, () => { if (f) f(); }); return false; };

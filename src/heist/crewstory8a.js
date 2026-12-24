@@ -286,7 +286,7 @@
     const out = () => { if (ph >= 4) return; ph = 4; this.winFn = null; this.labelsOff(); this.chipDel('guard'); this.guarded = null; this.sfx('carDoorThunk'); this.sfx('engineStart'); F.est = 0; this.cut(() => this.go('h_night'), 0.5); };
     const event = (ev, A) => { if (ev.type === 'down' && ev.id) this.say(ev.id === 'gefen' ? 'erez' : 'gefen', 'c7_3_g5', { bark: true }); };
     const tick = (dt, A) => {
-      if (cine || ph === 0 || ph >= 4 || this.failing) return; const c = A.cur(), p = vp(); this.guardTick(dt, A);
+      if (cine || ph === 0 || ph >= 4 || this.failing) return; const c = A.cur(), p = vp(); this.guardTick(dt, A); this.soft8(dt, A);
       // his two men at the terrace wall: they fire at what they can see, and fall as his meter falls
       const hp = this.guarded ? this.guarded.hp : 100; if (hp < 62) fallG(gd[0]); if (hp < 30) fallG(gd[1]);
       for (const g of gd) if (g.down && g.down < 1 && g.r) { g.down = Math.min(1, g.down + dt * 1.5); g.r.c7.k = g.down; }

@@ -54,7 +54,7 @@
     const run = this.run, N = this.night8(), F = this.save.flags; F.deal = 0; F.gar = 0; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap('night', 0); if (!W) return; this.yardSet8(W);
     let over = false; const said = {}, to = { x: GATE[0], z: GATE[1], n: 'c8_m_yard' };
     const St = this.drive8({ car: N.car, at: IN, speed: 20, to, crew: N.me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return; const cv = N.cv.length ? this.convoy8(N.cv) : null, tr = this.traffic8({ n: { high: 6, med: 4, low: 2 }[this.H.q] }); if (cv) for (const c of cv.list) c.v = 20;
-    this.fadeIn(0.9); this.card8(5, 4.4); this.obj('c8_o5', ['c8_o5a']); this.tip7('c8_h_road', 7); this.music('st_tense', 0.8); this.amb(0.3, { night: 1 });
+    this.fadeIn(0.9); this.card8(5, 4.4); this.obj('c8_o5', ['c8_o5a']); this.tip7('c8_h_way', 7); this.music('st_tense', 0.8); this.amb(0.3, { night: 1 });
     const L = (who, key) => [who, key, N.me.indexOf(who) >= 0 ? {} : { radio: true }], talk = (id, list) => { if (said[id]) return; said[id] = 1; this.lines(list); };
     const arrive = () => { if (over) return; over = true; this.btns(null); this.tipLine(''); this.cutLines(); this.cut(() => this.go('h_deal'), 0.7); }; let len0 = 0, rem = 1e9;
     const tick = (dt, c, RS) => {

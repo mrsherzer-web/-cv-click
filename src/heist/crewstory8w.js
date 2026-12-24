@@ -112,7 +112,7 @@
     const run = this.run, N = this.night8(), F = this.save.flags; F.club8 = 0; F.lot8 = 0; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap('night', 0); if (!W) return; const A = this.front8(W);
     let over = false, crowd = false, rem = 1e9, len0 = 0, tt = 0; const said = {}, to = { x: GO6.x, z: GO6.z, n: 'c8_m_lev' };
     const St = this.drive8({ car: N.car, at: IN6, speed: 16, to, crew: N.me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return; const cv = N.cv.length ? this.convoy8(N.cv) : null, tr = this.traffic8({ n: { high: 7, med: 5, low: 3 }[this.H.q] }); if (cv) for (const c of cv.list) c.v = 16;
-    this.fadeIn(0.9); this.card8(6, 4.4); this.obj('c8_o6', ['c8_o6a']); this.tip7('c8_h_road', 7); this.music('il_drive', 1.4); this.amb(0.35, { night: 1, sea: 0.3 });
+    this.fadeIn(0.9); this.card8(6, 4.4); this.obj('c8_o6', ['c8_o6a']); this.tip7('c8_h_way', 7); this.music('il_drive', 1.4); this.amb(0.35, { night: 1, sea: 0.3 });
     const L = (who, key) => [who, key, N.me.indexOf(who) >= 0 ? {} : { radio: true }], talk = (id, list) => { if (said[id]) return; said[id] = 1; this.lines(list); };
     const arrive = () => { if (over) return; over = true; this.btns(null); this.tipLine(''); this.cutLines(); this.cut(() => this.go('h_levana'), 0.7); };
     const tick = (dt, c, RS) => {
@@ -265,7 +265,7 @@
         if (c.y > 2.6 && !onUp) { onUp = true; if (!asked) { asked = 1; } ob(['c8_o6c'], [-14.3, H1 + 0.3, 0], 2.0); this.music('il_club', 1.6); } else if (c.y < 1.4 && onUp) onUp = false;
         const f = foot(side); this.label(0, asked || onUp ? this.toScreen(-17.4, H1 + 2.0, 0) : this.toScreen(f[0], 2.1, f[2]), t(asked || onUp ? 'c8_m_castel' : 'c8_m_vip'), '#ffd23f'); if (bot && c.y < 1) upT += dt; return;
       }
-      if (cine || ph === 1 || ph >= 5) return; bT += dt; if (A.falls && A.falls.length) { A.fallT = (A.fallT || 0) + dt; while (A.falls.length && A.fallT > A.falls[0][0]) this.fall8(A.falls.shift()[1]); } if (dark > 0) { dark -= dt; const k = 0.5 + 0.5 * Math.sin(tt * 2 * PI * 1.4); A.hemi.intensity = A.hemi0 * (0.5 + 0.35 * k); if (dark <= 0) { A.power(true); A.hemi.intensity = A.hemi0; this.sfx('powerCut', { pitch: 1.5, vol: 0.4 }); } }
+      if (cine || ph === 1 || ph >= 5) return; bT += dt; this.soft8(dt, A, true); if (A.falls && A.falls.length) { A.fallT = (A.fallT || 0) + dt; while (A.falls.length && A.fallT > A.falls[0][0]) this.fall8(A.falls.shift()[1]); } if (dark > 0) { dark -= dt; const k = 0.5 + 0.5 * Math.sin(tt * 2 * PI * 1.4); A.hemi.intensity = A.hemi0 * (0.5 + 0.35 * k); if (dark <= 0) { A.power(true); A.hemi.intensity = A.hemi0; this.sfx('powerCut', { pitch: 1.5, vol: 0.4 }); } }
       if (ph === 3) { off -= dt; if (off <= 0) { off = 0.8; aim(); } for (let i = 0; i < 3; i++) { const id = ['hadar', 'yoav', 'dolev'][i], f = FR[id], r = this.rig(id); this.label(1 + i, freed.indexOf(id) < 0 && r ? this.toScreen(r.group.position.x, r.group.position.y + 1.7, r.group.position.z) : null, this.nameOf(id), id === A.next ? '#7dffb0' : '#ffd23f'); } } else for (let i = 1; i < 4; i++) this.label(i, null);
       this.label(0, ph === 2 ? this.toScreen(DR[0], H1 + 0.7, DR[1]) : ph === 4 ? this.toScreen(-8.6, 2.9, 7.4) : null, t(ph === 2 ? 'c8_m_drive' : 'c8_m_serv'), ph === 2 ? '#ffc94a' : '#7dffb0');
       if (bot && bT > (this.T.fast ? 3 : 14)) { bT = 0; try { for (const e of G.actors()) if (e.team !== 0) e.kill(null); } catch (e) {} if (this.T.fast) { if (ph === 2) take(); else if (ph === 3) { const id = ['hadar', 'yoav', 'dolev'].find(i => freed.indexOf(i) < 0); if (id) free(id); } else if (ph === 4) out(); } }
@@ -310,7 +310,7 @@
     const out = () => { if (ph >= 3) return; ph = 3; this.winFn = null; this.labelsOff(); this.sfx('carDoorThunk'); this.at(0.25, () => this.sfx('engineStart')); F.lot8 = 0; F.prom8 = 0; this.cut(() => this.go('h_prom'), 0.6); };
     const event = ev => { if (ev.type === 'down' && ev.id) this.say(ev.id === 'gefen' ? 'erez' : 'gefen', 'c7_3_g5', { bark: true }); };
     const tick = dt => {
-      if (this.failing || ph >= 3) return; tt += dt; bT += dt;
+      if (this.failing || ph >= 3) return; tt += dt; bT += dt; this.soft8(dt, A);
       if (mv >= 0 && bk) { mv = Math.min(1, mv + dt / 1.9); const e = 1 - (1 - mv) * (1 - mv), x = lerp(39, 22.6, e), y = x > 26 ? (x - 26) / 14 * 3.5 : 0; bk.group.position.set(x, y, 0); bk.group.rotation.z = 0; try { for (const w of bk.wheels || []) w.spin(14 * (1 - e) / 0.33 * dt); } catch (er) {} if (mv >= 1) stopCar(); } else if (mv === 0 && !bk) stopCar();
       if (ph === 0 && ((bT > 6 && left('w1') <= 1) || bT > (this.T.fast ? 4 : 34))) second(); if (ph === 1 && mv === -2 && bT > 5 && this.lastMan(tags, st, dt, 2)) toCar();
       if (this.T.bot && ph < 2 && bT > (this.T.fast ? 3 : 12)) { try { for (const e of G.actors()) if (e.team !== 0) e.kill(null); } catch (e) {} } if (this.T.bot && ph === 2 && bT > (this.T.fast ? 1 : 9)) out();

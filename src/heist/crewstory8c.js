@@ -64,6 +64,9 @@
     },
     // the same yard as a set beside a drive: what stands in it, without the fight; its fence stops the car
     still8(def, W) { const NO = { box() { return null; }, circle() { return null; } }, A = this.frame8(Object.assign({}, def, { still: true }), W, NO); this.props.push(A.root); try { def.build.call(this, A); } catch (e) { console.error(e); } return A; },
+    // the first seconds of a gunfight are kinder (the damage starts low and climbs back to normal): a skipped scene or a retry puts him straight into
+    // the open, and he must have time to look round and find cover. close = the enemy stands a few steps away: a longer grace
+    soft8(dt, A, close) { if (!A || A.sOff) return; const t = A.sT = (A.sT || 0) + dt, b = A.wipes >= 4 ? 0.7 : A.wipes >= 2 ? 0.8 : 1, k = clamp((t - (close ? 4.5 : 3)) / (close ? 9 : 6), 0, 1); if (k >= 1) A.sOff = true; try { HGun.ease(Math.min(b, 0.3 + 0.7 * k)); } catch (e) {} if (close && A.cur && t < 3.2) { const c = A.cur(); if (c && c.team === 0) c.inv = Math.max(c.inv || 0, 0.1); } },
     arena8(def) {
       const H = this.H, T = H.T, K = window.HLAKit, G = window.HGun, run = this.run; if (!K || !G) return null;
       this.arenaOff(); this.black(); const W = this.useMap(def.preset || 'night', 0); if (!W) return null; this.syncT(); G.T.fast = !!this.T.fast; G.T.bot = !!this.T.bot; G.T.god = !!this.T.god;
@@ -213,7 +216,7 @@
     const event = ev => { if (ev.type === 'down' && ev.id) this.say(ev.id === 'gefen' ? 'erez' : 'gefen', 'c7_3_g5', { bark: true }); };
     const tick = dt => {
       if (nJ) nJ.tick(dt); if (A.runJ) A.runJ.tick(dt); { const want = run2 === 1 ? 2.7 : run2 === 3 ? 1.0 : 0; if (Math.abs(want - doorK) > 0.005) { doorK += clamp(want - doorK, -1.5 * dt, 2.4 * dt); A.door.position.y = A.doorY + doorK; } }
-      if (cine || ph === 0 || ph >= 5 || this.failing) return; bT += dt;
+      if (cine || ph === 0 || ph >= 5 || this.failing) return; bT += dt; this.soft8(dt, A, true);
       if (ph === 1 && ((bT > 7 && left('w1') <= 1) || bT > (this.T.fast ? 6 : 34))) { ph = 2; bT = 0; wave(['rush', 'flank', 'cover'], 'w2', { from: STR, delay: 0.6, gap: 0.9 }); wave(['cover', 'cover'], 'w2', { from: EAST, delay: 2.4, gap: 1.2 }); this.say('ido', 'c8_5_i1'); this.at(this.k(6), () => { if (run === this.run) arrive(); }); }
       if (ph === 2 && ((bT > 14 && joined && left('w1') + left('w2') <= 1) || bT > (this.T.fast ? 8 : 60))) { ph = 3; bT = 0; if (!joined) arrive(); runner(); wave(['heavy', 'cover', 'flank'], 'w3', { from: EAST, delay: 1.2, gap: 1.1 }); wave(['rush', 'cover'], 'w3', { from: STR, delay: 4, gap: 1.4 }); }
       if (ph === 3 && bT > 9 && run2 === 3 && left('w1') + left('w2') + left('w3') === 0) toGarage();

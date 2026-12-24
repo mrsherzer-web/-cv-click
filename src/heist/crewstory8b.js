@@ -22,6 +22,8 @@
     c8_o3c: ['לצאת מנתב״ג ולעלות על כביש 6 צפונה', 'Leave the airport and take Route 6 north'], c8_o3d: ['ואדי עארה, ואז העלייה לקציר', 'Wadi Ara, then the climb to Katzir'],
     c8_h_land: ['WASD הליכה · Shift ריצה · E ליד רכב', 'WASD walk · Shift run · E by a vehicle'], c8_h_landT: ['הג׳ויסטיק להליכה · ליד רכב מופיע כפתור', 'Stick to walk · a button appears by a vehicle'],
     c8_h_road: ['הקו הצהוב מוביל הביתה. אפשר גם לבחור דרך אחרת, והמסלול יתעדכן · M למפה', 'The yellow line leads home. Take another road if you like, the route follows · M for the map'],
+    c8_h_way: ['הקו הצהוב מוביל ליעד. אפשר גם לבחור דרך אחרת, והמסלול יתעדכן · M למפה', 'The yellow line leads to the destination. Take another road if you like, the route follows · M for the map'],
+    c8_h_wayT: ['הקו הצהוב מוביל ליעד. אפשר גם לבחור דרך אחרת, והמסלול יתעדכן', 'The yellow line leads to the destination. Take another road if you like, the route follows'],
     c8_h_roadT: ['הקו הצהוב מוביל הביתה. אפשר גם לבחור דרך אחרת, והמסלול יתעדכן', 'The yellow line leads home. Take another road if you like, the route follows'],
     c8_h_jump: ['אפשר לדלג על הכביש המהיר, או להמשיך לנהוג אותו עד הסוף', 'You can skip the highway, or drive all of it'],
     c8_b_drive: ['[E] — לנהוג: {n}', '[E] — Drive: {n}'], c8_b_driveT: ['לנהוג: {n}', 'Drive: {n}'], c8_3_yes: ['נוסעים הביתה', 'Drive home'], c8_3_no: ['רכב אחר', 'Another vehicle'],
