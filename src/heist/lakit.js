@@ -107,7 +107,7 @@
        Point lights: 4 high / 2 med / 0 low, made once, parked at intensity 0, never added / removed / hidden later.
        Caps (the budgets table): 3000 quads + 256 decals high, 1500 + 128 med, 600 + 64 low; the oldest are reused.
 
-   SUBTITLES   HLAKit.say(who, text, { name, color, radio, pa, bark, dur }) -> seconds until that line is over (0 for an
+   SUBTITLES   HLAKit.say(who, text, { name, color, radio, pa, tag (own word beside the name, no chirp), bark, dur }) -> seconds until that line is over (0 for an
        empty text); HLAKit.sayClear(); HLAKit.saying() -> { who, text, left, queued } or null. who = a crew id or a key of
        HLAKit.CAST. A queue of 2: a third waiting line pushes the oldest waiting one out and the line on screen is cut
        to half a second. bark = a small line above the band, never queued. It ticks itself through an H.mods entry (game
@@ -1084,8 +1084,8 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
   function sayShow(L) {
     const $ = K._sayDom(true), w = sayWho(L.who, L);
     $.sub.setAttribute('style', w[2] || ('--ac:' + w[1])); $.sub.className = 'lk-sub on' + (w[2] ? '' : ' nopf') + (L.radio ? ' radio' : '') + (L.pa ? ' pa' : '');
-    $.nm.textContent = w[0]; $.tag.textContent = L.pa ? tr('lk_pa') : L.radio ? tr('lk_radio') : ''; $.tx.textContent = L.text;
-    if (L.radio || L.pa) { try { const A = window.HAudio; if (A && A.sfx) { if (A.sfxNames && A.sfxNames.indexOf('radioChirp') >= 0) A.sfx('radioChirp', { vol: L.pa ? 0.35 : 0.6 }); else if (!L.pa) A.sfx('beep', { vol: 0.12, pitch: 1.6 }); } } catch (e) {} }
+    $.nm.textContent = w[0]; $.tag.textContent = L.tag || (L.pa ? tr('lk_pa') : L.radio ? tr('lk_radio') : ''); $.tx.textContent = L.text;
+    if ((L.radio || L.pa) && !L.tag) { try { const A = window.HAudio; if (A && A.sfx) { if (A.sfxNames && A.sfxNames.indexOf('radioChirp') >= 0) A.sfx('radioChirp', { vol: L.pa ? 0.35 : 0.6 }); else if (!L.pa) A.sfx('beep', { vol: 0.12, pitch: 1.6 }); } } catch (e) {} }
     SAY.cur = L; SAY.t = L.dur;
   }
   function sayMod() {
@@ -1109,7 +1109,7 @@ void main() { vec4 t = texture2D( tAtlas, vUv ); float a = t.a * vCol.a; if ( a 
       const $ = this._sayDom(true), w = sayWho(who, o); $.bark.style.setProperty('--ac', w[1]); $.bn.textContent = w[0]; $.bt.textContent = text; $.bark.classList.add('on'); SAY.barkT = Math.min(dur, 2.4 / fast); return SAY.barkT;
     }
     let L = null; for (const c of SAY.pool) if (c !== SAY.cur && SAY.q.indexOf(c) < 0) { L = c; break; }
-    L.who = who; L.text = text; L.name = o.name; L.color = o.color; L.radio = !!o.radio; L.pa = !!o.pa; L.dur = dur;
+    L.who = who; L.text = text; L.name = o.name; L.color = o.color; L.radio = !!o.radio; L.pa = !!o.pa; L.tag = o.tag || ''; L.dur = dur;
     if (!SAY.cur) { sayShow(L); return dur; }
     // a queue of 2: a third waiting line pushes the oldest waiting one out, and the line on screen makes room
     while (SAY.q.length >= 2) SAY.q.shift();

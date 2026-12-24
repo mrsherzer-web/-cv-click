@@ -271,9 +271,12 @@ diffuseColor.rgb *= ilS * uGain;
   /* ---------------------------------------------------------------- the hours over this map: the kit's presets with their own evening (the city's is made for streets between walls: on open hills it went red and black) */
   const LOOKS = {
     golden: { ltE: 24, sunI: 3.1, sunC: '#ffd3a4', fillI: 0.2, hemiI: 0.86, hemiS: '#c6cbdc', hemiG: '#8d7e68', fog: '#d8bda4', tintS: [1.42, 1.07, 0.76], tintA: [0.8, 0.86, 1.02], apGlow: '#ff9d50', glowK: 1.1, rWarm: 0.26 },
-    dusk: { sunE: 1.6, ltE: 14, sunI: 1.5, sunC: '#ffb184', fillI: 0.16, hemiI: 0.95, hemiS: '#a3a3c2', hemiG: '#5e5150', fog: '#a98d90', fogK: 1.25, tintS: [2.0, 1.12, 0.64], tintA: [0.62, 0.68, 0.98], disc: 1.0, glare: 0.5, stars: 0.06, lamp: 0.6, exp: 0.86 } };
+    dusk: { sunE: 1.6, ltE: 14, sunI: 1.5, sunC: '#ffb184', fillI: 0.16, hemiI: 0.95, hemiS: '#a3a3c2', hemiG: '#5e5150', fog: '#a98d90', fogK: 1.25, tintS: [2.0, 1.12, 0.64], tintA: [0.62, 0.68, 0.98], disc: 1.0, glare: 0.5, stars: 0.06, lamp: 0.6, exp: 0.86 },
+    dawn: { ltE: 13, sunI: 2.3, sunC: '#ffbe88', fillI: 0.16, hemiI: 0.86, hemiS: '#bfbdcc', hemiG: '#7f6e5c', fog: '#c6b0a6', lamp: 0.15, exp: 0.82 },
+    // the blue quarter of an hour before the sun is up
+    first: { base: 'dawn', sky: 0.42, sunE: -4, ltE: 20, sunI: 0.42, sunC: '#a8b6e0', fillI: 0.12, hemiI: 0.66, hemiS: '#8c9ac6', hemiG: '#3e3c46', zen: '#243c6c', mid: '#6f7aa4', fog: '#7f7f9a', fogK: 1.25, tintS: [1.7, 0.92, 0.62], tintA: [0.56, 0.68, 1.04], apGlow: '#ff8a58', glowK: 0.8, cloudLit: '#b98a94', cloudDark: '#474a62', stars: 0.22, disc: 0, glare: 0.12, lamp: 0.85, exp: 0.86 } };
   const lookName = n => (LOOKS[n] ? 'il_' + n : n);
-  function looks() { for (const n in LOOKS) { const k = 'il_' + n; if (!K.PRESETS[k]) { K.PRESETS[k] = Object.assign({}, K.PRESETS[n], LOOKS[n]); K.SKYPH[k] = Object.assign({}, K.SKYPH[n]); } } }
+  function looks() { for (const n in LOOKS) { const k = 'il_' + n; if (!K.PRESETS[k]) { const b = LOOKS[n].base || n; K.PRESETS[k] = Object.assign({}, K.PRESETS[b], LOOKS[n]); K.SKYPH[k] = Object.assign({}, K.SKYPH[b]); if (LOOKS[n].sky) K.SKYPH[k].g *= LOOKS[n].sky; } } }
 
   /* ---------------------------------------------------------------- the trees round the player: a bark trunk under clumps of leaves that turn to the camera
      (assets/il/il_leaves: eight clumps of this country's trees, modelled and rendered for the map: pine, pine, olive, eucalyptus / citrus, kermes oak,

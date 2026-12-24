@@ -75,7 +75,7 @@
       if (d < s.r) { if (!s.g) { s.g = new S.H.T.Group(); s.g.name = 'set-' + k; try { s.build(W, s.g); } catch (e) { console.error(e); } W.scene.add(s.g); } } else if (s.g && d > s.r * 1.35) { W.scene.remove(s.g); s.g.traverse(o => { if (o.isMesh && o.userData.pad) { o.geometry.dispose(); o.material.dispose(); } }); s.g = null; } }
     const m = PK.mat['light|0.6|']; if (m) { let k = 0; try { k = HLAKit.U.lamp.value; } catch (e) { k = 0; } m.color.setScalar(0.42 + 1.15 * clamp(k, 0, 1)); }
   };
-  const pad = (g, x, z, ry, w, d, tx, o) => { const m = S.pad8(x, z, ry, w, d, tx, Object.assign({ parent: g }, o)); m.userData.c7 = false; m.userData.pad = true; return m; };
+  const pad = S.padG8 = (g, x, z, ry, w, d, tx, o) => { const m = S.pad8(x, z, ry, w, d, tx, Object.assign({ parent: g }, o)); m.userData.c7 = false; m.userData.pad = true; return m; };
 
   /* ---- Gefen's house: an invented one, on a plot the map data leaves empty. The car stands in front of the wing with the door */
   const HX = 10182, HZ = -10623, HY = 388.8, DOOR = [HX + 5.3, HZ + 4.5], DRV = { x: HX + 6.8, z: HZ + 10.4, h: PI };
@@ -101,13 +101,16 @@
     for (const [x, z, r, c] of [[-3.3, 5.7, 1.45, '#3f5a48'], [-1.5, 5.8, -1.5, '#3f5a48'], [-2.5, 4.5, 0.1, '#7a3a2e']]) S.prop8(['chairF', 'chairM'], HX + x, y, HZ + z, { parent: g, ry: r, tint: c });
   } };
 
+  /* ---- trodden earth: the ground where people have always sat */
+  const dirt8 = S.dirt8 = () => tex8('dirt', 512, 512, (c, w, h) => { let s = 21; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; c.clearRect(0, 0, w, h); const im = c.createImageData(w, h), d = im.data; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = (i / w - 0.5) * 2, y = (j / h - 0.5) * 2, a = Math.atan2(y, x), e = 0.78 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2) + 0.03 * Math.sin(a * 13), q = Math.hypot(x, y), k = clamp((e - q) / 0.24, 0, 1), n = 0.86 + r() * 0.2, o = (j * w + i) * 4; d[o] = 158 * n; d[o + 1] = 130 * n; d[o + 2] = 96 * n; d[o + 3] = 255 * k * k * (3 - 2 * k) * 0.9; } c.putImageData(im, 0, 0);
+      for (let i = 0; i < 620; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 0.36 * w, v = 105 + r() * 90; c.fillStyle = 'rgba(' + (v | 0) + ',' + (v * 0.9 | 0) + ',' + (v * 0.74 | 0) + ',.8)'; c.beginPath(); c.ellipse(w / 2 + Math.cos(a) * q, h / 2 + Math.sin(a) * q, 1 + r() * 3.2, 0.8 + r() * 2, r() * 3, 0, 7); c.fill(); } });
+
   /* ---- Mitzpe Dor: the mapped viewpoint. The ground where people have always sat is trodden earth, and the view is open */
   const OD = PL.dor.spot, HV = ang(-0.808, 0.59), FV = [Math.sin(HV), Math.cos(HV)], RV = [-FV[1], FV[0]], qd = (a, b) => [OD[0] + RV[0] * a + FV[0] * (b + 1), OD[1] + RV[1] * a + FV[1] * (b + 1)];
   S.DOR8 = { q: qd, h: HV, park: [OD[0] + 20.5, OD[1] - 19.4] };
   HIL.clear.push({ x: OD[0], z: OD[1], r: 13 }, { x: OD[0] + 14, z: OD[1] - 20, r: 11 }, { x: OD[0] + 28, z: OD[1] - 10, r: 9 }, { x: OD[0] + 41, z: OD[1] - 3, r: 8 }, { x: OD[0], z: OD[1], fx: FV[0], fz: FV[1], len: 95, w: 0.62 });
   SETS.dor = { at: OD, r: 900, build(W, g) {
-    const dt = tex8('dirt', 512, 512, (c, w, h) => { let s = 21; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; c.clearRect(0, 0, w, h); const im = c.createImageData(w, h), d = im.data; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = (i / w - 0.5) * 2, y = (j / h - 0.5) * 2, a = Math.atan2(y, x), e = 0.78 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7 + 2) + 0.03 * Math.sin(a * 13), q = Math.hypot(x, y), k = clamp((e - q) / 0.24, 0, 1), n = 0.86 + r() * 0.2, o = (j * w + i) * 4; d[o] = 158 * n; d[o + 1] = 130 * n; d[o + 2] = 96 * n; d[o + 3] = 255 * k * k * (3 - 2 * k) * 0.9; } c.putImageData(im, 0, 0);
-      for (let i = 0; i < 620; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 0.36 * w, v = 105 + r() * 90; c.fillStyle = 'rgba(' + (v | 0) + ',' + (v * 0.9 | 0) + ',' + (v * 0.74 | 0) + ',.8)'; c.beginPath(); c.ellipse(w / 2 + Math.cos(a) * q, h / 2 + Math.sin(a) * q, 1 + r() * 3.2, 0.8 + r() * 2, r() * 3, 0, 7); c.fill(); } });
+    const dt = dirt8();
     const p = qd(0, 1.2); pad(g, p[0], p[1], HV, 15, 13, dt, { up: 0.05, step: 0.9, alpha: true });
   } };
 
@@ -127,9 +130,9 @@
     radio8() { const n = this._rad8 = ((this._rad8 || 0) + 1) % STN.length; this.sfx('click', { vol: 0.6 }); try { HAudio.music(STN[n][1], { fade: 0.6 }); if (STN[n][1]) HAudio.musicIntensity(1.2); } catch (e) {} this.toast(STN[n][0], '#9fd0ff'); },
     // a kit car standing on the land, tilted to it
     stand8(rig, x, z, h, o) { const W = this.world(), s = Math.sin(h), c = Math.cos(h), y = HIL.ground(x, z), yf = HIL.ground(x + s * 1.35, z + c * 1.35), yb = HIL.ground(x - s * 1.35, z - c * 1.35), yl = HIL.ground(x + c * 0.8, z - s * 0.8), yr = HIL.ground(x - c * 0.8, z + s * 0.8); if (rig.group.parent !== W.scene) { W.scene.add(rig.group); if (!(o && o.keep)) this.props.push(rig); } rig.group.position.set(x, (yf + yb) / 2 * 0.5 + y * 0.5, z); rig.group.rotation.set(-Math.atan2(yf - yb, 2.7), h, Math.atan2(yl - yr, 1.6), 'YXZ'); return rig; },
-    // a small thing in somebody's right hand: it follows the palm and stays upright (o.up, o.out: metres above the palm / towards the fingers); while the hand drinks it tilts
+    // a small thing in somebody's right hand (o.left: the left one): it follows the palm and stays upright (o.up, o.out: metres above the palm / towards the fingers); while the hand drinks it tilts
     hold8(id, obj, o) { const L = this._held8 && this._held8.run === this.run ? this._held8 : (this._held8 = Object.assign([], { run: this.run })); this.world().scene.add(obj); if (this.props.indexOf(obj) < 0) this.props.push(obj); const q = { id, obj, o: o || {} }; L.push(q); return { off() { const i = L.indexOf(q); if (i >= 0) L.splice(i, 1); if (obj.parent) obj.parent.remove(obj); } }; },
-    heldTick8() { const L = this._held8; if (!L || L.run !== this.run) return; const v = this._hv8 || (this._hv8 = new this.H.T.Vector3()); for (const q of L) { const r = this.rigs && this.rigs[q.id]; if (!r || !r.handR || !r.group.parent) { q.obj.visible = false; continue; } r.handR.updateWorldMatrix(true, false); v.setFromMatrixPosition(r.handR.matrixWorld); const h = r.group.rotation.y, f = q.o.out === undefined ? 0.045 : q.o.out, s = r.c7 && r.c7.pose === 'sip' ? clamp(r.sipping || 0, 0, 1) : 0; q.obj.visible = r.group.visible; q.obj.position.set(v.x + Math.sin(h) * f, v.y + (q.o.up === undefined ? -0.02 : q.o.up), v.z + Math.cos(h) * f); q.obj.rotation.set(-0.95 * s, h, 0, 'YXZ'); } },
+    heldTick8() { const L = this._held8; if (!L || L.run !== this.run) return; const v = this._hv8 || (this._hv8 = new this.H.T.Vector3()); for (const q of L) { const r = this.rigs && this.rigs[q.id]; const hd = r && (q.o.left ? r.handL : r.handR); if (!r || !hd || !r.group.parent) { q.obj.visible = false; continue; } hd.updateWorldMatrix(true, false); v.setFromMatrixPosition(hd.matrixWorld); const h = r.group.rotation.y, f = q.o.out === undefined ? 0.045 : q.o.out, s = r.c7 && r.c7.pose === 'sip' ? clamp(r.sipping || 0, 0, 1) : 0; q.obj.visible = r.group.visible; q.obj.position.set(v.x + Math.sin(h) * f, v.y + (q.o.up === undefined ? -0.02 : q.o.up), v.z + Math.cos(h) * f); q.obj.rotation.set(-0.95 * s, h, 0, 'YXZ'); } },
     // a seated person's hand goes somewhere: x to his left, y up, z ahead (metres, in his own space)
     reach8(id, x, y, z) { const r = this.rig(id); if (!r) return; r.reach = { x, y, z }; this.pose(id, 'handshake', 0.79); },
     inCar8(c, x, z, m) { const s = Math.sin(c.h), k = Math.cos(c.h), dx = x - c.x, dz = z - c.z; m = m || 0; return Math.abs(dx * s + dz * k) < 2.45 + m && Math.abs(dx * k - dz * s) < 1.1 + m; },

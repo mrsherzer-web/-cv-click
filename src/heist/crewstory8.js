@@ -28,7 +28,7 @@
   const PL = {
     home: { n: 'c8_p_home', at: [10179.9, -10600.0], lot: [10182, -10620] },            // Gefen's (invented) house, off HaMorag street
     dor: { n: 'c8_p_dor', at: [10556.2, -10461.2], spot: [10474.5, -10394.7] },           // Mitzpe Dor: park on HaAsif, the path leads up
-    sapa: { n: 'c8_p_sapa', at: [10218.9, -10724.8], spot: [10241.6, -10682.1] },         // the Couch Spot (provisional)
+    sapa: { n: 'c8_p_sapa', at: [9590.5, -9925.7], spot: [9573, -9917] },                 // the Couch Spot (PROVISIONAL: no public map carries it; a level place in the mapped forest, by a mapped dirt track off the road under HaShedema)
     gate: { n: 'c8_p_katzir', at: [10740, -10345] },                                      // Katzir's roundabout
     ara: { n: 'c8_p_ara', at: [6760, -11790] },                                           // the Katzir turn off Wadi Ara
     air: { n: 'c8_p_air', at: [-11909.1, 43531.0], lot: [-11888, 43520] },                // Ben Gurion: the service road by the terminal
@@ -80,6 +80,7 @@
     return rig0.call(this, id);
   };
 
+  const cutLines0 = S.cutLines;
   Object.assign(S, {
     /* ========================================================================================== the two countries */
     land8(land, a, cb) {
@@ -140,7 +141,9 @@
       if (done) return this.ask8({ title: t('c8_s_flyQ'), text: t('c8_s_flyT'), small: t('c8_l_keep'), yes: t('c8_s_fly'), no: t('c8_s_stay'), onYes: () => o.go(true), onNo: o.close });
       return this.ask8({ title: t('c8_s_q'), text: part ? t('c8_s_part', { s: part }) : t('c8_s_t'), yes: t(part ? 'c8_s_cont' : 'c8_s_go'), no: t('c8_s_free'), onYes: () => o.go(false), onNo: o.close });
     },
-    card8(n, sec) { const $ = this.$; if (!$) return; const run = this.run; $.cardC.textContent = '0' + n; $.cardN.textContent = t('c8_n' + n); $.cardL.textContent = t('c8_p' + n); $.card.classList.add('on'); this.at(this.k(sec || 4.5), () => { if (this.$ && run === this.run) this.$.card.classList.remove('on'); }); },
+    card8(n, sec) { const $ = this.$; if (!$) return; const run = this.run; $.cardC.textContent = '0' + n; $.cardN.textContent = t('c8_n' + n); $.cardL.textContent = t('c8_p' + n); $.card.classList.add('on'); const c = this._cd8 = { run, u: this.clockT + this.k(sec || 4.5), off: () => { if (this._cd8 !== c) return; this._cd8 = null; if (this.$) this.$.card.classList.remove('on'); } }; this.at(this.k(sec || 4.5), c.off); this.onLeave(c.off); },
+    // skipping a run of lines empties the queue of timed jobs, the card's own ending included: give it back
+    cutLines() { cutLines0.call(this); const c = this._cd8; if (c && c.run === this.run) this.at(clamp(c.u - this.clockT, 0.3, 1.2), c.off); },
 
     /* ========================================================================================== Israel's own state, cars, patrol cars */
     il8() { let o = null; try { o = JSON.parse(ls.get(KEY_IL) || 'null'); } catch (e) { o = null; } if (!o || typeof o !== 'object') o = {}; if (!CARS[o.car]) o.car = 'corolla'; if (!Array.isArray(o.cars)) o.cars = []; if (o.cars.indexOf(o.car) < 0) o.cars.push(o.car); o.tm = clamp(o.tm | 0, 0, 5); return o; },
