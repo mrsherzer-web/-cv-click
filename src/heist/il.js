@@ -196,7 +196,7 @@
   HIL.ref = (x, y, z) => { refX = x; refY = y; refZ = z; };
   function ground(x, z, yRef) {
     if (yRef === undefined) yRef = Math.abs(x - refX) < 80 && Math.abs(z - refZ) < 80 ? refY : NaN;
-    const r = roadAt(x, z, yRef, true, true); if (r) return r.y + (r.d > r.hw ? 0.15 : 0); if (HIL.marks) { const y = HIL.marks.deck(x, z, yRef); if (y === y) return y; }
+    const r = roadAt(x, z, yRef, true, true); if (HIL.marks) { const y = HIL.marks.deck(x, z, yRef); if (y === y && !(r && !(Math.abs(y - yRef) < Math.abs(r.y - yRef)))) return y; } if (r) return r.y + (r.d > r.hw ? 0.15 : 0);
     return terrainH(x, z);
   }
   HIL.ground = ground;
