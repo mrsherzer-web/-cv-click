@@ -40,12 +40,12 @@
   };
   // the cars of home. Names as the script gives them; the shapes are the kit's own (no badges).
   const CARS = {
-    corolla: { n: 'c8_v_corolla', kind: 'sedan', color: '#b9bdc2', seed: 3, spec: { vmax: 40, acc: 7.4, grip: 8.2, steer: 0.6, mass: 1300, hp: 1, h: 1.45, brake: 13 } },
-    niro: { n: 'c8_v_niro', kind: 'suv', color: '#e4e7ea', seed: 2, spec: { vmax: 41, acc: 8, grip: 8.1, steer: 0.6, mass: 1550, hp: 1, h: 1.6, brake: 13 } },
-    ford: { n: 'c8_v_ford', kind: 'pickup', color: '#1f3a5c', seed: 5, spec: { vmax: 39, acc: 7.6, grip: 7.9, steer: 0.56, mass: 2200, hp: 1, h: 1.85, brake: 12 } },
-    mazda: { n: 'c8_v_mazda', kind: 'sedan', color: '#8e1420', seed: 7, spec: { vmax: 43, acc: 8.6, grip: 8.6, steer: 0.62, mass: 1320, hp: 1, h: 1.44, brake: 13.5 } },
-    bike: { n: 'c8_v_bike', kind: 'bike', color: '#16181c', seed: 1, pose: 'rider', solo: true, spec: { vmax: 50, acc: 11.5, grip: 11, steer: 0.62, mass: 320, hp: 1, h: 1.3, brake: 15 } },
-    jeep: { n: 'c8_v_jeep', kind: 'suv', color: '#5b6b3a', seed: 6, spec: { vmax: 37, acc: 7.8, grip: 8.6, steer: 0.58, mass: 2100, hp: 1, h: 1.86, brake: 12.5 } }
+    corolla: { n: 'c8_v_corolla', kind: 'il_sedan', color: '#b9bdc2', seed: 3, spec: { vmax: 40, acc: 7.4, grip: 8.2, steer: 0.6, mass: 1300, hp: 1, h: 1.45, brake: 13 } },
+    niro: { n: 'c8_v_niro', kind: 'il_cross', color: '#e4e7ea', seed: 2, spec: { vmax: 41, acc: 8, grip: 8.1, steer: 0.6, mass: 1550, hp: 1, h: 1.6, brake: 13 } },
+    ford: { n: 'c8_v_ford', kind: 'il_pickup', color: '#1f3a5c', seed: 5, spec: { vmax: 39, acc: 7.6, grip: 7.9, steer: 0.56, mass: 2200, hp: 1, h: 1.85, brake: 12 } },
+    mazda: { n: 'c8_v_mazda', kind: 'il_hatch', color: '#8e1420', seed: 7, spec: { vmax: 43, acc: 8.6, grip: 8.6, steer: 0.62, mass: 1320, hp: 1, h: 1.44, brake: 13.5 } },
+    bike: { n: 'c8_v_bike', kind: 'il_bike', color: '#16181c', seed: 1, pose: 'rider', solo: true, spec: { vmax: 50, acc: 11.5, grip: 11, steer: 0.62, mass: 320, hp: 1, h: 1.3, brake: 15 } },
+    jeep: { n: 'c8_v_jeep', kind: 'il_jeep', color: '#5b6b3a', seed: 6, spec: { vmax: 37, acc: 7.8, grip: 8.6, steer: 0.58, mass: 2100, hp: 1, h: 1.86, brake: 12.5 } }
   };
   const CAR_IDS = Object.keys(CARS), TIMES = ['morning', 'noon', 'golden', 'dusk', 'night', 'dawn'];
 
@@ -150,14 +150,20 @@
     },
     // a patrol car in the Israeli manner: white, a blue band with the word, blue lights. No emblem of any real force
     ilPolice(o) {
-      const T = this.H.T, r = HLAKit.vehicle('sedan', { color: '#f3f5f7', seed: 11, lights: true }); r._own = true; const b = r.body || r.group;
-      if (!this._polTx || this._polTx.run !== this.run) { const tx = this.tex(256, 44, (c, w, h) => { c.fillStyle = '#1b4fb0'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '700 27px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('משטרה  POLICE', w / 2, h / 2 + 1, 244); }); this._polTx = { tx, run: this.run }; }
-      for (const s of [-1, 1]) this.pic(2.5, 0.27, this._polTx.tx, s * 0.925, 0.74, -0.25, { ry: s * PI / 2, parent: b });
-      this.box(1.1, 0.07, 0.3, 0x20242a, 0, 1.47, -0.25, { parent: b, shadow: false });
-      const L = [], mk = (x, c) => { const m = new T.Mesh(new T.BoxGeometry(0.42, 0.13, 0.26), new T.MeshStandardMaterial({ color: 0x0a1020, emissive: c, emissiveIntensity: 0.3, roughness: 0.4 })); m.userData.c7 = true; m.position.set(x, 1.6, -0.25); b.add(m); L.push(m); };
-      mk(-0.3, 0x2a6cff); mk(0.3, 0x2a6cff);
+      const T = this.H.T, r = HLAKit.vehicle('il_sedan', { color: '#f3f5f7', seed: 11, lights: true }); r._own = true; const b = r.body || r.group;
+      if (!this._polTx || this._polTx.run !== this.run) { const tx = this.tex(512, 88, (c, w, h) => { c.fillStyle = '#1b4fb0'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.fillRect(0, h - 9, w, 4); c.font = '800 56px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('משטרה  POLICE', w / 2, h / 2 - 1, 470); }); this._polTx = { tx, run: this.run, m: new T.MeshStandardMaterial({ map: tx, roughness: 0.4, metalness: 0.1 }) }; }
+      for (const s of [-1, 1]) { const g = HLAKit.ilStrip(T, 'il_sedan', -0.82, 0.86, 0.5, 0.79, 0.007, s); if (!g) continue; const m = new T.Mesh(g, this._polTx.m); m.userData.c7 = true; m.castShadow = false; b.add(m); }
+      this.box(1.14, 0.05, 0.28, 0x20242a, 0, 1.455, -0.28, { parent: b, shadow: false });
+      const L = [], mk = (x, c) => { const m = new T.Mesh(new T.BoxGeometry(0.46, 0.1, 0.24), new T.MeshStandardMaterial({ color: 0x0a1020, emissive: c, emissiveIntensity: 0.3, roughness: 0.3 })); m.userData.c7 = true; m.position.set(x, 1.55, -0.28); b.add(m); L.push(m); };
+      mk(-0.32, 0x2a6cff); mk(0.32, 0x2a6cff);
       r.setSiren = tt => { if (tt < 0) { for (const m of L) m.material.emissiveIntensity = 0.1; return; } const k = Math.floor(tt * 7) % 2; L[0].material.emissiveIntensity = k ? 3 : 0.25; L[1].material.emissiveIntensity = k ? 0.25 : 3; };
       return r;
+    },
+    // a white cab with a lit sign on the roof
+    ilTaxi() {
+      const T = this.H.T, r = HLAKit.vehicle('il_sedan', { color: '#f4f5f3', seed: 15, lights: true }); r._own = true; const b = r.body || r.group;
+      if (!this._taxTx || this._taxTx.run !== this.run) { const tx = this.tex(128, 48, (c, w, h) => { c.fillStyle = '#ffd23a'; c.fillRect(0, 0, w, h); c.fillStyle = '#14161a'; c.font = '800 24px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('מונית TAXI', w / 2, h / 2 + 1, 120); }); this._taxTx = { tx, run: this.run, m: new T.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.35, roughness: 0.6 }) }; }
+      const m = new T.Mesh(new T.BoxGeometry(0.5, 0.15, 0.17), this._taxTx.m); m.userData.c7 = true; m.position.set(0, 1.535, -0.3); b.add(m); return r;
     },
     // sit one of the people in a kit car (a convoy car, a parked car with someone inside)
     seat8(car, id, seat, pose) { const r = this.rig(id); if (!r || !car) return null; const b = car.body || car.group, sp = (car.seats && (car.seats[seat] || car.seats.driver)) || [0.4, 0.5, 0], g = r.group; if (g.parent) g.parent.remove(g); b.add(g); g.visible = true; g.scale.set(1, 1, 1); g.position.set(sp[0], sp[1] - (r.seatHeight || 0.43), sp[2]); g.rotation.set(0, 0, 0); r.c7 = { pose: pose || (seat === 'driver' ? 'drive' : 'sit'), k: 1, t0: Math.random() * 9 }; try { r.setPose(r.c7.pose, 0, 1); } catch (e) { try { r.setPose('sit', 0, 1); r.c7.pose = 'sit'; } catch (e2) {} } return r; },
@@ -179,13 +185,13 @@
     drive8(o) {
       const W = this.world(); if (!W) return null; const C = o.rig ? { rig: o.rig, spec: o.spec, kind: o.kind || 'sedan', pose: o.pose } : this.car8(o.car || this.il8().car); let to = o.to || null, rT = 1.2, lastTo = to;
       const crew = o.crew || ['gefen', 'erez', 'ido', 'nehorai'];
-      const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: C.kind === 'pickup' ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help, onEvent: o.onEvent,
+      const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: /pickup/.test(C.kind) ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help, onEvent: o.onEvent,
         tick: (dt, car, RS) => {
           this.ilAt = [car.x, car.z];
           if (o.free || this.to8 !== lastTo) { rT -= dt; const tg = this.to8 || to; if (tg && (rT <= 0 || this.to8 !== lastTo)) { rT = 1.6; let off = 0; try { off = RS.cline.near(car.x, car.z, {}, 0).dist; } catch (e) { off = 0; } if (off > 38 || this.to8 !== lastTo) { lastTo = this.to8; try { if (HRide.reroute(this.way8({ x: car.x, z: car.z, h: car.h }, tg))) HRide.goal(tg.x, tg.z, tg.n ? t(tg.n) : (tg.name || '')); } catch (e) { console.error(e); } } } }
           if (o.tick) o.tick(dt, car, RS);
         } });
-      if (!St) return null; this.to8 = to; lastTo = to; if (to) { try { HRide.goal(to.x, to.z, to.n ? t(to.n) : (to.name || '')); } catch (e) {} } else { try { HRide.goal(null); } catch (e) {} }
+      if (!St) return null; if (/bike/.test(C.kind) && St.car) St.car.bike = true; this.to8 = to; lastTo = to; if (to) { try { HRide.goal(to.x, to.z, to.n ? t(to.n) : (to.name || '')); } catch (e) {} } else { try { HRide.goal(null); } catch (e) {} }
       if (o.hp !== undefined && o.hp < 1) { St.hp = o.hp; try { St.car.rig.setDamage(clamp((1 - o.hp) * 0.9, 0, 0.9)); } catch (e) {} }
       if (this.radio8) St.o.onUse = () => { if (!(this.R8 && this.R8.near)) this.radio8(); };
       if (this.T.bot || this.T.autoD) St.o.autoDrive = true; return St;
@@ -198,7 +204,7 @@
        leave when they are far. They carry yellow plates (the kit's plate cells are repainted for this country). */
     traffic8(o) {
       o = o || {}; const W = this.world(), R = HIL.D.R, FL = HIL.FL, me = this, max = o.n !== undefined ? o.n : ({ high: 9, med: 6, low: 3 }[this.H.q] || 6), cars = [], pool = [], _a = [0, 0, 0], _b = [0, 0, 0];
-      const KIND = ['sedan', 'sedan', 'suv', 'sedan', 'van', 'pickup', 'sedan', 'truck'], COL = ['#e8eaec', '#b9bdc2', '#1d1f24', '#6a7078', '#8e1420', '#2a4a7a', '#d8d2c0', '#3a3d42', '#f4f4f0'];
+      const KIND = ['il_sedan', 'il_cross', 'il_hatch', 'il_van', 'taxi', 'il_cross', 'il_truck', 'il_pickup', 'il_hatch'], COL = ['#e8eaec', '#8f959b', '#2b5f93', '#eef0f1', '#f4f5f3', '#23262b', '#e4e6e8', '#b9bdc2', '#7a1f24'];
       const canGo = ed => { const e = ed >> 1, f = R.fl[e]; if ((f & FL.closed) || R.cls[e] > 5) return false; return !((ed & 1) ? (f & FL.fwd) : (f & FL.back)); };
       const pt = (ed, i, out) => { const e = ed >> 1, p0 = R.p0[e], pn = R.pn[e], k = (ed & 1) ? p0 + pn - 1 - i : p0 + i; out[0] = R.px[k * 3]; out[1] = R.px[k * 3 + 1]; out[2] = R.px[k * 3 + 2]; return out; };
       const seg = c => { pt(c.ed, c.i, _a); pt(c.ed, c.i + 1, _b); c.ax = _a[0]; c.ay = _a[1]; c.az = _a[2]; c.dx = _b[0] - _a[0]; c.dy = _b[1] - _a[1]; c.dz = _b[2] - _a[2]; c.sl = hyp(c.dx, c.dz) || 0.01; const e = c.ed >> 1, two = !(R.fl[e] & (FL.fwd | FL.back)), w = R.w[e] * 0.25; c.off = two ? clamp(w * 0.25, 1.3, 3.6) : clamp((R.ln[e] > 1 ? w * 0.25 : 0), 0, 3.6); c.lim = Math.max(6, R.sp[e] / 3.6 * 0.82); c.last = c.i >= R.pn[e] - 2; };
@@ -212,7 +218,7 @@
         const fwd = Math.random() < 0.72, a = car.h + (fwd ? (Math.random() - 0.5) * 1.5 : PI + (Math.random() - 0.5) * 2.4), d = 150 + Math.random() * 110, x = car.x + Math.sin(a) * d, z = car.z + Math.cos(a) * d; let q = null; try { q = HIL.nearest(x, z, { maxCls: 5, r: 90 }); } catch (e) { q = null; } if (!q || q.e < 0) return;
         const e = q.e; if ((R.fl[e] & (FL.closed | FL.tunnel)) || R.pn[e] < 2) return; for (const c of cars) if (c.on && hyp(c.x - q.x, c.z - q.z) < 45) return; if (hyp(q.x - car.x, q.z - car.z) < 110) return;
         let rev = Math.random() < 0.5 ? 1 : 0; if (!canGo(e * 2 + rev)) rev ^= 1; if (!canGo(e * 2 + rev)) return;
-        let c = pool.pop(); if (!c) { if (cars.length >= max) return; let rig = null; try { rig = HLAKit.vehicle(KIND[cars.length % KIND.length], { color: COL[(cars.length * 5 + 2) % COL.length], seed: 3 + cars.length, lights: true }); } catch (er) { return; } rig._own = true; W.scene.add(rig.group); me.props.push(rig); c = { rig, pp: { on: true, mass: 1500, W: 1.9, L: 4.6, dir: 1, latV: 0, lat: 0, s: 0, rig } }; c.pp.pa = { at: () => ({ h: c.h }) }; cars.push(c); }
+        let c = pool.pop(); if (!c) { if (cars.length >= max) return; let rig = null; try { const kk = KIND[cars.length % KIND.length], cc = COL[cars.length % COL.length]; rig = kk === 'taxi' ? me.ilTaxi() : HLAKit.vehicle(kk, { color: cc, seed: 3 + cars.length, lights: true }); } catch (er) { return; } rig._own = true; W.scene.add(rig.group); me.props.push(rig); c = { rig, pp: { on: true, mass: /truck/.test(rig.kind) ? 6000 : 1500, W: rig.dims.width, L: rig.dims.length, dir: 1, latV: 0, lat: 0, s: 0, rig } }; c.pp.pa = { at: () => ({ h: c.h }) }; cars.push(c); }
         const li = q.p - R.p0[e]; c.ed = e * 2 + rev; c.i = clamp(rev ? R.pn[e] - 2 - li : li, 0, R.pn[e] - 2); c.k = clamp(rev ? 1 - q.t : q.t, 0, 1); seg(c); c.v = c.lim * 0.8; c.on = true; c.stun = 0; c.aside = 0; c.sd = 0; c.hits = 0; c.rig.group.visible = true; c.x = q.x; c.z = q.z; c.y = q.y; c.h = Math.atan2(c.dx, c.dz); try { c.rig.setDamage(0); } catch (er) {}
       };
       let sT = 0.5; const Tr = { cars, on: true, hits: 0,
@@ -263,7 +269,7 @@
     walk8(o) {
       const w = this.walker(Object.assign({ speed: 3, eye: 1.55, dist: 4.6, fov: 60, blocks: [] }, o)); w.y = HIL.ground(w.x, w.z, o.y === undefined ? undefined : o.y + 1);
       w.gnd = (x, z, y) => HIL.ground(x, z, y + 0.7); w.can = (x, z) => { let r = NaN; try { r = HIL.roofAt(x, z); } catch (e) { r = NaN; } return !(r === r) && !HIL.blockAt(x, z, 0.3) && !(w.wall && w.wall(x, z)); };
-      let cd = w.dist; this.camFn = (dt, c) => { const cp = Math.cos(w.pitch), dx = Math.sin(w.yaw) * cp, dy = Math.sin(w.pitch), dz = Math.cos(w.yaw) * cp; let d = w.dist; for (; d > 1.2; d -= 0.4) { const r = HIL.roofAt(w.x - dx * d, w.z - dz * d); if (!(r === r)) break; } cd = d < cd ? d : Math.min(d, cd + dt * 4);
+      let cd = w.dist, pt = 0, posts = []; this.camFn = (dt, c) => { pt -= dt; if (pt <= 0) { pt = 0.4; posts = HIL.posts ? HIL.posts(w.x, w.z, 9) : []; } const cp = Math.cos(w.pitch), dx = Math.sin(w.yaw) * cp, dy = Math.sin(w.pitch), dz = Math.cos(w.yaw) * cp; let d = w.dist; for (; d > 1.2; d -= 0.4) { const r = HIL.roofAt(w.x - dx * d, w.z - dz * d); if (!(r === r)) break; } for (const q of posts) { const ax = w.x - q[0], az = w.z - q[1], a = ax * dx + az * dz, b = Math.abs(ax * dz - az * dx), cl = Math.max(cp, 0.3), al = a / (cl * cl), dp = d - al; if (al > 0.9 && dp > -0.15 && b < Math.max(0.42, dp < 1.7 ? dp * 1.05 + 0.2 : 0) * cl) d = Math.min(d, Math.max(1.3, al - 0.3)); } cd = d < cd ? d : Math.min(d, cd + dt * 4);
         const ex = w.x - dx * cd, ez = w.z - dz * cd; let ey = w.y + w.eye + 0.9 - dy * cd; const gy = HIL.ground(ex, ez, ey + 4); if (isFinite(gy)) ey = Math.max(ey, gy + 0.55); this.putCam(c, [ex, ey, ez], [w.x, w.y + w.eye - 0.2, w.z], w.fov); };
       return w;
     },
@@ -279,9 +285,10 @@
       const PLS = () => (o.places ? o.places() : []).filter(p => p && !p.hide), find = id => (id === 'pin' ? pinP() : PLS().find(p => p.id === id) || null), pinP = () => (this.pin7 ? { id: 'pin', x: this.pin7.x, z: this.pin7.z, r: 22, n: 'c7_m_pin' } : null);
       let key = null, park = null, chipK = '', rigC = null, sw = 0, marks = null; const spec0 = this.car8(o.car, true);
       const tgt = g => (g.px !== undefined ? { x: g.px, z: g.pz, n: g.n } : { x: g.x, z: g.z, n: g.n });   // px, pz: where a car goes for a place that is reached on foot
+      const box = [0, 0, 0, 0]; let boxT = 0; const free = q => { if (!q || q[0] < -30 || q[0] > 1310 || q[1] < -30 || q[1] > 750) return null; q = [clamp(q[0], 60, 1220), clamp(q[1], 60, 690)]; if (--boxT < 0) { boxT = 60; box[2] = 0; try { const e = HHud.el && HHud.el.querySelector('.hh-obj'), s = document.getElementById('stage').getBoundingClientRect(), r = e && !e.hidden ? e.getBoundingClientRect() : null, k = 1280 / (s.width || 1280); if (r && r.width) { box[0] = (r.left - s.left) * k - 70; box[1] = (r.top - s.top) * k; box[2] = (r.right - s.left) * k + 70; box[3] = (r.bottom - s.top) * k + 34; } } catch (e) {} } return box[2] && q[0] > box[0] && q[0] < box[2] && q[1] > box[1] && q[1] < box[3] ? null : q; };
       const lab = (p, d) => (p.name || t(p.n)) + (d === undefined ? '' : ' · ' + dist(d)), dist = d => (d >= 995 ? (d / 1000).toFixed(1) + (he ? ' ק״מ' : ' km') : Math.max(10, Math.round(d / 10) * 10) + (he ? ' מ׳' : ' m'));
       // the light column over the destination
-      const mark = () => { const g = R.goal ? find(R.goal) : null; if (!marks) { marks = this.cyl(1.5, 26, 0xffc94a, 0, 0, 0, { alpha: 0.16, emissive: 0xffc94a, glow: 0.6, seg: 18 }); marks.castShadow = false; } marks.visible = !!g; if (g) marks.position.set(g.x, (HIL.ground(g.x, g.z) || 0) + 13, g.z); };
+      const mark = () => { const g = R.goal ? find(R.goal) : null; if (!marks) { marks = this.cyl(1.5, 26, 0xffc94a, 0, 0, 0, { alpha: 0.16, emissive: 0xffc94a, glow: 0.6, seg: 18 }); marks.castShadow = false; } marks.visible = false; if (g) marks.position.set(g.x, (HIL.ground(g.x, g.z) || 0) + 13, g.z); };
       const drv = (at, speed) => {
         const g = R.goal ? find(R.goal) : null, C = this.car8(o.car); R.mode = 'car'; this.walk = null; this.sticks = false; this.lookOn(false); this.camFn = null;
         const St = this.drive8({ rig: C.rig, spec: C.spec, kind: C.kind, pose: C.pose, at, to: g ? tgt(g) : null, crew: C.solo ? [who] : crew(), speed: speed || 0, hp: R.car.hp, free: true, help: false, tick: (dt, c, RS) => step(dt, c, RS) }); if (!St) return null;
@@ -306,9 +313,10 @@
         R.x = x; R.z = z; R.y = y; R.h = h; R.v = v; if (sw > 0) sw -= dt; const near0 = R.near; R.near = null; const L = PLS(); let bd = 1e9;
         L.forEach((p, i) => { const d = hyp(p.x - x, p.z - z); p._d = d; const rr = R.mode === 'foot' ? (p.rf || p.r) : p.r; if (d < rr && Math.abs(v) < 8 && p.act && !(p.foot && R.mode === 'car') && d < bd) { bd = d; R.near = p; } });
         // names over the places nearby; the destination on a chip
-        const sh = L.filter(p => p._d < (p.see || 380) && !R.pan && !R.busy).sort((a, b) => a._d - b._d).slice(0, 4); for (let i = 0; i < 4; i++) { const p = sh[i]; this.label(i, p ? this.toScreen(p.x, HIL.ground(p.x, p.z) + (p._d < 30 ? 3.2 : 6), p.z) : null, p ? lab(p, p._d > 24 ? p._d : undefined) : '', p && R.near === p ? '#7dffb0' : '#ffffff'); }
-        if (R.mode === 'foot') { const d = hyp(R.car.x - x, R.car.z - z); this.label(4, d > 9 && !R.pan ? this.toScreen(R.car.x, HIL.ground(R.car.x, R.car.z) + 2.4, R.car.z) : null, spec0.name + ' · ' + dist(d), '#9fd0ff'); R.byCar = d < 3.6; } else { R.byCar = false; this.label(4, null); }
+        const sh = L.filter(p => p._d < (p.see || 380) && !R.pan && !R.busy).sort((a, b) => a._d - b._d).slice(0, 4); for (let i = 0; i < 4; i++) { const p = sh[i]; this.label(i, p ? free(this.toScreen(p.x, HIL.ground(p.x, p.z) + (p._d < 30 ? 3.2 : 6), p.z)) : null, p ? lab(p, p._d > 24 ? p._d : undefined) : '', p && R.near === p ? '#7dffb0' : '#ffffff'); }
+        if (R.mode === 'foot') { const d = hyp(R.car.x - x, R.car.z - z); this.label(4, d > 9 && !R.pan && !R.busy ? free(this.toScreen(R.car.x, HIL.ground(R.car.x, R.car.z) + 2.4, R.car.z)) : null, spec0.name + ' · ' + dist(d), '#9fd0ff'); R.byCar = d < 3.6; } else { R.byCar = false; this.label(4, null); }
         const g = R.goal ? find(R.goal) : null; if (g) { const d = hyp(g.x - x, g.z - z), a = wrap(Math.atan2(g.x - x, g.z - z) - h), txt = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(a / (PI / 4)) % 8) + 8) % 8] + ' ' + dist(d); if (txt !== chipK) { chipK = txt; this.chip('dest', g.name || t(g.n), this.ltr(txt), '#ffc94a'); } if (g.id === 'pin' && d < g.r) { this.toast('c7_m_here', '#ffc94a'); this.sfx('uiPop'); R.setGoal(R.back && R.back !== 'pin' ? R.back : null); } }
+        if (marks) marks.visible = !!g && !R.pan && !R.busy && hyp(g.x - x, g.z - z) > (R.mode === 'foot' ? 22 : 9);
         if (R.tr) R.tr.tick(dt, c);
         const ex = o.extra ? o.extra(R) || [] : [], stop = R.mode === 'car' && Math.abs(v) < 3.2, k = R.pan || R.busy ? 'P' : (R.near ? R.near.id + (R.near.key || '') : '-') + R.mode + (stop ? 's' : '') + (R.byCar ? 'c' : '') + (R.goal || '') + ex.map(q => q.id + (q.text || '')).join('|');
         if (k !== key) { key = k; if (R.pan || R.busy) this.btns(null); else { const B = []; if (R.near) { const p = R.near; B.push({ id: 'use', text: p.btnT ? p.btnT() : t(p.btn), keys: ['KeyE'], fn: () => { if (!R.busy && !R.pan) p.act(R); } }); } if (stop) B.push({ id: 'out', label: 'c8_b_out', keys: ['KeyF'], alt: !!R.near, fn: R.out }); if (R.byCar) B.push({ id: 'in', label: 'c8_b_in', keys: ['KeyF'], alt: !!R.near, fn: R.into }); for (const q of ex) B.push(q); if (L.length > 1 && o.dest !== false && R.mode === 'car' && !stop) B.push({ id: 'dest', label: 'c7_c_bDest', keys: ['KeyG'], alt: true, fn: nextGoal }); this.btns(B.length ? B : null, true); } }

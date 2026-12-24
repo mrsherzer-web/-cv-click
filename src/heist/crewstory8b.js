@@ -140,7 +140,7 @@
     { const p = f(1.8, -3.7); G.cyl(0.26, 0.9, 0x3a4a44, p[0], W.ground(p[0], p[1]), p[1], 12); }
     G.done(); M.done();
     // other people's cars, across the aisle and at its far end
-    const C = [['sedan', '#d8dade', 3, -1], ['suv', '#2a2d33', 5, -1], ['sedan', '#7a1f24', 8, -1], ['van', '#e8e8e4', 10, -1], ['sedan', '#b8b0a0', 13, 1], ['suv', '#e8eaec', 14, 1], ['sedan', '#3a5a8a', 14, -1], ['pickup', '#8a8d90', 16, 1]];
+    const C = [['il_hatch', '#d8dade', 3, -1], ['il_cross', '#2a2d33', 5, -1], ['il_sedan', '#7a1f24', 8, -1], ['il_van', '#eef0f1', 10, -1], ['il_sedan', '#b8b0a0', 13, 1], ['il_cross', '#8f959b', 14, 1], ['il_hatch', '#3a5a8a', 14, -1], ['il_pickup', '#8a8d90', 16, 1]];
     C.slice(0, low || Input.touchMode ? 3 : this.H.q === 'med' ? 5 : 8).forEach((q, i) => { const p = bay(q[2], q[3]); this.veh(q[0], q[1], p[0], p[1], q[3] > 0 ? HN : HN + PI, { seed: 20 + i, lights: false }); });
     return { P, y };
   }
@@ -151,7 +151,7 @@
     this.cine(true); this.music('il_home', 1); this.amb(0.35, { airfield: 0.6 }); this.fadeIn(0.9); this.card8(3, 4.4); this.onLeave(() => this.rollOff8());
     // the six vehicles, noses out
     const lot = [], stand = (id, k, e, rig, twin) => { const p = bay(k, 1, e), y = W.ground(p[0], p[1]); if (rig) { rig.group.position.set(p[0], y, p[1]); rig.group.rotation.y = HN; W.scene.add(rig.group); this.props.push(rig); try { rig.setLights(false); } catch (e2) {} } lot.push({ id, name: t(CARS[id].n), x: p[0], z: p[1], y, hl: id === 'bike' ? 1.15 : id === 'ford' ? 2.75 : 2.35, hw: id === 'bike' ? 0.45 : 1.0, twin: !!twin }); };
-    LOT.forEach((id, i) => stand(id, 6 + i, id === 'bike' ? -0.75 : 0, this.car8(id).rig)); { let r2 = null; try { r2 = HLAKit.vehicle('bike', { color: '#8a1c1c', seed: 4, lights: true }); r2._own = true; } catch (e) { console.error(e); } if (r2) stand('bike', 10, 0.75, r2, true); }   // two motorcycles share a bay
+    LOT.forEach((id, i) => stand(id, 6 + i, id === 'bike' ? -0.75 : 0, this.car8(id).rig)); { let r2 = null; try { r2 = HLAKit.vehicle('il_bike', { color: '#8a1c1c', seed: 4, lights: true }); r2._own = true; } catch (e) { console.error(e); } if (r2) stand('bike', 10, 0.75, r2, true); }   // two motorcycles share a bay
     // the crew: out of the walkway in twos, each with a suitcase, over the zebra, to the cars
     const WALK = { yoav: [-21.5, 1.1, 18.6, 1.55, 0x2c477c, 1], ido: [-22.6, -1.0, 21.9, 1.5, 0x6a5a44, 1], hadar: [-24.6, 0.9, 16.6, -1.2, 0x8e2a4c, 1], erez: [-24.2, -0.7, 12.4, 0.5, 0x34383e, 1], nehorai: [-26.6, 1.0, 26.6, -1.3, 0x5c626a, 0], dolev: [-27.0, -0.8, 28.4, -0.7, 0x3c6a4a, 1] };
     const G0 = ap(-22.9, 0.1), sp = this.T.fast ? 5 : 1; let ctl = false;
@@ -159,7 +159,7 @@
     // the player's Gefen walks the first steps by himself, behind the first two
     this.place('gefen', G0[0], W.ground(G0[0], G0[1]), G0[1], HD, 'walk'); this.roll8('gefen', this.lin8(0x26282e), 1, 1);
     // the taxi that has to wait for all of them
-    const dA = [-0.695, 0.719], tx = { x: -11970.7, z: 43788.1, v: 0, on: true, i: 0, h: ang(dA[0], dA[1]) }, cab = this.veh('sedan', '#f4f4f0', tx.x, tx.z, tx.h, { seed: 15, lights: true }); if (cab) { const b = cab.body || cab.group; this.box(0.52, 0.16, 0.2, 0xffd23a, 0, 1.47, -0.1, { parent: b, emissive: 0xffc020, glow: 0.8, shadow: false }); const s = this.tex(128, 40, (c, w, h) => { c.fillStyle = '#ffd23a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = '900 26px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('מונית', w / 2, h / 2 + 1); }); for (const sg of [1, -1]) this.pic(0.48, 0.15, s, 0, 1.55, -0.1 + sg * 0.105, { ry: sg > 0 ? 0 : PI, parent: b }); }
+    const dA = [-0.695, 0.719], tx = { x: -11970.7, z: 43788.1, v: 0, on: true, i: 0, h: ang(dA[0], dA[1]) }, cab = this.ilTaxi(); cab.group.position.set(tx.x, W.ground(tx.x, tx.z), tx.z); cab.group.rotation.y = tx.h; W.scene.add(cab.group); this.props.push(cab);
     const LANE = [[-11970.7, 43788.1], [-11990, 43808], [-12013, 43848], [-12055, 43915]]; let cabGo = false, key = '', near = null, pan = false, busy = false, w = null, bt = 0, lt = 0, tA = 0;
     const solid = (x, z) => { for (const c of lot) { const dx = x - c.x, dz = z - c.z, f = dx * Math.sin(HN) + dz * Math.cos(HN), l = dx * Math.cos(HN) - dz * Math.sin(HN); if (Math.abs(f) < c.hl + 0.3 && Math.abs(l) < c.hw + 0.3) return true; } for (const id of Object.keys(WALK)) { const r = this.rigs && this.rigs[id]; if (r && hyp(r.group.position.x - x, r.group.position.z - z) < 0.42) return true; } const s = (x - AIR.A[0]) * AIR.d[0] + (z - AIR.A[1]) * AIR.d[1], o = (x - AIR.A[0]) * AIR.n[0] + (z - AIR.A[1]) * AIR.n[1]; if (s < -31 || s > 78 || Math.abs(o) > 30 || (s < -22.2 && Math.abs(o) > 2.5 && Math.abs(o) < 3.3)) return true; return cab && tx.on && hyp(x - tx.x, z - tx.z) < 1.9; };
     // control: Gefen on foot, with his suitcase, among his friends

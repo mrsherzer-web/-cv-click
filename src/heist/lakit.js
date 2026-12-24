@@ -2174,7 +2174,8 @@ void main() { float on = vK.x < 0.5 ? uOn.x : vK.x < 1.5 ? uOn.y : uOn.z; float 
     const paintC = wreck ? mul3(lin(wreck === 2 ? '#5a3a26' : BURNT), 1) : [1, 1, 1], PAINT = CL(paintC, wreck ? [0.9, 0.1, 0, 0] : [d.pr[0], d.pr[1], 0, 0], wreck ? 0 : 2), UNDER = CL('#0a0a0b', [0.9, 0, 0, 0]), TRIM = CL(wreck ? BURNT : '#131315', [0.6, 0.2, 0, 0]);
     const GLASS = flat ? (wreck ? null : CL('#05070a', [0.05, 0.6, 0, 0])) : CL('#ffffff', [0.05, 0, 0, 0], 0, 0, gl), ROOF = d.roofC && !wreck ? CL(d.roofC, [0.3, 0.3, 0, 0]) : PAINT;
     const so = { glassC: GLASS, paint: PAINT, roof: ROOF, under: UNDER, trim: TRIM, lod: flat && !wreck, bedIn: CL(wreck ? paintC : mul3([1, 1, 1], 0.8), PAINT.m, PAINT.g, 1), bedFloor: CL('#2a2b2e', [0.7, 0.4, 0, 0], 0, 2) };
-    if (kind === 'bike') { bikeGeo(d, g, L, out, flat); }
+    if (d.build) d.build({ d, g, gl, L, out, flat, PAINT, GLASS, UNDER, TRIM });   // (chapter 8) a kind of its own, see K.addVehicle
+    else if (kind === 'bike') { bikeGeo(d, g, L, out, flat); }
     else {
       const sp = { st: d.st, arch: d.arch.filter(a => a[0] > d.st[0][0]), wr: d.wr };
       carShell(g, sp, so);
@@ -2189,8 +2190,8 @@ void main() { float on = vK.x < 0.5 ? uOn.x : vK.x < 1.5 ? uOn.y : uOn.z; float 
       if (VEHX[kind]) VEHX[kind](d, g, gl, L, out, flat, PAINT, wreck);
     }
     if (flat) { // wheels merged in (the wreck keeps two, flat on their rims)
-      const wg = wheelGeo(d.wr, d.ww, Object.assign({ lod: !wreck, bike: kind === 'bike' }, d.whl)).userData.src;
-      const wp = kind === 'bike' ? [[0, d.wb / 2], [0, -d.wb / 2]] : [[d.tr / 2, d.wb / 2], [-d.tr / 2, d.wb / 2], [d.tr / 2, -d.wb / 2], [-d.tr / 2, -d.wb / 2]];
+      const wg = wheelGeo(d.wr, d.ww, Object.assign({ lod: !wreck, bike: kind === 'bike' || !!d.bike }, d.whl)).userData.src;
+      const wp = kind === 'bike' || d.bike ? [[0, d.wb / 2], [0, -d.wb / 2]] : [[d.tr / 2, d.wb / 2], [-d.tr / 2, d.wb / 2], [d.tr / 2, -d.wb / 2], [-d.tr / 2, -d.wb / 2]];
       wp.forEach((p, i) => { if (wreck && (i === 1 || i === 2)) return; g.push().tr(p[0], d.wr, p[1]); if (p[0] < 0) g.ry(Math.PI); g.add(wg).pop(); });
       if (wreck) g.tint(0, (x, y, z, r0, g0, b0) => { const k = 0.55 + hash3(Math.round(x * 3), Math.round(y * 3), Math.round(z * 3), wreck) * 0.75; return [r0 * k, g0 * k * 0.92, b0 * k * 0.85]; });
       out.src = g; out.tris = g.tris; return K._geoC[key] = out;
@@ -2277,10 +2278,14 @@ void main() { float on = vK.x < 0.5 ? uOn.x : vK.x < 1.5 ? uOn.y : uOn.z; float 
     if (!flat) { f.pop(); out.fork = f.build(); out.tris += f.tris; out.head = head; out.rake = rake; out.axle = ax; }
   }
   K.VEHICLES = Object.keys(VEH);
+  // (chapter 8) a later module may bring vehicles of its own: def = a row like those above whose build({ g, gl, L, out, flat, PAINT, GLASS, ... })
+  // makes the body. The kinds above and everything that lists them stay as they are
+  K.addVehicle = (kind, def) => { VEH[kind] = def; return kind; };
+  K.vehTools = { cls: CL, wheelGeo, seatsGeo, lens, pool, mul3, HEADC, TAILC, CHROME, TRIMC };
   let _vq = null;
   const _vv = [0, 0, 0], BURN_F = { n: 2, dir: [0, 1, 0], spread: 0.55, speed: 1.7, size: 0.75, life: 0.55 }, BURN_S = { n: 1, dir: [0.12, 1, 0.05], spread: 0.3, speed: 2.4, size: 1.7, life: 2.6 };
   K.vehicle = function (kind, o) {
-    o = o || EMPTY; if (!VEH[kind]) kind = 'sedan'; const T = TH, d = VEH[kind], ent = vehParts(kind, false), r = rng(((o.seed | 0) + 5) * 40503), bikeK = kind === 'bike';
+    o = o || EMPTY; if (!VEH[kind]) kind = 'sedan'; const T = TH, d = VEH[kind], ent = vehParts(kind, false), r = rng(((o.seed | 0) + 5) * 40503), bikeK = kind === 'bike' || !!d.bike;
     const group = new T.Group(), body = new T.Group(); group.name = 'lk-veh-' + kind; body.name = 'body'; group.add(body);
     const tint = o.color !== undefined ? o.color : d.cols[(r() * d.cols.length) | 0], paint = vehMat(tint, d.grime), lm = lampMat();
     const shell = this.mesh(ent.body, paint); shell.name = 'shell'; body.add(shell);

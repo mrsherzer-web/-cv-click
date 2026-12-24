@@ -110,7 +110,7 @@
       else if (p[0] === 'bus') { const nr = HIL.nearest(x, z, { drive: true }); if (!nr || nr.d > 24) continue; const e = nr.e, o = nr.p * 3, px = R.px, dx = px[o + 3] - px[o], dz = px[o + 5] - px[o + 2], l = hyp(dx, dz) || 1, side = ((x - nr.x) * -dz + (z - nr.z) * dx) >= 0 ? 1 : -1, off = R.w[e] * 0.125 + R.sw[e] * 0.1 + 0.9, sx = nr.x - dz / l * side * off, sz = nr.z + dx / l * side * off;
         if (HIL.roofAt(sx, sz) === HIL.roofAt(sx, sz)) continue; props.push(sx, HIL.ground(sx, sz, nr.y + 1), sz, KIND.shelter, 1, Math.atan2(dz / l * side, -dx / l * side), 1); }
       else if (p[0] === 'view') { const h0 = HIL.terrainH(x, z), gx = HIL.terrainH(x + 8, z) - HIL.terrainH(x - 8, z), gz = HIL.terrainH(x, z + 8) - HIL.terrainH(x, z - 8), gl = hyp(gx, gz) || 1, fx = -gx / gl, fz = -gz / gl, tn = Math.atan2(fx, fz);
-        { const bx = x - fz * 4.4 - fx * 0.6, bz = z + fx * 4.4 - fz * 0.6; props.push(bx, HIL.terrainH(bx, bz), bz, KIND.bench, 1, tn, 1); } const nm = D.poi.meta.names[p[3]];
+        { const bx = x - fz * 6.6 - fx * 1.1, bz = z + fx * 6.6 - fz * 1.1; props.push(bx, HIL.terrainH(bx, bz), bz, KIND.bench, 1, tn, 1); } const nm = D.poi.meta.names[p[3]];
         if (nm) { const sx = x - fx * 1.4 + fz * 5.2, sz = z - fz * 1.4 - fx * 5.2, sy = HIL.terrainH(sx, sz); signs.push({ t: 'post', x: sx, y: sy - 0.3, z: sz, h: 2.2 }, { t: 'brown', x: sx, y: sy + 1.55, z: sz, ang: Math.atan2(-fx, -fz), w: 1.5, h: 0.5, two: true, he: nm, en: '' }); } }
       else if (p[0] === 'fuel') { const nr = HIL.nearest(x, z, { drive: true }), F = FUEL[Math.abs(Math.round(x * 3 + z * 7)) % FUEL.length]; let tn = 0;
         if (nr && nr.d < 90) { const e = nr.e, o = nr.p * 3, px = R.px, qx = nr.x, qz = nr.z; let dx = px[o + 3] - px[o], dz = px[o + 5] - px[o + 2]; const l = hyp(dx, dz) || 1; dx /= l; dz /= l; tn = Math.atan2(dz, -dx) + PI / 2;
@@ -122,6 +122,12 @@
     return raw ? { props, signs } : { props, mesh: signs.length ? signMesh(signs, ox, oz) : null };
   }
   HIL.kitChunk = kitChunk;
+  // the thin things standing near a point (lamp posts, signals, pylons): the walking camera keeps clear of them -> [[x, z]]
+  HIL.posts = function (x, z, r) {
+    const V = HIL.V, out = []; if (!V || !V.c0) return out;
+    for (const ch of V.c0.values()) { if (!ch.props || x < ch.ox - r || x > ch.ox + 128 + r || z < ch.oz - r || z > ch.oz + 128 + r) continue; const p = ch.props; for (let i = 0; i < p.length; i += 7) if ((p[i + 3] === KIND.lamp || p[i + 3] === KIND.signal) && Math.abs(p[i] - x) < r && Math.abs(p[i + 2] - z) < r) out.push([p[i], p[i + 2]]); }
+    return out;
+  };
   function ringOf(n) { const R = D.R; for (let q = R.as[n]; q < R.as[n + 1]; q++) { const rb = R.rbi[R.ae[q] >> 1]; if (rb) return KT.rbN.get(rb) || null; } return null; }
 
   /* ---------------------------------------------------------------- the signs of a chunk: one small picture, one mesh */
@@ -150,7 +156,7 @@
     for (const s of signs) {
       if (s.t === 'post') { const r = 0.045, x = s.x, z = s.z, y0 = s.y, y1 = s.y + s.h; quad([x - r, y0, z + r], [x + r, y0, z + r], [x + r, y1, z + r], [x - r, y1, z + r], [0, 0, 1], GU, GV, GU, GV); quad([x + r, y0, z - r], [x - r, y0, z - r], [x - r, y1, z - r], [x + r, y1, z - r], [0, 0, -1], GU, GV, GU, GV);
         quad([x + r, y0, z + r], [x + r, y0, z - r], [x + r, y1, z - r], [x + r, y1, z + r], [1, 0, 0], GU, GV, GU, GV); quad([x - r, y0, z - r], [x - r, y0, z + r], [x - r, y1, z + r], [x - r, y1, z - r], [-1, 0, 0], GU, GV, GU, GV); continue; }
-      if (s.skip) continue; const nx = Math.sin(s.ang), nz = Math.cos(s.ang), tx2 = nz, tz2 = -nx, hw = s.w / 2, hh = s.h / 2, e = 0.03, r = s.r, u0 = r[0] / CW, u1 = (r[0] + r[2]) / CW, v1 = 1 - r[1] / CH, v0 = 1 - (r[1] + r[3]) / CH;
+      if (s.skip) continue; const nx = Math.sin(s.ang), nz = Math.cos(s.ang), tx2 = nz, tz2 = -nx, hw = s.w / 2, hh = s.h / 2, e = 0.056, r = s.r, u0 = r[0] / CW, u1 = (r[0] + r[2]) / CW, v1 = 1 - r[1] / CH, v0 = 1 - (r[1] + r[3]) / CH;
       // seen from the front the picture reads the right way: its left edge is at the viewer's left, which is -t for a panel facing n
       const A = [s.x + tx2 * hw + nx * e, s.y - hh, s.z + tz2 * hw + nz * e], B = [s.x - tx2 * hw + nx * e, s.y - hh, s.z - tz2 * hw + nz * e], C = [B[0], s.y + hh, B[2]], Dd = [A[0], s.y + hh, A[2]];
       quad(B, A, Dd, C, [nx, 0, nz], u0, v0, u1, v1);
