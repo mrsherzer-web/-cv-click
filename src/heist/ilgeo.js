@@ -47,7 +47,7 @@
     if (lod) HIL.carve(ox - cell, oz - cell, cell, m, hh, 8, wt);
     else { const t = HIL.tile(Math.round(ox / HIL.TS), Math.round(oz / HIL.TS)).h; for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) hh[j * m + i] = (i > 0 && j > 0 && i <= n && j <= n) ? t[(j - 1) * n + i - 1] : HIL.terrainH(ox + (i - 1) * cell, oz + (j - 1) * cell); }
     const skirt = lod ? 26 : 3.2, nv = n * n + 4 * n, pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), spl = new Uint8Array(nv * 4), col = new Uint8Array(nv * 3), idx = new (nv > 65535 ? Uint32Array : Uint16Array)((n - 1) * (n - 1) * 6 + 4 * (n - 1) * 6);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, o = (j + 1) * m + i + 1, x = ox + i * cell, z = oz + j * cell, lc = HIL.landAt(x, z); let y = hh[o], tint = TINT[lc];
+    const air = HIL.region(ox + (n - 1) * cell / 2, oz + (n - 1) * cell / 2) === 'airport'; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, o = (j + 1) * m + i + 1, x = ox + i * cell, z = oz + j * cell; let lc = HIL.landAt(x, z); const apt = air && lc === 6; if (apt) lc = 13; let y = hh[o], tint = apt ? 0.6 : TINT[lc];   // (the airport's car parks and yards: asphalt)
       if (lod && (lc === 4 || lc === 5) && wt[o] < 0.02) { y += (lc === 4 ? 5.5 : 2.2) * (0.6 + 0.8 * rnd(Math.round(x / cell), Math.round(z / cell), 7)); tint *= lc === 4 ? 0.8 : 0.9; }
       pos[k * 3] = i * cell; pos[k * 3 + 1] = y; pos[k * 3 + 2] = j * cell;
       const gx = hh[o + 1] - hh[o - 1], gz = hh[o + m] - hh[o - m], l = 1 / hyp(gx, 2 * cell, gz); nrm[k * 3] = -gx * l; nrm[k * 3 + 1] = 2 * cell * l; nrm[k * 3 + 2] = -gz * l;

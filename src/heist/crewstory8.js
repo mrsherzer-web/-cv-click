@@ -212,7 +212,7 @@
         const e = q.e; if ((R.fl[e] & (FL.closed | FL.tunnel)) || R.pn[e] < 2) return; for (const c of cars) if (c.on && hyp(c.x - q.x, c.z - q.z) < 45) return; if (hyp(q.x - car.x, q.z - car.z) < 110) return;
         let rev = Math.random() < 0.5 ? 1 : 0; if (!canGo(e * 2 + rev)) rev ^= 1; if (!canGo(e * 2 + rev)) return;
         let c = pool.pop(); if (!c) { if (cars.length >= max) return; let rig = null; try { rig = HLAKit.vehicle(KIND[cars.length % KIND.length], { color: COL[(cars.length * 5 + 2) % COL.length], seed: 3 + cars.length, lights: true }); } catch (er) { return; } rig._own = true; W.scene.add(rig.group); me.props.push(rig); c = { rig, pp: { on: true, mass: 1500, W: 1.9, L: 4.6, dir: 1, latV: 0, lat: 0, s: 0, rig } }; c.pp.pa = { at: () => ({ h: c.h }) }; cars.push(c); }
-        const li = q.p - R.p0[e]; c.ed = e * 2 + rev; c.i = clamp(rev ? R.pn[e] - 2 - li : li, 0, R.pn[e] - 2); c.k = clamp(rev ? 1 - q.t : q.t, 0, 1); seg(c); c.v = c.lim * 0.8; c.on = true; c.stun = 0; c.hits = 0; c.rig.group.visible = true; c.x = q.x; c.z = q.z; c.y = q.y; c.h = Math.atan2(c.dx, c.dz); try { c.rig.setDamage(0); } catch (er) {}
+        const li = q.p - R.p0[e]; c.ed = e * 2 + rev; c.i = clamp(rev ? R.pn[e] - 2 - li : li, 0, R.pn[e] - 2); c.k = clamp(rev ? 1 - q.t : q.t, 0, 1); seg(c); c.v = c.lim * 0.8; c.on = true; c.stun = 0; c.aside = 0; c.sd = 0; c.hits = 0; c.rig.group.visible = true; c.x = q.x; c.z = q.z; c.y = q.y; c.h = Math.atan2(c.dx, c.dz); try { c.rig.setDamage(0); } catch (er) {}
       };
       let sT = 0.5; const Tr = { cars, on: true, hits: 0,
         tick(dt, car) {
@@ -222,12 +222,14 @@
             // what is in front of it: the player's car, another car
             let block = 1e9; const hx = c.dx / c.sl, hz = c.dz / c.sl; const ahead = (x, z) => { const ex = x - c.x, ez = z - c.z, f = ex * hx + ez * hz, l = Math.abs(ex * hz - ez * hx); if (f > 0 && l < 2.3) block = Math.min(block, f); };
             if (dC < 40) ahead(car.x, car.z); for (const q of cars) if (q !== c && q.on && Math.abs(q.x - c.x) < 30 && Math.abs(q.z - c.z) < 30) ahead(q.x, q.z);
-            let vT = c.lim; if (c.last) vT = Math.min(vT, 7 + (1 - c.k) * c.sl * 0.5); if (block < 7 + c.v * 1.1) vT = block < 7.5 ? 0 : Math.min(vT, (block - 7) * 0.8); if (c.stun > 0) { c.stun -= dt; vT = 0; }
+            let vT = c.lim; if (c.last) vT = Math.min(vT, 7 + (1 - c.k) * c.sl * 0.5); if (block < 7 + c.v * 1.1) vT = block < 7.5 ? 0 : Math.min(vT, (block - 7) * 0.8); if (c.stun > 0) { c.stun -= dt; vT = Math.min(vT, c.lim * 0.4); }
+            // a driver who is hit, or who has the player on his bumper, moves over to the edge of the road and lets him by
+            { const bx = car.x - c.x, bz = car.z - c.z, bf = -(bx * hx + bz * hz), bl = Math.abs(bx * hz - bz * hx); if (bf > 0 && bf < 26 && bl < 3 && Math.sin(car.h) * hx + Math.cos(car.h) * hz > 0.7 && Math.abs(car.vf) > c.v + 2.5) c.aside = 2.4; if (c.aside > 0) { c.aside -= dt; vT = Math.min(vT, c.lim * 0.7); } c.sd = lerp(c.sd || 0, c.aside > 0 || c.stun > 0 ? 2.3 : 0, 1 - Math.exp(-dt * 2.6)); }
             c.v += clamp(vT - c.v, -11 * dt, 3.2 * dt); if (c.v < 0) c.v = 0;
             let mv = c.v * dt, guard = 0; while (mv > 0 && guard++ < 8) { const left = (1 - c.k) * c.sl; if (mv < left) { c.k += mv / c.sl; mv = 0; } else { mv -= left; if (c.i < R.pn[c.ed >> 1] - 2) { c.i++; c.k = 0; seg(c); } else if (!next(c)) { park(c); break; } } }
             if (!c.on) continue;
             const nx = c.dx / c.sl, nz = c.dz / c.sl, th = Math.atan2(nx, nz); c.h += clamp(wrap(th - c.h), -3 * dt, 3 * dt);
-            const tx = c.ax + c.dx * c.k - nz * c.off, tz = c.az + c.dz * c.k + nx * c.off; c.x = lerp(c.x, tx, 1 - Math.exp(-dt * 6)); c.z = lerp(c.z, tz, 1 - Math.exp(-dt * 6)); c.y = c.ay + c.dy * c.k;
+            const of = c.off + (c.off < 0 ? -1 : 1) * (c.sd || 0), tx = c.ax + c.dx * c.k - nz * of, tz = c.az + c.dz * c.k + nx * of; c.x = lerp(c.x, tx, 1 - Math.exp(-dt * 6)); c.z = lerp(c.z, tz, 1 - Math.exp(-dt * 6)); c.y = c.ay + c.dy * c.k;
             if (dC < 9) { const p = c.pp; p.x = c.x; p.z = c.z; p.y = c.y; p.h = c.h; p.v = c.v; const im = me.bump(car, p, dt); if (im > 0) { c.v = Math.min(c.v, p.v); c.x = lerp(c.x, c.x - (car.x - c.x) * 0.04, 1); if (im > 3) { c.stun = 2.5; c.hits++; Tr.hits++; if (o.onHit) o.onHit(im, c); me.hurtCar((im - 2) * 0.004); } } }
             const g = c.rig.group; g.position.set(c.x, c.y, c.z); g.rotation.set(-Math.atan2(c.dy, c.sl), c.h, 0, 'YXZ'); try { if (c.rig.wheels) for (const w of c.rig.wheels) if (w.spin) w.spin.rotation.x += c.v * dt / 0.33; if (c.rig.setBrake) c.rig.setBrake(vT < c.v - 1); } catch (e) {}
           }
@@ -246,9 +248,9 @@
       return { list: cs, tick: (dt, car) => {
         if (hyp(car.x - lx, car.z - lz) > 4) { tr.push([car.x, car.z]); lx = car.x; lz = car.z; if (tr.length > 700) { tr.splice(0, 200); for (const c of cs) c.ti = Math.max(0, c.ti - 200); } }
         for (const c of cs) {
-          const want = Math.max(0, tr.length - 1 - Math.round(c.gap / 4)); while (c.ti < want && hyp(tr[c.ti][0] - c.x, tr[c.ti][1] - c.z) < 5.5) c.ti++;
+          const want = Math.max(0, tr.length - 1 - Math.round(c.gap / 4)); while (c.ti < want) { const a = tr[c.ti], b = tr[c.ti + 1] || a, d = hyp(a[0] - c.x, a[1] - c.z); if (d < 5.5 || (d < 34 && (a[0] - c.x) * (b[0] - a[0]) + (a[1] - c.z) * (b[1] - a[1]) < 0)) c.ti++; else break; }   // a point it has passed beside counts too (it would circle it)
           const tg = tr[Math.min(c.ti, tr.length - 1)], dx = tg[0] - c.x, dz = tg[1] - c.z, dT = hyp(dx, dz), lag = (want - c.ti) * 4;
-          if (dT > 220) { c.x = tg[0]; c.z = tg[1]; c.v = Math.abs(car.vf); }   // left far behind (a cut, a reset): it catches up out of sight
+          if (dT > 90 || lag > 170) { c.ti = Math.max(0, want - 9); const a = tr[c.ti], b = tr[Math.min(c.ti + 1, tr.length - 1)]; c.x = a[0]; c.z = a[1]; if (b !== a) c.h = Math.atan2(b[0] - a[0], b[1] - a[1]); c.y = W.ground(c.x, c.z, car.y + 3); c.v = Math.abs(car.vf); continue; }   // left far behind (a cut, a reset): it catches up behind the camera
           if (dT > 0.5) c.h += clamp(wrap(Math.atan2(dx, dz) - c.h), -2.4 * dt, 2.4 * dt);
           const vT = c.ti >= want ? 0 : clamp(Math.abs(car.vf) + (lag - 4) * 0.45, 0, 46); c.v += clamp(vT - c.v, -13 * dt, 6.5 * dt); if (c.v < 0) c.v = 0; if (hyp(car.x - c.x, car.z - c.z) < 7.5) c.v = Math.min(c.v, Math.max(0, Math.abs(car.vf) - 1));
           const ox = c.x, oz = c.z; c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt; const gy = W.ground(c.x, c.z, c.y + 1.5), py = c.y; if (isFinite(gy)) c.y = gy;
@@ -266,6 +268,64 @@
     },
     // every frame of an on-foot scene on the map: the map follows the walker, a run on Shift / a full stick
     foot8(w) { this.focus.x = w.x; this.focus.y = w.y; this.focus.z = w.z; this.ilAt = [w.x, w.z]; if (!w.off) { w.speed = Input.keys.has('ShiftLeft') || Input.keys.has('ShiftRight') || (Input.touchMode && w.moving > 0.92) ? 5.6 : 3; if (w.rig && w.rig.c7 && w.moving > 0.3 && w.speed > 4) w.rig.c7.pose = 'run'; } },
+    /* ========================================================================================== the open country: in the car or on foot, anywhere
+       o: { at { x, z, h }, on ('car' | 'foot'), foot { x, z, yaw }, car (id), crew [ids] | fn(), who, speed, hp, preset, traffic n | false, places() -> [{ id, x, z, r, n (text key), btn (text key), rf (on foot), foot: true (only on foot), hide, act() }],
+            goal (place id), tick(dt, R), extra(R) -> more buttons, cam }
+       -> R { mode, x, z, y, h, v, near, busy, pan, goal, w, setGoal(id), out(), into(), hold(on), end() }.  F leaves the car and takes it again; G changes the destination; M is the map (a mark on it is a destination too) */
+    roam8(o) {
+      const run = this.run, W = this.world(), he = LANG === 'he'; if (!W) return null; const who = o.who || 'gefen', crew = () => (typeof o.crew === 'function' ? o.crew() : o.crew || ['gefen']);
+      const R = this.R8 = { mode: 'car', x: o.at.x, z: o.at.z, y: 0, h: o.at.h || 0, v: 0, near: null, busy: false, pan: false, goal: o.goal || null, back: o.goal || null, w: null, car: { x: o.at.x, z: o.at.z, h: o.at.h || 0, hp: o.hp === undefined ? 1 : o.hp }, tr: null, ps: { x: 0, z: 0, y: 0, h: 0, vf: 0, vx: 0, vz: 0, W: 0.5, L: 0.5, mass: 90 } };
+      const PLS = () => (o.places ? o.places() : []).filter(p => p && !p.hide), find = id => (id === 'pin' ? pinP() : PLS().find(p => p.id === id) || null), pinP = () => (this.pin7 ? { id: 'pin', x: this.pin7.x, z: this.pin7.z, r: 22, n: 'c7_m_pin' } : null);
+      let key = null, park = null, chipK = '', rigC = null, sw = 0, marks = null; const spec0 = this.car8(o.car, true);
+      const lab = (p, d) => (p.name || t(p.n)) + (d === undefined ? '' : ' · ' + dist(d)), dist = d => (d >= 995 ? (d / 1000).toFixed(1) + (he ? ' ק״מ' : ' km') : Math.max(10, Math.round(d / 10) * 10) + (he ? ' מ׳' : ' m'));
+      // the light column over the destination
+      const mark = () => { const g = R.goal ? find(R.goal) : null; if (!marks) { marks = this.cyl(1.5, 26, 0xffc94a, 0, 0, 0, { alpha: 0.16, emissive: 0xffc94a, glow: 0.6, seg: 18 }); marks.castShadow = false; } marks.visible = !!g; if (g) marks.position.set(g.x, (HIL.ground(g.x, g.z) || 0) + 13, g.z); };
+      const drv = (at, speed) => {
+        const g = R.goal ? find(R.goal) : null, C = this.car8(o.car); R.mode = 'car'; this.walk = null; this.sticks = false; this.lookOn(false); this.camFn = null;
+        const St = this.drive8({ rig: C.rig, spec: C.spec, kind: C.kind, pose: C.pose, at, to: g ? { x: g.x, z: g.z, n: g.n } : null, crew: C.solo ? [who] : crew(), speed: speed || 0, hp: R.car.hp, free: true, help: false, tick: (dt, c, RS) => step(dt, c, RS) }); if (!St) return null;
+        if (C.solo) for (const id of crew()) if (id !== who) { const r = this.rigs && this.rigs[id]; if (r && r.group.parent === W.scene) r.group.visible = false; } key = null; this.hudSync(); return St;
+      };
+      // Gefen beside his car, the car standing where he left it
+      const stand = (q, foot) => {
+        R.mode = 'foot'; const C = this.car8(o.car); rigC = C.rig; if (rigC) { W.scene.add(rigC.group); this.props.push(rigC); const y = W.ground(q.x, q.z), s = Math.sin(q.h), c = Math.cos(q.h), yf = W.ground(q.x + s * 1.3, q.z + c * 1.3), yb = W.ground(q.x - s * 1.3, q.z - c * 1.3); rigC.group.position.set(q.x, y, q.z); rigC.group.rotation.set(-Math.atan2(yf - yb, 2.6), q.h, 0, 'YXZ'); try { rigC.setLights(false); rigC.setDamage(clamp((1 - R.car.hp) * 0.9, 0, 0.9)); } catch (e) {} }
+        R.car.x = q.x; R.car.z = q.z; R.car.h = q.h; const r = this.rig(who); if (r.group.parent !== W.scene) { if (r.group.parent) r.group.parent.remove(r.group); } r.group.scale.set(1, 1, 1); r.group.rotation.set(0, 0, 0);
+        let f = foot; if (!f) { for (const sd of [1.75, -1.75, 2.6, -2.6]) { const x = q.x + Math.cos(q.h) * sd, z = q.z - Math.sin(q.h) * sd, rf = HIL.roofAt(x, z); if (!(rf === rf)) { f = { x, z, yaw: q.h }; break; } } if (!f) f = { x: q.x - Math.sin(q.h) * 3.4, z: q.z - Math.cos(q.h) * 3.4, yaw: q.h }; }
+        this.useMap(null, 0); this.place(who, f.x, W.ground(f.x, f.z), f.z, f.yaw, 'idle'); const w = R.w = this.walk8({ x: f.x, z: f.z, yaw: f.yaw, rig: r }); w.pitch = -0.06;
+        w.wall = (x, z) => { const dx = x - R.car.x, dz = z - R.car.z, a = dx * Math.sin(R.car.h) + dz * Math.cos(R.car.h), b = dx * Math.cos(R.car.h) - dz * Math.sin(R.car.h); if (Math.abs(a) < 2.5 && Math.abs(b) < 1.15) return true; return o.wall ? !!o.wall(x, z) : false; };
+        R.x = f.x; R.z = f.z; key = null; this.hudSync();
+      };
+      R.out = () => { if (R.busy || R.pan || R.mode !== 'car' || sw > 0) return; const c = this.car(); if (!c || Math.abs(c.vf) > 3.2) return; sw = 0.6; const q = { x: c.x, z: c.z, h: c.h }; R.car.hp = this.rideS ? this.rideS.hp : 1; this.sfx('carDoor', { vol: 0.7 }); this.park(true); try { HRide.close(); } catch (e) { console.error(e); } this.rideS = null; this.parked = false; stand(q); };
+      R.into = () => { if (R.busy || R.pan || R.mode !== 'foot' || sw > 0) return; sw = 0.6; this.sfx('carDoor', { vol: 0.7 }); if (rigC) { try { rigC.group.parent && rigC.group.parent.remove(rigC.group); const i = this.props.indexOf(rigC); if (i >= 0) this.props.splice(i, 1); rigC.dispose && rigC.dispose(); } catch (e) {} rigC = null; } R.w = null; drv({ x: R.car.x, z: R.car.z, h: R.car.h }, 0); };
+      R.setGoal = id => { R.goal = id; if (id !== 'pin') { R.back = id; this.pin7 = null; } const g = id ? find(id) : null; chipK = ''; mark(); if (R.mode === 'car') { if (g) this.goal8({ x: g.x, z: g.z, n: g.n }); else { this.to8 = null; try { HRide.goal(null); } catch (e) {} } } if (!g) this.chipDel('dest'); };
+      const nextGoal = () => { const L = PLS(); if (!L.length) return; const i = L.findIndex(p => p.id === R.goal), g = L[(i + 1) % L.length]; this.sfx('ui'); R.setGoal(g.id); this.toast2('c7_t_dest', { n: g.name || t(g.n) }, '#ffc94a'); key = null; };
+      R.hold = on => { R.pan = !!on; key = null; if (R.w) R.w.off = !!on; if (R.mode === 'car') this.park(!!on); };
+      R.nextGoal = nextGoal; R.rig = () => rigC; R.key0 = () => { key = null; };
+      const core = (dt, x, z, y, h, v, c) => {
+        R.x = x; R.z = z; R.y = y; R.h = h; R.v = v; if (sw > 0) sw -= dt; const near0 = R.near; R.near = null; const L = PLS(); let bd = 1e9;
+        L.forEach((p, i) => { const d = hyp(p.x - x, p.z - z); p._d = d; const rr = R.mode === 'foot' ? (p.rf || p.r) : p.r; if (d < rr && Math.abs(v) < 8 && p.act && !(p.foot && R.mode === 'car') && d < bd) { bd = d; R.near = p; } });
+        // names over the places nearby; the destination on a chip
+        const sh = L.filter(p => p._d < (p.see || 380) && !R.pan && !R.busy).sort((a, b) => a._d - b._d).slice(0, 4); for (let i = 0; i < 4; i++) { const p = sh[i]; this.label(i, p ? this.toScreen(p.x, HIL.ground(p.x, p.z) + (p._d < 30 ? 3.2 : 6), p.z) : null, p ? lab(p, p._d > 24 ? p._d : undefined) : '', p && R.near === p ? '#7dffb0' : '#ffffff'); }
+        if (R.mode === 'foot') { const d = hyp(R.car.x - x, R.car.z - z); this.label(4, d > 9 && !R.pan ? this.toScreen(R.car.x, HIL.ground(R.car.x, R.car.z) + 2.4, R.car.z) : null, spec0.name + ' · ' + dist(d), '#9fd0ff'); R.byCar = d < 3.6; } else { R.byCar = false; this.label(4, null); }
+        const g = R.goal ? find(R.goal) : null; if (g) { const d = hyp(g.x - x, g.z - z), a = wrap(Math.atan2(g.x - x, g.z - z) - h), txt = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(a / (PI / 4)) % 8) + 8) % 8] + ' ' + dist(d); if (txt !== chipK) { chipK = txt; this.chip('dest', g.name || t(g.n), this.ltr(txt), '#ffc94a'); } if (g.id === 'pin' && d < g.r) { this.toast('c7_m_here', '#ffc94a'); this.sfx('uiPop'); R.setGoal(R.back && R.back !== 'pin' ? R.back : null); } }
+        if (R.tr) R.tr.tick(dt, c);
+        const ex = o.extra ? o.extra(R) || [] : [], stop = R.mode === 'car' && Math.abs(v) < 3.2, k = R.pan || R.busy ? 'P' : (R.near ? R.near.id + (R.near.key || '') : '-') + R.mode + (stop ? 's' : '') + (R.byCar ? 'c' : '') + (R.goal || '') + ex.map(q => q.id + (q.text || '')).join('|');
+        if (k !== key) { key = k; if (R.pan || R.busy) this.btns(null); else { const B = []; if (R.near) { const p = R.near; B.push({ id: 'use', text: p.btnT ? p.btnT() : t(p.btn), keys: ['KeyE'], fn: () => { if (!R.busy && !R.pan) p.act(R); } }); } if (stop) B.push({ id: 'out', label: 'c8_b_out', keys: ['KeyF'], alt: !!R.near, fn: R.out }); if (R.byCar) B.push({ id: 'in', label: 'c8_b_in', keys: ['KeyF'], alt: !!R.near, fn: R.into }); for (const q of ex) B.push(q); if (L.length > 1 && o.dest !== false && R.mode === 'car' && !stop) B.push({ id: 'dest', label: 'c7_c_bDest', keys: ['KeyG'], alt: true, fn: nextGoal }); this.btns(B.length ? B : null, true); } }
+        if (R.near !== near0 && R.near) this.sfx('uiPop', { vol: 0.4 });
+        if (o.tick) o.tick(dt, R, c);
+      };
+      const step = (dt, c, RS) => {
+        if (this.failing || run !== this.run) return; R.car.x = c.x; R.car.z = c.z; R.car.h = c.h; if (RS.hp < 0.24 && !o.wreck) RS.hp = 0.24; R.car.hp = RS.hp; this.rigsTick(dt); this.movesTick(dt);   // a car that is only driven around does not end the game: it smokes and goes on
+        core(dt, c.x, c.z, c.y, c.h, c.vf || 0, c);
+      };
+      R.foot = dt => { const w = R.w; if (!w || R.mode !== 'foot') return; if (!R.pan && !R.busy) this.foot8(w); const p = R.ps; p.vx = (w.x - p.x) / Math.max(dt, 0.001); p.x = w.x; p.z = w.z; p.y = w.y; p.h = w.yaw; core(dt, w.x, w.z, w.y, w.yaw, 0, p); };
+      this.sceneTick = dt => { this.rigsTick(dt); this.movesTick(dt); R.foot(dt); if (o.scene) o.scene(dt, R); };
+      this.mapFoot = () => (R.mode === 'foot' && R.w ? { x: R.w.x, z: R.w.z, h: R.w.yaw } : null); this.onLeave(() => { this.mapFoot = null; this.R8 = null; });
+      this.mapApi = { places: () => PLS().map(p => ({ id: p.id, n: p.n, x: p.x, z: p.z })), cur: () => R.goal || '', back: () => R.back || '', can: () => !R.busy && !R.pan, set: (id, pin) => { if (R.busy || R.pan) return false; if (id === 'pin') { if (!pin) return false; this.pin7 = { x: pin.x, z: pin.z }; } else if (!find(id)) return false; R.setGoal(id); const g = find(id); this.sfx('ui'); this.toast2('c7_t_dest', { n: g.name || t(g.n) }, '#ffc94a'); key = null; return true; } };
+      if (o.traffic !== false) R.tr = this.traffic8({ n: o.traffic });
+      if (o.on === 'foot') stand({ x: o.at.x, z: o.at.z, h: o.at.h || 0 }, o.foot); else if (!drv({ x: o.at.x, z: o.at.z, h: o.at.h || 0 }, o.speed)) return null;
+      mark(); this.info = () => ({ mode: R.mode, x: Math.round(R.x), z: Math.round(R.z), y: Math.round(R.y), v: Math.round(R.v), near: R.near ? R.near.id : null, goal: R.goal, pan: R.pan, busy: R.busy, byCar: !!R.byCar, hp: Math.round(R.car.hp * 100), tr: R.tr ? R.tr.cars.filter(q => q.on).length : 0 });
+      return R;
+    },
     // a place by its id, snapped to the map (the two towns without a fixed point take the map's own place record)
     place8(id) {
       const p = PL[id]; if (!p) return null; if (!p.ok) { p.ok = true; try { if (id === 'pardes' || id === 'magal' || id === 'hadera') { const key = id === 'pardes' ? 'פרדס חנה' : id === 'magal' ? 'מגל' : 'חדרה'; const q = (HIL.D.idx.places || []).find(v => v[0] === key || (id === 'pardes' && v[0].indexOf(key) === 0)); if (q) p.at = [q[2], q[3]]; } const s = this.snap8(p.at[0], p.at[1], { maxCls: 5, r: 900 }); p.x = s.x; p.z = s.z; } catch (e) { p.x = p.at[0]; p.z = p.at[1]; } }

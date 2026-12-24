@@ -112,7 +112,7 @@
 
   /* ============================================================================================ MISSION 3: Ben Gurion */
   // the lot: asphalt bays on both sides of the aisle, the walkway's end with its canopy and signs, a zebra across the lane, parked cars
-  function lot8(W) {
+  function lot8(W, road) {   // road: only the asphalt and the parked cars (solid), for the drive out of it
     const S = this, G = this.geo(), M = this.geo({ metal: 0.55, rough: 0.4 }), low = this.H.q === 'low';
     const bays = (off, flip) => this.tex(1024, 192, (c, w, h) => {
       c.fillStyle = '#4b4d50'; c.fillRect(0, 0, w, h); let s = 11 + off; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 1500; i++) { c.fillStyle = 'rgba(' + (rnd() < 0.5 ? '20,20,22' : '150,150,150') + ',' + (rnd() * 0.12) + ')'; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 3, 2); }
@@ -120,6 +120,7 @@
       c.fillStyle = '#e8e8e4'; const px = w / 62, y0 = flip ? h * 0.5 : 0; for (let x = 0; x <= 62; x += 3.1) c.fillRect(Math.round(x * px) - 1, 0, 3, h); c.fillRect(0, h / 2 - 1, w, 3); if (y0 < 0) c.fillRect(0, y0, w, 1);
     });
     const BT = {}; for (const o of low ? [8.5, -8.5] : [8.5, -8.5, 25.3, -25.3]) { const p = ap(26, o), f = o < 0 ? 1 : 0; this.pad8(p[0], p[1], HD - PI / 2, 62, 11.6, BT[f] || (BT[f] = bays(f ? -1 : 1, !!f)), low ? { step: 5 } : null); }
+    if (road) { const L = []; let r = 9; const rn = () => (r = (r * 16807) % 2147483647) / 2147483647; for (const o of [-22.3, -28.3, 22.3, 28.3, -11.4, 11.4]) for (let k = 0; k < 19; k++) { if (rn() < (low ? 0.72 : Math.abs(o) < 12 ? 0.6 : 0.42) || (o === 11.4 && k > 4 && k < 13)) continue; const p = ap(-3.45 + k * 3.1, o); L.push([p[0], p[1], (rn() < 0.5 ? HN : HN + PI) + (rn() - 0.5) * 0.06]); } this.parked8(L, { solid: true }); return null; }
     { const L = []; let r = 5; const rn = () => (r = (r * 16807) % 2147483647) / 2147483647; for (const o of [-22.3, -28.3, 22.3, 28.3, -11.4]) for (let k = 0; k < 19; k++) { if (rn() < (low ? 0.72 : 0.42)) continue; if (o === -11.4 && k < 3) continue; const p = ap(-3.45 + k * 3.1, o); L.push([p[0], p[1], (rn() < 0.5 ? HN : HN + PI) + (rn() - 0.5) * 0.06]); } this.parked8(L); }
     // the walkway's end, 24 m before the aisle: a canopy on posts, glass sides, the signs over it
     const P = ap(-25, 0), y = W.ground(P[0], P[1]), f = (s, o) => ap(-25 + s, o), ry = HD - PI / 2;   // boxes built along the aisle: w runs with d
@@ -200,6 +201,7 @@
     const at = north ? NORTH : this.start8(AIR.go[0], AIR.go[1], G); let part = north ? 1 : 0, over = false, bk = '', gold = north, rem = 1e9, len0 = 0, hint = false, said = {}, lt = 0;
     const St = this.drive8({ car: il.car, at: { x: at.x, z: at.z, h: at.h }, speed: north ? 24 : 0, to: G, crew: me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return;
     const cv = this.convoy8(Q.cv), tr = this.traffic8({}); if (north) for (const c of cv.list) c.v = 24;
+    if (!north) lot8.call(this, W, true);
     this.fadeIn(0.6); this.obj('c8_o3', [north ? 'c8_o3d' : 'c8_o3c']); this.tip7('c8_h_road', 9); this.music('il_home', north ? 1.6 : 1.2); this.amb(0.3, { wind: 0.4 });
     // a line of the road: in the car when its speaker sits in it, over the radio otherwise; need = who must be in one of the cars behind
     const L = (who, key, need) => (need && need.some(id => me.indexOf(id) >= 0) ? null : [who, key, me.indexOf(who) >= 0 ? {} : { radio: true }]);
