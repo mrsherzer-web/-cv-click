@@ -176,8 +176,24 @@ def run(work, out):
         if len(idx) > 2: mu[idx[1:-1]] = mm
     d = Hs(P[:, 0], P[:, 1]).astype(np.float64)
     ii = np.asarray(ii); jj = np.asarray(jj); A = sp.coo_matrix((np.ones(len(ii)), (ii, jj)), shape=(cnt, cnt)); A = (A + A.T).tocsr(); L = sp.diags(np.asarray(A.sum(1)).ravel()) - A
+    # the hill villages (the region of Katzir): a street may be as steep as its hill (the slope of the ground through a window of 50 m to both
+    # sides, up to CAP), the ground keeps its full weight there, and a dead end goes on at the slope of its last metres instead of levelling out.
+    # (not in the towns: what rises beside a dead end there is a building in the surface model)
+    LIM = [0.06, 0.07, 0.09, 0.10, 0.12, 0.16, 0.16, 0.18, 0.25, 9, 9]; CAP = [0.06, 0.07, 0.09, 0.13, 0.17, 0.27, 0.27, 0.27, 0.34, 9, 9]
+    hb = REGIONS['katzir']['box']; hill = (P[:, 0] > hb[0]) & (P[:, 0] < hb[2]) & (P[:, 1] > hb[1]) & (P[:, 1] < hb[3])
+    deg = np.asarray(A.sum(1)).ravel(); plim = np.zeros(len(ii)); flux = np.zeros(cnt); o = 0; dead = 0
+    for k, e in enumerate(E):
+        idx, q, s = chains[k]; n = len(idx); z = d[idx]; c = CLS[e['cls']]; plim[o:o + n - 1] = LIM[c]
+        if c < 9 and hill[idx].all() and not (e['bridge'] or e['tunnel'] or e['level']):
+            mid = (s[1:] + s[:-1]) / 2; hi = np.minimum(np.maximum(np.searchsorted(s, mid + 50, side='right'), 2), n); lo = np.minimum(np.searchsorted(s, mid - 50), hi - 2)
+            C = lambda v: np.concatenate([[0.0], np.cumsum(v)]); S0 = hi - lo; Ss = C(s)[hi] - C(s)[lo]; Sz = C(z)[hi] - C(z)[lo]; Sss = C(s * s)[hi] - C(s * s)[lo]; Ssz = C(s * z)[hi] - C(s * z)[lo]; g = (S0 * Ssz - Ss * Sz) / np.maximum(S0 * Sss - Ss * Ss, 1e-6)
+            plim[o:o + n - 1] = np.clip(1.15 * np.abs(g) + 0.01, LIM[c], CAP[c])
+            for end, sg in ((0, -1.0), (n - 1, 1.0)):
+                if deg[idx[end]] == 1 and s[-1] > 25: flux[idx[end]] = np.clip(sg * g[0 if end == 0 else -1], -CAP[c], CAP[c]) * STEP; dead += 1
+        o += n - 1
+    print('dead ends on the hills that keep their slope:', dead)
     def solve(mu, d):
-        M = sp.diags(mu + 1e-7); y, info = spl.cg(L + M, M @ d, x0=d, rtol=1e-7, maxiter=4000); return y
+        M = sp.diags(mu + 1e-7); y, info = spl.cg(L + M, M @ d + flux, x0=d, rtol=1e-7, maxiter=4000); return y
     y = solve(mu, d)
     # --- crossings of roads on different levels
     lines = np.array([shapely.LineString(c[1]) for c in chains], dtype=object); tree = shapely.STRtree(lines)
@@ -214,9 +230,8 @@ def run(work, out):
                 if dv < R and dv < seen.get(v, 1e9): seen[v] = dv; heapq.heappush(pq, (dv, v))
         return seen
     y = solve(mu2, d)
-    LIM = [0.06, 0.07, 0.09, 0.10, 0.12, 0.16, 0.16, 0.18, 0.25, 9, 9]
     for it in range(2):                                               # where the ground is rougher than a road of that class can be, the road irons out more of it
-        g = np.abs(y[ii] - y[jj]) / np.maximum(np.hypot(P[ii, 0] - P[jj, 0], P[ii, 1] - P[jj, 1]), 0.5); lim = np.asarray(LIM)[np.maximum(pcls[ii], pcls[jj])]; over = g > lim
+        g = np.abs(y[ii] - y[jj]) / np.maximum(np.hypot(P[ii, 0] - P[jj, 0], P[ii, 1] - P[jj, 1]), 0.5); over = (g > plim) & ~(hill[ii] & hill[jj])
         print('   pass %d: pieces steeper than their class allows: %d' % (it, int(over.sum())))
         if not over.any(): break
         for v, dv in reach(sorted(set(ii[over].tolist()) | set(jj[over].tolist())), 120.0).items(): mu2[v] = min(mu2[v], mu[v] * (0.04 + 0.96 * (dv / 120.0) ** 2))
@@ -239,7 +254,7 @@ def run(work, out):
     # is spread over its neighbours); the points that hold a clearance stay where they are
     fixed = np.zeros(cnt, bool)
     for k, j, x, z in pins: fixed[near(k, x, z)[0]] = True; fixed[near(j, x, z)[0]] = True
-    dij = np.maximum(np.hypot(P[ii, 0] - P[jj, 0], P[ii, 1] - P[jj, 1]), 0.5); lim = np.asarray(LIM)[np.maximum(pcls[ii], pcls[jj])] * 1.25 * dij; wi = np.where(fixed[ii], 0.0, 1.0); wj = np.where(fixed[jj], 0.0, 1.0); ws = np.maximum(wi + wj, 1e-9)
+    dij = np.maximum(np.hypot(P[ii, 0] - P[jj, 0], P[ii, 1] - P[jj, 1]), 0.5); lim = np.where(hill[ii] & hill[jj], plim, np.asarray(LIM)[np.maximum(pcls[ii], pcls[jj])]) * 1.25 * dij; wi = np.where(fixed[ii], 0.0, 1.0); wj = np.where(fixed[jj], 0.0, 1.0); ws = np.maximum(wi + wj, 1e-9)
     def limit(y, lim=lim):
         for it in range(120):
             dy = y[jj] - y[ii]; ex = np.sign(dy) * np.maximum(np.abs(dy) - lim, 0.0)
