@@ -70,13 +70,34 @@ def shore(c, sea, sand, mpp):
     fill[spit] = (134, 128, 118); strip = d < keep; out[strip] = fill[strip]; soft = nd.gaussian_filter(out, (1.2, 1.2, 0)); out[strip] = soft[strip]
     deep = sea & (out_d > 8); out[deep] = a[deep]; return np.clip(out, 0, 255).astype(np.uint8)
 
+def sand_hue(a, need=1):
+    """The colour of bright beach sand that the product did not clip (median), or None where there are too few such pixels."""
+    a = a.reshape(-1, 3).astype(np.float32); y = a @ np.float32([0.3, 0.55, 0.15]); mx = a.max(1); s = (mx - a.min(1)) / np.maximum(mx, 1.0)
+    m = (y >= 200) & (y < 236) & (s > 0.15); return np.median(a[m], 0) if m.sum() >= need else None
+
+def pale(c, sand, hue):
+    """The true-colour product clips at a reflectance of about 0.36: a dry, bright beach comes out pure white. Sand that is bright and
+    has no colour gets the hue of the bright sand that was not clipped (sand_hue), its brightness kept a little under white. Only for
+    the pictures the game lays on its ground; the comparison sheets use the untouched satellite picture."""
+    from scipy import ndimage as nd
+    if hue is None or not sand.any(): return c
+    lum = np.float32([0.3, 0.55, 0.15]); a = c.astype(np.float32); y = a @ lum; mx = a.max(2); s = (mx - a.min(2)) / np.maximum(mx, 1.0)
+    w = np.clip((y - 190.0) / 40.0, 0, 1) * np.clip((0.22 - s) / 0.12, 0, 1) * np.clip(nd.gaussian_filter(sand.astype(np.float32), 0.7) * 1.6, 0, 1)
+    t = np.float32(hue) / float(np.float32(hue) @ lum) * np.minimum(y, 230.0)[..., None]
+    return np.clip(a + (t - a) * w[..., None], 0, 255).astype(np.uint8)
+
 if __name__ == '__main__':
     src, work = sys.argv[1:3]; game = sys.argv[3] if len(sys.argv) > 3 else None; img = load(src); os.makedirs(work, exist_ok=True)
+    R = {}
     for name, r in REGIONS.items():
-        c, got = raster(img, r['box'], 10.0); L = np.load(os.path.join(work, 'land_%s.npy' % name)); c = shore(c, L == 9, L == 10, 10.0); Image.fromarray(c).save(os.path.join(work, 'sat10_%s.png' % name))
+        c, got = raster(img, r['box'], 10.0); L = np.load(os.path.join(work, 'land_%s.npy' % name)); R[name] = (shore(c, L == 9, L == 10, 10.0), L == 10, got)
+    coast = sand_hue(np.concatenate([c[sd] for c, sd, g in R.values()])); print('bright unclipped sand along the coast:', None if coast is None else coast.round(0))
+    changed = lambda c, c0: int((np.abs(c.astype(int) - c0).max(2) > 6).sum())
+    for name, (c0, sd, got) in R.items():
+        own = sand_hue(c0[sd], 200); hue = coast if own is None or coast is None else (coast + own) / 2; c = pale(c0, sd, hue); Image.fromarray(c).save(os.path.join(work, 'sat10_%s.png' % name))
         if game: Image.fromarray(c).save(os.path.join(game, 'il_sat_%s.jpg' % name), quality=86, optimize=True)
-        print('%-8s %s  covered %.1f%%' % (name, c.shape[:2], 100.0 * got.mean()))
+        print('%-8s %s  covered %.1f%%  clipped sand given its hue: %d px%s' % (name, c.shape[:2], 100.0 * got.mean(), changed(c, c0), '' if own is None else '  (own bright sand %s)' % own.round(0)))
     c, got = raster(img, dem.EXT, 30.0, blur=3); L = np.load(os.path.join(work, 'land_all.npy')); q = lambda k: ((L[:-1, :-1] == k).astype(int) + (L[1:, :-1] == k) + (L[:-1, 1:] == k) + (L[1:, 1:] == k)) >= 2
-    c = shore(c, q(9), q(10), 30.0); Image.fromarray(c).save(os.path.join(work, 'sat30.png'))
+    c0 = shore(c, q(9), q(10), 30.0); c = pale(c0, q(10), coast); Image.fromarray(c).save(os.path.join(work, 'sat30.png'))
     if game: Image.fromarray(c).save(os.path.join(game, 'il_sat.jpg'), quality=84, optimize=True)
-    print('whole map', c.shape[:2], 'covered %.1f%%' % (100.0 * got.mean()))
+    print('whole map', c.shape[:2], 'covered %.1f%%  clipped sand given its hue: %d px' % (100.0 * got.mean(), changed(c, c0)))

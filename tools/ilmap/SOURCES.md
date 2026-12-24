@@ -65,6 +65,9 @@ sources, the satellite picture and the height model only.
   the threshold was checked against aerial 133, where the rows of tiled houses and the flat roofs come out apart.
 - The strip of land beside the sea is tinted by the water in a 10 m picture: the game's ground picture takes the colour of the ground
   behind it there, and breakwaters are stone (`sat.shore`). The comparison panels use the untouched satellite picture.
+- The true-colour product clips over dry, bright sand, so a beach comes out pure white (57 % of the sand pixels of Tel Aviv). In the
+  game's ground picture such sand takes the hue of the bright sand that was not clipped (`sat.sand_hue`, `sat.pale`: about RGB
+  254, 218, 143 along this coast, averaged with a region's own where it has enough of it). The comparison panels are untouched.
 - Errors of the 30 m height model seen in the photographs and left as they are: in front of the synagogue the model falls about 3.9 m
   over 27 m where the photographs show level terraces; at the footbridge's south end the model has a gap of about 2 m; the crest of
   the river's north bank is 11 to 13 m in the model and about 16 m by the photograph.
