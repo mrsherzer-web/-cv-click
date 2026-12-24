@@ -135,7 +135,7 @@
     G.uv(ox % 20, oz % 20);
     const q = ++R.q, i0 = clamp(Math.floor((ox - Gd.x0) / Gd.s), 0, Gd.nx - 1), i1 = clamp(Math.floor((x1 - Gd.x0) / Gd.s), 0, Gd.nx - 1), j0 = clamp(Math.floor((oz - Gd.z0) / Gd.s), 0, Gd.nz - 1), j1 = clamp(Math.floor((z1 - Gd.z0) / Gd.s), 0, Gd.nz - 1), segs = [];
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * Gd.nx + ci; for (let s = Gd.st[c]; s < Gd.st[c + 1]; s++) { const p = Gd.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; segs.push(p); } }
-    for (const p of segs) { const e = pe[p], cls = R.cls[e]; if (lod && cls > 7) continue;
+    for (const p of segs) { const e = pe[p], cls = R.cls[e]; if (lod && cls > 7) continue; if (cls > 8 && HIL.marks && HIL.marks.hide(e)) continue;
       // the part of the centre line inside this chunk
       const o = p * 3, ax = px[o], az = px[o + 2], dx = px[o + 3] - ax, dz = px[o + 5] - az; let t0 = 0, t1 = 1, ok = true;
       const clip = (pp, qq) => { if (Math.abs(pp) < 1e-9) { if (qq < 0) ok = false; return; } const r = qq / pp; if (pp < 0) { if (r > t1) ok = false; else if (r > t0) t0 = r; } else { if (r < t0) ok = false; else if (r < t1) t1 = r; } };
@@ -211,6 +211,7 @@
       for (let cj = Math.floor(oz / 64); cj <= Math.floor((z1 - 0.01) / 64); cj++) for (let ci = Math.floor(ox / 64); ci <= Math.floor((x1 - 0.01) / 64); ci++) { const l = b.grid.get((ci + 2048) * 4096 + cj + 2048); if (!l) continue;
         for (const i of l) { const mx = (b.bb[i * 4] + b.bb[i * 4 + 2]) / 2, mz = (b.bb[i * 4 + 1] + b.bb[i * 4 + 3]) / 2; if (mx < ox || mx >= x1 || mz < oz || mz >= z1 || done.has(i)) continue; done.add(i); one(b, i, mx, mz); count++; } } }
     function one(b, i, cx, cz) {
+      const mk = HIL.marks ? HIL.marks.at(cx, cz) : null; if (mk && mk.skip) return; if (mk && mk.h && b.bf[i] !== 1) { b.bh[i] = mk.h * 10; b.bf[i] = 1; b.bk[i] = 1; }   // a landmark with a form of its own (ilmarks.js)
       if (lod) { wall.xv[0] = cx - ox; wall.xv[1] = cz - oz; }
       const n = b.bn[i], k0 = b.v0[i], bx = b.bo[i * 2], bz = b.bo[i * 2 + 1], kind = b.bk[i], form = b.bs ? b.bs[i] : 0, h = Math.max(2.4, b.bh[i] * 0.1), F = Math.max(1, b.bf[i] || Math.round(h / 3)), fh = h / F, base = HIL.baseOf(b, i), P = _poly, lf = HIL.liftOf(b, i); let area = 0, per = 0; if (lf && lf.gone) return;
       for (let k = 0; k < n; k++) { P[k * 2] = bx + b.bv[(k0 + k) * 2] * 0.05; P[k * 2 + 1] = bz + b.bv[(k0 + k) * 2 + 1] * 0.05; } for (let k = 0; k < n; k++) { const j = (k + 1) % n; area += P[k * 2] * P[j * 2 + 1] - P[j * 2] * P[k * 2 + 1]; }
@@ -219,7 +220,9 @@
       let rU = ROW.HU, rG = ROW.HG, pal = WALLC.city, bare = false;
       if (kind === 0) bare = true; else if (kind === 4) { rU = ROW.AU; rG = ROW.AG; } else if (kind === 5 || kind === 8) { rU = rG = ROW.TW; pal = WALLC.tower; } else if (kind === 6 || kind === 9) { rU = rG = ROW.SH; pal = WALLC.shed; } else if (kind === 7) { rU = ROW.AU; rG = ROW.SP; } else if (kind === 10) bare = true; else if (kind === 11) { rU = rG = ROW.AR; pal = WALLC.arab; }
       if (form === 2 && (kind === 2 || kind === 1 || kind === 3 || kind === 4)) { rU = rG = ROW.AR; pal = WALLC.arab; } else if (form === 1 && kind <= 3) pal = WALLC.tile;
-      const wc = pal[Math.floor(r0 * pal.length) % pal.length], shed = rU === ROW.SH, tileRoof = (kind === 1 || (kind === 3 && form !== 2)) && area < 420;
+      // a round footprint is a tank: smooth pale walls, a low cone on top
+      let tank = 0, tx0 = 0, tz0 = 0; if (n >= 10 && kind !== 11 && kind !== 5 && kind !== 4 && h < 32) { for (let k = 0; k < n; k++) { tx0 += P[k * 2] / n; tz0 += P[k * 2 + 1] / n; } let lo = 1e9, hi = 0; for (let k = 0; k < n; k++) { const d = hyp(P[k * 2] - tx0, P[k * 2 + 1] - tz0); if (d < lo) lo = d; if (d > hi) hi = d; } if (lo > 3.4 && lo > hi * 0.93) { tank = hi; bare = true; } }
+      const wc = tank ? [0.95, 0.95, 0.92] : mk && mk.wall ? mk.wall : pal[Math.floor(r0 * pal.length) % pal.length], shed = rU === ROW.SH && !tank, tileRoof = !tank && !(mk && mk.flat) && ((mk && mk.tile) || (kind === 1 || (kind === 3 && form !== 2)) && area < 420);
       // the walls
       let s = r1 * 8;
       for (let k = 0; k < n; k++) { const j = (k + 1) % n, ax = P[k * 2], az = P[k * 2 + 1], dx = P[j * 2] - ax, dz = P[j * 2 + 1] - az, L = hyp(dx, dz); if (L < 0.25) continue; const nx = dz / L * sg, nz = -dx / L * sg, lx0 = ax - ox, lz0 = az - oz, lx1 = lx0 + dx, lz1 = lz0 + dz;
@@ -246,10 +249,11 @@
             const up = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]) > 0; if (up) { wall.tri(a, b2, c); wall.tri(a, c, d); } else { wall.tri(a, c, b2); wall.tri(a, d, c); } } };
         const c00 = pt(-ha, -hb, 0), c10 = pt(ha, -hb, 0), c11 = pt(ha, hb, 0), c01 = pt(-ha, hb, 0), g0 = pt(-rl, 0, r), g1 = pt(rl, 0, r);
         face(c00, c10, g0, g1, -wx, -wz); face(c11, c01, g1, g0, wx, wz); face(c10, c11, g1, g1, ux, uz); face(c01, c00, g0, g0, -ux, -uz);
+      } else if (tank) { const c0 = wall.vert(tx0 - ox, top + tank * 0.13, tz0 - oz, 0, 1, 0, lod ? 0.5 : BLANK_U, lod ? 0.02 : BLANK_V, 0.86, 0.87, 0.86); for (let k = 0; k < n; k++) { const a = k * 2, vx = (P[a] - tx0) / tank, vz = (P[a + 1] - tz0) / tank; wall.vert(P[a] - ox, top, P[a + 1] - oz, vx * 0.16, 0.98, vz * 0.16, lod ? 0.5 : BLANK_U, lod ? 0.02 : BLANK_V, 0.8, 0.81, 0.8); } for (let k = 0; k < n; k++) { const j = (k + 1) % n; if (sg > 0) wall.tri(c0, c0 + 1 + j, c0 + 1 + k); else wall.tri(c0, c0 + 1 + k, c0 + 1 + j); }
       } else { const tri = ears(P, n), rc = tileRoof ? [0.72, 0.3, 0.2] : shed ? [0.74, 0.76, 0.78] : form === 2 ? [0.72, 0.71, 0.68] : [0.84, 0.84, 0.82], base0 = wall.nv, sh = 0.92 + 0.14 * r1;
         for (let k = 0; k < n; k++) wall.vert(P[k * 2] - ox, top, P[k * 2 + 1] - oz, 0, 1, 0, lod ? 0.5 : BLANK_U, lod ? 0.02 : BLANK_V, rc[0] * sh, rc[1] * sh, rc[2] * sh);
         for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b2 = tri[t + 1], c = tri[t + 2], up = (P[b2 * 2 + 1] - P[a * 2 + 1]) * (P[c * 2] - P[a * 2]) - (P[b2 * 2] - P[a * 2]) * (P[c * 2 + 1] - P[a * 2 + 1]) > 0; if (up) wall.tri(base0 + a, base0 + b2, base0 + c); else wall.tri(base0 + a, base0 + c, base0 + b2); }
-        if (!lod && kind !== 0 && kind !== 6 && kind !== 9 && kind !== 10) roofPlant(b, i, cx, cz, top, kind, form, F, area, r0, r1); }
+        if (!lod && !(mk && mk.wall) && kind !== 0 && kind !== 6 && kind !== 9 && kind !== 10) roofPlant(b, i, cx, cz, top, kind, form, F, area, r0, r1); }
       if (kind === 11) mosque(cx - ox, cz - oz, top, base, h, Math.sqrt(area), r0);
       // the underside and the pillars of a building over a covered road
       if (lf && !lod) { const tri = ears(P, n), b0 = wall.nv; for (let k = 0; k < n; k++) wall.vert(P[k * 2] - ox, lf.y, P[k * 2 + 1] - oz, 0, -1, 0, BLANK_U, BLANK_V, 0.42, 0.42, 0.44);

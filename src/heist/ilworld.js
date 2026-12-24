@@ -321,7 +321,7 @@ diffuseColor.rgb *= ilS * uGain;
     Promise.all([loadTex(HIL.DIR + 'il_leaves' + lo + '.jpg', { clamp: true }), loadTex(HIL.DIR + 'il_leaves_a' + lo + '.png', { clamp: true, srgb: false }), loadTex('assets/m4/palms' + lo + '.jpg', { clamp: true }), loadTex('assets/m4/palms_a' + lo + '.png', { clamp: true, srgb: false })]).then(([map, al, pm, pa]) => {
       if (!V.scene || !V.pools || !map || !al) return; V.near = { im: [], k: [], r: N.r, cap: N.cap, x: 1e9, z: 1e9 }; const lm = mat(map, al, src), shade = V.q !== 'low';
       for (let k = 0; k < 8; k++) { let tr = null, cr = null, cm = lm;
-        if (k === 6) { if (!pm || !pa) { V.near.k.push(null); continue; } let gr = null; try { gr = K.prop('palmDate', { h: 8.2, lod: 1, cards: 1, seed: 1, shade: false }); } catch (e) { console.error(e); } if (!gr || gr.children.length < 2) { V.near.k.push(null); continue; } const cp = m0 => { const g = new T.BufferGeometry(); for (const a in m0.geometry.attributes) { let at = m0.geometry.attributes[a]; if (a === 'color' && at.array.some(v => v !== v)) { at = at.clone(); const A = at.array, n = at.itemSize, base = [1.12, 1.09, 1.04, 1]; for (let i = 0; i < A.length; i++) if (A[i] !== A[i]) A[i] = base[i % n]; V.palmFix = (V.palmFix || 0) + 1; } g.setAttribute(a, at); } g.setIndex(m0.geometry.index); return g; }; tr = cp(gr.children[0]); cr = cp(gr.children[1]); cm = mat(pm, pa, src); }
+        if (k === 6) { if (!pm || !pa) { V.near.k.push(null); continue; } let gr = null; try { gr = K.prop('palmDate', { h: 8.2, lod: 1, cards: 1, seed: 1, shade: false }); } catch (e) { console.error(e); } if (!gr || gr.children.length < 2) { V.near.k.push(null); continue; } const cp = m0 => { const g = new T.BufferGeometry(); for (const a in m0.geometry.attributes) { let at = m0.geometry.attributes[a]; if (a === 'color' && at.array.some(v => v !== v)) { at = at.clone(); const A = at.array, n = at.itemSize, base = [1.12, 1.09, 1.04, 1]; for (let i = 0; i < A.length; i++) if (A[i] !== A[i]) A[i] = base[i % n]; V.palmFix = (V.palmFix || 0) + 1; } g.setAttribute(a, at); } g.setIndex(m0.geometry.index); return g; }; tr = cp(gr.children[0]); cr = cp(gr.children[1]); cm = mat(pm, pa, src); V.palmMat = mat(pm, pa, src); }   // (palmMat: for palms outside these pools, ilmarks.js)
         else [tr, cr] = nearGeo(k, N.n);
         const cap = k === 1 || k === 6 ? Math.ceil(N.cap * 0.4) : N.cap; V.near.k.push({ n: 0, cap, im: [tr ? pool(tr, ownMat(K.mat.trunk), cap, { recv: true }) : null, pool(cr, cm, cap, { col: true, recv: true }), shade ? pool(V.pools.im[k].geometry.clone(), ownMat(K.mat.leafShade), cap, { cast: true }) : null].filter(Boolean), col: tr ? 1 : 0 }); }
       V.treeDirty = true; }).catch(e => console.error('HIL trees', e));
@@ -394,7 +394,7 @@ diffuseColor.rgb *= ilS * uGain;
     { const nd = V.near && cam ? hyp(cam.position.x - V.near.x, cam.position.z - V.near.z) : 0; if ((V.t - V.treeT > 0.3 && (V.treeDirty || (V.near && nd > V.near.r * 0.14))) || (V.near && nd > V.near.r)) fillTrees(); }
     if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
     if (HIL.plates && K.atlas) { const tx = K.atlas(); if (tx && tx.version !== V.plV) { HIL.plates(true); V.plV = tx.version; } }      // (the kit draws its sign sheet again when its pictures arrive)
-    seaAt(fx, fz); nightTick(dt, cam);
+    seaAt(fx, fz); nightTick(dt, cam); if (HIL.marks) HIL.marks.tick(dt, cam, fx, fz);
     if (V.tex.sea) { V.tex.sea.offset.x = (V.t * 0.004) % 1; V.tex.sea.offset.y = (V.t * 0.0017) % 1; }
     if (V.meanT >= 0) { V.meanT -= dt; if (V.meanT <= 0) { V.meanT = 1; try { const cv = V.mats.road0.map && V.mats.road0.map.userData && V.mats.road0.map.userData.cv; if (cv) { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 765, 2.2); s /= 64; if (s > 0.02) { V.U.uMean.value = s; V.meanT = -1; } } else V.meanT = -1; } catch (e) { V.meanT = -1; } } }
   }
@@ -431,7 +431,7 @@ diffuseColor.rgb *= ilS * uGain;
         tChap: { value: chap }, tGrass: { value: grass }, tRock: { value: rock }, tPav: { value: pav }, uMean: { value: 0.11 },
         ilLp: { value: Array.from({ length: lampN() }, () => new T.Vector4(0, -999, 0, 0)) }, ilHp: { value: new T.Vector4(0, -999, 0, 0) }, ilHd: { value: new T.Vector4(0, 0, 1, 0) } };
       V.scene = new T.Scene(); V.scene.name = 'il-map'; V.mats = {}; V.mats.road0 = roadMat(0); V.mats.road1 = roadMat(1); V.mats.pave = paveMat(); V.mats.wall0 = wallMat(); V.mats.wall1 = farWallMat(); V.meanT = 0.5;
-      await runGen(buildFar(), 9, p => P(0.4 + 0.25 * p)); buildTrees(); if (HIL.kitBuild) { try { HIL.kitBuild(V); } catch (e) { console.error('HIL kit', e); } }
+      await runGen(buildFar(), 9, p => P(0.4 + 0.25 * p)); buildTrees(); if (HIL.kitBuild) { try { HIL.kitBuild(V); } catch (e) { console.error('HIL kit', e); } } if (HIL.marks) { try { HIL.marks.start(V, K, T); } catch (e) { console.error('HIL marks', e); } }
       looks(); const look = V.look = K.look(V.scene, lookName(o.preset || 'golden'), { shadow: { size: 150, depth: 1800, height: 500 }, far: FAR }); V.preset = o.preset || 'golden';
       { const lu = look.update; look.update = function (dt, cam) { lu.call(look, dt, cam); if (V.scene && V.scene.fog) V.scene.fog.density *= VIS; }; }
       makeWorld(look); V.c0i = V.c0j = V.c1i = V.c1j = 1e9; V.rv0 = V.rv1 = -1;
@@ -445,6 +445,7 @@ diffuseColor.rgb *= ilS * uGain;
   HIL.stop = HIL.dispose = function () {
     if (!V.scene) { HIL.world = null; return; }
     try { if (HIL.kitStop) HIL.kitStop(V); } catch (e) { console.error(e); }
+    try { if (HIL.marks) HIL.marks.stop(); } catch (e) { console.error(e); }
     for (const M of [V.c0, V.c1]) { for (const ch of M.values()) dropChunk(ch); M.clear(); } V.pend = [];
     for (const m of V.far) { V.scene.remove(m); m.geometry.dispose(); } V.far = []; V.sea = null;
     if (V.near) { for (const im of V.near.im) { try { im.geometry.dispose(); } catch (e) {} } V.near = null; }

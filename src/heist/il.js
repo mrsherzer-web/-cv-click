@@ -57,7 +57,7 @@
       D.idx = idx; D.regs = Object.keys(idx.regions).map(k => Object.assign({ name: k }, idx.regions[k])); P(0.05);
       let got = 0; const tick = p => p.then(v => { got++; P(0.05 + 0.6 * got / 4); return v; });
       return Promise.all([tick(get('il_dem' + HIL.PK)), tick(get('il_roads' + HIL.PK)), tick(get('il_land' + HIL.PK)), tick(get('il_poi' + HIL.PK))]);
-    }).then(a => { decodeDem(a[0]); P(0.75); decodeLand(unpack(a[2])); decodeRoads(unpack(a[1])); P(0.95); D.poi = unpack(a[3]); HIL.phase = 'data'; P(1); return D; })
+    }).then(a => { decodeDem(a[0]); P(0.75); decodeLand(unpack(a[2])); decodeRoads(unpack(a[1])); if (HIL.marks) { try { HIL.marks.fix(); } catch (e) { console.error('HIL marks', e); } } P(0.95); D.poi = unpack(a[3]); HIL.phase = 'data'; P(1); return D; })
       .catch(e => { HIL._load = null; HIL.phase = 'off'; throw e; });
     return HIL._load;
   };
@@ -163,7 +163,7 @@
   const _br = [];
   function carve(x0, z0, cell, n, h, maxCls, wOut) {
     const R = D.R, G = R.G, px = R.px, pe = R.pe, W = wOut || (n * n <= _tw.length ? _tw : new Float32Array(n * n)), T = n * n <= _tt.length ? _tt : new Float32Array(n * n), span = (n - 1) * cell;
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (y < 0.6 && landFar(x, z) === SEA) y = Math.min(y, 0) - 2.5; h[k] = wetH(x, z, y); W[k] = 0; }
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (HIL.marks) y = HIL.marks.land(x, z, y); if (y < 0.6 && landFar(x, z) === SEA) y = Math.min(y, 0) - 2.5; h[k] = wetH(x, z, y); W[k] = 0; }
     let nb = _br.length = 0; const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * G.nx + ci;
       for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls) continue; if (R.fl[e] & FL.bridge) { nb = _br.push(p); continue; }
@@ -196,7 +196,7 @@
   HIL.ref = (x, y, z) => { refX = x; refY = y; refZ = z; };
   function ground(x, z, yRef) {
     if (yRef === undefined) yRef = Math.abs(x - refX) < 80 && Math.abs(z - refZ) < 80 ? refY : NaN;
-    const r = roadAt(x, z, yRef, true, true); if (r) return r.y + (r.d > r.hw ? 0.15 : 0);
+    const r = roadAt(x, z, yRef, true, true); if (r) return r.y + (r.d > r.hw ? 0.15 : 0); if (HIL.marks) { const y = HIL.marks.deck(x, z, yRef); if (y === y) return y; }
     return terrainH(x, z);
   }
   HIL.ground = ground;
