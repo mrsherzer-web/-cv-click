@@ -9,7 +9,7 @@
   const S = window.HCrewStory8; if (!S || !S.def8 || !S.YARD8) return;
   const { clamp, lerp } = S, PI = Math.PI, hyp = Math.hypot, def8 = S.def8, YARD = S.YARD8, LK = S.LK9, HE = LK.HE, ang = (dx, dz) => Math.atan2(dx, dz);
   const YW = (x, z) => { const c = Math.cos(YARD.rot), s = Math.sin(YARD.rot); return [YARD.at[0] + x * c + z * s, YARD.at[1] - x * s + z * c]; };
-  const GATE = YW(-19.7, -16), IN = { x: -6042.5, z: -7713.8, h: -1.85 };                    // the street before the gate; Route 65, 4.6 km of road before it
+  const GATE = YARD.gate8 = YW(-19.7, -16), IN = { x: -6042.5, z: -7713.8, h: -1.85 };                    // the street before the gate; Route 65, 4.6 km of road before it
   // the way out: through the town's centre, east on Route 65, then the tracks through the fields south of Pardes Hanna-Karkur
   const VIA = [[-7310, -4813], [-4697, -6324]], OUT = [-2970, -8061];
 
@@ -35,8 +35,10 @@
     // who sits where tonight: four in the player's car (behind a motorbike the other three drive the Corolla); the last three wait in the Kia, or in the Corolla when the Kia is taken
     night8() { const car = this.il8().car || 'corolla', solo = car === 'bike', four = ['gefen', 'erez', 'ido', 'nehorai']; return { car, solo, four, me: solo ? ['gefen'] : four, cv: solo ? [{ car: 'corolla', crew: ['ido', 'erez', 'nehorai'] }] : [], run: solo ? 'corolla' : car, other: car === 'niro' ? 'corolla' : 'niro' }; },
     // the yard as it is seen from the street, with a fence a car cannot drive through
-    yardSet8(W) {
-      const A = this.still8(Object.assign({ build: this.yard8 }, YARD), W), own = []; for (const [z0, z1] of [[-29.1, -21], [-11.4, 11.9]]) for (let z = z0 + 0.8; z < z1; z += 1.5) { const p = YW(-13.5, z), y = HIL.ground(p[0], p[1]); own.push({ x0: p[0] - 0.55, x1: p[0] + 0.55, z0: p[1] - 0.75, z1: p[1] + 0.75, y0: y - 1, y1: y + 2.2 }); }
+    // shut: the sliding gate is closed (the open country)
+    yardSet8(W, shut) {
+      if (shut) { const G = this.geo({ metal: 0.5, rough: 0.55 }), a = YW(-13.55, -16.2), y = HIL.ground(a[0], a[1]), c = this.lin8('#3c4a55'); for (const h of [0.12, 1.05, 1.95]) G.box(0.07, 0.08, 9.8, c, a[0], y + h, a[1], YARD.rot); for (let z = -21; z <= -11.4; z += 0.3) { const p = YW(-13.55, z); G.box(0.035, 1.9, 0.035, c, p[0], y + 0.1, p[1], YARD.rot); } G.done(); }
+      const A = this.still8(Object.assign({ build: this.yard8 }, YARD), W), own = []; for (const [z0, z1] of shut ? [[-29.1, 11.9]] : [[-29.1, -21], [-11.4, 11.9]]) for (let z = z0 + 0.8; z < z1; z += 1.5) { const p = YW(-13.5, z), y = HIL.ground(p[0], p[1]); own.push({ x0: p[0] - 0.55, x1: p[0] + 0.55, z0: p[1] - 0.75, z1: p[1] + 0.75, y0: y - 1, y1: y + 2.2 }); }
       HIL.extra.push(...own); this.onLeave(() => { for (const e of own) { const i = HIL.extra.indexOf(e); if (i >= 0) HIL.extra.splice(i, 1); } }); return A;
     },
     // the way out of Hadera, as one line on the map's roads -> { pts [[x, y, z]...], dirt: where the tracks begin (metres) }

@@ -32,7 +32,7 @@
     c8_hm_t: ['הבית של גפן', "Gefen's house"], c8_hm_save: ['לשמור את המשחק', 'Save the game'], c8_hm_wear: ['להחליף בגדים', 'Change clothes'], c8_hm_eve: ['לצאת למצפה דור: הערב מתחיל', 'Leave for Mitzpe Dor: the evening starts'],
     c8_hm_day: ['הבגדים המקוריים', 'The original clothes'], c8_hm_navy: ['חליפת טרנינג כחולה', 'Navy tracksuit'], c8_hm_olive: ['חליפת טרנינג ירוקה', 'Olive tracksuit'], c8_hm_robe: ['חלוק. בבית מותר', 'Bathrobe. At home you may'], c8_hm_sh: ['משקפי שמש', 'Sunglasses'], c8_hm_note: ['החלוק נשאר לזמן החופשי. למשימות גפן יוצא לבוש.', 'The bathrobe is for free time. Gefen gets dressed for a mission.'],
     c8_hm_on: ['להוריד', 'Take off'], c8_t_saved: ['המשחק נשמר', 'Game saved'], c8_t_home: ['קציר · זמן חופשי, בלי מגבלה', 'Katzir · free time, no limit'],
-    c8_r_a: ['רדיו הרכס 98.4', 'Ridge Radio 98.4'], c8_r_b: ['קול הוואדי 101', 'Voice of the Wadi 101'], c8_r_c: ['גלי לילה 88', 'Night Waves 88'], c8_r_off: ['הרדיו כבוי', 'Radio off'],
+    c8_r_a: ['רדיו הרכס 98.4', 'Ridge Radio 98.4'], c8_r_b: ['קול הוואדי 101', 'Voice of the Wadi 101'], c8_r_c: ['גלי לילה 88', 'Night Waves 88'], c8_r_d: ['כביש פתוח 105', 'Open Road 105'], c8_r_off: ['הרדיו כבוי', 'Radio off'],
     // bridge lines (between the scenes of the script, while the player drives or walks)
     c8_4_a1: ['קציר. לפה תמיד חוזרים.', 'Katzir. You always come back here.'], c8_4_a2: ['תריחו את זה. אורנים ואבק.', 'Smell that. Pines and dust.'], c8_4_a3: ['הידיים זוכרות לבד איפה לפנות.', 'My hands remember the turns on their own.'],
     c8_4_a4: ['אני קופץ להגיד שלום בבית. בשקיעה כולם במצפה.', 'Popping home to say hello. Sunset, everyone at the lookout.'], c8_4_a5: ['הפק״ל עליי!', "The coffee kit's on me!"], c8_4_a6: ['כיסאות עליי ועל ארז.', 'Chairs are on me and Erez.'],
@@ -123,10 +123,11 @@
       const U = r && r.mesh && r.mesh.material && r.mesh.material.userData.hdU, c = CLOTH[o]; if (U && c) { U.hdTint.value = new this.H.T.Vector3(c[0], c[1], c[2]); U.hdLift.value = c[3]; } if (w.sh && r && r.setShades) r.setShades(true); } catch (e) { console.error(e); r = null; }
     return r || person0.call(this, id);
   };
-  const STN = [['c8_r_a', 'il_home'], ['c8_r_b', 'st_drive'], ['c8_r_c', 'st_race'], ['c8_r_off', null]];
+  const STN = [['c8_r_a', 'il_home'], ['c8_r_d', 'il_drive'], ['c8_r_b', 'st_drive'], ['c8_r_c', 'st_race'], ['c8_r_off', null]];
 
   Object.assign(S, {
-    // the car radio of this country: E while driving
+    // the car radio of this country: E while driving; radioNow8(): the track of the station that is on (null: switched off)
+    radioNow8() { return STN[(this._rad8 === undefined ? 1 : this._rad8) % STN.length][1]; },
     radio8() { const n = this._rad8 = ((this._rad8 || 0) + 1) % STN.length; this.sfx('click', { vol: 0.6 }); try { HAudio.music(STN[n][1], { fade: 0.6 }); if (STN[n][1]) HAudio.musicIntensity(1.2); } catch (e) {} this.toast(STN[n][0], '#9fd0ff'); },
     // a kit car standing on the land, tilted to it
     stand8(rig, x, z, h, o) { const W = this.world(), s = Math.sin(h), c = Math.cos(h), y = HIL.ground(x, z), yf = HIL.ground(x + s * 1.35, z + c * 1.35), yb = HIL.ground(x - s * 1.35, z - c * 1.35), yl = HIL.ground(x + c * 0.8, z - s * 0.8), yr = HIL.ground(x - c * 0.8, z + s * 0.8); if (rig.group.parent !== W.scene) { W.scene.add(rig.group); if (!(o && o.keep)) this.props.push(rig); } rig.group.position.set(x, (yf + yb) / 2 * 0.5 + y * 0.5, z); rig.group.rotation.set(-Math.atan2(yf - yb, 2.7), h, Math.atan2(yl - yr, 1.6), 'YXZ'); return rig; },

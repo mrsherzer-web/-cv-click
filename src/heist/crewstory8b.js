@@ -66,7 +66,7 @@
     ford: { me: ['gefen', 'ido'], cv: [{ car: 'niro', crew: ['yoav', 'hadar', 'nehorai', 'dolev'] }, { car: 'corolla', crew: ['erez'] }] },
     bike: { me: ['gefen'], cv: [{ car: 'niro', crew: ['yoav', 'hadar', 'dolev'] }, { car: 'ford', crew: ['ido', 'erez'] }, { car: 'corolla', crew: ['nehorai'] }] }
   };
-  S.RIDE8 = RIDE; S.LOT8 = LOT;
+  S.RIDE8 = RIDE; S.LOT8 = LOT; S.AIR8 = { ap, bay, HN, HD, A: AIR.A, go: AIR.go, lot(W) { return lot8.call(this, W, true); } };
   PL.air.at = AIR.go.slice(); PL.air.lot = [AIR.A[0], AIR.A[1]];
 
   Object.assign(S, {
