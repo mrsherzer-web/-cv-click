@@ -86,13 +86,13 @@
       const okLA = () => !!(window.HLA && HLA.phase === 'ready' && HLA.world), okIL = () => !!(window.HIL && HIL.phase === 'ready' && HIL.world);
       if (!il && this.land !== 'il' && okLA()) { this.land = 'la'; cb(); return; }
       const far = !il || this.land !== 'il' || !okIL() || !a.at || !this.ilAt || hyp(this.ilAt[0] - a.at[0], this.ilAt[1] - a.at[1]) > 1500;
-      this.black(); try { HHud.fade(1, 0); } catch (e) {} if (far) this.landCard(land, 0.02);
+      this.black(); try { HHud.fade(1, 0); } catch (e) {} if (far) this.landCard(land, 0.02, a.card);
       const fin = () => { this.landCard(null); if (run !== this.run || !this.active) return; if (il && a.at) this.ilAt = [a.at[0], a.at[1]]; cb(); };
       (async () => {
         try {
           if (il) {
             if (this.land !== 'il') { try { if (window.HLA && HLA.world) HLA.dispose(); } catch (e) { console.error(e); } }
-            this.land = 'il'; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, r1: a.r1 || 0, onProgress: k => { if (far && run === this.run) this.landCard(land, k); } });
+            this.land = 'il'; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, r1: a.r1 || 0, onProgress: k => { if (far && run === this.run) this.landCard(land, k, a.card); } });
           } else {
             try { if (window.HIL) { if (HIL.plates) HIL.plates(false); if (HIL.world) HIL.stop(); } } catch (e) { console.error(e); }
             this.land = 'la'; await HLA.build(H, { preset: 'night', q: H.q, onProgress: k => { if (run === this.run) this.landCard(land, k); } });
@@ -101,11 +101,12 @@
         fin();
       })();
     },
-    landCard(land, k) {
+    // card: { b, s } - words of its own instead of the country's name (the stretch of highway that is cut)
+    landCard(land, k, card) {
       const $ = this.$; let el = this._lc; if (!land || !$) { if (el) el.remove(); this._lc = null; return; } this.css8();
       if (!el || !el.isConnected || el.dataset.l !== land) { if (el) el.remove(); el = this._lc = document.createElement('div'); el.className = 'c8-land'; el.dataset.l = land; el.dir = LANG === 'he' ? 'rtl' : 'ltr';
         el.innerHTML = '<div class="in"><b></b><span></span><div class="bar"><i></i></div><small></small></div>'; $.root.appendChild(el);
-        el.querySelector('b').textContent = t(land === 'il' ? 'c8_l_il' : 'c8_l_la'); el.querySelector('span').textContent = t(land === 'il' ? 'c8_l_ilS' : 'c8_l_laS'); el.querySelector('small').textContent = t('c8_l_keep'); }
+        el.querySelector('b').textContent = card ? card.b : t(land === 'il' ? 'c8_l_il' : 'c8_l_la'); el.querySelector('span').textContent = card ? card.s : t(land === 'il' ? 'c8_l_ilS' : 'c8_l_laS'); el.querySelector('small').textContent = card ? '' : t('c8_l_keep'); }
       el.querySelector('i').style.width = Math.round(clamp(k || 0, 0, 1) * 100) + '%';
     },
     css8() {
