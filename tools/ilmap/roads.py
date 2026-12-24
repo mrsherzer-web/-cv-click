@@ -102,6 +102,53 @@ def dp3(q, y, tol_h, tol_v):
         if d[k] > tol_h: keep[a + 1 + k] = True; st.append((a, a + 1 + k)); st.append((a + 1 + k, b))
     return np.nonzero(keep)[0]
 
+def level(E, chains, P, y, ii, jj, fixed, rbof, nN, limit):
+    """Roads of one level whose surfaces overlap (a ramp leaving a motorway, two carriageways side by side, a side street
+    that runs into a main road) get the same height where they overlap. Side by side both give way; at a junction the
+    lesser road meets the profile of the greater one. The correction runs out along the roads within about 50 m.
+    -> (new heights, which points lie on an overlap)"""
+    cnt = len(y); sa = []; sb = []; sk = []; hw = np.array([width_of(e, rbof.get(k, 0)) / 2 for k, e in enumerate(E)]); cl = np.array([CLS[e['cls']] for e in E])
+    for k, (idx, q, s) in enumerate(chains):
+        if cl[k] > 8 or E[k]['tunnel']: continue
+        sa.extend(idx[:-1].tolist()); sb.extend(idx[1:].tolist()); sk.extend([k] * (len(idx) - 1))
+    sa = np.asarray(sa); sb = np.asarray(sb); sk = np.asarray(sk); A = P[sa]; D = P[sb] - A; ln = np.maximum(np.hypot(D[:, 0], D[:, 1]), 1e-6); U = D / ln[:, None]
+    # does a road go on through its end node in the same class (and so keep its profile there)?
+    atn = collections.defaultdict(list)
+    for k, (idx, q, s) in enumerate(chains):
+        if cl[k] > 8 or len(q) < 2: continue
+        a = q[1] - q[0]; b = q[-2] - q[-1]; atn[idx[0]].append((k, a / max(np.hypot(*a), 1e-6))); atn[idx[-1]].append((k, b / max(np.hypot(*b), 1e-6)))
+    thru = set()
+    for n, L in atn.items():
+        for k, u in L:
+            if any(j != k and cl[j] <= cl[k] and u @ v < -0.8 for j, v in L): thru.add((k, int(n)))
+    tree = shapely.STRtree(shapely.linestrings(np.stack([A, P[sb]], axis=1))); pi = []; pk = []; pd = []
+    for k, (idx, q, s) in enumerate(chains):
+        if cl[k] > 8 or E[k]['tunnel']: continue
+        n = len(idx); dq = np.gradient(q, axis=0) if n > 1 else np.zeros_like(q); dq = dq / np.maximum(np.hypot(dq[:, 0], dq[:, 1]), 1e-6)[:, None]; pi.append(idx); pk.append(np.full(n, k)); pd.append(dq)
+    pi = np.concatenate(pi); pk = np.concatenate(pk); pd = np.concatenate(pd); pt = shapely.points(P[pi]); a, b = tree.query(shapely.buffer(pt, hw[pk] + hw.max() * 0 + 8.0), predicate='intersects')
+    ok = sk[b] != pk[a]; a = a[ok]; b = b[ok]; v = P[pi[a]] - A[b]; t = np.clip((v * U[b]).sum(1) / ln[b], 0, 1); f = A[b] + D[b] * t[:, None]; d = np.hypot(*(P[pi[a]] - f).T)
+    ok = d < hw[pk[a]] + hw[sk[b]] - 0.3; a = a[ok]; b = b[ok]; t = t[ok]; d = d[ok]
+    key = pi[a].astype(np.int64) * len(E) * 1 + sk[b]; o = np.lexsort((d, key)); first = np.ones(len(o), bool); first[1:] = key[o][1:] != key[o][:-1]; o = o[first]; a = a[o]; b = b[o]; t = t[o]
+    p = pi[a]; k1 = pk[a]; k2 = sk[b]; same = ((t < 1e-6) & (sa[b] == p)) | ((t > 1 - 1e-6) & (sb[b] == p)); ok = ~same & (np.abs(y[p] - ((1 - t) * y[sa[b]] + t * y[sb[b]])) < 1.4); a = a[ok]; b = b[ok]; t = t[ok]; p = p[ok]; k1 = k1[ok]; k2 = k2[ok]
+    par = np.abs((pd[a] * U[b]).sum(1)) > 0.8; na = np.array([c[0][0] for c in chains]); nb = np.array([c[0][-1] for c in chains])
+    def goes(k, k_o):                                                 # the shared node of two crossing roads, and whether k goes on through it
+        for n in (na[k], nb[k]):
+            if n == na[k_o] or n == nb[k_o]: return (k, int(n)) in thru
+        return True
+    one = np.zeros(len(p), bool)
+    for i in np.nonzero(~par)[0]:
+        k, j = int(k1[i]), int(k2[i])
+        if cl[k] != cl[j]: one[i] = cl[k] > cl[j]
+        else: gk, gj = goes(k, j), goes(j, k); one[i] = (gj and not gk) or (gk == gj and k > j)
+    use = par | one; p = p[use]; b = b[use]; t = t[use]; par = par[use]; res = lambda z: z[p] - ((1 - t) * z[sa[b]] + t * z[sb[b]])
+    r0 = res(y); A_ = sp.coo_matrix((STEP / np.maximum(np.hypot(P[ii, 0] - P[jj, 0], P[ii, 1] - P[jj, 1]), 1.0), (ii, jj)), shape=(cnt, cnt)); A_ = (A_ + A_.T).tocsr(); L = sp.diags(np.asarray(A_.sum(1)).ravel()) - A_; mu = np.where(fixed, 20.0, (STEP / 50.0) ** 2); W = 3.0; m = int(par.sum())
+    B = sp.coo_matrix((np.concatenate([np.ones(m), -(1 - t[par]), -t[par]]), (np.concatenate([np.arange(m)] * 3), np.concatenate([p[par], sa[b[par]], sb[b[par]]]))), shape=(m, cnt)).tocsr(); q1 = ~par; z = y.copy(); d1 = np.zeros(cnt); np.add.at(d1, p[q1], W); H = L + sp.diags(mu + d1) + W * (B.T @ B)
+    for it in range(6):                                               # (the correction is always counted from the first heights; the lesser road follows the greater one from round to round)
+        tg = (1 - t[q1]) * z[sa[b[q1]]] + t[q1] * z[sb[b[q1]]] - y[p[q1]]; rhs = -W * (B.T @ (B @ y)); np.add.at(rhs, p[q1], W * tg); c, info = spl.cg(H, rhs, x0=z - y, rtol=1e-7, maxiter=3000); z = y + c
+    z = limit(z)
+    r1 = res(z); h = lambda r: ' '.join('%d' % int((np.abs(r) > q_).sum()) for q_ in (0.1, 0.25, 0.5, 1.0)); print('level: %d overlaps, apart by more than 0.1 / 0.25 / 0.5 / 1 m: %s -> %s; largest correction %.2f m' % (len(p), h(r0), h(r1), float(np.abs(z - y).max())))
+    on = np.zeros(cnt, bool); on[p] = True; on[sa[b]] = True; on[sb[b]] = True; return z, on
+
 def run(work, out):
     G = graph.build(cache=os.path.join(work, 'graph_foot.pkl'), foot=True); E0 = G['edges']; N0 = G['nodes']
     keep, reg = select(G); E = [E0[i] for i in keep]
@@ -193,15 +240,24 @@ def run(work, out):
     fixed = np.zeros(cnt, bool)
     for k, j, x, z in pins: fixed[near(k, x, z)[0]] = True; fixed[near(j, x, z)[0]] = True
     dij = np.maximum(np.hypot(P[ii, 0] - P[jj, 0], P[ii, 1] - P[jj, 1]), 0.5); lim = np.asarray(LIM)[np.maximum(pcls[ii], pcls[jj])] * 1.25 * dij; wi = np.where(fixed[ii], 0.0, 1.0); wj = np.where(fixed[jj], 0.0, 1.0); ws = np.maximum(wi + wj, 1e-9)
-    for it in range(120):
-        dy = y[jj] - y[ii]; ex = np.sign(dy) * np.maximum(np.abs(dy) - lim, 0.0)
-        if it % 40 == 0: print('   limiter %d: %d pieces over' % (it, int((np.abs(ex) > 0.02).sum())))
-        corr = np.zeros(cnt); np.add.at(corr, ii, ex * wi / ws * 0.5); np.add.at(corr, jj, -ex * wj / ws * 0.5); y = y + corr
+    def limit(y, lim=lim):
+        for it in range(120):
+            dy = y[jj] - y[ii]; ex = np.sign(dy) * np.maximum(np.abs(dy) - lim, 0.0)
+            if it % 40 == 0: print('   limiter %d: %d pieces over' % (it, int((np.abs(ex) > 0.02).sum())))
+            corr = np.zeros(cnt); np.add.at(corr, ii, ex * wi / ws * 0.5); np.add.at(corr, jj, -ex * wj / ws * 0.5); y = y + corr
+        return y
+    y = limit(y)
+    y, onlap = level(E, chains, P, y, ii, jj, fixed, rbof, nN, lambda z: limit(z, np.maximum(lim, np.abs(y[jj] - y[ii]))))
     left = sum(1 for k, j, x, z in pins if y[near(k, x, z)[0]] - y[near(j, x, z)[0]] < CLEAR - 0.3); print('crossings still lower than %.1f m: %d of %d' % (CLEAR, left, len(pins)))
     # --- simplify and write
     names = [['', '']]; nid = {('', ''): 0}; px = []; ea = []; eb = []; ecls = []; efl = []; enm = []; ew = []; esp = []; elv = []; ep0 = []; epn = []; erb = []; erg = []; eln = []; grades = collections.defaultdict(list); npt = 0
     for k, e in enumerate(E):
-        idx, q, s = chains[k]; yy = y[idx]; inreg = reg[k] > 0; kp = dp3(q, yy, 0.25 if inreg else 0.6, 0.12 if inreg else 0.25); rb = rbof.get(k, 0); w = width_of(e, rb); c = CLS[e['cls']]
+        idx, q, s = chains[k]; yy = y[idx]; inreg = reg[k] > 0; kp = dp3(q, yy, 0.25 if inreg else 0.6, 0.12 if inreg else 0.25); rb = rbof.get(k, 0); lap = onlap[idx]
+        for _ in range(40):                                           # where roads overlap their heights are kept to 6 cm
+            er = np.where(lap, np.abs(np.interp(s, s[kp], yy[kp]) - yy), 0.0); w_ = int(np.argmax(er))
+            if er[w_] < 0.06: break
+            kp = np.sort(np.append(kp, w_))
+        w = width_of(e, rb); c = CLS[e['cls']]
         nm = (e['name'][0] or e['name'][2] or '', e['name'][1] or '')
         if nm not in nid: nid[nm] = len(names); names.append(list(nm))
         unp = (e['surface'] in UNPAVED) or (c == 8 and e['surface'] not in ('paved', 'asphalt', 'concrete', 'paving_stones'))
@@ -213,7 +269,7 @@ def run(work, out):
     meta = {'v': 1, 'names': names, 'classes': ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'living', 'service', 'track', 'foot', 'steps'], 'regions': RNAME,
             'flags': {'fwd': 1, 'back': 2, 'bridge': 4, 'tunnel': 8, 'link': 16, 'roundabout': 32, 'closed': 64, 'unpaved': 128}, 'nodes': int(nN), 'edges': len(E), 'points': int(npt)}
     arrays = {'nx': ('f32', np.column_stack([N[:, 0], ny, N[:, 1]]).ravel()), 'ea': ('u32', ea), 'eb': ('u32', eb), 'ecls': ('u8', ecls), 'efl': ('u8', efl), 'enm': ('u16', enm), 'ew': ('u8', ew), 'esp': ('u8', esp), 'elv': ('i8', elv),
-              'ep0': ('u32', ep0), 'epn': ('u16', epn), 'erb': ('u16', erb), 'erg': ('u8', erg), 'eln': ('u8', eln), 'px': ('f32', px.ravel()), 'rb': ('f32', np.asarray([[cx, Hs(np.float64(cx), np.float64(cz)), cz, r] for es, cx, cz, r in rbs], dtype=np.float32).ravel())}
+              'ep0': ('u32', ep0), 'epn': ('u16', epn), 'erb': ('u16', erb), 'erg': ('u8', erg), 'eln': ('u8', eln), 'px': ('f32', px.ravel()), 'rb': ('f32', np.asarray([[cx, float(np.mean(np.concatenate([y[chains[j][0]] for j in es]))), cz, r] for es, cx, cz, r in rbs], dtype=np.float32).ravel())}
     size = pack.write(os.path.join(out, 'il_roads.ilp'), meta, arrays)
     print('il_roads.ilp %.2f MB: %d edges, %d points (%.1f a road), %d names' % (size / 1e6, len(E), npt, npt / len(E), len(names)))
     for c in sorted(grades): g = np.asarray(grades[c]); print('   %-11s steepest piece: median %4.1f%%  95%% of roads under %4.1f%%  max %4.1f%%' % (meta['classes'][c], 100 * np.median(g), 100 * np.percentile(g, 95), 100 * g.max()))

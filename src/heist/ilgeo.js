@@ -152,19 +152,21 @@
         if (!lod) for (let s = Math.ceil(s0 / 24) * 24; s < s1; s += 24) { lat(P, i, tt(s), 0, _a, 0, 0); const gy = HIL.terrainH(_a[0], _a[2]), under = HIL.roadAt(_a[0], _a[2], gy + 1, 3, true); if (_a[1] - gy < 2.6 || under) continue; const r = 0.7;
             for (const f of [[1, 0], [-1, 0], [0, 1], [0, -1]]) wallQuad(road, _a[0] - ox + (f[0] - f[1]) * r, _a[2] - oz + (f[1] + f[0]) * r, gy - 1, _a[1] - 0.9, _a[0] - ox + (f[0] + f[1]) * r, _a[2] - oz + (f[1] - f[0]) * r, gy - 1, _a[1] - 0.9, f[0], f[1], 0, 1.4, gy, _a[1], 2.5, 2.5, 2.47, false); } }
       if (lod) continue;
+      // the edge line, the kerb and the pavement stop where another road runs into this one
+      const free = (f, a, b, fn) => { const k = sl || 1; for (const w of HIL.wallAlong(p, f, 1)) { const u = Math.max(a, w[0] < 0.01 ? a : P.S[i] + w[0]), v = Math.min(b, w[1] > k - 0.01 ? b : P.S[i] + w[1]); if (v > u + 0.02) fn(u, v); } };
       // the paint
       const m0 = Math.max(s0, P.stop0), m1 = Math.min(s1, P.len - P.stop1);
-      if (m1 > m0) for (const L of P.lines) { const col = L[4] ? YELLOW : WHITE; if (!L[2]) { band(road, P, i, tt(m0), tt(m1), L[0] - L[1] / 2, L[0] + L[1] / 2, dy + 0.018, col, 1, ox, oz); continue; }
+      if (m1 > m0) for (const L of P.lines) { const col = L[4] ? YELLOW : WHITE; if (!L[2]) { const ln = (u, v) => band(road, P, i, tt(u), tt(v), L[0] - L[1] / 2, L[0] + L[1] / 2, dy + 0.018, col, 1, ox, oz); if (Math.abs(L[0]) > hw - 1.2) free(L[0] > 0 ? 1 : -1, m0, m1, ln); else ln(m0, m1); continue; }
         const per = L[2] + L[3]; for (let d = Math.floor(m0 / per) * per; d < m1; d += per) { const a = Math.max(d, m0), b = Math.min(d + L[2], m1); if (b > a + 0.05) band(road, P, i, tt(a), tt(b), L[0] - L[1] / 2, L[0] + L[1] / 2, dy + 0.018, col, 1, ox, oz); } }
       // a crossing before a junction
       for (const z of [P.zeb0 ? P.stop0 + 0.8 : -1, P.zeb1 ? P.len - P.stop1 - 3.8 : -1]) if (z >= 0 && z >= s0 && z < s1) for (let u = -hw + 0.45; u + 0.5 <= hw - 0.4; u += 1) band(road, P, i, tt(z), tt(z + 3), u, u + 0.5, dy + 0.02, WHITE, 1, ox, oz);
       // the kerb and the pavement of each side
-      for (const f of [1, -1]) { const sw = f > 0 ? P.swR : P.swL; if (!sw) continue; const a = Math.max(s0, f > 0 ? P.t0p : P.t0m), b = Math.min(s1, P.len - (f > 0 ? P.t1p : P.t1m)); if (b <= a + 0.02) continue;
+      for (const f of [1, -1]) { const sw = f > 0 ? P.swR : P.swL; if (!sw) continue; const a0 = Math.max(s0, f > 0 ? P.t0p : P.t0m), b0 = Math.min(s1, P.len - (f > 0 ? P.t1p : P.t1m)); if (b0 <= a0 + 0.02) continue; free(f, a0, b0, (a, b) => {
         const kerb = (u0, u1, col) => { side(road, P, i, tt(u0), tt(u1), f * hw, dy - 0.02, 0.15, -f, col, 1, ox, oz, false); band(road, P, i, tt(u0), tt(u1), f * hw, f * (hw + 0.16), 0.15, col, 1, ox, oz); };
         const r0 = P.red0 ? (f > 0 ? P.t0p : P.t0m) + 9 : -1, r1 = P.red1 ? P.len - (f > 0 ? P.t1p : P.t1m) - 9 : 1e9;
         for (let u = a; u < b - 1e-3;) { const painted = u < r0 || u >= r1 || P.blue; if (!painted) { const v = Math.min(b, r1 > u ? r1 : b); kerb(u, v, KERB); u = v; } else { const v = Math.min(b, Math.floor(u + 1 + 1e-6)), odd = Math.floor(u) & 1; kerb(u, v, odd ? KERB : (u < r0 || u >= r1) ? RED : BLUE); u = v; } }
         band(pave, P, i, tt(a), tt(b), f * (hw + 0.16), f * (hw + sw), 0.15, PAVE, 0.94 + 0.1 * rnd(e, f, 2), ox, oz);
-        side(pave, P, i, tt(a), tt(b), f * (hw + sw), -0.3, 0.15, f, PAVE, 0.8, ox, oz, false); }
+        side(pave, P, i, tt(a), tt(b), f * (hw + sw), -0.3, 0.15, f, PAVE, 0.8, ox, oz, false); }); }
       // the steel rail on the median side of a motorway carriageway
       if (P.rail && !P.bridge) walls(-1, (a, b) => side(road, P, i, a, b, -(hw + 0.55), 0.42, 0.78, 1, [2.58, 2.6, 2.63], 1, ox, oz, true));
     }
@@ -177,11 +179,11 @@
       if (!lod) for (const p of c.patches) upQuad(pave, p[0] - ox, p[1] + 0.15, p[2] - oz, p[3] - ox, p[4] + 0.15, p[5] - oz, p[6] - ox, p[7] + 0.15, p[8] - oz, p[9] - ox, p[10] + 0.15, p[11] - oz, PAVE[0], PAVE[1], PAVE[2]);
     }
     // the islands of the roundabouts whose centre is here
-    if (!lod && HIL._rbg) { const l = HIL._rbg.get((Math.floor((ox + size / 2) / 256) + 2048) * 4096 + Math.floor((oz + size / 2) / 256) + 2048); if (l) for (const i of l) { const cx = R.rb[i * 4], cy = R.rb[i * 4 + 1], cz = R.rb[i * 4 + 2]; if (cx < ox || cx >= x1 || cz < oz || cz >= z1) continue; const rr = HIL.rbIsland(i); if (rr < 1.2) continue; const N = 20;
+    if (!lod && HIL._rbg) { const l = HIL._rbg.get((Math.floor((ox + size / 2) / 256) + 2048) * 4096 + Math.floor((oz + size / 2) / 256) + 2048); if (l) for (const i of l) { const cx = R.rb[i * 4], cy = R.rb[i * 4 + 1], cz = R.rb[i * 4 + 2]; if (cx < ox || cx >= x1 || cz < oz || cz >= z1) continue; const rr = HIL.rbIsland(i); if (rr < 1.2) continue; const N = 20, ry = u => { const an = u / N * 2 * PI, q = HIL.roadAt(cx + Math.cos(an) * (rr + 1.4), cz + Math.sin(an) * (rr + 1.4), cy + 2, false, true); return q && q.y > cy - 2.5 ? q.y : cy; }, yr = Array.from({ length: N + 1 }, (_, u) => ry(u % N));
           const top = road.vert(cx - ox, cy + 0.15 + Math.min(1.1, rr * 0.14), cz - oz, 0, 1, 0, 0, 0, GREEN[0], GREEN[1], GREEN[2]); let pv = -1, f0 = -1;
           for (let u = 0; u <= N; u++) { const an = u / N * 2 * PI, ux = Math.cos(an), uz = Math.sin(an), odd = u & 1, kc = odd ? WHITE : BLACK, x = cx + ux * rr - ox, z = cz + uz * rr - oz, x2 = cx + Math.cos(an + 2 * PI / N) * rr - ox, z2 = cz + Math.sin(an + 2 * PI / N) * rr - oz;
-            if (u < N) { wallQuad(road, x, z, cy - 0.05, cy + 0.2, x2, z2, cy - 0.05, cy + 0.2, ux, uz, 0, 1, 0, 1, kc[0], kc[1], kc[2], false); }
-            const v = road.vert(cx + ux * (rr - 0.1) - ox, cy + 0.2, cz + uz * (rr - 0.1) - oz, ux * 0.3, 0.95, uz * 0.3, ux * rr, uz * rr, GREEN[0], GREEN[1], GREEN[2]); if (pv >= 0) road.tri(top, v, pv); else f0 = v; pv = v; } } }
+            if (u < N) { wallQuad(road, x, z, yr[u] - 0.05, yr[u] + 0.2, x2, z2, yr[u + 1] - 0.05, yr[u + 1] + 0.2, ux, uz, 0, 1, 0, 1, kc[0], kc[1], kc[2], false); }
+            const v = road.vert(cx + ux * (rr - 0.1) - ox, yr[u] + 0.2, cz + uz * (rr - 0.1) - oz, ux * 0.3, 0.95, uz * 0.3, ux * rr, uz * rr, GREEN[0], GREEN[1], GREEN[2]); if (pv >= 0) road.tri(top, v, pv); else f0 = v; pv = v; } } }
     return { road, pave };
   };
 

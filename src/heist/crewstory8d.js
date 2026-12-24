@@ -142,7 +142,7 @@
   def8('h_run', 'il', { at: GATE, preset: 'night' }, function () {
     const run = this.run, N = this.night8(), F = this.save.flags, H = this.H; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap('night', 0); if (!W) return; this.yardSet8(W);
     const WY = this.runWay8(); if (!WY) { console.error('HCrewStory8: no way out of Hadera'); return; } const pa = this.path(WY.pts.map(p => [p[0], p[2]]), 7), kL = pa.len / WY.len, DIRT = WY.dirt * kL, END = Math.min(pa.len - 30, DIRT + DEND), route = []; for (let s = 0; s < END + 60; s += 9) { const q = pa.at(Math.min(s, pa.len), {}); route.push([q.x, q.z]); }
-    const q0 = pa.at(3, {}), qE = pa.at(END, {}); this.dk = { gy: (x, z, y) => HIL.ground(x, z, y), y: 0 }; this.onLeave(() => { this.dk = null; });
+    const q0 = pa.at(3, {}), qE = pa.at(END, {}); this.dk = { gy: (x, z, y) => HIL.ground(x, z, y), y: 0 }; HIL.headOn = true; this.onLeave(() => { this.dk = null; HIL.headOn = true; });
     const back = () => this.go('h_run'); let ps = 3, lost = 0, over = false, nF = 0, nP = 0, spF = 4, spP = 0, dark = false, darkT = 0, clean = false, offT = 0, zone = 0, gunOff = false, blk = null; const said = {}, stop = [];
     const St = this.drive8({ car: N.run, at: { x: q0.x, z: q0.z, h: q0.h }, speed: 9, to: { x: qE.x, z: qE.z, n: 'c8_m_field' }, route, crew: N.four, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return;
     const tr = this.traffic8({ n: { high: 5, med: 4, low: 2 }[H.q] }), P = this.pack({ label: t('c8_l_heat'), vmax: 32, tough: 1.0, fire: 0.8, retry: back }); P.stars = 1; this.fadeIn(0.5); this.music('st_chase', 1.2); this.amb(0.35, { night: 1 }); this.obj('c8_o5', ['c8_o5e']); this.tip7('c8_r_h', 8);

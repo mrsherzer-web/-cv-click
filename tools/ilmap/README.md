@@ -13,7 +13,7 @@ Nothing in this folder is loaded by the game. These are the tools that turn publ
 | `regions.py` | the regions kept at 1:1 with every street and building (Katzir, Hadera, ...) and their boxes |
 | `dem.py` | the Copernicus height tiles -> one 30 m grid in the game frame (`il_dem.ilp`) |
 | `sat.py` | the Sentinel-2 picture -> the game frame (the reference pictures and the far ground texture) |
-| `roads.py` | road selection, widths, roundabouts, heights smoothed along each road, decks lifted clear of what they cross -> `il_roads.ilp` |
+| `roads.py` | road selection, widths, roundabouts, heights smoothed along each road, decks lifted clear of what they cross, roads of one level that overlap in plan (merging lanes, junction mouths, roundabout rings) brought to one height -> `il_roads.ilp` |
 | `bld.py` | building footprints with an ESTIMATED form and height (the data has almost no heights) -> `il_b_<region>.ilp` |
 | `clear.py` | cuts the footprints clear of the carriageways where the two sources overlap -> rewrites `il_b_<region>.ilp` |
 | `land.py` | what covers the ground (forest, crops, built-up, sea ...) -> `il_land.ilp` |

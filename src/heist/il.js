@@ -143,13 +143,14 @@
   }
   HIL.roadAt = roadAt;
   // where the wall along side f (+1 right of the drawn direction) of road piece p stands: it leaves the mouth open wherever another road of the same height runs into it -> [[m0, m1] ...] metres along the piece (kept)
-  const _walls = new Map();
-  const wallAlong = HIL.wallAlong = (p, f) => {
-    const key = p * 2 + (f > 0 ? 1 : 0); let w = _walls.get(key); if (w) return w; w = []; _walls.set(key, w);
-    const R = D.R, G = R.G, px = R.px, e = R.pe[p], o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L = hyp(dx, dz); if (L < 0.1) return w;
-    const hw = R.w[e] * 0.125 + 0.3, nx = -dz / L * f * hw, nz = dx / L * f * hw, n = Math.max(1, Math.ceil(L)); let from = -1;
+  // with `own` the road's own bends do not count, nor the street that simply goes on behind an end node (for the painted edge and the pavement)
+  const _walls = new Map(), deg2 = n => { const R = D.R; let c = 0; for (let k = R.as[n]; k < R.as[n + 1]; k++) if (R.cls[R.ae[k] >> 1] <= 8) c++; return c === 2; };
+  const wallAlong = HIL.wallAlong = (p, f, own) => {
+    const key = p * 4 + (f > 0 ? 1 : 0) + (own ? 2 : 0); let w = _walls.get(key); if (w) return w; w = []; _walls.set(key, w);
+    const R = D.R, G = R.G, px = R.px, e = R.pe[p], o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L = hyp(dx, dz); if (_walls.size > 60000) _walls.clear(); if (L < 0.1) { if (own) w.push([0, L]); return w; }
+    const hw = R.w[e] * 0.125 + 0.3, nx = -dz / L * f * hw, nz = dx / L * f * hw, n = Math.max(1, Math.ceil(L)), na = own && deg2(R.ea[e]) ? R.ea[e] : -1, nb = own && deg2(R.eb[e]) ? R.eb[e] : -1; let from = -1;
     for (let i = 0; i <= n; i++) { const u = L * i / n, x = ax + dx / L * u + nx, z = az + dz / L * u + nz, y = ay + dy * u / L, ci = Math.floor((x - G.x0) / G.s), cj = Math.floor((z - G.z0) / G.s); let open = false, yy = 0;
-      if (ci >= 0 && cj >= 0 && ci < G.nx && cj < G.nz) { const c = cj * G.nx + ci; for (let k = G.st[c]; k < G.st[c + 1] && !open; k++) { const p2 = G.it[k], e2 = R.pe[p2]; if (p2 === p || R.cls[e2] > 8) continue; const q = p2 * 3, bx = px[q], bz = px[q + 2], ex = px[q + 3] - bx, ez = px[q + 5] - bz, l2 = ex * ex + ez * ez, t = l2 > 1e-6 ? clamp(((x - bx) * ex + (z - bz) * ez) / l2, 0, 1) : 0; if (hyp(bx + ex * t - x, bz + ez * t - z) < R.w[e2] * 0.125 + 0.15 && (yy = px[q + 1] + (px[q + 4] - px[q + 1]) * t - y) < 1.4 && yy > -2.4) open = true; } }
+      if (ci >= 0 && cj >= 0 && ci < G.nx && cj < G.nz) { const c = cj * G.nx + ci; for (let k = G.st[c]; k < G.st[c + 1] && !open; k++) { const p2 = G.it[k], e2 = R.pe[p2]; if (p2 === p || R.cls[e2] > 8 || (own && (e2 === e || (na >= 0 && (R.ea[e2] === na || R.eb[e2] === na)) || (nb >= 0 && (R.ea[e2] === nb || R.eb[e2] === nb))))) continue; const q = p2 * 3, bx = px[q], bz = px[q + 2], ex = px[q + 3] - bx, ez = px[q + 5] - bz, l2 = ex * ex + ez * ez, t = l2 > 1e-6 ? clamp(((x - bx) * ex + (z - bz) * ez) / l2, 0, 1) : 0; if (hyp(bx + ex * t - x, bz + ez * t - z) < R.w[e2] * 0.125 + 0.15 && (yy = px[q + 1] + (px[q + 4] - px[q + 1]) * t - y) < 1.4 && yy > -2.4) open = true; } }
       if (!open && from < 0) from = i === 0 ? 0 : u; if ((open || i === n) && from >= 0) { const to = open ? L * (i - 1) / n : L; if (to - from > 0.3) w.push([from, to]); from = -1; } }
     return w;
   };
