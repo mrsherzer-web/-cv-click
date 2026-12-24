@@ -24,32 +24,26 @@
   }
   S.boxesOf8 = boxesOf;
   Object.assign(S, {
-    arena8(def) {
-      const H = this.H, T = H.T, K = window.HLAKit, G = window.HGun, run = this.run; if (!K || !G) return null;
-      this.arenaOff(); this.black(); const W = this.useMap(def.preset || 'night', 0); if (!W) return null; this.syncT(); G.T.fast = !!this.T.fast; G.T.bot = !!this.T.bot; G.T.god = !!this.T.god;
-      const AX = def.at[0], AZ = def.at[1], rot = def.rot || 0, c = Math.cos(rot), s = Math.sin(rot), y0 = def.y0 === undefined ? HIL.ground(AX, AZ) : def.y0, b = def.bounds, mats = {}, sp = G.space();
+    // the yard's own frame on the map and what builds in it (def.still: a set seen from the street, no lights of its own, nothing solid)
+    frame8(def, W, sp) {
+      const H = this.H, T = H.T, K = window.HLAKit, run = this.run;
+      const AX = def.at[0], AZ = def.at[1], rot = def.rot || 0, c = Math.cos(rot), s = Math.sin(rot), y0 = def.y0 === undefined ? HIL.ground(AX, AZ) : def.y0, b = def.bounds, mats = {};
       const root = new T.Group(); root.name = 'arena8'; root.position.set(AX, y0, AZ); root.rotation.y = rot; W.scene.add(root); root.updateMatrixWorld(true);
       const A = { scene: root, root, W, sp, def, tags: {}, t: 0, run, lamps: [], glow: [], q: H.q, y0, rot, toW: (x, z) => [AX + x * c + z * s, AZ - x * s + z * c], loc: (X, Z) => { const dx = X - AX, dz = Z - AZ; return [dx * c - dz * s, dx * s + dz * c]; } };
-      this.A = A; this.scene = root; this.inMap = false;
       // the ground: the real terrain and streets under the yard, read once a metre
       const gx = Math.floor(b[0]) - 4, gz = Math.floor(b[1]) - 4, gn = Math.ceil(b[2]) + 5 - gx, gm = Math.ceil(b[3]) + 5 - gz, gh = new Float32Array(gn * gm);
       for (let j = 0; j < gm; j++) for (let i = 0; i < gn; i++) { const q = A.toW(gx + i, gz + j), y = HIL.ground(q[0], q[1]) - y0; gh[j * gn + i] = y === y ? y : 0; }
       const gnd = A.g = def.ground || ((x, z) => { if (x < gx || z < gz || x > gx + gn - 1 || z > gz + gm - 1) { const q = A.toW(x, z), y = HIL.ground(q[0], q[1]) - y0; return y === y ? y : 0; } const u = clamp(x - gx, 0, gn - 1.001), v = clamp(z - gz, 0, gm - 1.001), i = u | 0, j = v | 0, fu = u - i, fv = v - j, k = j * gn + i; return lerp(lerp(gh[k], gh[k + 1], fu), lerp(gh[k + gn], gh[k + gn + 1], fu), fv); });
-      sp.bounds(b[0], b[1], b[2], b[3], { yMax: def.yMax || 16, yMin: -8, ground: false }); sp.field(b[0], b[1], b[2], b[3], gnd, { mat: 'concrete' });
-      // the real walls round about, and the lamp posts
-      const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, R = hyp(b[2] - b[0], b[3] - b[1]) / 2, cw = A.toW(cx, cz); A.walls = [];
-      try { for (const B of HIL.buildingsNear(cw[0], cw[1], R + 25)) { const P = B.poly.map(p => A.loc(p[0], p[1])); if (def.skip && def.skip(P, B)) continue; for (const q of boxesOf(P)) { if (q[0] > b[2] + 14 || q[2] < b[0] - 14 || q[1] > b[3] + 14 || q[3] < b[1] - 14) continue; sp.box(q[0], q[1], q[2], q[3], { y0: B.y0 - y0 - 0.6, h: B.y1 - B.y0 + 0.6, mat: 'concrete' }); A.walls.push(q); } } } catch (e) { console.error(e); }
-      try { for (const p of HIL.posts(cw[0], cw[1], R + 6)) { const q = A.loc(p[0], p[1]); if (q[0] > b[0] && q[0] < b[2] && q[1] > b[1] && q[1] < b[3]) sp.circle(q[0], q[1], 0.16, { y0: gnd(q[0], q[1]) - 0.3, h: 7, mat: 'metal' }); } } catch (e) { console.error(e); }
       const mat = A.mat = (color, o) => { o = o || {}; const key = color + '|' + (o.rough || '') + '|' + (o.metal || '') + '|' + (o.emissive === undefined ? '' : o.emissive) + '|' + (o.glow || '') + '|' + (o.alpha || '') + (o.map ? '|' + o.map.id : ''); let m = mats[key]; if (!m) { m = mats[key] = this.mat(this.lin8(color), o); if (o.emissive !== undefined && o.power) { m.userData.glow0 = m.emissiveIntensity; A.glow.push(m); } } return m; };
       const low = (x0, z0, x1, z1) => Math.min(gnd(x0, z0), gnd(x1, z0), gnd(x0, z1), gnd(x1, z1)), tagged = (tag, m) => { if (tag) (A.tags[tag] || (A.tags[tag] = [])).push(m); };
       // o.y0: a height above the ground in the box's middle; without it the box stands in the ground, its top h above that middle
       A.box = (x0, z0, x1, z1, o) => {
         o = o || {}; const md = gnd((x0 + x1) / 2, (z0 + z1) / 2), h0 = o.h === undefined ? 3 : o.h, yb = o.y0 === undefined ? Math.min(md, low(x0, z0, x1, z1)) - 0.12 : md + o.y0, h = o.y0 === undefined ? md + h0 - yb : h0; let solid = null;
         if (!o.ghost) solid = sp.box(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), { y0: yb, h, cover: o.cover || null, mat: o.smat || 'concrete', see: !!o.see, shoot: !!o.shoot, breakable: o.breakable || 0, tag: o.tag });
-        if (o.color !== null) { const m = this.box(Math.abs(x1 - x0), h, Math.abs(z1 - z0), 0, (x0 + x1) / 2, yb, (z0 + z1) / 2, { mat: o.mat || mat(o.color === undefined ? 0xb9b6ae : o.color, o), shadow: o.shadow }); tagged(o.tag, m); if (o.alpha) m.castShadow = false; A.last = m; }
+        if (o.color !== null) { const m = this.box(Math.abs(x1 - x0), h, Math.abs(z1 - z0), 0, (x0 + x1) / 2, yb, (z0 + z1) / 2, { mat: o.mat || mat(o.color === undefined ? 0xb9b6ae : o.color, o), shadow: o.shadow, parent: root }); tagged(o.tag, m); if (o.alpha) m.castShadow = false; A.last = m; }
         return solid;
       };
-      A.deco = (w, h, d, color, x, y, z, o) => this.box(w, h, d, 0, x, gnd(x, z) + y, z, Object.assign({ mat: (o && o.mat) || mat(color, o) }, o || {}));
+      A.deco = (w, h, d, color, x, y, z, o) => this.box(w, h, d, 0, x, gnd(x, z) + y, z, Object.assign({ mat: (o && o.mat) || mat(color, o), parent: root }, o || {}));
       // a thing of the kit, on the ground, with a box round it (o: cover, smat, pad = how much smaller the box is, ghost, tag, y)
       A.prop = (name, x, z, ry, opts, o) => {
         o = o || {}; let g = null; try { g = K.prop(name, opts || {}); } catch (e) { console.error(e); return null; } const bb = new T.Box3().setFromObject(g), y = gnd(x, z) + (o.y || 0), q = Math.abs(Math.cos(ry || 0)), w = Math.abs(Math.sin(ry || 0)), ox = (bb.min.x + bb.max.x) / 2, oz = (bb.min.z + bb.max.z) / 2, sx = (bb.max.x - bb.min.x) / 2, sz = (bb.max.z - bb.min.z) / 2, ca = Math.cos(ry || 0), sa = Math.sin(ry || 0), mx = x + ox * ca + oz * sa, mz = z - ox * sa + oz * ca, ex = sx * q + sz * w - (o.pad || 0.03), ez = sx * w + sz * q - (o.pad || 0.03);
@@ -63,10 +57,23 @@
         if (!o.ghost) { const n = Math.abs(Math.sin(2 * (h || 0))) > 0.3 ? 3 : 1, top = kind === 'il_van' ? 2.05 : kind === 'il_lorry' || kind === 'il_truck' ? 3.1 : 1.4; for (let i = 0; i < n; i++) { const k = n === 1 ? 0 : (i - 1) * L * 0.66, l2 = n === 1 ? L : L / 3, ex = l2 * Math.abs(sa) + w * Math.abs(ca), ez = l2 * Math.abs(ca) + w * Math.abs(sa); sp.box(x + sa * k - ex, z + ca * k - ez, x + sa * k + ex, z + ca * k + ez, { y0: y - 0.3, h: top + 0.3, cover: top < 1.6 ? 'low' : 'high', mat: 'metal', tag: o.tag }); } }
         return r;
       };
-      A.lampAt = (x, y, z, color, power, dist) => { let l = null; if (H.q !== 'low' && A.lamps.length < (H.q === 'high' ? 5 : 3)) { l = new T.PointLight(color || 0xffd9a0, power || 1.1, dist || 16, 1.7); l.position.set(x, gnd(x, z) + y, z); root.add(l); this.props.push(l); l.userData.p0 = l.intensity; l.userData.c0 = color || 0xffd9a0; A.lamps.push(l); } return l; };
-      A.fill = new T.AmbientLight(0x93a0c4, def.fill === undefined ? 0.22 : def.fill); root.add(A.fill); this.props.push(A.fill);
+      A.lampAt = (x, y, z, color, power, dist) => { let l = null; if (!def.still && H.q !== 'low' && A.lamps.length < (H.q === 'high' ? 5 : 3)) { l = new T.PointLight(color || 0xffd9a0, power || 1.1, dist || 16, 1.7); l.position.set(x, gnd(x, z) + y, z); root.add(l); this.props.push(l); l.userData.p0 = l.intensity; l.userData.c0 = color || 0xffd9a0; A.lamps.push(l); } return l; };
       // a paved surface laid over the ground (a metre grid, a hand above it); tex repeats every rep metres
       A.pad = (x0, z0, x1, z1, tex, rep, o) => { o = o || {}; const w = x1 - x0, d = z1 - z0, g = new T.PlaneGeometry(w, d, Math.round(w), Math.round(d)); g.rotateX(-PI / 2); const P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) { const x = P.getX(i) + (x0 + x1) / 2, z = P.getZ(i) + (z0 + z1) / 2; P.setXYZ(i, x, gnd(x, z) + (o.up || 0.03), z); U.setXY(i, x / rep, z / rep); } g.computeVertexNormals(); if (tex) tex.wrapS = tex.wrapT = T.RepeatWrapping; const m = new T.Mesh(g, this.mat(o.color === undefined ? 0xffffff : this.lin8(o.color), { map: tex || undefined, rough: o.rough || 0.93 })); m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -2; m.userData.c7 = true; m.receiveShadow = true; this.own(m, root); return m; };
+      return A;
+    },
+    // the same yard as a set beside a drive: what stands in it, without the fight; its fence stops the car
+    still8(def, W) { const NO = { box() { return null; }, circle() { return null; } }, A = this.frame8(Object.assign({}, def, { still: true }), W, NO); this.props.push(A.root); try { def.build.call(this, A); } catch (e) { console.error(e); } return A; },
+    arena8(def) {
+      const H = this.H, T = H.T, K = window.HLAKit, G = window.HGun, run = this.run; if (!K || !G) return null;
+      this.arenaOff(); this.black(); const W = this.useMap(def.preset || 'night', 0); if (!W) return null; this.syncT(); G.T.fast = !!this.T.fast; G.T.bot = !!this.T.bot; G.T.god = !!this.T.god;
+      const sp = G.space(), A = this.frame8(def, W, sp), root = A.root, gnd = A.g, y0 = A.y0, b = def.bounds, AX = def.at[0], AZ = def.at[1]; this.A = A; this.scene = root; this.inMap = false;
+      A.fill = new T.AmbientLight(0x93a0c4, def.fill === undefined ? 0.22 : def.fill); root.add(A.fill); this.props.push(A.fill);
+      sp.bounds(b[0], b[1], b[2], b[3], { yMax: def.yMax || 16, yMin: -8, ground: false }); sp.field(b[0], b[1], b[2], b[3], gnd, { mat: 'concrete' });
+      // the real walls round about, and the lamp posts
+      const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, R = hyp(b[2] - b[0], b[3] - b[1]) / 2, cw = A.toW(cx, cz); A.walls = [];
+      try { for (const B of HIL.buildingsNear(cw[0], cw[1], R + 25)) { const P = B.poly.map(p => A.loc(p[0], p[1])); if (def.skip && def.skip(P, B)) continue; for (const q of boxesOf(P)) { if (q[0] > b[2] + 14 || q[2] < b[0] - 14 || q[1] > b[3] + 14 || q[3] < b[1] - 14) continue; sp.box(q[0], q[1], q[2], q[3], { y0: B.y0 - y0 - 0.6, h: B.y1 - B.y0 + 0.6, mat: 'concrete' }); A.walls.push(q); } } } catch (e) { console.error(e); }
+      try { for (const p of HIL.posts(cw[0], cw[1], R + 6)) { const q = A.loc(p[0], p[1]); if (q[0] > b[0] && q[0] < b[2] && q[1] > b[1] && q[1] < b[3]) sp.circle(q[0], q[1], 0.16, { y0: gnd(q[0], q[1]) - 0.3, h: 7, mat: 'metal' }); } } catch (e) { console.error(e); }
       A.power = on => { for (const l of A.lamps) l.intensity = on ? l.userData.p0 : 0; for (const m of A.glow) m.emissiveIntensity = on ? m.userData.glow0 : 0.05; A.powerOn = !!on; };
       A.hide = (tag, on) => { for (const m of A.tags[tag] || []) m.visible = !on; };
       A.obj = (title, lines, at, r) => { try { G.objective({ title: t(title), lines: (lines || []).map((l, i, a) => ({ t: t(l), done: i < a.length - 1, cur: i === a.length - 1 })), at: at || null, r: r || 1.2 }); } catch (e) { console.error(e); } };
@@ -178,7 +185,7 @@
     const run = this.run, F = this.save.flags, G = HGun, kas = S.kas8, again = !!F.deal, il = this.il8(), my = this.car8(il.car || 'corolla');
     const A = this.arena8(Object.assign({ preset: 'night', yMax: 14, build: yardBuild, active: 'gefen', peace: true, members: [{ id: 'gefen', x: 20.6, z: -9.4, h: PI / 2 }, { id: 'erez', x: 19.4, z: -11.7, h: PI / 2 }, { id: 'ido', x: 19.2, z: -7.0, h: PI / 2 }, { id: 'nehorai', x: 17.6, z: -9.6, h: PI / 2 }], onEvent: ev => event(ev), tick: dt => tick(dt) }, YARD)); if (!A) return; this.armUp(A);
     if (my && my.rig) { try { A.car(my.kind, null, -6.6, -23.6, PI / 2, { rig: my.rig }); } catch (e) { console.error(e); } }
-    const ni = this.car8('niro'), nr = ni && ni.rig; if (nr) { A.root.add(nr.group); this.props.push(nr); nr.group.visible = false; }
+    const ni = this.car8(this.night8().other), nr = ni && ni.rig; if (nr) { A.root.add(nr.group); this.props.push(nr); nr.group.visible = false; }
     try { for (const [k, x, z] of [['ammo', 14.4, -12], ['health', 14.2, -3.4], ['armor', 12.6, -7.6], ['ammo', 34.4, -23.6], ['health', 41.2, 8.8], ['ammo', 24.6, 6.2]]) G.pickup(k, x, A.g(x, z), z); for (const [x, z] of [[25.8, -23.4], [37, -8.2], [30.6, 6.6], [42.6, -10.8]]) G.barrel(x, A.g(x, z), z); } catch (e) { console.error(e); }
     // his men, standing round: the story's own people until the shooting starts
     const MEN = [['kasman3', 24.3, -9.3, -PI / 2, 'crossed'], ['kasman0', 25.7, -12.0, -PI / 2 + 0.2, 'guard'], ['kasman4', 26.1, -7.0, -PI / 2 - 0.2, 'idle'], ['kasman5', 28.6, -9.7, -PI / 2, 'carryBag'], ['kasman1', 29.2, -16.6, -PI / 2 + 0.5, 'smoke'], ['kasman7', 34.4, -11.6, -PI / 2, 'guard']];

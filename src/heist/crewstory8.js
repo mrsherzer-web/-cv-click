@@ -51,7 +51,7 @@
 
   /* ============================================================================================ the chapter's tables */
   const CP_STEP = { open: 'h_open', m1: 'h_gather', estate: 'h_estate', night: 'h_night', m2: 'h_lax', m3: 'h_land', road: 'h_road', north: 'h_north', m4: 'h_katzir', home: 'h_kroam', dor: 'h_dor',
-    m5: 'h_tohadera', deal: 'h_deal', garage: 'h_garage', run: 'h_run', m6: 'h_totlv', club: 'h_club', prom: 'h_prom', spot: 'h_spot' };
+    m5: 'h_tohadera', deal: 'h_deal', garage: 'h_garage', run: 'h_run', case: 'h_case', m6: 'h_totlv', club: 'h_club', prom: 'h_prom', spot: 'h_spot' };
   const SCENE = { h_open: 0, h_gather: 1, h_estate: 1, h_night: 1, h_lax: 2, h_flight: 2, h_coast: 2, h_land: 3, h_road: 3, h_north: 3, h_katzir: 4, h_kroam: 4, h_dorwalk: 4, h_dor: 4,
     h_tohadera: 5, h_deal: 5, h_garage: 5, h_run: 5, h_case: 5, h_totlv: 6, h_club: 6, h_prom: 6, h_spot: 7, h_end: 7, h_free: 8, h_roam: 8, h_sit: 8, h_job: 8, h_fly: 8 };
   const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], thug: ['c8_n_thug', '#ff8a8a'], guard: ['c8_n_guard', '#b8c4d8'], pilot: ['c8_n_pilot', '#d8d8d8'], radio: ['c8_n_radio', '#9fd0ff'], neigh: ['c8_n_neigh', '#ffe08a'] };

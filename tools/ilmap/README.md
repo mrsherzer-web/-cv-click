@@ -15,11 +15,12 @@ Nothing in this folder is loaded by the game. These are the tools that turn publ
 | `sat.py` | the Sentinel-2 picture -> the game frame (the reference pictures and the far ground texture) |
 | `roads.py` | road selection, widths, roundabouts, heights smoothed along each road, decks lifted clear of what they cross -> `il_roads.ilp` |
 | `bld.py` | building footprints with an ESTIMATED form and height (the data has almost no heights) -> `il_b_<region>.ilp` |
+| `clear.py` | cuts the footprints clear of the carriageways where the two sources overlap -> rewrites `il_b_<region>.ilp` |
 | `land.py` | what covers the ground (forest, crops, built-up, sea ...) -> `il_land.ilp` |
 | `poi.py` | localities, named junctions, viewpoints, bus stops, signals, mapped trees -> `il.json`, `il_poi.ilp` |
 | `far.py` | coarse heights of the land around the map, for the far horizon -> `il_far.ilp` |
 | `pack.py` | the binary container all the `.ilp` files share |
 
-Order: `ovt.py` (download) -> `dem.py` -> `sat.py` -> `roads.py` -> `bld.py` -> `land.py` -> `poi.py` -> `far.py`.
+Order: `ovt.py` (download) -> `dem.py` -> `sat.py` -> `roads.py` -> `bld.py` -> `clear.py` -> `land.py` -> `poi.py` -> `far.py`.
 
 Sources, licences and the attribution the game shows are listed in `SOURCES.md`.

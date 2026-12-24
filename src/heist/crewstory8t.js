@@ -23,7 +23,7 @@
     c8_cp_open: ['ההצעה', 'The offer'], c8_cp_m1: ['אוספים את החבורה', 'Gathering the crew'], c8_cp_estate: ['האחוזה בבוורלי הילס', 'The estate in Beverly Hills'], c8_cp_night: ['מרדף לילי בבוורלי הילס', 'Night chase in Beverly Hills'],
     c8_cp_m2: ['נמל התעופה, 06:45', 'The airport, 06:45'], c8_cp_m3: ['נתב״ג', 'Ben Gurion Airport'], c8_cp_road: ['הדרך צפונה', 'The road north'], c8_cp_north: ['ואדי עארה והעלייה לקציר', 'Wadi Ara and the climb to Katzir'],
     c8_cp_m4: ['קציר', 'Katzir'], c8_cp_dor: ['מצפה דור', 'Mitzpe Dor'], c8_cp_m5: ['הדרך לחדרה', 'The road to Hadera'], c8_cp_deal: ['העסקה באזור התעשייה', 'The deal in the industrial zone'], c8_cp_garage: ['המוסך', 'The garage'],
-    c8_cp_run: ['בורחים מחדרה', 'Out of Hadera'], c8_cp_m6: ['תל אביב', 'Tel Aviv'], c8_cp_club: ['המועדון של קסטל', "Castel's club"], c8_cp_prom: ['המרדף בטיילת', 'The promenade chase'], c8_cp_spot: ['ספוט ספה', 'Spot Sapa'],
+    c8_cp_run: ['בורחים מחדרה', 'Out of Hadera'], c8_cp_case: ['המזוודה', 'The case'], c8_cp_m6: ['תל אביב', 'Tel Aviv'], c8_cp_club: ['המועדון של קסטל', "Castel's club"], c8_cp_prom: ['המרדף בטיילת', 'The promenade chase'], c8_cp_spot: ['ספוט ספה', 'Spot Sapa'],
     // who speaks
     c8_n_victor: ['ויקטור', 'Victor'], c8_n_castel: ['אבי קסטל', 'Avi Castel'], c8_n_thug: ['עבריין', 'Thug'], c8_n_guard: ['מאבטח', 'Guard'], c8_n_pilot: ['הטייס', 'The pilot'], c8_n_radio: ['קשר משטרתי', 'Police radio'],
     // the two countries
