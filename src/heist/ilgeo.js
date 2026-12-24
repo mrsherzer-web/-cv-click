@@ -276,7 +276,7 @@
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const r = rnd(i, j, 11), lc0 = HIL.landAt((i + 0.5) * step, (j + 0.5) * step); let p = 0, grid = false;
       if (lc0 === 4) p = 0.72; else if (lc0 === 3) p = 0.3; else if (lc0 === 5) { p = 0.92; grid = true; } else if (lc0 === 6) p = reg === 'katzir' ? 0.17 : 0.1; else if (lc0 === 11) p = 0.2; else if (lc0 === 14) p = 0.16; else if (lc0 === 0 || lc0 === 2) p = 0.035; if (r >= p) continue;
       const x = (i + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 12))) * step, z = (j + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 13))) * step; if (x < ox || x >= ox + size || z < oz || z >= oz + size) continue;
-      if (HIL.roadAt(x, z, NaN, 2.2, false) || HIL.roofAt(x, z) === HIL.roofAt(x, z)) continue;
+      if (HIL.roadAt(x, z, NaN, 2.2, false) || HIL.roofAt(x, z) === HIL.roofAt(x, z) || (HIL.clear.length && HIL.keepOut(x, z))) continue;
       const lc = HIL.landAt(x, z); if (lc !== lc0 && (lc >= 7 && lc !== 11 && lc !== 14)) continue; const t = rnd(i, j, 14); let kind = 2, sc = 1;
       if (lc0 === 4) { kind = reg === 'hadera' || reg === 'pardes' ? (t < 0.75 ? 5 : 0) : (t < 0.68 ? 0 : t < 0.8 ? 1 : 2); sc = 0.8 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 3) { kind = t < 0.45 ? 7 : t < 0.8 ? 2 : 0; sc = 0.6 + 0.5 * rnd(i, j, 15); }
@@ -286,6 +286,7 @@
       else if (lc0 === 14) { kind = 1; sc = 0.9 + 0.3 * rnd(i, j, 15); }
       else { kind = t < 0.5 ? 7 : 2; sc = 0.6 + 0.6 * rnd(i, j, 15); }
       out.push(x, HIL.terrainH(x, z) - 0.08, z, kind, sc, rnd(i, j, 16) * 6.283, 0.82 + 0.3 * rnd(i, j, 17)); }
+    for (const q of HIL.plant) if (q[0] >= ox && q[0] < ox + size && q[1] >= oz && q[1] < oz + size) out.push(q[0], HIL.terrainH(q[0], q[1]) - 0.06, q[1], q[2], q[3], (q[0] * 1.7) % 6.283, 1);
     if (HIL._rbg) { const R = D.R, l = HIL._rbg.get((Math.floor((ox + size / 2) / 256) + 2048) * 4096 + Math.floor((oz + size / 2) / 256) + 2048); if (l) for (const i of l) { const cx = R.rb[i * 4], cy = R.rb[i * 4 + 1], cz = R.rb[i * 4 + 2]; if (cx < ox || cx >= ox + size || cz < oz || cz >= oz + size) continue; const rr = HIL.rbIsland(i); if (rr < 2.6) continue;
         out.push(cx, cy + 0.15 + Math.min(1.1, rr * 0.14), cz, rnd(i, 5, 5) < 0.3 ? 6 : 3, clamp(rr / 3.6, 0.7, 1.5), rnd(i, 6, 6) * 6.283, 1); } }
     return new Float32Array(out);

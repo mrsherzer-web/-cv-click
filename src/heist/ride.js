@@ -1571,6 +1571,7 @@
   // E: in the van, the radio's knob (WASH FM -> KOYOTE 88.3 -> off -> ...); in the pickup, "Yoav, take him" (a called shot, 6 s between)
   const RADIO = ['la_day', 'la_fight', null];
   function useAction() {
+    if (S.o.onUse) { try { S.o.onUse(); } catch (e) { console.error(e); } return; }   // (chapter 8) a drive with its own use for the key: another country, other stations
     if (S.mode === 'cruise') { S.radio = ((S.radio || 0) + 1) % RADIO.length; const tr = RADIO[S.radio]; try { if (window.HAudio && S.o.music !== false) { HAudio.music(tr, { fade: 0.6 }); if (tr) HAudio.musicIntensity(1); } } catch (e) {}
       sfx('click', { vol: 0.6 }); if (S.radio === 1) S.sayQ.push(['dj', 'rd_ra1', 0.3]); else if (S.radio === 2) S.sayQ.push([rnd() < 0.5 ? 'gefen' : 'hadar', 'rd_ra0', 0.4]); else S.sayQ.push(['@sun', 'rd_ra2', 0.4]);
       hudToast(tx(tr ? (S.radio ? 'rd_st1' : 'rd_st0') : 'rd_stoff')); emit('use', { what: 'radio', station: S.radio }); return; }

@@ -50,11 +50,11 @@
   const CAR_IDS = Object.keys(CARS), TIMES = ['morning', 'noon', 'golden', 'dusk', 'night', 'dawn'];
 
   /* ============================================================================================ the chapter's tables */
-  const CP_STEP = { open: 'h_open', m1: 'h_gather', estate: 'h_estate', night: 'h_night', m2: 'h_lax', m3: 'h_land', road: 'h_road', north: 'h_north', m4: 'h_katzir', dor: 'h_dor',
+  const CP_STEP = { open: 'h_open', m1: 'h_gather', estate: 'h_estate', night: 'h_night', m2: 'h_lax', m3: 'h_land', road: 'h_road', north: 'h_north', m4: 'h_katzir', home: 'h_kroam', dor: 'h_dor',
     m5: 'h_tohadera', deal: 'h_deal', garage: 'h_garage', run: 'h_run', m6: 'h_totlv', club: 'h_club', prom: 'h_prom', spot: 'h_spot' };
   const SCENE = { h_open: 0, h_gather: 1, h_estate: 1, h_night: 1, h_lax: 2, h_flight: 2, h_coast: 2, h_land: 3, h_road: 3, h_north: 3, h_katzir: 4, h_kroam: 4, h_dorwalk: 4, h_dor: 4,
     h_tohadera: 5, h_deal: 5, h_garage: 5, h_run: 5, h_case: 5, h_totlv: 6, h_club: 6, h_prom: 6, h_spot: 7, h_end: 7, h_free: 8, h_roam: 8, h_sit: 8, h_job: 8, h_fly: 8 };
-  const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], thug: ['c8_n_thug', '#ff8a8a'], guard: ['c8_n_guard', '#b8c4d8'], pilot: ['c8_n_pilot', '#d8d8d8'], radio: ['c8_n_radio', '#9fd0ff'] };
+  const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], thug: ['c8_n_thug', '#ff8a8a'], guard: ['c8_n_guard', '#b8c4d8'], pilot: ['c8_n_pilot', '#d8d8d8'], radio: ['c8_n_radio', '#9fd0ff'], neigh: ['c8_n_neigh', '#ffe08a'] };
   const LANDS = {};
   // a step that stands in a country: the map is switched (or the place warmed up) before the step's own code runs
   const def8 = (name, land, at, fn) => {
@@ -92,7 +92,7 @@
         try {
           if (il) {
             if (this.land !== 'il') { try { if (window.HLA && HLA.world) HLA.dispose(); } catch (e) { console.error(e); } }
-            this.land = 'il'; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, r1: a.r1 || 0, onProgress: k => { if (far && run === this.run) this.landCard(land, k, a.card); } });
+            this.land = 'il'; const pk = this.kit8 ? this.kit8() : null; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, r1: a.r1 || 0, onProgress: k => { if (far && run === this.run) this.landCard(land, k, a.card); } }); if (pk) { await pk; if (HIL.onNear && HIL.world && a.at) HIL.onNear(HIL.world, a.at[0], a.at[1]); }
           } else {
             try { if (window.HIL) { if (HIL.plates) HIL.plates(false); if (HIL.world) HIL.stop(); } } catch (e) { console.error(e); }
             this.land = 'la'; await HLA.build(H, { preset: 'night', q: H.q, onProgress: k => { if (run === this.run) this.landCard(land, k); } });
@@ -187,6 +187,7 @@
         } });
       if (!St) return null; this.to8 = to; lastTo = to; if (to) { try { HRide.goal(to.x, to.z, to.n ? t(to.n) : (to.name || '')); } catch (e) {} } else { try { HRide.goal(null); } catch (e) {} }
       if (o.hp !== undefined && o.hp < 1) { St.hp = o.hp; try { St.car.rig.setDamage(clamp((1 - o.hp) * 0.9, 0, 0.9)); } catch (e) {} }
+      if (this.radio8) St.o.onUse = () => { if (!(this.R8 && this.R8.near)) this.radio8(); };
       if (this.T.bot || this.T.autoD) St.o.autoDrive = true; return St;
     },
     // a new destination for the drive that is running
@@ -261,7 +262,7 @@
     /* ========================================================================================== on foot on the land */
     walk8(o) {
       const w = this.walker(Object.assign({ speed: 3, eye: 1.55, dist: 4.6, fov: 60, blocks: [] }, o)); w.y = HIL.ground(w.x, w.z, o.y === undefined ? undefined : o.y + 1);
-      w.gnd = (x, z, y) => HIL.ground(x, z, y + 0.7); w.can = (x, z) => { let r = NaN; try { r = HIL.roofAt(x, z); } catch (e) { r = NaN; } return !(r === r) && !(w.wall && w.wall(x, z)); };
+      w.gnd = (x, z, y) => HIL.ground(x, z, y + 0.7); w.can = (x, z) => { let r = NaN; try { r = HIL.roofAt(x, z); } catch (e) { r = NaN; } return !(r === r) && !HIL.blockAt(x, z, 0.3) && !(w.wall && w.wall(x, z)); };
       let cd = w.dist; this.camFn = (dt, c) => { const cp = Math.cos(w.pitch), dx = Math.sin(w.yaw) * cp, dy = Math.sin(w.pitch), dz = Math.cos(w.yaw) * cp; let d = w.dist; for (; d > 1.2; d -= 0.4) { const r = HIL.roofAt(w.x - dx * d, w.z - dz * d); if (!(r === r)) break; } cd = d < cd ? d : Math.min(d, cd + dt * 4);
         const ex = w.x - dx * cd, ez = w.z - dz * cd; let ey = w.y + w.eye + 0.9 - dy * cd; const gy = HIL.ground(ex, ez, ey + 4); if (isFinite(gy)) ey = Math.max(ey, gy + 0.55); this.putCam(c, [ex, ey, ez], [w.x, w.y + w.eye - 0.2, w.z], w.fov); };
       return w;
@@ -277,12 +278,13 @@
       const R = this.R8 = { mode: 'car', x: o.at.x, z: o.at.z, y: 0, h: o.at.h || 0, v: 0, near: null, busy: false, pan: false, goal: o.goal || null, back: o.goal || null, w: null, car: { x: o.at.x, z: o.at.z, h: o.at.h || 0, hp: o.hp === undefined ? 1 : o.hp }, tr: null, ps: { x: 0, z: 0, y: 0, h: 0, vf: 0, vx: 0, vz: 0, W: 0.5, L: 0.5, mass: 90 } };
       const PLS = () => (o.places ? o.places() : []).filter(p => p && !p.hide), find = id => (id === 'pin' ? pinP() : PLS().find(p => p.id === id) || null), pinP = () => (this.pin7 ? { id: 'pin', x: this.pin7.x, z: this.pin7.z, r: 22, n: 'c7_m_pin' } : null);
       let key = null, park = null, chipK = '', rigC = null, sw = 0, marks = null; const spec0 = this.car8(o.car, true);
+      const tgt = g => (g.px !== undefined ? { x: g.px, z: g.pz, n: g.n } : { x: g.x, z: g.z, n: g.n });   // px, pz: where a car goes for a place that is reached on foot
       const lab = (p, d) => (p.name || t(p.n)) + (d === undefined ? '' : ' · ' + dist(d)), dist = d => (d >= 995 ? (d / 1000).toFixed(1) + (he ? ' ק״מ' : ' km') : Math.max(10, Math.round(d / 10) * 10) + (he ? ' מ׳' : ' m'));
       // the light column over the destination
       const mark = () => { const g = R.goal ? find(R.goal) : null; if (!marks) { marks = this.cyl(1.5, 26, 0xffc94a, 0, 0, 0, { alpha: 0.16, emissive: 0xffc94a, glow: 0.6, seg: 18 }); marks.castShadow = false; } marks.visible = !!g; if (g) marks.position.set(g.x, (HIL.ground(g.x, g.z) || 0) + 13, g.z); };
       const drv = (at, speed) => {
         const g = R.goal ? find(R.goal) : null, C = this.car8(o.car); R.mode = 'car'; this.walk = null; this.sticks = false; this.lookOn(false); this.camFn = null;
-        const St = this.drive8({ rig: C.rig, spec: C.spec, kind: C.kind, pose: C.pose, at, to: g ? { x: g.x, z: g.z, n: g.n } : null, crew: C.solo ? [who] : crew(), speed: speed || 0, hp: R.car.hp, free: true, help: false, tick: (dt, c, RS) => step(dt, c, RS) }); if (!St) return null;
+        const St = this.drive8({ rig: C.rig, spec: C.spec, kind: C.kind, pose: C.pose, at, to: g ? tgt(g) : null, crew: C.solo ? [who] : crew(), speed: speed || 0, hp: R.car.hp, free: true, help: false, tick: (dt, c, RS) => step(dt, c, RS) }); if (!St) return null;
         if (C.solo) for (const id of crew()) if (id !== who) { const r = this.rigs && this.rigs[id]; if (r && r.group.parent === W.scene) r.group.visible = false; } key = null; this.hudSync(); return St;
       };
       // Gefen beside his car, the car standing where he left it
@@ -296,7 +298,7 @@
       };
       R.out = () => { if (R.busy || R.pan || R.mode !== 'car' || sw > 0) return; const c = this.car(); if (!c || Math.abs(c.vf) > 3.2) return; sw = 0.6; const q = { x: c.x, z: c.z, h: c.h }; R.car.hp = this.rideS ? this.rideS.hp : 1; this.sfx('carDoor', { vol: 0.7 }); this.park(true); try { HRide.close(); } catch (e) { console.error(e); } this.rideS = null; this.parked = false; stand(q); };
       R.into = () => { if (R.busy || R.pan || R.mode !== 'foot' || sw > 0) return; sw = 0.6; this.sfx('carDoor', { vol: 0.7 }); if (rigC) { try { rigC.group.parent && rigC.group.parent.remove(rigC.group); const i = this.props.indexOf(rigC); if (i >= 0) this.props.splice(i, 1); rigC.dispose && rigC.dispose(); } catch (e) {} rigC = null; } R.w = null; drv({ x: R.car.x, z: R.car.z, h: R.car.h }, 0); };
-      R.setGoal = id => { R.goal = id; if (id !== 'pin') { R.back = id; this.pin7 = null; } const g = id ? find(id) : null; chipK = ''; mark(); if (R.mode === 'car') { if (g) this.goal8({ x: g.x, z: g.z, n: g.n }); else { this.to8 = null; try { HRide.goal(null); } catch (e) {} } } if (!g) this.chipDel('dest'); };
+      R.setGoal = id => { R.goal = id; if (id !== 'pin') { R.back = id; this.pin7 = null; } const g = id ? find(id) : null; chipK = ''; mark(); if (R.mode === 'car') { if (g) this.goal8(tgt(g)); else { this.to8 = null; try { HRide.goal(null); } catch (e) {} } } if (!g) this.chipDel('dest'); };
       const nextGoal = () => { const L = PLS(); if (!L.length) return; const i = L.findIndex(p => p.id === R.goal), g = L[(i + 1) % L.length]; this.sfx('ui'); R.setGoal(g.id); this.toast2('c7_t_dest', { n: g.name || t(g.n) }, '#ffc94a'); key = null; };
       R.hold = on => { R.pan = !!on; key = null; if (R.w) R.w.off = !!on; if (R.mode === 'car') this.park(!!on); };
       R.nextGoal = nextGoal; R.rig = () => rigC; R.key0 = () => { key = null; };

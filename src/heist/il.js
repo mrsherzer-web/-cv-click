@@ -155,7 +155,7 @@
     let nb = _br.length = 0; const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * G.nx + ci;
       for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls) continue; if (R.fl[e] & FL.bridge) { nb = _br.push(p); continue; }
-        const hw = R.w[e] * 0.125 + R.sw[e] * 0.1, road = cl <= 8, bench = hw + (road ? Math.max(5, cell * 1.25) : 0.6), blend = bench + (road ? 8 + hw * 1.5 + cell : 2.5), drop = road ? 0.14 + (cell > 4 ? cell * 0.04 : 0) : 0.04;
+        const hw = R.w[e] * 0.125 + R.sw[e] * 0.1, road = cl <= 8, bench = hw + (road ? Math.max(5, cell * 1.25) : Math.max(0.6, cell * 0.8)), blend = bench + (road ? 8 + hw * 1.5 + cell : 2.5 + cell), drop = road ? 0.14 + (cell > 4 ? cell * 0.04 : 0) : 0.04;
         const o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L2 = dx * dx + dz * dz;
         const a0 = Math.max(0, Math.ceil((Math.min(ax, ax + dx) - blend - x0) / cell)), a1 = Math.min(n - 1, Math.floor((Math.max(ax, ax + dx) + blend - x0) / cell)), b0 = Math.max(0, Math.ceil((Math.min(az, az + dz) - blend - z0) / cell)), b1 = Math.min(n - 1, Math.floor((Math.max(az, az + dz) + blend - z0) / cell));
         for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const x = x0 + i * cell, z = z0 + j * cell; let t = L2 > 1e-6 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -224,6 +224,7 @@
             const half = Math.sqrt(R2 * R2 - d * d) + 0.5, s0 = Math.max(0, s - half), s1 = Math.min(L, s + half), m = Math.max(1, Math.ceil((s1 - s0) / 0.9));
             for (let u = 0; u <= m; u++) { const ss = s0 + (s1 - s0) * u / m, cx = ax + dx / L * ss, cz = az + dz / L * ss; let c = _pool[n]; if (!c) c = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' };
               c.minX = cx - 0.5; c.maxX = cx + 0.5; c.minZ = cz - 0.5; c.maxZ = cz + 0.5; c.y0 = y0; c.y1 = y1; c.kind = 'building'; out.push(c); n++; if (n > 400) return n; } } } } }
+    for (const e of HIL.extra) if (x + R2 > e.x0 && x - R2 < e.x1 && z + R2 > e.z0 && z - R2 < e.z1) { let c = _pool[n]; if (!c) c = _pool[n] = { minX: 0, minZ: 0, maxX: 0, maxZ: 0, y0: 0, y1: 0, flat: false, kind: 'building' }; c.minX = e.x0; c.maxX = e.x1; c.minZ = e.z0; c.maxZ = e.z1; c.y0 = e.y0; c.y1 = e.y1; c.kind = 'building'; out.push(c); n++; }
     // the parapets of a bridge: a row of small boxes along both edges of a deck near the asker's own height
     { const R = D.R, G = R.G, px = R.px, ci = Math.floor((x - G.x0) / G.s), cj = Math.floor((z - G.z0) / G.s); if (ci >= 0 && cj >= 0 && ci < G.nx && cj < G.nz) { const c = cj * G.nx + ci;
         for (let k = G.st[c]; k < G.st[c + 1] && n < 380; k++) { const p = G.it[k], e = R.pe[p]; if (!(R.fl[e] & FL.bridge) || R.cls[e] > 8) continue; const o = p * 3, ax = px[o], az = px[o + 2], dx = px[o + 3] - ax, dz = px[o + 5] - az, L = hyp(dx, dz); if (L < 0.1) continue;
@@ -242,7 +243,14 @@
     return R.rb[i * 4 + 3] - R.rbw[i] / 2 - 0.3; };
   function rbGrid() { const RB = D.R.rb, g = HIL._rbg = new Map(); for (let i = 0; i < RB.length / 4; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = tkey(Math.floor(RB[i * 4] / 256) + a, Math.floor(RB[i * 4 + 2] / 256) + b); let l = g.get(k); if (!l) g.set(k, l = []); l.push(i); } }
   // is a point inside a building? -> the height of its roof, or NaN
+  /* what the story itself puts on the map - a fictional house on an open plot, the opening of a lookout. extra: boxes that stop cars and walkers
+     ({ x0, z0, x1, z1, y0, y1, roof }: roof = nobody walks in, the camera stays out); clear: ground kept free of the generated trees
+     ([x0, z0, x1, z1], or { x, z, r } and { x, z, fx, fz, len, w } = a strip that opens from a point along f) */
+  HIL.extra = []; HIL.clear = []; HIL.plant = [];   // plant: [x, z, kind (ilgeo's list), scale] - trees of the story's own gardens
+  HIL.keepOut = (x, z) => { for (const c of HIL.clear) { if (c.length) { if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return true; continue; } const dx = x - c.x, dz = z - c.z; if (c.r) { if (dx * dx + dz * dz < c.r * c.r) return true; continue; } const a = dx * c.fx + dz * c.fz, b = Math.abs(dx * c.fz - dz * c.fx); if (a > 0 && a < c.len && b < 2 + a * c.w) return true; } return false; };
+  HIL.blockAt = (x, z, r) => { for (const e of HIL.extra) if (x > e.x0 - r && x < e.x1 + r && z > e.z0 - r && z < e.z1 + r) return true; return false; };
   function roofAt(x, z) {
+    for (const e of HIL.extra) if (e.roof && x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1) return e.y1;
     for (const b of packsAt(x, z, _pk)) { const l = b.grid.get(tkey(Math.floor(x / 64), Math.floor(z / 64))); if (!l) continue;
       for (let a = 0; a < l.length; a++) { const i = l[a]; if (x < b.bb[i * 4] || x > b.bb[i * 4 + 2] || z < b.bb[i * 4 + 1] || z > b.bb[i * 4 + 3]) continue;
         const ox = b.bo[i * 2], oz = b.bo[i * 2 + 1], k0 = b.v0[i], k1 = b.v0[i + 1]; let inside = false;

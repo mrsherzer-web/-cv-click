@@ -74,7 +74,7 @@
     pad8(cx, cz, ry, w, d, tex, o) {
       o = o || {}; const T = this.H.T, st = o.step || 2.5, nx = Math.max(1, Math.round(w / st)), nz = Math.max(1, Math.round(d / st)), g = new T.PlaneGeometry(w, d, nx, nz); g.rotateX(-PI / 2); const P = g.attributes.position, c = Math.cos(ry), s = Math.sin(ry), up = o.up === undefined ? 0.03 : o.up;
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), wx = cx + x * c + z * s, wz = cz - x * s + z * c; P.setXYZ(i, wx, HIL.ground(wx, wz) + up, wz); } g.computeVertexNormals();
-      const m = new T.Mesh(g, this.mat(o.color === undefined ? 0xffffff : o.color, { map: tex || null, rough: o.rough || 0.95 })); m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -2; m.userData.c7 = true; m.receiveShadow = true; this.own(m); return m;
+      const m = new T.Mesh(g, this.mat(o.color === undefined ? 0xffffff : o.color, { map: tex || null, rough: o.rough || 0.95 })); m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -2; m.userData.c7 = true; m.receiveShadow = true; if (o.alpha) { m.material.transparent = true; m.material.depthWrite = false; } if (o.parent) o.parent.add(m); else this.own(m); return m;
     },
     // whatever walks or stands on open land keeps its feet on it
     onLand8(ids) { for (const id of ids) { const r = this.rigs && this.rigs[id]; if (r && r.group.parent === this.scene && r.group.visible) { const p = r.group.position, y = HIL.ground(p.x, p.z, p.y + 1); if (isFinite(y)) p.y = y; } } },

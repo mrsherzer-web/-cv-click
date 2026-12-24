@@ -337,7 +337,7 @@ diffuseColor.rgb *= ilS * uGain;
     const fx = focus && focus.x !== undefined ? focus.x : cam ? cam.position.x : V.fx, fz = focus && focus.z !== undefined ? focus.z : cam ? cam.position.z : V.fz, fy = focus && focus.y !== undefined ? focus.y : NaN;
     if (fy === fy) HIL.ref(fx, fy, fz);
     stream(fx, fz, V.rv0 < 1 ? 14 : Q().budget);
-    V.regT -= dt; if (V.regT <= 0) { V.regT = 0.5; regionsNear(fx, fz, 2600); }
+    V.regT -= dt; if (V.regT <= 0) { V.regT = 0.5; regionsNear(fx, fz, 2600); if (HIL.onNear) { try { HIL.onNear(V.world, fx, fz); } catch (e) { console.error(e); } } }   // onNear: the story's own houses and places (crewstory8k)
     { const nd = V.near && cam ? hyp(cam.position.x - V.near.x, cam.position.z - V.near.z) : 0; if ((V.t - V.treeT > 0.3 && (V.treeDirty || (V.near && nd > V.near.r * 0.14))) || (V.near && nd > V.near.r)) fillTrees(); }
     if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
     if (HIL.plates && V.t < 40 && V.t - (V.plT || 0) > 4) { V.plT = V.t; HIL.plates(true); }      // (the kit draws its sign sheet again when its pictures arrive)

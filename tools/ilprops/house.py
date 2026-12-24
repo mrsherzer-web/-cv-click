@@ -81,7 +81,7 @@ def house(group):
     M.add(lathe([(0, 0), (0.18, 0.02), (0.36, 0.1), (0.36, 0.106), (0.18, 0.028), (0, 0.008)], 18), '#d8d8d4', T(6.6, 3.75, -2.4, rx=1.0)); M.add(tube([(6.6, 3.0, -2.6), (6.6, 3.7, -2.45)], 0.025, 6), '#8a8d90')
     M.add(rbox(0.32, 0.6, 0.85, 0.02, 1), '#e6e6e2', T(7.42, 1.5, -1.9)); M.add(lathe([(0, 0), (0.22, 0), (0.22, 0.01), (0, 0.012)], 18), '#2a2c2e', T(7.585, 1.8, -1.9, rz=-math.pi / 2))
     # porch: three steps, a lamp over the door, pots
-    for i in range(3): W.add(rbox(2.3 + i * 0.35, 0.16, 0.85 + i * 0.34, 0.012, 1), '#c4b496', T(5.3, F0 - 0.16 - i * 0.14, 2.42 + i * 0.17), vary=0.06)
+    for i in range(3): h = 0.16 if i < 2 else 0.9; W.add(rbox(2.3 + i * 0.5, h, 0.85 + i * 0.34, 0.012, 1), '#c4b496', T(5.3, F0 - i * 0.14 - h, 2.42 + i * 0.17), vary=0.06)
     W.add(rbox(1.9, 0.1, 0.95, 0.02, 1), TR, T(5.3, 2.72, 2.5)); L.add(rbox(0.16, 0.2, 0.12, 0.03, 2), '#ffdc9a', T(6.3, 2.05, 2.1), vary=0)
     rr = random.Random(9)
     def leaves(cx, cy, cz, rx, ry_, rz, n, cols, s=0.13):
@@ -91,10 +91,10 @@ def house(group):
             for w in f.verts: cl[(round(w.co.x, 4), round(w.co.y, 4), round(w.co.z, 4))] = [q_ * sh for q_ in col]
         V.add(bm, '#ffffff', keep=True, flat=True, vary=0, fn=lambda p, n_: cl.get((round(float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]), 4)), [0.1, 0.2, 0.05]))
     GR = ['#3f6b2c', '#4f7d33', '#34592a', '#5d8a3e']; BO = ['#b3287a', '#c93a8c', '#a01f68', '#4f7d33', '#d655a0']
-    for x, z, h in ((3.95, 2.75, 0.42), (6.85, 2.7, 0.5), (-5.0, 4.2, 0.46)):
-        W.add(lathe([(0, 0), (0.17, 0), (0.24, h), (0.21, h), (0.2, h - 0.05), (0, h - 0.05)], 16), '#a85a38', T(x, 0.0, z)); leaves(x, h + 0.22, z, 0.3, 0.32, 0.3, 90, GR)
+    for x, z, h, y in ((3.95, 2.95, 0.42, 0.02), (6.65, 2.95, 0.5, 0.02), (-5.0, 4.2, 0.46, 0.3)):
+        W.add(lathe([(0, 0), (0.17, 0), (0.24, h), (0.21, h), (0.2, h - 0.05), (0, h - 0.05)], 16), '#a85a38', T(x, y, z)); leaves(x, y + h + 0.22, z, 0.3, 0.32, 0.3, 90, GR)
     # the terrace and the pergola with a bougainvillea
-    W.add(rbox(6.4, 0.3, 4.1, 0.02, 1), '#c9bda2', T(-2.6, 0.0, 5.5), vary=0.05)
+    W.add(rbox(6.4, 1.3, 4.1, 0.02, 1), '#c9bda2', T(-2.6, -1.0, 5.5), vary=0.05)
     for i in range(7): W.add(rbox(0.014, 0.004, 4.0, 0, 1), '#a89c80', T(-5.6 + i * 0.98, 0.3, 5.5), vary=0)
     for i in range(4): W.add(rbox(6.3, 0.004, 0.014, 0, 1), '#a89c80', T(-2.6, 0.3, 4.1 + i * 0.95), vary=0)
     WD = '#7a5434'
