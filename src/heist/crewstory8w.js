@@ -307,7 +307,7 @@
     const second = () => { if (ph !== 0) return; ph = 1; bT = 0; mv = 0; if (bk) bk.group.visible = true; this.say('nehorai', 'c8_6_l4'); this.sfx('tyreScreech', { duration: 1.1 }); };
     const stopCar = () => { mv = -2; A.sp.box(20.4, -1.0, 24.8, 1.0, { h: 1.5, cover: 'low', mat: 'metal' }); this.sfx('carDoorThunk'); wave(['cover', 'rush', 'heavy', 'cover'], 'w2', { from: RAMP, delay: 0.3, gap: 0.6 }); wave(['flank', 'rush'], 'w2', { from: STAIR, delay: 2.5, gap: 1.0 }); };
     const toCar = () => { if (ph !== 1) return; ph = 2; bT = 0; this.sfx('checkpoint'); ob(['c8_o6f', 'c8_o6g'], [14.0, 0.5, 3.0], 2.2); use = G.use({ x: 14.0, z: 3.0, r: 2.4, label: t('c8_u_car6'), hold: this.T.fast ? 0.1 : 0.4, once: true, bot: true, onUse: () => out() }); this.say('hadar', 'c8_6_l5'); };
-    const out = () => { if (ph >= 3) return; ph = 3; this.winFn = null; this.labelsOff(); this.sfx('carDoorThunk'); this.at(0.25, () => this.sfx('engineStart')); F.lot8 = 0; this.cut(() => this.go('h_prom'), 0.6); };
+    const out = () => { if (ph >= 3) return; ph = 3; this.winFn = null; this.labelsOff(); this.sfx('carDoorThunk'); this.at(0.25, () => this.sfx('engineStart')); F.lot8 = 0; F.prom8 = 0; this.cut(() => this.go('h_prom'), 0.6); };
     const event = ev => { if (ev.type === 'down' && ev.id) this.say(ev.id === 'gefen' ? 'erez' : 'gefen', 'c7_3_g5', { bark: true }); };
     const tick = dt => {
       if (this.failing || ph >= 3) return; tt += dt; bT += dt;
