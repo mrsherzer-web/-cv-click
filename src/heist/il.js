@@ -148,12 +148,13 @@
   const tkey = (i, j) => (i + 2048) * 4096 + (j + 2048);
   // heights of a grid of n x n points from (x0, z0) every `cell` metres, carved to every road of class <= maxCls near it
   // wOut (optional, n * n): how much each point was pulled to a road (0 = untouched ground)
+  const _br = [];
   function carve(x0, z0, cell, n, h, maxCls, wOut) {
     const R = D.R, G = R.G, px = R.px, pe = R.pe, W = wOut || (n * n <= _tw.length ? _tw : new Float32Array(n * n)), T = n * n <= _tt.length ? _tt : new Float32Array(n * n), span = (n - 1) * cell;
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (y < 0.6 && landFar(x, z) === SEA) y = Math.min(y, 0) - 2.5; h[k] = y; W[k] = 0; }
-    const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
+    let nb = _br.length = 0; const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * G.nx + ci;
-      for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls || (R.fl[e] & FL.bridge)) continue;
+      for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls) continue; if (R.fl[e] & FL.bridge) { nb = _br.push(p); continue; }
         const hw = R.w[e] * 0.125 + R.sw[e] * 0.1, road = cl <= 8, bench = hw + (road ? Math.max(5, cell * 1.25) : 0.6), blend = bench + (road ? 8 + hw * 1.5 + cell : 2.5), drop = road ? 0.14 + (cell > 4 ? cell * 0.04 : 0) : 0.04;
         const o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L2 = dx * dx + dz * dz;
         const a0 = Math.max(0, Math.ceil((Math.min(ax, ax + dx) - blend - x0) / cell)), a1 = Math.min(n - 1, Math.floor((Math.max(ax, ax + dx) + blend - x0) / cell)), b0 = Math.max(0, Math.ceil((Math.min(az, az + dz) - blend - z0) / cell)), b1 = Math.min(n - 1, Math.floor((Math.max(az, az + dz) + blend - z0) / cell));
@@ -161,6 +162,10 @@
           const d = hyp(ax + dx * t - x, az + dz * t - z); if (d >= blend) continue; const w = d <= bench ? 1 : 1 - sstep(bench, blend, d), tg = ay + dy * t - drop, k = j * n + i;
           if (w > W[k] + 1e-3 || (w > 0.999 && W[k] > 0.999 && tg < T[k])) { W[k] = w; T[k] = tg; } } } }
     for (let k = 0; k < n * n; k++) if (W[k] > 0) h[k] += (T[k] - h[k]) * W[k];
+    // the height model has the tops of ramps and crossings in it: under a bridge the ground stays below the deck
+    for (let b = 0; b < nb; b++) { const p = _br[b], e = pe[p], hw = R.w[e] * 0.125 + R.sw[e] * 0.1 + Math.max(1.6, cell * 1.1), blend = hw + 10, o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L2 = dx * dx + dz * dz;
+      const a0 = Math.max(0, Math.ceil((Math.min(ax, ax + dx) - blend - x0) / cell)), a1 = Math.min(n - 1, Math.floor((Math.max(ax, ax + dx) + blend - x0) / cell)), b0 = Math.max(0, Math.ceil((Math.min(az, az + dz) - blend - z0) / cell)), b1 = Math.min(n - 1, Math.floor((Math.max(az, az + dz) + blend - z0) / cell));
+      for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const x = x0 + i * cell, z = z0 + j * cell; let t = L2 > 1e-6 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = hyp(ax + dx * t - x, az + dz * t - z); if (d >= blend) continue; const top = ay + dy * t - 0.45 + Math.max(0, d - hw) * 0.7, k = j * n + i; if (h[k] > top) { h[k] = top; if (W[k] < 0.05) W[k] = 0.05; } } }
     return h;
   }
   HIL.carve = carve;

@@ -93,7 +93,7 @@
   const DROP1 = '{ float ilD = max( max( uL0.x - ilW.x, ilW.x - uL0.z ), max( uL0.y - ilW.z, ilW.z - uL0.w ) ); transformed.y -= 1.3 * ( 1.0 - smoothstep( 0.0, 48.0, ilD ) ); }\n';
   const VS_MAIN = '#ifndef IL_L2\nvSpl = aSpl;\n#endif\nvec3 ilW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#ifdef IL_L1\n' + DROP1 + '#endif\n#ifdef IL_L2\n{ float ilD = max( max( uL1.x - ilW.x, ilW.x - uL1.z ), max( uL1.y - ilW.z, ilW.z - uL1.w ) ); transformed.y -= 14.0 * ( 1.0 - smoothstep( 0.0, 360.0, ilD ) ); }\n#endif\nvWp = ilW;\n';
   const CUT0 = 'if ( vWp.x > uL0.x && vWp.x < uL0.z && vWp.z > uL0.y && vWp.z < uL0.w ) discard;\n';
-  const FS_PARS = 'uniform sampler2D tSat; uniform vec4 uExt; uniform vec4 uL0; uniform vec4 uL1; uniform vec3 uDet; uniform float uGain; varying vec3 vWp;\n#ifdef IL_SAT2\nuniform sampler2D tSat2; uniform vec4 uSat2;\n#endif\n#ifdef IL_L0\nuniform sampler2D tChap; uniform sampler2D tGrass; uniform sampler2D tRock; uniform sampler2D tPav; varying vec4 vSpl;\n#endif\n';
+  const FS_PARS = 'uniform sampler2D tSat; uniform vec4 uExt; uniform vec4 uL0; uniform vec4 uL1; uniform vec3 uDet; uniform float uGain; varying vec3 vWp;\n#ifdef IL_SAT2\nuniform sampler2D tSat2; uniform vec4 uSat2;\n#endif\n#ifndef IL_L2\nvarying vec4 vSpl;\n#endif\n#ifdef IL_L0\nuniform sampler2D tChap; uniform sampler2D tGrass; uniform sampler2D tRock; uniform sampler2D tPav;\n#endif\n';
   const FS_MAIN = `
 #ifdef IL_L1
 ` + CUT0 + `#endif
@@ -105,7 +105,11 @@ vec3 ilS = sRGBToLinear( texture2D( tSat, vec2( ( vWp.x - uExt.x ) * uExt.z, 1.0
 { vec2 ilQ = vec2( ( vWp.x - uSat2.x ) * uSat2.z, 1.0 - ( vWp.z - uSat2.y ) * uSat2.w ); vec2 ilE = min( ilQ, 1.0 - ilQ ); vec3 ilT = sRGBToLinear( texture2D( tSat2, clamp( ilQ, 0.0, 1.0 ) ) ).rgb; ilS = mix( ilS, ilT, smoothstep( 0.0, 0.03, min( ilE.x, ilE.y ) ) ); }
 #endif
 { float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilX = max( ilB - 0.2, 0.0 ); ilS *= ( min( ilB, 0.2 ) + ilX / ( 1.0 + ilX / 0.12 ) ) / max( ilB, 0.001 ); }   // a 10 m picture mixes white roofs into the ground of a town: bright ground is held back
-{ float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilM = max( ilS.r, max( ilS.g, ilS.b ) ), ilQs = ( ilM - min( ilS.r, min( ilS.g, ilS.b ) ) ) / max( ilM, 0.001 ), ilWs = smoothstep( 0.2, 0.42, ilQs ) * step( ilS.b, ilS.r ); ilS = mix( ilS, ilB * vec3( 0.88, 1.12, 0.5 ), 0.62 * ilWs ); }   // the picture was taken in the dry season: straw and bare soil lean to the green of the rest of the year
+float ilPv = 0.0;
+#ifndef IL_L2
+ilPv = smoothstep( 0.68, 0.96, vSpl.w / ( vSpl.x + vSpl.y + vSpl.z + vSpl.w + 0.004 ) );
+#endif
+{ float ilB = dot( ilS, vec3( 0.3, 0.55, 0.15 ) ), ilM = max( ilS.r, max( ilS.g, ilS.b ) ), ilQs = ( ilM - min( ilS.r, min( ilS.g, ilS.b ) ) ) / max( ilM, 0.001 ), ilWs = smoothstep( 0.2, 0.42, ilQs ) * step( ilS.b, ilS.r ); ilS = mix( ilS, ilB * vec3( 0.88, 1.12, 0.5 ), 0.62 * ilWs * ( 1.0 - ilPv ) ); ilS = mix( ilS, ilB * vec3( 1.03, 1.0, 0.95 ), 0.86 * ilPv ); }   // the picture was taken in the dry season: straw and bare soil lean to the green of the rest of the year
 #ifdef IL_L0
 { float ilK = 1.0 - smoothstep( uDet.x, uDet.y, length( vWp - cameraPosition ) ); vec2 ilP = vWp.xz;
   vec3 ilG = sRGBToLinear( texture2D( tGrass, ilP * 0.137 ) ).rgb; float ilA = texture2D( tPav, ilP * 0.19 ).g * 2.0;
@@ -267,7 +271,7 @@ diffuseColor.rgb *= ilS * uGain;
       for (let k = 0; k < 8; k++) { let tr = null, cr = null, cm = lm;
         if (k === 6) { if (!pm || !pa) { V.near.k.push(null); continue; } let gr = null; try { gr = K.prop('palmDate', { h: 8.2, lod: 1, cards: 1, seed: 1, shade: false }); } catch (e) { console.error(e); } if (!gr || gr.children.length < 2) { V.near.k.push(null); continue; } const cp = m0 => { const g = new T.BufferGeometry(); for (const a in m0.geometry.attributes) g.setAttribute(a, m0.geometry.attributes[a]); g.setIndex(m0.geometry.index); return g; }; tr = cp(gr.children[0]); cr = cp(gr.children[1]); cm = mat(pm, pa, src); }
         else [tr, cr] = nearGeo(k, N.n);
-        const cap = k === 1 || k === 6 ? Math.ceil(N.cap * 0.4) : N.cap; V.near.k.push({ n: 0, cap, im: [tr ? pool(tr, K.mat.trunk, cap, { recv: true }) : null, pool(cr, cm, cap, { col: true, recv: true }), shade ? pool(V.pools.im[k].geometry.clone(), K.mat.leafShade, cap, { cast: true }) : null].filter(Boolean), col: tr ? 1 : 0 }); }
+        const cap = k === 1 || k === 6 ? Math.ceil(N.cap * 0.4) : N.cap; V.near.k.push({ n: 0, cap, im: [tr ? pool(tr, ownMat(K.mat.trunk), cap, { recv: true }) : null, pool(cr, cm, cap, { col: true, recv: true }), shade ? pool(V.pools.im[k].geometry.clone(), ownMat(K.mat.leafShade), cap, { cast: true }) : null].filter(Boolean), col: tr ? 1 : 0 }); }
       V.treeDirty = true; }).catch(e => console.error('HIL trees', e));
   }
 
@@ -286,14 +290,16 @@ diffuseColor.rgb *= ilS * uGain;
     else { blob(0, 0.55, 0, 1.1, 0.8, 1.0, '#5d6b3c', 5, 3, 0.05); blob(0.6, 0.4, 0.3, 0.7, 0.55, 0.7, '#77804c', 5, 2, 0.05); }
     return g.build();
   }
-  function buildTrees() { const cap = Q().trees, mat = K.mat.leaf, grp = new T.Group(); grp.name = 'il-trees'; V.scene.add(grp); const kk = HIL.kitKinds || []; V.pools = { grp, im: [], n: new Int32Array(8 + kk.length), lamp: -1, glow: null, gn: 0 };
+  // a kit material of our own: this renderer keeps one program a material, and an instanced mesh without colours next to one that has them breaks it
+  function ownMat(src) { if (!src) return src; const c = V.own || (V.own = new Map()); let m = c.get(src); if (m) return m; m = src.clone(); m.defines = Object.assign({}, src.defines); m.onBeforeCompile = src.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(src, 'customProgramCacheKey')) m.customProgramCacheKey = src.customProgramCacheKey; m.userData = Object.assign({}, src.userData, { lkOwn: true }); V.matl.push(m); c.set(src, m); return m; }
+  function buildTrees() { const cap = Q().trees, mat = ownMat(K.mat.leaf), grp = new T.Group(); grp.name = 'il-trees'; V.scene.add(grp); const kk = HIL.kitKinds || []; V.pools = { grp, im: [], n: new Int32Array(8 + kk.length), lamp: -1, glow: null, gn: 0 };
     const mk = (geo, m, count, cast) => { const im = new T.InstancedMesh(geo, m, count); im.instanceColor = new T.BufferAttribute(new Float32Array(im.instanceMatrix.count * 3).fill(1), 3); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = false; im.userData.rlSkip = true; if (m.userData.lkDepth) im.customDepthMaterial = m.userData.lkDepth; grp.add(im); return im; };
     for (let k = 0; k < 8; k++) V.pools.im.push(mk(treeGeo(k), mat, k === 0 || k === 7 ? cap : Math.ceil(cap * 0.6), V.q === 'high'));
-    kk.forEach((kd, i) => { V.pools.im.push(mk(kd.geo(K), K.mat.paint, kd.cap[V.q] || kd.cap.med, V.q === 'high' && kd.name !== 'lamp' && kd.name !== 'signal')); if (kd.name === 'lamp') V.pools.lamp = 8 + i; });
+    kk.forEach((kd, i) => { V.pools.im.push(mk(kd.geo(K), ownMat(K.mat.paint), kd.cap[V.q] || kd.cap.med, V.q === 'high' && kd.name !== 'lamp' && kd.name !== 'signal')); if (kd.name === 'lamp') V.pools.lamp = 8 + i; });
     // the light a street lamp throws on the road (not on the low setting: it is a lot of blended area)
     if (V.pools.lamp >= 0 && V.q !== 'low' && K.mat.pool) { const g = new T.BufferGeometry(), Rr = 7.5, c = new T.Color('#ffd9a0').convertSRGBToLinear().multiplyScalar(0.55);
       g.setAttribute('position', new T.Float32BufferAttribute([-Rr, 0, -Rr, -Rr, 0, Rr, Rr, 0, Rr, Rr, 0, -Rr], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2)); g.setAttribute('color', new T.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-      const im = new T.InstancedMesh(g, K.mat.pool, V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } V.near = null; buildNear(); }
+      const im = new T.InstancedMesh(g, ownMat(K.mat.pool), V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } V.near = null; buildNear(); }
   const _M = { m: null, q: null, s: null, p: null, c: null, up: null, q2: null, e: null };
   function fillTrees() {
     const P = V.pools; if (!P) return; if (!_M.m) { _M.m = new T.Matrix4(); _M.q = new T.Quaternion(); _M.s = new T.Vector3(); _M.p = new T.Vector3(); _M.c = new T.Color(); _M.up = new T.Vector3(0, 1, 0); _M.q2 = new T.Quaternion(); _M.e = new T.Euler(0, 0, 0, 'YXZ'); }
@@ -388,7 +394,7 @@ diffuseColor.rgb *= ilS * uGain;
     if (V.near) { for (const im of V.near.im) { try { im.geometry.dispose(); } catch (e) {} } V.near = null; }
     if (V.pools) { for (const im of V.pools.im) { im.geometry.dispose(); } V.scene.remove(V.pools.grp); V.pools = null; }
     if (V.look && V.look.dispose) { try { V.look.dispose(); } catch (e) { console.error(e); } } V.look = null;
-    for (const m of V.matl) m.dispose(); V.matl = []; for (const t of V.texs) t.dispose(); V.texs = []; V.mats = {}; V.sat2 = {}; V.asked = {}; V.tex = {};
+    for (const m of V.matl) m.dispose(); V.matl = []; V.own = null; for (const t of V.texs) t.dispose(); V.texs = []; V.mats = {}; V.sat2 = {}; V.asked = {}; V.tex = {};
     const H = V.H; if (H && H.extraScenes) { const i = H.extraScenes.indexOf(V.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     V.scene = null; V.world = null; HIL.world = null; V.c0i = V.c0j = V.c1i = V.c1j = 1e9; V.rv0 = V.rv1 = -1; if (HIL.phase === 'ready') HIL.phase = 'data';
   };
