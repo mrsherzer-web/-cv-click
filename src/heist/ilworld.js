@@ -250,7 +250,7 @@ diffuseColor.rgb *= ilS * uGain;
   }
   function* buildFar() {
     const E = D.idx.ext, q = Q(), cell = q.cell2, nx = Math.ceil((E[2] - E[0]) / cell) + 1, nz = Math.ceil((E[3] - E[1]) / cell) + 1, hh = new Float32Array(nx * nz), PN = 32, mat = V.mats.terr2 = terrMat(2, null);
-    for (let j = 0; j < nz; j++) { const z = Math.min(E[3], E[1] + j * cell); for (let i = 0; i < nx; i++) { const x = Math.min(E[2], E[0] + i * cell); let h = HIL.demH(x, z); if (h < 0.6 && HIL.landFar(x, z) === 9) h = -2.5; hh[j * nx + i] = h; } if ((j & 31) === 31) yield 0.2 * j / nz; }
+    for (let j = 0; j < nz; j++) { const z = Math.min(E[3], E[1] + j * cell); for (let i = 0; i < nx; i++) { const x = Math.min(E[2], E[0] + i * cell); let h = HIL.demH(x, z); if (h < 0.6) h = HIL.shoreY(x, z, h); hh[j * nx + i] = h; } if ((j & 31) === 31) yield 0.2 * j / nz; }
     const H2 = (i, j) => hh[clamp(j, 0, nz - 1) * nx + clamp(i, 0, nx - 1)];
     for (let pj = 0; pj < nz - 1; pj += PN) { for (let pi = 0; pi < nx - 1; pi += PN) { const w = Math.min(PN, nx - 1 - pi) + 1, d = Math.min(PN, nz - 1 - pj) + 1, edge = pi === 0 || pj === 0 || pi + PN >= nx - 1 || pj + PN >= nz - 1, pos = new Float32Array(w * d * 3), nrm = new Float32Array(w * d * 3), idx = new Uint16Array((w - 1) * (d - 1) * 6); let y0 = 1e9, y1 = -1e9, k = 0;
         for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const gi = pi + i, gj = pj + j, o = (j * w + i) * 3; let y = H2(gi, gj); if (edge && (gi === 0 || gj === 0 || gi === nx - 1 || gj === nz - 1)) y -= 90; pos[o] = Math.min(E[2], E[0] + gi * cell); pos[o + 1] = y; pos[o + 2] = Math.min(E[3], E[1] + gj * cell);

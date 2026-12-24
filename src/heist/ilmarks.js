@@ -235,6 +235,40 @@
   for (const [x, z, k, q] of [[-10180, -7978, 7, 1.2], [-10172, -7990, 7, 1.5], [-10160, -7984, 7, 1.1], [-10150, -7998, 7, 1.4], [-10131, -8003, 7, 1.6], [-10118, -7992, 7, 1.2], [-10108, -8006, 7, 1.5], [-10096, -7990, 7, 1.3], [-10072, -7988, 7, 1.4], [-10062, -8002, 7, 1.6], [-10052, -7992, 7, 1.2], [-10028, -7990, 7, 1.5], [-10320, -7978, 7, 1.3], [-10305, -7988, 7, 1.5], [-10262, -7988, 7, 1.4], [-10246, -7995, 7, 1.2], [-10214, -8000, 7, 1.6], [-10200, -7990, 7, 1.2]]) HIL.plant.push([x, z, k, q]);
   // the sandy rise on the south bank from which the station is photographed: open ground in the satellite picture
   HIL.clear.push({ x: -10137, z: -7681, r: 16 }, { x: -10137, z: -7681, fx: -0.36, fz: -0.933, len: 215, w: 0.4 });
+  /* ================================================================ swimming pools: the public and hotel ones of the map data (il_poi.ilp), each in its own outline and place:
+     blue water, a white coping, a paved rim, a few loungers. The ground round them is levelled, the water cannot be walked on */
+  let PO = null, PG = null; const DK = 2.6;
+  function pools() {
+    if (PO) return PO; const A = HIL.D.poi && HIL.D.poi.A; if (!A) return []; PO = []; PG = new Map(); if (!A.pool_n) return PO; let o = 0;
+    for (let i = 0; i < A.pool_n.length; i++) {
+      const n = A.pool_n[i], P = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, y = 0, ar = 0; for (let k = 0; k < n; k++, o++) { const x = A.pool_v[o * 2], z = A.pool_v[o * 2 + 1]; P.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y += HIL.demH(x, z) / n; }
+      for (let k = 0; k < n; k++) { const a = P[k], b = P[(k + 1) % n]; ar += ((a[0] - x0) * (b[1] - z0) - (b[0] - x0) * (a[1] - z0)) / 2; } const p = { P, x0, x1, z0, z1, y, ar: Math.abs(ar), i }; PO.push(p);
+      for (let a = Math.floor((x0 - 13) / 64); a <= Math.floor((x1 + 13) / 64); a++) for (let b = Math.floor((z0 - 13) / 64); b <= Math.floor((z1 + 13) / 64); b++) { const k = a * 100000 + b; let l = PG.get(k); if (!l) PG.set(k, l = []); l.push(p); }
+      const at = [(x0 + x1) / 2, (z0 + z1) / 2]; HIL.clear.push({ x: at[0], z: at[1], r: hyp(x1 - x0, z1 - z0) / 2 + 2 }); MK.SITES['pool' + i] = { at, r: p.ar > 300 ? 700 : 420, build: grp => buildPool(p, grp) };
+    } return PO;
+  }
+  // metres from the edge of a pool (0 = in it)
+  function away(p, x, z) { const P = p.P, n = P.length; let inn = false, m = 1e9; for (let i = 0, j = n - 1; i < n; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) inn = !inn; const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); m = Math.min(m, hyp(a[0] + dx * t - x, a[1] + dz * t - z)); } return inn ? 0 : m; }
+  const near = (x, z, f) => { if (!PO && !pools().length) return; const l = PG && PG.get(Math.floor(x / 64) * 100000 + Math.floor(z / 64)); if (l) for (const p of l) if (x > p.x0 - 12 && x < p.x1 + 12 && z > p.z0 - 12 && z < p.z1 + 12) { const r = f(p, away(p, x, z)); if (r !== undefined) return r; } };
+  MK.pools = pools; MK.pool = (x, z) => near(x, z, (p, d) => d === 0 ? true : undefined) === true;
+  { const land0 = MK.land, deck0 = MK.deck;
+    MK.land = (x, z, y) => { const r = near(x, z, (p, d) => d < DK + 1.6 ? p.y - 0.3 : d < DK + 9 ? lerp(p.y - 0.3, y, (q => q * q * (3 - 2 * q))((d - DK - 1.6) / 7.4)) : undefined); return r === undefined ? land0(x, z, y) : r; };
+    MK.deck = (x, z, y) => { const r = near(x, z, (p, d) => d > 0 && d <= DK && !(Math.abs(y - p.y) > 3) ? p.y + 0.02 : undefined); return r === undefined ? deck0(x, z, y) : r; }; }
+  function buildPool(p, grp) {
+    const g = K.geo(), P = p.P, n = P.length, y = p.y, rn = k => { const v = Math.sin((k + p.i * 17) * 91.7) * 43758.5453; return v - Math.floor(v); };
+    // the outline moved out by d metres (its points run so that the outer side of an edge (dx, dz) is (dz, -dx))
+    const N = P.map((q, k) => { const a = P[(k + n - 1) % n], b = P[(k + 1) % n], l1 = hyp(q[0] - a[0], q[1] - a[1]) || 1, l2 = hyp(b[0] - q[0], b[1] - q[1]) || 1, u = [(q[1] - a[1]) / l1, -(q[0] - a[0]) / l1], v = [(b[1] - q[1]) / l2, -(b[0] - q[0]) / l2], w = Math.max(0.35, 1 + u[0] * v[0] + u[1] * v[1]); return [(u[0] + v[0]) / w, (u[1] + v[1]) / w]; });
+    const ring = (d, h) => P.map((q, k) => [q[0] + N[k][0] * d, h, q[1] + N[k][1] * d]), band = (A, B) => { for (let k = 0; k < n; k++) { const j = (k + 1) % n; g.quad(A[k], A[j], B[j], B[k]); } };
+    const a0 = ring(0, y - 0.15), a1 = ring(0, y + 0.05), a2 = ring(0.38, y + 0.05), a3 = ring(0.38, y), a4 = ring(DK, y), a5 = ring(DK, y - 0.9);
+    g.col('#bfe3ea').rm(0.3, 0); band(a1, a0); g.col('#efece4').rm(0.6, 0); band(a2, a1); band(a3, a2); g.col('#c9bda9').rm(0.85, 0); band(a4, a3); g.col('#a99d8b').rm(0.9, 0); band(a5, a4);
+    g.col('#2fb4d0').rm(0.05, 0, 0.3, 1); const F = T.ShapeUtils.triangulateShape(P.map(q => new T.Vector2(q[0], q[1])), []); for (const f of F) { const [a, b, c] = f.map(k => a0[k]), up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); if (up > 0) g.tri(a, b, c); else g.tri(a, c, b); }
+    // lane lines on the floor of the long rectangular ones
+    let best = 0; for (let k = 1; k < n; k++) if (hyp(P[(k + 1) % n][0] - P[k][0], P[(k + 1) % n][1] - P[k][1]) > hyp(P[(best + 1) % n][0] - P[best][0], P[(best + 1) % n][1] - P[best][1])) best = k;
+    const A = P[best], B = P[(best + 1) % n], L = hyp(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, W = p.ar / L; if (L > 19 && L < 56 && W > 7 && n < 8) { g.col('#15648c').rm(0.1, 0, 0.12, 1); const m = Math.round(W / 2.4); for (let k = 0; k < m; k++) { const s = (k + 0.5) / m * W, ox = A[0] - uz * s, oz = A[1] + ux * s, q = (t, e) => [ox + ux * t - uz * e, y - 0.145, oz + uz * t + ux * e]; g.quad(q(1.6, 0.11), q(L - 1.6, 0.11), q(L - 1.6, -0.11), q(1.6, -0.11)); } }
+    // loungers along the longer sides
+    if (p.ar > 90) { let c = 0; for (let k = 0; k < n && c < 26; k++) { const a = P[k], b = P[(k + 1) % n], l = hyp(b[0] - a[0], b[1] - a[1]); if (l < 5) continue; const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; for (let s = 1.6; s < l - 1.2 && c < 26; s += 1.55) { if (rn(k * 31 + s * 7) < 0.45) continue; c++; const bl = rn(s * 3 + k) < 0.5; g.push().tr(a[0] + dx * s + dz * 1.5, y, a[1] + dz * s - dx * 1.5).ry(Math.atan2(dz, -dx) + (rn(s) - 0.5) * 0.12); g.col('#f1efe9').rm(0.5, 0).box(0, 0.12, -0.3, 0.62, 0.2, 1.25).col(bl ? '#2f7fb0' : '#e9e4d8').rm(0.9, 0).box(0, 0.32, -0.3, 0.56, 0.05, 1.2); g.push().tr(0, 0.32, 0.3).rx(-0.7).col('#f1efe9').rm(0.5, 0).box(0, 0, 0.33, 0.62, 0.05, 0.66).col(bl ? '#2f7fb0' : '#e9e4d8').box(0, 0.05, 0.33, 0.56, 0.05, 0.62).pop(); g.pop(); } } }
+    const m = add(grp, g, 0.04); m.receiveShadow = true; m.castShadow = false;
+  }
   // chimneys and halls that lie outside the regions with footprints still stop a walker
   for (const [x, z, a, b] of [[-10398, -8692, 13, 13], [-10361, -8892, 12, 12], [-10223, -8648, 38, 74]]) HIL.extra.push({ x0: x - a, x1: x + a, z0: z - b, z1: z + b, y0: -5, y1: 60 });
 })();

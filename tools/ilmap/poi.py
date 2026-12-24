@@ -5,7 +5,7 @@ Names of real businesses are not kept: only what kind of place stands where.
 """
 import sys, os, json, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import numpy as np
+import numpy as np, shapely
 import geo, dem, pack
 from regions import REGIONS, region_of
 
@@ -54,6 +54,13 @@ def run(work, out):
     for k, nm in ((0, 'signals'), (1, 'bus'), (2, 'view'), (3, 'art'), (4, 'lamps'), (5, 'pylons'), (6, 'cross'), (7, 'bench')):
         a = np.asarray(kinds[k], dtype=np.float64).reshape(-1, 3); arrays[nm] = ('f32', a[:, :2].ravel()); arrays[nm + '_n'] = ('u16', a[:, 2])
     arrays['trees'] = ('f32', np.asarray(trees, dtype=np.float64).ravel()); sh = np.asarray(shops, dtype=np.float64).reshape(-1, 3); arrays['shops'] = ('f32', sh[:, :2].ravel()); arrays['shops_k'] = ('u8', sh[:, 2])
+    # swimming pools of 60 m2 and more inside the regions (the public and hotel pools; private ones are left out): their outlines
+    wt = geo.table('water', columns=['class', 'geometry', 'bbox']); pv = []; pn = []; pools = 0
+    for c, g in zip(wt.column('class').to_pylist(), geo.project(geo.geoms(wt))):
+        if c != 'swimming_pool' or g.geom_type != 'Polygon' or g.area < 60 or not region_of(g.centroid.x, g.centroid.y): continue
+        q = shapely.geometry.polygon.orient(g.simplify(0.25), 1.0); c_ = np.asarray(q.exterior.coords)[:-1]
+        if 3 <= len(c_) < 250: pn.append(len(c_)); pv.append(c_); pools += 1
+    arrays['pool_v'] = ('f32', np.concatenate(pv).ravel()); arrays['pool_n'] = ('u8', pn); print('swimming pools', pools)
     size = pack.write(os.path.join(out, 'il_poi.ilp'), {'v': 1, 'names': names, 'shop_kinds': ['fuel', 'food', 'cafe', 'grocery', 'garage', 'bar', 'hotel', 'pharmacy', 'school']}, arrays)
     print('il_poi.ilp %.2f MB:' % (size / 1e6), {k: v[1].__len__() // (2 if v[0] == 'f32' else 1) for k, v in arrays.items() if not k.endswith('_n') and not k.endswith('_k')})
     spots = {}

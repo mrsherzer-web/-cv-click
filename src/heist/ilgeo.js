@@ -292,7 +292,7 @@
       const x = (i + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 12))) * step, z = (j + (grid ? 0.5 : 0.15 + 0.7 * rnd(i, j, 13))) * step; if (x < ox || x >= ox + size || z < oz || z >= oz + size) continue;
       if (HIL.roadAt(x, z, NaN, 2.2, false) || HIL.roofAt(x, z) === HIL.roofAt(x, z) || (HIL.clear.length && HIL.keepOut(x, z))) continue;
       const lc = HIL.landAt(x, z); if (lc !== lc0 && (lc >= 7 && lc !== 11 && lc !== 14)) continue; const t = rnd(i, j, 14); let kind = 2, sc = 1;
-      if (lc0 === 4) { kind = reg === 'hadera' || reg === 'pardes' ? (t < 0.75 ? 5 : 0) : (t < 0.68 ? 0 : t < 0.8 ? 1 : 2); sc = 0.8 + 0.5 * rnd(i, j, 15); }
+      if (lc0 === 4) { kind = reg === 'hadera' || reg === 'olga' || reg === 'pardes' ? (t < 0.75 ? 5 : 0) : (t < 0.68 ? 0 : t < 0.8 ? 1 : 2); sc = 0.8 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 3) { kind = t < 0.45 ? 7 : t < 0.8 ? 2 : 0; sc = 0.6 + 0.5 * rnd(i, j, 15); }
       else if (lc0 === 5) { kind = hills ? 3 : 4; sc = 0.85 + 0.25 * rnd(i, j, 15); }
       else if (lc0 === 6) { kind = hills ? (t < 0.3 ? 0 : t < 0.48 ? 1 : t < 0.64 ? 3 : t < 0.76 ? 4 : t < 0.9 ? 2 : 6) : (t < 0.24 ? 1 : t < 0.4 ? 4 : t < 0.56 ? 3 : t < 0.7 ? 0 : t < 0.82 ? 6 : 2); sc = 0.75 + 0.4 * rnd(i, j, 15); }
