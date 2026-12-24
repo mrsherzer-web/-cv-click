@@ -27,8 +27,11 @@ ROAD = {'motorway': ('#e8743b', 9), 'trunk': ('#f09a4a', 8), 'primary': ('#f5c15
 LAND = {'forest': '#a9cf9a', 'wood': '#a9cf9a', 'scrub': '#c9dca8', 'grassland': '#d6e8b8', 'farmland': '#ece6c8', 'meadow': '#dcebbd', 'orchard': '#c3e0a4', 'vineyard': '#c3e0a4', 'park': '#c4ecb8', 'pitch': '#9fdcb0', 'residential': '#e4e0da',
         'industrial': '#e2d3e2', 'commercial': '#f0d9d9', 'retail': '#f0d9d9', 'school': '#f2efc2', 'cemetery': '#b8d4b8', 'nature_reserve': None, 'construction': '#d6d0b8', 'military': '#f0c8c8', 'quarry': '#c8c8c8', 'beach': '#f7e9b0', 'sand': '#f7e9b0'}
 
-def draw(out, box, mpp=4.0, labels=True, marks=()):
-    x0, z0, x1, z1 = geo.box_game(*box)
+def draw(out, box, mpp=4.0, labels=True, marks=(), gbox=None, bar=True, fs=None):
+    """box: lon0, lat0, lon1, lat1.  gbox (x0, z0, x1, z1 in the game's frame) draws exactly that frame instead; out None returns the picture"""
+    if gbox is not None:
+        x0, z0, x1, z1 = gbox; lo, la = geo.to_lonlat(np.array([x0, x1, x0, x1], float), np.array([z0, z0, z1, z1], float)); box = (float(min(lo)) - 0.002, float(min(la)) - 0.002, float(max(lo)) + 0.002, float(max(la)) + 0.002)
+    else: x0, z0, x1, z1 = geo.box_game(*box)
     W, H = int((x1 - x0) / mpp), int((z1 - z0) / mpp)
     im = Image.new('RGB', (W, H), '#f4f1ea'); d = ImageDraw.Draw(im, 'RGBA')
     P = lambda c: [((x - x0) / mpp, (z - z0) / mpp) for x, z in c]
@@ -60,7 +63,7 @@ def draw(out, box, mpp=4.0, labels=True, marks=()):
                 if w >= 2: d.line(P(g.coords), fill='#8a8a8a', width=px + 2)
             else: d.line(P(g.coords), fill=col, width=px)
     if labels:
-        f = font(max(9, int(34 / mpp))); seen = {}
+        f = font(fs or max(9, int(34 / mpp))); seen = {}
         for i in order:
             r = rows[i]; n = geo.name_of(r['names'])
             if not n or r['class'] in ('footway', 'path', 'steps', 'track'): continue
@@ -70,7 +73,7 @@ def draw(out, box, mpp=4.0, labels=True, marks=()):
             if key in seen and math.hypot(seen[key][0] - m.x, seen[key][1] - m.y) < 260: continue
             seen[key] = (m.x, m.y); q = P([(m.x, m.y)])[0]
             d.text((q[0] + 3, q[1] - 5), bidi(n), fill='#1c1c1c', font=f, stroke_width=2, stroke_fill='#ffffff')
-        t = geo.table('infrastructure', columns=['names', 'class', 'subtype', 'geometry', 'bbox'], box=box); gs2 = geo.project(geo.geoms(t)); f2 = font(max(10, int(40 / mpp)))
+        t = geo.table('infrastructure', columns=['names', 'class', 'subtype', 'geometry', 'bbox'], box=box); gs2 = geo.project(geo.geoms(t)); f2 = font(int(fs * 1.15) if fs else max(10, int(40 / mpp)))
         for g, r in zip(gs2, t.to_pylist()):
             if r['class'] in ('viewpoint', 'traffic_signals') and g.geom_type == 'Point':
                 q = P([(g.x, g.y)])[0]
@@ -81,7 +84,8 @@ def draw(out, box, mpp=4.0, labels=True, marks=()):
     for (lon, lat, text, col) in marks:
         x, z = geo.to_game(lon, lat); q = P([(float(x), float(z))])[0]; d.ellipse((q[0] - 6, q[1] - 6, q[0] + 6, q[1] + 6), outline=col, width=3); d.text((q[0] + 8, q[1] + 2), bidi(text), fill=col, font=font(max(11, int(44 / mpp))), stroke_width=2, stroke_fill='#ffffff')
     # scale bar, north
-    bar = 500 if (x1 - x0) > 3000 else 100; d.rectangle((20, H - 30, 20 + bar / mpp, H - 24), fill='#000000'); d.text((20, H - 50), '%d m' % bar, fill='#000000', font=font(14)); d.text((W - 40, 12), 'N', fill='#000000', font=font(20)); d.line((W - 33, 60, W - 33, 36), fill='#000000', width=2); d.polygon([(W - 33, 30), (W - 38, 42), (W - 28, 42)], fill='#000000')
+    if bar: bar = 500 if (x1 - x0) > 3000 else 100; d.rectangle((20, H - 30, 20 + bar / mpp, H - 24), fill='#000000'); d.text((20, H - 50), '%d m' % bar, fill='#000000', font=font(14)); d.text((W - 40, 12), 'N', fill='#000000', font=font(20)); d.line((W - 33, 60, W - 33, 36), fill='#000000', width=2); d.polygon([(W - 33, 30), (W - 38, 42), (W - 28, 42)], fill='#000000')
+    if out is None: return im
     im.save(out); return W, H
 
 if __name__ == '__main__':
