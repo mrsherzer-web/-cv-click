@@ -324,7 +324,7 @@
       const cops = ambN++ % 3 === 2; P = this.pack({ label: cops ? undefined : t('c7_c_amb'), vmax: cops ? 34 : 37, tough: 0.75, fire: cops ? 0.5 : 0.7, retry: false }); if (!P || !P.add) { P = null; ambT = 60; return; }
       P.stars = cops ? 4 : 3; amb = { cops, max: cops ? 2 : 3, sp: 0, spT: 0, kills: 0, far: 0, t: 0 }; const crew = crewOf(drv);
       G = this.guns({ driver: drv, seats: [{ id: crew[1], dmg: 11, rate: 0.12, sfx: 'gunRifle' }, { id: crew[2], dmg: 46, rate: 0.7, wide: 0.02, sfx: 'gunSniper' }], limit: 30, targets: () => (P ? P.list() : []), onKill: (p, by) => { if (!P) return; P.kill(p); if (amb) amb.kills++; if (by) this.say(by, 'c7_1_k1', { bark: true }); } });
-      this.toast(cops ? 'c7_t_cops' : 'c7_t_amb', '#ff6b5c'); this.sfx('alarm'); this.music('st_chase', 1.2); this.tip7('c7_t_gun', 6); bkey = '';
+      this.toast(cops ? 'c7_t_cops' : 'c7_t_amb', '#ff6b5c'); this.alarm7(0.6, 3.1); this.music('st_chase', 1.2); this.tip7('c7_t_gun', 6); bkey = '';
     };
     const ambEnd = win => {
       const a = amb; amb = null; try { if (G) G.end(); } catch (e) {} G = null; this.chaseOff(); P = null; bkey = ''; ambT = 110 + Math.random() * 60; this.music('st_drive', 1.5); if (win === null || !a) return;

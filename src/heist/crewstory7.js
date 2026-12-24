@@ -142,6 +142,11 @@
     at(sec, fn) { const j = { t: this.clockT + Math.max(0, sec), fn, run: this.run }; this.jobs.push(j); return j; },
     k(sec) { return this.T.fast ? sec * 0.15 : sec; },
     sfx(name, o) { if (window.HAudio) { try { HAudio.sfx(name, o); } catch (e) {} } },
+    // HAudio's alarm is a state, not a one-shot: once it starts it sounds until something stops it (it used to follow the player out of its
+    // scene, into the next steps). A scene's alarm says that things went loud: it lasts `sec` seconds on the story's own clock (a skipped
+    // cut-scene does not cancel it), softer over its last moments, and it never outlives its step: leave() stops it
+    alarm7(level, sec) { const L = level == null ? 0.5 : level; this.sfx('alarm', { level: L }); this.alarmS = { end: this.clockT + (sec || 6), L, dim: false }; },
+    alarmOff7() { this.alarmS = null; this.sfx('alarmStop'); },
     music(track, i) { if (!window.HAudio) return; try { if (track !== undefined) HAudio.music(track && HAudio.tracks && HAudio.tracks.indexOf(track) < 0 ? 'drive' : track); if (i !== undefined) HAudio.musicIntensity(i); } catch (e) {} },
     amb(level, o) { if (window.HAudio && HAudio.ambience) { try { HAudio.ambience(level, o || {}); } catch (e) {} } },
     loop(name, o) { if (!window.HAudio || !HAudio.loop) return null; try { const h = HAudio.loop(name, o); if (h) this.loops.push(h); return h; } catch (e) { return null; } },
@@ -210,7 +215,7 @@
       if (window.HRide && HRide.active) { try { HRide.close(); } catch (e) { console.error(e); } }
       this.chase = null; this.walk = null; this.sticks = false; this.sceneTick = null; this.camFn = null; this.skipFn = null;
       this.clearProps(); this.btns(null); this.choiceOff(); this.barHide(); this.chipClear(); this.tipLine(''); this.phone(null); this.ping(null); this.reticle(false); this.labelsOff(); this.winFn = null; this.info = null; this.moves = [];
-      this.loopsOff(); this.lookOn(false); this.bw(false); this.cine(false); this.clearHud();
+      this.loopsOff(); this.alarmOff7(); this.lookOn(false); this.bw(false); this.cine(false); this.clearHud();
       try { if (window.HLAKit && HLAKit.sayClear) HLAKit.sayClear(); } catch (e) {}
       if (this.roomI && this.H && this.H.interior === this.roomI) this.black();
       this.roomI = null;
@@ -276,6 +281,7 @@
       if (this.jobs.length) {
         const due = this.jobs.filter(j => j.t <= this.clockT); if (due.length) { this.jobs = this.jobs.filter(j => j.t > this.clockT); for (const j of due) if (j.run === this.run) { try { j.fn(); } catch (e) { console.error(e); } } }
       }
+      { const a = this.alarmS; if (a) { const left = a.end - this.clockT; if (left <= 0) this.alarmOff7(); else if (left < 1.6 && !a.dim) { a.dim = true; this.sfx('alarm', { level: a.L * 0.4 }); } } }
       if (this.T.bot || this.T.fast) this.syncT();
     },
     setQuality(q) { for (const k of ['HLAKit', 'HLA', 'HRide']) { const M = window[k]; if (M && M.setQuality && (k !== 'HRide' || M.active)) { try { M.setQuality(q); } catch (e) { console.error(e); } } } },

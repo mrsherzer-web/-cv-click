@@ -267,7 +267,7 @@
     const breach = () => {
       A.sp.set('gate', false); A.hide('gate', true); try { A.sp.set('ram', true); } catch (e) {} if (ram) ram.group.visible = true;
       try { A.fx.explosion(0, 1.4, 39.4, { r: 6, scorch: true }); A.fx.burst('debris', 0, 1.6, 39, { n: 34, speed: 10 }); A.fx.burst('dust', 0, 1, 38, { n: 40, speed: 6, spread: 1.2 }); } catch (e) {}
-      this.sfx('explBig'); this.sfx('crash'); this.sfx('alarm', { vol: 0.3 }); if (this.trauma) this.trauma(0.7); fallG(gd[2]); fallG(gd[3]); this.toast('c8_t_breach', '#ff8a7a');
+      this.sfx('explBig'); this.sfx('crash'); this.alarm7(0.4, 14); if (this.trauma) this.trauma(0.7); fallG(gd[2]); fallG(gd[3]); this.toast('c8_t_breach', '#ff8a7a');
     };
     // the fight: Victor behind the terrace wall, two waves; then the walk to the car under a third
     const fight = () => {
