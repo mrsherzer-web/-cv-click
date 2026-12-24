@@ -26,7 +26,7 @@
      at = a point on a mapped road (where a drive ends); lot = ground beside it with no building in the data (an invented house or
      business stands there); spot = the place itself. Mitzpe Dor is a mapped viewpoint; the Couch Spot is a provisional point. */
   const PL = {
-    home: { n: 'c8_p_home', at: [10179.9, -10600.0], lot: [10182, -10620] },            // Gefen's (invented) house, off HaMorag street
+    home: { n: 'c8_p_home', at: [10179.9, -10600.0], lot: [10182, -10620] },            // the (invented) house of Gefen's parents, off HaMorag street
     dor: { n: 'c8_p_dor', at: [10556.2, -10461.2], spot: [10474.5, -10394.7] },           // Mitzpe Dor: park on HaAsif, the path leads up
     sapa: { n: 'c8_p_sapa', at: [9590.5, -9925.7], spot: [9573, -9917] },                 // the Couch Spot (PROVISIONAL: no public map carries it; a level place in the mapped forest, by a mapped dirt track off the road under HaShedema)
     gate: { n: 'c8_p_katzir', at: [10740, -10345] },                                      // Katzir's roundabout

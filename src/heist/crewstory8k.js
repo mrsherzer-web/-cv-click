@@ -1,4 +1,4 @@
-/* HCrewStory8 (src/heist/crewstory8k.js) - mission 4 "Like Old Times": the drive through the streets of Katzir to Gefen's house, free time
+/* HCrewStory8 (src/heist/crewstory8k.js) - mission 4 "Like Old Times": the drive through the streets of Katzir to the house of Gefen's parents, free time
    without a limit (the house saves the game and changes his clothes), the evening at Mitzpe Dor; and what later parts use as well: the
    modelled props (assets/il/il_props.ilp, own work: tools/ilprops), the story's own places on the map, the car radio of this country.
 
@@ -14,7 +14,7 @@
     c8_b_out: ['לצאת מהרכב', 'Get out'], c8_b_in: ['להיכנס לרכב', 'Get in'], c8_cp_home: ['זמן חופשי בקציר', 'Free time in Katzir'], c8_n_neigh: ['שכן', 'Neighbour'],
     c8_p_shdema: ['רחוב השדמה', 'HaShedema Street'], c8_p_entry: ['הכניסה לקציר', 'The entrance to Katzir'],
     c8_o4: ['משימה 4 · כמו פעם', 'Mission 4 · Like Old Times'],
-    c8_o4a: ['לנהוג לבית של גפן', "Drive to Gefen's house"],
+    c8_o4a: ['לנהוג לבית ההורים של גפן', "Drive to Gefen's parents' house"],
     c8_o4b: ['זמן חופשי בקציר: להסתובב, להיכנס הביתה, לשמור, להחליף בגדים', 'Free time in Katzir: wander, go home, save, change clothes'],
     c8_o4c: ['כשרוצים להתחיל את הערב: לעלות למצפה דור', 'To start the evening: go up to Mitzpe Dor'],
     c8_o4d: ['לקחת כיסא מהטנדר', 'Take a chair from the pickup'], c8_o4e: ['להניח את הכיסא במקום המסומן', 'Put the chair down at the mark'],
@@ -29,14 +29,14 @@
     c8_b_sit: ['[E] — לשבת', '[E] — Sit down'], c8_b_sitT: ['לשבת', 'Sit down'], c8_b_sip: ['לשתות קפה', 'Drink coffee'], c8_b_read: ['לפתוח את ההודעה', 'Open the message'], c8_b_pocket: ['להכניס לכיס', 'Put it away'],
     c8_4_q: ['להתחיל את הערב במצפה דור?', 'Start the evening at Mitzpe Dor?'], c8_4_qs: ['כל החבורה עולה לשם לשקיעה. הזמן החופשי בקציר נגמר כאן, וההתקדמות נשמרת.', 'The whole crew goes up there for the sunset. The free time in Katzir ends here, and your progress is saved.'],
     c8_4_yes: ['לשקיעה', 'To the sunset'], c8_4_no: ['עוד קצת זמן', 'A little longer'],
-    c8_hm_t: ['הבית של גפן', "Gefen's house"], c8_hm_save: ['לשמור את המשחק', 'Save the game'], c8_hm_wear: ['להחליף בגדים', 'Change clothes'], c8_hm_eve: ['לצאת למצפה דור: הערב מתחיל', 'Leave for Mitzpe Dor: the evening starts'],
+    c8_hm_t: ['בית ההורים של גפן', "Gefen's parents' house"], c8_hm_save: ['לשמור את המשחק', 'Save the game'], c8_hm_wear: ['להחליף בגדים', 'Change clothes'], c8_hm_eve: ['לצאת למצפה דור: הערב מתחיל', 'Leave for Mitzpe Dor: the evening starts'],
     c8_hm_day: ['הבגדים המקוריים', 'The original clothes'], c8_hm_navy: ['חליפת טרנינג כחולה', 'Navy tracksuit'], c8_hm_olive: ['חליפת טרנינג ירוקה', 'Olive tracksuit'], c8_hm_robe: ['חלוק. בבית מותר', 'Bathrobe. At home you may'], c8_hm_sh: ['משקפי שמש', 'Sunglasses'], c8_hm_note: ['החלוק נשאר לזמן החופשי. למשימות גפן יוצא לבוש.', 'The bathrobe is for free time. Gefen gets dressed for a mission.'],
     c8_hm_on: ['להוריד', 'Take off'], c8_t_saved: ['המשחק נשמר', 'Game saved'], c8_m_t: ['מפת ישראל', 'MAP OF ISRAEL'], c8_t_wet: ['המים עמוקים מדי. צריך לעקוף', 'The water is too deep. Go around'], c8_t_home: ['קציר · זמן חופשי, בלי מגבלה', 'Katzir · free time, no limit'],
     c8_r_a: ['רדיו הרכס 98.4', 'Ridge Radio 98.4'], c8_r_b: ['קול הוואדי 101', 'Voice of the Wadi 101'], c8_r_c: ['גלי לילה 88', 'Night Waves 88'], c8_r_d: ['כביש פתוח 105', 'Open Road 105'], c8_r_off: ['הרדיו כבוי', 'Radio off'],
     // bridge lines (between the scenes of the script, while the player drives or walks)
     c8_4_a1: ['קציר. לפה תמיד חוזרים.', 'Katzir. You always come back here.'], c8_4_a2: ['תריחו את זה. אורנים ואבק.', 'Smell that. Pines and dust.'], c8_4_a3: ['הידיים זוכרות לבד איפה לפנות.', 'My hands remember the turns on their own.'],
     c8_4_a4: ['אני קופץ להגיד שלום בבית. בשקיעה כולם במצפה.', 'Popping home to say hello. Sunset, everyone at the lookout.'], c8_4_a5: ['הפק״ל עליי!', "The coffee kit's on me!"], c8_4_a6: ['כיסאות עליי ועל ארז.', 'Chairs are on me and Erez.'],
-    c8_4_a7: ['לך תגיד שלום לבית, אחי. ניפגש למעלה.', 'Go say hello to the house, bro. Meet you up there.'], c8_4_nb: ['גפן? וואלה, חזרת הביתה!', "Gefen? Walla, you're back home!"],
+    c8_4_a7: ['לך תגיד שלום להורים, אחי. ניפגש למעלה.', 'Go say hello to your parents, bro. Meet you up there.'], c8_4_nb: ['גפן? וואלה, חזרת הביתה!', "Gefen? Walla, you're back home!"],
     c8_4_b1: ['פק״ל קפה, חברים. כמו פעם.', 'Coffee kit, guys. Like old times.'], c8_4_b2: ['ארז, תפוס את הצד השני.', 'Erez, grab the other end.'], c8_4_b3: ['אני תופס, אתה מדבר.', "I'm grabbing. You're talking."],
     c8_4_b4: ['תראו איזה שמיים.', 'Look at that sky.'], c8_4_b5: ['שמיים כאלה אין בהוליווד.', "Hollywood hasn't got a sky like that."], c8_4_b6: ['חנה כמו גדול.', 'Parked like a champion.']
   });
@@ -77,7 +77,7 @@
   };
   const pad = S.padG8 = (g, x, z, ry, w, d, tx, o) => { const m = S.pad8(x, z, ry, w, d, tx, Object.assign({ parent: g }, o)); m.userData.c7 = false; m.userData.pad = true; return m; };
 
-  /* ---- Gefen's house: an invented one, on a plot the map data leaves empty. The car stands in front of the wing with the door */
+  /* ---- the house of Gefen's parents, where Gefen grew up: an invented one, on a plot the map data leaves empty. The car stands in front of the wing with the door */
   const HX = 10182, HZ = -10623, HY = 388.8, DOOR = [HX + 5.3, HZ + 4.5], DRV = { x: HX + 6.8, z: HZ + 10.4, h: PI };
   S.HOME8 = { x: HX, y: HY, z: HZ, door: DOOR, drive: DRV };
   HIL.extra.push(

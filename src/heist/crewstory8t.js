@@ -39,7 +39,7 @@
     // the cars of home (the script's names; the shapes are the game's own)
     c8_v_corolla: ['טויוטה קורולה 2011', 'Toyota Corolla 2011'], c8_v_niro: ['קיה נירו של יואב', "Yoav's Kia Niro"], c8_v_ford: ['טנדר פורד של עידו', "Ido's Ford pickup"], c8_v_mazda: ['מאזדה 3', 'Mazda 3'], c8_v_bike: ['אופנוע כביש', 'Road motorcycle'], c8_v_jeep: ['רכב שטח', 'Off-road 4x4'],
     // places
-    c8_p_home: ['הבית של גפן', "Gefen's house"], c8_p_dor: ['מצפה דור', 'Mitzpe Dor'], c8_p_sapa: ['ספוט ספה', 'Spot Sapa'], c8_p_katzir: ['קציר', 'Katzir'], c8_p_ara: ['הפנייה לקציר', 'The Katzir turn-off'], c8_p_air: ['נתב״ג', 'Ben Gurion Airport'],
+    c8_p_home: ['בית ההורים של גפן', "Gefen's parents' house"], c8_p_dor: ['מצפה דור', 'Mitzpe Dor'], c8_p_sapa: ['ספוט ספה', 'Spot Sapa'], c8_p_katzir: ['קציר', 'Katzir'], c8_p_ara: ['הפנייה לקציר', 'The Katzir turn-off'], c8_p_air: ['נתב״ג', 'Ben Gurion Airport'],
     c8_p_ind: ['אזור התעשייה, חדרה', 'The industrial zone, Hadera'], c8_p_hadera: ['חדרה', 'Hadera'], c8_p_club: ['המועדון של קסטל', "Castel's club"], c8_p_tlv: ['תל אביב', 'Tel Aviv'], c8_p_pardes: ['פרדס חנה', 'Pardes Hanna'], c8_p_magal: ['קיבוץ מגל', 'Kibbutz Magal'],
 
     /* ---- the offer */

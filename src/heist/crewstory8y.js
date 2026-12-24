@@ -22,7 +22,7 @@
     c8_7_h1: ['בוא, שמרנו לך את האמצע.', 'Come on, we saved you the middle.'], c8_7_i1: ['הקפה של דולב. הפעם עם סוכר, בדקתי.', "Dolev's coffee. With sugar this time, I checked."],
     // what the ending opens
     c8_e_s: ['מה נפתח עכשיו', 'What opens now'], c8_e_r1: ['עולם פתוח', 'Open world'], c8_e_r1v: ['ישראל · קציר, חדרה, פרדס חנה, מגל, תל אביב, נתב״ג', 'Israel · Katzir, Hadera, Pardes Hanna, Magal, Tel Aviv, Ben Gurion'],
-    c8_e_r2: ['נקודת שמירה', 'Save point'], c8_e_r2v: ['הבית של גפן, קציר', "Gefen's house, Katzir"], c8_e_r3: ['רכבים בארץ', 'Vehicles in Israel'], c8_e_r3v: ['{n} · מחליפים בבית ובנתב״ג', '{n} · changed at home and at Ben Gurion'],
+    c8_e_r2: ['נקודת שמירה', 'Save point'], c8_e_r2v: ['בית ההורים של גפן, קציר', "Gefen's parents' house, Katzir"], c8_e_r3: ['רכבים בארץ', 'Vehicles in Israel'], c8_e_r3v: ['{n} · מחליפים בבית ובנתב״ג', '{n} · changed at home and at Ben Gurion'],
     c8_e_r4: ['משטרה', 'Police'], c8_e_r4v: ['ניידות ומבוקשות, עד 5 כוכבים', 'Patrol cars and a wanted level, up to 5 stars'], c8_e_r5: ['אנשי קשר', 'Contacts'], c8_e_r5v: ['{n} משימות צד', '{n} side jobs'],
     c8_e_r6: ['לשבת עם החבורה', 'Sit with the crew'], c8_e_r6v: ['מצפה דור · ספוט ספה', 'Mitzpe Dor · Spot Sapa'], c8_e_r7: ['טיסה חזרה', 'Flight back'], c8_e_r7v: ['לוס אנג׳לס, מנתב״ג', 'Los Angeles, from Ben Gurion'],
     c8_e_r8: ['הארנק, משותף לשתי המדינות', 'The wallet, shared by both countries'], c8_e_r8v: ['{c} · נשמר', '{c} · kept'], c8_e_r9: ['לוס אנג׳לס', 'Los Angeles'], c8_e_r9v: ['{n} רכבים · {b} עסקים · נשמרו', '{n} vehicles · {b} businesses · kept'],

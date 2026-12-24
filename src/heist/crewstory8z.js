@@ -1,6 +1,6 @@
 /* HCrewStory8 (src/heist/crewstory8z.js) - the open country behind "Back Home": drive and walk anywhere on the map of Israel.
    h_free   the six cars, the hours of the day, the police, the phone (contacts, fast travel, friends), kiosks and Dolev's stand,
-            Gefen's house (saves the game), the flight to Los Angeles
+            the house of Gefen's parents (saves the game), the flight to Los Angeles
    h_sit    an evening - or a morning - with the crew at Mitzpe Dor or at the Couch Spot
    The side jobs are crewstory8j.js.
 
@@ -16,7 +16,7 @@
 
   C7_TEXT({
     c8_p8: ['חזרנו הביתה', 'Back home'], c8_z_o: ['ישראל · זמן חופשי', 'Israel · Free time'],
-    c8_z_oa: ['לנסוע לאן שרוצים. הבית בקציר שומר את המשחק', 'Go anywhere. The house in Katzir saves the game'],
+    c8_z_oa: ['לנסוע לאן שרוצים. בית ההורים של גפן בקציר שומר את המשחק', 'Go anywhere. Gefen’s parents’ house in Katzir saves the game'],
     c8_z_ob: ['T · טלפון: אנשי קשר, נסיעה מהירה, חברים', 'T · phone: contacts, fast travel, friends'], c8_z_obT: ['כפתור הטלפון: אנשי קשר, נסיעה מהירה, חברים', 'The phone button: contacts, fast travel, friends'],
     c8_z_h: ['F לצאת ולהיכנס לרכב · E פעולה ליד מקום · G יעד הבא · M מפה · T טלפון בעצירה', 'F get out and in · E act at a place · G next destination · M map · T phone when stopped'],
     c8_z_hT: ['עוצרים כדי לצאת או לפתוח טלפון · הכפתורים מופיעים ליד כל מקום', 'Stop to get out or open the phone · buttons appear beside every place'],
@@ -30,7 +30,7 @@
     c8_z_mark: ['לסמן במפה', 'Mark on the map'], c8_z_go: ['לנסוע', 'Go'], c8_z_pay: ['תשלום {c}', 'Pays {c}'], c8_z_best: ['שיא: {s}', 'Best: {s}'], c8_z_sun: ['סאני · לוס אנג׳לס', 'Sunny · Los Angeles'], c8_z_sunS: ['הטיסה מחכה בנתב״ג', 'The flight waits at Ben Gurion'],
     c8_z_hopS: ['ממשיכים מ־450 מטר לפני היעד. חוסך את הדרך, לא את ההגעה.', 'Picks up 450 metres before the place. It saves the road, not the arrival.'], c8_z_hopK: ['{k} ק״מ בכביש', '{k} km by road'],
     c8_z_hopC: ['נסיעה מהירה', 'Fast travel'], c8_z_hopD: ['{n} · דילגנו על {k} ק״מ', '{n} · {k} km skipped'], c8_z_hot: ['לא עם משטרה על הזנב', 'Not with the police on our tail'],
-    c8_z_ride: ['חברים ברכב', 'Friends in the car'], c8_z_rideOn: ['מצטרפים', 'Riding along'], c8_z_rideOff: ['נסיעה לבד', 'Driving alone'], c8_z_as: ['לשחק בתור', 'Play as'], c8_z_asH: ['ההחלפה מתבצעת במקום. הבית והבגדים שייכים לגפן.', 'The switch happens on the spot. The house and the clothes are Gefen’s.'],
+    c8_z_ride: ['חברים ברכב', 'Friends in the car'], c8_z_rideOn: ['מצטרפים', 'Riding along'], c8_z_rideOff: ['נסיעה לבד', 'Driving alone'], c8_z_as: ['לשחק בתור', 'Play as'], c8_z_asH: ['ההחלפה מתבצעת במקום. הבית שייך להורים של גפן, והבגדים לגפן.', 'The switch happens on the spot. The house is Gefen’s parents’, the clothes are Gefen’s.'],
     // kiosks and the stand
     c8_z_kiosk: ['קיוסק', 'Kiosk'], c8_z_stand: ['שווארמה הגלגל', 'HaGalgal Shawarma'], c8_b_shop: ['[E] — לקנות', '[E] — Buy'], c8_b_shopT: ['לקנות', 'Buy'], c8_z_menu: ['מה לוקחים?', 'What will it be?'], c8_z_poor: ['אין מספיק בארנק', 'Not enough in the wallet'],
     c8_z_i_cola: ['פחית קרה', 'Cold can'], c8_z_i_coffee: ['קפה שחור', 'Black coffee'], c8_z_i_seeds: ['גרעינים', 'Sunflower seeds'], c8_z_i_ice: ['ארטיק', 'Ice pop'], c8_z_i_pita: ['שווארמה בפיתה', 'Shawarma in pita'], c8_z_i_laffa: ['שווארמה בלאפה', 'Shawarma in laffa'], c8_z_i_falafel: ['מנת פלאפל', 'Falafel'], c8_z_i_lemon: ['לימונדה', 'Lemonade'],

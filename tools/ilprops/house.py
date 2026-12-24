@@ -1,4 +1,4 @@
-"""Gefen's house in Katzir: an invented house (no real one was copied) in the way houses are built there - pale plaster over a stone-faced
+"""The house of Gefen's parents in Katzir: an invented house (no real one was copied) in the way houses are built there - pale plaster over a stone-faced
 ground floor, a hipped roof of red tiles, shutters, a sun boiler, a pergola with a climbing plant, a low stone wall along the garden.
 x right, y up, +z the front (the street). The floor is 0.3 above the plot; the foundation goes 1.6 down for a sloping plot."""
 import math, random
