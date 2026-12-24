@@ -6,7 +6,8 @@
              the Black Crown rams the gate; Victor has to be kept alive and walked to the car
    h_night   down the canyon and through the streets of Beverly Hills with the Black Crown behind
    h_lax     THE FLIGHT HOME: the apron at 06:45, the notice before boarding (nothing starts without "Board the plane")
-   h_flight  the cabin, the map of Israel is built, the coast of Tel Aviv, the title
+   h_flight  the cabin: cards, the meals, the song, the sleeper, the window
+   h_coast   the map of Israel is built; the approach over the sea to the coast of Tel Aviv, the title, what Los Angeles holds is checked
    Beverly Hills here is the LA map's own flat grid north of Century City and the canyon road that climbs out of it. */
 (function () {
   'use strict';
@@ -349,5 +350,255 @@
     this.test = { P, G, pa }; this.info = () => ({ ps: Math.round(ps), len: Math.round(pa.len), n: P.list().length, sp, clean, hp: HRide.active ? Math.round(HRide.debug().hp * 100) : 0, seat: G.who, y: this.car() ? Math.round(this.car().y) : 0 });
   });
 
-  /*PART-C*/
+  /* ============================================================================================ MISSION 2: THE FLIGHT HOME */
+  // the map's parked jet: its nose points west (-x), its left side (the door's side) faces +z
+  const JET = { x: 2770, z: 1160 }, DOOR = { x: JET.x - 8, y: 2.22 }, FOOT = { x: JET.x - 8, z: JET.z + 4.8 };
+  const hull = y => 1.3 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 2.9) / 1.365, 2)));   // the hull's half width at a height
+  const KEEP_NOT = /^kotc_(il$|crew8_|lang$|mute$|multi_)/;                              // not Los Angeles' own: Israel, this chapter's checkpoint, settings
+  // the approach over the sea (the real one to the airport's main landing runway crosses the shore at Tel Aviv heading south-east)
+  const APP = { dx: 0.875, dz: 0.485, end: [-21720, 33700], len: 1980, at: [-21560, 33790], foc: [-20760, 34240] };
+  C7_TEXT({
+    c8_2_bk: ['[E] — חזרה', '[E] — Back'], c8_t_fixed: ['שוחזרו {n} רשומות של לוס אנג׳לס', '{n} Los Angeles records were restored'],
+    c8_2_su: ['נו, לך כבר. אני מחזיקה פה הכול.', 'Go on already. I have everything covered here.']   // bridge (Sunny, when he walks up to her before boarding)
+  });
+
+  Object.assign(S, {
+    // everything saved outside this chapter: the shared wallet (money, cars, weapons, businesses, turf) and every chapter's progress
+    laKeep8() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('kotc_') === 0 && !KEEP_NOT.test(k)) o[k] = localStorage.getItem(k); } } catch (e) {} return o; },
+    // after the flight: whatever differs from what was held at boarding is put back -> how many entries had to be restored
+    laCheck8(snap) { if (!snap) return 0; let n = 0; try { for (const k of Object.keys(snap)) if (localStorage.getItem(k) !== snap[k]) { localStorage.setItem(k, snap[k]); n++; } } catch (e) {} return n; },
+    keptLine8() {
+      const b = this.base(), z = b.biz || {}, te = b.terr || {}, nb = Object.keys(z).filter(k => z[k]).length + Object.keys(te).filter(k => te[k] && te[k].owner === 'crew').length;
+      const nc = (this.rides7 ? this.rides7(b).length : 0) + (Array.isArray(b.cars) ? b.cars.length : 0); return t('c8_t_kept', { c: this.ltr('$' + Math.round(b.cash).toLocaleString('en-US')), n: nc, b: nb });
+    },
+    // the open door of the parked jet and its steps down to the apron (the map's jet has no door of its own) -> the steps' footprint
+    airstair8() {
+      const T3 = this.H.T, g = new T3.Group(); g.position.set(DOOR.x, 0, JET.z); this.own(g);
+      const y0 = DOOR.y, y1 = 3.96, N = 5, n = 9, rise = y0 / (n + 1), run = 0.35, zs = hull(y0) + 0.08;
+      for (let i = 0; i < N; i++) {   // the doorway: the lit cabin through the hull's curve, a dark rim round it
+        const a = y0 + (y1 - y0) * i / N, b = y0 + (y1 - y0) * (i + 1) / N, za = hull(a), zb = hull(b), len = hyp(zb - za, b - a), rx = Math.atan2(zb - za, b - a), cy = (a + b) / 2, cz = (za + zb) / 2;
+        this.box(1.1, len + 0.03, 0.04, 0x17191d, 0, cy - (len + 0.03) / 2, cz + 0.012, { parent: g, rx, shadow: false });
+        this.box(0.94, len + 0.01, 0.05, 0x4a3520, 0, cy - (len + 0.01) / 2, cz + 0.03, { parent: g, rx, emissive: 0xffc27a, glow: 0.6, shadow: false });
+      }
+      for (let i = 0; i < n; i++) this.box(0.8, 0.05, run - 0.03, 0xcfc9bb, 0, y0 - rise * (i + 1) - 0.05, zs + run * (i + 0.5), { parent: g, metal: 0.3 });
+      const sl = Math.atan2(rise, run), SL = hyp(run * n, rise * n), zc = zs + run * n / 2, yc = y0 - rise * (n + 1) / 2;
+      for (const sx of [-0.43, 0.43]) {
+        this.box(0.05, 0.16, SL + 0.3, 0xf1f0ec, sx, yc - 0.22, zc, { parent: g, rx: sl });
+        this.box(0.035, 0.035, SL + 0.25, 0xb9bdc2, sx, yc + 0.86, zc, { parent: g, rx: sl, metal: 0.7, rough: 0.3 });
+        for (const k of [0, 0.5, 1]) { const j = k * (n - 1); this.box(0.03, 0.9, 0.03, 0xb9bdc2, sx, y0 - rise * (j + 1), zs + run * (j + 0.5), { parent: g, metal: 0.7, rough: 0.3 }); }
+      }
+      this.box(1.5, 0.02, 2.2, 0x7a1620, 0, 0.012, zs + run * n + 1.1, { parent: g, shadow: false });   // the mat at the foot
+      const l = this.lamp(0xffd2a0, 0.9, 9, DOOR.x, 3.1, JET.z + 1.9); void l;
+      return { x0: DOOR.x - 0.5, x1: DOOR.x + 0.5, z0: JET.z + 1.2, z1: JET.z + zs + run * n - 0.1 };
+    },
+    // how high the steps stand at a point (0 off them)
+    stairY8(x, z) { const y0 = DOOR.y, n = 9, rise = y0 / (n + 1), run = 0.35, zs = hull(y0) + 0.08, u = (z - JET.z - zs) / run; return Math.abs(x - DOOR.x) < 0.5 && u < n ? clamp(y0 - rise * Math.ceil(Math.max(0, u) + 0.001), 0, y0) : 0; },
+    // a bag standing on the ground
+    bag8(x, y, z, ry, color, big) { const T3 = this.H.T, g = new T3.Group(); g.position.set(x, y, z); g.rotation.y = ry || 0; this.own(g); const w = big ? 0.5 : 0.4, h = big ? 0.74 : 0.56, d = big ? 0.3 : 0.24;
+      this.box(w, h, d, color, 0, 0.06, 0, { parent: g, rough: 0.6 }); this.box(w + 0.01, 0.03, d + 0.01, 0x1a1b1e, 0, 0.06 + h * 0.5, 0, { parent: g, shadow: false }); this.box(0.03, 0.3, 0.02, 0x2a2c30, -0.1, 0.06 + h, 0, { parent: g, metal: 0.6 }); this.box(0.03, 0.3, 0.02, 0x2a2c30, 0.1, 0.06 + h, 0, { parent: g, metal: 0.6 }); this.box(0.26, 0.03, 0.03, 0x2a2c30, 0, 0.33 + h, 0, { parent: g, metal: 0.6 });
+      for (const sx of [-1, 1]) this.box(0.05, 0.06, 0.05, 0x101114, sx * (w / 2 - 0.05), 0, 0, { parent: g, shadow: false }); return g; },
+    // something worn on a head (dark lenses, headphones): pieces on the head bone, taken off when the step ends
+    wear8(id, kind) {
+      const r = this.rig(id); let hb = null; try { hb = r && r.mouthAnchor && r.mouthAnchor.parent; } catch (e) { hb = null; } if (!hb) return null; const T3 = this.H.T, g = new T3.Group(); hb.add(g);
+      const M = (w, h, d, c, x, y, z, o) => { const m = new T3.Mesh(new T3.BoxGeometry(w, h, d), this.mat(c, o)); m.position.set(x, y, z); m.userData.c7 = true; g.add(m); return m; };
+      if (kind === 'shades') { for (const sx of [-1, 1]) { M(0.062, 0.044, 0.012, 0x0b0c0e, sx * 0.04, 0.152, 0.116, { rough: 0.15, metal: 0.6 }); M(0.008, 0.012, 0.1, 0x0b0c0e, sx * 0.086, 0.158, 0.064); } M(0.03, 0.01, 0.012, 0x0b0c0e, 0, 0.16, 0.116); }
+      else { for (const sx of [-1, 1]) { M(0.035, 0.082, 0.082, 0x1c1d21, sx * 0.104, 0.142, 0.012, { rough: 0.5 }); M(0.012, 0.1, 0.03, 0x1c1d21, sx * 0.1, 0.212, 0.012).rotation.z = sx * 0.34; } M(0.19, 0.022, 0.034, 0x1c1d21, 0, 0.268, 0.012, { rough: 0.5 }); for (const sx of [-1, 1]) M(0.012, 0.05, 0.05, 0xd8b45a, sx * 0.124, 0.142, 0.012, { metal: 0.7, rough: 0.3 }); }
+      this.onLeave(() => { try { hb.remove(g); g.traverse(ob => { if (ob.isMesh) { ob.geometry.dispose(); ob.material.dispose(); } }); } catch (e) {} });
+      return g;
+    },
+    // the jet in the air over Israel: the parked one's own shape where it could be copied, else a plain one of the same colours
+    jet8(geo) {
+      const T3 = this.H.T, g = new T3.Group(); let m = null;
+      if (geo) { try { m = HLAKit.mesh(geo, 'paint'); } catch (e) { m = null; } if (!m) { try { m = new T3.Mesh(geo, new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.15 })); } catch (e) { m = null; } } }
+      if (m) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.position.y = -2.9; g.add(m); }
+      else {
+        const P = { parent: g, shadow: false }, body = this.cyl(1.3, 22, 0xf1f0ec, 0, -11, 0, Object.assign({ rx: PI / 2, rough: 0.3 }, P)); body.position.set(0, 0, 0.5);
+        const nose = this.cyl(1.3, 4.5, 0xf1f0ec, 0, 0, 0, Object.assign({ r2: 0.12, rx: PI / 2, rough: 0.3 }, P)); nose.position.set(0, -0.1, 13.7); const tail = this.cyl(0.4, 6, 0xf1f0ec, 0, 0, 0, Object.assign({ r2: 1.3, rx: PI / 2, rough: 0.3 }, P)); tail.position.set(0, 0.35, -13.4);
+        for (const sx of [-1, 1]) { const wg = this.box(14, 0.22, 3.4, 0xe8e6e0, 0, 0, 0, P); wg.position.set(sx * 7.4, -0.55, -1.2); wg.rotation.y = sx * 0.36; wg.rotation.z = sx * 0.05; const en = this.cyl(0.6, 4.6, 0xe8e6e0, 0, 0, 0, Object.assign({ rx: PI / 2 }, P)); en.position.set(sx * 2.2, 0.7, -8.5); }
+        const fin = this.box(0.2, 5, 3.6, 0x2c2e33, 0, 0, 0, P); fin.position.set(0, 3.6, -11.2); fin.rotation.x = -0.5; const st = this.box(8.8, 0.14, 1.9, 0x2c2e33, 0, 0, 0, P); st.position.set(0, 6.2, -14);
+      }
+      this.own(g); return g;
+    }
+  });
+
+  /* ---- the apron, 06:45 */
+  def8('h_lax', 'la', null, function () {
+    const run = this.run, W = this.useMap('dawn', 0); if (!W) return; const B = this.T.bot;
+    this.cine(false); this.music('st_drive', 0.3); this.amb(0.5, { airfield: 1 }); this.fadeIn(1.0); this.card8(2, 4.2); try { W.jet.park(); } catch (e) {}
+    const stairs = this.airstair8(), SUN = [FOOT.x - 3.1, FOOT.z + 9.8], G0 = [FOOT.x - 15, FOOT.z + 26];   // he starts 30 m out; the straight line to the steps is kept clear
+    // who waits where: the six by the steps with their bags, Victor's man at the foot, Sunny by her car on the way
+    const CREW = [['erez', FOOT.x - 2.85, FOOT.z + 0.9, -2.3, 'talk', 0.5], ['ido', FOOT.x - 3.95, FOOT.z + 1.65, 0.9, 'idle', 1], ['yoav', FOOT.x + 0.35, FOOT.z + 4.25, 2.9, 'phone', 1], ['hadar', FOOT.x + 1.8, FOOT.z + 3.35, -2.6, 'crossed', 0.2], ['nehorai', FOOT.x - 4.9, FOOT.z + 4.1, -1.1, 'talk', 1.1], ['dolev', FOOT.x - 6.25, FOOT.z + 4.45, 2.0, 'talk', 0.7]];
+    const blocks = [{ x0: JET.x - 15.4, x1: JET.x + 15.4, z0: JET.z - 1.75, z1: JET.z + 1.75 }, { x0: JET.x - 2.7, x1: JET.x + 4.4, z0: JET.z - 14.3, z1: JET.z + 14.3 }, stairs];
+    for (const [id, x, z, h, p, k] of CREW) { this.place(id, x, 0, z, h, p, k); blocks.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12 }); }
+    this.place('suit1', FOOT.x + 2.15, 0, FOOT.z + 1.45, -2.4, 'guard', 0.4); blocks.push({ x0: FOOT.x + 2.03, x1: FOOT.x + 2.27, z0: FOOT.z + 1.33, z1: FOOT.z + 1.57 });
+    const sr = this.place('sunny', SUN[0], 0, SUN[1], 2.5, 'crossed', 0.2); blocks.push({ x0: SUN[0] - 0.12, x1: SUN[0] + 0.12, z0: SUN[1] - 0.12, z1: SUN[1] + 0.12 }); this.bandage();
+    for (const [x, z, ry, c, big] of [[FOOT.x - 3.4, FOOT.z + 0.5, 0.4, 0x23364a, 1], [FOOT.x - 4.6, FOOT.z + 2.2, -0.5, 0x3a3d42, 0], [FOOT.x + 0.9, FOOT.z + 4.9, 0.9, 0x6b2a22, 1], [FOOT.x + 2.5, FOOT.z + 3.6, 0.2, 0x1d1f23, 0], [FOOT.x - 5.5, FOOT.z + 4.7, 1.3, 0x2f4a36, 1], [FOOT.x - 6.9, FOOT.z + 5.1, -0.8, 0x4a4032, 1]]) { this.bag8(x, 0, z, ry, c, big); blocks.push({ x0: x - 0.05, x1: x + 0.05, z0: z - 0.05, z1: z + 0.05 }); }
+    // the cars that brought them: the crew's own, Sunny's, Victor's
+    const cars = [[null, G0[0] - 4.4, G0[1] - 1.4, PI, 2.6, 1.2], ['sport', FOOT.x - 1.5, FOOT.z + 13.6, 2.62, 2.5, 1.1], ['suv', FOOT.x - 15.5, FOOT.z - 1.5, PI / 2, 2.7, 1.2]];
+    for (const [kind, x, z, h, hl, hw] of cars) {
+      let c = null; if (kind) c = this.veh(kind, kind === 'suv' ? '#15181d' : '#e9e2d0', x, z, h, { seed: kind === 'suv' ? 4 : 9, lights: false });
+      else { try { const R = this.ride7(this.base().ride); if (R && R.rig) { c = R.rig; c.group.position.set(x, W.ground(x, z), z); c.group.rotation.y = h; W.scene.add(c.group); this.props.push(c); } } catch (e) { console.error(e); } }
+      if (c) { const r = Math.max(hl * Math.abs(Math.sin(h)) + hw * Math.abs(Math.cos(h)), 1.3), q = Math.max(hl * Math.abs(Math.cos(h)) + hw * Math.abs(Math.sin(h)), 1.3); blocks.push({ x0: x - r, x1: x + r, z0: z - q, z1: z + q }); }
+    }
+    const yaw0 = Math.atan2(FOOT.x - G0[0], FOOT.z - G0[1]), w = this.walker({ x: G0[0], z: G0[1], y: 0, yaw: yaw0, rig: this.rig('gefen'), speed: 3, eye: 1.55, dist: 4.2, fov: 58, bounds: { x0: 2700, x1: 2850, z0: 1100, z1: 1240 }, blocks });
+    this.put('gefen', w.x, 0, w.z, w.yaw, 'idle'); this.obj('c8_o2', ['c8_o2a']); this.tip7('c8_h_lax', 9);
+    const jetS = d => { try { if (window.HAudio && HAudio.jet) HAudio.jet({ thrust: 0.25, speed: 0, ground: true, dist: d, inside: 0, level: 0.5 }); } catch (e) {} };
+    this.onLeave(() => { try { if (window.HAudio && HAudio.jet) HAudio.jet({ on: false }); } catch (e) {} });
+    let key = '', busy = false, pan = false, bt = 0, said = false, up = null, upT = 0;
+    const board = () => {
+      if (busy) return; busy = true; pan = false; w.off = true; this.walk = null; this.sticks = false; this.lookOn(false); this.btns(null); this.labelsOff(); this.tipLine(''); this.cine(true);
+      this._keep8 = this.laKeep8();                                             // what Los Angeles holds, as it stands at the foot of the steps
+      const gx = FOOT.x + 0.1, gz = FOOT.z + 0.5, sx = FOOT.x - 1.5, sz = FOOT.z + 2.4, gh = Math.atan2(sx - gx, sz - gz);
+      this.put('gefen', gx, 0, gz, gh, 'idle'); this.put('sunny', sx, 0, sz, gh + PI, 'talk', 0.6); this.obj('c8_o2', []);
+      const end = () => { if (run !== this.run) return; this.skipFn = null; this.sfx('jetDoor', { vol: 0.6 }); this.cut(() => this.go('h_flight'), 0.7); };
+      this.skipFn = () => { this.cutLines(); end(); };
+      this.cam([gx + 1.7, 1.66, gz - 0.9], [sx, 1.46, sz], 40);
+      this.lines([0.5, ['sunny', 'c8_2_s1'], () => { this.pose('sunny', 'crossed', 0.2); this.pose('gefen', 'talk', 0.5); this.cam([sx - 0.9, 1.62, sz + 1.5], [gx, 1.5, gz], 38); }, ['gefen', 'c8_2_g1'], 0.35, () => {
+        if (run !== this.run) return; this.pose('gefen', 'walk'); this.cam([FOOT.x - 9.5, 1.9, FOOT.z + 6.5], [FOOT.x, 1.9, JET.z + 2.2], 36); this.camTo([FOOT.x - 8.2, 2.2, FOOT.z + 5.4], [FOOT.x, 2.1, JET.z + 2.0], 34, 3.4);
+        up = this.rig('gefen'); upT = 0; up.group.position.set(FOOT.x, 0, FOOT.z + 0.4); up.group.rotation.y = PI;
+        for (const [id, x, z] of CREW) { const d = hyp(x - FOOT.x, z - FOOT.z); this.walkTo(id, FOOT.x + (x - FOOT.x) * 0.3, FOOT.z + 0.9 + (z - FOOT.z) * 0.35, 2.2 + d * 0.25, 'walk'); }
+        this.at(this.k(3.1), end);
+      }]);
+    };
+    const ask = () => { if (busy || pan) return; pan = true; w.off = true; key = ''; this.sfx('ui'); this.ask8({ title: t('c8_2_noteT'), text: t('c8_2_note'), yes: t('c8_2_board'), no: t('c8_2_wait'), onYes: board, onNo: () => { this.at(0.2, () => { if (run !== this.run || busy) return; pan = false; w.off = false; key = ''; }); } }); };
+    this.sceneTick = dt => {
+      this.rigsTick(dt); this.movesTick(dt); const dj = hyp(w.x - JET.x, w.z - JET.z); jetS(Math.max(6, dj));
+      if (up) { upT += dt; const g = up.group, z = Math.max(JET.z + 1.25, FOOT.z + 0.4 - upT * 1.25); g.position.z = z; g.position.y = this.stairY8(FOOT.x, z); if (z < JET.z + 1.3) g.visible = false; return; }
+      if (busy) return;
+      if (!w.off) { w.speed = Input.keys.has('ShiftLeft') || Input.keys.has('ShiftRight') || (Input.touchMode && w.moving > 0.92) ? 5.6 : 3; if (w.rig && w.rig.c7 && w.moving > 0.3 && w.speed > 4) w.rig.c7.pose = 'run'; }
+      const df = hyp(w.x - FOOT.x, w.z - (FOOT.z + 0.7)), ds = hyp(w.x - SUN[0], w.z - SUN[1]), near = df < 2.5;
+      if (sr && ds < 9) { sr.group.rotation.y = Math.atan2(w.x - SUN[0], w.z - SUN[1]); if (ds < 3.2 && !said && !pan) { said = true; this.pose('sunny', 'talk', 0.6); this.say('sunny', 'c8_2_su', { bark: true }); this.at(2.6, () => { if (run === this.run && !busy) this.pose('sunny', 'crossed', 0.2); }); } }
+      this.label(0, pan ? null : this.toScreen(FOOT.x, 4.9, JET.z + 1.4), t('c8_m_jet') + (near ? '' : ' · ' + Math.round(df) + (LANG === 'he' ? ' מ׳' : ' m')), near ? '#7dffb0' : '#ffd23f');
+      this.label(1, pan || ds > 40 ? null : this.toScreen(SUN[0], 2.05, SUN[1]), t('c8_m_sunny'), '#ffd23a');
+      const k = pan ? 'p' : near ? 'n' : '-'; if (k !== key) { key = k; this.btns(near && !pan ? [{ id: 'use', text: t(Input.touchMode ? 'c8_b_boardT' : 'c8_b_board'), keys: ['KeyE'], noKbd: true, fn: ask }] : null, true); }
+      if (B) { bt += dt; const dx = FOOT.x - w.x, dz = FOOT.z + 0.9 - w.z, d = hyp(dx, dz); if (d > 0.6) { const sp = Math.min(d, 9 * dt); w.x += dx / d * sp; w.z += dz / d * sp; w.yaw = Math.atan2(dx, dz); w.rig.group.position.set(w.x, 0, w.z); w.rig.group.rotation.y = w.yaw; w.rig.c7.pose = 'run'; } else if (bt > 1.2 && !busy) board(); }
+    };
+    this.info = () => ({ x: +w.x.toFixed(1), z: +w.z.toFixed(1), df: +hyp(w.x - FOOT.x, w.z - (FOOT.z + 0.7)).toFixed(1), pan, busy, off: !!w.off, key, keep: this._keep8 ? Object.keys(this._keep8).length : 0 });
+  });
+
+  /* ---- in the air: the cabin */
+  def8('h_flight', 'la', null, function () {
+    const run = this.run, T3 = this.H.T;
+    try { const W0 = this.world(), jm = W0 && W0.jet && W0.jet.group && W0.jet.group.children[0]; if (jm && jm.geometry && !this._jetGeo8) this._jetGeo8 = jm.geometry.clone(); } catch (e) { this._jetGeo8 = null; }
+    const sc = this.useRoom({ bg: 0x9cc4ec, fog: [0xc6dcee, 1600, 9500], sky: 0xe8edf4, gnd: 0x5a4a3a, amb: 0.33, sunC: 0xfff0d8, sun: 0.4, exposure: 0.95, grade: 0.08, bloomTh: 1.06 });   // no bloom here: the bright windows would wash the whole cabin
+    { const c = this.H.camera; c.far = 9800; c.updateProjectionMatrix(); try { this.roomL.sun.position.set(-6, 5, -3); } catch (e) {} }   // the room mode ends at 400 m; the sky outside these windows does not
+    this.cine(true); this.music('st_drive', 0.2); this.amb(0); this.fadeIn(1.0);
+    const WALL = 0xe4ddd0, LOWW = 0xc4b9a6, LEATHER = 0x8a5226, LEATH2 = 0x6e3f1c, WOOD = 0x40271a, DARK = 0x1e1b19, GOLD = 0xc9a24a, HX = 1.3, HY = 2.02, HZ = 6.4, WY = 1.18, WP = 1.3;
+    // outside: the sky, the sea far below with the shore ahead, a broken deck of cloud over it, puffs that drift past the windows
+    const basic = (map, o) => new T3.MeshBasicMaterial(Object.assign({ map, toneMapped: false }, o || {}));
+    { const sky = new T3.Mesh(new T3.SphereGeometry(9000, 24, 14), basic(this.tex(8, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1c4c9c'); g.addColorStop(0.3, '#3f7fd0'); g.addColorStop(0.46, '#8fbdea'); g.addColorStop(0.5, '#c8dff2'); g.addColorStop(0.54, '#d9e8f3'); g.addColorStop(1, '#d9e8f3'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), { side: T3.BackSide, fog: false })); sky.userData.c7 = true; this.own(sky); }
+    const rnd = s0 => { let s = s0; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+    const seaT = this.tex(512, 512, (c, w, h) => { const r = rnd(11), shore = x => h * 0.3 + 10 * Math.sin(x * 0.021) + 6 * Math.sin(x * 0.06 + 1.3);
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3f86b4'); g.addColorStop(1, '#1f5f92'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 1; for (let i = 0; i < 240; i++) { const x = r() * w, y = h * 0.3 + r() * h * 0.7, q = 6 + r() * 22; c.beginPath(); c.moveTo(x, y); c.lineTo(x + q, y + 1); c.stroke(); }
+      c.fillStyle = '#8c8660'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); for (let x = w; x >= 0; x -= 4) c.lineTo(x, shore(x)); c.closePath(); c.fill();                          // the land ahead
+      for (let i = 0; i < 520; i++) { const x = r() * w, y = r() * (shore(x) - 5); c.fillStyle = r() < 0.5 ? 'rgba(84,112,62,0.7)' : r() < 0.6 ? 'rgba(214,210,200,0.8)' : 'rgba(150,124,84,0.6)'; const q = 2 + r() * 7; c.fillRect(x, y, q, q * (0.5 + r())); }
+      for (let i = 0; i < 380; i++) { const x = r() * w, y = shore(x) - 3 - r() * 26; c.fillStyle = 'rgba(232,229,222,0.85)'; c.fillRect(x, y, 1.5 + r() * 3, 1.5 + r() * 3); }        // the city at the water
+      c.strokeStyle = '#eadfb8'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= w; x += 4) { const y = shore(x); if (x) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke();       // the beach
+      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.2; c.beginPath(); for (let x = 0; x <= w; x += 4) { const y = shore(x) + 2.6; if (x) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); });
+    const sea = new T3.Mesh(new T3.PlaneGeometry(16000, 16000), basic(seaT)); sea.rotation.x = -PI / 2; sea.position.set(0, -900, -1200); sea.userData.c7 = true; this.own(sea);
+    const deckT = this.tex(512, 512, (c, w, h) => { const r = rnd(7); c.clearRect(0, 0, w, h); const blob = (x, y, q, a) => { for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const g = c.createRadialGradient(x + ox, y + oy, 1, x + ox, y + oy, q); g.addColorStop(0, 'rgba(255,255,255,' + a + ')'); g.addColorStop(0.6, 'rgba(250,252,255,' + (a * 0.7) + ')'); g.addColorStop(1, 'rgba(245,250,255,0)'); c.fillStyle = g; c.fillRect(x + ox - q, y + oy - q, q * 2, q * 2); } };
+      for (let i = 0; i < 46; i++) { const cx = r() * w, cy = r() * h, n = 5 + ((r() * 7) | 0); for (let j = 0; j < n; j++) blob(cx + (r() - 0.5) * 90, cy + (r() - 0.5) * 60, 18 + r() * 34, 0.95); }
+      c.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, q = 8 + r() * 26; const g = c.createRadialGradient(x, y, 1, x, y, q); g.addColorStop(0, 'rgba(160,182,206,0.45)'); g.addColorStop(1, 'rgba(160,182,206,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); } c.globalCompositeOperation = 'source-over'; });
+    deckT.wrapS = deckT.wrapT = T3.RepeatWrapping; deckT.repeat.set(5, 5);
+    const deckM = basic(deckT, { transparent: true, depthWrite: false, opacity: 1 }), deck = new T3.Mesh(new T3.PlaneGeometry(14000, 14000), deckM); deck.rotation.x = -PI / 2; deck.position.y = -300; deck.renderOrder = 2; deck.userData.c7 = true; this.own(deck);
+    const puffT = this.tex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.5, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const puffs = []; { const r = rnd(3), pm = new T3.SpriteMaterial({ map: puffT, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+      for (let i = 0; i < 30; i++) { const sp = new T3.Sprite(pm), side = i % 2 ? 1 : -1, q = 70 + r() * 170; sp.scale.set(q * 2.4, q, 1); sp.position.set(side * (260 + r() * 900), -150 + r() * 110, -1400 + r() * 2800); sp.userData.v = 95 + r() * 50; sp.renderOrder = 3; this.own(sp); puffs.push(sp); } }
+    // the shell: the carpet, walls with a window every 1.3 m, the canted upper panels, the ceiling with its light strips, the two bulkheads
+    this.box(HX * 2, 0.06, HZ * 2, 0x1c2130, 0, -0.06, 0, { rough: 0.95, shadow: false }); this.box(0.56, 0.012, HZ * 2, 0x283046, 0, 0, 0, { rough: 0.95, shadow: false });
+    const winT = this.tex(128, 128, (c, w, h) => { c.fillStyle = '#e4ddd0'; c.fillRect(0, 0, w, h); const x0 = 17, y0 = 21, x1 = w - 17, y1 = h - 21, q = 26, path = () => { c.beginPath(); c.moveTo(x0 + q, y0); c.arcTo(x1, y0, x1, y1, q); c.arcTo(x1, y1, x0, y1, q); c.arcTo(x0, y1, x0, y0, q); c.arcTo(x0, y0, x1, y0, q); c.closePath(); };
+      c.globalCompositeOperation = 'destination-out'; path(); c.fill(); c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#9c917c'; c.lineWidth = 6; path(); c.stroke(); });
+    const winM = new T3.MeshStandardMaterial({ map: winT, alphaTest: 0.5, roughness: 0.8, side: T3.DoubleSide });
+    for (const sx of [-1, 1]) {
+      this.box(0.06, WY - 0.2, HZ * 2, LOWW, sx * (HX + 0.03), 0, 0, { rough: 0.85, shadow: false }); this.box(0.03, 0.07, HZ * 2, WOOD, sx * (HX - 0.015), WY - 0.3, 0, { rough: 0.4, shadow: false }); this.box(0.012, 0.012, HZ * 2, GOLD, sx * (HX - 0.036), WY - 0.31, 0, { rough: 0.3, metal: 0.8, shadow: false });
+      this.box(0.06, 0.3, HZ * 2, WALL, sx * (HX + 0.03), WY + 0.2, 0, { rough: 0.85, shadow: false });
+      const cant = this.box(0.68, 0.05, HZ * 2, 0xece6da, sx * (HX - 0.27), 1.85, 0, { rough: 0.9, shadow: false }); cant.rotation.z = -sx * 0.66; this.box(0.05, 0.02, HZ * 2, 0xfff3d8, sx * 0.66, HY - 0.04, 0, { emissive: 0xffe9c0, glow: 1.0, shadow: false });
+      for (let z = -HZ + 1.2; z < HZ - 0.5; z += WP) { this.box(0.06, 0.42, WP - 0.46, WALL, sx * (HX + 0.03), WY - 0.21, z + WP / 2, { rough: 0.85, shadow: false }); const m = new T3.Mesh(new T3.PlaneGeometry(0.5, 0.46), winM); m.position.set(sx * (HX - 0.005), WY, z); m.rotation.y = -sx * PI / 2; m.userData.c7 = true; this.own(m); }
+      this.box(0.06, 0.42, 0.97, WALL, sx * (HX + 0.03), WY - 0.21, -HZ + 0.485, { rough: 0.85, shadow: false });
+    }
+    this.box(1.4, 0.05, HZ * 2, 0xefeadf, 0, HY, 0, { rough: 0.9, shadow: false });
+    for (const sz of [-1, 1]) { this.box(HX * 2, HY, 0.08, 0xd9d0bf, 0, 0, sz * HZ, { rough: 0.85, shadow: false }); this.box(0.72, 1.82, 0.03, sz < 0 ? 0x33241a : WOOD, sz < 0 ? 0 : -0.4, 0, sz * (HZ - 0.05), { rough: 0.45, shadow: false }); }
+    this.box(1.3, 0.92, 0.6, WOOD, 0.55, 0, HZ - 0.4, { rough: 0.4 }); this.box(1.34, 0.03, 0.64, 0x1d1c1b, 0.55, 0.92, HZ - 0.4, { rough: 0.25, metal: 0.3 });
+    for (const z of [-4.2, -0.4, 3.4]) this.lamp(0xffe2bc, 0.2, 7, 0, 1.8, z);
+    // seats: a chair (the sitter faces its local +z), a divan along a wall
+    const chair = (x, z, h) => { const g = new T3.Group(); g.position.set(x, 0, z); g.rotation.y = h; this.own(g); const P = { parent: g, rough: 0.5 };
+      this.box(0.4, 0.14, 0.4, DARK, 0, 0, 0, { parent: g, metal: 0.4 }); this.box(0.58, 0.3, 0.56, LEATHER, 0, 0.14, 0.02, P); this.box(0.56, 0.8, 0.13, LEATHER, 0, 0.4, -0.33, Object.assign({ rx: -0.14 }, P)); this.box(0.34, 0.2, 0.1, LEATH2, 0, 1.12, -0.44, Object.assign({ rx: -0.14 }, P));
+      for (const sx of [-1, 1]) { this.box(0.09, 0.2, 0.5, LEATH2, sx * 0.335, 0.44, 0, P); this.box(0.1, 0.015, 0.5, WOOD, sx * 0.335, 0.64, 0, { parent: g, rough: 0.35, shadow: false }); } return g; };
+    const divan = (x, z, len, sx) => { this.box(0.66, 0.3, len, LEATHER, x, 0.14, z, { rough: 0.5 }); this.box(0.6, 0.14, len - 0.1, DARK, x, 0, z, { metal: 0.3 }); this.box(0.14, 0.52, len, LEATH2, x + sx * 0.28, 0.44, z, { rough: 0.5 }); for (const k of [-1, 1]) this.box(0.66, 0.24, 0.1, LEATH2, x, 0.44, z + k * (len / 2 - 0.05), { rough: 0.5 }); };
+    chair(-0.86, -3.6, PI); chair(-0.86, -1.7, PI); chair(0.86, -4.5, PI); chair(0.86, -2.5, 0); chair(0.86, -0.9, PI); chair(0.86, 1.0, PI); divan(-0.95, 1.6, 2.2, -1); divan(0.95, 3.75, 2.3, 1);
+    // the card table (Erez and Ido), the low table with the meals (Nehorai and Dolev)
+    this.box(0.62, 0.035, 0.72, WOOD, 0.86, 0.63, -1.7, { rough: 0.25 }); this.box(0.64, 0.008, 0.74, GOLD, 0.86, 0.622, -1.7, { rough: 0.3, metal: 0.8, shadow: false }); this.box(0.1, 0.63, 0.1, DARK, 0.86, 0, -1.7, { metal: 0.5 });
+    for (let i = 0; i < 5; i++) { const cd = this.box(0.058, 0.002, 0.086, 0xf7f5ee, 0.76 + i * 0.05, 0.667, -1.86, { shadow: false, rough: 0.5 }); cd.rotation.y = -0.3 + i * 0.15; } for (let i = 0; i < 4; i++) { const cd = this.box(0.058, 0.002, 0.086, i % 2 ? 0x8e1420 : 0x1d3a6a, 0.78 + i * 0.055, 0.667, -1.52, { shadow: false, rough: 0.5 }); cd.rotation.y = PI + 0.2 - i * 0.12; }
+    this.box(0.06, 0.03, 0.088, 0x8e1420, 1.04, 0.665, -1.7, { shadow: false }); for (const [x, z, c, n] of [[0.66, -1.78, 0xc8321e, 5], [0.7, -1.7, 0x1e7a4a, 3], [1.02, -1.56, 0x24507a, 2]]) this.cyl(0.02, 0.006 * n, c, x, 0.665, z, { seg: 10 });
+    this.box(0.42, 0.03, 1.3, WOOD, 0.02, 0.47, 1.6, { rough: 0.25 }); for (const z of [1.1, 2.1]) this.box(0.08, 0.47, 0.08, DARK, 0.02, 0, z, { metal: 0.5 });
+    for (const [z, full] of [[1.2, 1], [2.02, 0]]) { this.box(0.34, 0.014, 0.26, 0x8f949a, 0.0, 0.5, z, { metal: 0.3, rough: 0.5, shadow: false }); this.cyl(0.085, 0.012, 0xf4f4f0, -0.05, 0.514, z - 0.02, { seg: 18 }); if (full) this.cyl(0.06, 0.02, 0xcaa46a, -0.05, 0.526, z - 0.02, { seg: 12 }); this.cyl(0.028, 0.08, 0xdfe6ea, 0.12, 0.514, z + 0.08, { seg: 10 }); }
+    for (let i = 0; i < 2; i++) this.box(0.17, 0.035, 0.12, 0xc9ccd0, 0.1, 0.514 + i * 0.036, 2.3, { metal: 0.6, rough: 0.35, shadow: false });
+    // the seven
+    const SEAT = [];
+    const sit = (id, x, z, h, pose, k, o) => { const r = this.rig(id); if (!r) return null; r.base = 'sitLow'; r.seatY = 0.44; if (o) { r.surfY = o.surfY; r.surfZ = o.surfZ; } SEAT.push(r); return this.place(id, x, 0, z, h, pose, k); };
+    this.onLeave(() => { for (const r of SEAT) { r.base = undefined; r.seatY = undefined; r.surfY = undefined; r.surfZ = undefined; } });
+    sit('gefen', -0.86, -3.58, PI + 0.3, 'sitLow', 0.25); this.bandage();
+    sit('erez', 0.86, -2.48, 0, 'board', () => (this.rigT * 0.3) % 1, { surfY: 0.665, surfZ: 0.6 }); sit('ido', 0.86, -0.92, PI, 'sitLow', 1.15, { surfY: 0.665, surfZ: 0.6 });
+    sit('nehorai', -0.92, 1.15, PI / 2 + 0.2, 'talk', 0.2); sit('dolev', -0.92, 2.05, PI / 2 - 0.25, 'sitLow', 1.0);
+    sit('hadar', 0.86, 1.02, PI, 'sitLow', 0.05); this.wear8('hadar', 'phones');
+    { const r = this.rig('yoav'); if (r) { this.place('yoav', 0.95, 0.44, 3.8, 0, 'sleep', 1); this.wear8('yoav', 'shades');   // asleep under a blanket
+        for (const [w, hh, len, z, ry, rz, c] of [[0.6, 0.3, 0.62, 3.66, 0.03, 0.03, 0x22335a], [0.57, 0.25, 0.5, 4.2, -0.04, -0.03, 0x1f3054], [0.52, 0.2, 0.46, 4.66, 0.03, 0.04, 0x22335a]]) { const b = this.box(w, hh, len, c, 0.95, 0.44, z, { rough: 0.97, shadow: false }); b.rotation.y = ry; b.rotation.z = rz; }
+        const f = this.box(0.6, 0.05, 0.2, 0x3d5a96, 0.95, 0.735, 3.42, { rough: 0.95, shadow: false }); f.rotation.x = 0.22; } }
+    const jetS = () => { try { if (window.HAudio && HAudio.jet) HAudio.jet({ thrust: 0.6, speed: 230, ground: false, inside: 1, dist: 0, level: 0.5 }); } catch (e) {} };
+    this.onLeave(() => { try { if (window.HAudio && HAudio.jet) HAudio.jet({ on: false }); } catch (e) {} });
+    let nod = 0, gy = 0.8, gyT = 0.8, clear = 0; const gr0 = this.rig('gefen'), WIN = new T3.Vector3(-9, 0.2, -8.5), CREW = new T3.Vector3(0.7, 1.15, -1.2);
+    const look = on => { gyT = on ? 0.8 : -0.5; try { if (gr0 && gr0.lookAt) gr0.lookAt(on ? WIN : CREW, 1); } catch (e) {} }; look(true); this.onLeave(() => { try { if (gr0 && gr0.lookAt) gr0.lookAt(null); } catch (e) {} });   // his head: out of the window, or back to the others
+    this.sceneTick = dt => {
+      this.rigsTick(dt); this.movesTick(dt); jetS(); deckT.offset.y += dt * 0.07; seaT.offset.y += dt * 0.0036;   // the cloud runs back under us, the shore comes nearer
+      for (const p of puffs) { p.position.z += p.userData.v * dt; if (p.position.z > 1400) p.position.z -= 2800; }
+      deckM.opacity = lerp(deckM.opacity, clear ? 0.1 : 1, 1 - Math.exp(-dt * 1.4)); if (clear) for (const p of puffs) p.material.opacity = Math.max(0.25, p.material.opacity - dt * 0.5);
+      nod += dt; const hr = this.rig('hadar'); if (hr && hr.c7 && hr.c7.pose === 'sitLow') { try { hr.mouthAnchor.parent.rotation.x += 0.07 * Math.sin(nod * 5.4); } catch (e) {} }
+      gy = lerp(gy, gyT, 1 - Math.exp(-dt * 3)); if (gr0 && !gr0.lookAt) { try { gr0.mouthAnchor.parent.rotation.y += gy; } catch (e) {} }
+    };
+    seaT.wrapS = seaT.wrapT = T3.ClampToEdgeWrapping;
+    const end = () => { if (run !== this.run) return; this.skipFn = null; this.cut(() => this.go('h_coast'), 0.6); };
+    this.skipFn = () => { this.cutLines(); end(); };
+    const OUT = [-1.02, 1.24, -3.72];   // at his window, looking out
+    this.cam([0.1, 1.55, -5.6], [0, 0.95, 3], 62); this.camTo([0.1, 1.5, -4.7], [0, 0.95, 3], 60, 3.0); this.at(this.k(0.5), () => { if (run === this.run) this.sfx('cabinDing', { vol: 0.5 }); });
+    this.lines([2.3,
+      () => { this.cam([0.22, 1.28, -0.62], [0.86, 1.08, -2.48], 46); }, 0.5, () => { this.pose('erez', 'talk', 1.1); this.sfx('pop', { vol: 0.25 }); }, ['erez', 'c8_2_e1'],
+      () => { this.pose('erez', 'laugh', 0.7); this.pose('ido', 'talk', 1.2); this.cam([-0.55, 1.22, -2.75], [0.86, 1.02, -0.95], 44); }, ['ido', 'c8_2_i1'],
+      () => { this.pose('ido', 'sitLow', 1.15); this.pose('erez', 'board', () => (this.rigT * 0.3) % 1); this.cam([0.5, 1.22, 2.42], [-0.92, 0.98, 1.55], 60); this.pose('nehorai', 'talk', 0.9); }, 0.3, ['nehorai', 'c8_2_n1'],
+      () => { this.pose('nehorai', 'talk', 0.2); this.pose('dolev', 'talk', 1.0); }, ['dolev', 'c8_2_d1'], () => { this.pose('dolev', 'sitLow', 1.25); this.pose('nehorai', 'talk', 1.3); }, ['nehorai', 'c8_2_n2'],
+      () => { this.pose('nehorai', 'talk', 0.3); this.cam([-0.2, 1.24, -0.1], [0.86, 1.1, 1.0], 42); }, 0.7, () => this.pose('hadar', 'talk', 0.7), ['hadar', 'c8_2_h1'],
+      () => { this.pose('hadar', 'sitLow', 0.05); this.cam([-0.25, 1.42, 2.9], [0.95, 0.62, 3.55], 50); }, 0.4, ['yoav', 'c8_2_y1'],
+      () => { this.music('il_home', 0.6); this.cam([-2.6, 1.3, -4.6], [-0.95, 1.18, -3.65], 17); this.camTo([-2.52, 1.28, -4.76], [-0.95, 1.18, -3.65], 16, 3.2); }, 2.4,     // Gefen at his window, seen from outside
+      () => { this.cam(OUT, [-9, -1.1, -9.5], 54); this.camTo(OUT, [-9, -1.8, -10.5], 50, 4.2); }, 3.2,                                                                              // what he sees: the clouds
+      () => { this.sfx('cabinDing', { vol: 0.55 }); this.cam([0, 1.5, 4.9], [0, 1.08, -3], 50); this.camTo([0, 1.46, 3.9], [0, 1.08, -3], 48, 4.5); }, 0.6, ['pilot', 'c8_2_pl', { radio: true }],
+      () => { clear = 1; look(false); this.music('il_home', 1.4); this.pose('gefen', 'talk', 0.8); this.cam([-0.12, 1.2, -4.6], [-0.9, 1.16, -3.62], 38); }, ['gefen', 'c8_2_g2'],
+      () => { look(true); this.pose('gefen', 'sitLow', 0.25); for (const id of ['erez', 'ido', 'nehorai', 'dolev']) this.pose(id, 'sitLow', 0.5); this.cam(OUT, [-7, -3.2, -9.5], 52); this.camTo(OUT, [-7, -4.4, -9.5], 48, 3.2); }, 2.8], end);   // the sea, and the shore ahead
+    this.info = () => ({ cabin: 1, puffs: puffs.length, geo: !!this._jetGeo8, deck: +deckM.opacity.toFixed(2) }); void sc;
+  });
+
+  /* ---- over the coast of Tel Aviv: the title */
+  def8('h_coast', 'il', { at: APP.foc, preset: 'noon', r1: 4 }, function () {
+    const run = this.run, W = this.useMap('noon', 0); if (!W) return; const T3 = this.H.T; this.onLeave(() => { try { if (HIL.wide) HIL.wide(0); } catch (e) {} });
+    const fixed = this.laCheck8(this._keep8); this._keep8 = null; this.il8Set({ open: 1 });
+    this.cine(true); this.music('il_home', 3); this.amb(0); this.fadeIn(1.4); try { if (HIL.plates) HIL.plates(true); } catch (e) {}
+    const jet = this.jet8(this._jetGeo8), geo = this._jetGeo8; this._jetGeo8 = null; this.onLeave(() => { try { if (geo) geo.dispose(); } catch (e) {} try { if (window.HAudio && HAudio.jet) HAudio.jet({ on: false }); } catch (e) {} });
+    const h = Math.atan2(APP.dx, APP.dz), S0 = [APP.end[0] - APP.dx * APP.len, APP.end[1] - APP.dz * APP.len], V = 98, lx = APP.dz, lz = -APP.dx;   // (lx, lz): to the left of the heading
+    let tt = 0; const ttl = document.createElement('div'); ttl.className = 'c8-ttl'; ttl.dir = 'ltr'; ttl.innerHTML = '<b></b><span></span><i></i>'; const kept = ttl.querySelector('i'); kept.dir = LANG === 'he' ? 'rtl' : 'ltr'; ttl.querySelector('b').textContent = t('c8_2_ttl1'); { const sp = ttl.querySelector('span'); sp.textContent = t('c8_2_ttl2'); sp.dir = LANG === 'he' ? 'rtl' : 'ltr'; }
+    this.css8(); if (this.$) this.$.root.appendChild(ttl); this.onLeave(() => ttl.remove());
+    const pos = s => [S0[0] + APP.dx * s, 560 - s * 0.05, S0[1] + APP.dz * s];
+    this.camFn = (dt, c) => {
+      const s = Math.min(tt * V, APP.len + 600), p = pos(s), k = clamp(tt / 15, 0, 1), back = lerp(58, 40, k), side = lerp(20, 10, k), upY = lerp(13, 9, k);
+      jet.position.set(p[0], p[1], p[2]); jet.rotation.set(0.035, h, 0.04 * Math.sin(tt * 0.5), 'YXZ');
+      const e = [p[0] - APP.dx * back + lx * side, p[1] + upY, p[2] - APP.dz * back + lz * side], l = [p[0] + APP.dx * 260 - lx * 40, p[1] - 86, p[2] + APP.dz * 260 - lz * 40];
+      this.putCam(c, e, l, lerp(46, 40, k)); const f = this.focus; f.x = APP.foc[0]; f.y = 0; f.z = APP.foc[1];   // the map keeps building the shore ahead, not the sea under the camera
+    };
+    const done = () => { if (run !== this.run) return; this.skipFn = null; this.cut(() => this.go('h_land'), 0.9); };
+    this.skipFn = () => { this.cutLines(); done(); };
+    this.sceneTick = dt => { tt += dt; try { if (window.HAudio && HAudio.jet) HAudio.jet({ thrust: 0.38, speed: V, ground: false, inside: 0, dist: 55, level: 0.6 }); } catch (e) {} };
+    this.at(this.k(2.4), () => { if (run === this.run) ttl.classList.add('on'); });
+    this.at(this.k(6.2), () => { if (run !== this.run) return; kept.textContent = this.keptLine8() + (fixed ? ' · ' + t('c8_t_fixed', { n: fixed }) : ''); kept.classList.add('on'); });   // what the notice at the steps promised, with the real numbers
+    this.at(this.k(12.4), () => { if (run === this.run) ttl.classList.remove('on'); });
+    this.at(this.k(14.2), done);
+    this.info = () => ({ coast: 1, tt: +tt.toFixed(1), fixed, jet: !!jet, open: this.il8().open });
+  });
 })();

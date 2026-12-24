@@ -52,7 +52,7 @@
   /* ============================================================================================ the chapter's tables */
   const CP_STEP = { open: 'h_open', m1: 'h_gather', estate: 'h_estate', night: 'h_night', m2: 'h_lax', m3: 'h_land', road: 'h_road', north: 'h_north', m4: 'h_katzir', dor: 'h_dor',
     m5: 'h_tohadera', deal: 'h_deal', garage: 'h_garage', run: 'h_run', m6: 'h_totlv', club: 'h_club', prom: 'h_prom', spot: 'h_spot' };
-  const SCENE = { h_open: 0, h_gather: 1, h_estate: 1, h_night: 1, h_lax: 2, h_flight: 2, h_land: 3, h_road: 3, h_north: 3, h_katzir: 4, h_kroam: 4, h_dorwalk: 4, h_dor: 4,
+  const SCENE = { h_open: 0, h_gather: 1, h_estate: 1, h_night: 1, h_lax: 2, h_flight: 2, h_coast: 2, h_land: 3, h_road: 3, h_north: 3, h_katzir: 4, h_kroam: 4, h_dorwalk: 4, h_dor: 4,
     h_tohadera: 5, h_deal: 5, h_garage: 5, h_run: 5, h_case: 5, h_totlv: 6, h_club: 6, h_prom: 6, h_spot: 7, h_end: 7, h_free: 8, h_roam: 8, h_sit: 8, h_job: 8, h_fly: 8 };
   const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], thug: ['c8_n_thug', '#ff8a8a'], guard: ['c8_n_guard', '#b8c4d8'], pilot: ['c8_n_pilot', '#d8d8d8'], radio: ['c8_n_radio', '#9fd0ff'] };
   const LANDS = {};
@@ -92,7 +92,7 @@
         try {
           if (il) {
             if (this.land !== 'il') { try { if (window.HLA && HLA.world) HLA.dispose(); } catch (e) { console.error(e); } }
-            this.land = 'il'; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, onProgress: k => { if (far && run === this.run) this.landCard(land, k); } });
+            this.land = 'il'; await HIL.build(H, { preset: a.preset || 'noon', at: a.at || PL.home.at, q: H.q, r1: a.r1 || 0, onProgress: k => { if (far && run === this.run) this.landCard(land, k); } });
           } else {
             try { if (window.HIL) { if (HIL.plates) HIL.plates(false); if (HIL.world) HIL.stop(); } } catch (e) { console.error(e); }
             this.land = 'la'; await HLA.build(H, { preset: 'night', q: H.q, onProgress: k => { if (run === this.run) this.landCard(land, k); } });
@@ -121,7 +121,7 @@
       ${R}.c7-pan.c8-ask .bp { width:640px; text-align:center; padding:22px 26px; border-color:rgba(255,210,58,.6); } ${R}.c7-pan.c8-ask h3 { font-size:34px; margin-bottom:8px; } ${R}.c7-pan.c8-ask p { margin:6px 0 4px; font-size:17px; opacity:.92; } ${R}.c7-pan.c8-ask .foot { margin-top:18px; position:static; flex-wrap:wrap; } ${R}.c7-pan.c8-ask .foot button { flex:1 1 240px; min-height:54px; font-size:18px; }
       ${R}.c7-pan.c8-ask .sm { font-size:14px; opacity:.7; } ${R}.c7-pan.c8-ask .car { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } ${R}.c7-pan.c8-ask .car button { min-height:52px; text-align:start; display:flex; justify-content:space-between; align-items:center; } ${R}.c7-pan.c8-ask .car button.cur { border-color:#7dffb0; background:rgba(125,255,176,.16); }
       ${RT}.c7-pan.c8-ask .foot button { min-height:72px; font-size:21px; } ${RT}.c7-pan.c8-ask .car button { min-height:64px; font-size:17px; }
-      ${R}.c8-ttl { position:absolute; left:0; right:0; top:22%; z-index:4; text-align:center; pointer-events:none; opacity:0; transition:opacity 1.2s; } ${R}.c8-ttl.on { opacity:1; } ${R}.c8-ttl b { display:block; font:400 112px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:10px; color:#fff; text-shadow:0 6px 40px rgba(0,0,0,.75); } ${R}.c8-ttl span { display:block; margin-top:6px; font:400 44px/1.1 'Secular One',sans-serif; color:#ffd23a; text-shadow:0 4px 24px rgba(0,0,0,.8); }
+      ${R}.c8-ttl { position:absolute; left:0; right:0; top:22%; z-index:4; text-align:center; pointer-events:none; opacity:0; transition:opacity 1.2s; } ${R}.c8-ttl.on { opacity:1; } ${R}.c8-ttl b { display:block; font:400 112px/1 'Bebas Neue','Secular One',sans-serif; letter-spacing:10px; color:#fff; text-shadow:0 6px 40px rgba(0,0,0,.75); } ${R}.c8-ttl span { display:block; margin-top:6px; font:400 44px/1.1 'Secular One',sans-serif; color:#ffd23a; text-shadow:0 4px 24px rgba(0,0,0,.8); } ${R}.c8-ttl i { display:block; width:fit-content; margin:24px auto 0; padding:7px 18px; border-radius:8px; background:rgba(6,12,22,.62); font:400 24px/1.3 'Heebo','Secular One',sans-serif; font-style:normal; color:#a8ffcb; opacity:0; transition:opacity .9s; } ${R}.c8-ttl i.on { opacity:1; }
       ${R}.c8-pass { position:absolute; left:0; right:0; top:30%; z-index:4; text-align:center; pointer-events:none; opacity:0; transform:scale(1.25); transition:opacity .5s, transform .5s; } ${R}.c8-pass.on { opacity:1; transform:scale(1); } ${R}.c8-pass b { display:block; font:400 84px/1 'Bebas Neue',sans-serif; letter-spacing:6px; color:#ffd23a; text-shadow:0 6px 30px rgba(0,0,0,.8); } ${R}.c8-pass span { display:block; font:400 36px/1.2 'Secular One','Bebas Neue',sans-serif; color:#fff; text-shadow:0 4px 20px rgba(0,0,0,.8); }`;
       document.head.appendChild(st);
     },

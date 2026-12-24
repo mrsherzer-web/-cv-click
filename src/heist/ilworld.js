@@ -24,7 +24,7 @@
     low: { r0: 2, r1: 1, cell2: 240, trees: 2200, tstep: 9, budget: 4, atlas: 1024, far3: 2, cast: false } };
   const V = HIL.V = { scene: null, q: 'high', H: null, world: null, look: null, mats: {}, sat2: {}, U: null, c0: new Map(), c1: new Map(), pend: [], far: [], pools: null, geos: [], texs: [], matl: [],
     c0i: 1e9, c0j: 1e9, c1i: 1e9, c1j: 1e9, rv0: -1, rv1: -1, plan: true, vis: true, treeDirty: true, treeT: 0, regT: 0, fx: 0, fz: 0, packV: 0, asked: {}, meanT: 0, t: 0 };
-  const Q = () => QS[V.q] || QS.high, key = (i, j) => (i + 4096) * 8192 + (j + 4096);
+  const Q = () => V.qo || QS[V.q] || QS.high, key = (i, j) => (i + 4096) * 8192 + (j + 4096);
   const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
   /* ---------------------------------------------------------------- textures */
@@ -303,13 +303,15 @@ diffuseColor.rgb *= ilS * uGain;
       update, warm, setTime: HIL.setTime, complete, dispose() {} };
   }
   HIL.setTime = (preset, sec) => { if (V.look) V.look.set(preset, sec || 0); V.preset = preset; };
+  // a wider ring of the plain (512 m) level, for a view from the air: HIL.wide(r1); 0 puts the quality's own radius back
+  HIL.wide = r1 => { const b = QS[V.q] || QS.high, cur = V.qo ? V.qo.r1 : 0; r1 = r1 && r1 > b.r1 ? r1 : 0; if (r1 === cur) return; V.qo = r1 ? Object.assign({}, b, { r1 }) : null; V.c1i = V.c1j = 1e9; V.vis = true; };
   function runGen(gen, budget, tick) { return new Promise((res, rej) => { const step = () => { const t0 = performance.now(); try { while (performance.now() - t0 < budget) { const r = gen.next(); if (r.done) { res(r.value); return; } if (tick) tick(r.value); } } catch (e) { rej(e); return; } setTimeout(step, 0); }; step(); }); }
   HIL.build = function (H, o) {
     o = o || {}; H = H || window.Heist; const P = p => { try { if (o.onProgress) o.onProgress(p); } catch (e) {} }, at = o.at || [10740, -10345];
-    if (V.world && V.H === H && V.renderer === H.renderer) { if (o.preset) HIL.setTime(o.preset, 0); return warm(at[0], at[1]).then(() => { P(1); return V.world; }); }
+    if (V.world && V.H === H && V.renderer === H.renderer) { if (o.preset) HIL.setTime(o.preset, 0); HIL.wide(o.r1 || 0); return warm(at[0], at[1]).then(() => { P(1); return V.world; }); }
     if (V.building) return V.building;
     if (V.scene) HIL.stop();
-    T = H.T; K = window.HLAKit; V.H = H; V.renderer = H.renderer; V.q = QS[o.q] ? o.q : (QS[H.q] ? H.q : 'high'); HIL.phase = HIL.phase === 'data' ? 'data' : 'loading';
+    T = H.T; K = window.HLAKit; V.H = H; V.renderer = H.renderer; V.q = QS[o.q] ? o.q : (QS[H.q] ? H.q : 'high'); V.qo = null; HIL.wide(o.r1 || 0); HIL.phase = HIL.phase === 'data' ? 'data' : 'loading';
     V.building = (async () => {
       await Promise.resolve(K.load ? K.load(H) : null); await HIL.load(p => P(p * 0.3)); HIL.ready();
       const lo = V.q === 'low' ? '_lo' : '', A = 'assets/', [sat, chap, grass, rock, pav, sea, far] = await Promise.all([loadTex(HIL.DIR + 'il_sat.jpg', { clamp: true }), loadTex(A + 'm4/hill_chap' + lo + '.jpg'), loadTex(A + 'm4/hill_grass' + lo + '.jpg'), loadTex(A + 'm4/hill_rock' + lo + '.jpg'), loadTex(A + 'm4/det_asphalt.jpg', { srgb: false }), loadTex(A + 'm4/sea_water' + lo + '.jpg'),
