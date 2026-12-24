@@ -76,6 +76,7 @@
   S.rig = function (id) {
     const R = this.rigs || (this.rigs = {});
     if (!R[id] && /^suit\d*$/.test(id)) { try { R[id] = HModels.person('gardener', { seed: +id.slice(4) || 0 }); } catch (e) { console.error(e); } }
+    if (!R[id] && /^kasmanH?\d*$/.test(id)) { try { R[id] = HModels.person('kasman', { seed: +(id.replace(/\D/g, '') || 0), heavy: id[6] === 'H' }); } catch (e) { console.error(e); } }   // Avi Castel's men
     return rig0.call(this, id);
   };
 
