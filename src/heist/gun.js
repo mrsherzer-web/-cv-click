@@ -206,8 +206,8 @@
   const R_ACT = 0.35, H_STAND = 1.8, EYE_STAND = 1.62, H_CROUCH = 1.1, EYE_CROUCH = 1.0, STEP = 0.45, GRAV = 20, SLAB = 0.3;
   const IDS = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'gefen', 'erez']; // erez: chapter 6
   const ACC = { yoav: '#ffd23f', hadar: '#5cf2a8', ido: '#4da3ff', nehorai: '#ff8a5c', dolev: '#b7e36a', gefen: '#ffc94a', erez: '#e0a15a' };
-  const FACTION = { jackal: { col: 0xd9722c, css: '#ff9a4a' }, cobra: { col: 0x39ff6a, css: '#5dff8a' }, gardener: { col: 0xa05cff, css: '#c08cff' }, enemy: { col: 0xff5a5a, css: '#ff6a6a' }, crown: { col: 0xd8dbe6, css: '#e3e6ee' }, diablo: { col: 0xe02432, css: '#ff5a5f' } }; // crown: THE BLACK CROWN (chapter 6)
-  const KIND_FACTION = { jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', diablo: 'diablo', rico: 'diablo' };
+  const FACTION = { jackal: { col: 0xd9722c, css: '#ff9a4a' }, cobra: { col: 0x39ff6a, css: '#5dff8a' }, gardener: { col: 0xa05cff, css: '#c08cff' }, enemy: { col: 0xff5a5a, css: '#ff6a6a' }, crown: { col: 0xd8dbe6, css: '#e3e6ee' }, diablo: { col: 0xe02432, css: '#ff5a5f' }, kasman: { col: 0xc8b8ff, css: '#d6ccff' } }; // crown: THE BLACK CROWN (chapter 6)
+  const KIND_FACTION = { jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', diablo: 'diablo', rico: 'diablo', kasman: 'kasman' };
   const CAP = { high: { enemies: 16, rigs: 44, corpses: 5, parts: 3000, decals: 256, lights: 4, markers: 28 }, med: { enemies: 12, rigs: 26, corpses: 3, parts: 1500, decals: 128, lights: 2, markers: 20 }, low: { enemies: 8, rigs: 16, corpses: 2, parts: 600, decals: 64, lights: 0, markers: 14 } };
 
   /* ======================================================================= the weapons (HGun.W)
@@ -281,10 +281,12 @@
     // a slope runs from y0 at (x0, z0) to y1 at (x1, z1): given from the high coordinate to the low one, its heights turn round with its ends
     sp.floor = (x0, z0, x1, z1, y0, y1, ax, o) => { if (y1 === undefined || y1 === null) y1 = y0; if (x0 > x1) { let q = x0; x0 = x1; x1 = q; if (ax !== 'z') { q = y0; y0 = y1; y1 = q; } } if (z0 > z1) { let q = z0; z0 = z1; z1 = q; if (ax === 'z') { q = y0; y0 = y1; y1 = q; } } o = o || {};
       const f = { id: floors.length, x0, z0, x1, z1, y0, y1, ax: y1 === y0 ? 0 : ax === 'z' ? 2 : 1, yMax: Math.max(y0, y1), yMin: Math.min(y0, y1), thick: o.thick || SLAB, mat: o.mat || 'concrete', tag: o.tag || null, implied: false }; floors.push(f); return f; };
+    // the open ground as a function of the place (chapter 8: real terrain); one per space, instead of the flat ground of bounds()
+    sp.field = (x0, z0, x1, z1, fn, o) => { let lo = 1e9, hi = -1e9; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const y = fn(x0 + (x1 - x0) * i / 12, z0 + (z1 - z0) * j / 12); lo = Math.min(lo, y); hi = Math.max(hi, y); } const f = { id: floors.length, x0, z0, x1, z1, y0: lo - 0.6, y1: hi + 0.6, ax: 3, fn, yMax: hi + 0.6, yMin: lo - 0.6, thick: SLAB, mat: (o && o.mat) || 'concrete', tag: null, implied: true }; floors.push(f); return f; };
     sp.bounds = (x0, z0, x1, z1, o) => { o = o || {}; sp.B = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), yMin: o.yMin === undefined ? -3 : o.yMin, yMax: o.yMax === undefined ? 60 : o.yMax, ground: o.ground !== false }; return sp; };
     sp.edge = (x0, z0, x1, z1, y, o) => { edges.push({ x0, z0, x1, z1, y, open: !o || o.open !== false }); return sp; };
     sp.link = (ax, az, ay, bx, bz, by, o) => { o = o || {}; const l = { id: links.length, ax, az, ay, bx, bz, by, kind: o.kind || 'vault', both: o.both !== false && o.kind !== 'drop', na: -1, nb: -1, len: hyp(bx - ax, by - ay, bz - az) }; links.push(l); if (sp.baked) { linkNodes(l); secDirty = true; } return l; };
-    const fh = (f, x, z) => f.ax === 0 ? f.y0 : f.ax === 1 ? f.y0 + clamp((x - f.x0) / (f.x1 - f.x0), 0, 1) * (f.y1 - f.y0) : f.y0 + clamp((z - f.z0) / (f.z1 - f.z0), 0, 1) * (f.y1 - f.y0);
+    const fh = (f, x, z) => f.ax === 0 ? f.y0 : f.ax === 3 ? f.fn(x, z) : f.ax === 1 ? f.y0 + clamp((x - f.x0) / (f.x1 - f.x0), 0, 1) * (f.y1 - f.y0) : f.y0 + clamp((z - f.z0) / (f.z1 - f.z0), 0, 1) * (f.y1 - f.y0);
     sp.floorH = fh;
 
     /* ---- bake */
@@ -485,6 +487,7 @@
               if (tt >= 0 && tt < best) { best = tt; found = true; bs = s; bf = null; bnx = _hx; bny = _hy; bnz = _hz; } }
             for (let i = 0; i < F.length; i++) { const id = F[i]; if (stampF[id] === gen) continue; stampF[id] = gen; const f = floors[id]; let tt = -1;
               if (f.ax === 0) tt = rayBoxT(f.x0, f.y0 - f.thick, f.z0, f.x1, f.y0, f.z1, ox, oy, oz, dx, dy, dz, best);
+              else if (f.ax === 3) { if (dy < 0) { let t2 = 0; for (let q = 0; q < 4; q++) t2 = Math.max(0, (f.fn(ox + dx * t2, oz + dz * t2) - oy) / dy); if (t2 > 0 && t2 < best) { const px = ox + dx * t2, pz = oz + dz * t2; if (px >= f.x0 && px <= f.x1 && pz >= f.z0 && pz <= f.z1) { tt = t2; _hx = 0; _hy = 1; _hz = 0; } } } }
               else { const k = (f.y1 - f.y0) / (f.ax === 1 ? f.x1 - f.x0 : f.z1 - f.z0), oa = f.ax === 1 ? ox - f.x0 : oz - f.z0, da = f.ax === 1 ? dx : dz, den = dy - k * da;
                 if (den !== 0) { const t2 = (f.y0 + k * oa - oy) / den; if (t2 > 0 && t2 < best) { const px = ox + dx * t2, pz = oz + dz * t2; if (px >= f.x0 && px <= f.x1 && pz >= f.z0 && pz <= f.z1) { tt = t2; const il = 1 / Math.sqrt(1 + k * k), sgn = den < 0 ? 1 : -1; _hx = f.ax === 1 ? -k * il * sgn : 0; _hy = il * sgn; _hz = f.ax === 2 ? -k * il * sgn : 0; } } } }
               if (tt >= 0 && tt < best) { best = tt; found = true; bs = null; bf = f; bnx = _hx; bny = _hy; bnz = _hz; } }
@@ -808,7 +811,7 @@
   function laPose(n) { return !!(window.HModels && HModels.LA_POSES && HModels.LA_POSES.indexOf(n) >= 0); }
   /* a kind may carry its variant in the name: 'jackalHeavy', 'cobraShield', 'gardenerTac', 'cobraSniper' = the cast's base kind + its flag (the faction follows the base) */
   const _kb = { base: '', opts: null };
-  function kindBase(kind) { _kb.base = kind; _kb.opts = null; const m = /^(jackal|cobra|gardener|diablo)([A-Z][A-Za-z]*)$/.exec(kind); if (m) { _kb.base = m[1]; if (/Heavy/.test(m[2])) _kb.opts = { heavy: true }; else if (/Shield/.test(m[2])) _kb.opts = { shield: true }; else if (/Tac/.test(m[2])) _kb.opts = { tac: true }; } return _kb; }
+  function kindBase(kind) { _kb.base = kind; _kb.opts = null; const m = /^(jackal|cobra|gardener|diablo|kasman)([A-Z][A-Za-z]*)$/.exec(kind); if (m) { _kb.base = m[1]; if (/Heavy/.test(m[2])) _kb.opts = { heavy: true }; else if (/Shield/.test(m[2])) _kb.opts = { shield: true }; else if (/Tac/.test(m[2])) _kb.opts = { tac: true }; } return _kb; }
   function makeCrewRig(id) { let rig = null; try { if (id === 'gefen' && window.HHD && HHD.ready && HHD.person) rig = HHD.person('gefen', {}); } catch (e) { rig = null; }
     if (!rig) rig = HModels.person(id, {}); return rig; }
   // an HD rig layers poses over its mocap through its proxy's blendPose: give the proxy one when it has none (HModels.blendPose is the same code)
@@ -1001,7 +1004,7 @@
     return hitSomething;
   }
   const _dmgO = { part: 'body', x: 0, y: 0, z: 0, dx: 0, dz: 0, w: null, expl: false, script: false, force: false, fall: false };
-  function muzzleWorld(a, out) { const m = a.mount ? a.mount.model : a.wm; if (m && m.userData.muzzle && a.vis !== false) { m.userData.muzzle.getWorldPosition(out); if (isFinite(out.x) && hyp(out.x - a.x, out.z - a.z) < 3) return out; }
+  function muzzleWorld(a, out) { const m = a.mount ? a.mount.model : a.wm; if (m && m.userData.muzzle && a.vis !== false) { m.userData.muzzle.getWorldPosition(out); if (S.root !== S.scene) S.root.worldToLocal(out); if (isFinite(out.x) && hyp(out.x - a.x, out.z - a.z) < 3) return out; }
     return out.set(a.x + Math.sin(a.yaw) * 0.6, eyeY(a) - 0.12, a.z + Math.cos(a.yaw) * 0.6); }
   /* fire the actor's weapon toward (tx, ty, tz). Handles ammo, rate, spread, effects, sound. Returns true when a shot left */
   function fire(a, tx_, ty_, tz_, accK) {
@@ -1113,7 +1116,7 @@
   function projMesh(kind) { const P = S.projMesh[kind] || (S.projMesh[kind] = []); for (const m of P) if (!m.visible) { m.visible = true; return m; }
     const T = S.H.T; let m; if (kind === 'frag') m = weaponModel('FRAG', {}); else { const key = 'pj_' + kind; mcReset(S.H); const G2 = MC.geo[key] || (MC.geo[key] = buildGeo(T, kind === 'rocket' ? [['c', 0, C_OLV, 0.04, 0.04, 0.34, 0, 0, 0, 8], ['c', 0, C_DRK, 0.012, 0.04, 0.1, 0, 0, 0.22, 8], ['b', 0, C_DRK, 0.14, 0.006, 0.07, 0, 0, -0.15], ['b', 0, C_DRK, 0.006, 0.14, 0.07, 0, 0, -0.15]] : [['c', 0, C_BRS, 0.02, 0.02, 0.06, 0, 0, 0, 8], ['c', 0, C_OLV, 0.008, 0.02, 0.03, 0, 0, 0.045, 8]]));
       m = new T.Group(); const me = new T.Mesh(G2.main, gunMats(T, S.H, false)); me.userData.gnShared = true; m.add(me); }
-    if (!m) m = new T.Group(); S.scene.add(m); P.push(m); m.userData.gnProj = true; return m; }
+    if (!m) m = new T.Group(); S.root.add(m); P.push(m); m.userData.gnProj = true; return m; }
   function launch(a, d, mx, my, mz, dx, dy, dz, sprd) { const p = d.proj; let pj = null; for (const q of S.projs) if (!q.on) { pj = q; break; } if (!pj) { if (S.projs.length >= 24) return; pj = { on: false }; S.projs.push(pj); }
     const r = sprd * 0.6; dx += rr(-r, r); dy += rr(-r, r); dz += rr(-r, r); const l = hyp(dx, dy, dz); dx /= l; dy /= l; dz /= l;
     pj.on = true; pj.kind = p.kind; pj.p = p; pj.x = mx; pj.y = my; pj.z = mz; pj.vx = dx * p.speed; pj.vy = dy * p.speed + (p.kind === 'gl' ? 1.6 : 0); pj.vz = dz * p.speed; pj.t = 0; pj.dist = 0; pj.by = a; pj.mesh = projMesh(p.kind); pj.smoke = 0; pj.rest = false; pj.dmgK = (a.team === 0 ? 1 : G.diff.dmg * S.enemyDmg);
@@ -1196,13 +1199,13 @@
             { a.kx += s.vx * 0.8; a.kz += s.vz * 0.8; a.stag = Math.max(a.stag, 1); _dmgO.part = 'body'; _dmgO.dx = s.vx / sp2; _dmgO.dz = s.vz / sp2; _dmgO.expl = true; _dmgO.force = false; _dmgO.script = false; _dmgO.fall = false; damage(a, a.team === 0 ? 30 : 70, null, _dmgO); _dmgO.expl = false; a.inv = Math.max(a.inv, 0.6); } } } } } }
 
   /* ---- barrels, pickups, mounted guns */
-  function barrel(x, y, z, o) { o = o || {}; const g = propModel('barrel'); if (y === undefined || y === null) y = S.sp.ground(x, z, 100) || 0; g.position.set(x, y, z); g.rotation.y = rnd() * TAU; S.scene.add(g);
+  function barrel(x, y, z, o) { o = o || {}; const g = propModel('barrel'); if (y === undefined || y === null) y = S.sp.ground(x, z, 100) || 0; g.position.set(x, y, z); g.rotation.y = rnd() * TAU; S.root.add(g);
     const b = { x, y, z, g, t: null, dead: false, fuse: -1, tag: o.tag || 'barrel', r: o.r || 5.5, dmg: o.dmg || 170 };
     b.t = target({ box: [x - 0.3, y, z - 0.3, x + 0.3, y + 0.9, z + 0.3], hp: 28, mat: 'metal', tag: b.tag, solid: true, onDead: (part, by) => { if (b.dead) return; b.dead = true; b.by = by; b.fuse = 0.05 + rnd() * 0.12; } });
     b.t.parts[0].solid.t = 1; b.t.parts[0].solid.r = 0.3; b.t.barrel = b; S.barrels.push(b); return b; }
   function barrelsTick(dt) { for (const b of S.barrels) { if (b.fuse < 0) continue; b.fuse -= dt; if (b.fuse <= 0) { b.fuse = -1; b.g.visible = false; b.t.remove(); explode(b.x, b.y + 0.5, b.z, { r: b.r, dmg: b.dmg, by: b.by && b.by.team === 0 ? b.by : null, big: true }); emit('barrel', null, { x: b.x, y: b.y, z: b.z, tag: b.tag }); } } }
   function pickup(kind, x, y, z, o) { o = o || {}; const isW = !!W[kind] && kind !== 'FRAG'; let g = isW ? weaponModel(kind, {}) : propModel(kind === 'frag' || kind === 'FRAG' ? 'frag' : kind); if (!g) return null; if (y === undefined || y === null) y = S.sp.ground(x, z, 100) || 0;
-    const holder = new S.H.T.Group(); holder.add(g); if (isW) { g.rotation.set(0, 0, PI / 2); g.position.y = 0.5; } holder.position.set(x, y, z); S.scene.add(holder);
+    const holder = new S.H.T.Group(); holder.add(g); if (isW) { g.rotation.set(0, 0, PI / 2); g.position.y = 0.5; } holder.position.set(x, y, z); S.root.add(holder);
     const p = { kind, isW, x, y, z, g: holder, on: true, ttl: o.ttl || 0, amount: o.amount, tag: o.tag || null, t: rnd() * 6, remove() { this.on = false; if (this.g.parent) this.g.parent.remove(this.g); } }; S.pickups.push(p); return p; }
   function pickupsTick(dt) { const a = S.cur; for (const p of S.pickups) { if (!p.on) continue; p.t += dt; p.g.rotation.y = p.t * 1.4; p.g.position.y = p.y + 0.12 + Math.sin(p.t * 2.2) * 0.05; if (p.ttl > 0) { p.ttl -= dt; if (p.ttl <= 0) { p.remove(); continue; } if (p.ttl < 4) p.g.visible = ((p.ttl * 6) | 0) % 2 === 0; }
       if (!a || !a.alive || a.down || p.isW) continue; if (Math.abs(a.x - p.x) > 1.1 || Math.abs(a.z - p.z) > 1.1 || Math.abs(a.y - p.y) > 1.5) continue; takePickup(a, p); } }
@@ -1214,7 +1217,7 @@
     else if (p.isW) { const have = a.slots.find(s => s.name === p.kind); if (have) { have.reserve = have.d.reserve; ok = true; } else { const old = a.slots[a.wi].name; a.slots[a.wi] = mkSlot(p.kind); equip(a, a.wi); p.kind = old; ok = true; const g2 = weaponModel(old, {}); p.g.clear(); if (g2) { g2.rotation.set(0, 0, PI / 2); g2.position.y = 0.5; p.g.add(g2); } SND.ui('pickupAmmo', 0.8); emit('pickup', a, { kind: a.slots[a.wi].name, weapon: true }); emit('weapon', a, { name: a.slots[a.wi].name }); return true; } }
     if (!ok) return false; p.remove(); if (a === S.cur && msg) hudToast(tx(msg)); emit('pickup', a, { kind: p.kind, tag: p.tag }); return true; }
   function mounted(o) { const T = S.H.T, m = { x: o.x, y: o.y === undefined ? (S.sp.ground(o.x, o.z, 100) || 0) : o.y, z: o.z, h: o.h || 0, arc: o.arc === undefined ? PI * 0.6 : o.arc, kind: o.kind || 'MOUNTED', user: null, yaw: o.h || 0, pitch: 0, slot: mkSlot(W[o.kind] ? o.kind : 'MOUNTED'), tag: o.tag || null, heat: 0, model: null, solid: null, own: !o.model };
-      m.model = o.model || weaponModel('MOUNTED', {}); if (m.own && m.model) { m.model.position.set(m.x, m.y, m.z); m.model.rotation.y = m.h; S.scene.add(m.model); }
+      m.model = o.model || weaponModel('MOUNTED', {}); if (m.own && m.model) { m.model.position.set(m.x, m.y, m.z); m.model.rotation.y = m.h; S.root.add(m.model); }
       m.yawP = o.yawPivot || (m.model && m.model.userData.yaw) || null; m.pitchP = o.pitchPivot || (m.model && m.model.userData.pitch) || null;
       m.solid = mkDyn([m.x - 0.3, m.y, m.z - 0.3, m.x + 0.3, m.y + 1.0, m.z + 0.3], 'metal', true, null, null); m.solid.t = 1; m.solid.r = 0.3; m.solid.see = true; m.solid.shoot = true;
       m.remove = () => { if (m.user) leaveMount(m.user); rmDyn(m.solid); if (m.own && m.model && m.model.parent) m.model.parent.remove(m.model); const i = S.mounts.indexOf(m); if (i >= 0) S.mounts.splice(i, 1); };
@@ -1279,7 +1282,7 @@
     shoulder: { g: [0.03, -0.03, 0.15], lp: -0.35, ly: 0.15, tw: -0.25 }, hip: { g: [-0.06, -0.52, 0.2], lp: -0.1, ly: 0.1, tw: -0.32 }, mounted: { g: [0, 0, 0], lp: 0, ly: 0, tw: 0 }, none: { g: [0, 0, 0], lp: 0, ly: 0, tw: 0 } };
   function poseActor(a, dt) {
     const rig = a.rig, g = rig.group, t = S.time, B = rig.bones;
-    if (g.parent !== S.scene) S.scene.add(g);
+    if (g.parent !== S.root) S.root.add(g);
     if (a.gone || a.hidden || a.away) { g.visible = false; return; }
     g.position.set(a.x, a.y, a.z); g.rotation.set(0, a.h, 0);
     if (!a.alive) { g.visible = true; if (S.castP.die && !rig.hd && a.dieP) { rig.setPose(a.dieP, t, clamp(a.deadT / 0.7, 0, 1)); g.rotation.y = a.dieH; } else { const u = clamp(a.deadT / 0.6, 0, 1); rig.setPose('fall', t, u * u * (3 - 2 * u)); g.rotation.y = Math.atan2(-a.dieDx, -a.dieDz); } if (a.deadT > 5.2) g.position.y = a.y - (a.deadT - 5.2) * 0.75; if (a.wm) a.wm.visible = false; if (a.wm2) a.wm2.visible = false; if (a.shield) a.shield.visible = a.deadT < 0.3; if (rig.shadow) rig.shadow.visible = a.deadT < 5; return; }
@@ -2087,7 +2090,7 @@
     const id = m.id, rig = hdFix(m.rig || makeCrewRig(id)), y = m.y === undefined || m.y === null ? groundAt(m.x, m.z) : m.y;
     const a = newActor({ id, kind: id, team: 0, faction: 'crew', rig, mine: !m.rig, x: m.x || 0, y, z: m.z || 0, h: m.h || 0, hp: LOADOUT.hp[id] || 100 });
     a.drawn = !S.peace; a.frags = LOADOUT.frags[id] === undefined ? 2 : LOADOUT.frags[id]; a.loadout = (m.loadout || LOADOUT.start[id] || ['VESPER 9']).slice(); setSlots(a, a.loadout);
-    a.ai = squadBrain(a); S.members.push(a); S.actors.push(a); if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; shadowOn(rig, S.q !== 'low');
+    a.ai = squadBrain(a); S.members.push(a); S.actors.push(a); if (rig.group.parent !== S.root) S.root.add(rig.group); rig.group.visible = true; shadowOn(rig, S.q !== 'low');
     S.order = IDS.filter(i => S.members.some(q => q.id === i)).concat(S.members.filter(q => IDS.indexOf(q.id) < 0).map(q => q.id)); return a; }
   /* a rig HGun made itself (a member without a rig, an enemy): its own materials and its skeleton's bone texture go with it; a rig the arena handed in is never touched */
   function disposeRig(rig) { if (!rig || !rig.group) return; try { if (rig.group.parent) rig.group.parent.remove(rig.group); } catch (e) {} try { if (typeof rig.dispose === 'function') rig.dispose(); } catch (e) {} try { const b = rig.hd && rig.shadow; if (b && b.isMesh) { b.geometry.dispose(); b.material.dispose(); } } catch (e) {}
@@ -2105,7 +2108,7 @@
     if (role === 'shield') { const sh = propModel('shield'); if (sh) { sh.position.set(0.1, 0.72, 0.42); rig.group.add(sh); a.shield = sh; } }
     if (role === 'gunner' && o.mount) a.ai.mount = o.mount;
     if (o.enter) { const e = o.enter, f = e.from || [x, y + 9, z]; if (e.kind === 'rappel') { a.enter = { kind: 'rappel', from: f, to: [x, y, z], u: 0, t: e.t || 2.4 }; a.y = f[1]; } else { a.x = f[0]; a.y = f[1]; a.z = f[2]; a.gx = a.x; a.gy = a.y; a.gz = a.z; a.enter = { kind: e.kind || 'run', u: 0, t: e.t || 8 }; setGoal(a, x, y, z, true); } a.awake = true; }
-    S.enemies.push(a); S.actors.push(a); if (rig.group.parent !== S.scene) S.scene.add(rig.group); shadowOn(rig, S.q === 'high'); rig.group.visible = true; return a; }
+    S.enemies.push(a); S.actors.push(a); if (rig.group.parent !== S.root) S.root.add(rig.group); shadowOn(rig, S.q === 'high'); rig.group.visible = true; return a; }
   function removeActor(a) { let i = S.actors.indexOf(a); if (i >= 0) S.actors.splice(i, 1); i = S.enemies.indexOf(a); if (i >= 0) S.enemies.splice(i, 1); i = S.corpses.indexOf(a); if (i >= 0) S.corpses.splice(i, 1); if (a.cover) { a.cover.taken = null; a.cover = null; } if (a.mount) leaveMount(a); if (a.loopH) { try { a.loopH.stop(0.05); } catch (e) {} a.loopH = null; } a.gone = true; a.alive = false; giveRigBack(a); }
   function fromPt(p) { if (!p) return null; if (Array.isArray(p)) return p.length >= 3 ? { x: p[0], y: p[1], z: p[2] } : { x: p[0], z: p[1] }; return p; }
   function wavesTick(dt) { if (!S.queue.length) return; let alive = 0; for (const e of S.enemies) if (e.alive) alive++;
@@ -2154,7 +2157,7 @@
   function glintTick(dt, cam) { const L = S.glints; let n = 0;
     for (const e of S.enemies) { if (!(e.glint > 0)) continue; e.glint -= dt; if (!e.alive || n >= 3) continue; let sp = L[n];
       if (!sp) { const T = S.H.T; sp = L[n] = new T.Sprite(new T.SpriteMaterial({ map: glintTex(T), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); sp.renderOrder = 5; sp.userData.rlSkip = true; sp.userData.lkNoCast = true; }
-      if (sp.parent !== S.scene) S.scene.add(sp);
+      if (sp.parent !== S.root) S.root.add(sp);
       const ey = eyeY(e), d = hyp(e.x - cam.position.x, ey - cam.position.y, e.z - cam.position.z), pulse = 0.75 + 0.4 * Math.abs(Math.sin(S.rtime * 11));
       sp.position.set(e.x + Math.sin(e.yaw) * 0.5, ey + 0.03, e.z + Math.cos(e.yaw) * 0.5); sp.scale.setScalar(Math.max(0.45, d * 0.032) * pulse); sp.visible = true; n++; }
     for (let i = n; i < L.length; i++) L[i].visible = false; }
@@ -2203,7 +2206,7 @@
     if (S) G.close(); o = o || {}; H = H || window.Heist; if (!H || !H.T || !window.HModels) return false; const T = H.T; scratch(T); mcReset(H); SND.reset(); SND.cam = H.camera; SND.mute = false;
     let sp = o.space; if (!sp) { sp = makeSpace(); sp.bounds(-60, -60, 60, 60); } if (!sp.baked) sp.done();
     const q = CAP[o.quality] ? o.quality : CAP[H.q] ? H.q : 'high', scene = o.scene || new T.Scene();
-    S = { H, o, scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [], easeK: 1, glints: [],
+    S = { H, o, scene, root: o.root || scene, ownScene: !o.scene, sp, look: o.look || null, q, cap: CAP[q], fx: null, actors: [], enemies: [], members: [], order: [], targets: [], barrels: [], pickups: [], mounts: [], projs: [], projMesh: {}, corpses: [], queue: [], uses: [], zones: [], actions: [], easeK: 1, glints: [],
       rigPool: {}, rigCount: 0, seedN: 0, castP: { die: laPose('dieBack') && laPose('dieFront') && laPose('dieRight') && laPose('dieLeft') && laPose('dieKnees'), stag: laPose('stagger') }, stats: { shots: 0, hits: 0, kills: { total: 0 }, headshots: 0, downs: 0, revives: 0, score: 0 }, retries: 0,
       hud: { block: 0, hitM: 0, hitHead: false, killM: 0, killHead: false, hurt: 0, nadeT: 0, downT: 0, sniperT: 0, sniperA: null, dirty: true },
       cam: { yaw: 0, pitch: PITCH0, side: 1, sideK: 1, eye: 1.6, fx: 0, fz: 0, dist: 2.8, px: 0, py: 2, pz: 0, recP: 0, recRate: 8, kickFov: 0, trauma: 0, snap: true, hideRig: false, scope: false },
@@ -2217,7 +2220,7 @@
       paths: 0, bigPaths: 0, bigPathT: 0, pathBudget: 4, stuckFix: 0, unstuck: 0, catchUps: 0, snap: null, prevInt: H.interior || null, prevState: H.state, btn0: null, mod: null };
     sp.session = { rayActors: (ox, oy, oz, dx, dy, dz, max, hit, ignore) => (S ? rayActors(ox, oy, oz, dx, dy, dz, max, hit, ignore || null, -2) : false) };
     for (const c of sp.cover) { c.taken = null; }
-    S.fx = makeFx(H, scene, q);
+    S.fx = makeFx(H, S.root, q);
     for (const m of o.members || []) if (m && m.id) addMemberA(m);
     if (!S.members.length) addMemberA({ id: 'yoav', x: 0, z: 0, h: 0 });
     S.cur = memberOf(o.active) || S.members[0]; S.cur.isPlayer = true; S.cam.yaw = S.cur.yaw = S.cur.h; S.cam.fx = S.cur.x; S.cam.fz = S.cur.z;
@@ -2284,7 +2287,7 @@
   G.addMember = m => { if (!S || !m || !m.id) return null; let a = memberOf(m.id); if (a) return a; a = addMemberA(m); poseTimers(a, 0); hudCrew(); return a; };
   G.removeMember = id => { if (!S) return false; const m = memberOf(id); if (!m || S.members.length <= 1) return false; if (m === S.cur) { const n = nextUp(id) || S.members.find(q => q !== m).id; setActive(n, false); if (S.cur === m) { S.cur = S.members.find(q => q !== m); S.cur.isPlayer = true; } }
     S.members.splice(S.members.indexOf(m), 1); const i = S.actors.indexOf(m); if (i >= 0) S.actors.splice(i, 1); if (m.cover) m.cover.taken = null; if (m.mount) leaveMount(m); giveRigBack(m); if (m.mine) disposeRig(m.rig); S.order = S.order.filter(q => q !== id); hudCrew(); return true; };
-  G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; hdFix(rig); unequip(m); const old = m.rig; if (m.mine && old !== rig) disposeRig(old); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.scene) S.scene.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
+  G.setRig = (id, rig) => { if (!S || !rig) return false; const m = memberOf(id); if (!m) return false; hdFix(rig); unequip(m); const old = m.rig; if (m.mine && old !== rig) disposeRig(old); else if (old !== rig) old.group.visible = false; m.rig = rig; m.mine = false; if (rig.group.parent !== S.root) S.root.add(rig.group); rig.group.visible = true; equip(m, m.wi, true); if (m.wm) m.wm.visible = m.drawn; return true; };
   G.setAway = (id, away) => { if (!S) return false; const m = memberOf(id); if (!m) return false; m.away = !!away; if (m.away && m === S.cur) { const n = nextUp(id); if (n) setActive(n, false); } S.hud.dirty = true; return true; };
   G.hold = (id, at, o) => { if (!S) return false; const m = memberOf(id); if (!m || !m.ai) return false; m.ai.hold = at ? [at[0], at[1], at[2], at[3], at.fight] : null; if (at) { if (at.fight || (o && o.fight)) m.ai.hold.fight = true; if (at.walk || (o && o.walk)) m.ai.hold.walk = true; } clearGoal(m); return true; };
   G.members = () => (S ? S.members.map(m => ({ id: m.id, x: m.x, y: m.y, z: m.z, h: m.h, hp: m.hp, down: m.down || m.out, out: m.out, away: !!m.away, ai: m !== S.cur, actor: m })) : []);

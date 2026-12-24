@@ -4108,10 +4108,10 @@
   // chapter-4 smooth-body tools (suitBody, tsPlate, overlay) and ONE shared material (laMat): MAT.person's settings plus
   // the per-vertex `look` attribute, so gold, visors, satin and neon seams live in the same mesh as cloth and skin.
   // Geometry is cached per (kind, variant, flags); the variant is the seed folded into 0..N-1, so the cache stays small.
-  const LA_KINDS = ['sunny', 'jackal', 'tooth', 'cobra', 'queen', 'gardener', 'headGardener', 'guest', 'staff', 'pilotC', 'diablo', 'rico', 'victor', 'castel'];   // diablo, rico: chapter 7
-  const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club', diablo: 'diablo', rico: 'diablo', victor: 'club', castel: 'club' };
-  const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea, diablo: 0xe02432, rico: 0xe02432, victor: 0xd8b45a, castel: 0xc8b8ff };
-  const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2, diablo: 8, rico: 1, victor: 1, castel: 1 };
+  const LA_KINDS = ['sunny', 'jackal', 'tooth', 'cobra', 'queen', 'gardener', 'headGardener', 'guest', 'staff', 'pilotC', 'diablo', 'rico', 'victor', 'castel', 'kasman'];   // diablo, rico: chapter 7; victor, castel, kasman (Castel's men): chapter 8
+  const LA_FACTION = { sunny: 'ally', jackal: 'jackal', tooth: 'jackal', cobra: 'cobra', queen: 'cobra', pilotC: 'cobra', gardener: 'gardener', headGardener: 'gardener', guest: 'club', staff: 'club', diablo: 'diablo', rico: 'diablo', victor: 'club', castel: 'club', kasman: 'kasman' };
+  const LA_ACCENT = { sunny: 0xff9f43, jackal: 0xe8702a, tooth: 0xe8702a, cobra: 0x5dff7a, queen: 0x5dff7a, pilotC: 0x5dff7a, gardener: 0xb07cff, headGardener: 0xb07cff, guest: 0xffd23f, staff: 0xf4f1ea, diablo: 0xe02432, rico: 0xe02432, victor: 0xd8b45a, castel: 0xc8b8ff, kasman: 0xc8b8ff };
+  const LA_VARIANTS = { sunny: 1, jackal: 8, tooth: 1, cobra: 8, queen: 1, gardener: 6, headGardener: 1, guest: 12, staff: 6, pilotC: 2, diablo: 8, rico: 1, victor: 1, castel: 1, kasman: 8 };
   const LA_CREW = ['yoav', 'hadar', 'ido', 'nehorai', 'dolev', 'erez'];
   const PI_ = Math.PI;
   // looks: [metalness, gloss (roughness = 0.72 - gloss), glow, 0]
@@ -4508,13 +4508,74 @@
   }
   function laCastel() {
     const K = laKit('broad'), S = BN.spine, skin = 0xc99468, J = 0xb9a888, SH = 0x0f0f12, GO = 0xe2b64a;
-    laHead({ skin: skin, hair: 0x1c1714, style: 'buzz', brows: 0x15110e, stubble: 0x2a2420 }, K.out);
+    laHead({ skin: skin, hair: 0x1c1714, style: null, brows: 0x15110e, stubble: 0x2a2420 }, K.out); kmHair('slick', 0x1c1714, skin, K.out);
     K.body({ top: J, sleeve: J, fore: J, hand: skin, pants: 0x1a1c22, shin: 0x1a1c22, shoe: 0x2a1c12, sole: 0x0a0806 }, { shoe: LL.leather });
     gJacket(K, { shirt: SH, lapel: 0xa59676, tie: 'none', jacket: J, btn: 0x6a5a40, cuffs: SH });
     K.poly([[0, 1.25], [0.046, 1.46], [-0.046, 1.46]], false, 0.012, skin);                                              // the open collar
     K.chain(1.47, 1.35, 0.8, 16, 0.011, GO, LL.gold);
     K.limb(1, 'fp', 0.87, 0.93, 0.007, 0xc8ccd2, LL.steel); gBelt(K, 0x2a1c12, 0xc8ccd2, LL.leather, LL.steel);
     return K.done({ build: 1.03, height: 1.0, accent: 0xc8b8ff });
+  }
+
+  // ---- AVI CASTEL'S MEN (chapter 8): street toughs from home. Tracksuits with a double stripe, nylon bombers, hoods, plain tees, a leather
+  // jacket; cropped hair, caps, thin chains, a small bag across the chest. No gang colours, no mark. heavy = a big man in a motorbike helmet and a vest
+  // cropped hair in three layers: the top, a faded side, the shadow at the nape. Shells sit clear of the skull so no skin shows through
+  function kmHair(kind, col, skin, out) {
+    if (!kind || kind === 'bald') return; const e0 = (a) => PI_ * (0.27 + 0.13 * smooth01(azw(a) / 0.34)), mid = (a) => lerp(e0(a), C2_FADE(a), 0.62), top = kind === 'buzz' ? 1.034 : kind === 'slick' ? 1.062 : 1.054, side = kind === 'slick' ? col : mixHex(col, skin, kind === 'buzz' ? 0.2 : 0.14);
+    if (kind === 'slick') { out.push(headShell(0, PI_ * 2, 24, 0, (a) => lerp(e0(a), C2_FADE(a) * 1.03, 0.94), 8, (a) => lerp(1.05, 1.085, backW(a)), col), headRim((a) => lerp(e0(a), C2_FADE(a) * 1.03, 0.94), 1.05, 1.012, col, 24)); return; }
+    const bk = (s0, s1) => (a) => lerp(s0, s1, smooth01(backW(a) * 1.7 - 0.35)); // (the skull stands out further behind the ears)
+    out.push(headShell(0, PI_ * 2, 24, 0, e0, 6, bk(top, top + 0.022), col), headShell(0, PI_ * 2, 24, e0, mid, 3, bk(1.03, 1.068), side), headShell(0, PI_ * 2, 24, mid, C2_FADE, 3, bk(1.02, 1.062), mixHex(col, skin, 0.3)), headRim(e0, top, 1.028, col, 24));
+    if (kind === 'crop') { const r = rng(5150), hi = mixHex(col, 0x4a3524, 0.3); [-0.056, -0.04, -0.024, -0.008, 0.008, 0.024, 0.04, 0.056].forEach((x, i) => { const len = 0.015 + ((i * 5) % 4) * 0.002, ax = Math.abs(x); out.push(skinned(xf(box(0, 0, 0, 0.0165, len, 0.011, i % 4 === 2 ? hi : col), [x, 1.698 - len / 2 - ax * ax * 3.2, 0.1035 - ax * ax * 7.5], [0.16, x * 5.2, r() * 0.06]), BN.head)); }); }
+  }
+  const KM = [
+    { b: 'broad', skin: 2, hair: ['buzz', 0x17110d], stub: 1, fit: 'track', col: 0x15171c, trim: 0xe9e9e6, chain: 1 },
+    { b: 'avg', skin: 1, hair: ['crop', 0x1c1410], beard: 0x17110d, fit: 'bomber', col: 0x2f3a2c, under: 0xdedad0, pants: 0x27364e, bag: 1 },
+    { b: 'lean', skin: 3, hair: ['buzz', 0x120d0a], stub: 1, fit: 'hood', col: 0x565a62, pants: 0x17181c, cap: 0x101114 },
+    { b: 'broad', skin: 1, hair: ['bald'], beard: 0x2a1c12, fit: 'tee', col: 0x111216, pants: 0x3a3c40, tat: 1, chain: 1 },
+    { b: 'avg', skin: 2, hair: ['crop', 0x120d0a], stub: 1, fit: 'track', col: 0x1b2a4a, trim: 0xe9e9e6, bag: 1 },
+    { b: 'heavy', skin: 1, hair: ['slick', 0x17110d], stub: 1, fit: 'leather', col: 0x1d1512, under: 0x3a3b41, pants: 0x1c1f27, chain: 1 },
+    { b: 'lean', skin: 4, hair: ['crop', 0x120d0a], fit: 'bomber', col: 0x14151a, under: 0x84878f, pants: 0x2c2d31, cap: 0x2a3550 },
+    { b: 'avg', skin: 0, hair: ['buzz', 0x5a4028], beard: 0x5a4028, fit: 'hood', col: 0x2b3526, pants: 0x27364e, bag: 1 },
+  ];
+  function laKasman(v, fl) {
+    const d = KM[v], heavy = fl.heavy, bn = heavy ? 'huge' : d.b, K = laKit(bn), S = BN.spine, H = BN.head, skin = SKIN[d.skin], fit = heavy ? 'hood' : d.fit, C = heavy ? 0x1b1c20 : d.col, DK = mixHex(C, 0x000000, 0.28), LT = mixHex(C, 0xffffff, 0.12), ST = 0xb9c0c8;
+    const PN = fit === 'track' ? C : heavy ? 0x1c1d22 : d.pants, open = fit === 'bomber' || fit === 'leather', L = fit === 'leather' ? LL.leather : fit === 'bomber' || fit === 'track' ? [0, 0.16] : null, SH = heavy ? 0x0b0b0c : fit === 'leather' ? 0x17120e : v % 3 === 2 ? 0x202126 : 0xe6e5e0;
+    laHead({ skin: skin, hair: d.hair[1], style: null, brows: 0x17110d, beard: heavy ? 0 : d.beard, stubble: d.stub ? 0x1a130e : 0 }, K.out); if (!d.cap && !heavy) kmHair(d.hair[0], d.hair[1], skin, K.out);
+    if (heavy) laHelmet('full', 0x121317, K.out, 0xc8ccd2);
+    else if (d.cap) { // a baseball cap: hair at the sides and the nape, the crown, the peak, the button
+      const PK = mixHex(d.cap, 0xffffff, 0.1), low = (a) => lerp(1.16, 1.62, backW(a)); K.out.push(headShell(0, PI_ * 2, 24, (a) => low(a) - 0.12, (a) => C2_FADE(a) * lerp(1, 1.02, backW(a)), 3, (a) => lerp(1.03, 1.066, smooth01(backW(a) * 1.7 - 0.35)), mixHex(d.hair[1], skin, 0.18)));
+      K.out.push(headShell(0, PI_ * 2, 24, 0, low, 6, 1.115, d.cap), headRim(low, 1.115, 1.03, mixHex(d.cap, 0x000000, 0.35), 24));
+      const pk = []; for (let i = -4; i <= 4; i++) { const u = i / 4, q = headPoint(u * 0.98, 1.16, 1.08); pk.push([q[0], q[1] + 0.004, q[2] - 0.004, q[0] * 0.96, q[1] - 0.014 - 0.012 * u * u, q[2] + 0.085 * (1 - 0.5 * u * u)]); }
+      for (let i = 0; i < 8; i++) { const a = pk[i], b = pk[i + 1]; K.out.push(skinned(hexa([[a[0], a[1] - 0.006, a[2]], [b[0], b[1] - 0.006, b[2]], [b[0], b[1] + 0.004, b[2]], [a[0], a[1] + 0.004, a[2]], [a[3], a[4] - 0.005, a[5]], [b[3], b[4] - 0.005, b[5]], [b[3], b[4] + 0.003, b[5]], [a[3], a[4] + 0.003, a[5]]], PK, 'k'), H)); }
+      K.out.push(ball([0, 1.744, -0.002], 0.008, PK, H, 1.3, 0.6, 1.3, 6, 3)); }
+    const tee = fit === 'tee';
+    K.body({ top: open ? d.under : C, sleeve: tee ? skin : C, shoulder: C, fore: tee ? skin : C, hand: heavy ? 0x0c0c0e : skin, pants: PN, shin: PN, shoe: SH, sole: SH === 0xe6e5e0 ? 0xc9c7c0 : 0x0a0806 }, { top: open ? null : L, sleeve: tee ? null : L, fore: tee ? null : L });
+    if (tee) { K.limb2('up', 0, 0.44, 0.007, C, null, 3); const ink = inkOf(skin); if (d.tat) { K.limb(-1, 'fp', 0.06, 0.86, 0.003, ink, null, null, 3); K.limb(-1, 'up', 0.56, 0.66, 0.003, ink); K.limb(-1, 'up', 0.72, 0.76, 0.003, ink); K.limb(1, 'fp', 0.2, 0.5, 0.003, ink, null, null, 2); } }
+    if (fit === 'track') { // the zip, the stand-up collar, two stripes down the sleeves and the legs, a waistband
+      K.poly([[-0.004, 1.02], [0.004, 1.02], [0.004, 1.44], [-0.004, 1.44]], false, 0.0045, ST, LL.steel);
+      K.P(tubeProf([0, 1.442, -0.004], [0, 1.497, -0.004], [[0, 0.086], [1, 0.072]], 12, DK, S), L);
+      for (const w of [[-0.13, 0.055], [0.13, 0.055]]) for (const s of ['up', 'fp', 'tp', 'sp']) [1, -1].forEach((sd) => K.limb(sd, s, 0.02, 0.98, 0.0045, d.trim, null, Object.assign({ seg: 1 }, arcS(sd, PI_ / 2 + w[0] - w[1], PI_ / 2 + w[0] + w[1]))));
+      K.ring(0.985, 1.03, 0.008, DK, null, { hip: true }); K.limb2('fp', 0.92, 1.0, 0.006, DK);
+    } else if (open) { // an open jacket over a tee: panels, ribbed hem and cuffs, a zip each side
+      gVest(K, C, L, 0.4); K.ring(0.955, 1.0, 0.012, DK, null, { hip: true }); K.limb2('fp', 0.9, 1.0, 0.007, DK, fit === 'leather' ? LL.leather : null);
+      K.P(tubeProf([0, 1.436, -0.02], [0, 1.492, -0.02], [[0, 0.096], [1, 0.078]], 12, fit === 'leather' ? LT : DK, S), L);
+      if (fit === 'leather') K.poly([[0.075, 1.2], [0.135, 1.2], [0.135, 1.208], [0.075, 1.208]], false, 0.014, ST, LL.steel, { m: true }); else K.limb(1, 'up', 0.42, 0.62, 0.007, LT, null, arcS(1, 0.9, 2.2), 1);
+      if (!d.chain || true) gBelt(K, 0x16110d, 0xa8adb3);
+    } else if (fit === 'hood') { // the hood lies on the back, two cords, a front pocket
+      K.P(tubeProf([0, 1.42, -0.03], [0, 1.5, -0.052], [[0, 0.112], [0.6, 0.104], [1, 0.082]], 12, DK, S));
+      if (!heavy) { [1, -1].forEach((sd) => K.box(K.at(1.36, sd * 0.28, 0.01), 0.007, 0.13, 0.007, 0xe4e2dc, S)); K.poly([[0, 1.06], [0.115, 1.06], [0.09, 1.17], [0, 1.17]], false, 0.012, LT, null, { m: true }); }
+      K.ring(0.985, 1.03, 0.01, DK, null, { hip: true }); K.limb2('fp', 0.92, 1.0, 0.006, DK);
+    } else gBelt(K, 0x16110d, 0xa8adb3);
+    if (heavy) { gCarrier(K, 0x2a2c31, 0x3a3d44); gKnees(K, 0x232429, [0, 0.15]); K.limb2('fp', 0.1, 0.86, 0.013, 0x22242a, LL.plate, 3); gBoots(K, 0x0b0b0c, 0.5, LL.leather); }
+    else {
+      if (d.chain) K.chain(1.46, fit === 'track' ? 1.4 : 1.36, 0.7, 14, 0.009, 0xc8ccd2, LL.steel);
+      if (d.bag) { // a small bag across the chest and its strap over the left shoulder
+        K.plate([1.17, 0.5], [1.13, 0.72], [1.462, 1.35], [1.468, 1.0], 0.02, 0x0f1013, null, { nu: 2, nv: 5 }); K.plate([1.13, -0.95], [1.09, -0.72], [1.16, 0.62], [1.2, 0.5], 0.018, 0x0f1013, null, { nu: 5, nv: 1 });
+        K.box(K.at(1.15, 0.12, 0.05), 0.17, 0.115, 0.055, 0x17181c, S, [0, 0.12], [0, 0.12, 0.12]); K.box(K.at(1.175, 0.12, 0.08), 0.13, 0.006, 0.006, ST, S, LL.steel, [0, 0.12, 0.12]); }
+      if (fit !== 'track') K.limb2('tp', 0.74, 0.96, 0.004, mixHex(PN, 0xffffff, 0.08));
+    }
+    const sc = heavy ? [1.05, 1.07] : JK_SCALE[bn];
+    return K.done({ build: sc[0], height: sc[1], accent: LA_ACCENT.kasman });
   }
 
   const O_TRIM = 0xd9722c;
@@ -4762,8 +4823,8 @@
   }
 
   // ---- rigs
-  const LA_BUILD = { sunny: () => laSunny(), jackal: laJackal, tooth: () => laTooth(), cobra: laCobra, queen: () => laQueen(), gardener: laGardener, headGardener: () => laHeadGardener(), guest: laGuest, staff: laStaff, pilotC: laPilotC, diablo: laDiablo, rico: () => laRico(), victor: () => laVictor(), castel: () => laCastel() };
-  const LA_FLAGS = { diablo: ['heavy', 'shield'], jackal: ['heavy', 'shield'], cobra: ['heavy', 'shield'], gardener: ['tac', 'heavy', 'shield'] };
+  const LA_BUILD = { sunny: () => laSunny(), jackal: laJackal, tooth: () => laTooth(), cobra: laCobra, queen: () => laQueen(), gardener: laGardener, headGardener: () => laHeadGardener(), guest: laGuest, staff: laStaff, pilotC: laPilotC, diablo: laDiablo, rico: () => laRico(), victor: () => laVictor(), castel: () => laCastel(), kasman: laKasman };
+  const LA_FLAGS = { kasman: ['heavy'], diablo: ['heavy', 'shield'], jackal: ['heavy', 'shield'], cobra: ['heavy', 'shield'], gardener: ['tac', 'heavy', 'shield'] };
   let laSeed = 0;
   function laRig(kind, def, mat, crew) {
     const o = def.o, bones = buildBones(), mesh = new T.SkinnedMesh(def.geo, mat);

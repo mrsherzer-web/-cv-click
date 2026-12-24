@@ -259,6 +259,9 @@
     return NaN;
   }
   HIL.roofAt = roofAt;
+  // the buildings within r of a point: [{ poly: [[x, z] ...], y0, y1 }] (for a scene that needs their shapes, e.g. a fight in a real yard)
+  HIL.buildingsNear = (x, z, r) => { const out = [], seen = new Set(); for (const b of packsAt(x, z, _pk)) for (let i = 0; i < b.bb.length / 4; i++) { if (b.bb[i * 4] > x + r || b.bb[i * 4 + 2] < x - r || b.bb[i * 4 + 1] > z + r || b.bb[i * 4 + 3] < z - r) continue; const key = b.bb[i * 4].toFixed(1) + '|' + b.bb[i * 4 + 1].toFixed(1); if (seen.has(key)) continue; seen.add(key);
+      const poly = []; for (let k = b.v0[i]; k < b.v0[i + 1]; k++) poly.push([b.bo[i * 2] + b.bv[k * 2] * 0.05, b.bo[i * 2 + 1] + b.bv[k * 2 + 1] * 0.05]); const y0 = baseOf(b, i); out.push({ poly, y0, y1: y0 + b.bh[i] * 0.1 }); } return out; };
   const _hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, mat: 'concrete', col: null };
   function ray(o, d, max) {
     let best = max === undefined ? 600 : max, hit = false, nx = 0, ny = 1, nz = 0, mat = 'dirt'; const ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z;
