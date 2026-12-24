@@ -963,6 +963,7 @@
   const laneBaseAt = s => { const B = S.laneBase; if (!B) return LANE_R; const i = clamp(Math.round(s / 2.5), 0, B.length - 1); return B[i]; };
   // the streets the route runs on (long straight pieces), the crossings on them, which of those have signals
   function cruiseStreets() {
+    if (S.world && S.world.noStreets) return [];   // (chapter 8) a real map brings its own traffic; the grid's cars and walkers belong to Los Angeles
     const R = S.route0, out = []; for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = hyp(dx, dz); if (L < 60) continue;
       const ax = Math.abs(dx) < 1 ? 'z' : Math.abs(dz) < 1 ? 'x' : null; if (!ax) continue; out.push({ ax, c: ax === 'z' ? a[0] : a[2], a0: ax === 'z' ? Math.min(a[2], b[2]) : Math.min(a[0], b[0]), a1: ax === 'z' ? Math.max(a[2], b[2]) : Math.max(a[0], b[0]) }); }
     // merge collinear pieces
