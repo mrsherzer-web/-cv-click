@@ -161,7 +161,8 @@ diffuseColor.rgb *= ilS * uGain;
   function terrMatFor(lod, x, z) { const rn = HIL.region(x, z), s2 = rn && V.sat2[rn] ? V.sat2[rn] : null, k = lod + (s2 ? rn : ''); return V.mats['t' + k] || (V.mats['t' + k] = terrMat(lod, s2)); }
   // roads: the kit's asphalt under vertex tones; a vertex colour past 2 is paint or concrete (its own colour, the asphalt's grain over it)
   function roadMat(lod) {
-    const a = K.mat.asphalt, m = new T.MeshStandardMaterial({ map: a.map, normalMap: lod ? null : a.normalMap || null, roughness: 0.93, metalness: 0, vertexColors: true }); if (!lod && a.normalMap && a.normalScale) m.normalScale.copy(a.normalScale);
+    // the kit's asphalt photo without its pale stains (assets/il/il_road.jpg, made by tools/ilmap/roadtex.py), lifted to the same sun-bleached grey
+    const a = K.mat.asphalt, S = V.q === 'high' ? 512 : 256, map = V.roadMap || (V.roadMap = K.ctex(S, S, (c, w, h, im) => { if (im) c.drawImage(im, 0, 0, w, h); c.globalAlpha = im ? 0.66 : 1; c.fillStyle = '#7c7a75'; c.fillRect(0, 0, w, h); c.globalAlpha = 1; }, { tile: 5, file: 'il/il_road.jpg' })), m = new T.MeshStandardMaterial({ map, normalMap: lod ? null : a.normalMap || null, roughness: 0.93, metalness: 0, vertexColors: true }); if (!lod && a.normalMap && a.normalScale) m.normalScale.copy(a.normalScale);
     m.defines = { LK_AP: '' }; if (lod) m.defines.IL_L1 = ''; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -6;
     m.onBeforeCompile = sh => { sh.uniforms.uL0 = V.U.uL0; sh.uniforms.uMean = V.U.uMean;
       sh.vertexShader = 'varying vec3 vWp; uniform vec4 uL0;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 ilW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#ifdef IL_L1\n' + DROP1 + '#endif\nvWp = ilW;\n');
@@ -435,7 +436,7 @@ diffuseColor.rgb *= ilS * uGain;
     if (V.near) { for (const im of V.near.im) { try { im.geometry.dispose(); } catch (e) {} } V.near = null; }
     if (V.pools) { for (const im of V.pools.im) { im.geometry.dispose(); } V.scene.remove(V.pools.grp); V.pools = null; }
     if (V.look && V.look.dispose) { try { V.look.dispose(); } catch (e) { console.error(e); } } V.look = null;
-    for (const m of V.matl) m.dispose(); V.matl = []; V.own = null; for (const t of V.texs) t.dispose(); V.texs = []; V.mats = {}; V.sat2 = {}; V.asked = {}; V.tex = {};
+    for (const m of V.matl) m.dispose(); V.matl = []; V.own = null; if (V.roadMap) { V.roadMap.dispose(); V.roadMap = null; } for (const t of V.texs) t.dispose(); V.texs = []; V.mats = {}; V.sat2 = {}; V.asked = {}; V.tex = {};
     const H = V.H; if (H && H.extraScenes) { const i = H.extraScenes.indexOf(V.scene); if (i >= 0) H.extraScenes.splice(i, 1); }
     V.scene = null; V.world = null; HIL.world = null; V.c0i = V.c0j = V.c1i = V.c1j = 1e9; V.rv0 = V.rv1 = -1; if (HIL.phase === 'ready') HIL.phase = 'data';
   };
