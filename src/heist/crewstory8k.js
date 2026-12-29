@@ -115,12 +115,12 @@
   } };
 
   /* ============================================================================================ clothes: what Gefen wears in this country (kept in kotc_il; the looks bought in Los Angeles stay as they are) */
-  const WEAR = ['day', 'navy', 'olive', 'robe'], CLOTH = { navy: [0.45, 0.75, 1.9, 3.2], olive: [0.95, 1.15, 0.5, 3.4] }, person0 = S.person;
+  const WEAR = ['day', 'navy', 'olive', 'robe'], CLOTH = { navy: [0.45, 0.75, 1.9, 3.2], olive: [0.95, 1.15, 0.5, 3.4] }, person0 = S.person; S.WEAR8 = WEAR; S.CLOTH8 = CLOTH;
   S.person = function (id) {
     if (id !== 'gefen' || !this.CH || this.CH.n !== 8 || this.land !== 'il') return person0.call(this, id);
     const w = this.il8().wear || {}, free = this.step === 'h_kroam' || (this.CH.FREE && this.CH.FREE[this.step]), o = (w.o === 'robe' && !free) || WEAR.indexOf(w.o) < 0 ? 'day' : w.o; let r = null;
     try { if (o !== 'robe') r = person0.call(this, id); else { r = HModels.person('gefen', { outfit: 'combat' }); if (r.setKitLA) r.setKitLA(false); if (r.setOutfit) r.setOutfit('robe'); }
-      const U = r && r.mesh && r.mesh.material && r.mesh.material.userData.hdU, c = CLOTH[o]; if (U && c) { U.hdTint.value = new this.H.T.Vector3(c[0], c[1], c[2]); U.hdLift.value = c[3]; } if (w.sh && r && r.setShades) r.setShades(true); } catch (e) { console.error(e); r = null; }
+      const U = r && r.mesh && r.mesh.material && r.mesh.material.userData.hdU, c = CLOTH[o]; if (U && c) { U.hdTint.value = new this.H.T.Vector3(c[0], c[1], c[2]); U.hdLift.value = c[3]; } if (c && c[4] && r && this.jacket9) this.jacket9(r, c[4]); if (w.sh && r && r.setShades) r.setShades(true); } catch (e) { console.error(e); r = null; }
     return r || person0.call(this, id);
   };
   const STN = [['c8_r_a', 'il_home'], ['c8_r_d', 'il_drive'], ['c8_r_b', 'st_drive'], ['c8_r_c', 'st_race'], ['c8_r_off', null]];
@@ -146,7 +146,7 @@
       this.panel7({ side: true, closeKey: 'KeyE', html: B => {
         const wr = this.il8().wear || {}; let h = `<h3>${t('c8_hm_t')}</h3>`;
         if (tab === 'main') { h += `<section><div class="row">${B('save', t('c8_hm_save'))}</div><div class="row">${B('wear', t('c8_hm_wear'))}</div>${o.eve ? `<div class="row">${B('eve', t('c8_hm_eve'))}</div>` : ''}${o.rows ? o.rows(B) : ''}</section>`; }
-        else { h += '<section>'; for (const k of WEAR) { const on = (wr.o || 'day') === k; h += `<div class="row"><span>${t('c8_hm_' + k)}</span>${B('w_' + k, on ? '✓' : t('c7_b_wear'), { dis: on })}</div>`; } h += `<div class="row"><span>${t('c8_hm_sh')}</span>${B('sh', t(wr.sh ? 'c8_hm_on' : 'c7_b_wear'))}</div><div class="muted">${t('c8_hm_note')}</div></section>`; }
+        else { h += '<section>'; if (WEAR.length > 4) h += this.wearGrid8(B); else for (const k of WEAR) { const on = (wr.o || 'day') === k; h += `<div class="row"><span>${t('c8_hm_' + k)}</span>${B('w_' + k, on ? '✓' : t('c7_b_wear'), { dis: on })}</div>`; } h += `<div class="row"><span>${t('c8_hm_sh')}</span>${B('sh', t(wr.sh ? 'c8_hm_on' : 'c7_b_wear'))}</div><div class="muted">${t('c8_hm_note')}</div></section>`; }
         return h + `<div class="foot">${B('close', t('c7_b_back'), { cls: 'go', key: 'KeyE' })}</div>`;
       }, act: id => {
         if (id === 'close') { if (tab !== 'main') { tab = 'main'; return; } this.at(0, end); return false; }
@@ -156,6 +156,8 @@
       } });
       this._homeUI = { end };
     },
+    // the clothes as a grid of two columns (a long wardrobe)
+    wearGrid8(B) { const o = (this.il8().wear || {}).o || 'day'; return '<div class="two">' + WEAR.map(k => B('w_' + k, `<span>${t('c8_hm_' + k)}</span>` + (o === k ? '<b>✓</b>' : ''), { dis: o === k })).join('') + '</div>'; },
     // the save point: the checkpoint (inside the story), the car and where it stands, the clothes; the wallet of both countries is written by itself
     saveHome8(R) { this.il8Set({ sx: Math.round(R.car.x * 10) / 10, sz: Math.round(R.car.z * 10) / 10, sh: Math.round(R.car.h * 100) / 100, shp: Math.round(R.car.hp * 100) / 100 }); if (this.step === 'h_kroam' && this.save) { this.cp = 'home'; this.save.cp = 'home'; this.persist(); } this.sfx('checkpoint', { vol: 0.8 }); this.toast('c8_t_saved', '#7dffb0'); },
     // the places of Katzir a roaming player can head for
