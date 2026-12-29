@@ -356,7 +356,7 @@
 
   /* ============================================================================================ 4. the black car */
   // a window that comes down: a dark pane on the car's left rear door, its upper edge sinks (k 1 = shut)
-  function pane(rig) { const T = this.H.T, g = new T.Group(); g.position.set(0.865, 0.915, -0.52); g.rotation.z = 0.44; (rig.body || rig.group).add(g); const m = this.box(0.016, 0.44, 0.86, 0x04050a, 0, 0, 0, { parent: g, rough: 0.12, metal: 0.4, shadow: false }); this.box(0.02, 0.012, 0.86, 0x2a2e34, 0, 0.44, 0, { parent: g, shadow: false }); void m; return { g, set: k => { g.scale.y = Math.max(0.02, k); g.visible = k > 0.03; } }; }
+  function pane(rig) { const T = this.H.T, g = new T.Group(); g.position.set(0.865, 0.915, -0.52); g.rotation.z = 0.44; (rig.body || rig.group).add(g); const m = this.box(0.016, 0.44, 0.86, 0x020203, 0, 0, 0, { parent: g, rough: 0.55, metal: 0, shadow: false }); this.box(0.02, 0.012, 0.86, 0x2a2e34, 0, 0.44, 0, { parent: g, shadow: false }); void m; return { g, set: k => { g.scale.y = Math.max(0.02, k); g.visible = k > 0.03; } }; }
   const CASCAR = { kind: 'il_sedan', color: '#0b0b0d', seed: 23 };
   def9('n_castel', { at: [TG.x, TG.z], preset: 'night' }, function () {
     const F = this.save.flags, run = this.run; if (F.out4 === 2) { this.go('n_road'); return; } if (F.out4 === 1) { this.go('n_out'); return; }

@@ -58,6 +58,17 @@ def spits(a, cell):
     r = max(1, int(round(30.0 / cell))); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; body = ndi.binary_opening(np.pad(~sea, r + 1, mode='edge'), structure=yy * yy + xx * xx <= r * r + 0.5)[r + 1:-r - 1, r + 1:-r - 1]
     m = ~sea & ~body & (ndi.distance_transform_edt(~sea) * cell < 60) & (a != C['water']); a[m] = C['sand']; return int(m.sum())
 
+HARBOURS = ('haifa',)   # (the older regions stay as they were drawn)
+def harbour(b, x0, z0, cell, H):
+    """The basins of a port are drawn as 'water' in the source, like a pond. What lies at sea level and hangs together with the open
+    sea is the sea: it gets the sea's depth and its moving surface."""
+    sea = b == C['sea']
+    if not sea.any(): return 0
+    rz, rx = b.shape; ix = np.clip(np.round((x0 + (np.arange(rx) + 0.5) * cell - dem.EXT[0]) / dem.CELL).astype(int), 0, H.shape[1] - 1); iz = np.clip(np.round((z0 + (np.arange(rz) + 0.5) * cell - dem.EXT[1]) / dem.CELL).astype(int), 0, H.shape[0] - 1)
+    wet = sea | ((b == C['water']) & (H[np.ix_(iz, ix)] <= 0.6)); lab, n = ndi.label(wet, structure=np.ones((3, 3))); keep = np.unique(lab[sea]); m = np.isin(lab, keep[keep > 0]) & ~sea; b[m] = C['sea']
+    # (along the quays the 30 m heights climb out of the water before the quay begins: the rest of the basin, up to 60 m from it)
+    e = (b == C['water']) & (ndi.distance_transform_edt(b != C['sea']) * cell <= 60); b[e] = C['sea']; return int(m.sum() + e.sum())
+
 def rle(a):
     f = a.ravel(); ch = np.nonzero(np.diff(f))[0] + 1; st = np.concatenate([[0], ch]); ln = np.diff(np.concatenate([st, [len(f)]])); out = bytearray()
     for s, n in zip(st.tolist(), ln.tolist()):
@@ -76,6 +87,7 @@ def run(work, out):
     for name, r in REGIONS.items():
         x0, z0, x1, z1 = r['box']; rx = int(round((x1 - x0) / 10)); rz = int(round((z1 - z0) / 10)); b = raster(L, x0, z0, 10.0, rx, rz, False)
         n = built_up(b, x0, z0, rx, rz, bx, bz); print('%s: %d cells (%.2f km2) turned built-up by the density of buildings' % (name, n, n / 1e4))
+        n = harbour(b, x0, z0, 10.0, H) if name in HARBOURS else 0; print('   harbour basins: %d cells of 10 m' % n) if n else None
         n = spits(b, 10.0); print('   breakwaters: %d cells of 10 m' % n) if n else None
         np.save(os.path.join(work, 'land_%s.npy' % name), b); arrays[name] = ('u8', rle(b)); meta['regions'][name] = {'x0': x0, 'z0': z0, 'cell': 10.0, 'nx': rx, 'nz': rz}
     size = pack.write(os.path.join(out, 'il_land.ilp'), meta, arrays); print('il_land.ilp %.2f MB' % (size / 1e6))

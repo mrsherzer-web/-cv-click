@@ -159,7 +159,8 @@
      (10 m cells of the source's coast line inside a region, 30 m cells outside); ground the height model has at the level of the sea belongs to it too */
   const seaIn = (L, u, v) => { const i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, w = (a, c) => L.g[clamp(c, 0, L.nz - 1) * L.nx + clamp(a, 0, L.nx - 1)] === SEA ? 1 : 0; return (w(i, j) * (1 - fx) + w(i + 1, j) * fx) * (1 - fz) + (w(i, j + 1) * (1 - fx) + w(i + 1, j + 1) * fx) * fz; };
   const shoreY = HIL.shoreY = (x, z, y) => {
-    if (y >= 0.6) return y; const A = D.land.all; let k = 0, reg = false;
+    // (in the port of Haifa the quays stand straight up from the water, the 30 m heights make slopes of them)
+    const port = z < -46000 && z > -49000 && x > -900 && x < 4600; if (y >= (port ? 7 : 0.6)) return y; const A = D.land.all; let k = 0, reg = false;
     for (const r of D.regs) { const b = r.box; if (x < b[0] || x >= b[2] || z < b[1] || z >= b[3]) continue; const L = D.land.reg[r.name]; k = seaIn(L, (x - L.x0) / L.cell - 0.5, (z - L.z0) / L.cell - 0.5); reg = true; break; }
     if (!reg) k = seaIn(A, (x - A.x0) / A.cell, (z - A.z0) / A.cell); else if (k < 1 && y < 0.35) k = Math.max(k, seaIn(A, (x - A.x0) / A.cell, (z - A.z0) / A.cell) * (1 - Math.max(0, y) / 0.35));
     return k <= 0.4 ? y : y + (Math.min(y, 0) - 2.5 - y) * sstep(0.4, 0.95, k);
@@ -172,7 +173,7 @@
   const _br = [];
   function carve(x0, z0, cell, n, h, maxCls, wOut) {
     const R = D.R, G = R.G, px = R.px, pe = R.pe, W = wOut || (n * n <= _tw.length ? _tw : new Float32Array(n * n)), T = n * n <= _tt.length ? _tt : new Float32Array(n * n), span = (n - 1) * cell;
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (HIL.marks) y = HIL.marks.land(x, z, y); if (y < 0.6) y = shoreY(x, z, y); h[k] = wetH(x, z, y); W[k] = 0; }
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = x0 + i * cell, z = z0 + j * cell; let y = demH(x, z); if (HIL.marks) y = HIL.marks.land(x, z, y); if (y < 0.6 || (y < 7 && z < -46000)) y = shoreY(x, z, y); h[k] = wetH(x, z, y); W[k] = 0; }
     let nb = _br.length = 0; const q = ++R.q, i0 = clamp(Math.floor((x0 - G.x0) / G.s), 0, G.nx - 1), i1 = clamp(Math.floor((x0 + span - G.x0) / G.s), 0, G.nx - 1), j0 = clamp(Math.floor((z0 - G.z0) / G.s), 0, G.nz - 1), j1 = clamp(Math.floor((z0 + span - G.z0) / G.s), 0, G.nz - 1);
     for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) { const c = cj * G.nx + ci;
       for (let s = G.st[c], s1 = G.st[c + 1]; s < s1; s++) { const p = G.it[s]; if (R.stamp[p] === q) continue; R.stamp[p] = q; const e = pe[p], cl = R.cls[e]; if (cl > maxCls) continue; if (R.fl[e] & FL.bridge) { nb = _br.push(p); continue; }

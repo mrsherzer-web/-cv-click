@@ -247,7 +247,8 @@ diffuseColor.rgb *= ilS * uGain;
   const SEA = [-95000, -40000, -18000, -8000, -4000, -2000, -1000, -500, -250, -120, 0, 120, 250, 500, 1000, 2000, 4000, 8000, 18000, 40000, 95000];
   function seaAt(x, z) {
     const m = V.sea; if (!m) return; const at = m.userData.at; if (at && Math.abs(at[0] - x) < 90 && Math.abs(at[1] - z) < 90) return; const n = SEA.length, sx = Math.round(x / 140) * 140, sz = Math.round(z / 140) * 140; m.userData.at = [sx, sz];
-    const P = m.geometry.attributes.position, U = m.geometry.attributes.uv; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const lx = Math.min(sx + SEA[i], 3000) - sx, lz = SEA[j]; P.setXYZ(k, lx, 0, lz); U.setXY(k, lx / 140, -lz / 140); } P.needsUpdate = true; U.needsUpdate = true; m.position.set(sx, -0.4, sz); m.updateMatrix(); m.matrixWorldNeedsUpdate = true;
+    const P = m.geometry.attributes.position, U = m.geometry.attributes.uv; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const lz = SEA[j], lx = Math.min(sx + SEA[i], sz + lz < -46600 ? 9400 : 3000) - sx;   // (the bay of Haifa reaches further east)
+      P.setXYZ(k, lx, 0, lz); U.setXY(k, lx / 140, -lz / 140); } P.needsUpdate = true; U.needsUpdate = true; m.position.set(sx, -0.4, sz); m.updateMatrix(); m.matrixWorldNeedsUpdate = true;
   }
   function* buildFar() {
     const E = D.idx.ext, q = Q(), cell = q.cell2, nx = Math.ceil((E[2] - E[0]) / cell) + 1, nz = Math.ceil((E[3] - E[1]) / cell) + 1, hh = new Float32Array(nx * nz), PN = 32, mat = V.mats.terr2 = terrMat(2, null);
