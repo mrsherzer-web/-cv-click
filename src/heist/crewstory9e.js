@@ -778,7 +778,7 @@
       const d0 = r.dispose; r.dispose = function () { try { m.dispose(); } catch (e) {} if (d0) return d0.apply(this, arguments); };
     } catch (e) { console.error('jacket', e); }
   };
-  Object.assign(S.CLOTH8, { cream: [1.5, 1.35, 1.05, 9], sky: [0.8, 1.2, 1.7, 9], wine: [1.9, 0.5, 0.55, 4], coal: [0.6, 0.6, 0.62, 0.6], suitS: [1.42, 1.4, 1.36, 13, '#cdb78c'], suitB: [1.42, 1.44, 1.46, 13, '#7f9ab4'], suitW: [0.8, 1.2, 1.7, 9, '#ece8dd'] });
+  Object.assign(S.CLOTH8, { cream: [1.5, 1.35, 1.05, 9], sky: [0.8, 1.2, 1.7, 9], wine: [1.9, 0.5, 0.55, 4], coal: [0.6, 0.6, 0.62, 0.6], suitS: [0.86, 0.86, 0.88, 5, '#a69d8f'], suitB: [0.6, 0.64, 0.72, 5, '#6f7d89'], suitW: [0.62, 0.72, 0.9, 5, '#cbc8c1'] });
   // the lists that grow with the chapter: jobs, clothes
   const J8 = S.JOBS8.slice(0, 6), JOB9 = [], WR9 = ['cream', 'sky', 'wine', 'coal', 'suitS', 'suitB', 'suitW'];
   S.grow9 = () => { const on = DONE9(), c = END9().choice; S.JOBS8.length = 0; S.JOBS8.push(...J8); if (on) S.JOBS8.push(...JOB9.filter(j => !j.only || j.only === c)); S.WEAR8.length = 4; if (on) S.WEAR8.push(...WR9); };
@@ -819,7 +819,7 @@
       this.cut(() => {
         if (run !== this.run) return; if (cg) cg.visible = false; K = [who, 'nehorai'].map(keep); PR = [this.box(0.72, 0.03, 0.72, this.lin8('#8a6a48'), X, y + 0.685, Z), this.cyl(0.03, 0.68, 0x3a3c40, X, y, Z, { seg: 8 }), this.box(0.5, 0.02, 0.5, 0x3a3c40, X, y, Z), this.box(0.46, 0.03, 0.36, this.lin8('#6b4a2c'), X, y + 0.717, Z, { shadow: false }), this.box(0.03, 0.03, 0.03, 0xf4f1ea, X - 0.05, y + 0.747, Z + 0.04, { shadow: false }), this.box(0.03, 0.03, 0.03, 0xf4f1ea, X + 0.06, y + 0.747, Z - 0.03, { shadow: false, ry: 0.6 })];
         for (const s of [-1, 1]) { const x = X + s * 0.92; PR.push(this.box(0.46, 0.04, 0.46, 0xe8e6e0, x, y + 0.36, Z), this.box(0.04, 0.44, 0.46, 0xe8e6e0, x + s * 0.23, y + 0.38, Z)); for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) PR.push(this.cyl(0.016, 0.36, 0xd8d6d0, x + a, y, Z + b, { seg: 6 })); }
-        seat(who, X - 0.92, Z, PI / 2, 0.3); seat('nehorai', X + 0.92, Z, -PI / 2, 0.45); this.cam([X + 1.55, y + 1.52, Z + 2.35], [X - 0.05, y + 0.78, Z], 50); this.camFn = null; this.fadeIn(0.4); this.sfx('chairScrape', { vol: 0.5 });
+        seat(who, X - 0.92, Z, PI / 2, 0.3); seat('nehorai', X + 0.92, Z, -PI / 2, 0.45); { const k = HE() ? -1 : 1; this.cam([X + 1.7 + 0.25 * k, y + 1.6, Z + 2.6 - 0.17 * k], [X - 0.05 + 0.66 * k, y + 0.72, Z - 0.45 * k], 50); }   // the panel stands on one side, the table on the other this.camFn = null; this.fadeIn(0.4); this.sfx('chairScrape', { vol: 0.5 });
         const thr = q => { const id = q ? 'nehorai' : who, t0 = this.clockT; this.pose(id, 'dice', () => clamp((this.clockT - t0) / 0.85, 0, 1)); this.at(1.0, () => { if (run === this.run && K) this.pose(id, 'sitLow', q ? 0.45 : 0.3); }); };
         this.lines([['nehorai', 'c9_3_n0', { bark: true }]]);
         this.dice9(won => { if (run !== this.run) return; if (stake) { const b = this.base(); b.cash = Math.max(0, b.cash + (won ? stake : -stake)); this.baseSet(b); this.sfx(won ? 'cash' : 'uiPop'); this.toast2(won ? 'c9_sb_got' : 'c9_sb_paid', { c: this.ltr(usd(stake)) }, won ? '#7dffb0' : '#ff8a7a'); } this.lines([['nehorai', won ? 'c9_3_n8' : 'c9_3_n9', { bark: true }]]);
@@ -912,7 +912,7 @@
     this.sticks = true; try { G.park(true); } catch (e) {} this.arenaCineHud6(false); C.camReset(); G.cam((dt, c) => C.cam(dt, c)); C.guide(true, null); C.mot = (() => { try { return this.loop('carEngine', { kind: 'van', level: 0.001 }); } catch (e) { return null; } })(); C.onBump = h => { if (over || !live || h < 1.1) return; pen += 5; this.toast('c9_j_knock', '#ff8a7a'); say('knock', [['dolev', 'c9_j_k3', { radio: true, bark: true }]]); };
     const keys = () => this.btns([{ id: 'up', label: 'c9_6_b_up', keys: ['KeyR'], hold: true }, { id: 'dn', label: 'c9_6_b_dn', keys: ['KeyF'], hold: true }, { id: 'grab', label: C.load ? 'c9_6_b_drop' : 'c9_6_b_grab', keys: ['KeyE', 'Space'], fn: press }, this.jobQuit8(j)], true); keys(); goal(); void B0;
     this.test = { A, P, C, ON, SP, press, end, get n() { return n; } }; this.winFn = () => { tt = Math.max(tt, 60); n = 3; end(true); }; this.info = () => ({ n, t: r09(tt), pen, C: [C.x, C.y, C.z].map(v => +v.toFixed(1)), ld: !!C.load, bm: C.bumps, live, over });
-    this.music('il_drive', 1); this.amb8(0.5, { sea: 0.8, birds: 0.2 }); this.fadeIn(0.6); this.tip7('c9_6_h_light', 0.01); say('go', [0.6, ['dolev', 'c9_j_k1', { radio: true }]]); count9(this, run, () => { live = true; });
+    this.music('il_drive', 1); this.amb8(0.5, { sea: 0.8, birds: 0.2 }); this.fadeIn(0.6); this.tip7('c9_6_h_crane', 14); say('go', [0.6, ['dolev', 'c9_j_k1', { radio: true }]]); count9(this, run, () => { live = true; });
   });
 
   /* ---- Ido: from the jetty to the last buoy */
