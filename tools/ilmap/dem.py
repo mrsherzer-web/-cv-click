@@ -10,7 +10,7 @@ import numpy as np, tifffile
 import geo
 
 CELL = 30.0
-EXT = (-27000.0, -15600.0, 14400.0, 47400.0)      # x0, z0, x1, z1 of the whole map in game metres (41.4 km x 63 km)
+EXT = (-27000.0, -52200.0, 14400.0, 47400.0)      # x0, z0, x1, z1 of the whole map in game metres (41.4 km x 99.6 km; chapter 9 took it north to Haifa)
 
 def load_tiles(folder):
     tiles = {}

@@ -10,7 +10,7 @@ import numpy as np
 import geo, dem, pack
 
 CELL = 500.0
-EXT = (-70000.0, -34000.0, 62000.0, 96000.0)       # x0, z0, x1, z1
+EXT = (-70000.0, -76000.0, 62000.0, 96000.0)       # x0, z0, x1, z1
 
 if __name__ == '__main__':
     src, dst = sys.argv[1:3]

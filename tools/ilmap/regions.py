@@ -11,6 +11,7 @@ REGIONS = {
     'magal':   {'box': (2400.0, -100.0, 4700.0, 2100.0),      'tier': 'B', 'he': 'קיבוץ מגל',              'en': 'Kibbutz Magal'},
     'tlv':     {'box': (-22600.0, 31400.0, -18400.0, 37000.0), 'tier': 'B', 'he': 'תל אביב',                'en': 'Tel Aviv'},
     'airport': {'box': (-12800.0, 40800.0, -8300.0, 45200.0), 'tier': 'B', 'he': 'נמל התעופה בן גוריון',   'en': 'Ben Gurion airport'},
+    'haifa':   {'box': (-4000.0, -49000.0, 4600.0, -42200.0), 'tier': 'B', 'he': 'חיפה, הנמל והכרמל',      'en': 'Haifa, the port and the Carmel'},        # chapter 9
     'olga':    {'box': (-12400.0, -9600.0, -10800.0, -1000.0), 'tier': 'A', 'he': 'גבעת אולגה וחוף חדרה',  'en': "Giv'at Olga and the shore of Hadera"},   # the west of Hadera, down to the sea
 }
 

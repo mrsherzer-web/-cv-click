@@ -1,4 +1,4 @@
-# The Israel map pipeline (chapter 8, "BACK HOME")
+# The Israel map pipeline (chapter 8, "BACK HOME"; taken north to Haifa for chapter 9)
 
 Nothing in this folder is loaded by the game. These are the tools that turn public map data into the files under
 `assets/il/` which the game's Israel world (`src/heist/il*.js`) loads by region.
@@ -27,5 +27,15 @@ Order: `ovt.py` (download) -> `dem.py` -> `roads.py` -> `bld.py <work> <out> <s2
 
 Inside the Katzir region the streets keep the slope of their hill (up to 27 % on residential streets); everywhere else a road's
 height is the 30 m height model smoothed along the road. The coast of Hadera (Giv'at Olga) is a region of its own (`olga`).
+
+Chapter 9 ("SMALL COUNTRY, BIG TROUBLE") took the same map north to Haifa: `dem.EXT` now ends at z = -52200 (latitude 32.865),
+`far.EXT` at z = -76000, and `regions.py` has a ninth region, `haifa` (tier B): Bat Galim, the port and its piers, the lower town,
+Hadar, the Carmel and its tunnels, the coast road and the Check Post. The raw extract for the strip north of the old edge was
+fetched by bounding box (longitude 34.70-35.16, latitude 32.52-32.88) and merged into the same tables by `id`; every road of the
+old map kept its index, its line and its attributes, and its height stayed within 5 cm except for 21 roads at the old northern
+edge, which used to run off the height grid and now stand on real heights. What is simplified in Haifa: buildings are their mapped
+footprints with an estimated height and form (as in Tel Aviv), there are no hand-built landmarks, container stacks and cranes are
+not mapped (the height model shows them as low bumps on the piers), and the steepest streets are smoothed along the road like
+everywhere outside Katzir.
 
 Sources, licences and the attribution the game shows are listed in `SOURCES.md`.
