@@ -624,6 +624,4 @@
       () => { this.cam([3.3, 1.25, -2.35], [0.85, 1.06, -1.2], 25); mode = 'talk'; }, ['shlomi', 'c9_2_s2'], () => { mode = 'wait'; }, 1.1], next);
     this.skipFn = next; this.winFn = next; this.info = () => ({ m: 2, shlomi: 1, rico: !!this.rico9(), end, mode });
   });
-  // until mission 3 exists: the mission is kept (checkpoint m3) and the game goes back to the open country
-  if (!S.STEPS.n_friday) def9('n_friday', { at: [NEHO.x, NEHO.z], preset: 'golden' }, function () { this.toFree9(S.atNeho9 ? S.atNeho9() : null); });
 })();
