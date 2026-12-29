@@ -55,7 +55,7 @@
       for (const k of ['HHD', 'HReal']) { const M = window[k]; if (M && M.load) { try { add(k === 'HHD' ? M.load(H, ['erez']) : M.load(H)); } catch (e) { console.error(e); } } }
       add(new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(true); im.src = 'assets/m3/art_la.jpg'; }));
       if (window.HCrewStory6 && HCrewStory6.erezFace) add(HCrewStory6.erezFace());   // Erez's portrait for the fight chips and the subtitle box
-      const C8 = H.opts && H.opts.story === 'crew8' ? this.CHS[8] : null; let il = null; this.land = 'la';
+      const sn = H.opts && /^crew\d+$/.test(H.opts.story || '') ? +H.opts.story.slice(4) : 7, C8 = sn > 7 ? this.CHS[sn] : null; let il = null; this.land = 'la';   // chapter 8 and later: the chapter says which country it opens in
       if (C8 && C8.landAt) { try { il = C8.landAt.call(this, H.opts); } catch (e) { console.error(e); il = null; } }
       jobs.push((async () => {
         try {
@@ -69,7 +69,7 @@
     },
     begin(H, free) {
       this.stop();
-      this.chapterSet(H.opts && H.opts.story === 'crew8' && this.CHS[8] ? 8 : 7);
+      { const sn = H.opts && /^crew\d+$/.test(H.opts.story || '') ? +H.opts.story.slice(4) : 7; this.chapterSet(sn > 7 && this.CHS[sn] ? sn : 7); }
       this.txSwap = {}; for (const l of ['he', 'en']) if (I18N[l] && I18N[l].c7_abd_ido) { this.txSwap[l] = I18N[l].gn_abd_ido; I18N[l].gn_abd_ido = I18N[l].c7_abd_ido; }   // worded for this stage only; stop() puts the fight's own wording back
       this.H = H; this.active = true; this.run++;
       this.jobs = []; this.clockT = 0; this.playT = 0; this.step = null; this.cp = null; this.failing = false; this.skipFn = null; this.ended = false;
@@ -568,11 +568,12 @@
     fail() { const H = this.H; if (H && H.player) H.player.hp = 100; },
     pauseStats() {
       const s = this.save || this.fresh(), n = this.SCENE[this.step] || 0, PRE = this.CH.PRE;
-      const rows = [[t('c7_p_scene'), t(PRE + 'n' + n)], [t('c7_p_cp'), t(PRE + 'cp_' + (this.cp || 'open'))]].concat(this.CH.choice ? [[t('c7_p_choice'), s.choice ? t('c7_ch' + s.choice) : t('c7_p_none')]] : [],
+      const rows = [[t('c7_p_scene'), t(PRE + 'n' + n)], [t('c7_p_cp'), t(PRE + 'cp_' + (this.cp || 'open'))]].concat(this.CH.choice ? [[t('c7_p_choice'), s.choice ? t(I18N.he[PRE + 'ch' + s.choice] ? PRE + 'ch' + s.choice : 'c7_ch' + s.choice) : t('c7_p_none')]] : [],
         [[t('s_time'), this.ltr(this.clock(s.t || this.playT))], [t('c7_p_retries'), this.ltr(String(s.retries || 0))]]);
       return rows.map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
     },
   };
   window.HCrewStory7 = S7;
   window.HCrewStory8 = S7;          // chapter 8 runs on the same object: more steps, its own tables and saves (crewstory8*.js)
+  window.HCrewStory9 = S7;          // and so does chapter 9 (crewstory9*.js)
 })();

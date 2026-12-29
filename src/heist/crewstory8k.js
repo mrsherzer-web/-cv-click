@@ -60,7 +60,7 @@
     // one or more nodes of the pack as a group: o { ry, rx, rz, s, parent, tint (for the pieces made in light grey), shadow }
     prop8(names, x, y, z, o) {
       o = o || {}; const T = this.H.T, g = new T.Group(); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); if (o.s) { if (typeof o.s === 'number') g.scale.setScalar(o.s); else g.scale.set(o.s[0], o.s[1], o.s[2]); }
-      for (const n of [].concat(names)) { const geo = this.geo8(n), m = PK.N[n]; if (!geo) continue; const me = new T.Mesh(geo, this.mat8(m.kind, m.rough, /^(chairF|trolS)$/.test(n) ? o.tint : undefined)); me.name = n; me.castShadow = o.shadow !== false && m.kind !== 'light' && m.kind !== 'glass'; me.receiveShadow = m.kind !== 'light'; g.add(me); }
+      for (const n of [].concat(names)) { const geo = this.geo8(n), m = PK.N[n]; if (!geo) continue; const me = new T.Mesh(geo, this.mat8(m.kind, m.rough, /^(chairF|trolS|houseW)$/.test(n) ? o.tint : undefined)); me.name = n; me.castShadow = o.shadow !== false && m.kind !== 'light' && m.kind !== 'glass'; me.receiveShadow = m.kind !== 'light'; g.add(me); }
       if (o.parent) o.parent.add(g); else if (o.parent !== null) this.own(g); return g;
     }
   });
