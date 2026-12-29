@@ -74,7 +74,7 @@
     m4: 'n_bikes', trap: 'n_trap', pit: 'n_pit', out: 'n_castel', m5: 'n_haifa', terms: 'n_terms', m6: 'n_port', crane: 'n_crane', ambush: 'n_ambush', deck: 'n_deck', haul: 'n_haul', boats: 'n_boats',
     m7: 'n_carmel', yard: 'n_yard', house: 'n_house', balc: 'n_balcony', verdict: 'n_verdict', dor: 'n_dor' };
   const SCENE = { n_open: 0, n_drive: 1, n_window: 1, n_tail: 2, n_chase: 2, n_forest: 2, n_shlomi: 2, n_friday: 3, n_dinner: 3, n_bikes: 4, n_trap: 4, n_pit: 4, n_castel: 4, n_haifa: 5, n_noon: 5, n_terms: 5,
-    n_port: 6, n_crane: 6, n_ambush: 6, n_deck: 6, n_haul: 6, n_boats: 6, n_carmel: 7, n_yard: 7, n_house: 7, n_balcony: 7, n_verdict: 7, n_dor: 8, n_home: 8 };
+    n_port: 6, n_crane: 6, n_ambush: 6, n_deck: 6, n_haul: 6, n_barge: 6, n_boats: 6, n_carmel: 7, n_yard: 7, n_house: 7, n_balcony: 7, n_verdict: 7, n_dor: 8, n_home: 8 };
   const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], shlomi: ['c9_n_shlomi', '#ff6a5a'], lieut: ['c9_n_lieut', '#ff9a6a'], goon: ['c9_n_goon', '#ff8a8a'], thug: ['c8_n_thug', '#ff8a8a'], radio: ['c8_n_radio', '#9fd0ff'] };
   const LANDS = {};
   // a step of this chapter: always on the map of Israel, warmed up at a place before its own code runs. at: { at [x, z], preset, card } or a function that gives one

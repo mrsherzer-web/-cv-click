@@ -1459,7 +1459,7 @@
   function setMark(i, cls, x, y, txt, hp) { const m = mark(i), c = m.c; if (!c.on) { m.el.style.display = 'block'; c.on = true; } if (c.cls !== cls) { c.cls = cls; m.el.className = 'rd-mk ' + cls; } m.el.style.transform = 'translate(' + (x | 0) + 'px,' + (y | 0) + 'px)';
     if (c.t !== txt) { c.t = txt; m.b.textContent = txt; } const hw = hp === null ? '' : ((hp * 100) | 0) + '%'; if (c.hp !== hw) { c.hp = hw; m.hp.parentNode.style.display = hp === null ? 'none' : ''; m.hp.style.width = hw; } }
   function hudTick(dt) {
-    const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, c = S.car, show = S.o.hud !== false && !S.shot && !S.cam.cine && !S.hideHud, touch = S.touch;
+    const $ = HUD.$; if (!$) return; const C = HUD.c, H = S.H, c = S.car, show = S.o.hud !== false && !S.shot && (!S.cam.cine || S.cam.cine.hud) && !S.hideHud, touch = S.touch;
     if (C.show !== show) { C.show = show; HUD.el.style.visibility = show ? '' : 'hidden'; } if (!show) return;
     if (C.touch !== touch) { C.touch = touch; HUD.el.classList.toggle('touch', touch); helpText(); }
     const gunner = S.seat === 'gunner' && !!c.rig.gun, kmh = Math.round(Math.abs(c.vf) * 3.6);
@@ -1675,9 +1675,9 @@
     S.cam.snap = true; S.cam.yaw = c.h; try { carPose(c, 0); } catch (e) {} return old;
   };
   HRide.freeze = on => { if (!S) return false; S.frozen = !!on; if (on) { S.mb = 0; loopStop('mg'); } return true; };
-  // HRide.cam(null) back to play; 'chase' | 'far' | 'hood' | 'gunner'; { pos: [x, y, z], look: [x, y, z], fov, ease, follow } (follow: pos / look in the car's frame: [right, up, forward])
+  // HRide.cam(null) back to play; 'chase' | 'far' | 'hood' | 'gunner'; { pos: [x, y, z], look: [x, y, z], fov, ease, follow, hud } (hud: true keeps the driving panel and the touch stick; follow: pos / look in the car's frame: [right, up, forward])
   HRide.cam = function (c) { if (!S) return false; if (!c) { S.cam.cine = null; S.cam.snap = true; return true; } if (typeof c === 'string') { if (c === 'gunner') return HRide.seat('gunner', true); S.cam.cine = null; S.cam.mode = c; S.cam.snap = true; return true; }
-    S.cam.cine = { pos: c.pos, look: c.look, fov: c.fov, ease: c.ease || 0, follow: !!c.follow }; S.cam.shotSnap = !c.ease; return true; };
+    S.cam.cine = { pos: c.pos, look: c.look, fov: c.fov, ease: c.ease || 0, follow: !!c.follow, hud: !!c.hud }; S.cam.shotSnap = !c.ease; return true; };
   HRide.hud = on => { if (!S) return false; S.hideHud = !on; return true; };
   // back onto the line: { s } on the corridor / route, or { x, z, h }; a wreck reset mends the truck to 60 % and clears the pursuers around
   HRide.reset = function (o) { if (!S) return false; o = o || {}; const c = S.car, P = S.mode === 'wash' ? S.path : S.path; let x, z, h;

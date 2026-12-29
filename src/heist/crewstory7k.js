@@ -338,17 +338,18 @@
       const S = this, aim = { yaw: 0, pitch: -0.04, y0: -PI, y1: PI, p0: -0.4, p1: 0.35, rate: 1.7 }, camO = { pos: [0, 1.9, 0], look: [0, 1.6, 20], fov: 58, ease: 0, follow: true }, G = { who: null, aim, fireT: 0 }; let aiT = 1.5, last = '';
       const toW = (car, P) => { const fx = Math.sin(car.h), fz = Math.cos(car.h); return [car.x + fx * P[2] + fz * P[0], car.y + P[1], car.z + fz * P[2] - fx * P[0]]; };
       const dirL = () => { const cp = Math.cos(aim.pitch); return [Math.sin(aim.yaw) * cp, Math.sin(aim.pitch), Math.cos(aim.yaw) * cp]; };
-      const camAim = () => { const d = dirL(), b = o.camUp || 1.75; camO.pos[0] = -d[0] * 1.1; camO.pos[1] = b + 0.35 - d[1] * 0.8; camO.pos[2] = -0.2 - d[2] * 1.1; for (let i = 0; i < 3; i++) camO.look[i] = camO.pos[i] + d[i] * 20; return d; };
+      const seatAt = s => (s && s.at ? s.at() : null);   // a gunner who does not sit in the car: s.at() -> [left, up, forward] in the car's frame, s.back / up / side: the view over the shoulder, s.p0: how far down
+      const camAim = () => { const d = dirL(), b = o.camUp || 1.75, s = o.seats.find(q => q.id === G.who), q = seatAt(s); if (q) { const k = s.back || 1.1, e = s.side || 0, n = hyp(d[0], d[2]) || 1; camO.pos[0] = q[0] - d[0] * k - d[2] / n * e; camO.pos[1] = q[1] + (s.up || 0.35) - d[1] * k * 0.7; camO.pos[2] = q[2] - d[2] * k + d[0] / n * e; } else { camO.pos[0] = -d[0] * 1.1; camO.pos[1] = b + 0.35 - d[1] * 0.8; camO.pos[2] = -0.2 - d[2] * 1.1; } for (let i = 0; i < 3; i++) camO.look[i] = camO.pos[i] + d[i] * 20; return d; };
       G.buttons = () => {
         const L = []; const ids = [null].concat(o.seats.map(s => s.id)), i = ids.indexOf(G.who), nx = ids[(i + 1) % ids.length]; L.push({ id: 'seat', text: t('c7_b_to', { n: S.nameOf(nx || o.driver) }), keys: ['KeyQ'], fn: () => G.seat(nx) }); if (G.who) L.push({ id: 'fire', label: 'c6_b_fire', keys: ['Space'], hold: true }); for (const e of (o.extra ? o.extra() : [])) L.push(e); S.btns(L, true); };
       G.seat = id => {
-        if (S.failing || !HRide.active || G.off) return; const RS = HRide.debug(); G.who = id; RS.o.autoDrive = !!id || !!S.T.autoD; RS.o.gunSeat = !!id; RS.limit = id ? (o.limit || 26) : 15.5;
+        if (S.failing || !HRide.active || G.off) return; const RS = HRide.debug(); G.who = id; RS.o.autoDrive = !!id || !!S.T.autoD; RS.o.gunSeat = !!id; RS.limit = id ? (o.limit || 26) : 15.5; { const s = o.seats.find(q => q.id === id); aim.p0 = s && s.p0 !== undefined ? s.p0 : -0.4; }
         if (id) { const tg = o.targets()[0], car = RS.car; aim.yaw = tg ? wrap(ang(tg.x - car.x, tg.z - car.z) - car.h) : 0; aim.pitch = -0.04; camAim(); HRide.cam(camO); S.lookOn(true); S.reticle(true); S.tipLine(t(Input.touchMode ? 'c7_h_gunT' : 'c7_h_gun')); }
         else { HRide.cam(null); S.lookOn(false); S.reticle(false); S.tipLine(''); }
         S.toast2('c7_t_ctl', { n: S.nameOf(id || o.driver) }, '#ffc94a'); S.sfx('switchUp'); G.buttons(); if (o.onSeat) o.onSeat(id);
       };
       const fire = (car, s, ai) => {
-        const f = HLAKit.fx(S.scene), m = toW(car, [0.6, 1.25, 0.5]); let best = null, dx, dy, dz; const L = o.targets();
+        const at = seatAt(s), dl = at && !ai ? dirL() : null, f = HLAKit.fx(S.scene), m = toW(car, at ? [at[0] + (dl ? dl[0] * 0.7 : 0), at[1] - 0.22, at[2] + (dl ? dl[2] * 0.7 : 0)] : [0.6, 1.25, 0.5]); let best = null, dx, dy, dz; const L = o.targets();
         if (ai) { let bd = 70; for (const q of L) { const d = hyp(q.x - car.x, q.z - car.z); if (d < bd) { bd = d; best = q; } } if (!best) return; }
         else { const d = dirL(), fx = Math.sin(car.h), fz = Math.cos(car.h), p0 = toW(car, camO.pos); dx = fx * d[2] + fz * d[0]; dy = d[1]; dz = fz * d[2] - fx * d[0]; let ba = 1e9; for (const q of L) { const vx = q.x - p0[0], vy = (q.y || car.y) + 0.8 - p0[1], vz = q.z - p0[2], al = vx * dx + vy * dy + vz * dz; if (al < 3 || al > 150) continue; const pp = hyp(vx - dx * al, vy - dy * al, vz - dz * al); if (pp < (q.r || 1.9) + al * (s.wide || 0.014) && al < ba) { ba = al; best = q; } } }
         const hit = best && (!ai || Math.random() < 0.38), e = best ? [best.x, (best.y || car.y) + 0.8, best.z] : [m[0] + dx * 90, m[1] + dy * 90, m[2] + dz * 90];
@@ -359,7 +360,7 @@
         if (G.off || S.failing) return; const s = o.seats.find(q => q.id === G.who);
         if (s) {
           S.aimTick(dt, aim); const I = RS.inp; if (I && !Input.touchMode) { aim.yaw += (I.lookX || 0); aim.pitch = clamp(aim.pitch + (I.lookY || 0), aim.p0, aim.p1); } if (aim.yaw >= PI - 0.01) aim.yaw = -PI + 0.02; else if (aim.yaw <= -PI + 0.01) aim.yaw = PI - 0.02;
-          const L = o.targets(); if (S.T.bot && L.length) { let q = L[0], bd = 1e9; for (const e of L) { const d = hyp(e.x - car.x, e.z - car.z); if (d < bd) { bd = d; q = e; } } aim.yaw = wrap(ang(q.x - car.x, q.z - car.z) - car.h); aim.pitch = Math.atan2((q.y || car.y) + 0.8 - car.y - 2, bd); }
+          const L = o.targets(); if (S.T.bot && L.length) { let q = L[0], bd = 1e9; for (const e of L) { const d = hyp(e.x - car.x, e.z - car.z); if (d < bd) { bd = d; q = e; } } aim.yaw = wrap(ang(q.x - car.x, q.z - car.z) - car.h); aim.pitch = Math.atan2((q.y || car.y) + 0.8 - (s.at ? car.y + camO.pos[1] : car.y + 2), bd); }
           camAim(); G.fireT -= dt; if (G.fireT < 0.05) S.reticle(true, false); if ((S.held('fire') || (RS.mb & 1) || S.T.bot) && G.fireT <= 0) { G.fireT = s.rate; fire(car, s, false); }
         } else { aiT -= dt; if (aiT <= 0) { aiT = 1.0 + Math.random() * 0.7; const q = o.seats[(Math.random() * o.seats.length) | 0]; if (q) fire(car, q, true); } if (S.T.botGun) G.seat(o.seats[0].id); }
       };
