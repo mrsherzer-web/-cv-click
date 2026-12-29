@@ -150,6 +150,8 @@
   const gy = (x, z) => HIL.ground(x, z);
 
   Object.assign(S, {
+    // Katzir is steep: with no pedal pressed a car that is almost standing stays where it is (nobody has to run after it)
+    park9(dt) { const Q = this.rideS, c = Q && Q.car, I = Q && Q.inp; if (!c || !I || c.air) return; if (I.thr > 0.02 || I.brk > 0.02 || I.hb) { this._pk9 = 0; return; } this._pk9 = (this._pk9 || 0) + dt; if (this._pk9 < 0.25 || Math.abs(c.vf) > 2.6) return; const k = Math.exp(-dt * 6), v = Math.hypot(c.vx, c.vz) * k; if (v < 0.3) c.vx = c.vz = 0; else { c.vx *= k; c.vz *= k; } },
     friTable9(night) { const X = TB[0], Z = TB[1], y = gy(X, Z), G = this.geo({ rough: 0.95 }), L = h => this.lin8(night ? { '#f3eee2': '#8f8878', '#ece6d8': '#857e6e' }[h] || h : h);
       G.box(3.42, 0.035, 0.9, L('#7d6244'), X, y + 0.625, Z).box(3.52, 0.02, 1.0, L('#f3eee2'), X, y + 0.66, Z).box(3.52, 0.17, 0.012, L('#ece6d8'), X, y + 0.49, Z + 0.5).box(3.52, 0.17, 0.012, L('#ece6d8'), X, y + 0.49, Z - 0.5).box(0.012, 0.17, 1.0, L('#ece6d8'), X - 1.76, y + 0.49, Z).box(0.012, 0.17, 1.0, L('#ece6d8'), X + 1.76, y + 0.49, Z);
       for (const a of [-1.5, 1.5]) for (const b of [-0.34, 0.34]) G.box(0.045, 0.625, 0.045, L('#55585e'), X + a, y, Z + b);
@@ -357,6 +359,7 @@
     const tick = dt => { if (run !== this.run || over || !R) return;
       if (wr) wr.tick(dt);
       if (held) { if (R.mode !== 'foot') putBack(); else { const w = R.w, r = w && w.rig; if (w) { w.idle = 'carry'; w.speed = Math.min(w.speed, 2.5); } carryK += ((w && w.moving > 0.05 ? 1 : 0) - carryK) * Math.min(1, dt * 8); if (r && r.c7) { try { r.setPose('carry', this.rigT + r.c7.t0, carryK); } catch (e) {} } } }
+      if (R.mode === 'car') this.park9(dt);
       friends(); this.onLand8(LAND); this.heldTick8();
     };
 
