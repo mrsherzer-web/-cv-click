@@ -243,11 +243,19 @@ diffuseColor.rgb *= ilS * uGain;
 
   /* ---------------------------------------------------------------- the far ground, the country beyond, the sea */
   // the sea's sheet is a net with small meshes round the player: as one huge rectangle its depth came out wrong by metres near the camera, and the water lay over the beach
+  const SEA_UV = '140.0'; V.seaT = { value: 0 };   // metres to one repeat of the sea's photo; the ripples' clock
   const SEA_MEAN = '0.0465, 0.149, 0.1635';   // the photo's mean colour (linear)
   const SEA = [-95000, -40000, -18000, -8000, -4000, -2000, -1000, -500, -250, -120, 0, 120, 250, 500, 1000, 2000, 4000, 8000, 18000, 40000, 95000];
+  // a tile of small waves as slopes (r, g = 0.5 + slope): sums of sines that close on themselves
+  let _rip = null; function rippleTex() {
+    if (_rip) return _rip; const N = 256, D = new Float32Array(N * N * 2), B = new Uint8Array(N * N * 4); let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 44; i++) { const k = 3 + Math.pow(r(), 1.6) * 30, a = 0.6 + (r() - 0.5) * 2.3, kx = Math.round(Math.cos(a) * k), ky = Math.round(Math.sin(a) * k), l = Math.hypot(kx, ky) || 1, am = 1 / Math.pow(l, 0.45), f = r() * 6.283; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = Math.cos((kx * x + ky * y) / N * 6.28318 + f) * am, o = (y * N + x) * 2; D[o] += c * kx / l; D[o + 1] += c * ky / l; } }
+    let m = 0; for (const v of D) m = Math.max(m, Math.abs(v)); for (let i = 0; i < N * N; i++) { B[i * 4] = 127.5 + D[i * 2] / m * 127; B[i * 4 + 1] = 127.5 + D[i * 2 + 1] / m * 127; B[i * 4 + 2] = 128; B[i * 4 + 3] = 255; }
+    _rip = new T.DataTexture(B, N, N, T.RGBAFormat); _rip.wrapS = _rip.wrapT = T.RepeatWrapping; _rip.magFilter = T.LinearFilter; _rip.minFilter = T.LinearMipmapLinearFilter; _rip.generateMipmaps = true; _rip.anisotropy = 4; _rip.needsUpdate = true; return _rip;
+  }
   function seaAt(x, z) {
     const m = V.sea; if (!m) return; const at = m.userData.at; if (at && Math.abs(at[0] - x) < 90 && Math.abs(at[1] - z) < 90) return; const n = SEA.length, sx = Math.round(x / 140) * 140, sz = Math.round(z / 140) * 140; m.userData.at = [sx, sz];
-    const P = m.geometry.attributes.position, U = m.geometry.attributes.uv; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const lz = SEA[j], lx = Math.min(sx + SEA[i], sz + lz < -46600 ? 9400 : 3000) - sx;   // (the bay of Haifa reaches further east)
+    const P = m.geometry.attributes.position, U = m.geometry.attributes.uv; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const lz = SEA[j], lx = Math.min(sx + SEA[i], sz + lz < -45900 ? 9400 : 3000) - sx;   // (the bay of Haifa and the mouth of the Kishon reach further east)
       P.setXYZ(k, lx, 0, lz); U.setXY(k, lx / 140, -lz / 140); } P.needsUpdate = true; U.needsUpdate = true; m.position.set(sx, -0.4, sz); m.updateMatrix(); m.matrixWorldNeedsUpdate = true;
   }
   function* buildFar() {
@@ -280,7 +288,10 @@ diffuseColor.rgb *= ilS * uGain;
 	float sF = length( fwidth( vUv ) ), s1 = smoothstep( 0.006, 0.07, sF ), s2 = smoothstep( 0.05, 0.6, sF );
 	vec3 sM = vec3( SEA_M ), sa = mapTexelToLinear( texture2D( map, vUv ) ).rgb - sM, sb = mapTexelToLinear( texture2D( map, sB ) ).rgb - sM, sc = mapTexelToLinear( texture2D( map, sC ) ).rgb - sM;
 	diffuseColor.rgb *= max( vec3( 0.0 ), sM + mix( sa * 0.78 + sb * 0.5, sb * 0.42 + sc * 0.4, s1 ) * ( 1.0 - 0.72 * s2 ) );
-#endif`.replace('SEA_M', SEA_MEAN)); }; mat.customProgramCacheKey = () => 'ilSea';
+#endif`.replace('SEA_M', SEA_MEAN));
+        // small waves in the shading: a low sun breaks into glitter on them (a flat sheet showed it as one white bar)
+        if (V.q !== 'low') { sh.uniforms.ilRip = { value: rippleTex() }; sh.uniforms.ilRt = V.seaT; sh.fragmentShader = 'uniform sampler2D ilRip; uniform float ilRt;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `{ vec2 wP = vUv * SEA_U; float wF = length( fwidth( wP ) ), wn = 1.0 - 0.8 * smoothstep( 0.12, 2.6, wF ); vec2 wR = ( texture2D( ilRip, wP / 28.0 + vec2( 0.031, 0.017 ) * ilRt ).rg + texture2D( ilRip, vec2( wP.y, - wP.x ) / 8.75 + vec2( -0.043, 0.052 ) * ilRt ).rg - 1.0 ) * 0.62 * wn;
+	normal = normalize( ( viewMatrix * vec4( normalize( vec3( wR.x, 1.0, wR.y ) ), 0.0 ) ).xyz ); roughnessFactor = mix( roughnessFactor, 0.4, smoothstep( 0.1, 1.6, wF ) ); }`.replace('SEA_U', SEA_UV)); } }; mat.customProgramCacheKey = () => 'ilSea' + (V.q !== 'low' ? 'R' : '');
       V.matl.push(mat); const m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; m.receiveShadow = false; m.userData.rlSkip = true; m.renderOrder = -5; V.scene.add(m); V.far.push(m); V.sea = m; m.userData.at = null; seaAt(V.fx, V.fz); }
     yield 1;
   }
@@ -397,7 +408,7 @@ diffuseColor.rgb *= ilS * uGain;
     if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
     if (HIL.plates && K.atlas) { const tx = K.atlas(); if (tx && tx.version !== V.plV) { HIL.plates(true); V.plV = tx.version; } }      // (the kit draws its sign sheet again when its pictures arrive)
     seaAt(fx, fz); nightTick(dt, cam); if (HIL.marks) HIL.marks.tick(dt, cam, fx, fz);
-    if (V.tex.sea) { V.tex.sea.offset.x = (V.t * 0.004) % 1; V.tex.sea.offset.y = (V.t * 0.0017) % 1; }
+    V.seaT.value = V.t % 600; if (V.tex.sea) { V.tex.sea.offset.x = (V.t * 0.004) % 1; V.tex.sea.offset.y = (V.t * 0.0017) % 1; }
     if (V.meanT >= 0) { V.meanT -= dt; if (V.meanT <= 0) { V.meanT = 1; try { const cv = V.mats.road0.map && V.mats.road0.map.userData && V.mats.road0.map.userData.cv; if (cv) { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 765, 2.2); s /= 64; if (s > 0.02) { V.U.uMean.value = s; V.meanT = -1; } } else V.meanT = -1; } catch (e) { V.meanT = -1; } } }
   }
   // builds what surrounds a point (for a cut to it): resolves when both squares are whole

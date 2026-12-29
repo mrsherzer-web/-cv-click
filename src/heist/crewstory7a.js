@@ -9,7 +9,7 @@
   const CPD = { x: 1581, z: 1640 }, BASE = { x: 1587, z: 1636 }; S7.CPD = CPD; S7.BASE = BASE;
 
   C7_TEXT({
-    c7_b_to: ['{n}: לעבור אליו', 'Switch to {n}'], c7_t_ctl: ['השליטה אצל {n}', '{n} is in control'],
+    c7_b_to: ['לעבור אל {n}', 'Switch to {n}'], c7_t_ctl: ['השליטה אצל {n}', '{n} is in control'],
     c7_h_gun: ['עכבר או חצים מכוונים · רווח או לחיצה יורים · Q מחליף · הרכב ממשיך לבד', 'Mouse or arrows aim · Space or click fires · Q switches · the car drives itself'], c7_h_gunT: ['גררו כדי לכוון · כפתור האש יורה · הרכב ממשיך לבד', 'Drag to aim · the fire button shoots · the car drives itself'],
     c7_b_jump: ['קפיצה', 'Jump'], c7_b_slide: ['החלקה', 'Slide'], c7_gap: ['מרחק מהנהג', 'DISTANCE'], c7_h_run: ['A/D צדדים · W ספרינט · רווח קפיצה · C החלקה מתחת למוטות', 'A/D sideways · W sprint · Space jumps · C slides under bars'], c7_h_runT: ['מקל שמאל צדדים, למעלה ספרינט · הכפתורים קופצים ומחליקים', 'Left stick steers, up sprints · the buttons jump and slide'],
     // ---- 10:32

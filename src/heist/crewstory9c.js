@@ -432,5 +432,4 @@
     this.skipFn = next; this.winFn = next; this.test = { next }; this.info = () => ({ m: 4, road: 1 }); this.fadeIn(0.7); this.music('il_drive', 0.6); this.amb8(0.35, { night: 1 }); const md = P(2.6, 8.4); V(-3.5, 14.5, 2.4, md, 1.1, 46); VT(-1.4, 13.4, 1.9, md, 1.25, 40, 4);
     this.lines([this.T.fast ? 0.4 : 2.4, () => { this.pose('ido', 'talk', 1); V(3.6, 9.9, 1.6, ip, 1.52, 34); }, ['ido', 'c9_4_o3'], () => { this.pose('ido', 'crossed', 1); this.pose('castel', 'talk', 1); V(1.6, 7.3, 1.62, cp, 1.5, 34); VT(2.0, 7.5, 1.6, cp, 1.52, 29, 8); }, ['castel', 'c9_4_o4'], () => { this.pose('castel', 'smoke', 0.4); V(-2.6, 12.6, 1.9, md, 1.2, 44); this.sfx('carDoorThunk', { vol: 0.5 }); }, 1.0, next]);
   });
-  if (!S.STEPS || !S.STEPS.n_haifa) def9('n_haifa', { at: PL.home.at, preset: 'morning' }, function () { this.toFree9(null); });   // (until mission 5 is there)
 })();

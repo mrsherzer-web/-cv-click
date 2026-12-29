@@ -116,6 +116,7 @@
     for (const Q of [G, M, E]) if (Q.used) Q.done(g); for (const o of g.children) if (o.isMesh) o.userData.c7 = false;
   } }; };
 
+  Object.assign(S, { mkset9: mkset, clearAt9: clearAt, tx9: tx, sign9: sign, TEX9: TEX });   // for the places of the later missions
   // Erez's house, at the edge of the wood on HaAlon street: the house of the kit in a warm sand colour, a drive of paving out to the street
   mkset('erez9', K_EREZ, 1100, ({ G, bx, P, pad }) => {
     P(['houseW', 'houseM', 'houseG', 'houseL', 'houseV'], 0, 0, 0, { tint: '#eadbbd' });
