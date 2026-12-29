@@ -33,7 +33,7 @@
   S7.crown = S6.foe;   // THE BLACK CROWN's soldiers (chapter 6's)
 
   /* ============================================================================================ 3. the fist fights
-     S7.brawl({ hero, x, z, h, hp, y | ground(x, z), foes: [{ id (a rig id), kind 'thug' | 'quick' | 'big' | 'boss', x, z, hp, delay, label }], bounds { x0, x1, z0, z1 },
+     S7.brawl({ hero, x, z, h, hp, y | ground(x, z), foes: [{ id (a rig id), kind 'thug' | 'quick' | 'big' | 'boss', x, z, hp, delay, label }], bounds { x0, x1, z0, z1 }, inside(x, z) (a place that is not square to the map),
                 blocks [{ x0, x1, z0, z1 }], dist, onWin, onLose, onHit(ev), help }) -> B. Runs until everyone is down.
      A blow is announced by a ! over the head; a dodge or a block at the last moment opens a counter (double damage). Kicks break a guard. */
   const MV = { jab: { pose: 'jab', d: 0.36, hit: 0.15, r: 1.62, dmg: 7, st: 5 }, cross: { pose: 'cross', d: 0.42, hit: 0.18, r: 1.68, dmg: 9, st: 7 }, hook: { pose: 'hook', d: 0.5, hit: 0.27, r: 1.55, dmg: 13, st: 9 }, upper: { pose: 'upper', d: 0.62, hit: 0.34, r: 1.5, dmg: 21, st: 14, big: true }, kick: { pose: 'kick', d: 0.66, hit: 0.3, r: 1.95, dmg: 14, st: 16, brk: true } };
@@ -86,7 +86,7 @@
         h.hp -= dmg; if (god) h.hp = Math.max(24, h.hp); h.hurt = 0.34; h.act = null; h.q = null; h.n = 0; B.shake = 0.55; h.vx += Math.sin(f.h) * 2.6; h.vz += Math.cos(f.h) * 2.6; this.sfx('meleeHit'); try { if (navigator.vibrate && Input.touchMode) navigator.vibrate(30); } catch (e) {}
         if (h.hp <= 0) { h.hp = 0; h.down = true; h.t = 0; }
       };
-      const free = (x, z) => { const b = o.bounds; if (b && (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1)) return false; for (const q of o.blocks || []) if (x > q.x0 - 0.35 && x < q.x1 + 0.35 && z > q.z0 - 0.35 && z < q.z1 + 0.35) return false; return true; };
+      const free = (x, z) => { const b = o.bounds; if (o.inside && !o.inside(x, z)) return false; if (b && (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1)) return false; for (const q of o.blocks || []) if (x > q.x0 - 0.35 && x < q.x1 + 0.35 && z > q.z0 - 0.35 && z < q.z1 + 0.35) return false; return true; };
       const slide = (e, dx, dz) => { if (free(e.x + dx, e.z)) e.x += dx; if (free(e.x, e.z + dz)) e.z += dz; };
       const setP = (e, pose, k) => { const r = e.rig; if (r && r.c7) { r.c7.pose = pose; r.c7.k = k; } };
       B.tick = rdt => {
