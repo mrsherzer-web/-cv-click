@@ -403,7 +403,7 @@ diffuseColor.rgb *= ilS * uGain;
   function warm(x, z) { return regionsNear(x, z, 2600).then(() => new Promise(res => { const t0 = performance.now(), step = () => { if (!V.scene) { res(false); return; } stream(x, z, 24); if (complete() || performance.now() - t0 > 20000) { if (V.treeDirty) fillTrees(); res(complete()); } else setTimeout(step, 0); }; step(); })); }
   function makeWorld(look) {
     const E = D.idx.ext;
-    return V.world = { scene: V.scene, view: { near: 1, far: FAR }, il: true, look, lm: {}, mapS: [720 / 68000, 1.4], bounds: { minX: E[0], minZ: E[1], maxX: E[2], maxZ: E[3] }, H: V.H, q: V.q,
+    return V.world = { scene: V.scene, view: { near: 1, far: FAR }, il: true, look, lm: {}, mapS: [Math.min(720 / ((E[3] - E[1]) * 1.2), 720 / 68000), 1.4], bounds: { minX: E[0], minZ: E[1], maxX: E[2], maxZ: E[3] }, H: V.H, q: V.q,
       roads: { nodes: [], edges: [], route(ax, az, bx, bz, o) { const r = HIL.route(ax, az, bx, bz, o); return r ? r.pts : null; }, nearest(x, z, o) { return HIL.nearest(x, z, o); } },
       ground(x, z, y) { return HIL.ground(x, z, y); }, solids(x, z, r, out) { return HIL.solids(x, z, r, out); }, ray(o, d, max) { return HIL.ray(o, d, max); },
       minimap(ctx, m) { if (HIL.minimap) HIL.minimap(ctx, m); }, atlas(ctx, m) { return HIL.atlas ? HIL.atlas(ctx, m) : false; },

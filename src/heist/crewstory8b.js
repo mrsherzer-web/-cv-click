@@ -28,6 +28,12 @@
     c8_h_jump: ['אפשר לדלג על הכביש המהיר, או להמשיך לנהוג אותו עד הסוף', 'You can skip the highway, or drive all of it'],
     c8_b_drive: ['[E] — לנהוג: {n}', '[E] — Drive: {n}'], c8_b_driveT: ['לנהוג: {n}', 'Drive: {n}'], c8_3_yes: ['נוסעים הביתה', 'Drive home'], c8_3_no: ['רכב אחר', 'Another vehicle'],
     c8_b_jump: ['לדלג על הכביש המהיר · {k} ק״מ', 'Skip the highway · {k} km'], c8_t_north: ['מחלף עירון לפניכם. מפה כבר נוהגים עד הבית.', 'The Iron interchange is ahead. From here we drive all the way home.'],
+    c8_h_road3: ['M פותח את המפה: לחיצה על קציר מציעה לדלג על הנסיעה או לנסוע בעצמכם. הקו הצהוב מוביל הביתה.', 'M opens the map: click Katzir to skip the drive or to drive it yourself. The yellow line leads home.'],
+    c8_h_road3T: ['הקישו על המפה העגולה ואז על קציר: לדלג על הנסיעה או לנסוע בעצמכם. הקו הצהוב מוביל הביתה.', 'Tap the round map, then Katzir: skip the drive or drive it yourself. The yellow line leads home.'],
+    c8_mk_pick: ['לחצו על קציר (או G): לדלג על הנסיעה או לנסוע בעצמכם', 'Click Katzir (or G): skip the drive or drive it yourself'], c8_mk_pickT: ['הקישו על קציר: לדלג על הנסיעה או לנסוע בעצמכם', 'Tap Katzir: skip the drive or drive it yourself'],
+    c8_mk_ask: ['הדרך הביתה · עוד {d}', 'The way home · {d} to go'], c8_mk_skip: ['דלג על הנסיעה', 'Skip the drive'], c8_mk_skipS: ['ישר לכניסה לקציר, עם כל החבורה והרכבים', 'Straight to the entrance of Katzir, with the whole crew and the cars'],
+    c8_mk_drive: ['סע בעצמך', 'Drive yourself'], c8_mk_driveS: ['מסלול GPS מסומן, וכל הנסיעה נשארת שלך', 'A GPS route is marked, and the whole drive stays yours'], c8_t_gps: ['מסלול GPS לקציר · {d}', 'GPS route to Katzir · {d}'],
+    c8_l_skip: ['קציר', 'Katzir'], c8_l_skipS: ['דילגתם על הנסיעה: {k} ק״מ. ההגעה מתחילה עכשיו.', 'The drive was skipped: {k} km. The arrival starts now.'],
     c8_l_jump: ['כביש 6, צפונה', 'Route 6, north'], c8_l_jumpS: ['קוצר קטע בין־עירוני אחד: {k} ק״מ. כל השאר נוהגים.', 'One inter-city stretch is cut: {k} km. The rest is driven.'],
     c8_3_who: ['ברכב: {a}', 'In this one: {a}'], c8_3_cv: ['מאחור: {a}', 'Behind: {a}'], c8_3_alone: ['ברכב: רק גפן', 'In this one: Gefen alone'],
     c8_vd_corolla: ['המשפחתית הקלאסית. יציבה וסלחנית.', 'The classic family car. Steady and forgiving.'], c8_vd_niro: ['של יואב. בקשה אחת: בלי שריטות.', "Yoav's. One request: no scratches."],
@@ -195,23 +201,32 @@
   });
   /* ============================================================================================ MISSION 3: the drive home, on the map's own roads
      One drive in two parts. The point where they meet is on Route 6, a kilometre before the Iron interchange: whoever drives everything passes
-     it without a cut; the button on the highway cuts to it. */
+     it without a cut; the button on the highway cuts to it.
+     The map offers Katzir itself all the way (this.mapPick): "skip the drive" goes straight to the arrival, "drive yourself" marks the
+     GPS route and leaves every metre to the player. Both, and plain driving with the map never opened, end in the one arrive() below:
+     the same step (h_katzir: the friends, the cars, the checkpoint), entered once. */
   const NORTH = { x: 3549.2, z: -8152.8, h: 2.988 }, TAIL = 10474;   // TAIL = metres of road from there to the gate
   function home8(north) {
     const run = this.run, il = this.il8(), Q = RIDE[il.car] || RIDE.corolla, me = Q.me, he = LANG === 'he', G = { x: PL.gate.at[0], z: PL.gate.at[1], n: 'c8_p_katzir' };
     this.skipFn = null; this.jump8 = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap(north ? 'golden' : 'noon', 0); if (!W) return;
-    const at = north ? NORTH : this.start8(AIR.go[0], AIR.go[1], G); let part = north ? 1 : 0, over = false, bk = '', gold = north, rem = 1e9, len0 = 0, hint = false, said = {}, lt = 0;
+    const at = north ? NORTH : this.start8(AIR.go[0], AIR.go[1], G); let part = north ? 1 : 0, over = false, bk = '', gold = north, rem = 1e9, len0 = 0, hint = false, said = {}, lt = 0, self = 0;
     const St = this.drive8({ car: il.car, at: { x: at.x, z: at.z, h: at.h }, speed: north ? 24 : 0, to: G, crew: me, free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return;
     const cv = this.convoy8(Q.cv), tr = this.traffic8({}); if (north) for (const c of cv.list) c.v = 24;
     if (!north) lot8.call(this, W, true);
-    this.fadeIn(0.6); this.obj('c8_o3', [north ? 'c8_o3d' : 'c8_o3c']); this.tip7('c8_h_road', 9); this.music('il_home', north ? 1.6 : 1.2); this.amb8(0.3, { wind: 0.4, birds: 0.2 });
+    this.fadeIn(0.6); this.obj('c8_o3', [north ? 'c8_o3d' : 'c8_o3c']); this.tip7('c8_h_road3', 11); this.music('il_home', north ? 1.6 : 1.2); this.amb8(0.3, { wind: 0.4, birds: 0.2 });
     // a line of the road: in the car when its speaker sits in it, over the radio otherwise; need = who must be in one of the cars behind
     const L = (who, key, need) => (need && need.some(id => me.indexOf(id) >= 0) ? null : [who, key, me.indexOf(who) >= 0 ? {} : { radio: true }]);
     const talk = (id, list) => { if (said[id]) return; said[id] = 1; list = list.filter(Boolean); if (list.length) this.lines(list); };
     const both = Q.cv.some(q => q.crew.indexOf('hadar') >= 0 && q.crew.indexOf('yoav') >= 0);
     const jumpK = () => Math.max(0, Math.round((rem - TAIL) / 1000));
     const jump = () => { if (over || part || jumpK() < 2) return; over = true; this.jump8 = { k: jumpK() }; this.btns(null); this.tipLine(''); this.cutLines(); this.sfx('whoosh'); this.cut(() => this.go('h_north'), 0.5); };
-    const arrive = () => { if (over) return; over = true; this.btns(null); this.tipLine(''); this.cut(() => this.go('h_katzir'), 0.6); };
+    // the one arrival: by road (how is empty) or from the map's "skip the drive" ('map'). Whichever comes first is the only one
+    const left = () => (rem < 1e8 ? rem : hyp(G.x - at.x, G.z - at.z));
+    const arrive = how => { if (over) return; over = true; this.btns(null); this.tipLine(''); if (how === 'map') { this.jump8 = { k: Math.max(1, Math.round(left() / 1000)), home: true }; this.cutLines(); this.sfx('whoosh'); } this.cut(() => this.go('h_katzir'), how === 'map' ? 0.5 : 0.6); };
+    // "drive yourself": a fresh yellow line from where the car is to Katzir (a mark the player put elsewhere goes), nothing else changes
+    const gps = () => { if (over) return; self++; this.pin7 = null; this.pinLine = null; this.goal8({ x: G.x, z: G.z, n: G.n }); this.sfx('uiPop'); this.toast2('c8_t_gps', { d: this.mapDist(left()) }, '#ffc94a'); };
+    this.mapPick = { x: G.x, z: G.z, n: t(G.n), can: () => !over && !this.failing, hint: () => t(Input.touchMode ? 'c8_mk_pickT' : 'c8_mk_pick'),
+      ask: () => ({ title: t(G.n), text: t('c8_mk_ask', { d: this.mapDist(left()) }), opts: [{ id: 'skip', label: t('c8_mk_skip'), sub: t('c8_mk_skipS'), fn: () => arrive('map') }, { id: 'drive', label: t('c8_mk_drive'), sub: t('c8_mk_driveS'), fn: gps }] }) };
     const north8 = () => { if (part) return; part = 1; this.btns(null); bk = ''; this.mark8('north', 'c8_t_north'); this.obj('c8_o3', ['c8_o3c', 'c8_o3d']); if (!gold) { gold = true; this.time('golden', 30); } };
     if (north) this.lines([1.4, L('gefen', 'c8_3_g2'), L('hadar', 'c8_3_h3')]);
     const tick = (dt, c, RS) => {
@@ -235,8 +250,8 @@
         if (hyp(c.x - G.x, c.z - G.z) < 26) arrive();
       }
     };
-    this.winFn = () => (part ? arrive() : jump()); this.test = { jump, arrive, cv, tr, rem: () => rem, north8 };
-    this.info = () => { const c = this.car(); return { part, rem: Math.round(rem), jk: jumpK(), v: c ? +c.vf.toFixed(1) : 0, x: c ? Math.round(c.x) : 0, z: c ? Math.round(c.z) : 0, y: c ? Math.round(c.y) : 0, hp: this.rideS ? Math.round(this.rideS.hp * 100) : 0, cv: cv.list.map(q => Math.round(hyp(q.x - (c ? c.x : 0), q.z - (c ? c.z : 0)))), tr: tr.cars.filter(q => q.on).length, bk, cp: this.save && this.save.cp }; };
+    this.winFn = () => (part ? arrive() : jump()); this.test = { jump, arrive, cv, tr, rem: () => rem, north8, gps, skip: () => arrive('map') };
+    this.info = () => { const c = this.car(); return { part, rem: Math.round(rem), jk: jumpK(), v: c ? +c.vf.toFixed(1) : 0, x: c ? Math.round(c.x) : 0, z: c ? Math.round(c.z) : 0, y: c ? Math.round(c.y) : 0, hp: this.rideS ? Math.round(this.rideS.hp * 100) : 0, cv: cv.list.map(q => Math.round(hyp(q.x - (c ? c.x : 0), q.z - (c ? c.z : 0)))), tr: tr.cars.filter(q => q.on).length, bk, cp: this.save && this.save.cp, over, gps: self }; };
   }
   // small talk for whoever drives all of Route 6, one exchange every five kilometres
   const ROAD6 = [[['nehorai', 'c8_3_r1'], ['gefen', 'c8_3_r2']], [['hadar', 'c8_3_r3'], ['yoav', 'c8_3_r4']], [['erez', 'c8_3_r5'], ['dolev', 'c8_3_r6']], [['ido', 'c8_3_r7'], ['gefen', 'c8_3_r8']], [['dolev', 'c8_3_r9'], ['hadar', 'c8_3_r10']], [['yoav', 'c8_3_r11'], ['nehorai', 'c8_3_r12']], [['gefen', 'c8_3_r13'], ['erez', 'c8_3_r14']]];

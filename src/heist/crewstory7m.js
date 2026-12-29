@@ -7,7 +7,11 @@
    the button close it. M is the sound key everywhere else, so it is taken only while a map can open (the sound button stays on the
    pause card).
    A step that owns the destination gives the map an api: this.mapApi = { places() -> [{ id, n, x, z }], cur() -> id | 'pin',
-   back() -> a place's id, can() -> bool, set(id, pin) -> bool }. Without one the mark is the story drive's pink mark (this.pin7). */
+   back() -> a place's id, can() -> bool, set(id, pin) -> bool }. Without one the mark is the story drive's pink mark (this.pin7).
+   A story drive can offer its goal on the map as well: this.mapPick = { x, z, n (the name, as text), can() -> bool, hint() -> text,
+   ask() -> { title, text, opts: [{ id, label, sub, fn }] } }. A click or a tap on the goal (or G, or the goal's button at the side)
+   opens a card with those options inside the map; an option closes the map and runs its fn on the story's own clock, a press
+   beside the card, Esc or M only puts the card away. Nothing changes while the card is only looked at. */
 (function () {
   'use strict';
   const S7 = window.HCrewStory7; if (!S7) return;
@@ -23,7 +27,7 @@
     c7_m_to: ['היעד: {n} · {d}', 'Destination: {n} · {d}'], c7_m_mk: ['סימנתם יעד · {d}', 'Marked · {d}'], c7_m_none: ['הקישו על המפה כדי לסמן יעד', 'Tap the map to mark a destination'], c7_m_noneK: ['לחצו על המפה כדי לסמן יעד', 'Click the map to mark a destination'],
     c7_m_far: ['אין שם כביש', 'No road there'], c7_m_off: ['הסימון נמחק', 'Mark removed'], c7_m_here: ['הגעתם לנקודה שסימנתם', 'You reached your mark'],
     c7_m_busy: ['אי אפשר להחליף יעד באמצע מרדף', 'The destination cannot change in the middle of a chase'], c7_m_gate: ['היעד מחכה ביציאה מהשער', 'The destination waits past the gate'],
-    c7_m_km: ['{n} ק״מ', '{n} km'], c7_m_m: ['{n} מ׳', '{n} m'],
+    c7_m_km: ['{n} ק״מ', '{n} km'], c7_m_m: ['{n} מ׳', '{n} m'], c7_m_back: ['חזרה למפה', 'Back to the map'], c7_m_goalB: ['היעד', 'Goal'],
     c7_m_hills: ['הוליווד הילס', 'HOLLYWOOD HILLS'], c7_m_sm: ['סנטה מוניקה', 'SANTA MONICA'], c7_m_ven: ['וניס', 'VENICE'], c7_m_south: ['דרום לוס אנג׳לס', 'SOUTH L.A.'],
   });
   const CSS = `
@@ -39,6 +43,19 @@
   #c7-map .side button { pointer-events:auto; width:calc(52px * var(--m)); height:calc(52px * var(--m)); border-radius:calc(13px * var(--m)); border:1px solid rgba(255,255,255,.42); background:rgba(8,12,16,.88); color:#fff; font:800 calc(22px * var(--m))/1 var(--body, system-ui); padding:0; margin:0; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(2px * var(--m)); }
   #c7-map .side button small { font:700 calc(9.5px * var(--m))/1 var(--body, system-ui); opacity:.9; white-space:nowrap; }
   #c7-map .side button.x { background:#ffc94a; color:#1a1208; border-color:#ffc94a; } #c7-map .side button[hidden] { display:none; }
+  #c7-map .side.many { gap:calc(6px * var(--m)); } #c7-map .side.many button { width:calc(46px * var(--m)); height:calc(46px * var(--m)); }
+  #c7-map .ask { position:absolute; inset:0; z-index:2; display:none; align-items:center; justify-content:center; background:rgba(4,8,12,.66); touch-action:none; }
+  #c7-map .ask.on { display:flex; }
+  #c7-map .ask .bx { box-sizing:border-box; width:calc(600px * var(--m)); max-width:94%; padding:calc(18px * var(--m)) calc(20px * var(--m)) calc(12px * var(--m)); border-radius:calc(16px * var(--m)); background:#0e171d; border:1px solid rgba(255,201,74,.65); box-shadow:0 18px 60px rgba(0,0,0,.6); text-align:center; }
+  #c7-map .ask h3 { margin:0; font:400 calc(34px * var(--m))/1.05 'Secular One','Bebas Neue',sans-serif; letter-spacing:1px; color:#ffc94a; }
+  #c7-map .ask p { margin:calc(6px * var(--m)) 0 calc(14px * var(--m)); font:600 calc(15px * var(--m))/1.3 var(--body, system-ui); opacity:.9; }
+  #c7-map .ask .ops { display:flex; gap:calc(12px * var(--m)); }
+  #c7-map .ask .ops button { flex:1 1 0; min-width:0; min-height:calc(78px * var(--m)); padding:calc(8px * var(--m)) calc(10px * var(--m)); border-radius:calc(13px * var(--m)); border:2px solid rgba(255,255,255,.4); background:rgba(255,255,255,.08); color:#fff; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(5px * var(--m)); font-family:var(--body, system-ui); }
+  #c7-map .ask .ops button b { font:800 calc(21px * var(--m))/1.1 var(--body, system-ui); } #c7-map .ask .ops button small { font:600 calc(12.5px * var(--m))/1.25 var(--body, system-ui); opacity:.85; }
+  #c7-map .ask .ops button kbd { display:inline-block; margin-inline-end:calc(7px * var(--m)); padding:0 calc(6px * var(--m)); border-radius:calc(5px * var(--m)); border:1px solid currentColor; font:700 calc(13px * var(--m))/1.5 var(--body, system-ui); opacity:.8; vertical-align:calc(2px * var(--m)); }
+  #c7-map .ask .ops button.hot { border-color:#ffc94a; background:rgba(255,201,74,.2); box-shadow:0 0 0 calc(3px * var(--m)) rgba(255,201,74,.28); }
+  #c7-map .ask .bk { margin-top:calc(8px * var(--m)); min-height:calc(44px * var(--m)); padding:0 calc(18px * var(--m)); border:0; background:none; color:#cfe3ee; font:700 calc(14px * var(--m))/1 var(--body, system-ui); text-decoration:underline; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+  #c7-map.touch .ask .ops button kbd { display:none; }
   #rd-ui .rd-map.c7m { pointer-events:auto; cursor:pointer; touch-action:none; }
   #rd-ui .rd-map .c7m-b { position:absolute; left:50%; bottom:8px; transform:translateX(-50%); padding:3px 8px; border-radius:9px; background:rgba(8,12,16,.8); border:1px solid rgba(255,255,255,.5); font:800 11px/1 var(--body, sans-serif); letter-spacing:.5px; white-space:nowrap; pointer-events:none; color:#fff; direction:ltr; }
   #rd-ui .rd-map .c7m-b i { font-style:normal; color:#ffc94a; margin-inline-end:5px; } #rd-ui.touch .rd-map .c7m-b i { display:none; }
@@ -90,8 +107,9 @@
         b.tabIndex = -1; b.addEventListener('pointerdown', e => { stop(e); b._dn = M.on && performance.now() - (M.t0 || 0) > 250; }); b.addEventListener('pointerup', e => { stop(e); const go = b._dn; b._dn = false; if (go && M.on) fn(); });
         b.addEventListener('pointercancel', () => { b._dn = false; }); b.addEventListener('click', stop); side.appendChild(b); M.btn[id] = b; };
       mk('close', '✕', 'c7_m_close', 'x', () => this.mapClose()); mk('in', '+', null, '', () => this.mapZoom(640, 360, 1.5)); mk('out', '−', null, '', () => this.mapZoom(640, 360, 1 / 1.5));
-      mk('me', '◎', 'c7_m_me', '', () => { const me = this.mapMe(); M.x = me.x; M.z = me.z; M.dirty = true; }); mk('del', '⌫', 'c7_m_del', '', () => this.mapPin(null));
-      el.appendChild(cv); el.appendChild(top); el.appendChild(info); el.appendChild(side); H.stage.appendChild(el);
+      mk('me', '◎', 'c7_m_me', '', () => { const me = this.mapMe(); M.x = me.x; M.z = me.z; M.dirty = true; }); mk('del', '⌫', 'c7_m_del', '', () => this.mapPin(null)); mk('goal', '◆', 'c7_m_goalB', '', () => this.mapAsk());
+      const ask = document.createElement('div'); ask.className = 'ask'; M.askEl = ask; ask.addEventListener('pointerdown', e => { stop(e); ask._dn = e.target === ask && performance.now() - (M.askT || 0) > 250; }); ask.addEventListener('pointerup', e => { stop(e); const go = ask._dn && e.target === ask; ask._dn = false; if (go) this.mapAskOff(); }); ask.addEventListener('pointercancel', () => { ask._dn = false; }); ask.addEventListener('click', stop); ask.addEventListener('wheel', stop, { passive: false }); ask.addEventListener('contextmenu', stop);
+      el.appendChild(cv); el.appendChild(top); el.appendChild(info); el.appendChild(side); el.appendChild(ask); H.stage.appendChild(el);
       // the pointer: one finger or the mouse drags, a short press marks, two fingers pinch
       const pts = new Map(); let down = null, drag = false, pinch = 0;
       const P = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / (r.width || 1) * 1280, (e.clientY - r.top) / (r.height || 1) * 720]; };
@@ -100,7 +118,7 @@
         if (pts.size === 1 && down) { const dx = p[0] - down.px, dy = p[1] - down.py; if (!drag && hyp(dx, dy) > 9 * M.u) drag = true; if (drag) { M.x = down.mx - dx / M.s; M.z = down.mz - dy / M.s; this.mapClamp(); M.dirty = true; } }
         else if (pts.size >= 2) { const a = [...pts.values()], d = hyp(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch > 0 && d > 0) this.mapZoom((a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2, d / pinch); pinch = d; } });
       const up = e => { if (!pts.has(e.pointerId)) return; stop(e); const p = P(e); pts.delete(e.pointerId); try { cv.releasePointerCapture(e.pointerId); } catch (er) {}
-        if (!pts.size) { if (!drag && e.type === 'pointerup' && M.on) this.mapTap(p[0], p[1]); down = null; drag = false; pinch = 0; }
+        if (!pts.size) { if (!drag && e.type === 'pointerup' && M.on && !M.ask) this.mapTap(p[0], p[1]); down = null; drag = false; pinch = 0; }
         else if (pts.size === 1) { const q = [...pts.values()][0]; down = { px: q[0], py: q[1], mx: M.x, mz: M.z }; drag = true; pinch = 0; } };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
       cv.addEventListener('wheel', e => { stop(e); if (!M.on) return; const p = P(e); this.mapZoom(p[0], p[1], Math.exp(-clamp(e.deltaY, -240, 240) * 0.0022)); }, { passive: false });
@@ -119,7 +137,8 @@
       if (M.cur.id === 'pin' && !M.cur.pin) M.cur.id = M.back; M.at = { id: M.cur.id, pin: M.cur.pin };
       M.x = me.x; M.z = me.z; M.s = 0.3; M.kb = false; M.f = 0; M.on = true; M.lock = !!document.pointerLockElement;
       // the mission's own goal and line, as the ride has them
-      M.goal = null; M.path = null; const R = window.HRide; if (!api && R && R.active) { const RS = R.debug(); if (!RS.noGoal && RS.goalMk) M.goal = { x: RS.goalMk.x, z: RS.goalMk.z, n: RS.goalLabel || t('c7_m_goal') }; const Pp = RS.cline; if (!RS.noGoal && Pp && Pp.n > 1) { const L = [[me.x, me.z]]; for (let i = 0; i < Pp.n; i++) if (Pp.s[i] > (RS.pathS || 0) + 4) L.push([Pp.x[i], Pp.z[i]]); M.path = L; } }
+      M.goal = null; M.path = null; M.pick = null; this.mapAskOff(true); const R = window.HRide; if (!api && R && R.active) { const RS = R.debug(); if (!RS.noGoal && RS.goalMk) M.goal = { x: RS.goalMk.x, z: RS.goalMk.z, n: RS.goalLabel || t('c7_m_goal') }; const Pp = RS.cline; if (!RS.noGoal && Pp && Pp.n > 1) { const L = [[me.x, me.z]]; for (let i = 0; i < Pp.n; i++) if (Pp.s[i] > (RS.pathS || 0) + 4) L.push([Pp.x[i], Pp.z[i]]); M.path = L; } }
+      { const pk = !api && this.mapPick; if (pk && (!pk.can || pk.can())) { M.pick = pk; if (!M.goal) M.goal = { x: pk.x, z: pk.z, n: pk.n }; } M.btn.goal.hidden = !M.pick; M.el.classList.toggle('touch', !!Input.touchMode); }
       // frame the way when there is one
       const far = M.cur.id ? this.mapSpot(M.cur) : M.goal; if (far) { const dx = Math.abs(far.x - me.x), dz = Math.abs(far.z - me.z); M.s = clamp(Math.min(900 / (dx + 300), 480 / (dz + 300)), W.mapS ? W.mapS[0] : 0.16, 0.42); M.x = (far.x + me.x) / 2; M.z = (far.z + me.z) / 2; }
       this.mapClamp();
@@ -129,7 +148,7 @@
       M.t0 = performance.now(); clearTimeout(M.outT); M.el.classList.remove('out'); M.el.classList.add('on'); this.mapSize(); this.mapSel(); M.dirty = true; M.raf = requestAnimationFrame(M.loop); this.sfx('ui'); return true;
     },
     mapClose(quiet) {
-      const M = this.map; if (!M || !M.on) return; M.on = false; try { cancelAnimationFrame(M.raf); } catch (e) {} M.el.classList.remove('on'); clearTimeout(M.outT); if (!quiet) { M.el.classList.add('out'); M.outT = setTimeout(() => M.el.classList.remove('out'), 340); }
+      const M = this.map; if (!M || !M.on) return; M.on = false; this.mapAskOff(true); try { cancelAnimationFrame(M.raf); } catch (e) {} M.el.classList.remove('on'); clearTimeout(M.outT); if (!quiet) { M.el.classList.add('out'); M.outT = setTimeout(() => M.el.classList.remove('out'), 340); }
       const H = this.H; if (M.render0) { if (H) H.render = M.render0; M.render0 = null; }
       if (H && H.paused && M.paused) { H.paused = false; try { if (window.HAudio) HAudio.duck(false); } catch (e) {} } M.paused = false;
       if (quiet || !this.active) return; this.sfx('ui');
@@ -142,8 +161,8 @@
     mapSpot(c) { const M = this.map; if (!c || !c.id) return null; if (c.id === 'pin') return c.pin ? { x: c.pin.x, z: c.pin.z, n: t('c7_m_pin') } : null; for (const q of M.places) if (q.id === c.id) return { x: q.x, z: q.z, n: t(q.n) }; return null; },
     // the line to what is chosen, and the words under the map
     mapSel() {
-      const M = this.map, q = this.mapSpot(M.cur), me = this.mapMe(); M.btn.del.hidden = !(M.cur.id === 'pin'); M.line = null;
-      if (!q) { this.mapSay(M.goal ? '' : t(Input.touchMode ? 'c7_m_none' : 'c7_m_noneK')); M.dirty = true; return; }
+      const M = this.map, q = this.mapSpot(M.cur), me = this.mapMe(); M.btn.del.hidden = !(M.cur.id === 'pin'); M.btn.del.parentNode.classList.toggle('many', !M.btn.del.hidden && !M.btn.goal.hidden); M.line = null;
+      if (!q) { this.mapSay(M.pick && M.pick.hint ? M.pick.hint() : M.goal ? '' : t(Input.touchMode ? 'c7_m_none' : 'c7_m_noneK')); M.dirty = true; return; }
       M.line = this.mapRoute(M.W, me, q); const d = this.mapLen(M.line); this.mapSay(M.cur.id === 'pin' ? t('c7_m_mk', { d: this.mapDist(d) }) : t('c7_m_to', { n: q.n, d: this.mapDist(d) })); M.dirty = true;
     },
     // a mark (a point on a street) or none
@@ -153,6 +172,20 @@
       if (!api) { this.pin7 = p ? { x: p.x, z: p.z } : null; this.pinLine = null; this.pinT = 0; }   // a story drive takes it at once; the open city takes it when the map closes
       this.mapSel(); if (!p && !this.mapSpot(M.cur)) this.mapSay(t('c7_m_off'));
     },
+    /* ---- the goal's card (a story drive that offers its goal: this.mapPick) */
+    mapAsk() {
+      const M = this.map, pk = M && M.on ? M.pick : null; if (!pk || M.ask) return; let q = null; try { q = pk.ask(); } catch (e) { console.error(e); } if (!q || !q.opts || !q.opts.length) return;
+      const el = M.askEl, bx = document.createElement('div'), h = document.createElement('h3'), p = document.createElement('p'), ops = document.createElement('div'), bk = document.createElement('button'); bx.className = 'bx'; ops.className = 'ops'; bk.className = 'bk'; bk.type = 'button'; bk.tabIndex = -1;
+      el.textContent = ''; el.dir = RTL() ? 'rtl' : 'ltr'; h.textContent = q.title || ''; p.textContent = q.text || ''; bk.textContent = t('c7_m_back'); const A = M.ask = { q, i: -1, bt: [] };
+      const press = (b, fn) => { b.addEventListener('pointerdown', e => { stop(e); b._dn = performance.now() - (M.askT || 0) > 250; }); b.addEventListener('pointerup', e => { stop(e); const go = b._dn; b._dn = false; if (go && M.ask === A) fn(); }); b.addEventListener('pointercancel', () => { b._dn = false; }); b.addEventListener('click', stop); };
+      q.opts.forEach((o, i) => { const b = document.createElement('button'), nm = document.createElement('b'), sm = document.createElement('small'), kb = document.createElement('kbd'); b.type = 'button'; b.tabIndex = -1; b.dataset.o = o.id; kb.textContent = String(i + 1); nm.appendChild(kb); nm.appendChild(document.createTextNode(o.label)); sm.textContent = o.sub || ''; b.appendChild(nm); if (o.sub) b.appendChild(sm); press(b, () => this.mapAskGo(i)); ops.appendChild(b); A.bt.push(b); });
+      press(bk, () => this.mapAskOff()); bx.addEventListener('pointerdown', e => e.stopPropagation()); bx.addEventListener('pointerup', e => e.stopPropagation());
+      bx.appendChild(h); if (q.text) bx.appendChild(p); bx.appendChild(ops); bx.appendChild(bk); el.appendChild(bx); M.askT = performance.now(); el.classList.add('on'); this.sfx('uiPop');
+    },
+    mapAskOff(quiet) { const M = this.map; if (!M || !M.ask) return; M.ask = null; M.askEl.classList.remove('on'); M.askEl.textContent = ''; M.dirty = true; if (!quiet) this.sfx('click'); },
+    mapAskHot(i) { const A = this.map && this.map.ask; if (!A) return; const n = A.bt.length; A.i = ((i % n) + n) % n; A.bt.forEach((b, k) => b.classList.toggle('hot', k === A.i)); this.sfx('click', { vol: 0.5 }); },
+    // an option: the map closes first, and the option's own code runs on the story's clock (as a button of the story does)
+    mapAskGo(i) { const M = this.map, A = M && M.ask, o = A && A.q.opts[i]; if (!o) return; const run = this.run; this.mapAskOff(true); this.mapClose(); this.at(0, () => { if (run !== this.run || !this.active) return; try { o.fn(); } catch (e) { console.error(e); } }); },
     mapSpread() {
       const M = this.map, min = 36 * M.u, P = M.places.map(q => ({ q, x: 640 + (q.x - M.x) * M.s, y: 360 + (q.z - M.z) * M.s }));
       for (let it = 0; it < 6; it++) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j]; let dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy); if (d >= min) continue; if (d < 0.01) { dx = 0; dy = 1; d = 1; } const m = (min - d) / 2; dx /= d; dy /= d; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; }
@@ -160,6 +193,7 @@
     },
     mapTap(px, py) {
       const M = this.map; if (!M || !M.on) return; const W = M.W, api = this.mapApi, wx = M.x + (px - 640) / M.s, wz = M.z + (py - 360) / M.s, hit = 26 * M.u;
+      { const b = M.pick ? M.pickBox : null, e = 7 * M.u; if (M.pick && (hyp(640 + (M.pick.x - M.x) * M.s - px, 360 + (M.pick.z - M.z) * M.s - py) < hit * 1.35 || (b && px > b[0] - e && px < b[2] + e && py > b[1] - e && py < b[3] + e))) { this.mapAsk(); return; } }
       if (api) { let pick = null, bd = hit; for (const p of this.mapSpread()) { const d = hyp(p.x - px, p.y - py); if (d < bd) { bd = d; pick = p.q; } } if (pick) { M.cur = { id: pick.id, pin: null }; this.sfx('uiPop'); this.mapSel(); return; } }
       if (M.cur.id === 'pin' && M.cur.pin && hyp((M.cur.pin.x - wx) * M.s, (M.cur.pin.z - wz) * M.s) < hit) { this.mapPin(null); return; }
       const B = W.bounds; if (wx < B.minX || wx > B.maxX || wz < B.minZ || wz > B.maxZ) return;
@@ -170,7 +204,7 @@
     mapDraw() {
       const M = this.map, W = M.W; if (!M.on || !W) return; const g = M.g, s = M.s, u = M.u, w = 1280, h = 720, X = x => w / 2 + (x - M.x) * s, Z = z => h / 2 + (z - M.z) * s, tm = performance.now() / 1000;
       g.setTransform(M.k, 0, 0, M.k, 0, 0); g.globalAlpha = 1; g.fillStyle = '#0b1317'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true; try { g.imageSmoothingQuality = 'high'; } catch (e) {}
-      let ok = false; try { ok = !!(W.atlas && W.atlas(g, { x: M.x, z: M.z, s, w, h })); } catch (e) { ok = false; }
+      M.pickBox = null; let ok = false; try { ok = !!(W.atlas && W.atlas(g, { x: M.x, z: M.z, s, w, h })); } catch (e) { ok = false; }
       if (!ok) { try { g.save(); g.translate(0, (h - w) / 2); W.minimap(g, { x: M.x, z: M.z, r: w / 2 / s, heading: null, size: w }); g.restore(); } catch (e) {} }
       g.fillStyle = 'rgba(8,14,20,0.2)'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round';
       // the grid: boulevards always, the side streets once they are wide enough to tell apart
@@ -206,7 +240,7 @@
       { const q = !W.il && this.sunnyAt8 ? this.sunnyAt8() : null; if (q) { const x = X(q.x) + 25 * u, y = Z(q.z) - 23 * u, r = 12 * u; if (x > -40 && x < w + 40 && y > -40 && y < h + 40) { g.save(); g.strokeStyle = 'rgba(255,210,58,' + (0.35 + 0.4 * pulse) + ')'; g.lineWidth = 3 * u; g.beginPath(); g.arc(x, y, r + (3 + 4 * pulse) * u, 0, TAU); g.stroke();
             g.fillStyle = '#ffd23a'; g.strokeStyle = '#15120a'; g.lineWidth = 2.5 * u; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#15120a'; g.font = '900 ' + Math.round(17 * u) + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('S', x, y + u); g.restore(); boxes.push([x - 14 * u, y - 14 * u, x + 14 * u, y + 14 * u]); lab(1, t('c8_s_mark'), x, y, 14 * u, 12 * u, '#ffd23a'); } } }
       const drop = (x, y, col, name) => { const r = 9 * u, top = y - 26 * u; g.fillStyle = 'rgba(6,10,14,0.8)'; g.beginPath(); g.ellipse(x, y, 7 * u, 3 * u, 0, 0, TAU); g.fill(); g.fillStyle = col; g.strokeStyle = '#10161b'; g.lineWidth = 2 * u; g.beginPath(); g.arc(x, top, r, PI * 0.82, PI * 0.18); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#10161b'; g.beginPath(); g.arc(x, top, 3.4 * u, 0, TAU); g.fill(); boxes.push([x - 11 * u, y - 37 * u, x + 11 * u, y + 4 * u]); if (name) lab(0, name, x, y - 16 * u, 21 * u, 12.5 * u, col); };
-      if (M.goal) { const x = X(M.goal.x), y = Z(M.goal.z), r = 10 * u; g.fillStyle = GOLD; g.strokeStyle = '#10161b'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); icon(x, y, 11 * u); lab(1, M.goal.n, x, y, 12 * u, 12.5 * u, GOLD); }
+      if (M.goal) { const x = X(M.goal.x), y = Z(M.goal.z), r = 10 * u; if (M.pick) { g.strokeStyle = 'rgba(255,210,58,' + (0.3 + 0.45 * pulse) + ')'; g.lineWidth = 3 * u; g.beginPath(); g.arc(x, y, (17 + 7 * pulse) * u, 0, TAU); g.stroke(); } g.fillStyle = GOLD; g.strokeStyle = '#10161b'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); icon(x, y, 11 * u); lab(1, M.goal.n, x, y, 12 * u, 12.5 * u, GOLD, { pick: !!M.pick }); }
       if (cur.id === 'pin' && cur.pin) drop(X(cur.pin.x), Z(cur.pin.z), api ? GOLD : PINK, t('c7_m_pin'));
       // you
       { const x = X(me.x), y = Z(me.z); g.strokeStyle = 'rgba(255,255,255,' + (0.5 - 0.4 * pulse) + ')'; g.lineWidth = 2 * u; g.beginPath(); g.arc(x, y, (13 + 9 * pulse) * u, 0, TAU); g.stroke();
@@ -217,7 +251,7 @@
       for (const L of labs) { const o = L.o; g.font = (o.wt || 800) + ' ' + L.px + 'px ' + M.font; try { g.letterSpacing = (o.sp || 0) + 'px'; } catch (e) {} const tw = g.measureText(L.str).width + 8 * u, th = L.px * 1.3, dy = L.r + th * 0.55, dx = L.r + tw / 2 + 2 * u;
         const C = o.fix ? [[0, 0]] : o.up ? [[0, -dy], [0, dy], [dx, 0], [-dx, 0]] : [[0, dy], [0, -dy], [dx, 0], [-dx, 0]]; let best = null, bs = Infinity;
         for (const c of C) { const cx = L.x + c[0], cy = L.y + c[1], b = [cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2], sc = hitA(b); if (sc < bs) { bs = sc; best = [cx, cy, b]; } if (!sc) break; }
-        if (bs > 0 && o.drop) continue; boxes.push(best[2]); g.globalAlpha = o.alpha || 1; text(L.str, best[0], best[1], L.px, L.col, 'center', o.wt || 800, o.sp); g.globalAlpha = 1; }
+        if (bs > 0 && o.drop) continue; boxes.push(best[2]); if (o.pick) M.pickBox = best[2]; g.globalAlpha = o.alpha || 1; text(L.str, best[0], best[1], L.px, L.col, 'center', o.wt || 800, o.sp); g.globalAlpha = 1; }
       try { g.letterSpacing = '0px'; } catch (e) {}
       if (M.kb) { g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(w / 2 - 12 * u, h / 2); g.lineTo(w / 2 - 4 * u, h / 2); g.moveTo(w / 2 + 4 * u, h / 2); g.lineTo(w / 2 + 12 * u, h / 2); g.moveTo(w / 2, h / 2 - 12 * u); g.lineTo(w / 2, h / 2 - 4 * u); g.moveTo(w / 2, h / 2 + 4 * u); g.lineTo(w / 2, h / 2 + 12 * u); g.stroke(); }
       // the scale and north, at the start side of the bottom
@@ -239,7 +273,7 @@
 
   // the stage's own hooks: a frame, a new step, the end
   const tick0 = S7.tick; S7.tick = function (dt) { tick0.call(this, dt); if (this.active) { try { this.mapStep(dt); } catch (e) { console.error(e); } } };
-  const leave0 = S7.leave; S7.leave = function () { try { this.mapClose(true); } catch (e) {} this.mapApi = null; if (this.pinOn) { this.pinOn = false; try { this.label(19, null); } catch (e) {} } this.pinLine = null; return leave0.apply(this, arguments); };
+  const leave0 = S7.leave; S7.leave = function () { try { this.mapClose(true); } catch (e) {} this.mapApi = null; this.mapPick = null; if (this.pinOn) { this.pinOn = false; try { this.label(19, null); } catch (e) {} } this.pinLine = null; return leave0.apply(this, arguments); };
   const go0 = S7.go; S7.go = function (step) { if (step !== 'world' && step !== 'city') { this.pin7 = null; if (this.wDest === 'pin') this.wDest = null; } return go0.apply(this, arguments); };
   // the minimap's pink line and dot (a story drive's mark)
   if (window.HRide) HRide.mapExtra = (g, v) => { const S = S7; if (!S.active || !S.pin7 || S.mapApi) return; const L = S.pinLine; g.strokeStyle = PINK; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
@@ -249,6 +283,15 @@
     const S = S7; if (!S.active) return; const M = S.map, c = e.code;
     if (M && M.on) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(c)) return;
+      if (M.ask) { const A = M.ask, n = A.bt.length;
+        if (c === 'Escape' || c === 'KeyM' || c === 'KeyP' || c === 'Backspace') { if (!e.repeat) S.mapAskOff(); }
+        else if (/^(Digit|Numpad)[1-9]$/.test(c)) { const i = +c.slice(-1) - 1; if (!e.repeat && i < n) S.mapAskGo(i); }
+        else if (c === 'ArrowLeft' || c === 'KeyA') S.mapAskHot(A.i < 0 ? (RTL() ? n - 1 : 0) : A.i + (RTL() ? 1 : -1));
+        else if (c === 'ArrowRight' || c === 'KeyD') S.mapAskHot(A.i < 0 ? (RTL() ? 0 : n - 1) : A.i + (RTL() ? -1 : 1));
+        else if (c === 'ArrowUp' || c === 'KeyW') S.mapAskHot(A.i < 0 ? n - 1 : A.i - 1);
+        else if (c === 'ArrowDown' || c === 'KeyS' || c === 'Tab') S.mapAskHot(A.i < 0 ? 0 : A.i + 1);
+        else if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') { if (!e.repeat && A.i >= 0) S.mapAskGo(A.i); }
+        stop(e); return; }
       const st = 110 / M.s;
       if (c === 'KeyM' || c === 'Escape' || c === 'KeyP') { if (!e.repeat) S.mapClose(); }
       else if (c === 'ArrowLeft' || c === 'KeyA') { M.x -= st; M.kb = true; } else if (c === 'ArrowRight' || c === 'KeyD') { M.x += st; M.kb = true; }
@@ -256,6 +299,7 @@
       else if (c === 'Equal' || c === 'NumpadAdd') S.mapZoom(640, 360, 1.3); else if (c === 'Minus' || c === 'NumpadSubtract') S.mapZoom(640, 360, 1 / 1.3);
       else if (c === 'Enter' || c === 'Space' || c === 'NumpadEnter') { if (!e.repeat) { M.kb = true; S.mapTap(640, 360); } }
       else if (c === 'KeyC' || c === 'Home') { const me = S.mapMe(); M.x = me.x; M.z = me.z; }
+      else if (c === 'KeyG') { if (!e.repeat) S.mapAsk(); }
       else if (c === 'Delete' || c === 'Backspace' || c === 'KeyX') { if (!e.repeat) S.mapPin(null); }
       if (M.on) { S.mapClamp(); M.dirty = true; } stop(e); return;
     }

@@ -169,8 +169,9 @@
   try { HIL.load && Promise.resolve(HIL.load()).then(() => { let b = null, bd = 1e9; const R = HIL.D.R; for (let e = 0; e < R.len.length; e++) { const E = HIL.edge(e); if (E && E.name && E.name[0] === 'השדמה') { const p = (R.p0[e] + (R.pn[e] >> 1)) * 3, d = hyp(R.px[p] - 9560, R.px[p + 2] + 10250); if (d < bd) { bd = d; b = p; } } } if (b !== null) { SHD[0] = R.px[b]; SHD[1] = R.px[b + 2]; } }).catch(() => {}); } catch (e) {}
 
   /* ============================================================================================ h_katzir: home, through the streets */
-  def8('h_katzir', 'il', { at: PL.gate.at, preset: 'golden' }, function () {
-    const run = this.run, il = this.il8(), Q = this.ride8(il.car), me = Q.me, G = { x: PL.home.at[0] + 8, z: PL.home.at[1] - 3, n: 'c8_p_home' }, W = this.useMap('golden', 0); if (!W) return; let over = false; const said = {};
+  // (the card of a drive that was skipped on the map: the arrival itself is the same step whichever way it was reached)
+  def8('h_katzir', 'il', function () { const j = this.jump8; return { at: PL.gate.at, preset: 'golden', card: j && j.home ? { b: t('c8_l_skip'), s: t('c8_l_skipS', { k: j.k }) } : null }; }, function () {
+    this.jump8 = null; const run = this.run, il = this.il8(), Q = this.ride8(il.car), me = Q.me, G = { x: PL.home.at[0] + 8, z: PL.home.at[1] - 3, n: 'c8_p_home' }, W = this.useMap('golden', 0); if (!W) return; let over = false; const said = {};
     const L = (who, key) => [who, key, me.indexOf(who) >= 0 ? {} : { radio: true }], talk = (id, list) => { if (!said[id]) { said[id] = 1; this.lines(list); } };
     const drive = () => {
       if (run !== this.run) return; this.skipFn = null; this.cutLines(); this.cine(false); const at = this.start8(PL.gate.at[0], PL.gate.at[1], G);
