@@ -6,6 +6,7 @@
   'use strict';
   if (typeof C7_TEXT !== 'function') return;
   C7_TEXT({
+    gn_f_kasman: ['אנשי קסטל', "Castel's men"],   // the name on the guards' barks
     // the title screen's card, the loading card
     ch8n: ['פרק 8 · חדש', 'CHAPTER 8 · NEW'], ch8: ['חוזרים הביתה', 'BACK HOME'], ch8s: ['מלוס אנג׳לס לקציר · מפת הארץ האמיתית', 'From Los Angeles to Katzir · the real map of Israel'],
     ch8c: ['המשך: {s}', 'Continue: {s}'], ch8d: ['פרק 8 · הושלם', 'CHAPTER 8 · DONE'], ch8w: ['עולם פתוח · ישראל', 'Free roam · Israel'],
