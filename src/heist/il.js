@@ -191,6 +191,8 @@
     for (let b = 0; b < nb; b++) { const p = _br[b], e = pe[p], hw = R.w[e] * 0.125 + R.sw[e] * 0.1 + Math.max(1.6, cell * 1.1), blend = hw + 10, o = p * 3, ax = px[o], ay = px[o + 1], az = px[o + 2], dx = px[o + 3] - ax, dy = px[o + 4] - ay, dz = px[o + 5] - az, L2 = dx * dx + dz * dz;
       const a0 = Math.max(0, Math.ceil((Math.min(ax, ax + dx) - blend - x0) / cell)), a1 = Math.min(n - 1, Math.floor((Math.max(ax, ax + dx) + blend - x0) / cell)), b0 = Math.max(0, Math.ceil((Math.min(az, az + dz) - blend - z0) / cell)), b1 = Math.min(n - 1, Math.floor((Math.max(az, az + dz) + blend - z0) / cell));
       for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const x = x0 + i * cell, z = z0 + j * cell; let t = L2 > 1e-6 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = hyp(ax + dx * t - x, az + dz * t - z); if (d >= blend) continue; const top = ay + dy * t - 0.45 + Math.max(0, d - hw) * 0.7, k = j * n + i; if (h[k] > top) { h[k] = top; if (W[k] < 0.05) W[k] = 0.05; } } }
+    // what the story digs out of a slope after the roads have shaped it (HIL.digs: { x0, z0, x1, z1, at(x, z, y) -> y }): a house built into a hill below its street
+    for (const d of HIL.digs) { if (d.x0 > x0 + span || d.x1 < x0 || d.z0 > z0 + span || d.z1 < z0) continue; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) h[k] = d.at(x0 + i * cell, z0 + j * cell, h[k]); }
     return h;
   }
   HIL.carve = carve;
@@ -309,7 +311,7 @@
   /* what the story itself puts on the map - a fictional house on an open plot, the opening of a lookout. extra: boxes that stop cars and walkers
      ({ x0, z0, x1, z1, y0, y1, roof }: roof = nobody walks in, the camera stays out); clear: ground kept free of the generated trees
      ([x0, z0, x1, z1], or { x, z, r } and { x, z, fx, fz, len, w } = a strip that opens from a point along f) */
-  HIL.extra = []; HIL.clear = []; HIL.plant = []; HIL.cuts = []; HIL.dry = [];   // plant: [x, z, kind (ilgeo's list), scale] - trees of the story's own gardens
+  HIL.extra = []; HIL.clear = []; HIL.plant = []; HIL.cuts = []; HIL.dry = []; HIL.digs = [];   // plant: [x, z, kind (ilgeo's list), scale] - trees of the story's own gardens
   HIL.keepOut = (x, z) => { for (const c of HIL.clear) { if (c.length) { if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return true; continue; } const dx = x - c.x, dz = z - c.z; if (c.r) { if (dx * dx + dz * dz < c.r * c.r) return true; continue; } const a = dx * c.fx + dz * c.fz, b = Math.abs(dx * c.fz - dz * c.fx); if (a > 0 && a < c.len && b < 2 + a * c.w) return true; } return false; };
   HIL.blockAt = (x, z, r) => { for (const e of HIL.extra) if (x > e.x0 - r && x < e.x1 + r && z > e.z0 - r && z < e.z1 + r) return true; return false; };
   function roofAt(x, z) {
