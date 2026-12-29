@@ -453,6 +453,4 @@
     this.info = () => ({ dinner: 1, ctl, landed, noted, done, tB: Math.round(tB * 10) / 10 });
   });
 
-  // until the night chase is in (crewstory9c.js): back to the open country, at home
-  if (!S.STEPS || !S.STEPS.n_bikes) def9('n_bikes', { at: PL.home.at, preset: 'night' }, function () { this.toFree9(null); });
 })();
