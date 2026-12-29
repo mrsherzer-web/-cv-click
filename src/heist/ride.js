@@ -18,7 +18,7 @@
    HRide.stats() -> { time, dist, topSpeed, shots, hits, kills, killsBy { player, ai, other }, bikes, cars, tech, riders, spawned, damage,
      rams, wrecks, gates, trolleys, yoav, reds, speeding, bumps, peds, wrongSide, sidewalk, timeouts, busPassed, cut, jumps, air, horns,
      parked (wash: how many times the player stopped the truck long enough for a call-out), hp, phase, alive, mode, s, len }
-   HRide.freeze(on)  (input off, fight paused, the AI keeps the truck in its lane)   HRide.seat('driver'|'gunner', quiet)   HRide.setCrew(crew)
+   HRide.freeze(on)  (input off, fight paused, the AI keeps the truck in its lane)   HRide.seat('driver'|'gunner', quiet)   HRide.setCrew(crew)   HRide.swapBody(o)
    HRide.cam(null | 'chase' | 'far' | 'hood' | 'gunner' | { pos: [x,y,z], look: [x,y,z], fov, ease, follow })  (follow: pos/look in the car's
      frame [left, up, forward])   HRide.hud(on)   HRide.objective() (re-sends the objective lines to HHud)
    HRide.reset({ at } | { s } | { x, z, h }, wreck, speed)   HRide.timer(sec, tag) (-> 'timeout' { tag })   HRide.say(who, text, o) -> seconds
@@ -1662,6 +1662,18 @@
     S.seat = seat; S.cam.snap = true; if (seat === 'gunner') { S.cam.aimYaw = S.car.h + S.gunS.yaw; S.cam.aimPitch = -0.05; } else { S.cam.yawOff = 0; S.tb.zoomOn = false; }
     S.gunS.firing = false; loopStop('mg'); if (!quiet) hudToast(tx(seat === 'gunner' ? 'rd_to_gun' : 'rd_to_drive')); helpText(); emit('seat', { seat, who: seat === 'gunner' ? crewId('gunner', 'hadar') : crewId('driver', 'ido') }); return true; };
   HRide.setCrew = crew => { if (!S) return false; setCrew(crew); return true; };
+  // chapter 9: one drive, two cars of ours. The body under the player is swapped for another one that is already in the scene (the crew gets
+  // out first; seat the new one with setCrew). o: { rig, kind ('van' | 'pickup'), spec (a SPEC key or an object), x, z, h, v, y, hp }
+  // -> what was left behind: { rig, spec, kind, x, y, z, h, v, hp }
+  HRide.swapBody = function (o) {
+    if (!S || !S.car || !o || !o.rig || !o.rig.group || !o.rig.dims) return null; const c = S.car, old = { rig: c.rig, spec: c.spec, kind: S.vkind, x: c.x, y: c.y, z: c.z, h: c.h, v: c.vf, hp: S.hp };
+    setCrew({}); const rig = o.rig, d = rig.dims, g = rig.group; if (g.parent !== S.grp) { if (g.parent) g.parent.remove(g); S.grp.add(g); }
+    c.rig = rig; if (o.spec) c.spec = typeof o.spec === 'string' ? (SPEC[o.spec] || c.spec) : o.spec; if (o.kind) S.vkind = o.kind;
+    c.L = d.length; c.W = d.width; c.H = c.spec.h || c.H; c.wb = d.wheelBase; c.tr = Math.max(0.3, d.track || 0.3); c.wr = d.wheelRadius || 0.33; if (rig.bodyY0 === undefined) rig.bodyY0 = rig.body ? rig.body.position.y : 0;
+    c.x = o.x; c.z = o.z; c.h = o.h || 0; c.y = o.y !== undefined ? o.y : gY(c.x, c.z); const v = o.v || 0; c.vx = Math.sin(c.h) * v; c.vz = Math.cos(c.h) * v; c.vf = v; c.vr = 0; c.vy = 0; c.w = 0;
+    c.air = false; c.airT = 0; c.pit = 0; c.rol = 0; c.steer = 0; c.slip = 0; c.spin = 0; c.tumble = null; c.bodyY = 0; c.bodyV = 0; c.leanX = 0; c.leanZ = 0; c.wall = 0; if (o.hp !== undefined) S.hp = o.hp;
+    S.cam.snap = true; S.cam.yaw = c.h; try { carPose(c, 0); } catch (e) {} return old;
+  };
   HRide.freeze = on => { if (!S) return false; S.frozen = !!on; if (on) { S.mb = 0; loopStop('mg'); } return true; };
   // HRide.cam(null) back to play; 'chase' | 'far' | 'hood' | 'gunner'; { pos: [x, y, z], look: [x, y, z], fov, ease, follow } (follow: pos / look in the car's frame: [right, up, forward])
   HRide.cam = function (c) { if (!S) return false; if (!c) { S.cam.cine = null; S.cam.snap = true; return true; } if (typeof c === 'string') { if (c === 'gunner') return HRide.seat('gunner', true); S.cam.cine = null; S.cam.mode = c; S.cam.snap = true; return true; }

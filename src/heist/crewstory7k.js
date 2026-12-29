@@ -387,7 +387,7 @@
         const yy = s => (o.y ? o.y(s) : 0);
         if (hr) { hr.group.position.set(R.x, yy(R.s) + R.y, R.s); hr.group.rotation.y = mx * 0.35; hr.c7.pose = R.stum > 0 ? 'stagger' : R.y > 0.02 ? 'jump' : R.sl > 0 ? 'roll' : R.v < 0.6 ? 'idle' : 'run'; hr.c7.k = R.sl > 0 ? clamp(1 - R.sl / 0.75, 0, 1) : 1; }
         if (tr) { tr.group.position.set(R.tx, yy(ts) + tj, ts); tr.c7.pose = tj > 0.05 ? 'jump' : 'run'; tr.group.visible = ts < o.len + 6; }
-        if (!R.over) { this.chip('gap', t('c7_gap'), S.ltr(Math.round(R.gap) + ' m'), R.gap > 26 ? '#ff5a4a' : '#7dffb0', clamp(1 - (R.gap - 4) / 34, 0, 1), R.gap > 26); this.chip('st', t('c7_st'), null, '#ffc94a', R.st / 100); }
+        if (!R.over) { this.chip('gap', t(o.gapKey || 'c7_gap'), S.ltr(Math.round(R.gap) + ' m'), R.gap > 26 ? '#ff5a4a' : '#7dffb0', clamp(1 - (R.gap - 4) / 34, 0, 1), R.gap > 26); this.chip('st', t('c7_st'), null, '#ffc94a', R.st / 100); }
         if (R.gap > 38 && !S.failing && !R.over && !S.T.god) { R.over = true; S.chipDel('gap'); S.failCard('c7_f_lost', 'c7_f_lostS', o.retry); }
         if (R.s >= o.len && !R.over) { R.over = true; S.btns(null); S.chipDel('gap'); S.chipDel('st'); if (o.onEnd) o.onEnd(R); } if (o.tick) o.tick(dt, R);
       };

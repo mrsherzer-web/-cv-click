@@ -86,6 +86,9 @@
   }
   S.chapterAdd({ n: 9, KEY_CP, KEY_DONE, CP_STEP, SCENE, EXTRA, FIRST: 'n_open', HOME: 'n_home', FREE: { n_home: 1 }, PRE: 'c9_', choice: true, landAt });
   S.def9 = def9;
+  // the Scorpion's people: scorp1.. are his men, scorpH1.. the heavy ones (Shlomi and his lieutenant are 'shlomi' and 'lieut', kinds of their own)
+  { const rig8 = S.rig; S.rig = function (id) { const R = this.rigs || (this.rigs = {}); if (!R[id] && /^scorpH?\d*$/.test(id)) { try { R[id] = HModels.person('scorp', { seed: +(id.replace(/\D/g, '') || 0), heavy: id[5] === 'H' }); } catch (e) { console.error(e); } } return rig8.call(this, id); }; }
+  { let sn = 0; S.sco9 = (ai, o) => Object.assign({ kind: ai === 'heavy' ? 'scorpHeavy' : 'scorp', ai, faction: 'scorp', seed: sn++ }, o || {}); }
 
   /* ============================================================================================ Nehorai's house
      The house of chapter 8 turned to face the boulevard on its north side (model x -> -x, z -> -z) and washed a cooler white.
@@ -156,7 +159,7 @@
   LANDS.n_home = function () { const il = this.il8(); return { at: isFinite(il.sx) && isFinite(il.sz) ? [il.sx, il.sz] : PL.home.at, preset: this.hour8() }; };
   S.def('n_home', function () { const run = this.run; this.black(); this.at(0, () => { if (run === this.run) this.toFree9(null); }); });
   // by Nehorai's house, the car on the apron of his drive
-  const atNeho = () => ({ kind: 'n9', x: NEHO.gate[0], z: NEHO.gate[1] - 3.2, h: 0, on: 'foot', foot: { x: NEHO.gate[0] + 2.2, z: NEHO.gate[1] - 2.4, yaw: 0 }, goal: 'n9' });
+  const atNeho = () => ({ kind: 'n9', x: NEHO.gate[0], z: NEHO.gate[1] - 3.2, h: 0, on: 'foot', foot: { x: NEHO.gate[0] + 2.2, z: NEHO.gate[1] - 2.4, yaw: 0 }, goal: 'n9' }); S.atNeho9 = atNeho;
 
   /* ============================================================================================ the opening: Victor's secret (06:12, the Couch Spot)
      Twenty-two minutes after chapter 8's last picture: the same fire, the same cars. Four lines, then everybody goes to the cars and
@@ -183,6 +186,8 @@
     const up = [], rise = (id, k, sec) => { const r = this.rigs && this.rigs[id], c = CAR[k]; if (!r || !c) return; r.base = undefined; r.seatY = undefined; r.surfY = undefined; r.surfZ = undefined; r.reach = undefined; up.push(r); const s = id.charCodeAt(0) % 2 ? 1.5 : -1.5; this.walkTo(id, c.x + Math.cos(c.h) * s, c.z - Math.sin(c.h) * s, sec, 'walk'); };
     this.sceneTick = dt => { this.rigsTick(dt); this.movesTick(dt); this.heldTick8(); C.tick(dt); for (const r of up) r.group.position.y = gy(r.group.position.x, r.group.position.z); };
     this.onLeave(() => { for (const id of SEVEN) { const r = this.rigs && this.rigs[id]; if (r) { r.base = undefined; r.seatY = undefined; r.surfY = undefined; r.surfZ = undefined; r.reach = undefined; } } });
+    // the picture somebody takes of them this very morning, from between the trees: it turns up in the drive's TARGETS folder (crewstory9a.js)
+    this.at(0.35, () => { if (run !== this.run) return; try { const p = qs(-2, 36), cv = (this.snap9 || this.photo8).call(this, 640, 360, [p[0], Math.max(y0 + 6.5, gy(p[0], p[1]) + 2.2), p[1]], [fq[0], y0 + 0.9, fq[1]], 17); S._spot9 = cv; try { localStorage.setItem('kotc_c9_spot', cv.toDataURL('image/jpeg', 0.72)); } catch (e) {} } catch (e) { console.error(e); } });
     let done = false; const end = () => { if (done || run !== this.run) return; done = true; this.skipFn = null; this.cutLines(); this.il8Set({ n9: 1, tm: 0 }); const f = qs(-0.9, 4.6); this.cut(() => this.toFree9({ kind: 'n9', x: A.park[0], z: A.park[1], h: HV + 2.45, on: 'foot', foot: { x: f[0], z: f[1], yaw: HV }, goal: 'n9' }), 0.6); };
     this.cine(true); this.music('il_home', 0.8); this.amb8(0.3, { birds: 0.6, wind: 0.3 }); this.time('morning', 70); this.fadeIn(0.9); this.card9(0, 4.2); this.skipFn = end; this.winFn = end;
     V(-3.6, -4.8, 2.3, 0.5, 3.2, 0.85, 46); VT(-2.7, -3.9, 2.05, 0.5, 3.2, 0.9, 44, 7.5);
