@@ -113,7 +113,7 @@
     const pic = (w, h, tex, a, y, b, r2) => { const p = K.w(a, b); return S.pic(w, h, tex, p[0], K.y + y, p[1], { ry: K.ry + (r2 || 0), parent: g, lit: true }); };
     const pad = (a, b, w, d, tex, o) => { const p = K.w(a, b); return S.padG8(g, p[0], p[1], K.ry, w, d, tex, o); };
     try { build({ g, G, M, E, bx, cy, P, pic, pad }); } catch (e) { console.error(e); }
-    for (const Q of [G, M, E]) if (Q.used) Q.done(g); for (const o of g.children) if (o.isMesh) o.userData.c7 = false;
+    for (const Q of [G, M, E]) if (Q.used) Q.done(g); for (const o of g.children) if (o.isMesh) o.userData.c7 = false; if (build.lit) S.night9(g);
   } }; };
 
   Object.assign(S, { mkset9: mkset, clearAt9: clearAt, tx9: tx, sign9: sign, TEX9: TEX });   // for the places of the later missions

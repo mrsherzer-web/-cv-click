@@ -59,7 +59,8 @@
      { tac } look; any other suffix is the plain look; the faction follows the base). Without a suffix the role decides: ai
      'heavy' and 'shield' get those looks. spawn's own opts win over both. The look is dealt by spawn order (seed = n mod
      min(12, HModels.LA_VARIANTS[kind])), so neighbours differ; rigs are pooled per kind + seed + opts. The shield is HGun's prop.
-   ADDED (not in A1)  setAway(id, on) (a member who is elsewhere: no control, no AI, not a target)
+   ADDED (not in A1)  park(on) (only the player's own member stands still, without input; the rest of the field goes on)
+     setAway(id, on) (a member who is elsewhere: no control, no AI, not a target)
      hold(id, [x, y, z, h] | null, { fight = false, walk = false }) a member goes to a mark and stays (fight: he still shoots from it;
      walk: no running). A held member and an actor sent with actor.goto() keep WALKING while freeze(true) is on and while the actor
      is asleep: that is how a cutscene moves people. Nobody else moves or shoots in a freeze.
@@ -1392,7 +1393,7 @@
     const I = S.inp, H = S.H; I.mx = I.mz = 0; I.lookX = I.lookY = 0; I.reload = I.nade = I.roll = I.crouch = I.use = I.melee = I.ability = I.shoulder = false; I.next = 0; I.switchTo = null; I.action = null; I.sprint = false; I.useHeld = false;
     const touch = S.touch = !!Input.touchMode, tb = S.tb, k = S.keys;
     if (H.paused) { S.mb = 0; tb.fire = false; }
-    if (S.frozen || S.hold > 0 || (window.HHack && HHack.active)) { I.fire = false; I.aim = false; H.mouse.dx = H.mouse.dy = 0; S.wheel = 0; S.mb = 0; S.aimLast = null; for (const n in tb.p) tb.p[n] = false; tb.dx = tb.dy = 0; return; }
+    if (S.frozen || S.parked || S.hold > 0 || (window.HHack && HHack.active)) { I.fire = false; I.aim = false; H.mouse.dx = H.mouse.dy = 0; S.wheel = 0; S.mb = 0; S.aimLast = null; for (const n in tb.p) tb.p[n] = false; tb.dx = tb.dy = 0; return; }
     if (G.T.bot) { H.mouse.dx = H.mouse.dy = 0; S.wheel = 0; botInput(dt); return; }
     const mv = H.moveInput(); I.mx = mv.x; I.mz = -mv.y;
     const a = S.cur, fovK = a && a.w ? Math.tan(lerp(62, a.w.fov, a.aimK) * DEG / 2) / Math.tan(31 * DEG) : 1;
@@ -2129,7 +2130,7 @@
     if (S.o.update) { try { S.o.update(dt, rdt); } catch (e) { console.error('HGun: arena update', e); } if (S !== ses) return; }
     readInput(dt); if (S.tapSwitch) { S.inp.switchTo = S.tapSwitch; S.tapSwitch = null; }
     let a = S.cur;
-    if (a) { if (S.frozen) { if (a.ai && a.ai.hold && !a.down && a.alive && !a.mount && !a.falling && a.vaultT <= 0 && !(a.stag > 0)) { a.crouch = false; holdWalk(a, a.ai, dt); } /* frozen + held: the player's own member walks to his mark as well */ else { a.vx = a.vz = 0; a.aiming = false; a.sprint = false; if (!a.falling && a.vaultT <= 0) { a.spd = 0; } else moveActor(a, 0, 0, dt); } S.inp.fire = false; }
+    if (a) { if (S.frozen || S.parked) { if (a.ai && a.ai.hold && !a.down && a.alive && !a.mount && !a.falling && a.vaultT <= 0 && !(a.stag > 0)) { a.crouch = false; holdWalk(a, a.ai, dt); } /* frozen + held: the player's own member walks to his mark as well */ else { a.vx = a.vz = 0; a.aiming = false; a.sprint = false; if (!a.falling && a.vaultT <= 0) { a.spd = 0; } else moveActor(a, 0, 0, dt); } S.inp.fire = false; }
       else { control(a, dt); if (S !== ses) return; a = S.cur; }
       if (a.down && !S.wiped && !S.frozen) { if (a.reviveT > 0) a.reviveT -= dt; else a.downT -= dt; if (a.downT <= 0) { a.out = true; const id = nextUp(a.id); if (id) { hudToast(tx('gn_out', { n: nameOf(a.id) })); setActive(id, false); a = S.cur; } else { S.wiped = true; S.wipeT = 0.6; } } } }
     let k = 0; for (const m of S.members) { if (m === S.cur) { k++; continue; } if (m.reviveT > 0) m.reviveT -= dt; squadTick(m, dt, k++); }
@@ -2278,6 +2279,8 @@
   G.cam = s => { if (!S) return; S.shot = s || null; if (s && typeof s === 'object') { s._first = true; s._t = undefined; } S.cam.snap = true; };
   G.say = (who, text, o) => { if (S) SAY.say(who, text, o); };
   G.setActive = id => (S ? setActive(id, false) : false);
+  // the player's own member stands still and takes no input (the player is busy with something else: a crane, a camera); everybody else goes on
+  G.park = on => { if (!S) return; S.parked = !!on; if (S.cur) { S.cur.vx = S.cur.vz = 0; S.cur.spd = 0; } };
   G.teleport = (id, x, z, y, h) => { if (!S) return false; const a = typeof id === 'string' ? (memberOf(id) || S.actors.find(q => q.id === id)) : id; if (!a) return false; if (a.mount) leaveMount(a); teleportA(a, x, z, y, h); if (a === S.cur) { S.cam.snap = true; if (h !== undefined && h !== null) { S.cam.yaw = h; S.cam.pitch = PITCH0; } } return true; };
   G.stats = () => (S ? { shots: S.stats.shots, hits: S.stats.hits, kills: Object.assign({}, S.stats.kills), headshots: S.stats.headshots, downs: S.stats.downs, revives: S.stats.revives, time: S.time, score: S.stats.score } : (G._last ? G._last.stats : null));
   G.peace = on => { if (!S) return; S.peace = !!on; S.drawAsk = false; for (const m of S.members) { m.drawn = !S.peace; if (m.wm) m.wm.visible = m.drawn; if (m.wm2) m.wm2.visible = m.drawn; m.aiming = false; } };

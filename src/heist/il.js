@@ -83,10 +83,12 @@
     const cells = (p, fn) => { const e = pe[p], o = p * 3, m2 = A.ew[e] * 0.125 + 30, i0 = clamp(Math.floor((Math.min(px[o], px[o + 3]) - m2 - G.x0) / 64), 0, G.nx - 1), i1 = clamp(Math.floor((Math.max(px[o], px[o + 3]) + m2 - G.x0) / 64), 0, G.nx - 1),
       j0 = clamp(Math.floor((Math.min(px[o + 2], px[o + 5]) - m2 - G.z0) / 64), 0, G.nz - 1), j1 = clamp(Math.floor((Math.max(px[o + 2], px[o + 5]) + m2 - G.z0) / 64), 0, G.nz - 1);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * G.nx + i); };
-    for (let e = 0; e < nE; e++) for (let p = A.ep0[e]; p < A.ep0[e] + A.epn[e] - 1; p++) cells(p, c => { cnt[c + 1]++; });
+    // pieces of road the story builds over (HIL.cuts: [x0, z0, x1, z1]) are not there: not drawn, not driven, not on the map, and no route uses that road
+    const cut = p => { const o = p * 3, x = (px[o] + px[o + 3]) / 2, z = (px[o + 2] + px[o + 5]) / 2; for (const c of HIL.cuts) if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return true; return false; };
+    for (let e = 0; e < nE; e++) for (let p = A.ep0[e]; p < A.ep0[e] + A.epn[e] - 1; p++) { if (cut(p)) { A.efl[e] |= FL.closed; continue; } cells(p, c => { cnt[c + 1]++; }); }
     for (let i = 0; i < G.nx * G.nz; i++) cnt[i + 1] += cnt[i];
     const st = G.st = cnt, it = G.it = new Uint32Array(st[G.nx * G.nz]), fill = new Uint32Array(G.nx * G.nz);
-    for (let e = 0; e < nE; e++) for (let p = A.ep0[e]; p < A.ep0[e] + A.epn[e] - 1; p++) cells(p, c => { it[st[c] + fill[c]++] = p; });
+    for (let e = 0; e < nE; e++) for (let p = A.ep0[e]; p < A.ep0[e] + A.epn[e] - 1; p++) if (!cut(p)) cells(p, c => { it[st[c] + fill[c]++] = p; });
     R.stamp = new Uint32Array(nP); R.q = 0;
     // who leaves each node: edge * 2 + (1 = against the edge's direction)
     const deg = new Uint32Array(R.nN + 1);
@@ -160,6 +162,7 @@
   const seaIn = (L, u, v) => { const i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, w = (a, c) => L.g[clamp(c, 0, L.nz - 1) * L.nx + clamp(a, 0, L.nx - 1)] === SEA ? 1 : 0; return (w(i, j) * (1 - fx) + w(i + 1, j) * fx) * (1 - fz) + (w(i, j + 1) * (1 - fx) + w(i + 1, j + 1) * fx) * fz; };
   const shoreY = HIL.shoreY = (x, z, y) => {
     // (in the port of Haifa the quays stand straight up from the water, the 30 m heights make slopes of them)
+    for (const d of HIL.dry) if (x >= d[0] && x <= d[2] && z >= d[1] && z <= d[3]) return y;   // a quay the story builds out to its own straight edge
     const port = z < -46000 && z > -49000 && x > -900 && x < 4600; if (y >= (port ? 7 : 0.6)) return y; const A = D.land.all; let k = 0, reg = false;
     for (const r of D.regs) { const b = r.box; if (x < b[0] || x >= b[2] || z < b[1] || z >= b[3]) continue; const L = D.land.reg[r.name]; k = seaIn(L, (x - L.x0) / L.cell - 0.5, (z - L.z0) / L.cell - 0.5); reg = true; break; }
     if (!reg) k = seaIn(A, (x - A.x0) / A.cell, (z - A.z0) / A.cell); else if (k < 1 && y < 0.35) k = Math.max(k, seaIn(A, (x - A.x0) / A.cell, (z - A.z0) / A.cell) * (1 - Math.max(0, y) / 0.35));
@@ -306,7 +309,7 @@
   /* what the story itself puts on the map - a fictional house on an open plot, the opening of a lookout. extra: boxes that stop cars and walkers
      ({ x0, z0, x1, z1, y0, y1, roof }: roof = nobody walks in, the camera stays out); clear: ground kept free of the generated trees
      ([x0, z0, x1, z1], or { x, z, r } and { x, z, fx, fz, len, w } = a strip that opens from a point along f) */
-  HIL.extra = []; HIL.clear = []; HIL.plant = [];   // plant: [x, z, kind (ilgeo's list), scale] - trees of the story's own gardens
+  HIL.extra = []; HIL.clear = []; HIL.plant = []; HIL.cuts = []; HIL.dry = [];   // plant: [x, z, kind (ilgeo's list), scale] - trees of the story's own gardens
   HIL.keepOut = (x, z) => { for (const c of HIL.clear) { if (c.length) { if (x > c[0] && x < c[2] && z > c[1] && z < c[3]) return true; continue; } const dx = x - c.x, dz = z - c.z; if (c.r) { if (dx * dx + dz * dz < c.r * c.r) return true; continue; } const a = dx * c.fx + dz * c.fz, b = Math.abs(dx * c.fz - dz * c.fx); if (a > 0 && a < c.len && b < 2 + a * c.w) return true; } return false; };
   HIL.blockAt = (x, z, r) => { for (const e of HIL.extra) if (x > e.x0 - r && x < e.x1 + r && z > e.z0 - r && z < e.z1 + r) return true; return false; };
   function roofAt(x, z) {

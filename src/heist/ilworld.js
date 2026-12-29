@@ -138,7 +138,7 @@ diffuseColor.rgb *= ilS * uGain;
   function night(m, key) {
     const n = lampN(), b0 = m.onBeforeCompile; key = key || m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => { if (b0) b0.call(m, sh, r); sh.uniforms.ilLp = V.U.ilLp; sh.uniforms.ilHp = V.U.ilHp; sh.uniforms.ilHd = V.U.ilHd;
-      sh.vertexShader = 'varying vec3 vIlP;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vIlP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#include <project_vertex>');
+      sh.vertexShader = 'varying vec3 vIlP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#ifdef USE_INSTANCING\nvIlP = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\nvIlP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif\n#include <project_vertex>');
       sh.fragmentShader = 'varying vec3 vIlP; uniform vec4 ilLp[ ' + n + ' ]; uniform vec4 ilHp; uniform vec4 ilHd;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { vec3 ilNw = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), ilLt = vec3( 0.0 );
   for ( int i = 0; i < ` + n + `; i ++ ) { vec3 d = ilLp[ i ].xyz - vIlP; float r2 = dot( d, d ); if ( ilLp[ i ].w > 0.001 && r2 < 480.0 ) { float k = 1.0 - r2 / 480.0; ilLt += vec3( 1.0, 0.7, 0.4 ) * ( ilLp[ i ].w * k * k * ( 0.3 + 0.7 * max( dot( ilNw, d ) * inversesqrt( r2 + 0.01 ), 0.0 ) ) * 92.0 / ( r2 + 82.0 ) ); } }
@@ -146,7 +146,7 @@ diffuseColor.rgb *= ilS * uGain;
   reflectedLight.directDiffuse += diffuseColor.rgb * ilLt; }`); };
     m.customProgramCacheKey = () => key + 'n' + n; return m;
   }
-  const _lm = { t: 0, l: [], k: [] };
+  const _lm = { t: 0, l: [], k: [], n: 0 }; HIL.lamps = []; HIL.nightMat = (m, key) => night(m, key);   // a material of the story that takes the light of the lamps too
   function nightTick(dt, cam) {
     const U = V.U.ilLp.value, on = K.U.lamp.value, H0 = V.U.ilHp.value, H1 = V.U.ilHd.value;
     // the headlights of the car being driven
@@ -154,10 +154,11 @@ diffuseColor.rgb *= ilS * uGain;
     if (on < 0.02 || !cam) { for (const v of U) v.w = 0; _lm.k.length = 0; return; }
     _lm.t -= dt; if (_lm.t <= 0) { _lm.t = 0.16; const e = cam.matrixWorld.elements, fl = hyp(e[8], e[10]) || 1, x = cam.position.x - e[8] / fl * 26, z = cam.position.z - e[10] / fl * 26, L = _lm.l; L.length = 0; const kind = V.pools ? V.pools.lamp : -1;
       for (const ch of V.c0.values()) { if (!ch.on || !ch.props || ch.ox > x + 115 || ch.ox + TS < x - 115 || ch.oz > z + 115 || ch.oz + TS < z - 115) continue; const p = ch.props; for (let i = 0; i < p.length; i += 7) if (p[i + 3] === kind) { const dx = p[i] - x, dz = p[i + 2] - z, d = dx * dx + dz * dz; if (d < 13225) L.push([d, p[i] + Math.sin(p[i + 5]) * 1.5, p[i + 1] + 7.4, p[i + 2] + Math.cos(p[i + 5]) * 1.5]); } }
-      L.sort((a, b) => a[0] - b[0]); if (L.length > U.length) L.length = U.length; const id = q => Math.round(q[1] * 4) + ':' + Math.round(q[3] * 4), want = new Map(L.map(q => [id(q), q]));
+      for (const q of HIL.lamps) { const dx = q[0] - x, dz = q[2] - z, d = dx * dx + dz * dz; if (d < 13225) L.push([d, q[0], q[1], q[2], q[3] || 1, q]); }   // the story's own lamps: [x, y, z, power]
+      L.sort((a, b) => a[0] - b[0]); if (L.length > U.length) L.length = U.length; const id = q => q[5] ? q[5].id || (q[5].id = 's' + (++_lm.n)) : Math.round(q[1] * 4) + ':' + Math.round(q[3] * 4), want = new Map(L.map(q => [id(q), q]));
       for (let i = 0; i < U.length; i++) { const k = _lm.k[i]; if (k && want.has(k.id)) { k.to = 1; want.delete(k.id); } else if (k) k.to = 0; }
-      for (let i = 0; i < U.length && want.size; i++) { if (_lm.k[i] && U[i].w > 0.02) continue; const [d, q] = want.entries().next().value; want.delete(d); _lm.k[i] = { id: d, to: 1 }; U[i].set(q[1], q[2], q[3], 0.001); } }
-    for (let i = 0; i < U.length; i++) { const k = _lm.k[i]; if (!k) { U[i].w = 0; continue; } const w = 1.35 * on * k.to; U[i].w += (w - U[i].w) * Math.min(1, dt * 7); if (!k.to && U[i].w < 0.02) { U[i].w = 0; _lm.k[i] = null; } }
+      for (let i = 0; i < U.length && want.size; i++) { if (_lm.k[i] && U[i].w > 0.02) continue; const [d, q] = want.entries().next().value; want.delete(d); _lm.k[i] = { id: d, to: 1, p: q[4] || 1, src: q[5] }; U[i].set(q[1], q[2], q[3], 0.001); } }
+    for (let i = 0; i < U.length; i++) { const k = _lm.k[i]; if (!k) { U[i].w = 0; continue; } if (k.src) { U[i].x = k.src[0]; U[i].y = k.src[1]; U[i].z = k.src[2]; } const w = 1.35 * on * k.to * k.p; U[i].w += (w - U[i].w) * Math.min(1, dt * 7); if (!k.to && U[i].w < 0.02) { U[i].w = 0; _lm.k[i] = null; } }
   }
   function terrMat(lod, s2) {
     const m = new T.MeshStandardMaterial({ vertexColors: lod < 2, roughness: 1, metalness: 0 }); m.defines = { LK_AP: '' }; m.defines['IL_L' + lod] = ''; if (s2) m.defines.IL_SAT2 = ''; if (V.q === 'low') m.defines.IL_LOW = ''; m.envMapIntensity = 0.55;
