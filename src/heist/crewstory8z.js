@@ -23,7 +23,7 @@
     c8_z_bPh: ['טלפון', 'Phone'], c8_z_cash: ['ארנק', 'WALLET'], c8_z_home: ['המשחק נשמר בבית', 'Saved at home'],
     c8_z_n_morning: ['בוקר', 'Morning'], c8_z_n_noon: ['צהריים', 'Noon'], c8_z_n_golden: ['אחר הצהריים', 'Late afternoon'], c8_z_n_dusk: ['שקיעה', 'Sunset'], c8_z_n_night: ['לילה', 'Night'], c8_z_n_dawn: ['זריחה', 'Sunrise'],
     // home
-    c8_z_rest: ['לנוח עד: {n}', 'Rest until: {n}'], c8_z_cars: ['לבחור רכב', 'Choose a vehicle'], c8_z_carsT: ['הרכבים בארץ', 'Vehicles in Israel'], c8_z_carsS: ['כל השישה זמינים. הרכב שנבחר מחכה כאן.', 'All six are available. The one you pick waits here.'],
+    c8_z_rest: ['לנוח עד: {n}', 'Rest until: {n}'], c8_z_cars: ['לבחור רכב', 'Choose a vehicle'], c8_z_carsT: ['הרכבים בארץ', 'Vehicles in Israel'], c8_z_carsS: ['כולם זמינים. הרכב שנבחר מחכה כאן.', 'All of them are available. The one you pick waits here.'],
     // the phone
     c8_z_ph: ['הטלפון של {n}', "{n}'s phone"], c8_z_phC: ['אנשי קשר ומשימות צד', 'Contacts and side jobs'], c8_z_phF: ['נסיעה מהירה', 'Fast travel'], c8_z_phW: ['חברים', 'Friends'], c8_z_phR: ['לשחק שוב את פרק 8', 'Replay chapter 8'],
     c8_z_phRq: ['הפרק מתחיל מההצעה של ויקטור. הכסף, הרכבים והעסקים נשארים.', "The chapter starts from Victor's offer. Money, vehicles and businesses stay."], c8_z_yes: ['להתחיל מחדש', 'Start over'], c8_z_no: ['לא עכשיו', 'Not now'],
