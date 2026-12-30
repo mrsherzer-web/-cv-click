@@ -140,7 +140,7 @@
     const hunt = (p, dt, c, q, k) => { const ds = ps - p.s; p.rt -= dt; if (p.ram > 0) p.ram = bendy ? 0 : p.ram - dt; else if (p.rt <= 0 && Math.abs(ds) < 24 && !bendy) { p.ram = 2.5; p.rt = (6 + rnd() * 4) * k; }
       if (p.ram > 0) { this.racerTick(p, dt, clamp(Math.max(8, c.vf) + (ds - 0.4) * 0.95, 6, 34), 9); p.latT = p.ram > 1.1 ? clamp(q.lat + p.side * 2.8, -5.5, 5.5) : clamp(q.lat, -4, 4); } else { this.racerTick(p, dt, clamp(Math.max(8, c.vf) + (ds - 9) * 0.55, 6, 31), 7.2); p.latT = Math.abs(ds) < 12 ? clamp(q.lat + p.side * 0.9, -3, 3) : p.side * 1.5; }
       const im = this.bump(c, p, dt); if (im > 2.2) { this.hurtCar(clamp(im, 0, 8) * (k > 1 ? 0.0016 : 0.0026)); if (p.ram > 0) p.ram = Math.min(p.ram, 0.3); this.sfx('crash', { x: p.x, y: p.y, z: p.z, vol: 0.55 }); } return im; };
-    const sirOff = () => { try { HAudio.siren(0); } catch (e) {} }; this.onLeave(sirOff);
+    const sirOff = () => this.siren9(0); this.onLeave(sirOff);
 
     /* ---- the guns: Erez from the front window, Hadar from the back */
     G = this.guns({ driver: 'ido', seats: [{ id: 'erez', dmg: 21, rate: 0.13, sfx: 'gunRifle' }, { id: 'hadar', dmg: 13, rate: 0.085, sfx: 'gunPistol' }], limit: 23, camUp: 1.95, onKill: p => { boom(p); this.sfx('hitMarker'); },
@@ -167,7 +167,7 @@
       let near = 1e9, act = 0; for (const p of P) { if (p.off) { if (p.v > 0.1) this.racerTick(p, dt, 0, 1); try { p.rig.setSiren(tt + p.sir); } catch (e) {} continue; } if (p.s > K.dirt - 16) { stall(p); continue; } const d = hyp(p.x - c.x, p.z - c.z); if (d > 210 && ps > p.s) { stall(p); p.rig.group.visible = false; p.on = false; p.v = 0; continue; } act++; near = Math.min(near, d);
         if (Math.abs(c.vf) < 3 && d < 70 && !auto) { p.ram = 0; this.racerTick(p, dt, clamp((ps - p.s - 7.5) * 0.8, 0, 16), 9); p.latT = clamp(q.lat + p.side * 1.3, -3.4, 3.4); this.bump(c, p, dt); } else hunt(p, dt, c, q, 1.3);   // whoever stands still gets a patrol car right behind him
         try { p.rig.setSiren(tt + p.sir); } catch (e) {} }
-      if (P.length) { sirT -= dt; if (sirT <= 0) { sirT = 0.25; try { HAudio.siren(act ? clamp(0.62 - near / 220, 0.1, 0.5) : 0); } catch (e) {} } if (act) { said.hot = 1; this.chip('heat', t('c9_c_heat'), '\u2066' + '★'.repeat(1 + act) + '☆'.repeat(4 - act) + '\u2069', '#9fd0ff'); } else { this.chipDel('heat'); if (said.hot && ps > K.dirt - 30 && !said.field) { said.field = 1; sirOff(); this.sfx('checkpoint'); this.toast('c9_t_field', '#7dffb0'); } } }
+      if (P.length) { sirT -= dt; if (sirT <= 0) { sirT = 0.25; this.siren9(act ? clamp(0.56 - near / 220, 0.1, 0.45) : 0); } if (act) { said.hot = 1; this.chip('heat', t('c9_c_heat'), '\u2066' + '★'.repeat(1 + act) + '☆'.repeat(4 - act) + '\u2069', '#9fd0ff'); } else { this.chipDel('heat'); if (said.hot && ps > K.dirt - 30 && !said.field) { said.field = 1; sirOff(); this.sfx('checkpoint'); this.toast('c9_t_field', '#7dffb0'); } } }
       if (act && near < 16 && Math.abs(c.vf) < 2.2 && !auto) { arr += dt; if (arr > 3.6) { this.chipDel('arr'); fail('c9_f_arr', 'c9_f_arrS'); return; } } else arr = Math.max(0, arr - dt * 1.5);
       if (arr > 0.25) this.chip('arr', t('c9_c_arr'), null, '#ff8a7a', clamp(arr / 3.6, 0, 1), true); else this.chipDel('arr');
       // Ido drives by himself while the player is at a window (and for the test driver)

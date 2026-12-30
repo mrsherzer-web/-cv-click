@@ -121,6 +121,8 @@
     card9(n, sec) { const $ = this.$; if (!$) return; const run = this.run; $.cardC.textContent = '0' + n; $.cardN.textContent = t('c9_n' + n); $.cardL.textContent = t('c9_p' + n); $.card.classList.add('on'); const c = this._cd8 = { run, u: this.clockT + this.k(sec || 4.5), off: () => { if (this._cd8 !== c) return; this._cd8 = null; if (this.$) this.$.card.classList.remove('on'); } }; this.at(this.k(sec || 4.5), c.off); this.onLeave(c.off); },
     // was Rico finished at the end of stage 7? (the wallet's record; a player who never ended stage 7 gets the line for a living Rico)
     rico9() { try { return this.base().rico === 'A'; } catch (e) { return false; } },
+    // the siren of a scene's patrol cars: 0…1, it holds until it is set again (every user sets 0 when the police are gone and when the step ends)
+    siren9(v) { this.H.sirenV = v > 0 ? v : 0; if (!(v > 0)) try { HAudio.siren(0); } catch (e) {} },
     n9State() { if (this.isDone(9)) return 'done'; const s = this.load(9); if (s && this.CHS[9].CPS.indexOf(s.cp) > 0) return 'part'; return this.isDone(8) || this.il8().n9 ? 'new' : 'off'; },
     // the opening is owed to a save that finished chapter 8 and has not seen it
     open9Due() { return this.n9State() === 'new' && !this.il8().n9; },

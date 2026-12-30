@@ -763,7 +763,7 @@ const Heist = {
     // nearest siren
     const cx = this.camera.position.x, cz = this.camera.position.z; let lvl = 0, pan = 0, pitch = 1;
     for (const c of HAI.police) { if (!c.sirenOn) continue; const dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz), l = HX.clamp(1 - d / 160, 0, 1); if (l > lvl) { lvl = l; const right = -Math.cos(this.cam.yaw) * dx + Math.sin(this.cam.yaw) * dz; pan = HX.clamp(right / (d || 1), -1, 1); const rel = ((c.vx - (v ? v.vx : 0)) * dx + (c.vz - (v ? v.vz : 0)) * dz) / (d || 1); pitch = HX.clamp(1 - rel / 340, 0.9, 1.1); } }
-    HAudio.siren(lvl * lvl, pan, pitch);
+    const sv = this.sirenV || 0; if (sv > lvl * lvl) HAudio.siren(sv, 0, 1); else HAudio.siren(lvl * lvl, pan, pitch);   // sirenV: the patrol cars of a story scene (0 = none)
     // night city bed: rain at night, dry at dawn/day (only re-sent when it changes)
     const amb = this.state === 'play' ? 0.55 : this.state === 'vault' || this.state === 'interior' ? 0 : 0.3, rain = HWorld.dry ? 0 : HX.clamp(1 - this.tod * 1.6, 0, 1), key = amb.toFixed(2) + '|' + rain.toFixed(1);
     if (key !== this._ambKey && this.opts.story !== 'multi') { this._ambKey = key; HAudio.ambience(amb, { rain, wind: 0.5, club: this.state === 'play' && this.tod < 0.5 ? 0.25 : 0 }); }
