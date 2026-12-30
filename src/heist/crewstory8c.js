@@ -91,7 +91,7 @@
         burst(k, x, y, z, o) { if (o && (o.dir || o.floor !== undefined)) { o = Object.assign({}, o); if (o.dir) { const d = dir(o.dir[0], o.dir[1], o.dir[2]); o.dir = [d.x, d.y, d.z]; } if (o.floor !== undefined) o.floor += y0; } const p = pt(x, y, z); return wf.burst(k, p.x, p.y, p.z, o); },
         impact(m, x, y, z, nx, ny, nz, k) { const p = pt(x, y, z), d = dir(nx, ny, nz); return wf.impact(m, p.x, p.y, p.z, d.x, d.y, d.z, k); },
         tracer(ax, ay, az, bx, by, bz, o) { const p = pt(ax, ay, az), X = p.x, Y = p.y, Z = p.z, q = pt(bx, by, bz); return wf.tracer(X, Y, Z, q.x, q.y, q.z, o); },
-        flash(x, y, z, o) { const p = pt(x, y, z); return wf.flash(p.x, p.y, p.z, o); }, explosion(x, y, z, o) { const p = pt(x, y, z); return wf.explosion(p.x, p.y, p.z, o); },
+        flash(x, y, z, o) { const p = pt(x, y, z); return wf.flash(p.x, p.y, p.z, o); }, explosion(x, y, z, o) { const p = pt(x, y, z), bk = def.boomK; if (!bk) return wf.explosion(p.x, p.y, p.z, o); const f = wf.flash; wf.flash = (a, b, c, q) => f.call(wf, a, b, c, Object.assign({}, q, { power: ((q && q.power) || 1) * bk })); try { return wf.explosion(p.x, p.y, p.z, o); } finally { wf.flash = f; } },   // boomK: the light of an explosion in a place of pale stone
         decal(k, x, y, z, nx, ny, nz, sz, m) { const p = pt(x, y, z), d = dir(nx, ny, nz); return wf.decal(k, p.x, p.y, p.z, d.x, d.y, d.z, sz, m); },
         clear() { wf.clear(); }, update(dt, c0) { wf.update(dt, sync(c0 || cam)); }, setQuality(q) { if (wf.setQuality) wf.setQuality(q); }, dispose() {}, count() { return wf.count(); }
       };
