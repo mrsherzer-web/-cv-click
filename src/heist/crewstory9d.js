@@ -325,7 +325,7 @@
     tick = (dt, c, RS) => {
       if (run !== this.run) return; tt += dt; way += Math.abs(c.vf) * dt; warm += dt; mT = Math.max(0, mT - dt); if (rear > 0) { rear -= dt; if (rear <= 0) view(false); } if (hyp(c.x - lx, c.z - lz) > 4) { TR.push([c.x, c.z]); lx = c.x; lz = c.z; if (TR.length > 900) { TR.splice(0, 300); for (const q of B) q.ti = Math.max(0, q.ti - 300); } }
       { const v = Math.abs(c.vf); brk = lerp(brk, clamp((vP - v) / Math.max(dt, 0.004), 0, 20), 1 - Math.exp(-dt / 0.09)); vP = v; if (brk > 6.5) for (const q of B) if (q.st === 'on' && !q.slam && q.d < 18 && q.v > 8) q.slam = 1.7; }
-      tr.tick(dt, c); for (const q of B) bike(q, dt, c); melons(dt, c); this.rigsTick(dt); this.park9(dt); this.carChip(); if (over || this.failing) return;
+      tr.tick(dt, c); for (const q of B) bike(q, dt, c); melons(dt, c); this.rigsTick(dt); this.carChip(); if (over || this.failing) return;
       let L = B.filter(q => q.st === 'on'); const dG = hyp(c.x - GOAL5.x, c.z - GOAL5.z); for (const q of L) this.chip('b' + q.i, t('c9_c_bike') + ' ' + (q.i + 1), this.ltr(Math.round(q.d) + (HE() ? ' מ׳' : ' m')), q.d < 21 ? '#7dffb0' : '#ffc94a');
       const m = 672 + 33 * tt / LIM; this.chip('wait', t('c9_c_wait'), this.ltr(((m / 60) | 0) + ':' + String((m | 0) % 60).padStart(2, '0')), tt > LIM - 60 ? '#ff5a4a' : '#fff'); if (tt > LIM) { fail(); return; }
       if (!third && way > 1180 && dG > 480 && L.length < 2) { third = 1; add(2, 60); if (!L.length) add(3, 76); bark('w8', 'nehorai', 'c9_5_w8'); said.clr = 0; L = B.filter(q => q.st === 'on'); obj(); btn(); }

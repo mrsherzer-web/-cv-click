@@ -217,7 +217,7 @@
       const crew = o.crew || ['gefen', 'erez', 'ido', 'nehorai'];
       const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: /pickup/.test(C.kind) ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help !== undefined ? o.help : this.step === 'h_job' || /^n_/.test(this.step) && (this._rd9 || !(this._rd9 = 1)) ? false : undefined, onEvent: o.onEvent,
         tick: (dt, car, RS) => {
-          this.ilAt = [car.x, car.z]; this.wet8(car, dt);
+          this.ilAt = [car.x, car.z]; this.wet8(car, dt); this.park9(dt);
           if (o.free || this.to8 !== lastTo) { rT -= dt; const tg = this.to8 || to; if (tg && (rT <= 0 || this.to8 !== lastTo)) { rT = 1.6; let off = 0; try { off = RS.cline.near(car.x, car.z, {}, 0).dist; } catch (e) { off = 0; } if (off > 38 || this.to8 !== lastTo) { lastTo = this.to8; try { if (HRide.reroute(this.way8({ x: car.x, z: car.z, h: car.h }, tg))) HRide.goal(tg.x, tg.z, tg.n ? t(tg.n) : (tg.name || '')); } catch (e) { console.error(e); } } } }
           if (o.tick) o.tick(dt, car, RS);
         } });
@@ -226,6 +226,8 @@
       if (this.radio8) St.o.onUse = () => { if (!(this.R8 && this.R8.near)) this.radio8(); };
       if (this.T.bot || this.T.autoD) St.o.autoDrive = true; return St;
     },
+    // Katzir and the Carmel are steep: with no pedal pressed a car that is almost standing stays where it is (nobody has to run after it), and one that was backing down a hill slows to a stop
+    park9(dt) { const Q = this.rideS, c = Q && Q.car, I = c && c.ctl; if (!I || c.air) return; if (I.thr > 0.02 || I.brk > 0.02 || I.hb) { this._pk9 = 0; return; } this._pk9 = (this._pk9 || 0) + dt; if (this._pk9 < 0.25) return; if (c.vf < -2.6) { const q = 1 + 4 * dt / c.vf; c.vx *= q; c.vz *= q; return; } if (c.vf > 2.6) return; const k = Math.exp(-dt * 6), v = Math.hypot(c.vx, c.vz) * k; if (v < 0.3) c.vx = c.vz = 0; else { c.vx *= k; c.vz *= k; } },
     // the water's edge stops a car: the sea, a pond, a river. It keeps the last dry place under its wheels and can always back out
     wet8(car, dt) {
       const sp = hyp(car.vx, car.vz); if (sp < 0.12) return; const nx = car.vx / sp, nz = car.vz / sp, L = (car.L || 4.5) * 0.42, y = car.y + 0.4; let wet = false; try { wet = HIL.wet(car.x + nx * L, car.z + nz * L, y); } catch (e) { return; }
