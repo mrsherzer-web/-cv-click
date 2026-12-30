@@ -200,7 +200,7 @@
     const pa = Q.pa, part = F.car7 ? 1 : 0, s0 = part ? 2300 : 12, gy = (x, z) => S.gy7(x, z), fx = () => HLAKit.fx(this.scene), q3 = { high: 0, med: 1, low: 2 }[H.q] || 0, rnd = Math.random, on7 = (s, lat) => { const q = pa.at(clamp(s, 0, pa.len), {}); return { x: q.x - Math.cos(q.h) * lat, z: q.z + Math.sin(q.h) * lat, h: q.h }; };
     let ps = s0, over = false, G = null, tt = 0, lost = 0, bendy = false, foeN = 0, gk = 0, gst = 0, tick = () => {}, intro = part || F.seen7 ? 0 : 5.6; const said = {}, E = [], L0 = [], q1 = {}, bark = (id, who, key, o) => { if (said[id] || over) return; said[id] = 1; this.say(who, key, Object.assign({ bark: true }, o)); };
     const a0 = on7(ps, 0.4); this.dk = { gy: (x, z, y) => S.gy7(x, z, y), y: gy(a0.x, a0.z) }; this.onLeave(() => { this.dk = null; }); const line = []; for (let s = 0; s < pa.len; s += 8) { const q = pa.at(s, {}); line.push([q.x, q.z]); }
-    const St = this.drive8({ rig: S.sport7(), spec: SPT7, kind: 'sport', at: a0, speed: 13, to: null, route: line, crew: ['gefen', 'ido'], tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) { this.at(0.1, next); return; }
+    const St = this.drive8({ rig: S.sport7(), spec: SPT7, kind: 'sport', at: a0, speed: 13, to: null, route: line, crew: ['gefen', 'ido'], help: false, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) { this.at(0.1, next); return; }
     const tr = this.traffic8({ n: [4, 3, 2][q3] });
 
     /* ---- him: heavy, so the bends slow him down more than they slow us */
@@ -245,6 +245,7 @@
       targets: () => { const c = this.car(), L = []; if (intro) return L; for (const p of E) if (!p.dead && hyp(p.x - c.x, p.z - c.z) < 90) L.push(p); for (const X of BL) if (X.on && !X.done && !X.p.dead && X.s > ps - 6 && X.s - ps < 110) L.push(X.p); if (!MG.dead && MG.up > 0.8 && hyp(A.x - c.x, A.z - c.z) < 120) L.push(MG); if (!A.cr && hyp(A.x - c.x, A.z - c.z) < 110 && (G && G.who || !L.length)) L.push(A); return L; },
       onHit: p => { if (p === A) this.sfx('hitMetal', { x: A.x, y: A.y + 1, z: A.z, intensity: 0.35 }); },
       onKill: p => { this.sfx('hitMarker'); if (p === A) { A.cr = true; A.hp = 1; try { A.rig.setDamage(0.8); } catch (e) {} bark('arm', 'ido', 'c9_7_ac'); return; } if (p === MG) { MG.dead = true; MG.down = 8.5; this.toast('c9_t_gun0', '#7dffb0'); return; } boom(p); } });
+    if (intro) this.btns(null);   // the button comes with the wheel
     const gunsOff = () => { if (!G) return; G.end(); G = null; try { HRide.debug().o.aiRunReds = false; HRide.debug().aiPassO = undefined; } catch (e) {} };
     const quiet = () => { this.btns(null); this.labelsOff(); for (const k of ['gap', 'arm']) this.chipDel(k); this.tipLine(''); strip(false); };
     const finish = () => { if (over) return; over = true; gunsOff(); quiet(); this.park(true); this.sfx('crash'); this.sfx('metalGroan'); try { H.shake(1); } catch (e) {} this.cut(next, 0.14); };
@@ -300,7 +301,7 @@
     const two = () => {
       try { c.rig.setLights(false); } catch (e) {}
       this.at(this.k(0.5), () => { if (run !== this.run || out) return; { const p = at7(3.4, 2.7, 3.6); this.lamp('#ffe0b0', 1.2, 12, ...p); } put7(this, 'shlomi', 4.9, 3.9, -0.75, 'run'); put7(this, 'scorp1', -3.9, 5.2, PI, 'idle'); put7(this, 'scorp2', 1.9, 6.2, PI + 0.3, 'idle'); cam7(this, [1.9, 1.5, -3.1], [0.7, 1.25, 6.6], 46); const go = (id, a, b, sec) => { const p = K7.w(a, b); this.walkTo(id, p[0], p[1], sec, 'run'); }; go('shlomi', -0.8, 9.6, 2.1); go('scorp1', -5.6, 0.9, 2.2); go('scorp2', 3.9, -1.6, 2.4); this.say('shlomi', 'c9_7_s0'); });
-      this.at(this.k(3.0), () => { if (run !== this.run || out) return; for (const id of ['shlomi', 'scorp1', 'scorp2']) { const r = this.rigs && this.rigs[id]; if (r) r.group.visible = false; } put7(this, 'gefen', 17.45, 2.55, PI / 2 - 0.42, 'crouch'); put7(this, 'ido', 16.9, 4.15, PI / 2 + 0.3, 'crouch'); { const p = at7(20.4, 2.6, 2.6); this.lamp('#ffd9a6', 1.25, 9, ...p); } cam7(this, [20.7, 1.2, 3.0], [17.2, 0.92, 3.3], 37); camTo7(this, [20.3, 1.15, 3.1], [17.2, 0.92, 3.3], 33, 6); this.lines([0.4, ['ido', 'c9_7_i1'], ['gefen', 'c9_7_g1'], 0.8], next); });
+      this.at(this.k(3.0), () => { if (run !== this.run || out) return; for (const id of ['shlomi', 'scorp1', 'scorp2']) { const r = this.rigs && this.rigs[id]; if (r) r.group.visible = false; } put7(this, 'gefen', 18.4, 2.95, PI / 2 - 0.42, 'crouch'); put7(this, 'ido', 17.75, 3.95, PI / 2 + 0.3, 'crouch'); { const p = at7(20.9, 2.6, 2.8); this.lamp('#ffd9a6', 1.25, 9, ...p); } cam7(this, [21.7, 1.2, 3.3], [18.0, 0.86, 3.45], 37); camTo7(this, [21.3, 1.15, 3.4], [18.0, 0.86, 3.45], 33, 6); this.lines([0.4, ['ido', 'c9_7_i1'], ['gefen', 'c9_7_g1'], 0.8], next); });
     };
     this.cine(true); cam7(this, [-25.6, drv(-25.6) + 1.0, 24.2], [-36, drv(-36) + 1.0, 27.0], 50); this.music('st_tense', 1); this.fadeIn(0.12); this.amb8(0.25, { night: 1 });
   });

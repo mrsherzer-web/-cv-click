@@ -96,7 +96,7 @@
     let ps = 8, over = false, G = null, tt = 0, lost = 0, arr = 0, bendy = false, sirT = 0, copN = 0, copT = 0, foeN = 0, menN = 0, tick = () => {}; const said = {}, E = [], P = [], B = [], L0 = [], q1 = {};
     const bark = (id, who, key) => { if (said[id] || over) return; said[id] = 1; this.say(who, key, { bark: true }); };
     const q0 = pa.at(ps, {}); this.dk = { gy: (x, z, y) => HIL.ground(x, z, y), y: gy(q0.x, q0.z) }; this.onLeave(() => { this.dk = null; });
-    const St = this.drive8({ car: 'ford', at: atOf(pa, ps, 1.2), speed: leg ? 15 : 8, to: null, route: lineOf(pa, 0, pa.len, 9), crew: ['ido', 'erez', 'hadar'], tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) { this.at(0.1, next); return; }
+    const St = this.drive8({ car: 'ford', at: atOf(pa, ps, 1.2), speed: leg ? 15 : 8, to: null, route: lineOf(pa, 0, pa.len, 9), crew: ['ido', 'erez', 'hadar'], help: false, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) { this.at(0.1, next); return; }
     const tr = this.traffic8({ n: [6, 4, 2][q3] });
 
     /* ---- the two motorbikes: they keep their distance, lean into the bends and thread through whatever is on the road */
