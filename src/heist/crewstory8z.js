@@ -119,7 +119,7 @@
     // where the car stands and what is left of it (the wallet writes itself)
     keep8(R) { if (!R || !isFinite(R.car.x)) return; this.il8Set({ sx: r1(R.car.x), sz: r1(R.car.z), sh: r2(R.car.h), shp: r2(clamp(R.car.hp, 0.24, 1)) }); },
     riders8(car, who) { const il = this.il8(), C = CARS[car] || CARS.corolla; if (C.solo || il.solo) return [who]; const L = (S.RIDE8[car] || S.RIDE8.corolla).me.slice(), n = Math.max(1, L.length); return [who].concat(['gefen'].concat(L).filter((q, i, a) => q !== who && a.indexOf(q) === i)).slice(0, n); },
-    pay8(c, key) { const b = this.base(); if (b.cash < c) { this.toast('c8_z_poor', '#ff8a7a'); this.sfx('uiPop'); return false; } b.cash -= c; this.baseSet(b); this.sfx('purchase'); if (key) this.toast2(key, { c: this.ltr(money(c)) }, '#7dffb0'); return true; },
+    pay8(c, key) { const b = this.base(); if (b.cash < c) { this.toast('c8_z_poor', '#ff8a7a'); this.sfx('ui'); return false; } b.cash -= c; this.baseSet(b); this.sfx('purchase'); if (key) this.toast2(key, { c: this.ltr(money(c)) }, '#7dffb0'); return true; },
 
     /* ---------------------------------------------------------------------------------------- the windows of the open country */
     // done(): called when the window is gone; the walker / the car is held while it is open
@@ -137,7 +137,7 @@
     // what is held in the hand while it is eaten or drunk
     eat8(R, id) {
       if (R.mode !== 'foot' || R.eating) return; const w = R.w, who = R.who, hot = id === 'coffee' || id === 'lemon', food = /pita|laffa|falafel/.test(id); R.eating = true; let g; if (id === 'coffee') g = this.prop8(['glass', 'coffee'], 0, 0, 0, { parent: null, shadow: false }); else { g = new this.H.T.Group(); const m = (r, h, c, y, r2) => { const q = this.cyl(r, h, this.lin8(c), 0, y, 0, { parent: g, seg: 12, r2: r2 === undefined ? r : r2 }); q.castShadow = false; }; if (food) { m(0.03, 0.11, '#e9e2d0', -0.05, 0.05); m(0.05, 0.035, '#a8763c', 0.06, 0.045); } else if (id === 'ice') { m(0.022, 0.1, '#e0402a', 0.02); m(0.006, 0.05, '#e0c090', -0.03); } else if (id === 'seeds') { m(0.032, 0.11, '#2a2a30', -0.05, 0.036); } else { m(0.031, 0.115, id === 'lemon' ? '#e8d23a' : '#c42a22', -0.055); m(0.028, 0.006, '#d0d4d8', 0.06); } }
-      const h = this.hold8(who, g, { up: hot ? -0.045 : 0.0 }); w.idle = 'sip'; this.sfx(food ? 'cloth' : hot ? 'glassClink' : 'pop', { vol: 0.5 }); const run = this.run; this.at(6.2, () => { if (run !== this.run) return; h.off(); R.eating = false; if (R.w) R.w.idle = null; });
+      const h = this.hold8(who, g, { up: hot ? -0.045 : 0.0 }); w.idle = 'sip'; this.sfx(food ? 'robeRustle' : hot ? 'glassClink' : 'pop', { vol: 0.5 }); const run = this.run; this.at(6.2, () => { if (run !== this.run) return; h.off(); R.eating = false; if (R.w) R.w.idle = null; });
     },
     buy8(R, k) {
       const K = SHOPS8[k], L = ITEMS[K.big ? 'stand' : 'kiosk']; this.win8(R, { html: B => `<h3>${K.big ? t('c8_z_stand') : K.sign}</h3><div>${t('c8_z_cash')}: <span class="cash">${this.ltr(money(this.base().cash))}</span></div><section><h4>${t('c8_z_menu')}</h4>` + L.map(([id, c]) => `<div class="row"><span>${t('c8_z_i_' + id)}</span>${B('i_' + id, this.ltr(money(c)))}</div>`).join('') + '</section>',
@@ -148,7 +148,7 @@
         act: (id, end) => { if (id === 'cars') return end(() => this.cars8(R)); if (id === 'buy') return end(() => this.buyCar9(R)); if (id === 'fix') { const hp = R.mode === 'car' && this.rideS ? this.rideS.hp : R.car.hp, c = Math.round((1 - hp) * 1400 / 10) * 10; if (this.pay8(c)) { R.car.hp = 1; R.fix(); this.toast('c8_z_fixed', '#7dffb0'); this.keep8(R); } } } });
     },
     phone8(R) {
-      let tab = 'main'; const he = LANG === 'he', b = () => this.base(), who = R.who, km = d => (d / 1000).toFixed(d < 9950 ? 1 : 0); this.sfx('uiPop');
+      let tab = 'main'; const he = LANG === 'he', b = () => this.base(), who = R.who, km = d => (d / 1000).toFixed(d < 9950 ? 1 : 0); this.sfx('ui');
       const jobs = () => S.JOBS8 || [], J = () => this.il8().jobs || {}, rec = j => { const q = J()[j.id]; return q && q.best !== undefined && j.fmt ? ' · ' + t('c8_z_best', { s: this.ltr(j.fmt(q.best)) }) : ''; };
       this.win8(R, { closeKey: 'KeyT', back: () => { if (tab === 'main') return false; tab = 'main'; return true; }, html: B => {
         const il = this.il8(); let h = `<h3>${t('c8_z_ph', { n: this.nameOf(who) })}</h3><div>${t('c8_z_cash')}: <span class="cash">${this.ltr(money(b().cash))}</span> · ${t('c8_z_n_' + TIMES[il.tm])}</div>`;

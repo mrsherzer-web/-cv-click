@@ -181,7 +181,7 @@
     const choose = c => {
       if (busy || pan) return; pan = true; w.off = true; key = ''; this.sfx('ui'); const Q = RIDE[c.id];
       this.ask8({ title: c.name, text: t('c8_vd_' + c.id), small: (Q.me.length > 1 ? t('c8_3_who', { a: this.names8(Q.me) }) : t('c8_3_alone')) + '<br>' + t('c8_3_cv', { a: this.names8(Q.cv.reduce((a, q) => a.concat(q.crew), [])) }), yes: t('c8_3_yes'), no: t('c8_3_no'),
-        onYes: () => { if (busy) return; busy = true; this.il8Set({ car: c.id, cars: CAR_ALL }); this.btns(null); this.labelsOff(); this.tipLine(''); this.sfx('carDoor', { vol: 0.7 }); this.at(this.k(0.35), () => this.sfx('carDoor', { vol: 0.5 })); this.cutLines(); this.cut(() => this.go('h_road'), 0.6); },
+        onYes: () => { if (busy) return; busy = true; this.il8Set({ car: c.id, cars: CAR_ALL }); this.btns(null); this.labelsOff(); this.tipLine(''); this.sfx('carDoorThunk', { vol: 0.7 }); this.at(this.k(0.35), () => this.sfx('carDoorThunk', { vol: 0.5 })); this.cutLines(); this.cut(() => this.go('h_road'), 0.6); },
         onNo: () => { this.at(0.2, () => { if (run !== this.run || busy) return; pan = false; w.off = false; key = ''; }); } });
     };
     this.sceneTick = dt => {
@@ -224,7 +224,7 @@
     const left = () => (rem < 1e8 ? rem : hyp(G.x - at.x, G.z - at.z));
     const arrive = how => { if (over) return; over = true; this.btns(null); this.tipLine(''); if (how === 'map') { this.jump8 = { k: Math.max(1, Math.round(left() / 1000)), home: true }; this.cutLines(); this.sfx('whoosh'); } this.cut(() => this.go('h_katzir'), how === 'map' ? 0.5 : 0.6); };
     // "drive yourself": a fresh yellow line from where the car is to Katzir (a mark the player put elsewhere goes), nothing else changes
-    const gps = () => { if (over) return; self++; this.pin7 = null; this.pinLine = null; this.goal8({ x: G.x, z: G.z, n: G.n }); this.sfx('uiPop'); this.toast2('c8_t_gps', { d: this.mapDist(left()) }, '#ffc94a'); };
+    const gps = () => { if (over) return; self++; this.pin7 = null; this.pinLine = null; this.goal8({ x: G.x, z: G.z, n: G.n }); this.sfx('ui'); this.toast2('c8_t_gps', { d: this.mapDist(left()) }, '#ffc94a'); };
     this.mapPick = { x: G.x, z: G.z, n: t(G.n), can: () => !over && !this.failing, hint: () => t(Input.touchMode ? 'c8_mk_pickT' : 'c8_mk_pick'),
       ask: () => ({ title: t(G.n), text: t('c8_mk_ask', { d: this.mapDist(left()) }), opts: [{ id: 'skip', label: t('c8_mk_skip'), sub: t('c8_mk_skipS'), fn: () => arrive('map') }, { id: 'drive', label: t('c8_mk_drive'), sub: t('c8_mk_driveS'), fn: gps }] }) };
     const north8 = () => { if (part) return; part = 1; this.btns(null); bk = ''; this.mark8('north', 'c8_t_north'); this.obj('c8_o3', ['c8_o3c', 'c8_o3d']); if (!gold) { gold = true; this.time('golden', 30); } };

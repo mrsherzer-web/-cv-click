@@ -119,14 +119,14 @@
     };
     const sit = () => {
       if (ph !== 1 || run !== this.run) return; ph = 2; this.btns(null); this.label(0, null); this.tipLine(''); this.obj(null); w.off = true; this.cut(() => {
-        this.walk = null; this.camFn = null; this.cutLines(); this.lateClear(); C.sit('gefen', 'sitLow', 0.45); C.sit('dolev', 'sitLow', 0.5); drv = this.hold8('gefen', this.prop8('drive', 0, 0, 0, { parent: null, s: 1.15 }), { left: true, up: 0.01, out: 0.05 }); this.time('dawn', 38); this.music('il_home', 1.1); this.fadeIn(0.45); this.sfx('cloth', { vol: 0.4 }); this.lookOn(true); this.sticks = true;
+        this.walk = null; this.camFn = null; this.cutLines(); this.lateClear(); C.sit('gefen', 'sitLow', 0.45); C.sit('dolev', 'sitLow', 0.5); drv = this.hold8('gefen', this.prop8('drive', 0, 0, 0, { parent: null, s: 1.15 }), { left: true, up: 0.01, out: 0.05 }); this.time('dawn', 38); this.music('il_home', 1.1); this.fadeIn(0.45); this.sfx('robeRustle', { vol: 0.4 }); this.lookOn(true); this.sticks = true;
         const a = aim = { yaw: HV, pitch: -0.02, y0: HV - 1.15, y1: HV + 1.15, p0: -0.35, p1: 0.4, rate: 0.9 }, q = at3('gefen'); this.camFn = (dt, c) => { const cp = Math.cos(a.pitch), dx = Math.sin(a.yaw) * cp, dy = Math.sin(a.pitch), dz = Math.cos(a.yaw) * cp, ex = q.x - dx * 3.0 - Math.cos(a.yaw) * 0.5, ez = q.z - dz * 3.0 + Math.sin(a.yaw) * 0.5; this.putCam(c, [ex, Math.max(y0 + 1.75 - dy * 3.0, gy(ex, ez) + 0.5), ez], [q.x + dx * 9, y0 + 1.25 + dy * 9, q.z + dz * 9], 54); };
         this.at(this.k(6.5), ring); }, 0.4);
     };
     /* ---- the phone rings, as long as it takes */
     const ring = () => { if (ph !== 2 || run !== this.run) return; ph = 3; ringT = 0; this.vicPhone8('ring', tt); this.obj('c8_o7', ['c8_o7b']); this.btns([{ id: 'ans', label: 'c8_b_ans', keys: ['KeyE'], fn: answer }], true); };
     const answer = () => {
-      if (ph !== 3 || run !== this.run) return; ph = 4; live = 0; lastS = -1; this.btns(null); this.obj(null); this.sfx('uiPop'); this.sfx('cloth', { vol: 0.4 }); if (sipper) { this.pose(sipper, 'sitLow', 0.35); sipper = null; } this.lookOn(false); this.sticks = false; this.camFn = null; aim = null; this.cine(true); this.vicPhone8('live', 0); phoneUp(true); this.music('il_home', 0.5);
+      if (ph !== 3 || run !== this.run) return; ph = 4; live = 0; lastS = -1; this.btns(null); this.obj(null); this.sfx('ui'); this.sfx('robeRustle', { vol: 0.4 }); if (sipper) { this.pose(sipper, 'sitLow', 0.35); sipper = null; } this.lookOn(false); this.sticks = false; this.camFn = null; aim = null; this.cine(true); this.vicPhone8('live', 0); phoneUp(true); this.music('il_home', 0.5);
       V(0.95, 2.35, 1.12, -0.02, 0, 0.98, 34); VT(0.75, 2.0, 1.12, 0, 0, 1.0, 32, 9); this.skipFn = () => { this.cutLines(); hang(true); };
       this.lines([0.7, ['victor', 'c8_7_v1', RD], ['gefen', 'c8_7_g1'], () => { V(-0.62, -1.15, 1.42, 0.35, 3.4, 0.7, 48); VT(-0.5, -1.0, 1.4, 0.3, 3.4, 0.72, 46, 5); }, ['victor', 'c8_7_v2', RD],
         () => { V(-0.7, 2.1, 1.05, 0.02, 0, 1.0, 30); VT(-0.55, 1.7, 1.05, 0.02, 0, 1.02, 27, 6); this.music(null); }, 0.5, ['gefen', 'c8_7_g2'],

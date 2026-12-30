@@ -144,7 +144,7 @@
     this.skipFn = () => { this.cutLines(); end(); };
     const DIM = Math.min(1, 0.16 / Math.max(0.05, L0[0])), V = (p, l, f) => { if (!pip) pip = this.photo8(150, 188, [4.72, 1.26, 3.74], [3.55, 1.2, 3.6], 30); dim(DIM); if (!this._call) this.call8(true, { pip }); this.cam(p, l, f); }, B = (p, l, f) => { dim(1); this.call8(false); this.cam(p, l, f); };
     this.cam([-1.4, 1.8, -0.4], [4.2, 1.0, 3.5], 44); this.camTo([0.2, 1.6, 1.0], [4.4, 1.0, 3.6], 40, 3.2);
-    this.walkTo('gefen', 3.38, 3.5, 2.2, 'walk', () => { this.put('gefen', 3.55, 0, 3.6, PI / 2, 'sit'); if (gr) gr.group.rotation.order = 'YXZ'; this.sfx('cloth'); });
+    this.walkTo('gefen', 3.38, 3.5, 2.2, 'walk', () => { this.put('gefen', 3.55, 0, 3.6, PI / 2, 'sit'); if (gr) gr.group.rotation.order = 'YXZ'; this.sfx('robeRustle'); });
     this.lines([{ hold: 2.6 }, () => B([5.95, 1.42, 4.6], [3.55, 1.1, 3.6], 36), ['gefen', 'c8_o_g1'],
       () => { ph.visible = true; this.sfx('land', { vol: 0.25 }); B([3.78, 1.02, 2.95], [4.4, 0.72, 3.6], 30); this.camTo([3.9, 0.96, 3.08], [4.4, 0.72, 3.6], 25, 2.4); }, 0.5, () => this.sfx('phoneDial', { vol: 0.7 }), { hold: 1.7 },
       () => { dim(DIM); im = this.photo8(240, 300, [X + 0.08, 1.3, 1.75], [X, 1.24, 0], 30); dim(1); draw(scr.ctx, 1); scr.needsUpdate = true; this.sfx('beep'); }, 0.7,

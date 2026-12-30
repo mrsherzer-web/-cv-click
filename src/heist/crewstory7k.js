@@ -69,7 +69,7 @@
       const counter = f => { B.ctr = 1.15; B.slow = 0.38; f.st = 'open'; f.t = 1.05; f.guard = 0; f.mark = null; if (B.att === f) B.att = null; this.toast('c7_t_ctr', '#7dffb0'); this.sfx('slowIn', { vol: 0.5 }); };
       const hitFoe = (f, m, w) => {
         let dmg = m.dmg * w * (o.dmgK || 1); const cn = f.st === 'open' && B.ctr > 0; if (cn) dmg *= 2;
-        if (f.guard > 0 && !m.brk && !m.big && !cn) { dmg *= 0.12; this.sfx('hit', { vol: 0.4 }); f.vx += Math.sin(h.h) * 1.2; f.vz += Math.cos(h.h) * 1.2; f.hp -= dmg; return; }
+        if (f.guard > 0 && !m.brk && !m.big && !cn) { dmg *= 0.12; this.sfx('pillowThud', { vol: 0.5 }); f.vx += Math.sin(h.h) * 1.2; f.vz += Math.cos(h.h) * 1.2; f.hp -= dmg; return; }
         if (f.guard > 0 && m.brk) { f.guard = 0; f.st = 'open'; f.t = 0.95; f.mark = null; if (B.att === f) B.att = null; }
         f.hp -= dmg; B.stop = m.big || cn ? 0.09 : 0.045; B.shake = m.big || cn ? 0.5 : 0.22; this.sfx('meleeHit', { vol: 0.8 }); if (m.big || cn) this.sfx('hitBody', { vol: 0.7 });
         const p = m.brk ? 5.4 : m.big ? 4 : 1.8; f.vx += Math.sin(h.h) * p; f.vz += Math.cos(h.h) * p;
@@ -82,7 +82,7 @@
         if (d > 2.05) { this.sfx('whoosh', { vol: 0.3 }); return; }
         if (h.inv > 0.06) { counter(f); return; }
         let dmg = f.k.dmg * (0.85 + rnd() * 0.3) * (o.foeK || 1);
-        if (h.blk) { if (B.t - h.blkT < 0.24) { counter(f); this.sfx('hit'); return; } h.st -= dmg * 1.5; this.sfx('hit', { vol: 0.6 }); h.vx += Math.sin(f.h) * 1.6; h.vz += Math.cos(f.h) * 1.6; if (h.st > 0) { h.hp -= dmg * 0.14; B.shake = 0.15; return; } h.st = 0; h.blk = false; this.toast('c7_t_gb', '#ff8a7a'); dmg *= 0.7; }
+        if (h.blk) { if (B.t - h.blkT < 0.24) { counter(f); this.sfx('handshakeSlap'); return; } h.st -= dmg * 1.5; this.sfx('pillowThud', { vol: 0.7 }); h.vx += Math.sin(f.h) * 1.6; h.vz += Math.cos(f.h) * 1.6; if (h.st > 0) { h.hp -= dmg * 0.14; B.shake = 0.15; return; } h.st = 0; h.blk = false; this.toast('c7_t_gb', '#ff8a7a'); dmg *= 0.7; }
         h.hp -= dmg; if (god) h.hp = Math.max(24, h.hp); h.hurt = 0.34; h.act = null; h.q = null; h.n = 0; B.shake = 0.55; h.vx += Math.sin(f.h) * 2.6; h.vz += Math.cos(f.h) * 2.6; this.sfx('meleeHit'); try { if (navigator.vibrate && Input.touchMode) navigator.vibrate(30); } catch (e) {}
         if (h.hp <= 0) { h.hp = 0; h.down = true; h.t = 0; }
       };
@@ -373,7 +373,7 @@
        forward is +z; steering left / right, a jump over what is low, a slide under what hangs, W to push harder (stamina) */
     runner(o) {
       const S = this, run = this.run, hr = this.put(o.hero, 0, 0, 0, 0, 'run'), tr = this.put(o.target, 0, 0, o.gap || 14, 0, 'run'), R = { s: 0, x: 0, y: 0, vy: 0, sl: 0, st: 100, stum: 0, gap: o.gap || 14, v: 0, t: 0, over: false, tx: 0 }; this.R7 = R; this.sticks = true; this.walk = null;
-      const act = id => { if (R.over || S.failing || R.stum > 0.25) return; if (id === 'jump' && R.y <= 0.01 && R.sl <= 0) { R.vy = 5.6; S.sfx('whoosh', { vol: 0.4 }); } else if (id === 'slide' && R.y <= 0.05 && R.sl <= 0) { R.sl = 0.75; S.sfx('cloth', { vol: 0.6 }); } }; R.act = act;
+      const act = id => { if (R.over || S.failing || R.stum > 0.25) return; if (id === 'jump' && R.y <= 0.01 && R.sl <= 0) { R.vy = 5.6; S.sfx('whoosh', { vol: 0.4 }); } else if (id === 'slide' && R.y <= 0.05 && R.sl <= 0) { R.sl = 0.75; S.sfx('robeRustle', { vol: 0.6 }); } }; R.act = act;
       this.btns([{ id: 'jump', label: 'c7_b_jump', keys: ['Space'], fn: () => act('jump') }, { id: 'slide', label: 'c7_b_slide', keys: ['KeyC', 'ShiftLeft'], fn: () => act('slide'), alt: true }], true); this.tip7('c7_h_run', 9);
       const cam = { x: 0, y: 2.4, on: false };
       R.tick = dt => {

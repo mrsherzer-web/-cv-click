@@ -202,7 +202,7 @@
     this.camFn = camW;
     const seatCam = id => { const q = ST[id]; return q[2] ? { p: [q[0] - 0.83, 1.65, q[1] + 0.55], l: [q[0] + 3.3, 1.15, q[1] - 0.35] } : { p: [q[0] - 0.55, 1.65, q[1] - 0.83], l: [q[0] + 0.35, 1.15, q[1] + 3.3] }; };
     const lift = () => { if (car) { try { if (car.group.parent) car.group.parent.remove(car.group); if (car.dispose) car.dispose(); } catch (e) {} this.props = this.props.filter(p => p !== car); car = null; } car = this.ride7(this.base().ride).rig; if (car) { car.group.position.set(7, 0.14, -2.6); car.group.rotation.y = PI; this.scene.add(car.group); this.props.push(car); } }; lift();
-    const sit = () => { if (busy || seated || pan) return; seated = true; w.off = true; const q = ST[who]; this.put(who, q[0], 0, q[1], q[2], 'sit'); sc = seatCam(who); this.camFn = null; this.camHere(); this.camTo(sc.p, sc.l, 58, 0.9); this.sfx('cloth'); key = ''; };
+    const sit = () => { if (busy || seated || pan) return; seated = true; w.off = true; const q = ST[who]; this.put(who, q[0], 0, q[1], q[2], 'sit'); sc = seatCam(who); this.camFn = null; this.camHere(); this.camTo(sc.p, sc.l, 58, 0.9); this.sfx('robeRustle'); key = ''; };
     const stand = () => { if (busy || !seated) return; busy = true; key = ''; this.cut(() => { busy = false; seated = false; const p = upOf(who); w.x = p[0]; w.z = p[1]; w.yaw = p[2]; w.pitch = 0; w.off = false; this.put(who, w.x, 0, w.z, w.yaw, 'idle'); camD = 1.4; this.camFn = camW; key = ''; try { HHud.fade(0, 0.25); } catch (e) {} }, 0.2); };
     const swap = () => { if (busy || seated || pan) return; const o = this.rig(who); if (o && o.c7) o.c7.pose = 'idle'; who = SEVEN[(SEVEN.indexOf(who) + 1) % 7]; this.wWho = who; const r = this.rig(who); if (!r) return; const p = r.c7 && r.c7.pose === 'sit' ? upOf(who) : [r.group.position.x, r.group.position.z, r.group.rotation.y]; w.x = p[0]; w.z = p[1]; w.yaw = p[2]; w.pitch = 0; w.rig = r; this.put(who, w.x, 0, w.z, w.yaw, 'idle'); camD = 1.4; this.sfx('whoosh', { vol: 0.3 }); this.toast2('c7_t_ctl', { n: this.nameOf(who) }, '#7dffb0'); key = ''; };
     const leave = step => { if (busy) return; busy = true; w.off = true; key = ''; this.panel7Off(); this.actBack = 'world'; this.wWho = who; this.sfx('ui'); this.cut(() => this.go(step), 0.35); };
@@ -240,7 +240,7 @@
     // the city map from the base: a place or a mark picked here is where the gate leads
     const isPlace = id => ORDER.indexOf(id) >= 0;
     this.mapApi = { places: () => ORDER.map(id => { const q = DEST[id === 'job' ? 'job' + ch : id]; return { id, n: q.n, x: q.x, z: q.z }; }), cur: () => (this.wDest === 'pin' && this.pin7 ? 'pin' : isPlace(this.wDest) ? this.wDest : 'beach'), back: () => (isPlace(this.wDest) ? this.wDest : 'beach'), can: () => !busy && !pan,
-      set: (id, pin) => { if (id === 'pin') { if (!pin) return false; this.pin7 = { x: pin.x, z: pin.z }; } else { if (!isPlace(id)) return false; this.pin7 = null; } this.wDest = id; this.toast('c7_m_gate', '#ffc94a'); return true; } };
+      set: (id, pin) => { if (id === 'pin') { if (!pin) return false; this.pin7 = { x: pin.x, z: pin.z }; } else { if (!isPlace(id)) return false; this.pin7 = null; } this.wDest = id; this.toast('c7_m_gateO', '#ffc94a'); return true; } };
     this.onLeave(() => { if (this.sMark8) this.sMark8(null); });
     this.winFn = out; this.test = { sit, stand, swap, openBiz, openGar, out, leave, news, beer, w, STN, lift, talk, SUN };
     this.info = () => ({ who, seated, near: near && near.id, p: [Math.round(w.x * 10) / 10, Math.round(w.z * 10) / 10], pre, ch, cash: this.base().cash, ride: this.base().ride, pan, busy, sunny: has8 });
@@ -308,7 +308,7 @@
     };
     const enter = id => {
       if (busy || amb || !D[id]) return; const b = this.base();
-      if (id === 'race') { if (b.cash < FEE) { this.toast('c7_t_nofee', '#ff6b5c'); this.sfx('uiPop'); return; } b.cash -= FEE; this.baseSet(b); this.toast2('c7_t_fee', { c: this.ltr(money(FEE)) }, '#ffc94a'); this.sfx('purchase'); }
+      if (id === 'race') { if (b.cash < FEE) { this.toast('c7_t_nofee', '#ff6b5c'); this.sfx('ui'); return; } b.cash -= FEE; this.baseSet(b); this.toast2('c7_t_fee', { c: this.ltr(money(FEE)) }, '#ffc94a'); this.sfx('purchase'); }
       busy = true; setBtns(); this.park(true); this.wWho = drv; this.wDest = dn; this.sfx('carDoorThunk'); this.chipDel('dest'); this.labelsOff();
       this.cut(() => { if (id === 'base') { this.actAt = 'gate'; this.go('world'); } else if (id === 'beach') { while (['dusk', 'night', 'dawn'].indexOf(this.wTime()) >= 0) this.wN = (this.wN | 0) + 1; this.actAt = 'eat'; this.go('dayoff'); } else if (id === 'race') { while (this.wTime() !== 'night') this.wN = (this.wN | 0) + 1; this.raceRes = null; this.go('race'); } else if (id === 'club') this.go('w_club'); else this.go(ch === 'B' ? 'w_stash' : 'w_hit'); }, 0.4);
     };
@@ -341,7 +341,7 @@
       near = null; ORDER.forEach((id, i) => { const q = D[id], d = hyp(q.x - car.x, q.z - car.z); this.label(i, id !== dn && d < 420 && !amb ? this.toScreen(q.x, W.ground(q.x, q.z) + 7, q.z) : null, t(q.n), '#ffffff'); if (d < q.r && v < 7 && !amb) near = id; });
       const q = D[dn], d = hyp(q.x - car.x, q.z - car.z), a = wrap(ang(q.x - car.x, q.z - car.z) - car.h), txt = ARROW[((Math.round(a / (PI / 4)) % 8) + 8) % 8] + ' ' + (d >= 995 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m') + (near === dn ? ' ✓' : '');
       if (txt !== chipK) { chipK = txt; this.chip('dest', t(q.n), this.ltr(txt), near === dn ? '#7dffb0' : '#ffc94a'); }
-      if (dn === 'pin' && d < q.r && !amb) { busy = true; this.toast('c7_m_here', '#ffc94a'); this.sfx('uiPop'); this.at(0.03, () => { if (run !== this.run) return; busy = false; dropPin(); dn = back; this.wDest = dn; chipK = ''; bkey = ''; const c = this.car(), R2 = this.rideS; reopen(null, c ? c.vf : 0, R2 ? R2.hp : 1); }); return; }
+      if (dn === 'pin' && d < q.r && !amb) { busy = true; this.toast('c7_m_here', '#ffc94a'); this.sfx('ui'); this.at(0.03, () => { if (run !== this.run) return; busy = false; dropPin(); dn = back; this.wDest = dn; chipK = ''; bkey = ''; const c = this.car(), R2 = this.rideS; reopen(null, c ? c.vf : 0, R2 ? R2.hp : 1); }); return; }
       if (amb) ambTick(dt, car, RS); else {
         if (v > 8 && !near) ambT -= dt; if (ambT <= 0) ambOn();
         barkT -= dt; if (barkT <= 0) { barkT = 36 + Math.random() * 18; const pax = crewOf(drv).slice(1), k = 'c7_c_k' + (1 + bi++ % 4), who = k === 'c7_c_k4' ? (pax.indexOf('erez') >= 0 ? 'erez' : null) : pax[bi % pax.length]; if (who && (k !== 'c7_c_k3' || v > 22)) this.say(who, k, { bark: true }); }

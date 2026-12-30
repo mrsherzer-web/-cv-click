@@ -131,7 +131,7 @@
     // the question at Nehorai's door
     n9Ask(R) {
       if (this.p7 || R.busy || R.pan) return; const st = this.n9State(), s = st === 'part' ? this.load(9) : null, nm = s ? t('c9_cp_' + s.cp) : ''; R.hold(true);
-      const go = cp => { R.busy = true; this.btns(null); this.keep8(R); this.who8 = null; this.sfx('uiPop'); this.cut(() => this.chapterGo(9, { cp }), 0.5); };
+      const go = cp => { R.busy = true; this.btns(null); this.keep8(R); this.who8 = null; this.sfx('ui'); this.cut(() => this.chapterGo(9, { cp }), 0.5); };
       if (st === 'done') return this.ask8({ title: t('c9_q_doneT'), text: t('c9_q_doneS'), yes: t('c9_q_again'), no: t('c9_q_free'), onNo: () => R.hold(false), onYes: () => { ls.del(KEY_CP); go('m1'); } });
       return this.ask8({ title: t('c9_q_t'), text: s ? t('c9_q_part', { s: nm }) : t('c9_q_s'), yes: s ? t('c9_q_cont', { s: nm }) : t('c9_q_go'), no: t('c9_q_free'), onNo: () => R.hold(false), onYes: () => go(s ? s.cp : 'm1') });
     },
@@ -199,7 +199,7 @@
       () => { V(-0.55, 2.0, 1.08, -2.2, 1.0, 0.98, 30); }, ['hadar', 'c9_0_h1'],
       () => { V(-1.15, 2.6, 1.2, 0.5, 0.9, 1.0, 38); this.pose('dolev', 'talk', 1); }, ['gefen', 'c9_0_g2'], 0.5,
       // to the cars
-      () => { V(6.8, -4.2, 2.7, -0.4, 3.2, 0.7, 48); VT(7.6, -5.4, 3.3, -0.4, 3.6, 0.6, 46, 4.5); this.sfx('cloth', { vol: 0.4 }); rise('hadar', 'other', 4.2); rise('yoav', 'other', 4.6); rise('nehorai', 'run', 4.4); rise('dolev', 'run', 3.6); rise('erez', 'run', 4.0); this.pose('ido', 'idle'); }, 3.3], end);
+      () => { V(6.8, -4.2, 2.7, -0.4, 3.2, 0.7, 48); VT(7.6, -5.4, 3.3, -0.4, 3.6, 0.6, 46, 4.5); this.sfx('robeRustle', { vol: 0.4 }); rise('hadar', 'other', 4.2); rise('yoav', 'other', 4.6); rise('nehorai', 'run', 4.4); rise('dolev', 'run', 3.6); rise('erez', 'run', 4.0); this.pose('ido', 'idle'); }, 3.3], end);
     this.test = { end, C, CAR }; this.info = () => ({ open: 1, seen: !!this.il8().n9, done });
   });
 })();

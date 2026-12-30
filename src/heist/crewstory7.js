@@ -151,7 +151,7 @@
     amb(level, o) { if (window.HAudio && HAudio.ambience) { try { HAudio.ambience(level, o || {}); } catch (e) {} } },
     loop(name, o) { if (!window.HAudio || !HAudio.loop) return null; try { const h = HAudio.loop(name, o); if (h) this.loops.push(h); return h; } catch (e) { return null; } },
     loopsOff() { for (const h of this.loops || []) { try { h.stop(0.4); } catch (e) {} } this.loops = []; },
-    ltr(s) { return LANG === 'he' ? '⁦' + s + '⁩' : s; },
+    ltr(s) { return LANG === 'he' ? (/[\u05d0-\u05ea]/.test(s) ? '\u2067' : '\u2066') + s + '\u2069' : s; },   // one piece inside Hebrew text: figures and Latin left to right, a figure with a Hebrew unit right to left
     clock(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60), ss = String(Math.floor(s % 60)).padStart(2, '0'); return m + ':' + ss; },
     // one line: who = a crew id, a HLAKit.CAST key or one of EXTRA (a chapter-7 speaker: its own name and colour, no portrait). Returns its seconds.
     say(who, key, o) {
