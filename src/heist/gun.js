@@ -1387,8 +1387,8 @@
     add(document, 'pointerlockchange', () => { if (!S) return; if (document.pointerLockElement !== cv) { S.mb = 0; if (S.hadLock && G.active && !H.paused && !S.frozen && !Input.touchMode && !(window.HHack && HHack.active) && H.interior === S.int) { try { H.pause(); } catch (e) {} } S.hadLock = false; } else S.hadLock = true; });
   }
   function unbindInput() { for (const l of S.listeners) l[0].removeEventListener(l[1], l[2], l[3]); S.listeners.length = 0; }
-  // Tab, 1-6 and X never reach the rest of the game while HGun is open (the HCrew switcher would eat them otherwise)
-  function grabKeys() { const P = Input.pressed, k = S.keys; k.tab = false; k.n = 0; k.x = false; if (P.has('Tab')) { k.tab = true; P.delete('Tab'); } for (let i = 1; i <= 7; i++) if (P.has('Digit' + i)) { k.n = i; P.delete('Digit' + i); } if (P.has('KeyX')) { k.x = true; P.delete('KeyX'); } }
+  // Tab, 1-7 and X never reach the rest of the game while HGun is open (the HCrew switcher would eat them otherwise); parked, X is the story's
+  function grabKeys() { const P = Input.pressed, k = S.keys; k.tab = false; k.n = 0; k.x = false; if (P.has('Tab')) { k.tab = true; P.delete('Tab'); } for (let i = 1; i <= 7; i++) if (P.has('Digit' + i)) { k.n = i; P.delete('Digit' + i); } if (P.has('KeyX') && !S.parked) { k.x = true; P.delete('KeyX'); } }
   function readInput(dt) {
     const I = S.inp, H = S.H; I.mx = I.mz = 0; I.lookX = I.lookY = 0; I.reload = I.nade = I.roll = I.crouch = I.use = I.melee = I.ability = I.shoulder = false; I.next = 0; I.switchTo = null; I.action = null; I.sprint = false; I.useHeld = false;
     const touch = S.touch = !!Input.touchMode, tb = S.tb, k = S.keys;
