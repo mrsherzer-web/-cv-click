@@ -690,7 +690,7 @@
     #c7-ui .rb6 .done i { background:#1f8a4c; } #stage.gn-touch #c7-ui .rb6 button:not(.done) i { display:none; }
     #stage.compact #c7-ui .rb6 { left:520px; right:0; top:calc(8px * var(--px)); gap:calc(6px * var(--px)); } [dir="rtl"] #stage.compact #c7-ui .rb6 { left:calc(54px * var(--px)); right:500px; }
     #stage.compact #c7-ui .rb6 button { width:calc(38px * var(--px)); height:calc(44px * var(--px)); border-radius:12px; display:grid; place-items:center; } #stage.compact #c7-ui .rb6 .pf { width:calc(35px * var(--px)); height:calc(35px * var(--px)); } #stage.compact #c7-ui .rb6 .on { transform:scale(1.1); margin:0; }
-    #stage.r6 #gn-ui .gn-crew, #stage.r6 #gn-ui .gn-comp { display:none !important; } #stage.r6 #hhud.c7-on:not(.touch) .hh-toasts { top:86px; }
+    #stage.r6 #gn-ui .gn-crew, #stage.r6 #gn-ui .gn-comp { display:none !important; } #stage.r6 #hhud.c7-on:not(.touch) .hh-toasts { top:86px; } #stage.r6 #hhud.c7-on.touch .hh-toasts { top:calc(88px * var(--px, 1.6)); right:500px; max-width:none; } [dir="rtl"] #stage.r6 #hhud.c7-on.touch .hh-toasts { right:auto; left:340px; }
     #c7-ui .sc6 { position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 50%, transparent 0 292px, rgba(0,0,0,.55) 296px, #000 312px); }
     #c7-ui .sc6::before { content:''; position:absolute; left:calc(50% - 300px); top:50%; width:600px; height:1px; background:linear-gradient(90deg, rgba(0,0,0,.8) 0 44%, transparent 44% 56%, rgba(0,0,0,.8) 56%); }
     #c7-ui .sc6::after { content:''; position:absolute; top:calc(50% - 300px); left:50%; height:600px; width:1px; background:linear-gradient(180deg, rgba(0,0,0,.8) 0 44%, transparent 44% 56%, rgba(0,0,0,.8) 56%); }

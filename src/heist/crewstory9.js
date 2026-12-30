@@ -78,7 +78,7 @@
   const EXTRA = { victor: ['c8_n_victor', '#d8b45a'], castel: ['c8_n_castel', '#c8b8ff'], shlomi: ['c9_n_shlomi', '#ff6a5a'], lieut: ['c9_n_lieut', '#ff9a6a'], goon: ['c9_n_goon', '#ff8a8a'], thug: ['c8_n_thug', '#ff8a8a'], radio: ['c8_n_radio', '#9fd0ff'] };
   const LANDS = {};
   // a step of this chapter: always on the map of Israel, warmed up at a place before its own code runs. at: { at [x, z], preset, card } or a function that gives one
-  const def9 = (name, at, fn) => { LANDS[name] = at; S.def8(name, 'il', at, fn); };
+  const def9 = (name, at, fn) => { LANDS[name] = at; S.def8(name, 'il', at, function () { if (S.css9) S.css9(); return fn.apply(this, arguments); }); };
   function landAt(opts) {
     const C = this.CHS[9], s = this.load(9), inProg = !!(s && s.cp && C.CPS.indexOf(s.cp) > 0); let step = C.FIRST; opts = opts || {};
     if (opts.cp && (C.CP_STEP[opts.cp] || this.STEPS[opts.cp])) step = C.CP_STEP[opts.cp] || opts.cp; else if (opts.free || (this.isDone(9) && !inProg)) step = C.HOME; else if (inProg) step = C.CP_STEP[s.cp];
