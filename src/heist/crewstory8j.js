@@ -204,7 +204,7 @@
   const r0 = v => Math.round(v * 10) / 10;
   S.RUN8 = RUN; S.COURSE8 = COURSE; S.KIT8J = { lineOf, atOf, count, talker, sec1, money };   // chapter 9 adds jobs of its own
 
-  def8('h_job', 'il', function () { const j = JOBS.find(q => q.id === this.job8), h = S.HOME8.drive; return j ? { at: j.at, preset: TIMES[j.tm === undefined ? this.il8().tm : j.tm] } : { at: [h.x, h.z], preset: this.hour8() }; }, function () {
+  def8('h_job', 'il', function () { const j = JOBS.find(q => q.id === this.job8), h = S.HOME8.drive; return j ? { at: j.from || j.at, preset: TIMES[j.tm === undefined ? this.il8().tm : j.tm] } : { at: [h.x, h.z], preset: this.hour8() }; }, function () {
     const j = JOBS.find(q => q.id === this.job8); if (!j || !RUN[j.id]) { this.go('h_free'); return; } if (j.tm !== undefined) this.il8Set({ tm: j.tm }); const p = TIMES[this.il8().tm]; this.ended = true; this.skipFn = null; this.cine(false); this.rollOff8(); this.dropRigs(); this.clearProps(); const W = this.useMap(p, 0); if (!W) return; this.scene = W.scene; this.fadeIn(0.6);
     if (j.id !== 'food' && !j.own && !this.course8(j.id)) { console.error('HCrewStory8: no course for ' + j.id); this.job8 = null; this.go('h_free'); return; } RUN[j.id].call(this, j, W);
   });

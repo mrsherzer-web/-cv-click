@@ -215,7 +215,7 @@
     drive8(o) {
       const W = this.world(); if (!W) return null; const C = o.rig ? { rig: o.rig, spec: o.spec, kind: o.kind || 'sedan', pose: o.pose } : this.car8(o.car || this.il8().car); let to = o.to || null, rT = 1.2, lastTo = to;
       const crew = o.crew || ['gefen', 'erez', 'ido', 'nehorai'];
-      const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: /pickup/.test(C.kind) ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help, onEvent: o.onEvent,
+      const St = this.drive({ route: o.route || this.way8(o.at, to || { x: o.at.x + Math.sin(o.at.h || 0) * 200, z: o.at.z + Math.cos(o.at.h || 0) * 200 }), at: o.at, speed: o.speed || 0, rig: C.rig, vehicle: /pickup/.test(C.kind) ? 'pickup' : 'van', crew: C.solo ? crew.slice(0, 1) : crew, spec: C.spec, driverPose: C.pose, auto: o.auto, help: o.help === undefined && this.step === 'h_job' ? false : o.help, onEvent: o.onEvent,
         tick: (dt, car, RS) => {
           this.ilAt = [car.x, car.z]; this.wet8(car, dt);
           if (o.free || this.to8 !== lastTo) { rT -= dt; const tg = this.to8 || to; if (tg && (rT <= 0 || this.to8 !== lastTo)) { rT = 1.6; let off = 0; try { off = RS.cline.near(car.x, car.z, {}, 0).dist; } catch (e) { off = 0; } if (off > 38 || this.to8 !== lastTo) { lastTo = this.to8; try { if (HRide.reroute(this.way8({ x: car.x, z: car.z, h: car.h }, tg))) HRide.goal(tg.x, tg.z, tg.n ? t(tg.n) : (tg.name || '')); } catch (e) { console.error(e); } } } }

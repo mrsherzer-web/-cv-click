@@ -821,7 +821,8 @@
       this.cut(() => {
         if (run !== this.run) return; if (cg) cg.visible = false; K = [who, 'nehorai'].map(keep); PR = [this.box(0.72, 0.03, 0.72, this.lin8('#8a6a48'), X, y + 0.685, Z), this.cyl(0.03, 0.68, 0x3a3c40, X, y, Z, { seg: 8 }), this.box(0.5, 0.02, 0.5, 0x3a3c40, X, y, Z), this.box(0.46, 0.03, 0.36, this.lin8('#6b4a2c'), X, y + 0.717, Z, { shadow: false }), this.box(0.03, 0.03, 0.03, 0xf4f1ea, X - 0.05, y + 0.747, Z + 0.04, { shadow: false }), this.box(0.03, 0.03, 0.03, 0xf4f1ea, X + 0.06, y + 0.747, Z - 0.03, { shadow: false, ry: 0.6 })];
         for (const s of [-1, 1]) { const x = X + s * 0.92; PR.push(this.box(0.46, 0.04, 0.46, 0xe8e6e0, x, y + 0.36, Z), this.box(0.04, 0.44, 0.46, 0xe8e6e0, x + s * 0.23, y + 0.38, Z)); for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) PR.push(this.cyl(0.016, 0.36, 0xd8d6d0, x + a, y, Z + b, { seg: 6 })); }
-        seat(who, X - 0.92, Z, PI / 2, 0.3); seat('nehorai', X + 0.92, Z, -PI / 2, 0.45); { const k = HE() ? -1 : 1; this.cam([X + 1.7 + 0.25 * k, y + 1.6, Z + 2.6 - 0.17 * k], [X - 0.05 + 0.66 * k, y + 0.72, Z - 0.45 * k], 50); }   // the panel stands on one side, the table on the other this.camFn = null; this.fadeIn(0.4); this.sfx('chairScrape', { vol: 0.5 });
+        seat(who, X - 0.92, Z, PI / 2, 0.3); seat('nehorai', X + 0.92, Z, -PI / 2, 0.45); { const k = HE() ? -1 : 1; this.cam([X + 1.7 + 0.25 * k, y + 1.6, Z + 2.6 - 0.17 * k], [X - 0.05 + 0.66 * k, y + 0.72, Z - 0.45 * k], 50); }   // the panel stands on one side, the table on the other
+        this.camFn = null; this.fadeIn(0.4); this.sfx('chairScrape', { vol: 0.5 });
         const thr = q => { const id = q ? 'nehorai' : who, t0 = this.clockT; this.pose(id, 'dice', () => clamp((this.clockT - t0) / 0.85, 0, 1)); this.at(1.0, () => { if (run === this.run && K) this.pose(id, 'sitLow', q ? 0.45 : 0.3); }); };
         this.lines([['nehorai', 'c9_3_n0', { bark: true }]]);
         this.dice9(won => { if (run !== this.run) return; if (stake) { const b = this.base(); b.cash = Math.max(0, b.cash + (won ? stake : -stake)); this.baseSet(b); this.sfx(won ? 'cash' : 'uiPop'); this.toast2(won ? 'c9_sb_got' : 'c9_sb_paid', { c: this.ltr(usd(stake)) }, won ? '#7dffb0' : '#ff8a7a'); } this.lines([['nehorai', won ? 'c9_3_n8' : 'c9_3_n9', { bark: true }]]);
@@ -877,7 +878,7 @@
     { id: 'crane', who: 'dolev', n: 'c9_j_crane', w: 'c9_j_craneW', t: 'c9_j_craneT', at: [S.PORT9.x - 20, S.PORT9.z], fix: FIX9.port, pay: 45000, tm: 2, fmt: sec9, pose: 'talk', step: 'h_crane' },
     { id: 'bay', who: 'ido', n: 'c9_j_bay', w: 'c9_j_bayW', t: 'c9_j_bayT', at: [S.JET9.x, S.JET9.z], fix: FIX9.jet, pay: 40000, tm: 1, fmt: sec9, pose: 'crossed', step: 'h_bay' },
     { id: 'debt', who: 'nehorai', n: 'c9_j_debt', w: 'c9_j_debtW', t: 'c9_j_debtT', at: [-1086.3, -47152.7], fix: FIX9.gefen, pay: 95000, tm: 3, fmt: sec9, pose: 'phone', tip: 'c9_j_tip' },
-    { id: 'cargo', who: 'hadar', n: 'c9_j_cargo', w: 'c9_j_cargoW', t: 'c9_j_cargoT', at: [8.2, -47509.2], fix: FIX9.jaffa, pay: 120000, tm: 0, fmt: v => Math.round(v) + '%', more: true, pose: 'phone', only: 'B', own: true }
+    { id: 'cargo', who: 'hadar', n: 'c9_j_cargo', w: 'c9_j_cargoW', t: 'c9_j_cargoT', at: [8.2, -47509.2], from: [1296, -45995], fix: FIX9.jaffa, pay: 120000, tm: 0, fmt: v => Math.round(v) + '%', more: true, pose: 'phone', only: 'B', own: true }
   );
   S.grow9();
 
@@ -887,7 +888,7 @@
     const run = this.run, H = this.H, J9 = FIX9.jet, say = talk9(this), r0 = this.route8(8.2, -47509.2, J9.px, J9.pz); void W; if (!r0) { this.job8 = null; this.go('h_free'); return; }
     // the last three kilometres of the way are driven, the loading at the other end is told
     let i0 = 0; { let l = 0; for (let i = r0.pts.length - 1; i > 0; i--) { l += hyp(r0.pts[i][0] - r0.pts[i - 1][0], r0.pts[i][2] - r0.pts[i - 1][2]); if (l > 3000) { i0 = i - 1; break; } } } const p0 = r0.pts[i0], p1 = r0.pts[Math.min(i0 + 1, r0.pts.length - 1)], LEN = Math.min(3000, r0.len), rig = HLAKit.vehicle('il_truck', { color: '#2b3d55', seed: 5, lights: true }); rig._own = true;
-    let T = 100, left = Math.round(LEN / 11.5), tt = 0, over = false, hits = 0, bt = 0, vp = 0, stay = 0; const jolt = n => { if (over || bt > 0) return; bt = 1.1; T = Math.max(0, T - n); hits++; this.sfx('glassBig', { vol: 0.3 }); this.chip('ld', t('c9_j_load'), this.ltr(Math.round(T) + '%'), '#ff5a4a', T / 100); if (!say('jolt', [['hadar', 'c9_j_g2', { bark: true }]]) && hits % 3 === 0) this.say('hadar', 'c9_j_g2', { bark: true }); };
+    let T = 100, left = Math.round(LEN / 10.4), tt = 0, over = false, hits = 0, bt = 0, vp = 0, stay = 0; const jolt = n => { if (over || bt > 0) return; bt = 1.1; T = Math.max(0, T - n); hits++; this.sfx('glassBig', { vol: 0.3 }); this.chip('ld', t('c9_j_load'), this.ltr(Math.round(T) + '%'), '#ff5a4a', T / 100); if (!say('jolt', [['hadar', 'c9_j_g2', { bark: true }]]) && hits % 3 === 0) this.say('hadar', 'c9_j_g2', { bark: true }); };
     const St = this.drive8({ rig, spec: TRK9, kind: 'truck', at: { x: p0[0], z: p0[2], h: ang(p1[0] - p0[0], p1[2] - p0[2]) }, speed: 0, to: { x: J9.px, z: J9.pz, n: 'c9_p_jet' }, crew: this.jobCrew8(j), free: true, tick: (dt, c, RS) => tick(dt, c, RS) }); if (!St) return; const tr = this.traffic8({ n: { high: 6, med: 4, low: 2 }[H.q], onHit: () => jolt(9) });
     this.obj('c9_j_cargo', ['c9_j_cargoO']); this.music('il_drive', 1.2); this.amb8(0.35, { birds: 0.2, sea: 0.2 }); this.btns([this.jobQuit8(j)], true); say('go', [0.8, ['hadar', 'c9_j_g1']]);
     const tick = (dt, c, RS) => {
