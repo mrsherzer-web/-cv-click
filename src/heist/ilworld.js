@@ -135,14 +135,14 @@ diffuseColor.rgb *= ilS * uGain;
 `;
   // the night: the nearest street lamps and the player's headlights light the ground and the walls inside the material itself (their places are uniforms: no light is ever added to the scene)
   const lampN = () => ({ high: 10, med: 6, low: 3 })[V.q] || 6;
-  function night(m, key) {
-    const n = lampN(), b0 = m.onBeforeCompile; key = key || m.customProgramCacheKey();
+  function night(m, key, leaf) {   // leaf: foliage swallows most of a headlight's beam and a little of a lamp's
+    const n = lampN(), b0 = m.onBeforeCompile, fl = v => v.toFixed(2); key = key || m.customProgramCacheKey();
     m.onBeforeCompile = (sh, r) => { if (b0) b0.call(m, sh, r); sh.uniforms.ilLp = V.U.ilLp; sh.uniforms.ilHp = V.U.ilHp; sh.uniforms.ilHd = V.U.ilHd;
       sh.vertexShader = 'varying vec3 vIlP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#ifdef USE_INSTANCING\nvIlP = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\nvIlP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif\n#include <project_vertex>');
       sh.fragmentShader = 'varying vec3 vIlP; uniform vec4 ilLp[ ' + n + ' ]; uniform vec4 ilHp; uniform vec4 ilHd;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { vec3 ilNw = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ), ilLt = vec3( 0.0 );
-  for ( int i = 0; i < ` + n + `; i ++ ) { vec3 d = ilLp[ i ].xyz - vIlP; float r2 = dot( d, d ); if ( ilLp[ i ].w > 0.001 && r2 < 480.0 ) { float k = 1.0 - r2 / 480.0; ilLt += vec3( 1.0, 0.7, 0.4 ) * ( ilLp[ i ].w * k * k * ( 0.3 + 0.7 * max( dot( ilNw, d ) * inversesqrt( r2 + 0.01 ), 0.0 ) ) * 92.0 / ( r2 + 82.0 ) ); } }
-  if ( ilHp.w > 0.001 ) { vec3 d = vIlP - ilHp.xyz; float r = length( d ) + 0.01, c = dot( d, ilHd.xyz ) / r; ilLt += vec3( 1.0, 0.92, 0.78 ) * ( ilHp.w * smoothstep( 0.86, 0.985, c ) * ( 1.0 - smoothstep( 14.0, 62.0, r ) ) / ( 1.0 + r * r / 420.0 ) * ( 0.45 + 0.55 * max( - dot( ilNw, d ) / r, 0.0 ) ) ); }
+  for ( int i = 0; i < ` + n + `; i ++ ) { vec3 d = ilLp[ i ].xyz - vIlP; float r2 = dot( d, d ); if ( ilLp[ i ].w > 0.001 && r2 < 480.0 ) { float k = 1.0 - r2 / 480.0; ilLt += vec3( 1.0, 0.7, 0.4 ) * ( ` + fl(leaf ? 0.8 : 1) + ` * ilLp[ i ].w * k * k * ( 0.3 + 0.7 * max( dot( ilNw, d ) * inversesqrt( r2 + 0.01 ), 0.0 ) ) * 92.0 / ( r2 + 82.0 ) ); } }
+  if ( ilHp.w > 0.001 ) { vec3 d = vIlP - ilHp.xyz; float r = length( d ) + 0.01, c = dot( d, ilHd.xyz ) / r; ilLt += vec3( 1.0, 0.92, 0.78 ) * ( ` + fl(leaf ? 0.26 : 1) + ` * ilHp.w * smoothstep( 0.86, 0.985, c ) * ( 1.0 - smoothstep( 14.0, 62.0, r ) ) / ( 1.0 + r * r / 420.0 ) * ( 0.45 + 0.55 * max( - dot( ilNw, d ) / r, 0.0 ) ) ); }
   reflectedLight.directDiffuse += diffuseColor.rgb * ilLt; }`); };
     m.customProgramCacheKey = () => key + 'n' + n; return m;
   }
@@ -330,14 +330,15 @@ diffuseColor.rgb *= ilS * uGain;
   }
   function buildNear() {
     const N = NEAR[V.q] || NEAR.high, lo = V.q === 'high' ? '' : '_lo', src = K.mat.leafCard; if (!src || HIL.T && HIL.T.noLeaf) return;
-    const mat = (map, alpha, twin) => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, map, alphaMap: alpha, alphaTest: 0.4, side: T.DoubleSide }); m.defines = { LK_AP: '' }; m.envMapIntensity = 1.0; m.onBeforeCompile = (sh, r) => { twin.onBeforeCompile(sh, r); sh.fragmentShader = sh.fragmentShader.replace('normal = normalize( vNormal );', 'normal = normalize( normalize( vNormal ) + vec3( 0.0, 0.0, 0.8 ) );'); }; m.customProgramCacheKey = () => 'ilLeafCard'; m.userData.lkOwn = true; V.matl.push(m); return m; };
+    const mat = (map, alpha, twin) => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, map, alphaMap: alpha, alphaTest: 0.4, side: T.DoubleSide }); m.defines = { LK_AP: '' }; m.envMapIntensity = 1.0; m.onBeforeCompile = (sh, r) => { twin.onBeforeCompile(sh, r); sh.fragmentShader = sh.fragmentShader.replace('normal = normalize( vNormal );', 'normal = normalize( normalize( vNormal ) + vec3( 0.0, 0.0, 0.8 ) );'); }; m.customProgramCacheKey = () => 'ilLeafCard'; m.userData.lkOwn = true; night(m, null, true); V.matl.push(m); return m; };   // (night: the leaves take the light of the lamps as the walls and the ground do)
+    const bark = ownMat(K.mat.trunk); if (!bark.userData.ilNight) { bark.userData.ilNight = 1; night(bark); }
     const pool = (geo, m, cap, o) => { const im = new T.InstancedMesh(geo, m, cap); if (o.col) im.instanceColor = new T.BufferAttribute(new Float32Array(cap * 3).fill(1), 3); im.count = 0; im.frustumCulled = false; im.castShadow = !!o.cast; im.receiveShadow = !!o.recv && V.q !== 'low'; im.userData.rlSkip = true; if (o.cast && m.userData.lkDepth) im.customDepthMaterial = m.userData.lkDepth; V.pools.grp.add(im); V.near.im.push(im); return im; };
     Promise.all([loadTex(HIL.DIR + 'il_leaves' + lo + '.jpg', { clamp: true }), loadTex(HIL.DIR + 'il_leaves_a' + lo + '.png', { clamp: true, srgb: false }), loadTex('assets/m4/palms' + lo + '.jpg', { clamp: true }), loadTex('assets/m4/palms_a' + lo + '.png', { clamp: true, srgb: false })]).then(([map, al, pm, pa]) => {
       if (!V.scene || !V.pools || !map || !al) return; V.near = { im: [], k: [], r: N.r, cap: N.cap, x: 1e9, z: 1e9 }; const lm = mat(map, al, src), shade = V.q !== 'low';
       for (let k = 0; k < 8; k++) { let tr = null, cr = null, cm = lm;
         if (k === 6) { if (!pm || !pa) { V.near.k.push(null); continue; } let gr = null; try { gr = K.prop('palmDate', { h: 8.2, lod: 1, cards: 1, seed: 1, shade: false }); } catch (e) { console.error(e); } if (!gr || gr.children.length < 2) { V.near.k.push(null); continue; } const cp = m0 => { const g = new T.BufferGeometry(); for (const a in m0.geometry.attributes) { let at = m0.geometry.attributes[a]; if (a === 'color' && at.array.some(v => v !== v)) { at = at.clone(); const A = at.array, n = at.itemSize, base = [1.12, 1.09, 1.04, 1]; for (let i = 0; i < A.length; i++) if (A[i] !== A[i]) A[i] = base[i % n]; V.palmFix = (V.palmFix || 0) + 1; } g.setAttribute(a, at); } g.setIndex(m0.geometry.index); return g; }; tr = cp(gr.children[0]); cr = cp(gr.children[1]); cm = mat(pm, pa, src); V.palmMat = mat(pm, pa, src); }   // (palmMat: for palms outside these pools, ilmarks.js)
         else [tr, cr] = nearGeo(k, N.n);
-        const cap = k === 1 || k === 6 ? Math.ceil(N.cap * 0.4) : N.cap; V.near.k.push({ n: 0, cap, im: [tr ? pool(tr, ownMat(K.mat.trunk), cap, { recv: true }) : null, pool(cr, cm, cap, { col: true, recv: true }), shade ? pool(V.pools.im[k].geometry.clone(), ownMat(K.mat.leafShade), cap, { cast: true }) : null].filter(Boolean), col: tr ? 1 : 0 }); }
+        const cap = k === 1 || k === 6 ? Math.ceil(N.cap * 0.4) : N.cap; V.near.k.push({ n: 0, cap, im: [tr ? pool(tr, bark, cap, { recv: true }) : null, pool(cr, cm, cap, { col: true, recv: true }), shade ? pool(V.pools.im[k].geometry.clone(), ownMat(K.mat.leafShade), cap, { cast: true }) : null].filter(Boolean), col: tr ? 1 : 0 }); }
       V.treeDirty = true; }).catch(e => console.error('HIL trees', e));
   }
 
@@ -368,9 +369,9 @@ diffuseColor.rgb *= ilS * uGain;
       const pm = K.mat.pool.clone(); pm.uniforms = Object.assign({}, K.mat.pool.uniforms); pm.polygonOffset = true; pm.polygonOffsetFactor = -5; pm.polygonOffsetUnits = -18; pm.vertexShader = pm.vertexShader.replace('p = instanceMatrix * p;', 'p = instanceMatrix * p; vC *= smoothstep( 62.0, 100.0, length( ( modelViewMatrix * vec4( instanceMatrix[ 3 ].xyz, 1.0 ) ).xyz ) );'); V.matl.push(pm);
       const im = new T.InstancedMesh(g, pm, V.pools.im[V.pools.lamp].instanceMatrix.count); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 3; im.userData.rlSkip = true; grp.add(im); V.pools.glow = im; } V.near = null; buildNear(); }
   const _M = { m: null, q: null, s: null, p: null, c: null, up: null, q2: null, e: null };
-  function fillTrees() {
+  function fillTrees(cam) {   // cam: the camera in the map's own frame (a fight's camera lives in the frame of its place)
     const P = V.pools; if (!P) return; if (!_M.m) { _M.m = new T.Matrix4(); _M.q = new T.Quaternion(); _M.s = new T.Vector3(); _M.p = new T.Vector3(); _M.c = new T.Color(); _M.up = new T.Vector3(0, 1, 0); _M.q2 = new T.Quaternion(); _M.e = new T.Euler(0, 0, 0, 'YXZ'); }
-    const ax = V.c0i * TS, az = V.c0j * TS; P.grp.position.set(ax, 0, az); P.grp.updateMatrixWorld(true); P.n.fill(0); P.gn = 0; let total = 0; const cm = V.H && V.H.camera, N = V.near && cm && cm.position.y - (HIL.terrainH(cm.position.x, cm.position.z) || 0) < 190 ? V.near : null, nr2 = N ? N.r * N.r : 0; if (V.near) { for (const q of V.near.k) if (q) q.n = 0; V.near.x = cm ? cm.position.x : 0; V.near.z = cm ? cm.position.z : 0; }
+    const ax = V.c0i * TS, az = V.c0j * TS; P.grp.position.set(ax, 0, az); P.grp.updateMatrixWorld(true); P.n.fill(0); P.gn = 0; let total = 0; const cm = cam || V.H && V.H.camera, N = V.near && cm && cm.position.y - (HIL.terrainH(cm.position.x, cm.position.z) || 0) < 190 ? V.near : null, nr2 = N ? N.r * N.r : 0; if (V.near) { for (const q of V.near.k) if (q) q.n = 0; V.near.x = cm ? cm.position.x : 0; V.near.z = cm ? cm.position.z : 0; }
     // a grove holds more trees than the pool of its kind: the ring shrinks until it holds them, so the nearest are always the detailed ones
     const nk2 = _M.nk || (_M.nk = new Float64Array(8)); if (N) { nk2.fill(0); for (const ch of V.c0.values()) { if (!ch.on || !ch.trees || Math.max(ch.ox - N.x, N.x - ch.ox - TS) > N.r || Math.max(ch.oz - N.z, N.z - ch.oz - TS) > N.r) continue; const t = ch.trees; for (let i = 0; i < t.length; i += 7) { const dx = t[i] - N.x, dz = t[i + 2] - N.z; if (dx * dx + dz * dz < nr2) nk2[t[i + 3] | 0]++; } } for (let k = 0; k < 8; k++) { const q = N.k[k]; nk2[k] = !q ? 0 : nk2[k] > q.cap ? nr2 * q.cap / nk2[k] * 0.9 : nr2; } }
     for (const ch of V.c0.values()) if (ch.on && ch.trees) total += ch.trees.length / 7; const thin = total > Q().trees ? Q().trees / total : 1;
@@ -405,7 +406,7 @@ diffuseColor.rgb *= ilS * uGain;
     if (fy === fy) HIL.ref(fx, fy, fz);
     stream(fx, fz, V.rv0 < 1 ? 14 : Q().budget);
     V.regT -= dt; if (V.regT <= 0) { V.regT = 0.5; regionsNear(fx, fz, 2600); if (HIL.onNear) { try { HIL.onNear(V.world, fx, fz); } catch (e) { console.error(e); } } }   // onNear: the story's own houses and places (crewstory8k)
-    { const nd = V.near && cam ? hyp(cam.position.x - V.near.x, cam.position.z - V.near.z) : 0; if ((V.t - V.treeT > 0.3 && (V.treeDirty || (V.near && nd > V.near.r * 0.14))) || (V.near && nd > V.near.r)) fillTrees(); }
+    { const nd = V.near && cam ? hyp(cam.position.x - V.near.x, cam.position.z - V.near.z) : 0; if ((V.t - V.treeT > 0.3 && (V.treeDirty || (V.near && nd > V.near.r * 0.14))) || (V.near && nd > V.near.r)) fillTrees(cam); }
     if (V.pools && V.pools.glow) V.pools.glow.visible = V.pools.gn > 0 && K.U.lamp.value > 0.01;
     if (HIL.plates && K.atlas) { const tx = K.atlas(); if (tx && tx.version !== V.plV) { HIL.plates(true); V.plV = tx.version; } }      // (the kit draws its sign sheet again when its pictures arrive)
     seaAt(fx, fz); nightTick(dt, cam); if (HIL.marks) HIL.marks.tick(dt, cam, fx, fz);

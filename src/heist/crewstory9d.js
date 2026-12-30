@@ -756,7 +756,7 @@
     const dropUse = () => { if (use) { try { use.remove(); } catch (e) {} use = null; } };
     /* the seven parts: on() when the player takes it over, off() when he leaves it, tick(dt) */
     const obj = (k, at, r) => A.obj(cur ? 'c9_6_r_' + cur : 'c9_n6', [k], at || null, r || 2);
-    const mot = () => { try { return this.loop('carEngine', { kind: 'van', level: 0.001 }); } catch (e) { return null; } }; let scope = null, yaw = ang(22 - 33.2, 30 - 62.5), pit = -0.62;
+    const mot = () => { try { return this.loop('carEngine', { kind: 'van', level: 0.001 }); } catch (e) { return null; } }; let scope = null, yaw = ang(22 - 33.2, 30 - 62.5), pit = -0.62; this.onLeave(() => { if (scope) scope.remove(); scope = null; S.lookOn(false); });
     const R = {
       hadar: {
         on() { obj('c9_6_o_hadar'); S.lookOn(true); S.sticks = true; S.tip7('c9_6_h_scope', 9); scope = document.createElement('div'); scope.className = 'sc6'; scope.innerHTML = '<u></u>'; S.$.root.insertBefore(scope, S.$.root.firstChild); if (hr) hr.group.visible = false; G.cam((dt, c) => { c.position.set(33.0, 22.75, 62.1); c.rotation.set(pit, yaw + PI, 0, 'YXZ'); if (Math.abs(c.fov - 21) > 0.01) { c.fov = 21; c.updateProjectionMatrix(); } }); S.sfx('switchUp', { vol: 0.4 }); },
