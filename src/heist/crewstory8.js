@@ -221,7 +221,7 @@
           if (o.free || this.to8 !== lastTo) { rT -= dt; const tg = this.to8 || to; if (tg && (rT <= 0 || this.to8 !== lastTo)) { rT = 1.6; let off = 0; try { off = RS.cline.near(car.x, car.z, {}, 0).dist; } catch (e) { off = 0; } if (off > 38 || this.to8 !== lastTo) { lastTo = this.to8; try { if (HRide.reroute(this.way8({ x: car.x, z: car.z, h: car.h }, tg))) HRide.goal(tg.x, tg.z, tg.n ? t(tg.n) : (tg.name || '')); } catch (e) { console.error(e); } } } }
           if (o.tick) o.tick(dt, car, RS);
         } });
-      if (!St) return null; if (/bike/.test(C.kind) && St.car) St.car.bike = true; this.to8 = to; lastTo = to; if (to) { try { HRide.goal(to.x, to.z, to.n ? t(to.n) : (to.name || '')); } catch (e) {} } else { try { HRide.goal(null); } catch (e) {} }
+      if (!St) return null; if (St.car) St.car.kind8 = C.kind; if (/bike/.test(C.kind) && St.car) St.car.bike = true; this.to8 = to; lastTo = to; if (to) { try { HRide.goal(to.x, to.z, to.n ? t(to.n) : (to.name || '')); } catch (e) {} } else { try { HRide.goal(null); } catch (e) {} }
       if (o.hp !== undefined && o.hp < 1) { St.hp = o.hp; try { St.car.rig.setDamage(clamp((1 - o.hp) * 0.9, 0, 0.9)); } catch (e) {} }
       if (this.radio8) St.o.onUse = () => { if (!(this.R8 && this.R8.near)) this.radio8(); };
       if (this.T.bot || this.T.autoD) St.o.autoDrive = true; return St;

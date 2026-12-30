@@ -110,7 +110,7 @@
         if (crowdOn) { this.rigsTick(dt); if (ps > 320) { crowdOn = false; for (const r of crowd) if (r) r.group.visible = false; } }
         if (RS.o.autoDrive) RS.limit = live ? this.paceAt(pa, ps, base.vmax, base.grip * 0.74) : 0; place = 1;
         for (const p of R) {
-          const lead = p.s - ps, pr = ps / LEN; if (lead > 0) place++; let vT = live ? 33.5 * p.k * (lead > 120 ? 0.76 : lead > 55 ? 0.87 : lead > 22 ? 0.95 : lead < -90 ? 1.2 : lead < -30 ? 1.07 : 1) * (pr > 0.82 && lead > 4 ? 0.9 : 1) : 0; if (over || p.s > LEN + 40) vT = 0; vT = Math.min(vT, this.paceAt(pa, p.s, 44, 7.4));
+          const lead = p.s - ps, pr = ps / LEN; if (lead > 0) place++; let vT = live ? 33.5 * p.k * (lead > 120 ? 0.76 : lead > 55 ? 0.87 : lead > 22 ? 0.95 : lead < -90 ? 1.2 : lead < -30 ? 1.07 : 1) * (pr > 0.82 && lead > 4 ? 0.9 : 1) : 0; if (over || p.s > LEN + 40) vT = 0; vT = Math.min(vT, this.paceAt(pa, p.s, 44, j.bend ? (lead > 120 ? 4.1 : lead > 55 ? 4.9 : lead > 22 ? 5.7 : lead > -30 ? 6.6 : lead > -90 ? 7.4 : 8.4) * (pr > 0.82 && lead > 4 ? 0.88 : 1) : 7.4));
           for (const o of R) if (o !== p) { const ds = o.s - p.s; if (Math.abs(ds) < 6.5 && Math.abs(o.lat - p.lat) < 2.1) p.latT += (p.lat >= o.lat ? 1 : -1) * dt * 4; if (ds > 0 && ds < 9 && Math.abs(o.lat - p.lat) < 1.8) vT = Math.min(vT, o.v + 1); } if (lead < 0 && lead > -16 && Math.abs(q.lat - p.lat) < 1.9) p.latT = q.lat > 0 ? -1.7 : 1.7; p.latT = clamp(p.latT, -1.85, 1.85);
           this.racerTick(p, dt, vT, 7.8); const im = this.bump(c, p, dt); if (im > 3) this.hurtCar((im - 3) * 0.003); const far = Math.abs(lead) > 340; if (p.rig.group.visible === far) p.rig.group.visible = !far;
         }
