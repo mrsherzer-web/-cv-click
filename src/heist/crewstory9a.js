@@ -215,10 +215,10 @@
     .c9-env { position:absolute; inset:0; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:rgba(3,5,9,.7); pointer-events:none; } .c9-env canvas { max-width:74%; max-height:66%; border-radius:6px; box-shadow:0 22px 70px rgba(0,0,0,.8); }
     .c9-cap { position:absolute; left:44px; bottom:150px; font:400 30px 'Secular One','Bebas Neue',sans-serif; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.9); letter-spacing:.5px; opacity:0; transition:opacity .6s; pointer-events:none; } .c9-cap.on { opacity:1; } .c9-cap small { display:block; font:500 17px Rubik, system-ui, sans-serif; color:#ffc94a; letter-spacing:1.5px; }
     [dir=rtl] .c9-cap, .c9-cap[dir=rtl] { left:auto; right:44px; text-align:right; }
-    #c7-ui.touch .acts:not(:empty) ~ .c9-cap { bottom:310px; } #c7-ui.touch.ride .c9-cap { left:44px; right:auto; bottom:290px; } #c7-ui.touch.gun .acts button[data-a="down"] { transform:translate(-350px, 0); }`; document.head.appendChild(st); };
+    #c7-ui.touch .c9-cap { bottom:182px; } #c7-ui.touch .acts:not(:empty) ~ .c9-cap { bottom:310px; } #c7-ui.touch.ride .c9-cap { left:44px; right:auto; bottom:290px; } #c7-ui.touch.gun .acts button[data-a="down"] { transform:translate(-350px, 0); }`; document.head.appendChild(st); };
   S.css9 = css9;
   // a place-and-hour line at the edge of a cutscene
-  S.cap9 = function (text, small, sec) { const $ = this.$; if (!$) return; css9(); const el = document.createElement('div'); el.className = 'c9-cap'; el.dir = HE() ? 'rtl' : 'ltr'; el.innerHTML = '<small></small><span></span>'; el.firstChild.textContent = small || ''; el.lastChild.textContent = text; $.root.appendChild(el); requestAnimationFrame(() => el.classList.add('on')); const run = this.run; this.onLeave(() => el.remove()); setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 700); void run; }, (this.T.fast ? 0.6 : (sec || 4.5)) * 1000); };
+  S.cap9 = function (text, small, sec) { const $ = this.$; if (!$) return; css9(); $.root.querySelectorAll('.c9-cap').forEach(q => q.remove()); const el = document.createElement('div'); el.className = 'c9-cap'; el.dir = HE() ? 'rtl' : 'ltr'; el.innerHTML = '<small></small><span></span>'; el.firstChild.textContent = small || ''; el.lastChild.textContent = text; $.root.appendChild(el); requestAnimationFrame(() => el.classList.add('on')); const run = this.run; this.onLeave(() => el.remove()); setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 700); void run; }, (this.T.fast ? 0.6 : (sec || 4.5)) * 1000); };
 
   /* ---- the window on Nehorai's screen. o: { open [folder indexes that can be opened], at [fi, i], onSee(f, U), T9 } -> U { tick(dt), sel(fi, i), unlock(fi), key(fi, on), close(), seen (Set of 'fi:i'), n(fi) } */
   S.disk9 = function (o) {
@@ -342,7 +342,7 @@
     c9_2_e1: ['אלה לא האנשים של קסטל.', "These aren't Castel's people."], c9_2_g1: ['אז של מי הם?', 'Then whose are they?'],
     c9_2_v1: ['אמרת לי שתוך שעתיים הכונן אצלך.', 'You told me the drive would be in your hands within two hours.'], c9_2_s1: ['ויקטור, תרגיע. מה אתה נלחץ משבעה ילדים?', 'Victor, relax. Why are you sweating over seven kids?'],
     c9_2_v2: ['גם ריקו דיבר ככה. תשאל אותו איך זה נגמר.', 'Rico talked like that too. Ask him how that ended.'], c9_2_v2x: ['גם ריקו דיבר ככה. היום הוא כבר לא מדבר.', "Rico talked like that too. He doesn't talk at all these days."], c9_2_s2: ['תביאו לי את הילד הזה.', 'Bring me that kid.'],
-    c9_cap_est: ['אחוזה בכרמל, חיפה', 'An estate on the Carmel, Haifa'], c9_ph_v: ['ויקטור', 'VICTOR'], c9_ph_on: ['שיחה פעילה', 'ON CALL']
+    c9_cap_est: ['אחוזה בכרמל, חיפה', 'An estate on the Carmel, Haifa'], c9_cap_shl: ['שלומי ״העקרב״ אזולאי', 'SHLOMI “THE SCORPION” AZULAY'], c9_cap_shlS: ['בן 43 · ראש ארגון פשע בצפון', '43 · RUNS CRIME IN THE NORTH'], c9_ph_v: ['ויקטור', 'VICTOR'], c9_ph_on: ['שיחה פעילה', 'ON CALL']
   });
   const lineOf = (pa, a, b, d) => { const L = []; for (let s = a; s < b; s += d || 10) { const q = pa.at(Math.min(s, pa.len), {}); L.push([q.x, q.z]); } const q = pa.at(Math.min(b, pa.len), {}); L.push([q.x, q.z]); return L; };
   const atOf = (pa, s, lat) => { const q = pa.at(s, {}); return { x: q.x - Math.cos(q.h) * (lat || 0), z: q.z + Math.sin(q.h) * (lat || 0), h: q.h }; };
@@ -622,7 +622,7 @@
     this.fadeIn(0.9); this.music('il_club', 0.35); this.amb8(0.2, { wind: 0.3, birds: 0.2 }); this.cap9(t('c9_cap_est'), '16:45', 5); this.sfx('glassClink', { vol: 0.4 });
     this.cam([8.6, 3.3, 6.2], [0.4, 1.0, -3.2], 40); this.camTo([5.6, 2.2, 2.9], [1.2, 0.95, -1.6], 34, 6.5);
     this.lines([3.2, () => { this.sfx('phoneRing', { vol: 0.7 }); spk = 1; }, 1.3, () => { this.sfx('phoneRing', { vol: 0.7 }); this.cam([3.5, 1.3, -2.75], [0.85, 1.02, -1.2], 30); this.camTo([3.25, 1.27, -2.55], [0.85, 1.02, -1.2], 27, 9); mode = 'wait'; }, 0.9,
-      () => { this.sfx('click'); vic(true); }, 0.3, ['victor', 'c9_2_v1', { radio: true }], 0.2, () => { mode = 'talk'; }, ['shlomi', 'c9_2_s1'], () => { mode = 'wait'; }, 0.3, ['victor', this.rico9() ? 'c9_2_v2x' : 'c9_2_v2', { radio: true }], 0.8,
+      () => { this.sfx('click'); vic(true); }, 0.3, ['victor', 'c9_2_v1', { radio: true }], 0.2, () => { mode = 'talk'; this.cap9(t('c9_cap_shl'), t('c9_cap_shlS'), 4); }, ['shlomi', 'c9_2_s1'], () => { mode = 'wait'; }, 0.3, ['victor', this.rico9() ? 'c9_2_v2x' : 'c9_2_v2', { radio: true }], 0.8,
       () => { vic(false); this.sfx('phoneHangup', { vol: 0.7 }); mode = 'look'; this.cam([1.78, 1.52, -0.5], [1.5, 0.8, -0.86], 30); this.camTo([1.72, 1.24, -0.58], [1.5, 0.8, -0.85], 22, 3.2); }, 2.3,
       () => { this.cam([3.3, 1.25, -2.35], [0.85, 1.06, -1.2], 25); mode = 'talk'; }, ['shlomi', 'c9_2_s2'], () => { mode = 'wait'; }, 1.1], next);
     this.skipFn = next; this.winFn = next; this.info = () => ({ m: 2, shlomi: 1, rico: !!this.rico9(), end, mode });
