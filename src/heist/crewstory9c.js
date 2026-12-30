@@ -44,7 +44,7 @@
     c9_t_field: ['המשטרה נשארה על הכביש', 'The police stayed on the road'], c9_t_gate: ['השערים נסגרו', 'The gates are shut'], c9_cap_ph: ['פרדס חנה', 'Pardes Hanna'], c9_cap_phS: ['אחרי עשרה קילומטרים על כביש 65', 'Ten kilometres down road 65'],
     // fails
     c9_f_bikes: ['האופנועים נעלמו בחושך', 'The bikes got away in the dark'], c9_f_bikesS: ['נשארים בטווח ראייה של הפנסים האחוריים שלהם.', 'Stay within sight of their tail lights.'],
-    c9_f_arr: ['המשטרה עצרה אתכם', 'The police stopped you'], c9_f_arrS: ['כשניידת צמודה לא עוצרים.', "With a patrol car on your bumper, don't stop."],
+    c9_c_arr: ['מעצר', 'ARREST'], c9_f_arr: ['המשטרה עצרה אתכם', 'The police stopped you'], c9_f_arrS: ['כשניידת צמודה לא עוצרים.', "With a patrol car on your bumper, don't stop."],
     c9_f_bleed: ['לא הגעתם בזמן', "You didn't get there in time"], c9_f_bleedS: ['רצים ממחסה למחסה. ליד הפצוע מחזיקים E.', 'Run from cover to cover. Hold E beside the wounded.'], c9_f_bleedST: ['רצים ממחסה למחסה. ליד הפצוע מחזיקים את כפתור העזרה.', 'Run from cover to cover. Hold the help button beside the wounded.'],
     c9_f_lead: ['נשארתם מאחור', 'You were left behind'], c9_f_leadS: ['נצמדים לרכב של קסטל.', "Stay close to Castel's car."]
   });
@@ -164,9 +164,12 @@
       for (const p of E) { if (p.dead) { if (p.slide > 0) { p.slide -= dt; this.racerTick(p, dt, 0, 1); } continue; } if (leg && p.s > pa.len - 90) { stall(p); continue; } const im = hunt(p, dt, c, q, 1); if (im > 2.2) { p.hp -= im * (p.ram > 0 ? 2.5 : 9); if (p.hp <= 0) { boom(p); continue; } }
         p.ft -= dt; if (p.ft <= 0 && hyp(p.x - c.x, p.z - c.z) < 55) { p.ft = 1.2 + rnd() * 1.5; shot(p, c, 1.2, 0.0034); } try { p.rig.setDamage(clamp(1 - p.hp / p.hp0, 0, 0.9)); } catch (e) {} }
       // the patrol cars: they push, they never shoot, and nobody aims at them; at the edge of the fields they stop
-      let near = 1e9, act = 0; for (const p of P) { if (p.off) { if (p.v > 0.1) this.racerTick(p, dt, 0, 1); try { p.rig.setSiren(tt + p.sir); } catch (e) {} continue; } if (p.s > K.dirt - 16) { stall(p); continue; } const d = hyp(p.x - c.x, p.z - c.z); if (d > 210 && ps > p.s) { stall(p); p.rig.group.visible = false; p.on = false; p.v = 0; continue; } act++; near = Math.min(near, d); hunt(p, dt, c, q, 1.3); try { p.rig.setSiren(tt + p.sir); } catch (e) {} }
+      let near = 1e9, act = 0; for (const p of P) { if (p.off) { if (p.v > 0.1) this.racerTick(p, dt, 0, 1); try { p.rig.setSiren(tt + p.sir); } catch (e) {} continue; } if (p.s > K.dirt - 16) { stall(p); continue; } const d = hyp(p.x - c.x, p.z - c.z); if (d > 210 && ps > p.s) { stall(p); p.rig.group.visible = false; p.on = false; p.v = 0; continue; } act++; near = Math.min(near, d);
+        if (Math.abs(c.vf) < 3 && d < 70 && !auto) { p.ram = 0; this.racerTick(p, dt, clamp((ps - p.s - 7.5) * 0.8, 0, 16), 9); p.latT = clamp(q.lat + p.side * 1.3, -3.4, 3.4); this.bump(c, p, dt); } else hunt(p, dt, c, q, 1.3);   // whoever stands still gets a patrol car right behind him
+        try { p.rig.setSiren(tt + p.sir); } catch (e) {} }
       if (P.length) { sirT -= dt; if (sirT <= 0) { sirT = 0.25; try { HAudio.siren(act ? clamp(0.62 - near / 220, 0.1, 0.5) : 0); } catch (e) {} } if (act) { said.hot = 1; this.chip('heat', t('c9_c_heat'), '\u2066' + '★'.repeat(1 + act) + '☆'.repeat(4 - act) + '\u2069', '#9fd0ff'); } else { this.chipDel('heat'); if (said.hot && ps > K.dirt - 30 && !said.field) { said.field = 1; sirOff(); this.sfx('checkpoint'); this.toast('c9_t_field', '#7dffb0'); } } }
-      if (act && near < 11 && Math.abs(c.vf) < 2.2 && !auto) { arr += dt; if (arr > 3.6) { fail('c9_f_arr', 'c9_f_arrS'); return; } } else arr = Math.max(0, arr - dt * 1.5);
+      if (act && near < 16 && Math.abs(c.vf) < 2.2 && !auto) { arr += dt; if (arr > 3.6) { this.chipDel('arr'); fail('c9_f_arr', 'c9_f_arrS'); return; } } else arr = Math.max(0, arr - dt * 1.5);
+      if (arr > 0.25) this.chip('arr', t('c9_c_arr'), null, '#ff8a7a', clamp(arr / 3.6, 0, 1), true); else this.chipDel('arr');
       // Ido drives by himself while the player is at a window (and for the test driver)
       if (auto) { RS.o.autoDrive = true; RS.o.aiRunReds = true; RS.aiPassT = 1; RS.aiPassO = freeLane(ps, q.lat, 1.2, 42, 1.9); let v = this.paceAt(pa, ps, ps > K.dirt ? 15 : 25, 5.2); for (const X of BL) if (X.on && !X.done && X.s > ps - 2 && X.s - ps < 70) v = Math.min(v, 13); RS.limit = Math.min(v, Math.max(8, lead.v + (gs - 34) * 0.3)); } else { RS.o.aiRunReds = false; RS.aiPassO = undefined; }
       if (G) G.tick(dt, c, RS);

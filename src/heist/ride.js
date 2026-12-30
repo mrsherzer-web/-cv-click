@@ -1414,7 +1414,7 @@
   #rd-ui.touch .rd-top { left:58%; gap:8px; } [dir="rtl"] #rd-ui.touch .rd-top { left:46%; } #rd-ui.touch .rd-top .hb { width:84px; } #rd-ui.touch .rd-top .chip { padding:3px 7px; } #rd-ui.touch .rd-top .hl { display:none; }
   #rd-ui.touch .rd-heat { right:84px; bottom:auto; top:calc(22px + 168px * var(--u, 1)); width:150px; transform-origin:top right; } [dir="rtl"] #rd-ui.touch .rd-heat { right:auto; left:84px; text-align:left; transform-origin:top left; }
   #stage.compact #rd-ui .rd-b:not(.fire):not(.hb) { left:calc(var(--cx) - 44px) !important; top:calc(var(--cy) - 44px) !important; width:88px !important; height:88px !important; font-size:19px; }   /* (g10) phones: every button is at least 44 screen px */
-  #rd-ui.touch .rd-help { top:auto; bottom:162px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
+  #rd-ui.touch .rd-help { top:auto; bottom:204px; white-space:normal; max-width:calc(560px / var(--u, 1)); text-align:center; transform-origin:bottom center; }
   `;
   const HUD = { el: null, $: null, c: {}, marks: [], arcs: [], toastT: 0, warnT: 0, helpT: 0, mapT: 0, btn: {} };
   function injectCss() { if (document.getElementById('rd-css')) return; const s = document.createElement('style'); s.id = 'rd-css'; s.textContent = CSS; document.head.appendChild(s); }
