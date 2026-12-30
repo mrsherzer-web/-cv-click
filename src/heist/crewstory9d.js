@@ -617,7 +617,7 @@
     };
     C.half = () => { const b = C.load; return b ? [b.w, b.l] : [1.1, C.long ? 6 : 3]; };
     C.tick = (dt, inp) => {
-      if (cf > 0 && --cf === 0 && cc) { cc.near = n0; cc.updateProjectionMatrix(); cc = null; }   // the camera went back to somebody else
+      if (cf > 0 && --cf === 0) C.camOff();   // the camera went back to somebody else
       const [ix, iz, iy] = inp || [0, 0, 0], st = (v, want, a) => clamp(want - v, -a * dt, a * dt), ax = st(C.vx, ix * VX, 5.5), az = st(C.vz, iz * VZ, 3.6), ay = st(C.vy, iy * VY, 11); C.vx += ax; C.vz += az; C.vy += ay; const [w, l] = C.half(), dn = C.load ? TIER : 0; C.bumpT = Math.max(0, C.bumpT - dt);
       const x0 = C.x, z0 = C.z; C.x = clamp(C.x + C.vx * dt, C.XR[0], C.XR[1]); C.z = clamp(C.z + C.vz * dt, C.ZR[0], C.ZR[1]); if (C.x === C.XR[0] || C.x === C.XR[1]) C.vx = 0; if (C.z === C.ZR[0] || C.z === C.ZR[1]) C.vz = 0;
       const Lg = Math.max(4, 26.4 - C.y), w2 = 12.5 / Lg, dmp = 2 * 0.24 * Math.sqrt(w2); C.ux += (-w2 * C.sx - dmp * C.ux) * dt - ax * 0.5; C.uz += (-w2 * C.sz - dmp * C.uz) * dt - az * 0.5; if (C.touch) { C.ux *= 1 - Math.min(1, dt * 9); C.uz *= 1 - Math.min(1, dt * 9); C.sx *= 1 - Math.min(1, dt * 2); C.sz *= 1 - Math.min(1, dt * 2); } C.sx = clamp(C.sx + C.ux * dt, -2.6, 2.6); C.sz = clamp(C.sz + C.uz * dt, -2.6, 2.6);
@@ -634,7 +634,7 @@
     const guide = () => { const on = C.on, b = C.load, [w, l] = C.half(), [y] = top(C.hx, C.hz, w - 0.06, l - 0.06), bot = C.y - (b ? TIER : 0), u = b ? null : C.under(), ok = b ? C.spot && Math.abs(C.hx - C.spot[0]) < 1.15 && Math.abs(C.hz - C.spot[1]) < 1.3 : !!u; C.ok = !!ok; foot.visible = beam.visible = on; spotM.visible = !!(on && C.spot && b); if (!on) return; gm.color.setHex(ok ? 0x4aff8a : 0xff5a3a); bm.color.setHex(ok ? 0x4aff8a : 0xff5a3a); foot.position.set(C.hx, y + 0.06, C.hz); foot.scale.set(w * 2, l * 2, 1); const hh = Math.max(0.05, bot - y); beam.position.set(C.hx, y + hh / 2, C.hz); beam.scale.set(0.5, hh, 0.5); if (C.spot) { const s = C.spot; spotM.position.set(s[0], (s[2] || 0) + 0.1, s[1]); spotM.scale.set(w * 2 + 0.5, l * 2 + 0.5, 1); spotM.material.opacity = 0.3 + 0.18 * Math.sin(A.t * 5); } };
     C.guide = (on, spot) => { C.on = !!on; if (spot !== undefined) C.spot = spot; guide(); };
     // from behind and above, a little to the side: the way to the target stays in sight
-    const cp = [0, 0, 0], cl = [0, 0, 0]; let first = true, cc = null, n0 = 0.1, cf = 0; C.camReset = () => { first = true; };   // the crane's own braces pass a few metres in front of this camera: they are cut away by the near plane
+    const cp = [0, 0, 0], cl = [0, 0, 0]; let first = true, cc = null, n0 = 0.1, cf = 0; C.camReset = () => { first = true; }; C.camOff = () => { if (cc && cc.near === 5.2) { cc.near = n0; cc.updateProjectionMatrix(); } cc = null; cf = 0; }; this.onLeave(C.camOff);   // the crane's own braces pass a few metres in front of this camera: they are cut away by the near plane, until somebody else gets the camera (camOff)
     C.cam = (dt, c) => { const k = first ? 1 : 1 - Math.exp(-dt * 3.2), lw = C.y - (C.load ? TIER : 0), u = clamp((-23 - C.hx) / 7, 0, 1) * clamp((C.hx + 52) / 6, 0, 1), e = u * u * (3 - 2 * u), p = [C.hx + lerp(9.5, 5.6, e), Math.min(Math.max(9, lw + lerp(9.5, 12.5, e)), e > 0.3 ? 22.6 : 40), C.hz + lerp(14.5, 6.2, e)], l = [C.hx, Math.max(0.5, lw - 3.4), C.hz - lerp(1.5, 0.6, e)]; first = false;   // over the quay the legs of the crane itself would stand in the way: from between them
       for (let i = 0; i < 3; i++) { cp[i] += (p[i] - cp[i]) * k; cl[i] += (l[i] - cl[i]) * k; } c.position.set(cp[0], cp[1], cp[2]); c.lookAt(cl[0], cl[1], cl[2]); if (!cc) { cc = c; n0 = c.near; } cf = 4; if (Math.abs(c.fov - 58) > 0.01 || c.near !== 5.2) { c.fov = 58; c.near = 5.2; c.updateProjectionMatrix(); } };
     // the bot's hands: towards (x, z, y of the lower face) over everything in between
@@ -772,7 +772,7 @@
           const press = () => { if (cur !== 'dolev' || over) return; if (!C.load) { const w = C.grab(); if (w) { S.toast(w, '#ffb03a'); return; } S.btnTxt6('grab', 'c9_6_b_drop'); obj('c9_6_o_dolev2'); if (!R.dolev.s) { R.dolev.s = 1; S.say('dolev', 'c9_6_d3', { radio: true }); } } else { const w = C.drop(DROP1.concat([0.05])); if (w) { S.toast(w, '#ffb03a'); return; } finish('dolev'); } };
           S.btns([{ id: 'up', label: 'c9_6_b_up', keys: ['KeyR'], hold: true }, { id: 'dn', label: 'c9_6_b_dn', keys: ['KeyF'], hold: true }, { id: 'grab', label: C.load ? 'c9_6_b_drop' : 'c9_6_b_grab', keys: ['KeyE', 'Space'], fn: press }], true); R.dolev.press = press;
           if (!R.dolev.talk) { R.dolev.talk = 1; S.lines([0.5, ['dolev', 'c9_6_d1', { radio: true }], ['yoav', 'c9_6_y1', { radio: true }], ['dolev', 'c9_6_d2', { radio: true }]]); } },
-        off() { C.guide(false); C.onBump = null; S.btns(null); }, s: 0, talk: 0, press: null,
+        off() { C.camOff(); C.guide(false); C.onBump = null; S.btns(null); }, s: 0, talk: 0, press: null,
         tick(dt) { let i; if (S.T.bot) { const b = P.mv1; if (!C.load) { i = C.auto(b.x, b.z, b.y + TIER); if (C.touch && Math.abs(C.hx - b.x) < 0.7 && Math.abs(C.hz - b.z) < 0.7) R.dolev.press(); } else { i = C.auto(DROP1[0], DROP1[1], 0.05 + TIER); if (C.touch && C.ok) R.dolev.press(); } } else { const [x, y] = S.mv7(); i = [x, -y, (S.held('up') ? 1 : 0) - (S.held('dn') ? 1 : 0)]; } C.tick(dt, i); }
       },
       yoav: {
@@ -789,7 +789,7 @@
     const enter = id => {
       if (over || cine || run !== this.run || id === cur) return; if (id === 'next') { const i = R6.indexOf(cur); id = null; for (let k = 1; k <= 7; k++) { const q = R6[(i + k) % 7]; if (q !== cur && !done.has(q) && open(q)) { id = q; break; } } if (!id) return; }
       if (done.has(id)) return; if (!open(id)) { this.toast('c9_6_w_' + NEED6[id], '#ffb03a'); this.sfx('uiPop', { vol: 0.4 }); return; }
-      leave(); cur = id; rt = 0; Q.foot = foot(id); Q.near = null; Q.key = ''; this.btns(null); this.sfx('whoosh', { vol: 0.35 }); if (foot(id)) { try { G.setActive(id); G.park(false); G.cam(null); } catch (e) { console.error(e); } } else { try { G.park(true); } catch (e) { console.error(e); } } rest(); board.set(cur, done, open); R[id].on.call(this);
+      leave(); C.camOff(); cur = id; rt = 0; Q.foot = foot(id); Q.near = null; Q.key = ''; this.btns(null); this.sfx('whoosh', { vol: 0.35 }); if (foot(id)) { try { G.setActive(id); G.park(false); G.cam(null); } catch (e) { console.error(e); } } else { try { G.park(true); } catch (e) { console.error(e); } } rest(); board.set(cur, done, open); R[id].on.call(this);
     };
     const AFTER = { hadar: ['hadar', 'c9_6_h1'], nehorai: ['nehorai', 'c9_6_n1'], ido: ['ido', 'c9_6_i1'], erez: ['erez', 'c9_6_e1'], yoav: ['yoav', 'c9_6_y3'] };
     const finish = id => {
@@ -898,7 +898,7 @@
 
     /* ---- the seven under fire: the four who shoot, Dolev's crane, Nehorai's lights */
     const open = id => foot(id) || (id === 'nehorai' && ph >= 1) || (id === 'dolev' && ph === 3), WHY = { yoav: 'c9_6_w_yoav', dolev: 'c9_6_w_crane', nehorai: 'c9_6_w_crane' };
-    const off = () => { if (cur === 'dolev') { C.guide(false); this.btns(null); if (C.mot) C.mot.set({ level: 0.02, rate: 0.5, load: 0 }); } if (cur === 'nehorai' && window.HHack && HHack.active) { try { HHack.stop(); } catch (e) {} } };
+    const off = () => { if (cur === 'dolev') { C.camOff(); C.guide(false); this.btns(null); if (C.mot) C.mot.set({ level: 0.02, rate: 0.5, load: 0 }); } if (cur === 'nehorai' && window.HHack && HHack.active) { try { HHack.stop(); } catch (e) {} } };
     const enter = id => {
       if (over || cine || run !== this.run || id === cur) return; if (id === 'next') { const L = R6.filter(q => foot(q)), i = L.indexOf(cur); for (let k = 1; k <= L.length; k++) { const q = L[(i + k + L.length) % L.length], m = A.member(q), g = G.members().find(e => e.id === q); void m; if (q !== cur && g && !g.down && !g.out) { id = q; break; } } if (id === 'next') return; }
       if (done.has(id)) { this.toast(id === 'nehorai' ? 'c9_6_w_dark' : 'c9_6_w_yoav', '#ffb03a'); return; } if (!open(id)) { this.toast(WHY[id] || 'c9_6_w_crane', '#ffb03a'); this.sfx('uiPop', { vol: 0.4 }); return; } const g = foot(id) ? G.members().find(e => e.id === id) : null; if (g && (g.down || g.out)) return;
